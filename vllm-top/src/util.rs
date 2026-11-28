@@ -8,6 +8,11 @@ pub fn fmt_si(value: f64) -> String {
         return "n/a".into();
     }
     let abs = value.abs();
+    // Small negative counter noise rounds to "-0" below. Display values
+    // whose magnitude cannot be distinguished from zero at this precision as 0.
+    if abs < 0.5 {
+        return "0".into();
+    }
     let (num, suffix) = if abs < 1_000.0 {
         (value, "")
     } else if abs < 1e6 {
