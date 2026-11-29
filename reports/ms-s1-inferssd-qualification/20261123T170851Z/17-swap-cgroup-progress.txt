@@ -1,0 +1,32 @@
+ai-ms-s1-max-01 | CHANGED | rc=0 >>
+1420:prompt eval time =    1712.11 ms /    57 tokens (   30.04 ms per token,    33.29 tokens per second)
+1421:       eval time =    2792.87 ms /    30 tokens (   93.10 ms per token,    10.74 tokens per second)
+1423:srv  log_server_r: done request: POST /v1/chat/completions 127.0.0.1 200
+1424:slot      release: id  0 | task 0 | stop processing: n_tokens = 86, truncated = 0
+1435:slot launch_slot_: id  0 | task 32 | processing task, is_child = 0
+1436:slot update_slots: id  0 | task 32 | new prompt, n_ctx_slot = 65536, n_keep = 0, task.n_tokens = 58795
+1437:slot update_slots: id  0 | task 32 | n_past = 40, slot.prompt.tokens.size() = 86, seq_id = 0, pos_min = 85, n_swa = 0
+1438:slot update_slots: id  0 | task 32 | forcing full prompt re-processing due to lack of cache data (likely due to SWA or hybrid/recurrent memory, see https://github.com/ggml-org/llama.cpp/pull/13194#issuecomment-2868343055)
+1439:slot update_slots: id  0 | task 32 | n_tokens = 0, memory_seq_rm [0, end)
+1449:slot update_slots: id  0 | task 32 | prompt processing progress, n_tokens = 58791, batch.n_tokens = 58791, progress = 0.999932
+3166862:srv  log_server_r: done request: POST /v1/chat/completions 127.0.0.1 200
+3647323:srv  log_server_r: done request: POST /v1/chat/completions 127.0.0.1 200
+=== CG / SWAP ===
+cg=
+cgroup.controllers
+cgroup.max.depth
+cgroup.max.descendants
+cgroup.pressure
+cgroup.procs
+cgroup.stat
+cgroup.subtree_control
+cgroup.threads
+cpu.pressure
+cpu.stat
+MemAvailable:   40330892 kB
+SwapTotal:       8388604 kB
+SwapFree:            112 kB
+AnonPages:       6219776 kB
+Committed_AS:   28238112 kB
+=== PROGRESS SSD GEN ===
+recent_gens [3, 3, 3, 3, 3] tail_lines_scanned 6834

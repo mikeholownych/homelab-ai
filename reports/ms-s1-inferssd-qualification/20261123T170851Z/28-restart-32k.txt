@@ -1,0 +1,7 @@
+[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
+Origin: <adhoc 'command' task>
+
+{'action': 'command', 'args': {'_raw_params': '/var/lib/local-ai/inferssd-eval/bin/inferssd_restart_serve.sh 32768 [...]
+
+ai-ms-s1-max-01 | FAILED | rc=1 >>
+The command exited with a non-zero return code.

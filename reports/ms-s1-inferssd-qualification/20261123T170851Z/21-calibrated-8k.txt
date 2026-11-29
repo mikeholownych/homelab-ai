@@ -1,0 +1,21 @@
+[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
+Origin: <adhoc 'shell' task>
+
+{'action': 'shell', 'args': {'_raw_params': 'curl -sS --max-time 10 http://127.0.0.1:8192/health; echo; python3 [...]
+
+ai-ms-s1-max-01 | FAILED | rc=2 >>
+{"error":{"message":"Loading model","type":"unavailable_error","code":503}}
+{
+  "short_status": 503,
+  "short_elapsed_s": 0.0,
+  "short_usage": null,
+  "integrity_8k_status": 503,
+  "integrity_8k_usage": null,
+  "integrity_8k_integrity": {
+    "start_ok": false,
+    "mid_ok": false,
+    "end_ok": false
+  },
+  "integrity_8k_elapsed_s": 0.0,
+  "n_ctx": null
+}The command exited with a non-zero return code.

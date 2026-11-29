@@ -1,0 +1,386 @@
+---
+# Isolated diagnostics for ai-ms-s1-max-01 unified-memory / context qualification.
+# Controller-only artifact writes under reports/ms-s1-memory-qualification/<stamp>/.
+# Does not stop, restart, or reconfigure production inference services.
+- name: MS-S1 Max unified-memory baseline diagnostics
+  hosts: ai-ms-s1-max-01
+  gather_facts: true
+  become: true
+  vars:
+    memqual_report_parent: "{{ playbook_dir }}/../../reports/ms-s1-memory-qualification"
+  tasks:
+    - name: Allocate stable stamp for this run
+      ansible.builtin.set_fact:
+        memqual_stamp: "{{ lookup('pipe', 'date -u +%Y%m%dT%H%M%SZ') }}"
+      run_once: true
+
+    - name: Derive report paths from stamp
+      ansible.builtin.set_fact:
+        memqual_report_root: "{{ memqual_report_parent }}/{{ memqual_stamp }}"
+        memqual_remote_tmp: "/var/tmp/ms-s1-memqual-{{ memqual_stamp }}"
+
+    - name: Ensure local report directory exists on controller
+      ansible.builtin.file:
+        path: "{{ memqual_report_root }}"
+        state: directory
+        mode: "0755"
+      become: false
+      delegate_to: localhost
+      run_once: true
+
+    - name: Record controller and inventory metadata
+      ansible.builtin.copy:
+        dest: "{{ memqual_report_root }}/00-controller-meta.json"
+        mode: "0644"
+        content: |
+          {{
+            {
+              'collected_at_utc': memqual_stamp,
+              'controller_hostname': lookup('pipe', 'hostname'),
+              'controller_cwd': lookup('env', 'PWD'),
+              'inventory_host': inventory_hostname,
+              'ansible_host': hostvars[inventory_hostname].ansible_host | default(''),
+              'ansible_user': hostvars[inventory_hostname].ansible_user | default(''),
+              'become_method': 'sudo',
+              'playbook': 'playbooks/qualification/ms_s1_memory_baseline.yml',
+              'git_branch': lookup('pipe', 'git -C ' ~ playbook_dir ~ '/../.. rev-parse --abbrev-ref HEAD'),
+              'git_head': lookup('pipe', 'git -C ' ~ playbook_dir ~ '/../.. rev-parse HEAD'),
+            } | to_nice_json
+          }}
+      become: false
+      delegate_to: localhost
+      run_once: true
+
+    - name: Create remote scratch directory
+      ansible.builtin.file:
+        path: "{{ memqual_remote_tmp }}"
+        state: directory
+        mode: "0750"
+        owner: root
+        group: root
+
+    - name: Collect host baseline shell diagnostics (sanitized)
+      ansible.builtin.shell: |
+        set -eu
+        OUT="{{ memqual_remote_tmp }}/baseline.txt"
+        {
+          echo "=== TIMESTAMP_UTC ==="
+          date -u +%Y-%m-%dT%H:%M:%SZ
+          echo "=== HOSTNAME ==="
+          hostnamectl --static || hostname
+          echo "=== OS ==="
+          cat /etc/os-release
+          echo "=== KERNEL ==="
+          uname -a
+          echo "=== UPTIME ==="
+          uptime
+          echo "=== BIOS_FIRMWARE ==="
+          (dmidecode -t bios 2>/dev/null || true) | sed -n '1,40p'
+          echo "=== CPU ==="
+          lscpu | sed -n '1,40p'
+          echo "=== MEMORY_FREE ==="
+          free -h
+          echo "=== MEMINFO_KEY ==="
+          awk '/^(MemTotal|MemFree|MemAvailable|Buffers|Cached|SwapTotal|SwapFree|Committed_AS|CommitLimit):/ {print}' /proc/meminfo
+          echo "=== STORAGE ==="
+          df -hT / /var/lib/local-ai 2>/dev/null || df -hT /
+          lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL
+          echo "=== TTM_PAGES_LIMIT ==="
+          if [ -r /sys/module/ttm/parameters/pages_limit ]; then
+            PAGES=$(cat /sys/module/ttm/parameters/pages_limit)
+            echo "pages_limit=$PAGES"
+            python3 -c "pages=int('$PAGES'); b=pages*4096; print(f'bytes={b}'); print(f'GiB={b/1024**3:.3f}'); print(f'GB={b/1000**3:.3f}')"
+          else
+            echo "pages_limit=UNAVAILABLE"
+          fi
+          for p in page_pool_size pages_used; do
+            f=/sys/module/ttm/parameters/$p
+            [ -r "$f" ] && echo "ttm.$p=$(cat "$f")" || true
+          done
+          echo "=== AMDGPU_MODULE ==="
+          modinfo amdgpu 2>/dev/null | awk '/^(filename|version|srcversion|vermagic):/ {print}' || true
+          echo "=== ROCM_VERSION ==="
+          (cat /opt/rocm/.info/version 2>/dev/null || true)
+          (dpkg -l 'rocm*' 'amdgpu*' 'amd-smi*' 2>/dev/null | awk '/^ii/ {print $2,$3}' | head -80) || true
+          echo "=== ROCINFO_SUMMARY ==="
+          (rocminfo 2>/dev/null | awk '
+            /Agent |Name:|Marketing Name:|Device Type:|Device Type:|Max Waves|Wavefront Size|Chip ID|Cache|Pool Info|Size:|Flags:|Segment:/ {print}
+          ' | head -200) || echo "rocminfo unavailable"
+          echo "=== AMD_SMI_HELP ==="
+          (amd-smi --help 2>&1 || true) | head -120
+          echo "=== AMD_SMI_LIST_HELP ==="
+          (amd-smi list --help 2>&1 || true) | head -80
+          echo "=== AMD_SMI_STATIC_HELP ==="
+          (amd-smi static --help 2>&1 || true) | head -120
+          echo "=== AMD_SMI_METRIC_HELP ==="
+          (amd-smi metric --help 2>&1 || true) | head -120
+          echo "=== AMD_SMI_MONITOR_HELP ==="
+          (amd-smi monitor --help 2>&1 || true) | head -80
+          echo "=== AMD_SMI_SAFE_STATIC ==="
+          (amd-smi static 2>&1 || true) | head -200
+          echo "=== AMD_SMI_SAFE_METRIC ==="
+          (amd-smi metric 2>&1 || true) | head -200
+          echo "=== ROCM_SMI_SHOWMEMINFO ==="
+          (rocm-smi --showmeminfo all 2>&1 || true) | head -120
+          echo "=== ROCM_SMI_SHOWTEMPPOWER ==="
+          (rocm-smi --showtemp --showpower --showuse 2>&1 || true) | head -80
+          echo "=== DRM_CARD0 ==="
+          for f in /sys/class/drm/card0/device/{vendor,device,revision,mem_info_vram_total,mem_info_vram_used,mem_info_gtt_total,mem_info_gtt_used,mem_info_vis_vram_total,mem_info_vis_vram_used,gpu_busy_percent,current_link_speed,current_link_width}; do
+            [ -r "$f" ] && echo "$f=$(cat "$f")" || true
+          done
+          echo "=== SERVICES_INFERENCE ==="
+          systemctl list-units --type=service --all 'llama*' 'aihost*' 'vllm*' 'orchestrator*' 'comfy*' 2>/dev/null | cat
+          echo "=== LISTEN_PORTS ==="
+          ss -lntp | awk 'NR==1 || /:(8101|8010|8443|8190|8191|8192|9100|8188|8021)\b/'
+          echo "=== CONTAINERS ==="
+          # rootful + runtime user rootless (escape podman Go templates from Jinja)
+          podman ps -a --format 'table {{ "{{.Names}}" }}\t{{ "{{.Status}}" }}\t{{ "{{.Ports}}" }}\t{{ "{{.Image}}" }}' 2>/dev/null || true
+          if id aihost-runtime >/dev/null 2>&1; then
+            echo "--- aihost-runtime rootless ---"
+            sudo -u aihost-runtime XDG_RUNTIME_DIR=/run/user/$(id -u aihost-runtime) \
+              podman ps -a --format 'table {{ "{{.Names}}" }}\t{{ "{{.Status}}" }}\t{{ "{{.Ports}}" }}\t{{ "{{.Image}}" }}' 2>/dev/null || true
+          fi
+          echo "=== PROCESSES_INFERENCE ==="
+          ps -eo pid,user,rss,vsz,pcpu,pmem,args --sort=-rss | awk 'NR==1 || /llama|vllm|sglang|orchestrator|podman|comfy/ {print}' | head -80
+          echo "=== CGROUP_LIMITS_LLAMA ==="
+          for u in $(systemctl list-units --type=service --all 'llama-hip*' --no-legend | awk '{print $1}'); do
+            echo "-- $u --"
+            systemctl show "$u" -p FragmentPath -p ActiveState -p SubState -p MainPID -p MemoryCurrent -p MemoryMax -p MemoryHigh -p Environment -p ExecStart 2>/dev/null || true
+            systemctl cat "$u" 2>/dev/null | sed 's/--api-key[^ ]*/--api-key-file <REDACTED>/g; s/api-key[^ ]*/api-key <REDACTED>/g' || true
+          done
+          echo "=== GATEWAY_UNIT ==="
+          systemctl show aihost-orchestrator-gateway.service -p ActiveState -p SubState -p MainPID -p FragmentPath 2>/dev/null || true
+          systemctl is-active aihost-orchestrator-gateway.service 2>/dev/null || true
+          echo "=== MODEL_TREE ==="
+          if [ -d /var/lib/local-ai/models ]; then
+            find /var/lib/local-ai/models -type f \( -name '*.gguf' -o -name '*.safetensors' -o -name 'config.json' \) -printf '%s\t%p\n' 2>/dev/null | sort -k2 | head -200
+            du -sh /var/lib/local-ai/models/* 2>/dev/null | sort -h | tail -40
+          fi
+          echo "=== DISK_LOCAL_AI ==="
+          df -h /var/lib/local-ai
+          echo "=== PRODUCTION_HEALTH_LOOPBACK ==="
+          # Do not print API keys; only status codes.
+          code=$(curl -s -o /dev/null -w '%{http_code}' -m 5 http://127.0.0.1:8101/health || echo fail)
+          echo "llama_8101_health_http=$code"
+          codeg=$(curl -s -o /dev/null -w '%{http_code}' -m 5 http://127.0.0.1:8010/health || echo fail)
+          echo "gateway_8010_health_http=$codeg"
+        } >"$OUT" 2>&1
+        echo "$OUT"
+      args:
+        executable: /bin/bash
+      register: memqual_baseline_shell
+
+    - name: Fetch baseline text to controller
+      ansible.builtin.fetch:
+        src: "{{ memqual_remote_tmp }}/baseline.txt"
+        dest: "{{ memqual_report_root }}/01-baseline.txt"
+        flat: true
+
+    - name: Collect llama /props without secrets
+      ansible.builtin.shell: |
+        set -eu
+        KEYFILE=/etc/local-ai/llama-hip/qwen3_8_27b_q4km/worker-api-key
+        OUT="{{ memqual_remote_tmp }}/props.json"
+        if [ -r "$KEYFILE" ]; then
+          KEY=$(tr -d '\n' < "$KEYFILE")
+          curl -sS -m 10 -H "Authorization: Bearer $KEY" http://127.0.0.1:8101/props >"$OUT" || echo '{}' >"$OUT"
+          curl -sS -m 10 -H "Authorization: Bearer $KEY" http://127.0.0.1:8101/health >"{{ memqual_remote_tmp }}/health.json" || echo '{}' >"{{ memqual_remote_tmp }}/health.json"
+        else
+          echo '{"error":"worker key missing"}' >"$OUT"
+          echo '{}' >"{{ memqual_remote_tmp }}/health.json"
+        fi
+        # Sanitize accidental key echoes (none expected in props)
+        python3 - <<'PY'
+        import json,re,pathlib
+        for name in ["props.json","health.json"]:
+          p=pathlib.Path("{{ memqual_remote_tmp }}")/name
+          text=p.read_text()
+          text=re.sub(r'(?i)(api[_-]?key["\']?\s*[:=]\s*["\']?)[^"\',\s]+', r'\1<REDACTED>', text)
+          p.write_text(text)
+        PY
+      args:
+        executable: /bin/bash
+      register: memqual_props
+
+    - name: Fetch props and health JSON
+      ansible.builtin.fetch:
+        src: "{{ item.src }}"
+        dest: "{{ memqual_report_root }}/{{ item.dest }}"
+        flat: true
+      loop:
+        - {src: "{{ memqual_remote_tmp }}/props.json", dest: "02-llama-props.json"}
+        - {src: "{{ memqual_remote_tmp }}/health.json", dest: "02-llama-health.json"}
+
+    - name: Probe GGUF metadata for installed models (n_ctx_train / rope)
+      ansible.builtin.shell: |
+        set -eu
+        OUT="{{ memqual_remote_tmp }}/gguf_meta.json"
+        python3 - <<'PY'
+        import json, os, struct, pathlib
+        root = pathlib.Path("/var/lib/local-ai/models")
+        results = []
+
+        def read_gguf_meta(path, max_keys=80):
+            meta = {"path": str(path), "size_bytes": path.stat().st_size}
+            try:
+                with path.open("rb") as f:
+                    magic = f.read(4)
+                    if magic != b"GGUF":
+                        meta["error"] = "not_gguf"
+                        return meta
+                    version = struct.unpack("<I", f.read(4))[0]
+                    tensor_count, kv_count = struct.unpack("<QQ", f.read(16))
+                    meta["gguf_version"] = version
+                    meta["tensor_count"] = tensor_count
+                    meta["kv_count"] = kv_count
+
+                    def read_string():
+                        (n,) = struct.unpack("<Q", f.read(8))
+                        return f.read(n).decode("utf-8", "replace")
+
+                    TYPE_SIZE = {0:1,1:1,2:2,3:2,4:4,5:4,6:4,9:8,10:8,11:8}
+
+                    def skip_string():
+                        (n,) = struct.unpack("<Q", f.read(8))
+                        f.seek(n, 1)
+
+                    def skip_val(t):
+                        if t in TYPE_SIZE:
+                            f.seek(TYPE_SIZE[t], 1)
+                            return
+                        if t == 7:
+                            skip_string()
+                            return
+                        if t == 8:
+                            (at,) = struct.unpack("<I", f.read(4))
+                            (n,) = struct.unpack("<Q", f.read(8))
+                            if at in TYPE_SIZE:
+                                f.seek(TYPE_SIZE[at] * n, 1)
+                            elif at == 7:
+                                for _ in range(n):
+                                    skip_string()
+                            else:
+                                for _ in range(n):
+                                    skip_val(at)
+                            return
+                        raise ValueError(f"unknown type {t}")
+
+                    def read_val(t):
+                        if t == 0: return struct.unpack("?", f.read(1))[0]
+                        if t == 1: return struct.unpack("<b", f.read(1))[0]
+                        if t == 2: return struct.unpack("<H", f.read(2))[0]
+                        if t == 3: return struct.unpack("<h", f.read(2))[0]
+                        if t == 4: return struct.unpack("<I", f.read(4))[0]
+                        if t == 5: return struct.unpack("<i", f.read(4))[0]
+                        if t == 6: return struct.unpack("<f", f.read(4))[0]
+                        if t == 7: return read_string()
+                        if t == 8:  # array — never materialize; skip payload
+                            (at,) = struct.unpack("<I", f.read(4))
+                            (n,) = struct.unpack("<Q", f.read(8))
+                            if at in TYPE_SIZE:
+                                f.seek(TYPE_SIZE[at] * n, 1)
+                            elif at == 7:
+                                for _ in range(min(n, 8)):
+                                    skip_string() if False else None
+                                # Always skip remaining by byte-accurate skip_string loop
+                                # Reset: already consumed none; re-read not possible. Do full skip:
+                                raise RuntimeError("internal: use skip path")
+                            else:
+                                for _ in range(n):
+                                    skip_val(at)
+                            return {"type": at, "len": n, "sample": []}
+                        if t == 9: return struct.unpack("<d", f.read(8))[0]
+                        if t == 10: return struct.unpack("<Q", f.read(8))[0]
+                        if t == 11: return struct.unpack("<q", f.read(8))[0]
+                        raise ValueError(f"unknown type {t}")
+
+                    interesting = {}
+                    want_substrings = (
+                        "context", "ctx", "rope", "yarn", "architecture", "name",
+                        "block_count", "embedding", "attention.head", "expert",
+                        "general.architecture", "general.name", "general.file_type",
+                        "tokenizer.ggml.model", "tokenizer.ggml.pre",
+                    )
+                    for _ in range(kv_count):
+                        key = read_string()
+                        (vt,) = struct.unpack("<I", f.read(4))
+                        keep = any(s in key.lower() for s in want_substrings)
+                        if keep and vt != 8:
+                            val = read_val(vt)
+                            if isinstance(val, str) and len(val) > 200:
+                                val = val[:200] + "…"
+                            interesting[key] = val
+                        else:
+                            if keep and vt == 8:
+                                (at,) = struct.unpack("<I", f.read(4))
+                                (n,) = struct.unpack("<Q", f.read(8))
+                                interesting[key] = {"type": at, "len": n, "omitted": True}
+                                if at in TYPE_SIZE:
+                                    f.seek(TYPE_SIZE[at] * n, 1)
+                                elif at == 7:
+                                    for __ in range(n):
+                                        skip_string()
+                                else:
+                                    for __ in range(n):
+                                        skip_val(at)
+                            else:
+                                skip_val(vt)
+                    meta["interesting_kv"] = interesting
+            except Exception as e:
+                meta["error"] = str(e)
+            return meta
+
+        if root.exists():
+            for p in sorted(root.rglob("*.gguf")):
+                results.append(read_gguf_meta(p))
+        pathlib.Path("{{ memqual_remote_tmp }}/gguf_meta.json").write_text(json.dumps(results, indent=2))
+        print(f"models={len(results)}")
+        PY
+      args:
+        executable: /bin/bash
+      register: memqual_gguf
+
+    - name: Fetch GGUF metadata
+      ansible.builtin.fetch:
+        src: "{{ memqual_remote_tmp }}/gguf_meta.json"
+        dest: "{{ memqual_report_root }}/03-gguf-meta.json"
+        flat: true
+
+    - name: Capture current inventory worker config (sanitized)
+      ansible.builtin.copy:
+        dest: "{{ memqual_report_root }}/04-inventory-worker-config.json"
+        mode: "0644"
+        content: |
+          {{
+            {
+              'llama_cpp_hip_enabled': hostvars[inventory_hostname].llama_cpp_hip_enabled | default(false),
+              'llama_cpp_hip_digest': hostvars[inventory_hostname].llama_cpp_hip_digest | default(''),
+              'llama_cpp_hip_host': hostvars[inventory_hostname].llama_cpp_hip_host | default(''),
+              'llama_cpp_hip_workers': hostvars[inventory_hostname].llama_cpp_hip_workers | default({}),
+              'orchestrator_gateway_workers': hostvars[inventory_hostname].orchestrator_gateway_workers | default([]),
+              'context_limit_note': 'context 65536 is set in llama_cpp_hip_workers.*.context and orchestrator_gateway_workers.*.context_limit',
+            } | to_nice_json
+          }}
+      become: false
+      delegate_to: localhost
+
+    - name: Write stamp pointer for follow-on playbooks
+      ansible.builtin.copy:
+        dest: "{{ playbook_dir }}/../../reports/ms-s1-memory-qualification/LATEST_STAMP"
+        mode: "0644"
+        content: "{{ memqual_stamp }}\n"
+      become: false
+      delegate_to: localhost
+      run_once: true
+
+    - name: Leave remote scratch for follow-on tests (record path)
+      ansible.builtin.copy:
+        dest: "{{ memqual_report_root }}/05-remote-tmp.path"
+        mode: "0644"
+        content: "{{ memqual_remote_tmp }}\n"
+      become: false
+      delegate_to: localhost
+
+    - name: Summarize baseline collection
+      ansible.builtin.debug:
+        msg: "Baseline written to {{ memqual_report_root }} (remote {{ memqual_remote_tmp }})"

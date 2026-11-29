@@ -1,0 +1,8 @@
+[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
+Origin: <adhoc 'shell' task>
+
+{'action': 'shell', 'args': {'_raw_params': 'python3 -c "\nimport os, signal, subprocess, [...]
+
+ai-ms-s1-max-01 | FAILED | rc=-15 >>
+killed 377927
+killed 377933The command exited with a non-zero return code.

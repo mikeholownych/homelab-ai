@@ -1,0 +1,50 @@
+ai-ms-s1-max-01 | CHANGED | rc=0 >>
+AMDGPU_TARGETS:UNINITIALIZED=gfx1151
+GPU_TARGETS:UNINITIALIZED=gfx1151
+=== ldd hip ===
+	libllama-common.so.0 => /var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/build-linux-rocm/bin/libllama-common.so.0 (0x00007d5540c00000)
+	libmtmd.so.0 => /var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/build-linux-rocm/bin/libmtmd.so.0 (0x00007d55410f2000)
+	libllama.so.0 => /var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/build-linux-rocm/bin/libllama.so.0 (0x00007d5540800000)
+	libggml.so.0 => /var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/build-linux-rocm/bin/libggml.so.0 (0x00007d5541b5e000)
+	libggml-base.so.0 => /var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/build-linux-rocm/bin/libggml-base.so.0 (0x00007d5540731000)
+	libggml-cpu.so.0 => /var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/build-linux-rocm/bin/libggml-cpu.so.0 (0x00007d553f400000)
+	libggml-hip.so.0 => /var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/build-linux-rocm/bin/libggml-hip.so.0 (0x00007d553b400000)
+	libhipblas.so.3 => /opt/rocm-7.2.0/lib/libhipblas.so.3 (0x00007d553f724000)
+	librocblas.so.5 => /opt/rocm-7.2.0/lib/librocblas.so.5 (0x00007d5538200000)
+	libamdhip64.so.7 => /opt/rocm-7.2.0/lib/libamdhip64.so.7 (0x00007d5536800000)
+	librocsolver.so.0 => /opt/rocm-7.2.0/lib/librocsolver.so.0 (0x00007d54fee00000)
+	libhipblaslt.so.1 => /opt/rocm-7.2.0/lib/libhipblaslt.so.1 (0x00007d54fe800000)
+	librocprofiler-register.so.0 => /opt/rocm-7.2.0/lib/librocprofiler-register.so.0 (0x00007d55406a2000)
+	libhsa-runtime64.so.1 => /opt/rocm-7.2.0/lib/libhsa-runtime64.so.1 (0x00007d54fe200000)
+	libroctx64.so.4 => /opt/rocm-7.2.0/lib/libroctx64.so.4 (0x00007d55410cf000)
+	librocroller.so.1 => /opt/rocm-7.2.0/lib/librocroller.so.1 (0x00007d54fc000000)
+	libdrm.so.2 => /opt/amdgpu/lib/x86_64-linux-gnu/libdrm.so.2 (0x00007d5540be7000)
+	libdrm_amdgpu.so.1 => /opt/amdgpu/lib/x86_64-linux-gnu/libdrm_amdgpu.so.1 (0x00007d5540bd8000)
+	libamd_comgr.so.3 => /opt/rocm-7.2.0/lib/../lib/libamd_comgr.so.3 (0x00007d54f2600000)
+=== gfx1151 in binary ===
+=== model meta ===
+{
+  "local_dir": "/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S",
+  "revision": "f5d175de2cf7f720d45d6064019a81fcf056e986",
+  "quant": "UD-IQ1_S",
+  "publisher": "unsloth",
+  "files": [
+    {
+      "path": "UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf",
+      "size": 10946618
+    },
+    {
+      "path": "UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00002-of-00003.gguf",
+      "size": 37568095648
+    },
+    {
+      "path": "UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00003-of-00003.gguf",
+      "size": 28800138432
+    }
+  ],
+  "total_bytes": 66379180698
+}=== sha ===
+df6ba2c00267aa4853231fdb203ba76b67b7eadcfb372df65842760b9efa1a8d  ./UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf
+7101e65fb6084e65c9e2c678291d8b6b62dfcce89c422958633cf5585a68cbb6  ./UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00002-of-00003.gguf
+05716382c280d999b81afff92b2d527fadbfd926ac225ffdc273f2d1d13331c6  ./UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00003-of-00003.gguf
+/dev/mapper/ubuntu--vg-local--ai--lv  1.0T  358G  667G  35% /var/lib/local-ai

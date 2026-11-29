@@ -1,0 +1,80 @@
+[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
+Origin: <adhoc 'shell' task>
+
+{'action': 'shell', 'args': {'_raw_params': 'set -eu; echo "=== DISK ==="; df -hT / /var/lib/local-ai; python3 - [...]
+
+ai-ms-s1-max-01 | FAILED | rc=1 >>
+=== DISK ===
+Filesystem                           Type  Size  Used Avail Use% Mounted on
+/dev/mapper/ubuntu--vg-ubuntu--lv    ext4   98G   57G   37G  61% /
+/dev/mapper/ubuntu--vg-local--ai--lv xfs   1.0T  295G  729G  29% /var/lib/local-ai
+local-ai total_gib=1023.5 used_gib=294.9 free_gib=728.6 free_pct=71.2
+after_67gib_free_pct=64.6 ok_20pct=True
+=== MODELS FLASH/NEXT/35B ===
+/var/lib/local-ai/models/hub/triton/WETVOMUOCJUA4AYQOWJEXADONIF5TE5R5LTEDW54LRMXYQABOUPA/reshape_and_cache_kernel_flash.source
+/var/lib/local-ai/models/hub/triton/WETVOMUOCJUA4AYQOWJEXADONIF5TE5R5LTEDW54LRMXYQABOUPA/reshape_and_cache_kernel_flash.ttir
+/var/lib/local-ai/models/hub/triton/WETVOMUOCJUA4AYQOWJEXADONIF5TE5R5LTEDW54LRMXYQABOUPA/reshape_and_cache_kernel_flash.ttgir
+/var/lib/local-ai/models/hub/triton/WETVOMUOCJUA4AYQOWJEXADONIF5TE5R5LTEDW54LRMXYQABOUPA/reshape_and_cache_kernel_flash.llir
+/var/lib/local-ai/models/hub/triton/WETVOMUOCJUA4AYQOWJEXADONIF5TE5R5LTEDW54LRMXYQABOUPA/reshape_and_cache_kernel_flash.amdgcn
+/var/lib/local-ai/models/hub/triton/WETVOMUOCJUA4AYQOWJEXADONIF5TE5R5LTEDW54LRMXYQABOUPA/reshape_and_cache_kernel_flash.hsaco
+/var/lib/local-ai/models/hub/triton/WETVOMUOCJUA4AYQOWJEXADONIF5TE5R5LTEDW54LRMXYQABOUPA/reshape_and_cache_kernel_flash.json
+/var/lib/local-ai/models/hub/triton/WETVOMUOCJUA4AYQOWJEXADONIF5TE5R5LTEDW54LRMXYQABOUPA/__grp__reshape_and_cache_kernel_flash.json
+/var/lib/local-ai/models/hub/triton/R6RTJDSIS5PHLVQWB2Y536NQN35FGN5XL5RDZMEAOQ4HZUEO4ZFA/create_flashinfer_kv_indices_triton.source
+/var/lib/local-ai/models/hub/triton/R6RTJDSIS5PHLVQWB2Y536NQN35FGN5XL5RDZMEAOQ4HZUEO4ZFA/create_flashinfer_kv_indices_triton.ttir
+/var/lib/local-ai/models/hub/triton/R6RTJDSIS5PHLVQWB2Y536NQN35FGN5XL5RDZMEAOQ4HZUEO4ZFA/create_flashinfer_kv_indices_triton.ttgir
+/var/lib/local-ai/models/hub/triton/R6RTJDSIS5PHLVQWB2Y536NQN35FGN5XL5RDZMEAOQ4HZUEO4ZFA/create_flashinfer_kv_indices_triton.llir
+/var/lib/local-ai/models/hub/triton/R6RTJDSIS5PHLVQWB2Y536NQN35FGN5XL5RDZMEAOQ4HZUEO4ZFA/create_flashinfer_kv_indices_triton.amdgcn
+/var/lib/local-ai/models/hub/triton/R6RTJDSIS5PHLVQWB2Y536NQN35FGN5XL5RDZMEAOQ4HZUEO4ZFA/create_flashinfer_kv_indices_triton.hsaco
+/var/lib/local-ai/models/hub/triton/R6RTJDSIS5PHLVQWB2Y536NQN35FGN5XL5RDZMEAOQ4HZUEO4ZFA/create_flashinfer_kv_indices_triton.json
+/var/lib/local-ai/models/hub/triton/R6RTJDSIS5PHLVQWB2Y536NQN35FGN5XL5RDZMEAOQ4HZUEO4ZFA/__grp__create_flashinfer_kv_indices_triton.json
+/var/lib/local-ai/models/hub/triton/65ZZPSEAMYAHXOUGYZ7RZ6DC7B4BHNELH3Z4MZ7CU6FQXCPSA6GQ/create_flashinfer_kv_indices_triton.source
+/var/lib/local-ai/models/hub/triton/65ZZPSEAMYAHXOUGYZ7RZ6DC7B4BHNELH3Z4MZ7CU6FQXCPSA6GQ/create_flashinfer_kv_indices_triton.ttir
+/var/lib/local-ai/models/hub/triton/65ZZPSEAMYAHXOUGYZ7RZ6DC7B4BHNELH3Z4MZ7CU6FQXCPSA6GQ/create_flashinfer_kv_indices_triton.ttgir
+/var/lib/local-ai/models/hub/triton/65ZZPSEAMYAHXOUGYZ7RZ6DC7B4BHNELH3Z4MZ7CU6FQXCPSA6GQ/create_flashinfer_kv_indices_triton.llir
+/var/lib/local-ai/models/hub/triton/65ZZPSEAMYAHXOUGYZ7RZ6DC7B4BHNELH3Z4MZ7CU6FQXCPSA6GQ/create_flashinfer_kv_indices_triton.amdgcn
+/var/lib/local-ai/models/hub/triton/65ZZPSEAMYAHXOUGYZ7RZ6DC7B4BHNELH3Z4MZ7CU6FQXCPSA6GQ/create_flashinfer_kv_indices_triton.hsaco
+/var/lib/local-ai/models/hub/triton/65ZZPSEAMYAHXOUGYZ7RZ6DC7B4BHNELH3Z4MZ7CU6FQXCPSA6GQ/create_flashinfer_kv_indices_triton.json
+/var/lib/local-ai/models/hub/triton/65ZZPSEAMYAHXOUGYZ7RZ6DC7B4BHNELH3Z4MZ7CU6FQXCPSA6GQ/__grp__create_flashinfer_kv_indices_triton.json
+/var/lib/local-ai/models/hub/triton/MEMARKSZUOFFEFVJZPOXFMVBR4KUORKMIW47AUBMJN324XG7FRLA/reshape_and_cache_kernel_flash.source
+/var/lib/local-ai/models/hub/triton/MEMARKSZUOFFEFVJZPOXFMVBR4KUORKMIW47AUBMJN324XG7FRLA/reshape_and_cache_kernel_flash.ttir
+/var/lib/local-ai/models/hub/triton/MEMARKSZUOFFEFVJZPOXFMVBR4KUORKMIW47AUBMJN324XG7FRLA/reshape_and_cache_kernel_flash.ttgir
+/var/lib/local-ai/models/hub/triton/MEMARKSZUOFFEFVJZPOXFMVBR4KUORKMIW47AUBMJN324XG7FRLA/reshape_and_cache_kernel_flash.llir
+/var/lib/local-ai/models/hub/triton/MEMARKSZUOFFEFVJZPOXFMVBR4KUORKMIW47AUBMJN324XG7FRLA/reshape_and_cache_kernel_flash.amdgcn
+/var/lib/local-ai/models/hub/triton/MEMARKSZUOFFEFVJZPOXFMVBR4KUORKMIW47AUBMJN324XG7FRLA/reshape_and_cache_kernel_flash.hsaco
+/var/lib/local-ai/models/hub/triton/MEMARKSZUOFFEFVJZPOXFMVBR4KUORKMIW47AUBMJN324XG7FRLA/reshape_and_cache_kernel_flash.json
+/var/lib/local-ai/models/hub/triton/MEMARKSZUOFFEFVJZPOXFMVBR4KUORKMIW47AUBMJN324XG7FRLA/__grp__reshape_and_cache_kernel_flash.json
+/var/lib/local-ai/models/hub/triton/A7OBG56JQDUDASFNPFV3MW4RNWXABUGTQ6VAKX3NR5DIHAZRU3YQ/reshape_and_cache_kernel_flash.source
+/var/lib/local-ai/models/hub/triton/A7OBG56JQDUDASFNPFV3MW4RNWXABUGTQ6VAKX3NR5DIHAZRU3YQ/reshape_and_cache_kernel_flash.ttir
+/var/lib/local-ai/models/hub/triton/A7OBG56JQDUDASFNPFV3MW4RNWXABUGTQ6VAKX3NR5DIHAZRU3YQ/reshape_and_cache_kernel_flash.ttgir
+/var/lib/local-ai/models/hub/triton/A7OBG56JQDUDASFNPFV3MW4RNWXABUGTQ6VAKX3NR5DIHAZRU3YQ/reshape_and_cache_kernel_flash.llir
+/var/lib/local-ai/models/hub/triton/A7OBG56JQDUDASFNPFV3MW4RNWXABUGTQ6VAKX3NR5DIHAZRU3YQ/reshape_and_cache_kernel_flash.amdgcn
+/var/lib/local-ai/models/hub/triton/A7OBG56JQDUDASFNPFV3MW4RNWXABUGTQ6VAKX3NR5DIHAZRU3YQ/reshape_and_cache_kernel_flash.hsaco
+/var/lib/local-ai/models/hub/triton/A7OBG56JQDUDASFNPFV3MW4RNWXABUGTQ6VAKX3NR5DIHAZRU3YQ/reshape_and_cache_kernel_flash.json
+/var/lib/local-ai/models/hub/triton/A7OBG56JQDUDASFNPFV3MW4RNWXABUGTQ6VAKX3NR5DIHAZRU3YQ/__grp__reshape_and_cache_kernel_flash.json
+241M	/var/lib/local-ai/models/hub
+4.0G	/var/lib/local-ai/models/Qwen3-4B-Instruct-2507-GGUF
+7.6G	/var/lib/local-ai/models/Qwen3-4B-Instruct-2507
+17G	/var/lib/local-ai/models/gguf
+28G	/var/lib/local-ai/models/Qwen3.6-35B-A3B-GGUF
+30G	/var/lib/local-ai/models/Qwen3-Coder-30B-A3B-Instruct-FP8
+31G	/var/lib/local-ai/models/Qwen3-Coder-30B-A3B-Instruct-GGUF
+35G	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8
+=== ROCM/HIP ===
+7.2.0
+/usr/bin/hipconfig
+/usr/bin/rocminfo
+7.2.26015-fc0010cf6a  Name:                    AMD RYZEN AI MAX+ 395 w/ Radeon 8060S
+  Marketing Name:          AMD RYZEN AI MAX+ 395 w/ Radeon 8060S
+  Vendor Name:             CPU                                
+  Name:                    gfx1151                            
+  Marketing Name:          AMD Radeon Graphics                
+  Vendor Name:             AMD                                
+      Name:                    amdgcn-amd-amdhsa--gfx1151         
+      Name:                    amdgcn-amd-amdhsa--gfx11-generic   
+  Name:                    aie2p                              
+  Marketing Name:          RyzenAI-npu5                       
+  Vendor Name:             AMD                                
+=== BUILD TOOLS ===
+/usr/bin/g++
+/usr/bin/git
+/usr/bin/python3The command exited with a non-zero return code.

@@ -1,0 +1,13 @@
+PIN_TAG=261122.341
+PIN_SHA=4cb86d291ae7a4ac494489f1b3f071e3bfce9942
+PIN_DATE=2026-11-22
+TARBALL=/home/mike/work/inferssd-eval/inferssd-261122.341-4cb86d2.tar.gz
+TARBALL_SHA256=85daa5b4259040ba1aec97e87ea4d4ed076673343c5e7233b648c7813a26a1cd
+README_STATUS=Linux (CUDA · ROCm · Vulkan in progress)
+QUICKSTART_STATUS=documents Linux/AMD ROCm build (linux-rocm preset); GPU_TARGETS; GGML_HIP_NO_VMM=ON default
+AMD_QUALIFICATION=unqualified_until_tested
+GFX1151_IN_VENDOR_HIP=yes (engine/ggml/src/ggml-cuda/vendors/hip.h defines __gfx1151__)
+BUILD_FLAGS_DOC=HIPCXX="$(hipconfig -l)/clang++" cmake --preset linux-rocm ; set GPU_TARGETS=gfx1151 for explicit arch
+MODEL_CANDIDATE=unsloth/Qwen3.8-Flash-Next-GGUF UD-IQ1_S (~61.8 GiB measured API; README lists 66.4 GB)
+MODEL_LICENSE=qwen-community-1.0 (license:other / license_name qwen-community-1.0)
+MODEL_REPO_SHA=f5d175de2cf7f720d45d6064019a81fcf056e986

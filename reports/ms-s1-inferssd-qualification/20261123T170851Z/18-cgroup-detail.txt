@@ -1,0 +1,35 @@
+ai-ms-s1-max-01 | CHANGED | rc=0 >>
+CGREP
+0::/system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope
+
+path=/system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope
+memory.current=2516344832
+memory.max=131737915392
+memory.high=max
+memory.swap.max=0
+memory.swap.current=0
+memory.peak=6841921536
+
+● inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope - [systemd-run] /var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/venv/bin/python -I -m inferssd.platform.worker --worker --spec /var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/runtime.json --socket /tmp/inferssd-native-lease-5vghlfey/lease.sock --lock-dev 64513 --lock-ino 629162028
+     Loaded: loaded (/run/systemd/transient/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope; transient)
+  Transient: yes
+     Active: active (running) since Mon 2026-11-23 17:29:47 UTC; 1h 35min ago
+ Invocation: 6884ab3cc55245ca854bdfb111b0d576
+      Tasks: 77 (limit: 134355)
+     Memory: 2.3G (max: 122.6G, swap max: 0B, available: 46G, peak: 6.3G)
+        CPU: 1d 6h 37min 17.649s
+     CGroup: /system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope
+             ├─315841 /var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/venv/bin/python -I -m inferssd.platform.worker --worker --spec /var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/runtime.json --socket /tmp/inferssd-native-lease-5vghlfey/lease.sock --lock-dev 64513 --lock-ino 629162028
+             └─315842 /var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/build-linux-rocm/bin/inferssd-server -m /var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf --ssd-settings /var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/settings.ssd --ssd-telemetry /var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/native-events.jsonl --ssd-no-layer-events --mmap --no-repack --fit off --no-warmup -ngl 99 -c 65536 -b 65536 -ub 65536 -t 31 -tb 31 --cache-disk /root/.cache/inferssd/prompts/Qwen3.8-Flash-Next-UD-IQ1_S --cache-disk-mib 4096 --host 127.0.0.1 --port 8192 -np 1 --defer-experts --ctx-checkpoints 1
+
+Nov 23 17:29:47 ai-ms-s1-max-01 systemd[1]: Started inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope - [systemd-run] /var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/venv/bin/python -I -m inferssd.platform.worker --worker --spec /var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/runtime.json --socket /tmp/inferssd-native-lease-5vghlfey/lease.sock --lock-dev 64513 --lock-ino 629162028.
+inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope
+DIR=/sys/fs/cgroup/system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope
+memory.current=2516590592
+memory.max=131737915392
+memory.swap.max=0
+memory.swap.current=0
+
+ESTAB 0      0          127.0.0.1:8192      127.0.0.1:39382 users:(("inferssd-server",pid=315842,fd=30))                               
+ESTAB 0      0          127.0.0.1:39382     127.0.0.1:8192  users:(("python3",pid=377933,fd=3))                                        
+      51:18  377933 python3 /var/lib/local-ai/inferssd-eval/bin/inferssd_calibrated_measure.py --base http://127.0.0.1:8192 --out /var/lib/local-ai/inferssd-eval/runs/flashnext-ud-iq1s-ctx65536/measure_calibrated_8k.json --skip-long --timeout 3600

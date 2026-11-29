@@ -1,0 +1,20 @@
+2026-11-23T15:54:23Z
+MemTotal:       128650308 kB
+MemAvailable:   86778612 kB
+SwapTotal:       8388604 kB
+SwapFree:        8388272 kB
+/sys/class/drm/card1/device/mem_info_gtt_used=20313608192
+/sys/class/drm/card1/device/mem_info_gtt_total=65868955648
+/sys/class/drm/card1/device/mem_info_vram_used=192151552
+GPU: 0
+    MEM_USAGE:
+        TOTAL_VRAM: 512 MB
+        USED_VRAM: 183 MB
+        FREE_VRAM: 329 MB
+        TOTAL_VISIBLE_VRAM: 512 MB
+        USED_VISIBLE_VRAM: 183 MB
+        FREE_VISIBLE_VRAM: 329 MB
+        TOTAL_GTT: 62817 MB
+        USED_GTT: 19372 MB
+        FREE_GTT: 43445 MB
+

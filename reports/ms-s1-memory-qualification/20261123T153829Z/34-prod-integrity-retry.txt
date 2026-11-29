@@ -1,0 +1,6 @@
+ai-ms-s1-max-01 | CHANGED | rc=0 >>
+{"status":"ok"}{'http_status': 200, 'prompt_tokens': 31022, 'near_target': False, 'integrity': {'start_ok': True, 'mid_ok': True, 'end_ok': True}, 'message_keys': ['content', 'reasoning_content', 'role'], 'elapsed_s': 102.968}
+content ''
+reasoning "We need answer user's request. Need produce final exactly three lines:\nSTART=<the start marker>\nMID=<the mid marker>\nEND=<the end marker>\nNeed extract markers from prompt.\nPrompt:\nIMPORTANT_START: MARKER_START_ALPHA_918273\n...\nIMPORTANT_MID: MARKER_MID_BETA_564738\n...\nIMPORTANT_END: MARKER_END_GAMMA"
+prod=200
+gtt_used=20313608192

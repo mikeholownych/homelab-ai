@@ -1,0 +1,68 @@
+ai-ms-s1-max-01 | CHANGED | rc=0 >>
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=29
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=30
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=31
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=32
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=33
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=34
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=35
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=36
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=37
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=38
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=39
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=40
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=41
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=42
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=43
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=44
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=45
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=46
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=47
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=48
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=49
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=50
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=51
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=52
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=53
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=54
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=55
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=56
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=57
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=58
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=59
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=60
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=61
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=62
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=63
+ggml_cuda_alloc_reclaiming: device 0 allocation 28985.64 MiB OOM; reclaimer freed 23.19 MiB, retry=64
+graph_reserve: failed to allocate compute buffers
+reserve_graph_ubatch: graph reserve failed for ubatch=56064: failed to allocate compute pp buffers
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/src/ssd/cpu-runtime.h:442: CPU sink layer=3 failed: invalid CPU prefill expert ID or weight read_errors=0 fallback_count=0; output discarded
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/build-linux-rocm/bin/libggml-base.so.0(ggml_abort+0x166) [0x7453ff94bf66]
+===
+{
+  "prompt_chars": 224878,
+  "fill_chars_arg": 224928,
+  "tokenize": {
+    "path": "/tokenize",
+    "status": 200,
+    "n_tokens": 59987,
+    "elapsed_s": 0.078
+  },
+  "status": 0,
+  "elapsed_s": 68.173,
+  "usage": null,
+  "timings": null,
+  "message_keys": [],
+  "response_text": "",
+  "reasoning_text": "",
+  "integrity": {
+    "start_ok": false,
+    "mid_ok": false,
+    "end_ok": false
+  },
+  "error": "Remote end closed connection without response",
+  "transport_error": "Remote end closed connection without response"
+}
+
+479637 /bin/sh -c LOG=/var/lib/local-ai/inferssd-eval/state/runs/d8f39741eb0b456da639fa95ab04a760/server.log grep -E "60015|59987|error|fail|OOM|abort|truncated|prompt eval|new prompt|task 157|done request: POST /v1" "$LOG" | grep -v ssd_ | tail -40 echo === python3 -c "import json;d=json.load(open(\"/var/lib/local-ai/inferssd-eval/runs/flashnext-ud-iq1s-ctx65536/measure_calibrated_60k.json\")); print(json.dumps(d.get(\"long_fill\"),indent=2)[:3000])" curl -sS --max-time 10 http://127.0.0.1:8192/health; echo pgrep -af inferssd-server | head -2 curl: (7) Failed to connect to 127.0.0.1 port 8192 after 0 ms: Could not connect to server

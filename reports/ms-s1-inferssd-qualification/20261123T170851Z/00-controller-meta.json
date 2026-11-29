@@ -1,0 +1,15 @@
+{
+    "ansible_host": "10.0.8.6",
+    "controller": "mike-dev",
+    "install_root": "/var/lib/local-ai/inferssd-eval",
+    "inventory_host": "ai-ms-s1-max-01",
+    "listen": "127.0.0.1",
+    "model_quant": "UD-IQ1_S",
+    "model_repo": "unsloth/Qwen3.8-Flash-Next-GGUF",
+    "model_revision": "f5d175de2cf7f720d45d6064019a81fcf056e986",
+    "pin_sha": "4cb86d291ae7a4ac494489f1b3f071e3bfce9942",
+    "pin_tag": "261122.341",
+    "playbook": "playbooks/qualification/ms_s1_inferssd_eval.yml",
+    "stamp": "20261123T170851Z",
+    "test_port": 8192
+}

@@ -1,0 +1,19 @@
+ai-ms-s1-max-01 | CHANGED | rc=0 >>
+2026-11-23T17:03:25Z
+ai-ms-s1-max-01
+active
+active
+prod_health=200
+gateway_health=200
+MemTotal:       128650308 kB
+MemAvailable:   86878440 kB
+SwapTotal:       8388604 kB
+SwapFree:        8388268 kB
+pages_limit=16081288
+/sys/class/drm/card1/device/mem_info_gtt_total=65868955648
+/sys/class/drm/card1/device/mem_info_gtt_used=20313608192
+/sys/class/drm/card1/device/mem_info_vram_total=536870912
+CONTAINER ID  IMAGE                                                                                               COMMAND               CREATED       STATUS       PORTS       NAMES
+108a154df5bd  ghcr.io/ggml-org/llama.cpp@sha256:9c44da4d33fa3e1250ec910d3af7b7acd1154baef3fe0efda53d91ae4a9f4184  -m /models/qwen3....  19 hours ago  Up 19 hours              llama-hip-qwen3-8-27b
+391c1e410fd9f4cf2de2b510273b56a84c19ce18f4fa3bfb3774031dac4ef068  /var/lib/local-ai/models/Qwen3-4B-Instruct-2507-GGUF/Qwen3-4B-Instruct-2507-Q8_0.gguf
+322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482  /var/lib/local-ai/models/gguf/qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf

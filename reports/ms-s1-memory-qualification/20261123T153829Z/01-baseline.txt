@@ -1,0 +1,847 @@
+=== TIMESTAMP_UTC ===
+2026-11-23T15:38:33Z
+=== HOSTNAME ===
+ai-ms-s1-max-01
+=== OS ===
+PRETTY_NAME="Ubuntu 26.04.1 LTS"
+NAME="Ubuntu"
+VERSION_ID="26.04"
+VERSION="26.04.1 LTS (Resolute Raccoon)"
+VERSION_CODENAME=resolute
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+SUPPORT_URL="https://help.ubuntu.com/"
+BUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"
+PRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"
+UBUNTU_CODENAME=resolute
+LOGO=ubuntu-logo
+=== KERNEL ===
+Linux ai-ms-s1-max-01 7.0.0-44-generic #44-Ubuntu SMP PREEMPT_DYNAMIC Fri Nov  6 02:38:04 UTC 2026 x86_64 GNU/Linux
+=== UPTIME ===
+ 15:38:33 up 2 days, 11:38,  9 users,  load average: 0.35, 0.43, 0.44
+=== BIOS_FIRMWARE ===
+# dmidecode 3.6
+Getting SMBIOS data from sysfs.
+SMBIOS 3.7.0 present.
+
+Handle 0x0000, DMI type 0, 26 bytes
+BIOS Information
+	Vendor: American Megatrends International, LLC.
+	Version: 1.12
+	Release Date: 09/22/2026
+	Address: 0xF0000
+	Runtime Size: 64 kB
+	ROM Size: 32 MB
+	Characteristics:
+		PCI is supported
+		BIOS is upgradeable
+		BIOS shadowing is allowed
+		Boot from CD is supported
+		Selectable boot is supported
+		BIOS ROM is socketed
+		EDD is supported
+		ACPI is supported
+		BIOS boot specification is supported
+		Targeted content distribution is supported
+		UEFI is supported
+	BIOS Revision: 5.36
+	Firmware Revision: 0.17
+
+Handle 0x004B, DMI type 13, 22 bytes
+BIOS Language Information
+	Language Description Format: Long
+	Installable Languages: 1
+		en|US|iso8859-1
+	Currently Installed Language: en|US|iso8859-1
+
+=== CPU ===
+Architecture:                            x86_64
+CPU op-mode(s):                          32-bit, 64-bit
+Address sizes:                           48 bits physical, 48 bits virtual
+Byte Order:                              Little Endian
+CPU(s):                                  32
+On-line CPU(s) list:                     0-31
+Vendor ID:                               AuthenticAMD
+Model name:                              AMD RYZEN AI MAX+ 395 w/ Radeon 8060S
+CPU family:                              26
+Model:                                   112
+Thread(s) per core:                      2
+Core(s) per socket:                      16
+Socket(s):                               1
+Stepping:                                0
+Frequency boost:                         enabled
+CPU(s) scaling MHz:                      40%
+CPU max MHz:                             5187.5000
+CPU min MHz:                             625.0000
+BogoMIPS:                                5988.93
+Flags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good amd_lbr_v2 nopl xtopology nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpuid_fault cpb cat_l3 cdp_l3 hw_pstate ssbd mba perfmon_v2 ibrs ibpb stibp ibrs_enhanced vmmcall fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid cqm rdt_a avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves cqm_llc cqm_occup_llc cqm_mbm_total cqm_mbm_local user_shstk avx_vnni avx512_bf16 clzero irperf xsaveerptr rdpru wbnoinvd cppc arat npt lbrv svm_lock nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold avic v_vmsave_vmload vgif x2avic v_spec_ctrl vnmi avx512vbmi umip pku ospke avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq rdpid bus_lock_detect movdiri movdir64b overflow_recov succor smca fsrm avx512_vp2intersect flush_l1d amd_lbr_pmc_freeze
+Virtualization:                          AMD-V
+L1d cache:                               768 KiB (16 instances)
+L1i cache:                               512 KiB (16 instances)
+L2 cache:                                16 MiB (16 instances)
+L3 cache:                                64 MiB (2 instances)
+NUMA node(s):                            1
+NUMA node0 CPU(s):                       0-31
+Vulnerability Gather data sampling:      Not affected
+Vulnerability Ghostwrite:                Not affected
+Vulnerability Indirect target selection: Not affected
+Vulnerability Itlb multihit:             Not affected
+Vulnerability L1tf:                      Not affected
+Vulnerability Mds:                       Not affected
+Vulnerability Meltdown:                  Not affected
+Vulnerability Mmio stale data:           Not affected
+Vulnerability Old microcode:             Not affected
+Vulnerability Reg file data sampling:    Not affected
+Vulnerability Retbleed:                  Not affected
+Vulnerability Spec rstack overflow:      Mitigation; IBPB on VMEXIT only
+Vulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl
+=== MEMORY_FREE ===
+               total        used        free      shared  buff/cache   available
+Mem:           122Gi        39Gi        42Gi        11Gi        53Gi        82Gi
+Swap:          8.0Gi       328Ki       8.0Gi
+=== MEMINFO_KEY ===
+MemTotal:       128650308 kB
+MemFree:        44068180 kB
+MemAvailable:   86831040 kB
+Buffers:          788136 kB
+Cached:         51497244 kB
+SwapTotal:       8388604 kB
+SwapFree:        8388276 kB
+CommitLimit:    72713756 kB
+Committed_AS:   20730956 kB
+=== STORAGE ===
+Filesystem                           Type  Size  Used Avail Use% Mounted on
+/dev/mapper/ubuntu--vg-ubuntu--lv    ext4   98G   57G   37G  61% /
+/dev/mapper/ubuntu--vg-local--ai--lv xfs   1.0T  295G  729G  29% /var/lib/local-ai
+NAME                          SIZE TYPE FSTYPE      MOUNTPOINT        MODEL
+loop0                        66.8M loop squashfs    /snap/core24/1643 
+loop1                         1.5M loop squashfs    /snap/hwctl/123   
+loop2                        50.1M loop squashfs    /snap/snapd/27710 
+loop3                         1.5M loop squashfs    /snap/hwctl/131   
+nvme0n1                       1.8T disk                               CT2000E100SSD8
+├─nvme0n1p1                     1G part vfat        /boot/efi         
+├─nvme0n1p2                     2G part ext4        /boot             
+└─nvme0n1p3                   1.8T part LVM2_member                   
+  ├─ubuntu--vg-ubuntu--lv     100G lvm  ext4        /                 
+  └─ubuntu--vg-local--ai--lv    1T lvm  xfs         /var/lib/local-ai 
+=== TTM_PAGES_LIMIT ===
+pages_limit=16081288
+bytes=65868955648
+GiB=61.345
+GB=65.869
+ttm.page_pool_size=16081288
+=== AMDGPU_MODULE ===
+filename:       /lib/modules/7.0.0-44-generic/kernel/drivers/gpu/drm/amd/amdgpu/amdgpu.ko.zst
+srcversion:     33F1433450E7B3F0972D7EC
+vermagic:       7.0.0-44-generic SMP preempt mod_unload modversions 
+=== ROCM_VERSION ===
+7.2.0
+amd-smi-lib 26.2.1.70200-43~24.04
+amdgpu-core 1:7.2.70200-2278374.24.04
+amdgpu-install 30.30.0.0.30300000-2278356.24.04
+amdgpu-top 0.11.5-1
+rocm 7.2.0.70200-43~24.04
+rocm-cmake 0.14.0.70200-43~24.04
+rocm-core 7.2.0.70200-43~24.04
+rocm-dbgapi 0.77.4.70200-43~24.04
+rocm-debug-agent 2.1.0.70200-43~24.04
+rocm-developer-tools 7.2.0.70200-43~24.04
+rocm-device-libs 1.0.0.70200-43~24.04
+rocm-gdb 16.3.70200-43~24.04
+rocm-hip 7.2.0.70200-43~24.04
+rocm-llvm 22.0.0.26014.70200-43~24.04
+rocm-opencl 2.0.0.70200-43~24.04
+rocm-opencl-dev 2.0.0.70200-43~24.04
+rocm-opencl-sdk 7.2.0.70200-43~24.04
+rocm-openmp 7.2.0.70200-43~24.04
+rocm-smi-lib 7.8.0.70200-43~24.04
+rocminfo 1.0.0.70200-43~24.04
+=== ROCINFO_SUMMARY ===
+Agent 1                  
+  Name:                    AMD RYZEN AI MAX+ 395 w/ Radeon 8060S
+  Marketing Name:          AMD RYZEN AI MAX+ 395 w/ Radeon 8060S
+  Vendor Name:             CPU                                
+  Queue Min Size:          0(0x0)                             
+  Queue Max Size:          0(0x0)                             
+  Device Type:             CPU                                
+  Cache Info:              
+  Chip ID:                 0(0x0)                             
+  Cacheline Size:          64(0x40)                           
+  Pool Info:               
+      Segment:                 GLOBAL; FLAGS: FINE GRAINED        
+      Size:                    128650308(0x7ab0c44) KB            
+      Segment:                 GLOBAL; FLAGS: EXTENDED FINE GRAINED
+      Size:                    128650308(0x7ab0c44) KB            
+      Segment:                 GLOBAL; FLAGS: KERNARG, FINE GRAINED
+      Size:                    128650308(0x7ab0c44) KB            
+      Segment:                 GLOBAL; FLAGS: COARSE GRAINED      
+      Size:                    128650308(0x7ab0c44) KB            
+Agent 2                  
+  Name:                    gfx1151                            
+  Marketing Name:          AMD Radeon Graphics                
+  Vendor Name:             AMD                                
+  Queue Min Size:          64(0x40)                           
+  Queue Max Size:          131072(0x20000)                    
+  Device Type:             GPU                                
+  Cache Info:              
+  Chip ID:                 5510(0x1586)                       
+  Cacheline Size:          128(0x80)                          
+  Wavefront Size:          32(0x20)                           
+  Workgroup Max Size:      1024(0x400)                        
+  Max Waves Per CU:        32(0x20)                           
+  Grid Max Size:           4294967295(0xffffffff)             
+  Pool Info:               
+      Segment:                 GLOBAL; FLAGS: COARSE GRAINED      
+      Size:                    64325152(0x3d58620) KB             
+      Segment:                 GLOBAL; FLAGS: EXTENDED FINE GRAINED
+      Size:                    64325152(0x3d58620) KB             
+      Segment:                 GROUP                              
+      Size:                    64(0x40) KB                        
+      Name:                    amdgcn-amd-amdhsa--gfx1151         
+      Workgroup Max Size:      1024(0x400)                        
+      Grid Max Size:           4294967295(0xffffffff)             
+      FBarrier Max Size:       32                                 
+      Name:                    amdgcn-amd-amdhsa--gfx11-generic   
+      Workgroup Max Size:      1024(0x400)                        
+      Grid Max Size:           4294967295(0xffffffff)             
+      FBarrier Max Size:       32                                 
+Agent 3                  
+  Name:                    aie2p                              
+  Marketing Name:          RyzenAI-npu5                       
+  Vendor Name:             AMD                                
+  Queue Min Size:          64(0x40)                           
+  Queue Max Size:          64(0x40)                           
+  Device Type:             DSP                                
+  Cache Info:              
+  Chip ID:                 0(0x0)                             
+  Cacheline Size:          0(0x0)                             
+  Pool Info:               
+      Segment:                 GLOBAL; FLAGS: KERNARG, COARSE GRAINED
+      Size:                    128650308(0x7ab0c44) KB            
+      Segment:                 GLOBAL; FLAGS: COARSE GRAINED      
+      Size:                    65536(0x10000) KB                  
+      Segment:                 GLOBAL; FLAGS: COARSE GRAINED      
+      Size:                    128650308(0x7ab0c44) KB            
+=== AMD_SMI_HELP ===
+usage: amd-smi [-h]  ...
+
+AMD System Management Interface | Version: 26.2.1+fc0010cf6a | ROCm version: 7.2.0 |
+Platform: Linux Baremetal
+
+options:
+  -h, --help          show this help message and exit
+
+AMD-SMI Commands:
+                      Descriptions:
+    version           Display version information
+    list              List GPU information
+    static            Gets static information about the specified GPU
+    firmware (ucode)  Gets firmware information about the specified GPU
+    bad-pages         Gets bad page information about the specified GPU
+    metric            Gets metric/performance information about the specified GPU
+    process           Lists compute process information running on the specified GPU
+    event             Displays event information for the given GPU
+    topology          Displays topology information of the devices
+    set               Set options for devices
+    reset             Reset options for devices
+    monitor (dmon)    Monitor metrics for target devices
+    xgmi              Displays xgmi information of the devices
+    partition         Displays partition information of the devices
+    ras               Retrieve RAS (CPER) entries from the driver
+    node              Gets power information for the node
+
+For detailed help on specific commands: amd-smi [command] -h
+=== AMD_SMI_LIST_HELP ===
+usage: amd-smi list [-h] [-e] [-g GPU [GPU ...]] [--json | --csv] [--file FILE]
+                    [--loglevel LEVEL]
+
+AMD System Management Interface | Version: 26.2.1+fc0010cf6a | ROCm version: 7.2.0 | Platform: Linux Baremetal
+
+Lists all detected devices on the system.                            
+Lists the BDF, UUID, KFD_ID, NODE_ID, and Partition ID for each GPU and/or CPUs.                            
+In virtualization environments, it can also list VFs associated to each                            
+GPU with some basic information for each VF.
+
+List Arguments:
+  -h, --help               show this help message and exit
+  -e                       Enumeration mapping to other features.                            
+                               Includes CARD, RENDER, HSA_ID, HIP_ID, and HIP_UUID.
+
+Device Arguments:
+  -g, --gpu GPU [GPU ...]  Select a GPU ID, BDF, or UUID from the possible choices:
+                           ID: 0 | BDF: 0000:bd:00.0 | UUID: 00ff1586-0000-1000-8000-000000000000
+                             all | Selects all devices
+
+Command Modifiers:
+  --json                   Displays output in JSON format
+  --csv                    Displays output in CSV format
+  --file FILE              Saves output into a file on the provided path
+  --loglevel LEVEL         Set the logging level from the possible choices:
+                               DEBUG, INFO, WARNING, ERROR, CRITICAL
+=== AMD_SMI_STATIC_HELP ===
+usage: amd-smi static [-h] [-a] [-b] [-I] [-d] [-v] [-c] [-B] [-R] [-r] [-C [CLOCK ...]]
+                      [-p] [-l] [-P] [-x] [-u] [-g GPU [GPU ...]] [--json | --csv]
+                      [--file FILE] [--loglevel LEVEL]
+
+AMD System Management Interface | Version: 26.2.1+fc0010cf6a | ROCm version: 7.2.0 | Platform: Linux Baremetal
+
+If no GPU is specified, returns static information for all GPUs on the system.                                
+If no static argument is provided, all static information will be displayed.
+
+Static Arguments:
+  -h, --help               show this help message and exit
+  -a, --asic               All asic information
+  -b, --bus                All bus information
+  -I, --ifwi               All video bios/IFWI information (if available)
+  -d, --driver             Displays driver version
+  -v, --vram               All vram information
+  -c, --cache              All cache information
+  -B, --board              All board information
+  -R, --process-isolation  The process isolation status
+  -r, --ras                Displays RAS features information;
+                           	Sudo may be required for some features
+  -C, --clock [CLOCK ...]  Show one or more valid clock frequency levels. Available options:
+                           	SYS, DF, DCEF, SOC, MEM, VCLK0, VCLK1, DCLK0, DCLK1, ALL
+  -p, --partition          Partition information:
+                           	No longer available in default output.
+                           	Argument is required to display.
+                           	Ex. `amd-smi static -p` or use
+                           	`amd-smi partition -c -m`/`sudo amd-smi partition -a`
+  -l, --limit              All limit metric values (i.e. power and thermal limits)
+  -P, --soc-pstate         The available soc pstate policy
+  -x, --xgmi-plpd          The available XGMI per-link power down policy
+  -u, --numa               All numa node information
+
+Device Arguments:
+  -g, --gpu GPU [GPU ...]  Select a GPU ID, BDF, or UUID from the possible choices:
+                           ID: 0 | BDF: 0000:bd:00.0 | UUID: 00ff1586-0000-1000-8000-000000000000
+                             all | Selects all devices
+
+Command Modifiers:
+  --json                   Displays output in JSON format
+  --csv                    Displays output in CSV format
+  --file FILE              Saves output into a file on the provided path
+  --loglevel LEVEL         Set the logging level from the possible choices:
+                               DEBUG, INFO, WARNING, ERROR, CRITICAL
+=== AMD_SMI_METRIC_HELP ===
+usage: amd-smi metric [-h] [-m] [-u] [-p] [-c] [-t] [-P] [-e] [-k] [-V] [-b] [-G] [-f]
+                      [-C] [-o] [-l] [-x] [-E] [-v] [-w INTERVAL] [-W TIME]
+                      [-i ITERATIONS] [-g GPU [GPU ...]] [--json | --csv] [--file FILE]
+                      [--loglevel LEVEL]
+
+AMD System Management Interface | Version: 26.2.1+fc0010cf6a | ROCm version: 7.2.0 | Platform: Linux Baremetal
+
+If no GPU is specified, returns metric information for all GPUs on the system.                                
+If no metric argument is provided, all metric information will be displayed.
+
+Metric arguments:
+  -h, --help                   show this help message and exit
+  -m, --mem-usage              Memory usage per block
+  -u, --usage                  Displays engine usage information
+  -p, --power                  Current power usage
+  -c, --clock                  Average, max, and current clock frequencies
+  -t, --temperature            Current temperatures
+  -P, --pcie                   Current PCIe speed, width, and replay count
+  -e, --ecc                    Total number of ECC errors
+  -k, --ecc-blocks             Number of ECC errors per block
+  -V, --voltage                GPU voltage
+  -b, --base-board             base_board temperatures
+  -G, --gpu-board              gpu_board temperatures
+  -f, --fan                    Current fan speed
+  -C, --voltage-curve          Display voltage curve
+  -o, --overdrive              Current GFX and MEM clock overdrive level
+  -l, --perf-level             Current DPM performance level
+  -x, --xgmi-err               XGMI error information since last read
+  -E, --energy                 Amount of energy consumed
+  -v, --violation              Displays throttle accumulators;
+                                   Only available for MI300 or newer ASICs
+
+Watch Arguments:
+  -w, --watch INTERVAL         Reprint the command in a loop of INTERVAL seconds
+  -W, --watch_time TIME        The total duration of TIME to watch the command
+  -i, --iterations ITERATIONS  The total number of ITERATIONS to repeat the command
+
+Device Arguments:
+  -g, --gpu GPU [GPU ...]      Select a GPU ID, BDF, or UUID from the possible choices:
+                               ID: 0 | BDF: 0000:bd:00.0 | UUID: 00ff1586-0000-1000-8000-000000000000
+                                 all | Selects all devices
+
+Command Modifiers:
+  --json                       Displays output in JSON format
+  --csv                        Displays output in CSV format
+  --file FILE                  Saves output into a file on the provided path
+  --loglevel LEVEL             Set the logging level from the possible choices:
+                                   DEBUG, INFO, WARNING, ERROR, CRITICAL
+=== AMD_SMI_MONITOR_HELP ===
+usage: amd-smi monitor [-h] [-p] [-t] [-u] [-m] [-n] [-d] [-e] [-v] [-r] [-q] [-V]
+                       [-w INTERVAL] [-W TIME] [-i ITERATIONS] [-g GPU [GPU ...]]
+                       [--json | --csv] [--file FILE] [--loglevel LEVEL]
+
+AMD System Management Interface | Version: 26.2.1+fc0010cf6a | ROCm version: 7.2.0 | Platform: Linux Baremetal
+
+Monitor a target device for the specified arguments.                                  
+If no arguments are provided, all arguments will be enabled.                                  
+Use the watch arguments to run continuously.
+
+Monitor Arguments:
+  -h, --help                   show this help message and exit
+  -p, --power-usage            Monitor power usage and power cap in Watts
+  -t, --temperature            Monitor temperature in Celsius
+  -u, --gfx                    Monitor graphics utilization (%) and clock (MHz)
+  -m, --mem                    Monitor memory utilization (%) and clock (MHz)
+  -n, --encoder                Monitor encoder utilization (%) and clock (MHz)
+  -d, --decoder                Monitor decoder utilization (%) and clock (MHz)
+  -e, --ecc                    Monitor ECC single bit, ECC double bit, and PCIe replay error counts
+  -v, --vram-usage             Monitor memory usage in MB
+  -r, --pcie                   Monitor PCIe bandwidth in Mb/s
+  -q, --process                Enable Process information table below monitor output;
+                                   Process Name may require elevated permissions
+  -V, --violation              Monitor power and thermal violation status (%);
+                                   Only available for MI300 or newer ASICs
+
+Watch Arguments:
+  -w, --watch INTERVAL         Reprint the command in a loop of INTERVAL seconds
+  -W, --watch_time TIME        The total duration of TIME to watch the command
+  -i, --iterations ITERATIONS  The total number of ITERATIONS to repeat the command
+
+Device Arguments:
+  -g, --gpu GPU [GPU ...]      Select a GPU ID, BDF, or UUID from the possible choices:
+                               ID: 0 | BDF: 0000:bd:00.0 | UUID: 00ff1586-0000-1000-8000-000000000000
+                                 all | Selects all devices
+
+Command Modifiers:
+  --json                       Displays output in JSON format
+  --csv                        Displays output in CSV format
+  --file FILE                  Saves output into a file on the provided path
+  --loglevel LEVEL             Set the logging level from the possible choices:
+                                   DEBUG, INFO, WARNING, ERROR, CRITICAL
+=== AMD_SMI_SAFE_STATIC ===
+GPU: 0
+    ASIC:
+        MARKET_NAME: AMD Radeon Graphics
+        VENDOR_ID: 0x1002
+        VENDOR_NAME: Advanced Micro Devices Inc. [AMD/ATI]
+        SUBVENDOR_ID: 0x1f4c
+        DEVICE_ID: 0x1586
+        SUBSYSTEM_ID: 0xb026
+        REV_ID: 0xc1
+        ASIC_SERIAL: 0x0000000000000000
+        OAM_ID: N/A
+        NUM_COMPUTE_UNITS: 40
+        TARGET_GRAPHICS_VERSION: gfx1151
+    BUS:
+        BDF: 0000:bd:00.0
+        MAX_PCIE_WIDTH: N/A
+        MAX_PCIE_SPEED: N/A
+        PCIE_LEVELS: N/A
+        PCIE_INTERFACE_VERSION: N/A
+        SLOT_TYPE: N/A
+    IFWI:
+        NAME: AMD STRIX_HALO_GENERIC
+        BUILD_DATE: 2024/06/17 02:08
+        PART_NUMBER: 113-STRXLGEN-001
+        VERSION: 00107962
+    LIMIT:
+        PPT0:
+            MAX_POWER_LIMIT: N/A
+            MIN_POWER_LIMIT: N/A
+            SOCKET_POWER_LIMIT: N/A
+        PPT1:
+            MAX_POWER_LIMIT: N/A
+            MIN_POWER_LIMIT: N/A
+            SOCKET_POWER_LIMIT: N/A
+        SLOWDOWN_EDGE_TEMPERATURE: N/A
+        SLOWDOWN_HOTSPOT_TEMPERATURE: N/A
+        SLOWDOWN_VRAM_TEMPERATURE: N/A
+        SHUTDOWN_EDGE_TEMPERATURE: N/A
+        SHUTDOWN_HOTSPOT_TEMPERATURE: N/A
+        SHUTDOWN_VRAM_TEMPERATURE: N/A
+        PTL_STATE: N/A
+        PTL_FORMAT: N/A
+    DRIVER:
+        NAME: amdgpu
+        VERSION: Linuxversion7.0.0-44-generic(buildd@lcy02-amd64-068)(x86_64-linux-gnu-gcc(Ubuntu15.2.0-16ubuntu1)15.2.0,GNUld(GNUBinutilsforUbuntu)2.46)#44-UbuntuSMPPREEMPT_DYNAMICFriNov602:38:04UTC2026
+    BOARD:
+        MODEL_NUMBER: N/A
+        PRODUCT_SERIAL: N/A
+        FRU_ID: N/A
+        PRODUCT_NAME: Strix Halo [Radeon Graphics / Radeon 8050S Graphics / Radeon 8060S Graphics]
+        MANUFACTURER_NAME: Advanced Micro Devices, Inc. [AMD/ATI]
+    RAS:
+        EEPROM_VERSION: N/A
+        BAD_PAGE_THRESHOLD: N/A
+        BAD_PAGE_THRESHOLD_EXCEEDED: N/A
+        PARITY_SCHEMA: N/A
+        SINGLE_BIT_SCHEMA: N/A
+        DOUBLE_BIT_SCHEMA: N/A
+        POISON_SCHEMA: N/A
+        ECC_BLOCK_STATE: N/A
+    SOC_PSTATE: N/A
+    XGMI_PLPD: N/A
+    PROCESS_ISOLATION: Disabled
+    NUMA:
+        NODE: 0
+        AFFINITY: NONE
+        CPU_AFFINITY: N/A
+        SOCKET_AFFINITY: N/A
+    VRAM:
+        TYPE: GDDR7
+        VENDOR: UNKNOWN
+        SIZE: 512 MB
+        BIT_WIDTH: 256
+        MAX_BANDWIDTH: N/A 
+    CACHE_INFO:
+        CACHE_0:
+            CACHE_PROPERTIES: DATA_CACHE, SIMD_CACHE
+            CACHE_SIZE: 32 KB
+            CACHE_LEVEL: 1
+            MAX_NUM_CU_SHARED: 1
+            NUM_CACHE_INSTANCE: 40
+        CACHE_1:
+            CACHE_PROPERTIES: INST_CACHE, SIMD_CACHE
+            CACHE_SIZE: 32 KB
+            CACHE_LEVEL: 1
+            MAX_NUM_CU_SHARED: 2
+            NUM_CACHE_INSTANCE: 20
+        CACHE_2:
+            CACHE_PROPERTIES: DATA_CACHE, SIMD_CACHE
+            CACHE_SIZE: 16 KB
+            CACHE_LEVEL: 1
+            MAX_NUM_CU_SHARED: 2
+            NUM_CACHE_INSTANCE: 20
+        CACHE_3:
+            CACHE_PROPERTIES: DATA_CACHE, SIMD_CACHE
+            CACHE_SIZE: 256 KB
+            CACHE_LEVEL: 1
+            MAX_NUM_CU_SHARED: 10
+            NUM_CACHE_INSTANCE: 4
+        CACHE_4:
+            CACHE_PROPERTIES: DATA_CACHE, SIMD_CACHE
+            CACHE_SIZE: 2048 KB
+            CACHE_LEVEL: 2
+            MAX_NUM_CU_SHARED: 40
+            NUM_CACHE_INSTANCE: 1
+        CACHE_5:
+            CACHE_PROPERTIES: DATA_CACHE, SIMD_CACHE
+            CACHE_SIZE: 32768 KB
+            CACHE_LEVEL: 3
+            MAX_NUM_CU_SHARED: 40
+            NUM_CACHE_INSTANCE: 1
+    CLOCK:
+        SYS:
+            CURRENT_LEVEL: 1
+            CURRENT_FREQUENCY: 663MHz
+            FREQUENCY_LEVELS:
+                LEVEL 0: 600 MHz
+                LEVEL 1: 663 MHz
+                LEVEL 2: 2900 MHz
+        MEM: N/A
+        DF: N/A
+        SOC: N/A
+        DCEF: N/A
+        VCLK0: N/A
+        VCLK1: N/A
+        DCLK0: N/A
+        DCLK1: N/A
+
+=== AMD_SMI_SAFE_METRIC ===
+GPU: 0
+    USAGE: N/A
+    POWER:
+        SOCKET_POWER: N/A
+        GFX_VOLTAGE: N/A
+        SOC_VOLTAGE: N/A
+        MEM_VOLTAGE: N/A
+        THROTTLE_STATUS: N/A
+        POWER_MANAGEMENT: N/A
+    CLOCK: N/A
+    TEMPERATURE:
+        EDGE: 25 °C
+        HOTSPOT: N/A
+        MEM: N/A
+    PCIE:
+        WIDTH: N/A
+        SPEED: N/A
+        BANDWIDTH: N/A
+        REPLAY_COUNT: N/A
+        L0_TO_RECOVERY_COUNT: N/A
+        REPLAY_ROLL_OVER_COUNT: N/A
+        NAK_SENT_COUNT: N/A
+        NAK_RECEIVED_COUNT: N/A
+        CURRENT_BANDWIDTH_SENT: N/A
+        CURRENT_BANDWIDTH_RECEIVED: N/A
+        MAX_PACKET_SIZE: N/A
+        LC_PERF_OTHER_END_RECOVERY: N/A
+    ECC:
+        TOTAL_CORRECTABLE_COUNT: 0
+        TOTAL_UNCORRECTABLE_COUNT: 0
+        TOTAL_DEFERRED_COUNT: 0
+        CACHE_CORRECTABLE_COUNT: N/A
+        CACHE_UNCORRECTABLE_COUNT: N/A
+    ECC_BLOCKS: N/A
+    FAN:
+        SPEED: N/A
+        MAX: N/A
+        RPM: N/A
+        USAGE: N/A
+    VOLTAGE_CURVE:
+        POINT_0_FREQUENCY: N/A
+        POINT_0_VOLTAGE: N/A
+        POINT_1_FREQUENCY: N/A
+        POINT_1_VOLTAGE: N/A
+        POINT_2_FREQUENCY: N/A
+        POINT_2_VOLTAGE: N/A
+    OVERDRIVE: N/A
+    MEM_OVERDRIVE: N/A
+    PERF_LEVEL: AMDSMI_DEV_PERF_LEVEL_AUTO
+    XGMI_ERR: N/A
+    VOLTAGE:
+        VDDBOARD: N/A
+    ENERGY: N/A
+    MEM_USAGE:
+        TOTAL_VRAM: 512 MB
+        USED_VRAM: 183 MB
+        FREE_VRAM: 329 MB
+        TOTAL_VISIBLE_VRAM: 512 MB
+        USED_VISIBLE_VRAM: 183 MB
+        FREE_VISIBLE_VRAM: 329 MB
+        TOTAL_GTT: 62817 MB
+        USED_GTT: 19372 MB
+        FREE_GTT: 43445 MB
+    THROTTLE:
+        ACCUMULATION_COUNTER: N/A
+        PROCHOT_ACCUMULATED: N/A
+        PPT_ACCUMULATED: N/A
+        SOCKET_THERMAL_ACCUMULATED: N/A
+        VR_THERMAL_ACCUMULATED: N/A
+        HBM_THERMAL_ACCUMULATED: N/A
+        GFX_CLK_BELOW_HOST_LIMIT_ACCUMULATED: N/A
+        GFX_CLK_BELOW_HOST_LIMIT_POWER_ACCUMULATED: N/A
+        GFX_CLK_BELOW_HOST_LIMIT_THERMAL_ACCUMULATED: N/A
+        TOTAL_GFX_CLK_BELOW_HOST_LIMIT_ACCUMULATED: N/A
+        LOW_UTILIZATION_ACCUMULATED: N/A
+        PROCHOT_VIOLATION_STATUS: N/A
+        PPT_VIOLATION_STATUS: N/A
+        SOCKET_THERMAL_VIOLATION_STATUS: N/A
+        VR_THERMAL_VIOLATION_STATUS: N/A
+        HBM_THERMAL_VIOLATION_STATUS: N/A
+        GFX_CLK_BELOW_HOST_LIMIT_VIOLATION_STATUS: N/A
+        GFX_CLK_BELOW_HOST_LIMIT_POWER_VIOLATION_STATUS: N/A
+        GFX_CLK_BELOW_HOST_LIMIT_THERMAL_VIOLATION_STATUS: N/A
+        TOTAL_GFX_CLK_BELOW_HOST_LIMIT_VIOLATION_STATUS: N/A
+        LOW_UTILIZATION_VIOLATION_STATUS: N/A
+        PROCHOT_VIOLATION_ACTIVITY: N/A
+        PPT_VIOLATION_ACTIVITY: N/A
+        SOCKET_THERMAL_VIOLATION_ACTIVITY: N/A
+        VR_THERMAL_VIOLATION_ACTIVITY: N/A
+        HBM_THERMAL_VIOLATION_ACTIVITY: N/A
+        GFX_CLK_BELOW_HOST_LIMIT_VIOLATION_ACTIVITY: N/A
+        GFX_CLK_BELOW_HOST_LIMIT_POWER_VIOLATION_ACTIVITY: N/A
+        GFX_CLK_BELOW_HOST_LIMIT_THERMAL_VIOLATION_ACTIVITY: N/A
+        TOTAL_GFX_CLK_BELOW_HOST_LIMIT_VIOLATION_ACTIVITY: N/A
+        LOW_UTILIZATION_VIOLATION_ACTIVITY: N/A
+
+=== ROCM_SMI_SHOWMEMINFO ===
+WARNING: AMD GPU device(s) is/are in a low-power state. Check power control/runtime_status
+
+
+
+============================ ROCm System Management Interface ============================
+================================== Memory Usage (Bytes) ==================================
+GPU[0]		: VRAM Total Memory (B): 536870912
+GPU[0]		: VRAM Total Used Memory (B): 192151552
+GPU[0]		: VIS_VRAM Total Memory (B): 536870912
+GPU[0]		: VIS_VRAM Total Used Memory (B): 192151552
+GPU[0]		: GTT Total Memory (B): 65868955648
+GPU[0]		: GTT Total Used Memory (B): 20313608192
+==========================================================================================
+================================== End of ROCm SMI Log ===================================
+=== ROCM_SMI_SHOWTEMPPOWER ===
+WARNING: AMD GPU device(s) is/are in a low-power state. Check power control/runtime_status
+
+
+
+============================ ROCm System Management Interface ============================
+====================================== Temperature =======================================
+GPU[0]		: Temperature (Sensor edge) (C): 25.0
+==========================================================================================
+=================================== Power Consumption ====================================
+GPU[0]		: Current Socket Graphics Package Power (W): 17.135
+==========================================================================================
+=================================== % time GPU is busy ===================================
+GPU[0]		: GPU use (%): 0
+==========================================================================================
+================================== End of ROCm SMI Log ===================================
+=== DRM_CARD0 ===
+=== SERVICES_INFERENCE ===
+  UNIT                                                            LOAD   ACTIVE   SUB     DESCRIPTION
+  aihost-alert@aihost-gateway-activation-recovery.service.service loaded inactive dead    aihost failure alert for aihost-gateway-activation-recovery.service
+  aihost-alert@aihost-metrics.service                             loaded inactive dead    aihost failure alert for aihost-metrics
+  aihost-gateway-activation-recovery.service                      loaded inactive dead    Recover an interrupted gateway activation
+  aihost-metrics.service                                          loaded inactive dead    aihost textfile metrics writer
+  aihost-orchestrator-gateway.service                             loaded active   running T5820 authenticated engineering orchestrator gateway
+  llama-hip-qwen3-8-27b.service                                   loaded active   running llama.cpp HIP worker llama-hip-qwen3-8-27b
+  vllm-top-console.service                                        loaded active   running vllm-top monitoring console on tty1
+
+Legend: LOAD   → Reflects whether the unit definition was properly loaded.
+        ACTIVE → The high-level unit activation state, i.e. generalization of SUB.
+        SUB    → The low-level unit activation state, values depend on unit type.
+
+7 loaded units listed.
+To show all installed unit files use 'systemctl list-unit-files'.
+=== LISTEN_PORTS ===
+State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess                                                 
+=== CONTAINERS ===
+NAMES       STATUS      PORTS       IMAGE
+--- aihost-runtime rootless ---
+=== PROCESSES_INFERENCE ===
+    PID USER       RSS    VSZ %CPU %MEM COMMAND
+2659858 aihost-+ 3158216 31881504 0.4  2.4 /app/llama-server -m /models/qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf -c 65536 --host 10.0.8.6 --port 8101 --alias Qwen3.8-27B-UD-Q4_K_M --api-key-file /cfg/api-key -ngl 99 -fa on --jinja -np 1 --metrics
+2833685 aihost-+ 49268 498440  1.5  0.0 /var/lib/aihost/releases/ms-s1-gateway-957a01d4b5ad29df0066c9921416239db3a7fb89/venv/bin/python3 -m orchestrator_gateway
+2659833 aihost-+ 46480 2754212 0.4  0.0 /usr/bin/podman run --rm --name llama-hip-qwen3-8-27b --network host --security-opt no-new-privileges --device /dev/kfd --device /dev/dri --group-add keep-groups -v /var/lib/local-ai/models/gguf:/models:ro -v /etc/local-ai/llama-hip/qwen3_8_27b_q4km/worker-api-key:/cfg/api-key:ro ghcr.io/ggml-org/llama.cpp@sha256:9c44da4d33fa3e1250ec910d3af7b7acd1154baef3fe0efda53d91ae4a9f4184 -m /models/qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf -c 65536 --host 10.0.8.6 --port 8101 --alias Qwen3.8-27B-UD-Q4_K_M --api-key-file /cfg/api-key -ngl 99 -fa on --jinja -np 1 --metrics
+ 151755 prometh+ 26940 1615468 0.0  0.0 /usr/bin/prometheus-node-exporter --web.listen-address=10.0.8.6:9100 --collector.textfile.directory=/var/lib/local-ai/metrics --collector.systemd --collector.systemd.unit-include=aihost-.*[.]service|llama-.*[.]service|vllm-top-console[.]service --no-collector.xfs
+3471947 mike     17480 961992  6.6  0.0 /usr/local/bin/vllm-top --ignore-port 8443
+3781539 mike     13620 960060  2.7  0.0 vllm-top
+  43025 root      4956 219948  0.0  0.0 /usr/lib/podman/netavark firewalld-reload
+ 162680 root      4788   9748  0.0  0.0 awk NR==1 || /llama|vllm|sglang|orchestrator|podman|comfy/ {print}
+ 162581 root      4132   7672  0.8  0.0 /bin/bash -c set -eu OUT="/var/tmp/ms-s1-memqual-20261123T153829Z/baseline.txt" {   echo "=== TIMESTAMP_UTC ==="   date -u +%Y-%m-%dT%H:%M:%SZ   echo "=== HOSTNAME ==="   hostnamectl --static || hostname   echo "=== OS ==="   cat /etc/os-release   echo "=== KERNEL ==="   uname -a   echo "=== UPTIME ==="   uptime   echo "=== BIOS_FIRMWARE ==="   (dmidecode -t bios 2>/dev/null || true) | sed -n '1,40p'   echo "=== CPU ==="   lscpu | sed -n '1,40p'   echo "=== MEMORY_FREE ==="   free -h   echo "=== MEMINFO_KEY ==="   awk '/^(MemTotal|MemFree|MemAvailable|Buffers|Cached|SwapTotal|SwapFree|Committed_AS|CommitLimit):/ {print}' /proc/meminfo   echo "=== STORAGE ==="   df -hT / /var/lib/local-ai 2>/dev/null || df -hT /   lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL   echo "=== TTM_PAGES_LIMIT ==="   if [ -r /sys/module/ttm/parameters/pages_limit ]; then     PAGES=$(cat /sys/module/ttm/parameters/pages_limit)     echo "pages_limit=$PAGES"     python3 -c "pages=int('$PAGES'); b=pages*4096; print(f'bytes={b}'); print(f'GiB={b/1024**3:.3f}'); print(f'GB={b/1000**3:.3f}')"   else     echo "pages_limit=UNAVAILABLE"   fi   for p in page_pool_size pages_used; do     f=/sys/module/ttm/parameters/$p     [ -r "$f" ] && echo "ttm.$p=$(cat "$f")" || true   done   echo "=== AMDGPU_MODULE ==="   modinfo amdgpu 2>/dev/null | awk '/^(filename|version|srcversion|vermagic):/ {print}' || true   echo "=== ROCM_VERSION ==="   (cat /opt/rocm/.info/version 2>/dev/null || true)   (dpkg -l 'rocm*' 'amdgpu*' 'amd-smi*' 2>/dev/null | awk '/^ii/ {print $2,$3}' | head -80) || true   echo "=== ROCINFO_SUMMARY ==="   (rocminfo 2>/dev/null | awk '     /Agent |Name:|Marketing Name:|Device Type:|Device Type:|Max Waves|Wavefront Size|Chip ID|Cache|Pool Info|Size:|Flags:|Segment:/ {print}   ' | head -200) || echo "rocminfo unavailable"   echo "=== AMD_SMI_HELP ==="   (amd-smi --help 2>&1 || true) | head -120   echo "=== AMD_SMI_LIST_HELP ==="   (amd-smi list --help 2>&1 || true) | head -80   echo "=== AMD_SMI_STATIC_HELP ==="   (amd-smi static --help 2>&1 || true) | head -120   echo "=== AMD_SMI_METRIC_HELP ==="   (amd-smi metric --help 2>&1 || true) | head -120   echo "=== AMD_SMI_MONITOR_HELP ==="   (amd-smi monitor --help 2>&1 || true) | head -80   echo "=== AMD_SMI_SAFE_STATIC ==="   (amd-smi static 2>&1 || true) | head -200   echo "=== AMD_SMI_SAFE_METRIC ==="   (amd-smi metric 2>&1 || true) | head -200   echo "=== ROCM_SMI_SHOWMEMINFO ==="   (rocm-smi --showmeminfo all 2>&1 || true) | head -120   echo "=== ROCM_SMI_SHOWTEMPPOWER ==="   (rocm-smi --showtemp --showpower --showuse 2>&1 || true) | head -80   echo "=== DRM_CARD0 ==="   for f in /sys/class/drm/card0/device/{vendor,device,revision,mem_info_vram_total,mem_info_vram_used,mem_info_gtt_total,mem_info_gtt_used,mem_info_vis_vram_total,mem_info_vis_vram_used,gpu_busy_percent,current_link_speed,current_link_width}; do     [ -r "$f" ] && echo "$f=$(cat "$f")" || true   done   echo "=== SERVICES_INFERENCE ==="   systemctl list-units --type=service --all 'llama*' 'aihost*' 'vllm*' 'orchestrator*' 'comfy*' 2>/dev/null | cat   echo "=== LISTEN_PORTS ==="   ss -lntp | awk 'NR==1 || /:(8101|8010|8443|8190|8191|8192|9100|8188|8021)\b/'   echo "=== CONTAINERS ==="   # rootful + runtime user rootless (escape podman Go templates from Jinja)   podman ps -a --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}\t{{.Image}}' 2>/dev/null || true   if id aihost-runtime >/dev/null 2>&1; then     echo "--- aihost-runtime rootless ---"     sudo -u aihost-runtime XDG_RUNTIME_DIR=/run/user/$(id -u aihost-runtime)      podman ps -a --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}\t{{.Image}}' 2>/dev/null || true   fi   echo "=== PROCESSES_INFERENCE ==="   ps -eo pid,user,rss,vsz,pcpu,pmem,args --sort=-rss | awk 'NR==1 || /llama|vllm|sglang|orchestrator|podman|comfy/ {print}' | head -80   echo "=== CGROUP_LIMITS_LLAMA ==="   for u in $(systemctl list-units --type=service --all 'llama-hip*' --no-legend | awk '{print $1}'); do     echo "-- $u --"     systemctl show "$u" -p FragmentPath -p ActiveState -p SubState -p MainPID -p MemoryCurrent -p MemoryMax -p MemoryHigh -p Environment -p ExecStart 2>/dev/null || true     systemctl cat "$u" 2>/dev/null | sed 's/--api-key[^ ]*/--api-key-file <REDACTED>/g; s/api-key[^ ]*/api-key <REDACTED>/g' || true   done   echo "=== GATEWAY_UNIT ==="   systemctl show aihost-orchestrator-gateway.service -p ActiveState -p SubState -p MainPID -p FragmentPath 2>/dev/null || true   systemctl is-active aihost-orchestrator-gateway.service 2>/dev/null || true   echo "=== MODEL_TREE ==="   if [ -d /var/lib/local-ai/models ]; then     find /var/lib/local-ai/models -type f \( -name '*.gguf' -o -name '*.safetensors' -o -name 'config.json' \) -printf '%s\t%p\n' 2>/dev/null | sort -k2 | head -200     du -sh /var/lib/local-ai/models/* 2>/dev/null | sort -h | tail -40   fi   echo "=== DISK_LOCAL_AI ==="   df -h /var/lib/local-ai   echo "=== PRODUCTION_HEALTH_LOOPBACK ==="   # Do not print API keys; only status codes.   code=$(curl -s -o /dev/null -w '%{http_code}' -m 5 http://127.0.0.1:8101/health || echo fail)   echo "llama_8101_health_http=$code"   codeg=$(curl -s -o /dev/null -w '%{http_code}' -m 5 http://127.0.0.1:8010/health || echo fail)   echo "gateway_8010_health_http=$codeg" } >"$OUT" 2>&1 echo "$OUT" 
+2659856 aihost-+  2812  10308  0.0  0.0 /usr/bin/conmon --api-version 1 -c 108a154df5bd21955ad530a828d97e0ade6503569ae88f3928418c57fc93b671 -u 108a154df5bd21955ad530a828d97e0ade6503569ae88f3928418c57fc93b671 -r /usr/bin/crun -b /var/lib/local-ai/podman-aihost-runtime/storage/overlay-containers/108a154df5bd21955ad530a828d97e0ade6503569ae88f3928418c57fc93b671/userdata -p /run/user/999/containers/overlay-containers/108a154df5bd21955ad530a828d97e0ade6503569ae88f3928418c57fc93b671/userdata/pidfile -n llama-hip-qwen3-8-27b --exit-dir /run/user/999/libpod/tmp/exits --persist-dir /run/user/999/libpod/tmp/persist/108a154df5bd21955ad530a828d97e0ade6503569ae88f3928418c57fc93b671 --full-attach -s -l journald --log-level warning --syslog --runtime-arg --log-format=json --runtime-arg --log --runtime-arg=/run/user/999/containers/overlay-containers/108a154df5bd21955ad530a828d97e0ade6503569ae88f3928418c57fc93b671/userdata/oci-log --conmon-pidfile /run/user/999/containers/overlay-containers/108a154df5bd21955ad530a828d97e0ade6503569ae88f3928418c57fc93b671/userdata/conmon.pid --exit-command /usr/bin/podman --exit-command-arg --root --exit-command-arg /var/lib/local-ai/podman-aihost-runtime/storage --exit-command-arg --runroot --exit-command-arg /run/user/999/containers --exit-command-arg --log-level --exit-command-arg warning --exit-command-arg --cgroup-manager --exit-command-arg systemd --exit-command-arg --tmpdir --exit-command-arg /run/user/999/libpod/tmp --exit-command-arg --network-config-dir --exit-command-arg  --exit-command-arg --network-backend --exit-command-arg netavark --exit-command-arg --volumepath --exit-command-arg /var/lib/local-ai/podman-aihost-runtime/storage/volumes --exit-command-arg --db-backend --exit-command-arg sqlite --exit-command-arg --transient-store=false --exit-command-arg --hooks-dir --exit-command-arg /usr/share/containers/oci/hooks.d --exit-command-arg --runtime --exit-command-arg crun --exit-command-arg --storage-driver --exit-command-arg overlay --exit-command-arg --events-backend --exit-command-arg journald --exit-command-arg container --exit-command-arg cleanup --exit-command-arg --stopped-only --exit-command-arg --rm --exit-command-arg 108a154df5bd21955ad530a828d97e0ade6503569ae88f3928418c57fc93b671
+=== CGROUP_LIMITS_LLAMA ===
+-- llama-hip-qwen3-8-27b.service --
+ActiveState=active
+SubState=running
+FragmentPath=/etc/systemd/system/llama-hip-qwen3-8-27b.service
+MainPID=2659833
+ExecStart={ path=/usr/bin/podman ; argv[]=/usr/bin/podman run --rm --name llama-hip-qwen3-8-27b --network host --security-opt no-new-privileges --device /dev/kfd --device /dev/dri --group-add keep-groups -v /var/lib/local-ai/models/gguf:/models:ro -v /etc/local-ai/llama-hip/qwen3_8_27b_q4km/worker-api-key:/cfg/api-key:ro ghcr.io/ggml-org/llama.cpp@sha256:9c44da4d33fa3e1250ec910d3af7b7acd1154baef3fe0efda53d91ae4a9f4184 -m /models/qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf -c 65536 --host 10.0.8.6 --port 8101 --alias Qwen3.8-27B-UD-Q4_K_M --api-key-file /cfg/api-key -ngl 99 -fa on --jinja -np 1 --metrics ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+MemoryCurrent=12099584
+MemoryHigh=infinity
+MemoryMax=infinity
+Environment=XDG_RUNTIME_DIR=/run/user/999 TMPDIR=/var/lib/local-ai/podman-aihost-runtime/tmp
+# /etc/systemd/system/llama-hip-qwen3-8-27b.service
+[Unit]
+Description=llama.cpp HIP worker llama-hip-qwen3-8-27b
+After=network-online.target user-runtime-dir@999.service
+Requires=user-runtime-dir@999.service
+Wants=network-online.target
+StartLimitIntervalSec=300s
+StartLimitBurst=3
+
+[Service]
+SuccessExitStatus=143
+Type=simple
+User=aihost-runtime
+Group=aihost-runtime
+SupplementaryGroups=render video
+WorkingDirectory=/var/lib/aihost-runtime
+Environment=XDG_RUNTIME_DIR=/run/user/999
+Environment=TMPDIR=/var/lib/local-ai/podman-aihost-runtime/tmp
+ExecStartPre=-/usr/bin/podman rm -f llama-hip-qwen3-8-27b
+ExecStart=/usr/bin/podman run --rm --name llama-hip-qwen3-8-27b \
+  --network host --security-opt no-new-privileges \
+  --device /dev/kfd --device /dev/dri --group-add keep-groups \
+  -v /var/lib/local-ai/models/gguf:/models:ro \
+  -v /etc/local-ai/llama-hip/qwen3_8_27b_q4km/worker-api-key <REDACTED> \
+  ghcr.io/ggml-org/llama.cpp@sha256:9c44da4d33fa3e1250ec910d3af7b7acd1154baef3fe0efda53d91ae4a9f4184 \
+  -m /models/qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf -c 65536 \
+  --host 10.0.8.6 --port 8101 \
+  --alias Qwen3.8-27B-UD-Q4_K_M \
+  --api-key <REDACTED> <REDACTED> /cfg/api-key <REDACTED> \
+  -ngl 99 -fa on --jinja -np 1 --metrics
+ExecStop=/usr/bin/podman stop -t 20 llama-hip-qwen3-8-27b
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=900s
+TimeoutStopSec=60s
+KillMode=control-group
+LimitNOFILE=65536
+LimitMEMLOCK=infinity
+Delegate=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/aihost-runtime /var/lib/local-ai/podman-aihost-runtime /run/user/999
+PrivateTmp=true
+ProtectControlGroups=no
+
+[Install]
+WantedBy=multi-user.target
+=== GATEWAY_UNIT ===
+ActiveState=active
+SubState=running
+FragmentPath=/etc/systemd/system/aihost-orchestrator-gateway.service
+MainPID=2833685
+active
+=== MODEL_TREE ===
+950433408	/var/lib/local-ai/models/gguf/glm-ocr/GLM-OCR-Q8_0.gguf
+484403648	/var/lib/local-ai/models/gguf/glm-ocr/mmproj-GLM-OCR-Q8_0.gguf
+16464440224	/var/lib/local-ai/models/gguf/qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf
+32483935392	/var/lib/local-ai/models/gguf/Qwen3-Coder-30B-A3B-Instruct-Q8_0.gguf
+727	/var/lib/local-ai/models/Qwen3-4B-Instruct-2507/config.json
+4280405600	/var/lib/local-ai/models/Qwen3-4B-Instruct-2507-GGUF/Qwen3-4B-Instruct-2507-Q8_0.gguf
+3957900840	/var/lib/local-ai/models/Qwen3-4B-Instruct-2507/model-00001-of-00003.safetensors
+3987450520	/var/lib/local-ai/models/Qwen3-4B-Instruct-2507/model-00002-of-00003.safetensors
+99630640	/var/lib/local-ai/models/Qwen3-4B-Instruct-2507/model-00003-of-00003.safetensors
+37000	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/config.json
+843713608	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-0.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-10.safetensors
+837094000	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-11.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-12.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-13.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-14.safetensors
+837094000	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-15.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-16.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-17.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-18.safetensors
+837094000	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-19.safetensors
+843713608	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-1.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-20.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-21.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-22.safetensors
+837094000	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-23.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-24.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-25.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-26.safetensors
+837094000	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-27.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-28.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-29.safetensors
+843713608	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-2.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-30.safetensors
+837094000	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-31.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-32.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-33.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-34.safetensors
+837094000	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-35.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-36.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-37.safetensors
+843715168	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-38.safetensors
+837094000	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-39.safetensors
+837092440	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-3.safetensors
+843713608	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-4.safetensors
+843713608	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-5.safetensors
+843713608	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-6.safetensors
+837092440	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-7.safetensors
+843713608	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-8.safetensors
+843713608	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/layers-9.safetensors
+853860608	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/mtp.safetensors
+2927422112	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8/outside.safetensors
+29308320736	/var/lib/local-ai/models/Qwen3.6-35B-A3B-GGUF/Qwen3.6-35B-A3B-UD-Q6_K.gguf
+7156	/var/lib/local-ai/models/Qwen3-Coder-30B-A3B-Instruct-FP8/config.json
+10001462368	/var/lib/local-ai/models/Qwen3-Coder-30B-A3B-Instruct-FP8/model-00001-of-00004.safetensors
+10000577408	/var/lib/local-ai/models/Qwen3-Coder-30B-A3B-Instruct-FP8/model-00002-of-00004.safetensors
+10000577448	/var/lib/local-ai/models/Qwen3-Coder-30B-A3B-Instruct-FP8/model-00003-of-00004.safetensors
+1173001360	/var/lib/local-ai/models/Qwen3-Coder-30B-A3B-Instruct-FP8/model-00004-of-00004.safetensors
+32483935392	/var/lib/local-ai/models/Qwen3-Coder-30B-A3B-Instruct-GGUF/Qwen3-Coder-30B-A3B-Instruct-Q8_0.gguf
+0	/var/lib/local-ai/models/Qwen3-Coder-30B-A3B-Instruct-GGUF
+241M	/var/lib/local-ai/models/hub
+4.0G	/var/lib/local-ai/models/Qwen3-4B-Instruct-2507-GGUF
+7.6G	/var/lib/local-ai/models/Qwen3-4B-Instruct-2507
+28G	/var/lib/local-ai/models/Qwen3.6-35B-A3B-GGUF
+30G	/var/lib/local-ai/models/Qwen3-Coder-30B-A3B-Instruct-FP8
+35G	/var/lib/local-ai/models/Qwen3.6-35B-A3B-FP8
+47G	/var/lib/local-ai/models/gguf
+=== DISK_LOCAL_AI ===
+Filesystem                            Size  Used Avail Use% Mounted on
+/dev/mapper/ubuntu--vg-local--ai--lv  1.0T  295G  729G  29% /var/lib/local-ai
+=== PRODUCTION_HEALTH_LOOPBACK ===
+llama_8101_health_http=000fail
+gateway_8010_health_http=200

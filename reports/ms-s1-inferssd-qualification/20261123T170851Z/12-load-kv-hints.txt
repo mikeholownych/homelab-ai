@@ -1,0 +1,294 @@
+ai-ms-s1-max-01 | CHANGED | rc=0 >>
+=== LOAD/KV HEAD ===
+1:ggml_cuda_init: found 1 ROCm devices (Total VRAM: 62817 MiB):
+4:system_info: n_threads = 31 (n_threads_batch = 31) / 32 | ROCm : NO_VMM = 1 | PEER_MAX_BATCH_SIZE = 128 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX_VNNI = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | AVX512 = 1 | AVX512_VBMI = 1 | AVX512_VNNI = 1 | AVX512_BF16 = 1 | LLAMAFILE = 1 | REPACK = 1 | 
+10:llama_model_load_from_file_impl: using device ROCm0 (AMD Radeon Graphics) (0000:bd:00.0) - 62817 MiB free
+13:llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+30:llama_model_loader: - kv  16:                      qwen4exp.expert_count u32              = 512
+31:llama_model_loader: - kv  17:                 qwen4exp.expert_used_count u32              = 10
+34:llama_model_loader: - kv  20:        qwen4exp.expert_feed_forward_length u32              = 640
+35:llama_model_loader: - kv  21: qwen4exp.expert_shared_feed_forward_length u32              = 640
+91:print_info: file format = GGUF V3 (latest)
+92:print_info: file type   = IQ1_S - 1.5625 bpw
+93:print_info: file size   = 61.81 GiB (3.00 BPW) 
+103:print_info: arch                  = qwen4exp
+104:print_info: vocab_only            = 0
+105:print_info: no_alloc              = 0
+106:print_info: n_ctx_train           = 262144
+107:print_info: n_embd                = 2560
+108:print_info: n_embd_inp            = 2560
+109:print_info: n_layer               = 48
+110:print_info: n_head                = 24
+111:print_info: n_head_kv             = 2
+112:print_info: n_rot                 = 64
+113:print_info: n_swa                 = 0
+114:print_info: is_swa_any            = 0
+115:print_info: n_embd_head_k         = 256
+116:print_info: n_embd_head_v         = 256
+117:print_info: n_gqa                 = 12
+118:print_info: n_embd_k_gqa          = 512
+119:print_info: n_embd_v_gqa          = 512
+120:print_info: f_norm_eps            = 0.0e+00
+121:print_info: f_norm_rms_eps        = 1.0e-06
+122:print_info: f_clamp_kqv           = 0.0e+00
+123:print_info: f_max_alibi_bias      = 0.0e+00
+124:print_info: f_logit_scale         = 0.0e+00
+125:print_info: f_attn_scale          = 0.0e+00
+126:print_info: n_ff                  = 0
+127:print_info: n_expert              = 512
+128:print_info: n_expert_used         = 10
+129:print_info: n_expert_groups       = 0
+130:print_info: n_group_used          = 0
+131:print_info: causal attn           = 1
+132:print_info: pooling type          = -1
+133:print_info: rope type             = 40
+134:print_info: rope scaling          = linear
+135:print_info: freq_base_train       = 10000000.0
+136:print_info: freq_scale_train      = 1
+137:print_info: n_ctx_orig_yarn       = 262144
+138:print_info: rope_yarn_log_mul     = 0.0000
+139:print_info: rope_finetuned        = unknown
+140:print_info: mrope sections        = [11, 11, 10, 0]
+141:print_info: model type            = A3B
+142:print_info: model params          = 176.94 B
+143:print_info: general.name          = Qwen3.8 Flash Next
+144:print_info: vocab type            = BPE
+145:print_info: n_vocab               = 248320
+146:print_info: n_merges              = 247587
+147:print_info: BOS token             = 248044 '<|endoftext|>'
+148:print_info: EOS token             = 248046 '<|im_end|>'
+149:print_info: EOT token             = 248046 '<|im_end|>'
+150:print_info: PAD token             = 248044 '<|endoftext|>'
+151:print_info: LF token              = 198 'Ċ'
+152:print_info: FIM PRE token         = 248060 '<|fim_prefix|>'
+153:print_info: FIM SUF token         = 248062 '<|fim_suffix|>'
+154:print_info: FIM MID token         = 248061 '<|fim_middle|>'
+155:print_info: FIM PAD token         = 248063 '<|fim_pad|>'
+156:print_info: FIM REP token         = 248064 '<|repo_name|>'
+157:print_info: FIM SEP token         = 248065 '<|file_sep|>'
+158:print_info: EOG token             = 248044 '<|endoftext|>'
+159:print_info: EOG token             = 248046 '<|im_end|>'
+160:print_info: EOG token             = 248063 '<|fim_pad|>'
+161:print_info: EOG token             = 248064 '<|repo_name|>'
+162:print_info: EOG token             = 248065 '<|file_sep|>'
+163:print_info: max token length      = 256
+165:load_tensors: defer expert mmap probe: defer_experts=1 use_mmap=1 expert_ranges=3 dense=30.71 GiB deferred=31.10 GiB active=1
+166:load_tensors: keeping deferred expert tensors in mapped CPU buffers (arch=qwen4exp name='Qwen3.8 Flash Next')
+168:load_tensors: offloading output layer to GPU
+169:load_tensors: offloading 47 repeating layers to GPU
+170:load_tensors: offloaded 49/49 layers to GPU
+171:load_tensors:   CPU_Mapped model buffer size = 35305.36 MiB
+172:load_tensors:   CPU_Mapped model buffer size = 27465.95 MiB
+173:load_tensors:        ROCm0 model buffer size =  3655.64 MiB
+174:...................................................load_all_data: device ROCm0 tensors read with direct I/O into pinned buffers
+179:load_tensors: dense parameters loaded, expert mmap pages deferred/dropped (dense 30.71 GiB, deferred 31.10 GiB)
+188:[ssd.settings] {"values":{"expert.source":["/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf","/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00002-of-00003.gguf","/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00003-of-00003.gguf"],"cpu.io_cpus":[31],"cpu.decode_participants":0,"prefetch.depth":64,"place.costs":{"drive_gbps":3.7999499999999999},"prefill.lookahead":1,"vram.budget":"auto","vram.max_slots":0,"vram.reserve_mib":1024,"host.headroom_mib":512,"host.budget_mib":0,"model.engram_prefetch":0,"model.hc_fused":1},"sources":{"expert.source":{"origin":"file","location":"/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/settings.ssd:2","receipt":" source=model; input=its GGUF shards"},"cpu.io_cpus":{"origin":"file","location":"/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/settings.ssd:3","receipt":" source=strategy; input=all placement: I/O on CPU 31, decode 31 and prefill 31 unpinned threads for the 32 allowed CPUs 0-31; decode not on a cluster alone: one CPU cluster"},"cpu.decode_participants":{"origin":"file","location":"/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/settings.ssd:4","receipt":" source=strategy; input=decode computes on every thread of its pool"},"prefetch.depth":{"origin":"default","location":"registry","receipt":""},"place.costs":{"origin":"file","location":"/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/settings.ssd:5","receipt":" source=strategy; input=the drive CT2000E100SSD8 reads 3.80 GB/s with 1 MiB reads at QD 16, the best from its knee QD 4 up to QD 24 (a role read is 458780 bytes on average)"},"prefill.lookahead":{"origin":"default","location":"registry","receipt":""},"vram.budget":{"origin":"default","location":"registry","receipt":""},"vram.max_slots":{"origin":"default","location":"registry","receipt":""},"vram.reserve_mib":{"origin":"file","location":"/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/settings.ssd:6","receipt":" source=strategy; input=pci-0000:bd:00.0 runs 1 compute process(es); 1024 MiB stays free for them"},"host.headroom_mib":{"origin":"default","location":"registry","receipt":""},"host.budget_mib":{"origin":"default","location":"registry","receipt":""},"model.engram_prefetch":{"origin":"default","location":"registry","receipt":""},"model.hc_fused":{"origin":"default","location":"registry","receipt":""}}}
+189:llama_context: constructing llama_context
+190:llama_context: n_seq_max     = 1
+191:llama_context: n_ctx         = 65536
+192:llama_context: n_ctx_seq     = 65536
+193:llama_context: n_batch       = 65536
+194:llama_context: n_ubatch      = 65536
+195:llama_context: causal_attn   = 1
+196:llama_context: flash_attn    = auto
+197:llama_context: kv_unified    = false
+198:llama_context: freq_base     = 10000000.0
+199:llama_context: freq_scale    = 1
+200:llama_context: n_ctx_seq (65536) < n_ctx_train (262144) -- the full capacity of the model will not be utilized
+201:llama_context:  ROCm_Host  output buffer size =     0.95 MiB
+202:llama_kv_cache:      ROCm0 KV buffer size =  1536.00 MiB
+206:llama_memory_recurrent:      ROCm0 RS buffer size =   112.57 MiB
+208:operator(): creating indexer KV cache, size = 65536 cells
+209:llama_kv_cache:      ROCm0 KV buffer size =   384.00 MiB
+214:[reserve_horizon] n_ctx_reserve=65536 n_ctx=65536 n_tokens=1
+221:sched_reserve:      ROCm0 compute buffer size =    42.75 MiB
+222:sched_reserve:  ROCm_Host compute buffer size =     1.00 MiB
+227:[ssd_host_ledger] unified=1 reserve=536870912 margin=536870912 explicit_reserve=1073741824 reclaimable_file=1 cgroup=/sys/fs/cgroup/system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope
+228:[ssd_cpu_prefill_cost] rule=makespan cpu_fixed_us=204.000 cpu_route_us=87.000 gpu_fixed_us=25.000 gpu_route_us=8.200 gpu_host_fixed_us=0.000 gpu_host_route_us=0.000 link_gbps=6.740 pageable_gbps=0.000 drive_gbps=3.800 drive_fixed_us=0.000 gpu_token_us=-1.000
+229:[ssd_cpu_sink_schedule] ready_first=1 early_up_gate=1 role_major=1 nonblocking_down_sched=1 poll_us=3000 dynamic_rows=1 dynamic_chunk_rows=64 row_weights= io_cpus=31
+230:[ssd_cpu_sink_prefetch] enabled topk=64 readers=3
+231:[ssd_cpu_prefill_lookahead] enabled=1
+232:[ssd_cpu_sink_cache] reclaimable_file=1 active_file_counts_as_headroom=1 inactive_file_counts_as_headroom=1
+233:[ssd_cpu_sink_cache] fixed_layer_quotas=0 reserve_bytes=536870912
+234:[ssd_cpu_sink_cache] partial_reclaim=1 reserve_bytes=536870912 mapping=retained_on_known_pressure
+235:[ssd_cpu_sink] enabled ring_experts=8 n_tokens=1 expert_h2d_bytes=0 cache_budget=18446744073709551615 cache_max_experts_per_layer=512 epoch=1 cache_admission=direct_read fixed_scope=ring_only
+236:[ssd_vram_bridge] format=iq2_xxs/q2_0 latent=2560 hidden=640 input=f32 hidden_quantizer=cuda_q8_1 bitwise=0
+237:[ssd_vram_bridge] format=iq2_s/q2_0 latent=2560 hidden=640 input=f32 hidden_quantizer=cuda_q8_1 bitwise=0
+238:[ssd_vram_bridge] format=iq2_xxs/iq2_s/q2_0 latent=2560 hidden=640 input=f32 hidden_quantizer=cuda_q8_1 bitwise=0
+239:[ssd_vram_tier] event=threads cpus=32 first_cpu=0
+240:[ssd_vram_prefill_scratch] status=ready bytes=3039232 slots=2 ram_min_routes=0 ssd_min_routes=0 displacement_slots=0
+241:[ssd_vram_admission] event=upload_probe upload_us=67.8 bytes=1519616
+242:[ssd_vram_tier] reason=allocated budget_bytes=18446744073709551615 capacity_bytes=24313856 slots=16 hits=0 cpu_requests=0 uploads=0 upload_bytes=0 upload_us=0.000 compute_us=0.000 device_scratch=1406976 host_scratch=983040 borrowed_uploads=0 upload_wait_us=0.000 cold_prefill_admissions=0 cold_prefill_admission_bytes=0 cold_prefill_admission_us=0.000 min_count=2.500 async_upload=1 global_pool=1 half_life=16.000 deferred_upload=1 elastic=1 demand_reclaim=1 blocks=1 base_slots=16 safety_blocks=0 safety_mib=1088 proactive_blocks=0 reactive_blocks=0 base_blocks_reclaimed=0 compaction_moves=0 poisoned=0
+246:[ssd_vram_elastic] event=decode_grow generation=0 status=pass epoch=0 token=0 decode_token=0 us=1787412 before_slots=16 target_slots=24576 after_slots=24576 added_slots=24560 blocks=1536 free_before=59448193024 safety_blocks=0 safety_mib=1088 safety_bytes=1140850688
+247:srv  init_threadp: reusing CPU threadpools: decode=31, batch=31, shared=1
+249:[ssd_cpu_sink_cache] reason=release epoch=1 token=0 decode=0 budget_bytes=18446744073709551615 capacity_bytes=0 mapped_bytes=0 committed_bytes=0 enabled_bytes=0 valid_bytes=0 peak_bytes=0 hits=0 misses=0 admitted_bytes=0 evictions=0 admission_skips=0 clears=0 pressure_stops=0 copy_us=0 page_table_estimate_bytes=0 last_guard_extra_bytes=0 peak_guard_extra_bytes=0 shrink_ops=0 phase_grows=0 released_bytes=0 refaulted_bytes=0 guard_reclaims=0 shrink_us=0 prefill_hits=0 prefill_misses=0 prefill_hit_bytes=0 prefill_leases=0
+250:[ssd_vram_elastic] event=prefill_disarmed generation=0 policy=demand free_before=0 free_after=36113444864 slots_before=0 slots_after=24576 actual_reactive_blocks=0 base_blocks_reclaimed=0 allocation_retries=0 blocks=1536
+252:[ssd_cpu_sink_threads] decode_threads=31 pool=31 cpus=32 reserve=1 other_cpus=0.00 over_s=0.0
+253:[ssd_vram_elastic] event=prefill_disarmed generation=0 policy=demand free_before=0 free_after=36074881024 slots_before=0 slots_after=24576 actual_reactive_blocks=0 base_blocks_reclaimed=0 allocation_retries=0 blocks=1536
+254:[ssd_vram_tier] event=threads cpus=32 first_cpu=0
+255:[ssd_vram_host] event=probe_copy where=prefill bytes=532480 us=20 gbs=26.90
+256:[ssd_cpu_sink_io] ring_locked=1 ranges=24 bytes=12255232 us=251
+257:[ssd_prefill_staging] selected_cap=10 ring_buffers=8 streaming=1
+258:[ssd_cpu_prefill_schedule] format=batched rule=makespan ssd_limit=10 ram_candidates=0 ram_selected=0 ram_selected_routes=0 ram_upload_bytes=0 ssd_candidates=10 ssd_selected=0 ssd_selected_routes=0 ssd_upload_bytes=0 cpu_backlog_before_us=2910.0 cpu_backlog_after_us=2910.0 gpu_backlog_before_us=0.0 gpu_backlog_after_us=0.0 link_backlog_us=0.0 drive_us=3466.6 fill_us=0.0 gpu_overhead_us=0.0 ring=8 form=streamed ring_locked=1 in_place=0 makespan_before_us=3995.8 makespan_after_us=3995.8 scratch_available=1 displacement_slots=0
+259:[ssd_cpu_prefill_sources] layer=0 vram_experts=0 vram_routes=0 ram_gpu_experts=0 ram_gpu_routes=0 ram_gpu_upload_bytes=0 ram_gpu_upload_us=0.000 ssd_gpu_candidates=10 ssd_gpu_experts=0 ssd_gpu_routes=0 ssd_gpu_upload_bytes=0 ssd_gpu_upload_us=0.000 gpu_worker_us=0.000 gpu_expert_us=0.000 gpu_read_wait_us=0.000 gpu_dma_us=0.000 gpu_upload_wait_us=0.000 ring_locked=1 ram_experts=0 ram_routes=0 ram_bytes=0 ssd_experts=10 ssd_routes=10 ssd_bytes=13172736 ssd_read_us=4859.8
+260:[ssd_cpu_prefill_lookahead] layer=0 enabled=1 window_us=-1 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+261:[ssd_cpu_prefill_layer] layer=0 n_tokens=1 slots=10 unique_experts=10 routed_slots=10 expert_token_pairs=10 max_group_tokens=1 workspace_bytes=114154 gpu_experts=0 gpu_routes=0 gpu_transient_experts=0 gpu_transient_routes=0 gpu_transient_upload_bytes=0 gpu_transient_upload_us=0.000 gpu_worker_us=0.000 gpu_ssd_transient_candidates=10 gpu_ssd_transient_experts=0 gpu_ssd_transient_routes=0 gpu_ssd_transient_upload_bytes=0 gpu_ssd_transient_upload_us=0.000 ram_experts=0 ram_routes=0 ram_bytes=0 ssd_experts=10 ssd_routes=10 ssd_bytes=13172736
+262:[ssd_cpu_sink_layer] layer=0 calls=1 experts=10 reads=30 bytes=13172736 ring_bytes=12255232 total_us=14575 io_us=7574 compute_us=5538 wait_io_us=4636 input_quantize_us=10 hidden_quantize_us=6 up_gate_us=789 down_reduce_us=1089 demand_bytes=13172736 cache_hits=0 cache_misses=10 cache_admitted=0 cache_admitted_bytes=0 cache_copy_us=0 cache_fill_read_requests=0 cache_fill_read_bytes=0 ring_read_requests=30 ring_read_bytes=13172736 fixed_read_requests=0 read_completions=30 pending_reads=0 cache_new_slot_bytes=0 read_errors=0 fallback_count=0
+263:[ssd_vram_elastic] event=prefill_disarmed generation=0 policy=demand free_before=0 free_after=36034904064 slots_before=0 slots_after=24576 actual_reactive_blocks=0 base_blocks_reclaimed=0 allocation_retries=0 blocks=1536
+264:[ssd_prefill_staging] selected_cap=10 ring_buffers=8 streaming=1
+265:[ssd_cpu_prefill_schedule] format=batched rule=makespan ssd_limit=10 ram_candidates=0 ram_selected=0 ram_selected_routes=0 ram_upload_bytes=0 ssd_candidates=10 ssd_selected=0 ssd_selected_routes=0 ssd_upload_bytes=0 cpu_backlog_before_us=2910.0 cpu_backlog_after_us=2910.0 gpu_backlog_before_us=0.0 gpu_backlog_after_us=0.0 link_backlog_us=0.0 drive_us=3468.7 fill_us=0.0 gpu_overhead_us=0.0 ring=8 form=streamed ring_locked=1 in_place=0 makespan_before_us=3996.4 makespan_after_us=3996.4 scratch_available=1 displacement_slots=0
+266:[ssd_cpu_prefill_sources] layer=1 vram_experts=0 vram_routes=0 ram_gpu_experts=0 ram_gpu_routes=0 ram_gpu_upload_bytes=0 ram_gpu_upload_us=0.000 ssd_gpu_candidates=10 ssd_gpu_experts=0 ssd_gpu_routes=0 ssd_gpu_upload_bytes=0 ssd_gpu_upload_us=0.000 gpu_worker_us=0.000 gpu_expert_us=0.000 gpu_read_wait_us=0.000 gpu_dma_us=0.000 gpu_upload_wait_us=0.000 ring_locked=1 ram_experts=0 ram_routes=0 ram_bytes=0 ssd_experts=10 ssd_routes=10 ssd_bytes=13180928 ssd_read_us=4757.5
+267:[ssd_cpu_prefill_lookahead] layer=1 enabled=1 window_us=10162 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+268:[ssd_vram_elastic] event=prefill_disarmed generation=0 policy=demand free_before=0 free_after=36034904064 slots_before=0 slots_after=24576 actual_reactive_blocks=0 base_blocks_reclaimed=0 allocation_retries=0 blocks=1536
+269:[ssd_prefill_staging] selected_cap=10 ring_buffers=8 streaming=1
+270:[ssd_cpu_prefill_schedule] format=batched rule=makespan ssd_limit=10 ram_candidates=0 ram_selected=0 ram_selected_routes=0 ram_upload_bytes=0 ssd_candidates=10 ssd_selected=0 ssd_selected_routes=0 ssd_upload_bytes=0 cpu_backlog_before_us=2910.0 cpu_backlog_after_us=2910.0 gpu_backlog_before_us=0.0 gpu_backlog_after_us=0.0 link_backlog_us=0.0 drive_us=3465.5 fill_us=0.0 gpu_overhead_us=0.0 ring=8 form=streamed ring_locked=1 in_place=0 makespan_before_us=3993.9 makespan_after_us=3993.9 scratch_available=1 displacement_slots=0
+271:[ssd_cpu_prefill_sources] layer=2 vram_experts=0 vram_routes=0 ram_gpu_experts=0 ram_gpu_routes=0 ram_gpu_upload_bytes=0 ram_gpu_upload_us=0.000 ssd_gpu_candidates=10 ssd_gpu_experts=0 ssd_gpu_routes=0 ssd_gpu_upload_bytes=0 ssd_gpu_upload_us=0.000 gpu_worker_us=0.000 gpu_expert_us=0.000 gpu_read_wait_us=0.000 gpu_dma_us=0.000 gpu_upload_wait_us=0.000 ring_locked=1 ram_experts=0 ram_routes=0 ram_bytes=0 ssd_experts=10 ssd_routes=10 ssd_bytes=13168640 ssd_read_us=9930.2
+272:[ssd_cpu_prefill_lookahead] layer=2 enabled=1 window_us=10323 candidates=3 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=3 no_slot=1 borrowed=0
+273:[ssd_vram_elastic] event=prefill_disarmed generation=0 policy=demand free_before=0 free_after=36032229376 slots_before=0 slots_after=24576 actual_reactive_blocks=0 base_blocks_reclaimed=0 allocation_retries=0 blocks=1536
+274:[ssd_prefill_staging] selected_cap=10 ring_buffers=8 streaming=1
+275:[ssd_cpu_prefill_schedule] format=batched rule=makespan ssd_limit=10 ram_candidates=0 ram_selected=0 ram_selected_routes=0 ram_upload_bytes=0 ssd_candidates=10 ssd_selected=0 ssd_selected_routes=0 ssd_upload_bytes=0 cpu_backlog_before_us=2910.0 cpu_backlog_after_us=2910.0 gpu_backlog_before_us=0.0 gpu_backlog_after_us=0.0 link_backlog_us=0.0 drive_us=3469.8 fill_us=0.0 gpu_overhead_us=0.0 ring=8 form=streamed ring_locked=1 in_place=0 makespan_before_us=3998.3 makespan_after_us=3998.3 scratch_available=1 displacement_slots=0
+276:[ssd_cpu_prefill_sources] layer=3 vram_experts=0 vram_routes=0 ram_gpu_experts=0 ram_gpu_routes=0 ram_gpu_upload_bytes=0 ram_gpu_upload_us=0.000 ssd_gpu_candidates=10 ssd_gpu_experts=0 ssd_gpu_routes=0 ssd_gpu_upload_bytes=0 ssd_gpu_upload_us=0.000 gpu_worker_us=0.000 gpu_expert_us=0.000 gpu_read_wait_us=0.000 gpu_dma_us=0.000 gpu_upload_wait_us=0.000 ring_locked=1 ram_experts=0 ram_routes=0 ram_bytes=0 ssd_experts=10 ssd_routes=10 ssd_bytes=13185024 ssd_read_us=5411.9
+277:[ssd_cpu_prefill_lookahead] layer=3 enabled=1 window_us=23052 candidates=7 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=7 no_slot=1 borrowed=0
+278:[ssd_vram_elastic] event=prefill_disarmed generation=0 policy=demand free_before=0 free_after=36032057344 slots_before=0 slots_after=24576 actual_reactive_blocks=0 base_blocks_reclaimed=0 allocation_retries=0 blocks=1536
+279:[ssd_prefill_staging] selected_cap=10 ring_buffers=8 streaming=1
+280:[ssd_cpu_prefill_schedule] format=batched rule=makespan ssd_limit=10 ram_candidates=0 ram_selected=0 ram_selected_routes=0 ram_upload_bytes=0 ssd_candidates=10 ssd_selected=0 ssd_selected_routes=0 ssd_upload_bytes=0 cpu_backlog_before_us=2910.0 cpu_backlog_after_us=2910.0 gpu_backlog_before_us=0.0 gpu_backlog_after_us=0.0 link_backlog_us=0.0 drive_us=4005.5 fill_us=0.0 gpu_overhead_us=0.0 ring=8 form=streamed ring_locked=1 in_place=0 makespan_before_us=4497.6 makespan_after_us=4497.6 scratch_available=1 displacement_slots=0
+281:[ssd_cpu_prefill_sources] layer=4 vram_experts=0 vram_routes=0 ram_gpu_experts=0 ram_gpu_routes=0 ram_gpu_upload_bytes=0 ram_gpu_upload_us=0.000 ssd_gpu_candidates=10 ssd_gpu_experts=0 ssd_gpu_routes=0 ssd_gpu_upload_bytes=0 ssd_gpu_upload_us=0.000 gpu_worker_us=0.000 gpu_expert_us=0.000 gpu_read_wait_us=0.000 gpu_dma_us=0.000 gpu_upload_wait_us=0.000 ring_locked=1 ram_experts=0 ram_routes=0 ram_bytes=0 ssd_experts=10 ssd_routes=10 ssd_bytes=15220736 ssd_read_us=5997.4
+282:[ssd_cpu_prefill_lookahead] layer=4 enabled=1 window_us=8265 candidates=9 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=9 no_slot=1 borrowed=0
+283:[ssd_vram_elastic] event=prefill_disarmed generation=0 policy=demand free_before=0 free_after=36032057344 slots_before=0 slots_after=24576 actual_reactive_blocks=0 base_blocks_reclaimed=0 allocation_retries=0 blocks=1536
+284:[ssd_prefill_staging] selected_cap=10 ring_buffers=8 streaming=1
+285:[ssd_cpu_prefill_schedule] format=batched rule=makespan ssd_limit=10 ram_candidates=0 ram_selected=0 ram_selected_routes=0 ram_upload_bytes=0 ssd_candidates=10 ssd_selected=0 ssd_selected_routes=0 ssd_upload_bytes=0 cpu_backlog_before_us=2910.0 cpu_backlog_after_us=2910.0 gpu_backlog_before_us=0.0 gpu_backlog_after_us=0.0 link_backlog_us=0.0 drive_us=4007.7 fill_us=0.0 gpu_overhead_us=0.0 ring=8 form=streamed ring_locked=1 in_place=0 makespan_before_us=4499.5 makespan_after_us=4499.5 scratch_available=1 displacement_slots=0
+286:[ssd_cpu_prefill_sources] layer=5 vram_experts=0 vram_routes=0 ram_gpu_experts=0 ram_gpu_routes=0 ram_gpu_upload_bytes=0 ram_gpu_upload_us=0.000 ssd_gpu_candidates=10 ssd_gpu_experts=0 ssd_gpu_routes=0 ssd_gpu_upload_bytes=0 ssd_gpu_upload_us=0.000 gpu_worker_us=0.000 gpu_expert_us=0.000 gpu_read_wait_us=0.000 gpu_dma_us=0.000 gpu_upload_wait_us=0.000 ring_locked=1 ram_experts=0 ram_routes=0 ram_bytes=0 ssd_experts=10 ssd_routes=10 ssd_bytes=15228928 ssd_read_us=8711.8
+287:[ssd_cpu_prefill_lookahead] layer=5 enabled=1 window_us=18657 candidates=9 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=9 no_slot=1 borrowed=0
+288:[ssd_vram_elastic] event=prefill_disarmed generation=0 policy=demand free_before=0 free_after=36032057344 slots_before=0 slots_after=24576 actual_reactive_blocks=0 base_blocks_reclaimed=0 allocation_retries=0 blocks=1536
+289:[ssd_prefill_staging] selected_cap=10 ring_buffers=8 streaming=1
+290:[ssd_cpu_prefill_schedule] format=batched rule=makespan ssd_limit=10 ram_candidates=0 ram_selected=0 ram_selected_routes=0 ram_upload_bytes=0 ssd_candidates=10 ssd_selected=0 ssd_selected_routes=0 ssd_upload_bytes=0 cpu_backlog_before_us=2910.0 cpu_backlog_after_us=2910.0 gpu_backlog_before_us=0.0 gpu_backlog_after_us=0.0 link_backlog_us=0.0 drive_us=3470.9 fill_us=0.0 gpu_overhead_us=0.0 ring=8 form=streamed ring_locked=1 in_place=0 makespan_before_us=3999.1 makespan_after_us=3999.1 scratch_available=1 displacement_slots=0
+291:[ssd_cpu_prefill_sources] layer=6 vram_experts=0 vram_routes=0 ram_gpu_experts=0 ram_gpu_routes=0 ram_gpu_upload_bytes=0 ram_gpu_upload_us=0.000 ssd_gpu_candidates=10 ssd_gpu_experts=0 ssd_gpu_routes=0 ssd_gpu_upload_bytes=0 ssd_gpu_upload_us=0.000 gpu_worker_us=0.000 gpu_expert_us=0.000 gpu_read_wait_us=0.000 gpu_dma_us=0.000 gpu_upload_wait_us=0.000 ring_locked=1 ram_experts=0 ram_routes=0 ram_bytes=0 ssd_experts=10 ssd_routes=10 ssd_bytes=13189120 ssd_read_us=10037.0
+292:[ssd_cpu_prefill_lookahead] layer=6 enabled=1 window_us=10981 candidates=10 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=10 no_slot=1 borrowed=0
+293:[ssd_vram_elastic] event=prefill_disarmed generation=0 policy=demand free_before=0 free_after=36030795776 slots_before=0 slots_after=24576 actual_reactive_blocks=0 base_blocks_reclaimed=0 allocation_retries=0 blocks=1536
+294:[ssd_prefill_staging] selected_cap=10 ring_buffers=8 streaming=1
+295:[ssd_cpu_prefill_schedule] format=batched rule=makespan ssd_limit=10 ram_candidates=0 ram_selected=0 ram_selected_routes=0 ram_upload_bytes=0 ssd_candidates=10 ssd_selected=0 ssd_selected_routes=0 ssd_upload_bytes=0 cpu_backlog_before_us=2910.0 cpu_backlog_after_us=2910.0 gpu_backlog_before_us=0.0 gpu_backlog_after_us=0.0 link_backlog_us=0.0 drive_us=3468.7 fill_us=0.0 gpu_overhead_us=0.0 ring=8 form=streamed ring_locked=1 in_place=0 makespan_before_us=3997.5 makespan_after_us=3997.5 scratch_available=1 displacement_slots=0
+296:[ssd_cpu_prefill_sources] layer=7 vram_experts=0 vram_routes=0 ram_gpu_experts=0 ram_gpu_routes=0 ram_gpu_upload_bytes=0 ram_gpu_upload_us=0.000 ssd_gpu_candidates=10 ssd_gpu_experts=0 ssd_gpu_routes=0 ssd_gpu_upload_bytes=0 ssd_gpu_upload_us=0.000 gpu_worker_us=0.000 gpu_expert_us=0.000 gpu_read_wait_us=0.000 gpu_dma_us=0.000 gpu_upload_wait_us=0.000 ring_locked=1 ram_experts=0 ram_routes=0 ram_bytes=0 ssd_experts=10 ssd_routes=10 ssd_bytes=13180928 ssd_read_us=6775.7
+297:[ssd_cpu_prefill_lookahead] layer=7 enabled=1 window_us=13614 candidates=10 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=10 no_slot=1 borrowed=0
+298:[ssd_vram_elastic] event=prefill_disarmed generation=0 policy=demand free_before=0 free_after=36030541824 slots_before=0 slots_after=24576 actual_reactive_blocks=0 base_blocks_reclaimed=0 allocation_retries=0 blocks=1536
+299:[ssd_prefill_staging] selected_cap=10 ring_buffers=8 streaming=1
+300:[ssd_cpu_prefill_schedule] format=batched rule=makespan ssd_limit=10 ram_candidates=0 ram_selected=0 ram_selected_routes=0 ram_upload_bytes=0 ssd_candidates=10 ssd_selected=0 ssd_selected_routes=0 ssd_upload_bytes=0 cpu_backlog_before_us=2910.0 cpu_backlog_after_us=2910.0 gpu_backlog_before_us=0.0 gpu_backlog_after_us=0.0 link_backlog_us=0.0 drive_us=3466.6 fill_us=0.0 gpu_overhead_us=0.0 ring=8 form=streamed ring_locked=1 in_place=0 makespan_before_us=3994.7 makespan_after_us=3994.7 scratch_available=1 displacement_slots=0
+301:[ssd_cpu_prefill_sources] layer=8 vram_experts=0 vram_routes=0 ram_gpu_experts=0 ram_gpu_routes=0 ram_gpu_upload_bytes=0 ram_gpu_upload_us=0.000 ssd_gpu_candidates=10 ssd_gpu_experts=0 ssd_gpu_routes=0 ssd_gpu_upload_bytes=0 ssd_gpu_upload_us=0.000 gpu_worker_us=0.000 gpu_expert_us=0.000 gpu_read_wait_us=0.000 gpu_dma_us=0.000 gpu_upload_wait_us=0.000 ring_locked=1 ram_experts=0 ram_routes=0 ram_bytes=0 ssd_experts=10 ssd_routes=10 ssd_bytes=13172736 ssd_read_us=5389.0
+302:[ssd_cpu_prefill_lookahead] layer=8 enabled=1 window_us=4810 candidates=10 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=10 no_slot=1 borrowed=0
+303:[ssd_vram_elastic] event=prefill_disarmed generation=0 policy=demand free_before=0 free_after=36030541824 slots_before=0 slots_after=24576 actual_reactive_blocks=0 base_blocks_reclaimed=0 allocation_retries=0 blocks=1536
+304:[ssd_prefill_staging] selected_cap=10 ring_buffers=8 streaming=1
+305:[ssd_cpu_prefill_schedule] format=batched rule=makespan ssd_limit=10 ram_candidates=0 ram_selected=0 ram_selected_routes=0 ram_upload_bytes=0 ssd_candidates=10 ssd_selected=0 ssd_selected_routes=0 ssd_upload_bytes=0 cpu_backlog_before_us=2910.0 cpu_backlog_after_us=2910.0 gpu_backlog_before_us=0.0 gpu_backlog_after_us=0.0 link_backlog_us=0.0 drive_us=3466.6 fill_us=0.0 gpu_overhead_us=0.0 ring=8 form=streamed ring_locked=1 in_place=0 makespan_before_us=3994.7 makespan_after_us=3994.7 scratch_available=1 displacement_slots=0
+306:[ssd_cpu_prefill_sources] layer=9 vram_experts=0 vram_routes=0 ram_gpu_experts=0 ram_gpu_routes=0 ram_gpu_upload_bytes=0 ram_gpu_upload_us=0.000 ssd_gpu_candidates=10 ssd_gpu_experts=0 ssd_gpu_routes=0 ssd_gpu_upload_bytes=0 ssd_gpu_upload_us=0.000 gpu_worker_us=0.000 gpu_expert_us=0.000 gpu_read_wait_us=0.000 gpu_dma_us=0.000 gpu_upload_wait_us=0.000 ring_locked=1 ram_experts=0 ram_routes=0 ram_bytes=0 ssd_experts=10 ssd_routes=10 ssd_bytes=13172736 ssd_read_us=5081.1
+307:[ssd_cpu_prefill_lookahead] layer=9 enabled=1 window_us=7287 candidates=10 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=10 no_slot=1 borrowed=0
+308:[ssd_vram_elastic] event=prefill_disarmed generation=0 policy=demand free_before=0 free_after=36030541824 slots_before=0 slots_after=24576 actual_reactive_blocks=0 base_blocks_reclaimed=0 allocation_retries=0 blocks=1536
+309:[ssd_prefill_staging] selected_cap=10 ring_buffers=8 streaming=1
+310:[ssd_cpu_prefill_schedule] format=batched rule=makespan ssd_limit=10 ram_candidates=0 ram_selected=0 ram_selected_routes=0 ram_upload_bytes=0 ssd_candidates=10 ssd_selected=0 ssd_selected_routes=0 ssd_upload_bytes=0 cpu_backlog_before_us=2910.0 cpu_backlog_after_us=2910.0 gpu_backlog_before_us=0.0 gpu_backlog_after_us=0.0 link_backlog_us=0.0 drive_us=3467.6 fill_us=0.0 gpu_overhead_us=0.0 ring=8 form=streamed ring_locked=1 in_place=0 makespan_before_us=3995.5 makespan_after_us=3995.5 scratch_available=1 displacement_slots=0
+311:[ssd_cpu_prefill_sources] layer=10 vram_experts=0 vram_routes=0 ram_gpu_experts=0 ram_gpu_routes=0 ram_gpu_upload_bytes=0 ram_gpu_upload_us=0.000 ssd_gpu_candidates=10 ssd_gpu_experts=0 ssd_gpu_routes=0 ssd_gpu_upload_bytes=0 ssd_gpu_upload_us=0.000 gpu_worker_us=0.000 gpu_expert_us=0.000 gpu_read_wait_us=0.000 gpu_dma_us=0.000 gpu_upload_wait_us=0.000 ring_locked=1 ram_experts=0 ram_routes=0 ram_bytes=0 ssd_experts=10 ssd_routes=10 ssd_bytes=13176832 ssd_read_us=10604.0
+312:[ssd_cpu_prefill_lookahead] layer=10 enabled=1 window_us=10584 candidates=10 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=10 no_slot=1 borrowed=0
+313:[ssd_vram_elastic] event=prefill_disarmed generation=0 policy=demand free_before=0 free_after=36029825024 slots_before=0 slots_after=24576 actual_reactive_blocks=0 base_blocks_reclaimed=0 allocation_retries=0 blocks=1536
+314:[ssd_prefill_staging] selected_cap=10 ring_buffers=8 streaming=1
+315:[ssd_cpu_prefill_schedule] format=batched rule=makespan ssd_limit=10 ram_candidates=0 ram_selected=0 ram_selected_routes=0 ram_upload_bytes=0 ssd_candidates=10 ssd_selected=0 ssd_selected_routes=0 ssd_upload_bytes=0 cpu_backlog_before_us=2910.0 cpu_backlog_after_us=2910.0 gpu_backlog_before_us=0.0 gpu_backlog_after_us=0.0 link_backlog_us=0.0 drive_us=3467.6 fill_us=0.0 gpu_overhead_us=0.0 ring=8 form=streamed ring_locked=1 in_place=0 makespan_before_us=3997.7 makespan_after_us=3997.7 scratch_available=1 displacement_slots=0
+316:[ssd_cpu_prefill_sources] layer=11 vram_experts=0 vram_routes=0 ram_gpu_experts=0 ram_gpu_routes=0 ram_gpu_upload_bytes=0 ram_gpu_upload_us=0.000 ssd_gpu_candidates=10 ssd_gpu_experts=0 ssd_gpu_routes=0 ssd_gpu_upload_bytes=0 ssd_gpu_upload_us=0.000 gpu_worker_us=0.000 gpu_expert_us=0.000 gpu_read_wait_us=0.000 gpu_dma_us=0.000 gpu_upload_wait_us=0.000 ring_locked=1 ram_experts=0 ram_routes=0 ram_bytes=0 ssd_experts=10 ssd_routes=10 ssd_bytes=13176832 ssd_read_us=9794.9
+317:[ssd_cpu_prefill_lookahead] layer=11 enabled=1 window_us=10102 candidates=10 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=10 no_slot=1 borrowed=0
+318:[ssd_vram_elastic] event=prefill_disarmed generation=0 policy=demand free_before=0 free_after=36029636608 slots_before=0 slots_after=24576 actual_reactive_blocks=0 base_blocks_reclaimed=0 allocation_retries=0 blocks=1536
+319:[ssd_prefill_staging] selected_cap=10 ring_buffers=8 streaming=1
+320:[ssd_cpu_prefill_schedule] format=batched rule=makespan ssd_limit=10 ram_candidates=0 ram_selected=0 ram_selected_routes=0 ram_upload_bytes=0 ssd_candidates=10 ssd_selected=0 ssd_selected_routes=0 ssd_upload_bytes=0 cpu_backlog_before_us=2910.0 cpu_backlog_after_us=2910.0 gpu_backlog_before_us=0.0 gpu_backlog_after_us=0.0 link_backlog_us=0.0 drive_us=3466.6 fill_us=0.0 gpu_overhead_us=0.0 ring=8 form=streamed ring_locked=1 in_place=0 makespan_before_us=3995.8 makespan_after_us=3995.8 scratch_available=1 displacement_slots=0
+321:[ssd_cpu_prefill_sources] layer=12 vram_experts=0 vram_routes=0 ram_gpu_experts=0 ram_gpu_routes=0 ram_gpu_upload_bytes=0 ram_gpu_upload_us=0.000 ssd_gpu_candidates=10 ssd_gpu_experts=0 ssd_gpu_routes=0 ssd_gpu_upload_bytes=0 ssd_gpu_upload_us=0.000 gpu_worker_us=0.000 gpu_expert_us=0.000 gpu_read_wait_us=0.000 gpu_dma_us=0.000 gpu_upload_wait_us=0.000 ring_locked=1 ram_experts=0 ram_routes=0 ram_bytes=0 ssd_experts=10 ssd_routes=10 ssd_bytes=13172736 ssd_read_us=9232.9
+322:[ssd_cpu_prefill_lookahead] layer=12 enabled=1 window_us=11797 candidates=10 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=10 no_slot=1 borrowed=0
+323:[ssd_vram_elastic] event=prefill_disarmed generation=0 policy=demand free_before=0 free_after=36029419520 slots_before=0 slots_after=24576 actual_reactive_blocks=0 base_blocks_reclaimed=0 allocation_retries=0 blocks=1536
+324:[ssd_prefill_staging] selected_cap=10 ring_buffers=8 streaming=1
+325:[ssd_cpu_prefill_schedule] format=batched rule=makespan ssd_limit=10 ram_candidates=0 ram_selected=0 ram_selected_routes=0 ram_upload_bytes=0 ssd_candidates=10 ssd_selected=0 ssd_selected_routes=0 ssd_upload_bytes=0 cpu_backlog_before_us=2910.0 cpu_backlog_after_us=2910.0 gpu_backlog_before_us=0.0 gpu_backlog_after_us=0.0 link_backlog_us=0.0 drive_us=3467.6 fill_us=0.0 gpu_overhead_us=0.0 ring=8 form=streamed ring_locked=1 in_place=0 makespan_before_us=3996.6 makespan_after_us=3996.6 scratch_available=1 displacement_slots=0
+326:[ssd_cpu_prefill_sources] layer=13 vram_experts=0 vram_routes=0 ram_gpu_experts=0 ram_gpu_routes=0 ram_gpu_upload_bytes=0 ram_gpu_upload_us=0.000 ssd_gpu_candidates=10 ssd_gpu_experts=0 ssd_gpu_routes=0 ssd_gpu_upload_bytes=0 ssd_gpu_upload_us=0.000 gpu_worker_us=0.000 gpu_expert_us=0.000 gpu_read_wait_us=0.000 gpu_dma_us=0.000 gpu_upload_wait_us=0.000 ring_locked=1 ram_experts=0 ram_routes=0 ram_bytes=0 ssd_experts=10 ssd_routes=10 ssd_bytes=13176832 ssd_read_us=4864.0
+327:[ssd_cpu_prefill_lookahead] layer=13 enabled=1 window_us=9280 candidates=10 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=10 no_slot=1 borrowed=0
+328:[ssd_vram_elastic] event=prefill_disarmed generation=0 policy=demand free_before=0 free_after=36029419520 slots_before=0 slots_after=24576 actual_reactive_blocks=0 base_blocks_reclaimed=0 allocation_retries=0 blocks=1536
+=== SLOT/PROMPT TAIL ===
+1144933:[ssd_cpu_prefill_lookahead] layer=17 enabled=1 window_us=969 candidates=0 planned=1 issued=1 read=1 failed=0 used=1 unused=0 bytes=1523712 next_planned=0 declined=0 no_slot=0 borrowed=0
+1144938:[ssd_cpu_prefill_lookahead] layer=18 enabled=1 window_us=1379 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1144944:[ssd_cpu_prefill_lookahead] layer=19 enabled=1 window_us=1089 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1144950:[ssd_cpu_prefill_lookahead] layer=20 enabled=1 window_us=921 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1144956:[ssd_cpu_prefill_lookahead] layer=21 enabled=1 window_us=1017 candidates=2 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=1 declined=1 no_slot=0 borrowed=1
+1144962:[ssd_cpu_prefill_lookahead] layer=22 enabled=1 window_us=974 candidates=0 planned=1 issued=1 read=1 failed=0 used=0 unused=1 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1144967:[ssd_cpu_prefill_lookahead] layer=23 enabled=1 window_us=1245 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1144973:[ssd_cpu_prefill_lookahead] layer=24 enabled=1 window_us=1292 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1144979:[ssd_cpu_prefill_lookahead] layer=25 enabled=1 window_us=920 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1144984:[ssd_cpu_prefill_lookahead] layer=26 enabled=1 window_us=4213 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1144989:[ssd_cpu_prefill_lookahead] layer=27 enabled=1 window_us=1897 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1144994:[ssd_cpu_prefill_lookahead] layer=28 enabled=1 window_us=14689 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1144999:[ssd_cpu_prefill_lookahead] layer=29 enabled=1 window_us=12691 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145005:[ssd_cpu_prefill_lookahead] layer=30 enabled=1 window_us=7707 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145010:[ssd_cpu_prefill_lookahead] layer=31 enabled=1 window_us=10630 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145015:[ssd_cpu_prefill_lookahead] layer=32 enabled=1 window_us=6312 candidates=1 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=1 declined=0 no_slot=0 borrowed=1
+1145021:[ssd_cpu_prefill_lookahead] layer=33 enabled=1 window_us=2724 candidates=0 planned=1 issued=1 read=1 failed=0 used=1 unused=0 bytes=1523712 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145026:[ssd_cpu_prefill_lookahead] layer=34 enabled=1 window_us=3735 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145031:[ssd_cpu_prefill_lookahead] layer=35 enabled=1 window_us=3785 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145036:[ssd_cpu_prefill_lookahead] layer=36 enabled=1 window_us=3442 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145041:[ssd_cpu_prefill_lookahead] layer=37 enabled=1 window_us=3622 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145046:[ssd_cpu_prefill_lookahead] layer=38 enabled=1 window_us=3610 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145051:[ssd_cpu_prefill_lookahead] layer=39 enabled=1 window_us=6617 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145056:[ssd_cpu_prefill_lookahead] layer=40 enabled=1 window_us=1301 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145061:[ssd_cpu_prefill_lookahead] layer=41 enabled=1 window_us=1296 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145066:[ssd_cpu_prefill_lookahead] layer=42 enabled=1 window_us=1265 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145071:[ssd_cpu_prefill_lookahead] layer=43 enabled=1 window_us=4365 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145076:[ssd_cpu_prefill_lookahead] layer=44 enabled=1 window_us=2203 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145081:[ssd_cpu_prefill_lookahead] layer=45 enabled=1 window_us=1273 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145086:[ssd_cpu_prefill_lookahead] layer=46 enabled=1 window_us=4645 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145091:[ssd_cpu_prefill_lookahead] layer=0 enabled=1 window_us=-1 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145096:[ssd_cpu_prefill_lookahead] layer=1 enabled=1 window_us=1848 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145101:[ssd_cpu_prefill_lookahead] layer=2 enabled=1 window_us=7658 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145106:[ssd_cpu_prefill_lookahead] layer=3 enabled=1 window_us=8463 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145111:[ssd_cpu_prefill_lookahead] layer=4 enabled=1 window_us=6925 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145116:[ssd_cpu_prefill_lookahead] layer=5 enabled=1 window_us=1403 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145121:[ssd_cpu_prefill_lookahead] layer=6 enabled=1 window_us=1765 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145126:[ssd_cpu_prefill_lookahead] layer=7 enabled=1 window_us=1605 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145131:[ssd_cpu_prefill_lookahead] layer=8 enabled=1 window_us=1305 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145136:[ssd_cpu_prefill_lookahead] layer=9 enabled=1 window_us=5065 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145141:[ssd_cpu_prefill_lookahead] layer=10 enabled=1 window_us=6471 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145146:[ssd_cpu_prefill_lookahead] layer=11 enabled=1 window_us=1491 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145151:[ssd_cpu_prefill_lookahead] layer=12 enabled=1 window_us=1274 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145156:[ssd_cpu_prefill_lookahead] layer=13 enabled=1 window_us=1279 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145161:[ssd_cpu_prefill_lookahead] layer=14 enabled=1 window_us=4151 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145166:[ssd_cpu_prefill_lookahead] layer=15 enabled=1 window_us=1441 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145171:[ssd_cpu_prefill_lookahead] layer=16 enabled=1 window_us=1845 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145176:[ssd_cpu_prefill_lookahead] layer=17 enabled=1 window_us=4120 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145181:[ssd_cpu_prefill_lookahead] layer=18 enabled=1 window_us=1293 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145186:[ssd_cpu_prefill_lookahead] layer=19 enabled=1 window_us=3340 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145191:[ssd_cpu_prefill_lookahead] layer=20 enabled=1 window_us=4768 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145196:[ssd_cpu_prefill_lookahead] layer=21 enabled=1 window_us=11421 candidates=2 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=2 declined=0 no_slot=0 borrowed=2
+1145201:[ssd_cpu_prefill_lookahead] layer=22 enabled=1 window_us=8726 candidates=0 planned=2 issued=2 read=2 failed=0 used=1 unused=1 bytes=1314816 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145207:[ssd_cpu_prefill_lookahead] layer=23 enabled=1 window_us=1515 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145213:[ssd_cpu_prefill_lookahead] layer=24 enabled=1 window_us=3512 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145218:[ssd_cpu_prefill_lookahead] layer=25 enabled=1 window_us=11288 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145223:[ssd_cpu_prefill_lookahead] layer=26 enabled=1 window_us=11915 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145228:[ssd_cpu_prefill_lookahead] layer=27 enabled=1 window_us=11974 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145233:[ssd_cpu_prefill_lookahead] layer=28 enabled=1 window_us=6328 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145238:[ssd_cpu_prefill_lookahead] layer=29 enabled=1 window_us=4780 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145243:[ssd_cpu_prefill_lookahead] layer=30 enabled=1 window_us=2156 candidates=1 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=1 declined=0 no_slot=0 borrowed=1
+1145248:[ssd_cpu_prefill_lookahead] layer=31 enabled=1 window_us=1496 candidates=0 planned=1 issued=1 read=1 failed=0 used=0 unused=1 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145253:[ssd_cpu_prefill_lookahead] layer=32 enabled=1 window_us=1761 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145258:[ssd_cpu_prefill_lookahead] layer=33 enabled=1 window_us=1900 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145263:[ssd_cpu_prefill_lookahead] layer=34 enabled=1 window_us=13430 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145268:[ssd_cpu_prefill_lookahead] layer=35 enabled=1 window_us=1525 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145273:[ssd_cpu_prefill_lookahead] layer=36 enabled=1 window_us=11039 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145279:[ssd_cpu_prefill_lookahead] layer=37 enabled=1 window_us=6670 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145284:[ssd_cpu_prefill_lookahead] layer=38 enabled=1 window_us=4271 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145289:[ssd_cpu_prefill_lookahead] layer=39 enabled=1 window_us=11222 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145294:[ssd_cpu_prefill_lookahead] layer=40 enabled=1 window_us=8331 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145299:[ssd_cpu_prefill_lookahead] layer=41 enabled=1 window_us=8834 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145304:[ssd_cpu_prefill_lookahead] layer=42 enabled=1 window_us=4813 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145309:[ssd_cpu_prefill_lookahead] layer=43 enabled=1 window_us=5164 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145314:[ssd_cpu_prefill_lookahead] layer=44 enabled=1 window_us=4362 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145319:[ssd_cpu_prefill_lookahead] layer=45 enabled=1 window_us=5296 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145324:[ssd_cpu_prefill_lookahead] layer=46 enabled=1 window_us=5766 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145329:[ssd_cpu_prefill_lookahead] layer=0 enabled=1 window_us=-1 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145334:[ssd_cpu_prefill_lookahead] layer=1 enabled=1 window_us=9923 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+1145339:[ssd_cpu_prefill_lookahead] layer=2 enabled=1 window_us=8291 candidates=0 planned=0 issued=0 read=0 failed=0 used=0 unused=0 bytes=0 next_planned=0 declined=0 no_slot=0 borrowed=0
+=== MEASURE STATUS ===
+still_running
+    ELAPSED %CPU   RSS CMD
+      16:40 2661 1355120 /var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/build-linux-rocm/bin/inferssd-server -m /var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf --ssd-settings /var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/settings.ssd --ssd-telemetry /var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/native-events.jsonl --ssd-no-layer-events --mmap --no-repack --fit off --no-warmup -ngl 99 -c 65536 -b 65536 -ub 65536 -t 31 -tb 31 --cache-disk /root/.cache/inferssd/prompts/Qwen3.8-Flash-Next-UD-IQ1_S --cache-disk-mib 4096 --host 127.0.0.1 --port 8192 -np 1 --defer-experts --ctx-checkpoints 1
+      15:25  0.0 26976 python3 /var/lib/local-ai/inferssd-eval/bin/inferssd_measure.py --base http://127.0.0.1:8192 --out /var/lib/local-ai/inferssd-eval/runs/flashnext-ud-iq1s-ctx65536/measure_short_long.json --short-max-tokens 64 --fill-chars 220000 --fill-max-tokens 128 --timeout 7200
+=== GTT NOW ===
+/sys/class/drm/card1/device/mem_info_gtt_used=65495900160
+/sys/class/drm/card1/device/gpu_busy_percent=100
+MemAvailable:   41156436 kB
+SwapFree:        8260180 kB
+AnonPages:       7279632 kB

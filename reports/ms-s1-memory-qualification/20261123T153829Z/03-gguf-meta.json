@@ -1,0 +1,180 @@
+[
+  {
+    "path": "/var/lib/local-ai/models/Qwen3-4B-Instruct-2507-GGUF/Qwen3-4B-Instruct-2507-Q8_0.gguf",
+    "size_bytes": 4280405600,
+    "gguf_version": 3,
+    "tensor_count": 398,
+    "kv_count": 42,
+    "interesting_kv": {
+      "general.architecture": "qwen3",
+      "general.name": "Qwen3-4B-Instruct-2507",
+      "general.finetune": "Instruct",
+      "general.basename": "Qwen3-4B-Instruct-2507",
+      "general.size_label": "4B",
+      "qwen3.block_count": 36,
+      "qwen3.context_length": 262144,
+      "qwen3.embedding_length": 2560,
+      "qwen3.attention.head_count": 32,
+      "qwen3.attention.head_count_kv": 8,
+      "qwen3.rope.freq_base": 5000000.0,
+      "tokenizer.ggml.model": "gpt2",
+      "tokenizer.ggml.pre": "qwen2",
+      "general.file_type": 7
+    }
+  },
+  {
+    "path": "/var/lib/local-ai/models/Qwen3-Coder-30B-A3B-Instruct-GGUF/Qwen3-Coder-30B-A3B-Instruct-Q8_0.gguf",
+    "size_bytes": 32483935392,
+    "gguf_version": 3,
+    "tensor_count": 579,
+    "kv_count": 44,
+    "interesting_kv": {
+      "general.architecture": "qwen3moe",
+      "general.name": "Qwen3-Coder-30B-A3B-Instruct",
+      "general.finetune": "Instruct",
+      "general.basename": "Qwen3-Coder-30B-A3B-Instruct",
+      "general.size_label": "30B-A3B",
+      "qwen3moe.block_count": 48,
+      "qwen3moe.context_length": 262144,
+      "qwen3moe.embedding_length": 2048,
+      "qwen3moe.attention.head_count": 32,
+      "qwen3moe.attention.head_count_kv": 4,
+      "qwen3moe.rope.freq_base": 10000000.0,
+      "qwen3moe.expert_used_count": 8,
+      "qwen3moe.expert_count": 128,
+      "qwen3moe.expert_feed_forward_length": 768,
+      "qwen3moe.expert_shared_feed_forward_length": 0,
+      "tokenizer.ggml.model": "gpt2",
+      "tokenizer.ggml.pre": "qwen2",
+      "general.file_type": 7
+    }
+  },
+  {
+    "path": "/var/lib/local-ai/models/Qwen3.6-35B-A3B-GGUF/Qwen3.6-35B-A3B-UD-Q6_K.gguf",
+    "size_bytes": 29308320736,
+    "gguf_version": 3,
+    "tensor_count": 733,
+    "kv_count": 54,
+    "interesting_kv": {
+      "general.architecture": "qwen35moe",
+      "general.name": "Qwen3.6-35B-A3B",
+      "general.basename": "Qwen3.6-35B-A3B",
+      "general.size_label": "35B-A3B",
+      "qwen35moe.block_count": 40,
+      "qwen35moe.context_length": 262144,
+      "qwen35moe.embedding_length": 2048,
+      "qwen35moe.attention.head_count": 16,
+      "qwen35moe.attention.head_count_kv": 2,
+      "qwen35moe.rope.dimension_sections": {
+        "type": 5,
+        "len": 4,
+        "omitted": true
+      },
+      "qwen35moe.rope.freq_base": 10000000.0,
+      "qwen35moe.expert_count": 256,
+      "qwen35moe.expert_used_count": 8,
+      "qwen35moe.expert_feed_forward_length": 512,
+      "qwen35moe.expert_shared_feed_forward_length": 512,
+      "qwen35moe.rope.dimension_count": 64,
+      "tokenizer.ggml.model": "gpt2",
+      "tokenizer.ggml.pre": "qwen35",
+      "general.file_type": 18
+    }
+  },
+  {
+    "path": "/var/lib/local-ai/models/gguf/Qwen3-Coder-30B-A3B-Instruct-Q8_0.gguf",
+    "size_bytes": 32483935392,
+    "gguf_version": 3,
+    "tensor_count": 579,
+    "kv_count": 44,
+    "interesting_kv": {
+      "general.architecture": "qwen3moe",
+      "general.name": "Qwen3-Coder-30B-A3B-Instruct",
+      "general.finetune": "Instruct",
+      "general.basename": "Qwen3-Coder-30B-A3B-Instruct",
+      "general.size_label": "30B-A3B",
+      "qwen3moe.block_count": 48,
+      "qwen3moe.context_length": 262144,
+      "qwen3moe.embedding_length": 2048,
+      "qwen3moe.attention.head_count": 32,
+      "qwen3moe.attention.head_count_kv": 4,
+      "qwen3moe.rope.freq_base": 10000000.0,
+      "qwen3moe.expert_used_count": 8,
+      "qwen3moe.expert_count": 128,
+      "qwen3moe.expert_feed_forward_length": 768,
+      "qwen3moe.expert_shared_feed_forward_length": 0,
+      "tokenizer.ggml.model": "gpt2",
+      "tokenizer.ggml.pre": "qwen2",
+      "general.file_type": 7
+    }
+  },
+  {
+    "path": "/var/lib/local-ai/models/gguf/glm-ocr/GLM-OCR-Q8_0.gguf",
+    "size_bytes": 950433408,
+    "gguf_version": 3,
+    "tensor_count": 179,
+    "kv_count": 32,
+    "interesting_kv": {
+      "general.architecture": "glm4",
+      "general.size_label": "891M",
+      "glm4.block_count": 17,
+      "glm4.context_length": 131072,
+      "glm4.embedding_length": 1536,
+      "glm4.attention.head_count": 16,
+      "glm4.attention.head_count_kv": 8,
+      "glm4.rope.dimension_sections": {
+        "type": 5,
+        "len": 4,
+        "omitted": true
+      },
+      "glm4.rope.freq_base": 10000.0,
+      "glm4.rope.dimension_count": 128,
+      "tokenizer.ggml.model": "gpt2",
+      "tokenizer.ggml.pre": "chatglm-bpe",
+      "general.file_type": 7
+    }
+  },
+  {
+    "path": "/var/lib/local-ai/models/gguf/glm-ocr/mmproj-GLM-OCR-Q8_0.gguf",
+    "size_bytes": 484403648,
+    "gguf_version": 3,
+    "tensor_count": 348,
+    "kv_count": 21,
+    "interesting_kv": {
+      "general.architecture": "clip",
+      "general.size_label": "434M",
+      "general.file_type": 7,
+      "clip.vision.embedding_length": 1024,
+      "clip.vision.block_count": 24,
+      "clip.vision.attention.head_count": 16
+    }
+  },
+  {
+    "path": "/var/lib/local-ai/models/gguf/qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf",
+    "size_bytes": 16464440224,
+    "gguf_version": 3,
+    "tensor_count": 866,
+    "kv_count": 50,
+    "interesting_kv": {
+      "general.architecture": "qwen35",
+      "general.name": "Qwen3.8-27B",
+      "general.basename": "Qwen3.8-27B",
+      "general.size_label": "27B",
+      "qwen35.block_count": 65,
+      "qwen35.context_length": 262144,
+      "qwen35.embedding_length": 5120,
+      "qwen35.attention.head_count": 24,
+      "qwen35.attention.head_count_kv": 4,
+      "qwen35.rope.dimension_sections": {
+        "type": 5,
+        "len": 4,
+        "omitted": true
+      },
+      "qwen35.rope.freq_base": 10000000.0,
+      "qwen35.rope.dimension_count": 64,
+      "tokenizer.ggml.model": "gpt2",
+      "tokenizer.ggml.pre": "qwen35",
+      "general.file_type": 15
+    }
+  }
+]

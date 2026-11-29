@@ -1,0 +1,4 @@
+ai-ms-s1-max-01 | CHANGED | rc=0 >>
+STARTED_PID=307669 RUN=/var/lib/local-ai/inferssd-eval/runs/flashnext-ud-iq1s-ctx65536 PORT=8192 CTX=65536
+MODEL1=/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf
+-rw-r--r-- 1 root root 10946618 Nov 23 17:11 /var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf

@@ -1,0 +1,11 @@
+2026-11-23T16:43:08Z
+MemTotal:       128650308 kB
+MemAvailable:   86864192 kB
+SwapTotal:       8388604 kB
+SwapFree:        8388268 kB
+/sys/class/drm/card1/device/mem_info_gtt_used=20313608192
+/sys/class/drm/card1/device/mem_info_gtt_total=65868955648
+prod_service=active
+gateway=active
+prod_health_http=200
+test_cleaned

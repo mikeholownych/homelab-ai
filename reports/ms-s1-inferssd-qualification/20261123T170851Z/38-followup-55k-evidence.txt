@@ -1,0 +1,71 @@
+ai-ms-s1-max-01 | CHANGED | rc=0 >>
+active
+LISTEN 0      512         10.0.8.6:8101       0.0.0.0:*   
+total 28
+drwxr-xr-x 2 root root  145 Nov 23 21:36 .
+drwxr-xr-x 7 root root 4096 Nov 23 21:34 ..
+-rw-r--r-- 1 root root  211 Nov 23 21:34 after_prod_stop.txt
+-rw-r--r-- 1 root root  299 Nov 23 21:34 before.txt
+-rw-r--r-- 1 root root  735 Nov 23 21:35 cmdline.txt
+-rw-r--r-- 1 root root 3224 Nov 23 21:35 load_hints.txt
+-rw-r--r-- 1 root root  374 Nov 23 21:36 measure_55000.json
+-rw-r--r-- 1 root root  338 Nov 23 21:36 measure_summary.txt
+===
+{
+  "tokenize_status": 200,
+  "tokenize_n": 55057,
+  "tokenize_elapsed_s": 0.064,
+  "status": 0,
+  "elapsed_s": 55.648,
+  "target_tokens": 55000,
+  "prompt_chars": 206384,
+  "usage": null,
+  "timings": null,
+  "error": "Remote end closed connection without response",
+  "integrity": {
+    "s": false,
+    "m": false,
+    "e": false
+  }
+}
+===
+ggml_cuda_init: found 1 ROCm devices (Total VRAM: 62817 MiB):
+  Device 0: AMD Radeon Graphics, gfx1151 (0x1151), VMM: no, Wave Size: 32, VRAM: 62817 MiB
+load_tensors: defer expert mmap probe: defer_experts=1 use_mmap=1 expert_ranges=3 dense=30.71 GiB deferred=31.10 GiB active=1
+load_tensors: offloaded 49/49 layers to GPU
+load_tensors:   CPU_Mapped model buffer size = 35305.36 MiB
+load_tensors:   CPU_Mapped model buffer size = 27465.95 MiB
+load_tensors:        ROCm0 model buffer size =  3655.64 MiB
+[ssd.settings] {"values":{"expert.source":["/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf","/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00002-of-00003.gguf","/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00003-of-00003.gguf"],"cpu.io_cpus":[31],"cpu.decode_participants":0,"prefetch.depth":64,"place.costs":{"drive_gbps":3.7999499999999999},"prefill.lookahead":1,"vram.budget":"auto","vram.max_slots":0,"vram.reserve_mib":0,"host.headroom_mib":512,"host.budget_mib":0,"model.engram_prefetch":0,"model.hc_fused":1},"sources":{"expert.source":{"origin":"file","location":"/var/lib/local-ai/inferssd-eval/state/runs/d10c852014d74649a4b4a03768ed120f/settings.ssd:2","receipt":" source=model; input=its GGUF shards"},"cpu.io_cpus":{"origin":"file","location":"/var/lib/local-ai/inferssd-eval/state/runs/d10c852014d74649a4b4a03768ed120f/settings.ssd:3","receipt":" source=strategy; input=all placement: I/O on CPU 31, decode 31 and prefill 31 unpinned threads for the 32 allowed CPUs 0-31; decode not on a cluster alone: one CPU cluster"},"cpu.decode_participants":{"origin":"file","location":"/var/lib/local-ai/inferssd-eval/state/runs/d10c852014d74649a4b4a03768ed120f/settings.ssd:4","receipt":" source=strategy; input=decode computes on every thread of its pool"},"prefetch.depth":{"origin":"default","location":"registry","receipt":""},"place.costs":{"origin":"file","location":"/var/lib/local-ai/inferssd-eval/state/runs/d10c852014d74649a4b4a03768ed120f/settings.ssd:5","receipt":" source=strategy; input=the drive CT2000E100SSD8 reads 3.80 GB/s with 1 MiB reads at QD 16, the best from its knee QD 4 up to QD 24 (a role read is 458780 bytes on average)"},"prefill.lookahead":{"origin":"default","location":"registry","receipt":""},"vram.budget":{"origin":"default","location":"registry","receipt":""},"vram.max_slots":{"origin":"default","location":"registry","receipt":""},"vram.reserve_mib":{"origin":"default","location":"registry","receipt":""},"host.headroom_mib":{"origin":"default","location":"registry","receipt":""},"host.budget_mib":{"origin":"default","location":"registry","receipt":""},"model.engram_prefetch":{"origin":"default","location":"registry","receipt":""},"model.hc_fused":{"origin":"default","location":"registry","receipt":""}}}
+llama_context: n_ctx         = 65536
+llama_kv_cache: size = 1536.00 MiB ( 65536 cells,  12 layers,  1/1 seqs), K (f16):  768.00 MiB, V (f16):  768.00 MiB
+llama_kv_cache: size =  384.00 MiB ( 65536 cells,  12 layers,  1/1 seqs), K (f16):  384.00 MiB, V (f16):    0.00 MiB
+===
+===
+604855 /var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/build-linux-rocm/bin/inferssd-server -m /var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf --ssd-settings /var/lib/local-ai/inferssd-eval/state/runs/d10c852014d74649a4b4a03768ed120f/settings.ssd --ssd-telemetry /var/lib/local-ai/inferssd-eval/state/runs/d10c852014d74649a4b4a03768ed120f/native-events.jsonl --ssd-no-layer-events --mmap --no-repack --fit off --no-warmup -ngl 99 -c 65536 -b 65536 -ub 65536 -t 31 -tb 31 --cache-disk /root/.cache/inferssd/prompts/Qwen3.8-Flash-Next-UD-IQ1_S --cache-disk-mib 4096 --host 127.0.0.1 --port 8192 -np 1 --defer-experts --ctx-checkpoints 1
+===
+/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/settings.ssd:vram.reserve_mib = 1024  # source=strategy; input=pci-0000:bd:00.0 runs 1 compute process(es); 1024 MiB stays free for them
+/var/lib/local-ai/inferssd-eval/state/runs/9d7c827561cb4e7dbb22470522398258/settings.ssd:vram.reserve_mib = 1024  # source=strategy; input=pci-0000:bd:00.0 runs 1 compute process(es); 1024 MiB stays free for them
+/var/lib/local-ai/inferssd-eval/state/runs/c0147a9190854f5e8455d4ae5cd3e8de/settings.ssd:vram.reserve_mib = 1024  # source=strategy; input=pci-0000:bd:00.0 runs 1 compute process(es); 1024 MiB stays free for them
+/var/lib/local-ai/inferssd-eval/state/runs/d8f39741eb0b456da639fa95ab04a760/settings.ssd:vram.reserve_mib = 1024  # source=strategy; input=pci-0000:bd:00.0 runs 1 compute process(es); 1024 MiB stays free for them
+/var/lib/local-ai/inferssd-eval/state/runs/f6587d6e553c488d9912c2c13df0715e/settings.ssd:vram.reserve_mib = 1024  # source=strategy; input=pci-0000:bd:00.0 runs 1 compute process(es); 1024 MiB stays free for them
+ggml_cuda_alloc_reclaiming: device 0 allocation 24882.86 MiB OOM; reclaimer freed 23.19 MiB, retry=24
+ggml_cuda_alloc_reclaiming: device 0 allocation 24882.86 MiB OOM; reclaimer freed 23.19 MiB, retry=25
+ggml_cuda_alloc_reclaiming: device 0 allocation 24882.86 MiB OOM; reclaimer freed 23.19 MiB, retry=26
+ggml_cuda_alloc_reclaiming: device 0 allocation 24882.86 MiB OOM; reclaimer freed 23.19 MiB, retry=27
+ggml_cuda_alloc_reclaiming: device 0 allocation 24882.86 MiB OOM; reclaimer freed 23.19 MiB, retry=28
+ggml_cuda_alloc_reclaiming: device 0 allocation 24882.86 MiB OOM; reclaimer freed 23.19 MiB, retry=29
+ggml_cuda_alloc_reclaiming: device 0 allocation 24882.86 MiB OOM; reclaimer freed 23.19 MiB, retry=30
+ggml_cuda_alloc_reclaiming: device 0 allocation 24882.86 MiB OOM; reclaimer freed 23.19 MiB, retry=31
+ggml_cuda_alloc_reclaiming: device 0 allocation 24882.86 MiB OOM; reclaimer freed 23.19 MiB, retry=32
+ggml_cuda_alloc_reclaiming: device 0 allocation 24882.86 MiB OOM; reclaimer freed 23.19 MiB, retry=33
+ggml_cuda_alloc_reclaiming: device 0 allocation 24882.86 MiB OOM; reclaimer freed 23.19 MiB, retry=34
+ggml_cuda_alloc_reclaiming: device 0 allocation 24882.86 MiB OOM; reclaimer freed 23.19 MiB, retry=35
+ggml_cuda_alloc_reclaiming: device 0 allocation 24882.86 MiB OOM; reclaimer freed 23.19 MiB, retry=36
+graph_reserve: failed to allocate compute buffers
+reserve_graph_ubatch: graph reserve failed for ubatch=48128: failed to allocate compute pp buffers
+ggml_cuda_alloc_reclaiming: device 0 allocation 24750.51 MiB OOM; reclaimer freed 23.19 MiB, retry=1
+ggml_cuda_alloc_reclaiming: device 0 allocation 24750.51 MiB OOM; reclaimer freed 23.19 MiB, retry=2
+graph_reserve: failed to allocate compute buffers
+reserve_graph_ubatch: graph reserve failed for ubatch=47872: failed to allocate compute pp buffers
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/build-linux-rocm/bin/libllama.so.0(_ZN13llama_context14process_ubatchERK12llama_ubatch14llm_graph_typeP22llama_memory_context_iR11ggml_status+0x597) [0x75df1e509f77]

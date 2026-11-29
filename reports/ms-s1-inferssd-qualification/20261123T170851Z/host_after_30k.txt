@@ -1,0 +1,12 @@
+ts=2026-11-23T19:59:40Z
+MemAvailable:   48890812 kB
+SwapTotal:       8388604 kB
+SwapFree:          14076 kB
+AnonPages:       8573964 kB
+Committed_AS:   25532888 kB
+/sys/class/drm/card1/device/mem_info_gtt_used=64234524672
+/sys/class/drm/card1/device/mem_info_gtt_total=65868955648
+/sys/class/drm/card1/device/gpu_busy_percent=99
+active
+Filesystem                            Size  Used Avail Use% Mounted on
+/dev/mapper/ubuntu--vg-local--ai--lv  1.0T  358G  666G  35% /var/lib/local-ai

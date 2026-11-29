@@ -1,0 +1,33 @@
+ai-ms-s1-max-01 | CHANGED | rc=0 >>
+=== libxml2 ===
+	libxml2.so.16 (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libxml2.so.16
+	libxml2.so (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libxml2.so
+ii  libxml2-16:amd64  2.15.2+dfsg-0.1ubuntu0.3 amd64        GNOME XML library
+ii  libxml2-dev:amd64 2.15.2+dfsg-0.1ubuntu0.3 amd64        GNOME XML library - development files
+lrwxrwxrwx 1 root root      17 Oct  6 16:41 /usr/lib/x86_64-linux-gnu/libxml2.so -> libxml2.so.16.1.2
+lrwxrwxrwx 1 root root      17 Oct  6 16:41 /usr/lib/x86_64-linux-gnu/libxml2.so.16 -> libxml2.so.16.1.2
+-rw-r--r-- 1 root root 1449112 Oct  6 16:41 /usr/lib/x86_64-linux-gnu/libxml2.so.16.1.2
+docbook-xml - standard XML documentation system for software and systems
+gir1.2-freedesktop - Introspection data for some FreeDesktop components
+gir1.2-freedesktop-dev - GIR XML for some FreeDesktop components
+libxml++-5.0-1 - C++ interface to the GNOME XML library (libxml2)
+libxml++-5.0-dev - C++ interface to the GNOME XML library (libxml2) - dev files
+libxml-libxml-perl - Perl interface to the libxml2 library
+libxml2-16 - GNOME XML library
+libxml2-dev - GNOME XML library - development files
+libxml2-doc - GNOME XML library - documentation
+libxml2-utils - GNOME XML library - utilities
+python3-lxml - pythonic binding for the libxml2 and libxslt libraries
+docbook5-xml - standard XML documentation system for software and systems
+libexcel-valuereader-xlsx-perl - module for extracting values from Excel workbooks in XLSX format
+libgdome2-0 - DOM level2 library for accessing XML files
+libgdome2-dev - Development files for libgdome2
+libgxml-0.20-2.0.2 - GObject-based XML manipulation API
+libgxml-common - GObject-based XML manipulation API (common files)
+libgxml-dev - GObject-based XML manipulation API (development files)
+libgxml-doc - Documentation for GXml
+librust-libxml-dev - Rust wrapper for libxml2 - the XML C parser and toolkit developed for the Gnome project - Rust source code
+=== how llama.cpp hip was built elsewhere ===
+/usr/lib/x86_64-linux-gnu/libxml2.so
+/usr/lib/x86_64-linux-gnu/libxml2.so.16
+/usr/lib/x86_64-linux-gnu/libxml2.so.16.1.2

@@ -1,0 +1,13 @@
+ai-ms-s1-max-01 | CHANGED | rc=0 >>
+n_ctx 8192
+LOG=/var/lib/local-ai/inferssd-eval/state/runs/f6587d6e553c488d9912c2c13df0715e/server.log
+llama_context: n_ctx         = 8192
+llama_kv_cache:      ROCm0 KV buffer size =   192.00 MiB
+llama_kv_cache: size =  192.00 MiB (  8192 cells,  12 layers,  1/1 seqs), K (f16):   96.00 MiB, V (f16):   96.00 MiB
+llama_kv_cache:      ROCm0 KV buffer size =    48.00 MiB
+llama_kv_cache: size =   48.00 MiB (  8192 cells,  12 layers,  1/1 seqs), K (f16):   48.00 MiB, V (f16):    0.00 MiB
+stopped_eval_port_8192
+port_free
+STARTED_PID=505518 RUN=/var/lib/local-ai/inferssd-eval/runs/flashnext-ud-iq1s-ctx16384 PORT=8192 CTX=16384
+MODEL1=/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf
+-rw-r--r-- 1 root root 10946618 Nov 23 17:11 /var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf

@@ -1,0 +1,117 @@
+{
+  "base": "http://127.0.0.1:8192",
+  "ts_start": "2026-11-23T19:36:06Z",
+  "/health": {
+    "status": 200,
+    "elapsed_s": 0.006
+  },
+  "/props": {
+    "status": 200,
+    "elapsed_s": 0.001,
+    "n_ctx": 65536,
+    "model_path": "/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf"
+  },
+  "short": {
+    "status": 200,
+    "elapsed_s": 1.08,
+    "usage": {
+      "completion_tokens": 2,
+      "prompt_tokens": 17,
+      "total_tokens": 19,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 17,
+      "prompt_ms": 931.419,
+      "prompt_per_token_ms": 54.78935294117647,
+      "prompt_per_second": 18.251721298363037,
+      "predicted_n": 2,
+      "predicted_ms": 130.008,
+      "predicted_per_token_ms": 65.004,
+      "predicted_per_second": 15.383668697310933
+    },
+    "message_keys": [
+      "content",
+      "role"
+    ],
+    "response_text": "pong",
+    "reasoning_text": ""
+  },
+  "tokenize_sample": {
+    "path": "/tokenize",
+    "status": 200,
+    "n_tokens": 3201,
+    "elapsed_s": 0.003
+  },
+  "chars_per_token_est": 3.7488,
+  "integrity_8k": {
+    "prompt_chars": 29938,
+    "target_tokens_est": 8000,
+    "tokenize": {
+      "path": "/tokenize",
+      "status": 200,
+      "n_tokens": 8003,
+      "elapsed_s": 0.006
+    },
+    "status": 200,
+    "elapsed_s": 5.965,
+    "usage": {
+      "completion_tokens": 47,
+      "prompt_tokens": 8031,
+      "total_tokens": 8078,
+      "prompt_tokens_details": {
+        "cached_tokens": 8027
+      }
+    },
+    "timings": {
+      "cache_n": 8027,
+      "prompt_n": 4,
+      "prompt_ms": 597.276,
+      "prompt_per_token_ms": 149.319,
+      "prompt_per_second": 6.697071370689598,
+      "predicted_n": 47,
+      "predicted_ms": 5027.868,
+      "predicted_per_token_ms": 106.97591489361703,
+      "predicted_per_second": 9.347898552627077
+    },
+    "message_keys": [
+      "content",
+      "role"
+    ],
+    "response_text": "START=MARKER_START_ALPHA_918273\nMID=MARKER_MID_BETA_564738\nEND=MARKER_END_GAMMA_192837",
+    "reasoning_text": "",
+    "integrity": {
+      "start_ok": true,
+      "mid_ok": true,
+      "end_ok": true
+    }
+  },
+  "long_fill": {
+    "prompt_chars": 224878,
+    "fill_chars_arg": 224928,
+    "tokenize": {
+      "path": "/tokenize",
+      "status": 200,
+      "n_tokens": 59987,
+      "elapsed_s": 0.078
+    },
+    "status": 0,
+    "elapsed_s": 68.173,
+    "usage": null,
+    "timings": null,
+    "message_keys": [],
+    "response_text": "",
+    "reasoning_text": "",
+    "integrity": {
+      "start_ok": false,
+      "mid_ok": false,
+      "end_ok": false
+    },
+    "error": "Remote end closed connection without response",
+    "transport_error": "Remote end closed connection without response"
+  },
+  "ts_end": "2026-11-23T19:37:21Z"
+}

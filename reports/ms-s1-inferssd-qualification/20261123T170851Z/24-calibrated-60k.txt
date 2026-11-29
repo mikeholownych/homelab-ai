@@ -1,0 +1,51 @@
+ai-ms-s1-max-01 | CHANGED | rc=0 >>
+chars_per_token 3.7488
+8k tokenize {'path': '/tokenize', 'status': 200, 'n_tokens': 8003, 'elapsed_s': 0.012}
+short timings {'cache_n': 0, 'prompt_n': 17, 'prompt_ms': 866.577, 'prompt_per_token_ms': 50.97511764705882, 'prompt_per_second': 19.617414263244928, 'predicted_n': 2, 'predicted_ms': 73.288, 'predicted_per_token_ms': 36.644, 'predicted_per_second': 27.28959720554525}
+8k timings {'cache_n': 8027, 'prompt_n': 4, 'prompt_ms': 689.631, 'prompt_per_token_ms': 172.40775, 'prompt_per_second': 5.800203297125565, 'predicted_n': 47, 'predicted_ms': 5166.569, 'predicted_per_token_ms': 109.927, 'predicted_per_second': 9.096946155175706}
+8k response START=MARKER_START_ALPHA_918273
+MID=MARKER_MID_BETA_564738
+END=MARKER_END_GAMMA_192837
+planned_fill_chars 224928
+{
+  "short_status": 200,
+  "short_elapsed_s": 1.08,
+  "short_usage": {
+    "completion_tokens": 2,
+    "prompt_tokens": 17,
+    "total_tokens": 19,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    }
+  },
+  "integrity_8k_status": 200,
+  "integrity_8k_usage": {
+    "completion_tokens": 47,
+    "prompt_tokens": 8031,
+    "total_tokens": 8078,
+    "prompt_tokens_details": {
+      "cached_tokens": 8027
+    }
+  },
+  "integrity_8k_integrity": {
+    "start_ok": true,
+    "mid_ok": true,
+    "end_ok": true
+  },
+  "integrity_8k_elapsed_s": 5.965,
+  "n_ctx": 65536,
+  "long_status": 0,
+  "long_usage": null,
+  "long_integrity": {
+    "start_ok": false,
+    "mid_ok": false,
+    "end_ok": false
+  },
+  "long_elapsed_s": 68.173,
+  "long_tokenize": {
+    "path": "/tokenize",
+    "status": 200,
+    "n_tokens": 59987,
+    "elapsed_s": 0.078
+  }
+}

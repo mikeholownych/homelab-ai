@@ -1,0 +1,7 @@
+[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
+Origin: <adhoc 'shell' task>
+
+{'action': 'shell', 'args': {'_raw_params': 'set -e\n# abort stuck client; leave server up\npkill -f [...]
+
+ai-ms-s1-max-01 | FAILED | rc=-15 >>
+The command exited with a non-zero return code.

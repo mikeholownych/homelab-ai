@@ -1,0 +1,9 @@
+{
+  "total_gib": 1023.5,
+  "free_gib": 728.64,
+  "free_pct": 71.19,
+  "after_67gib_free_pct": 64.64,
+  "ok_20pct": true
+}
+active
+preflight_ok

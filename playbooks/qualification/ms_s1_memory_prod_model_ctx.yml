@@ -1,0 +1,191 @@
+---
+# Isolated higher-context tests for the production Qwen3.8-27B GGUF.
+# Does not stop llama-hip-qwen3-8-27b; uses loopback :8191 and aborts on memory pressure.
+- name: MS-S1 production-model context extension probe
+  hosts: ai-ms-s1-max-01
+  gather_facts: false
+  become: true
+  vars:
+    memqual_stamp: "{{ lookup('file', playbook_dir ~ '/../../reports/ms-s1-memory-qualification/LATEST_STAMP') | trim }}"
+    memqual_report_root: "{{ playbook_dir }}/../../reports/ms-s1-memory-qualification/{{ memqual_stamp }}"
+    memqual_remote_tmp: "/var/tmp/ms-s1-memqual-{{ memqual_stamp }}"
+    memqual_test_port: 8191
+    memqual_test_name: llama-hip-memqual-prodctx
+    memqual_image: "ghcr.io/ggml-org/llama.cpp@sha256:9c44da4d33fa3e1250ec910d3af7b7acd1154baef3fe0efda53d91ae4a9f4184"
+    memqual_model_container_path: /models/gguf/qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf
+    memqual_model_alias: Qwen3.8-27B-memqual
+    memqual_runtime_user: aihost-runtime
+    memqual_runtime_uid: "999"
+    # Keep ladder smaller than 4B; dense 27B KV grows fast beside production.
+    memqual_ctx_ladder:
+      - 65536
+      - 98304
+      - 131072
+    memqual_extra_args: "-ngl 99 -fa on --jinja -np 1 --metrics"
+  tasks:
+    - name: Ensure remote prodctx dir
+      ansible.builtin.file:
+        path: "{{ memqual_remote_tmp }}/prodctx"
+        state: directory
+        mode: "0750"
+
+    - name: Copy calibrated probe if missing
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/files/ctx_fill_probe.py"
+        dest: "{{ memqual_remote_tmp }}/bin/ctx_fill_probe.py"
+        mode: "0755"
+
+    - name: Run production-model context ladder
+      ansible.builtin.shell: |
+        set -eu
+        cd /var/lib/aihost-runtime
+        export XDG_RUNTIME_DIR=/run/user/{{ memqual_runtime_uid }}
+        export HOME=/var/lib/aihost-runtime
+        RUNTIME="sudo -u {{ memqual_runtime_user }} --preserve-env=XDG_RUNTIME_DIR,HOME"
+        IMG="{{ memqual_image }}"
+        NAME="{{ memqual_test_name }}"
+        PORT="{{ memqual_test_port }}"
+        MODEL="{{ memqual_model_container_path }}"
+        ALIAS="{{ memqual_model_alias }}"
+        EXTRA="{{ memqual_extra_args }}"
+        OUTDIR="{{ memqual_remote_tmp }}/prodctx"
+        SUMMARY="$OUTDIR/summary.jsonl"
+        : > "$SUMMARY"
+        : > "$OUTDIR/mem_samples.txt"
+
+        sample_mem() {
+          local tag="$1"
+          {
+            echo "tag=$tag ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            awk '/^(MemAvailable|SwapFree):/ {print}' /proc/meminfo
+            for f in /sys/class/drm/card*/device/mem_info_gtt_used; do [ -r "$f" ] && echo "gtt_used=$(cat "$f")"; done
+            for f in /sys/class/drm/card*/device/mem_info_gtt_total; do [ -r "$f" ] && echo "gtt_total=$(cat "$f")"; done
+          } >> "$OUTDIR/mem_samples.txt"
+        }
+        stop_test() { $RUNTIME podman rm -f "$NAME" >/dev/null 2>&1 || true; }
+        abort_pressure() {
+          local avail swapfree swaptotal used_swap
+          avail=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+          swapfree=$(awk '/^SwapFree:/ {print $2}' /proc/meminfo)
+          swaptotal=$(awk '/^SwapTotal:/ {print $2}' /proc/meminfo)
+          used_swap=$((swaptotal - swapfree))
+          if [ "$avail" -lt $((8*1024*1024)) ]; then echo "ABORT low_mem=$avail"; return 0; fi
+          if [ "$used_swap" -gt $((512*1024)) ]; then echo "ABORT swap=$used_swap"; return 0; fi
+          # Abort if GTT used > 95% of total
+          local gu gt
+          gu=$(cat /sys/class/drm/card*/device/mem_info_gtt_used 2>/dev/null | head -1)
+          gt=$(cat /sys/class/drm/card*/device/mem_info_gtt_total 2>/dev/null | head -1)
+          if [ -n "$gu" ] && [ -n "$gt" ] && [ "$gu" -gt $((gt * 95 / 100)) ]; then
+            echo "ABORT gtt_pressure used=$gu total=$gt"; return 0
+          fi
+          return 1
+        }
+        start_test() {
+          local ctx="$1"
+          stop_test
+          sample_mem "pre_start_${ctx}"
+          # shellcheck disable=SC2086
+          if ! $RUNTIME podman run -d --rm --name "$NAME" \
+              --network host --security-opt no-new-privileges \
+              --device /dev/kfd --device /dev/dri --group-add keep-groups \
+              -v /var/lib/local-ai/models:/models:ro \
+              "$IMG" -m "$MODEL" -c "$ctx" --host 127.0.0.1 --port "$PORT" \
+              --alias "$ALIAS" $EXTRA >"$OUTDIR/cid-${ctx}.txt" 2>"$OUTDIR/start-${ctx}.log"; then
+            echo "start_failed"; return 1
+          fi
+          local i
+          for i in $(seq 1 120); do
+            if curl -sf -m 3 "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
+              echo "ready_s=$((i*2))" | tee "$OUTDIR/ready-${ctx}.txt"
+              sample_mem "ready_${ctx}"
+              curl -sS -m 15 "http://127.0.0.1:${PORT}/props" >"$OUTDIR/props-${ctx}.json" || true
+              return 0
+            fi
+            if ! $RUNTIME podman ps 2>/dev/null | grep -q "$NAME"; then
+              $RUNTIME podman logs "$NAME" >"$OUTDIR/logs-${ctx}.txt" 2>&1 || true
+              sample_mem "exited_${ctx}"; return 1
+            fi
+            sleep 2
+          done
+          $RUNTIME podman logs "$NAME" >"$OUTDIR/logs-${ctx}.txt" 2>&1 || true
+          return 1
+        }
+
+        for CTX in {{ memqual_ctx_ladder | join(' ') }}; do
+          echo "=== CTX $CTX ===" | tee -a "$OUTDIR/run.txt"
+          if abort_pressure; then echo "{\"ctx\":$CTX,\"result\":\"aborted_pressure\"}" >> "$SUMMARY"; break; fi
+          if ! start_test "$CTX"; then
+            echo "{\"ctx\":$CTX,\"result\":\"startup_fail\"}" >> "$SUMMARY"
+            stop_test; break
+          fi
+          NCTX=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print((d.get("default_generation_settings") or {}).get("n_ctx"))' "$OUTDIR/props-${CTX}.json")
+          echo "advertised_n_ctx=$NCTX" | tee -a "$OUTDIR/run.txt"
+          # For sizes >65k only do a lighter fill (80%) to limit runtime; still integrity-checked.
+          FILL_RATIO=0.85
+          sample_mem "pre_probe_${CTX}"
+          set +e
+          python3 "{{ memqual_remote_tmp }}/bin/ctx_fill_probe.py" \
+            --base "http://127.0.0.1:${PORT}" \
+            --target-tokens "$CTX" \
+            --reserve-out 256 \
+            --fill-ratio "$FILL_RATIO" \
+            --model "$ALIAS" \
+            --timeout 7200 \
+            --out "$OUTDIR/probe-${CTX}.json" \
+            >"$OUTDIR/probe-${CTX}.stdout" 2>"$OUTDIR/probe-${CTX}.stderr"
+          PRC=$?
+          set -e
+          sample_mem "post_probe_${CTX}"
+          $RUNTIME podman logs "$NAME" >"$OUTDIR/logs-${CTX}.txt" 2>&1 || true
+          python3 - <<PY >> "$SUMMARY"
+        import json
+        ctx=$CTX
+        try:
+          d=json.load(open("$OUTDIR/probe-${CTX}.json"))
+        except Exception as e:
+          print(json.dumps({"ctx":ctx,"result":"probe_unreadable","error":str(e)})); raise SystemExit
+        integrity=d.get("integrity") or {}
+        ok=(d.get("http_status")==200 and d.get("near_target") and all(integrity.get(k) for k in ("start_ok","mid_ok","end_ok")))
+        print(json.dumps({"ctx":ctx,"result":"pass" if ok else "fail","http_status":d.get("http_status"),"prompt_tokens":d.get("prompt_tokens"),"near_target":d.get("near_target"),"integrity":integrity,"elapsed_s":d.get("elapsed_s"),"timings":d.get("timings"),"props_n_ctx":d.get("props_n_ctx"),"probe_rc":$PRC,"error":d.get("error")}))
+        PY
+          stop_test
+          sample_mem "stopped_${CTX}"
+          if abort_pressure; then echo "{\"note\":\"aborted_after\",\"ctx\":$CTX}" >> "$SUMMARY"; break; fi
+          LAST=$(tail -n1 "$SUMMARY")
+          echo "$LAST" | grep -q '"result": "pass"' || break
+        done
+        stop_test
+        sample_mem final
+        # Production health
+        KEY=$(tr -d '\n' </etc/local-ai/llama-hip/qwen3_8_27b_q4km/worker-api-key)
+        code=$(curl -s -o /dev/null -w '%{http_code}' -m 10 -H "Authorization: Bearer $KEY" http://10.0.8.6:8101/health || echo fail)
+        echo "prod_health_http=$code" | tee "$OUTDIR/postflight.txt"
+        systemctl is-active llama-hip-qwen3-8-27b.service | tee -a "$OUTDIR/postflight.txt"
+      args:
+        executable: /bin/bash
+      async: 14400
+      poll: 45
+      register: memqual_prodctx
+
+    - name: Package and fetch prodctx artifacts
+      ansible.builtin.shell: |
+        set -eu
+        cd "{{ memqual_remote_tmp }}"
+        tar czf prodctx.tgz prodctx
+      args:
+        executable: /bin/bash
+
+    - name: Fetch prodctx tarball and summary
+      ansible.builtin.fetch:
+        src: "{{ item.src }}"
+        dest: "{{ memqual_report_root }}/{{ item.dest }}"
+        flat: true
+      loop:
+        - {src: "{{ memqual_remote_tmp }}/prodctx.tgz", dest: "30-prodctx.tgz"}
+        - {src: "{{ memqual_remote_tmp }}/prodctx/summary.jsonl", dest: "31-prodctx-summary.jsonl"}
+        - {src: "{{ memqual_remote_tmp }}/prodctx/postflight.txt", dest: "32-prodctx-postflight.txt"}
+      failed_when: false
+
+    - name: Debug
+      ansible.builtin.debug:
+        msg: "prodctx rc={{ memqual_prodctx.rc | default('n/a') }} stamp={{ memqual_stamp }}"

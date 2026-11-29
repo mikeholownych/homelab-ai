@@ -1,0 +1,16 @@
+=== PREFLIGHT 2026-11-23T15:54:21Z ===
+active
+active
+State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess                                                 
+--- mem ---
+MemAvailable:   86796724 kB
+SwapTotal:       8388604 kB
+SwapFree:        8388272 kB
+--- gtt ---
+/sys/class/drm/card1/device/mem_info_gtt_total=65868955648
+/sys/class/drm/card1/device/mem_info_gtt_used=20313608192
+/sys/class/drm/card1/device/mem_info_vram_total=536870912
+--- model ---
+-rw-rw-r-- 1 mike mike 4280405600 Nov 21 06:47 /var/lib/local-ai/models/Qwen3-4B-Instruct-2507-GGUF/Qwen3-4B-Instruct-2507-Q8_0.gguf
+--- load ---
+ 15:54:21 up 2 days, 11:54,  9 users,  load average: 1.21, 1.22, 0.98

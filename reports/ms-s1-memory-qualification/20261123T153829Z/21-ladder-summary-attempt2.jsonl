@@ -1,0 +1,1 @@
+{"ctx": 65536, "result": "fail", "http_status": 400, "prompt_tokens": null, "near_target": null, "integrity": {"start_ok": false, "mid_ok": false, "end_ok": false}, "elapsed_s": 0.063, "timings": {}, "fill_ratio": null, "props_n_ctx": 65536, "probe_rc": 2}

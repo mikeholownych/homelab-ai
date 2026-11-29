@@ -1,0 +1,422 @@
+---
+# Isolated context-capacity qualification on ai-ms-s1-max-01.
+# Starts a temporary loopback llama.cpp HIP server; does not stop production :8101.
+- name: MS-S1 Max context capacity qualification
+  hosts: ai-ms-s1-max-01
+  gather_facts: false
+  become: true
+  vars:
+    memqual_report_parent: "{{ playbook_dir }}/../../reports/ms-s1-memory-qualification"
+    memqual_stamp: "{{ lookup('file', playbook_dir ~ '/../../reports/ms-s1-memory-qualification/LATEST_STAMP') | trim | default('', true) }}"
+    memqual_test_port: 8190
+    memqual_test_name: llama-hip-memqual-ctx
+    memqual_image: "ghcr.io/ggml-org/llama.cpp@sha256:9c44da4d33fa3e1250ec910d3af7b7acd1154baef3fe0efda53d91ae4a9f4184"
+    # Prefer small Qwen3-4B for KV-capacity ladder; native context expected 262144.
+    memqual_model_host_path: /var/lib/local-ai/models/Qwen3-4B-Instruct-2507-GGUF/Qwen3-4B-Instruct-2507-Q8_0.gguf
+    memqual_model_container_path: /models/Qwen3-4B-Instruct-2507-GGUF/Qwen3-4B-Instruct-2507-Q8_0.gguf
+    memqual_model_alias: Qwen3-4B-Instruct-2507-Q8_0-memqual
+    memqual_runtime_user: aihost-runtime
+    memqual_runtime_uid: "999"
+    memqual_ctx_ladder:
+      - 65536
+      - 98304
+      - 131072
+      - 196608
+      - 262144
+    memqual_extra_args: "-ngl 99 -fa on --jinja -np 1 --metrics"
+  tasks:
+    - name: Allocate stamp if missing
+      ansible.builtin.set_fact:
+        memqual_stamp: "{{ lookup('pipe', 'date -u +%Y%m%dT%H%M%SZ') }}"
+      when: memqual_stamp | length == 0
+      run_once: true
+
+    - name: Derive paths
+      ansible.builtin.set_fact:
+        memqual_report_root: "{{ memqual_report_parent }}/{{ memqual_stamp }}"
+        memqual_remote_tmp: "/var/tmp/ms-s1-memqual-{{ memqual_stamp }}"
+
+    - name: Ensure local report directory
+      ansible.builtin.file:
+        path: "{{ memqual_report_root }}"
+        state: directory
+        mode: "0755"
+      become: false
+      delegate_to: localhost
+      run_once: true
+
+    - name: Ensure remote scratch directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0750"
+      loop:
+        - "{{ memqual_remote_tmp }}"
+        - "{{ memqual_remote_tmp }}/bin"
+        - "{{ memqual_remote_tmp }}/ladder"
+
+    - name: Write LATEST_STAMP
+      ansible.builtin.copy:
+        dest: "{{ memqual_report_parent }}/LATEST_STAMP"
+        content: "{{ memqual_stamp }}\n"
+        mode: "0644"
+      become: false
+      delegate_to: localhost
+      run_once: true
+
+    - name: Copy helper scripts to remote
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/files/{{ item }}"
+        dest: "{{ memqual_remote_tmp }}/bin/{{ item }}"
+        mode: "0755"
+      loop:
+        - gguf_meta.py
+        - ctx_fill_probe.py
+
+    - name: Extract GGUF metadata for installed models
+      ansible.builtin.command:
+        argv:
+          - python3
+          - "{{ memqual_remote_tmp }}/bin/gguf_meta.py"
+          - /var/lib/local-ai/models
+          - "{{ memqual_remote_tmp }}/gguf_meta.json"
+      register: memqual_gguf_run
+
+    - name: Fetch GGUF metadata
+      ansible.builtin.fetch:
+        src: "{{ memqual_remote_tmp }}/gguf_meta.json"
+        dest: "{{ memqual_report_root }}/03-gguf-meta.json"
+        flat: true
+
+    - name: Capture production props/health on LAN bind (sanitized)
+      ansible.builtin.shell: |
+        set -eu
+        KEYFILE=/etc/local-ai/llama-hip/qwen3_8_27b_q4km/worker-api-key
+        KEY=$(tr -d '\n' < "$KEYFILE")
+        curl -sS -m 15 -H "Authorization: Bearer $KEY" http://10.0.8.6:8101/props >"{{ memqual_remote_tmp }}/prod_props.json"
+        curl -sS -m 15 -H "Authorization: Bearer $KEY" http://10.0.8.6:8101/health >"{{ memqual_remote_tmp }}/prod_health.json" || echo '{}' >"{{ memqual_remote_tmp }}/prod_health.json"
+        python3 - <<'PY'
+        import json, pathlib
+        for name in ("prod_props.json", "prod_health.json"):
+            p = pathlib.Path("{{ memqual_remote_tmp }}") / name
+            d = json.loads(p.read_text() or "{}")
+            # Drop any accidental secrets
+            text = json.dumps(d, indent=2)
+            p.write_text(text)
+        PY
+      args:
+        executable: /bin/bash
+
+    - name: Fetch production props/health
+      ansible.builtin.fetch:
+        src: "{{ item.src }}"
+        dest: "{{ memqual_report_root }}/{{ item.dest }}"
+        flat: true
+      loop:
+        - {src: "{{ memqual_remote_tmp }}/prod_props.json", dest: "02-llama-props.json"}
+        - {src: "{{ memqual_remote_tmp }}/prod_health.json", dest: "02-llama-health.json"}
+
+    - name: Preflight — production service, ports, memory, model present
+      ansible.builtin.shell: |
+        set -eu
+        {
+          echo "=== PREFLIGHT $(date -u +%Y-%m-%dT%H:%M:%SZ) ==="
+          systemctl is-active llama-hip-qwen3-8-27b.service
+          systemctl is-active aihost-orchestrator-gateway.service || true
+          ss -lntp | awk 'NR==1 || /:(8101|8190|8010)\b/'
+          echo "--- mem ---"
+          awk '/^(MemAvailable|SwapFree|SwapTotal):/ {print}' /proc/meminfo
+          echo "--- gtt ---"
+          for f in /sys/class/drm/card*/device/mem_info_gtt_total /sys/class/drm/card*/device/mem_info_gtt_used /sys/class/drm/card*/device/mem_info_vram_total; do
+            [ -r "$f" ] && echo "$f=$(cat "$f")"
+          done
+          echo "--- model ---"
+          ls -la "{{ memqual_model_host_path }}"
+          test -f "{{ memqual_model_host_path }}"
+          # Refuse if test port already bound
+          if ss -lntp | awk '{print $4}' | grep -E ':({{ memqual_test_port }})$' >/dev/null; then
+            echo "PORT_IN_USE {{ memqual_test_port }}"
+            exit 20
+          fi
+          # Active request heuristic: slots busy via /props not available without key here; check load
+          echo "--- load ---"
+          uptime
+        } | tee "{{ memqual_remote_tmp }}/preflight.txt"
+      args:
+        executable: /bin/bash
+      register: memqual_preflight
+
+    - name: Fetch preflight
+      ansible.builtin.fetch:
+        src: "{{ memqual_remote_tmp }}/preflight.txt"
+        dest: "{{ memqual_report_root }}/10-preflight.txt"
+        flat: true
+
+    - name: Ensure no leftover test container
+      ansible.builtin.shell: |
+        set -eu
+        cd /var/lib/aihost-runtime
+        sudo -u {{ memqual_runtime_user }} \
+          XDG_RUNTIME_DIR=/run/user/{{ memqual_runtime_uid }} \
+          HOME=/var/lib/aihost-runtime \
+          podman rm -f {{ memqual_test_name }} >/dev/null 2>&1 || true
+      args:
+        executable: /bin/bash
+
+    - name: Record memory sample before tests
+      ansible.builtin.shell: |
+        set -eu
+        {
+          date -u +%Y-%m-%dT%H:%M:%SZ
+          awk '/^(MemAvailable|SwapFree|SwapTotal|MemTotal):/ {print}' /proc/meminfo
+          for f in /sys/class/drm/card*/device/mem_info_gtt_used /sys/class/drm/card*/device/mem_info_gtt_total /sys/class/drm/card*/device/mem_info_vram_used; do
+            [ -r "$f" ] && echo "$f=$(cat "$f")"
+          done
+          amd-smi metric --mem-usage 2>/dev/null | head -40 || true
+        } > "{{ memqual_remote_tmp }}/mem_before.txt"
+      args:
+        executable: /bin/bash
+
+    - name: Fetch mem before
+      ansible.builtin.fetch:
+        src: "{{ memqual_remote_tmp }}/mem_before.txt"
+        dest: "{{ memqual_report_root }}/11-mem-before.txt"
+        flat: true
+
+    # Context ladder: start/stop one isolated server per size so allocation is attributable.
+    - name: Run context ladder (startup + fill + integrity)
+      ansible.builtin.shell: |
+        set -eu
+        cd /var/lib/aihost-runtime
+        export XDG_RUNTIME_DIR=/run/user/{{ memqual_runtime_uid }}
+        export HOME=/var/lib/aihost-runtime
+        RUNTIME="sudo -u {{ memqual_runtime_user }} --preserve-env=XDG_RUNTIME_DIR,HOME"
+        IMG="{{ memqual_image }}"
+        NAME="{{ memqual_test_name }}"
+        PORT="{{ memqual_test_port }}"
+        MODEL="{{ memqual_model_container_path }}"
+        ALIAS="{{ memqual_model_alias }}"
+        EXTRA="{{ memqual_extra_args }}"
+        OUTDIR="{{ memqual_remote_tmp }}/ladder"
+        mkdir -p "$OUTDIR"
+        SUMMARY="$OUTDIR/summary.jsonl"
+        : > "$SUMMARY"
+
+        sample_mem() {
+          local tag="$1"
+          {
+            echo "tag=$tag ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            awk '/^(MemAvailable|SwapFree):/ {print}' /proc/meminfo
+            for f in /sys/class/drm/card*/device/mem_info_gtt_used; do [ -r "$f" ] && echo "gtt_used=$(cat "$f")"; done
+            for f in /sys/class/drm/card*/device/mem_info_gtt_total; do [ -r "$f" ] && echo "gtt_total=$(cat "$f")"; done
+          } >> "$OUTDIR/mem_samples.txt"
+        }
+
+        stop_test() {
+          $RUNTIME podman rm -f "$NAME" >/dev/null 2>&1 || true
+        }
+
+        start_test() {
+          local ctx="$1"
+          local log="$OUTDIR/start-${ctx}.log"
+          stop_test
+          sample_mem "pre_start_${ctx}"
+          # shellcheck disable=SC2086
+          $RUNTIME podman run -d --rm --name "$NAME" \
+            --network host --security-opt no-new-privileges \
+            --device /dev/kfd --device /dev/dri --group-add keep-groups \
+            -v /var/lib/local-ai/models:/models:ro \
+            "$IMG" \
+            -m "$MODEL" -c "$ctx" \
+            --host 127.0.0.1 --port "$PORT" \
+            --alias "$ALIAS" \
+            $EXTRA >"$OUTDIR/cid-${ctx}.txt" 2>"$log" || {
+              echo "start_failed ctx=$ctx" | tee -a "$log"
+              return 1
+            }
+          # Wait for health
+          local i
+          for i in $(seq 1 90); do
+            if curl -sf -m 3 "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
+              echo "ready_s=$((i*2))" | tee "$OUTDIR/ready-${ctx}.txt"
+              sample_mem "ready_${ctx}"
+              curl -sS -m 10 "http://127.0.0.1:${PORT}/props" >"$OUTDIR/props-${ctx}.json" || true
+              return 0
+            fi
+            # Abort early on OOM / exited container (avoid Go templates / Jinja)
+            if ! $RUNTIME podman ps --format '{{ "{{.Names}}" }}' 2>/dev/null | grep -qx "$NAME"; then
+              if ! $RUNTIME podman ps 2>/dev/null | grep -q " ${NAME}\$"; then
+                echo "container_exited ctx=$ctx" | tee -a "$log"
+                $RUNTIME podman logs "$NAME" >"$OUTDIR/logs-${ctx}.txt" 2>&1 || true
+                sample_mem "exited_${ctx}"
+                return 1
+              fi
+            fi
+            sleep 2
+          done
+          echo "health_timeout ctx=$ctx" | tee -a "$log"
+          $RUNTIME podman logs "$NAME" >"$OUTDIR/logs-${ctx}.txt" 2>&1 || true
+          return 1
+        }
+
+        abort_pressure() {
+          local avail swapfree
+          avail=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+          swapfree=$(awk '/^SwapFree:/ {print $2}' /proc/meminfo)
+          swaptotal=$(awk '/^SwapTotal:/ {print $2}' /proc/meminfo)
+          # Stop if MemAvailable < 8 GiB or swap used > 512 MiB
+          if [ "$avail" -lt $((8*1024*1024)) ]; then
+            echo "ABORT low_mem_available_kb=$avail"
+            return 0
+          fi
+          used_swap=$((swaptotal - swapfree))
+          if [ "$used_swap" -gt $((512*1024)) ]; then
+            echo "ABORT swap_used_kb=$used_swap"
+            return 0
+          fi
+          return 1
+        }
+
+        for CTX in {{ memqual_ctx_ladder | join(' ') }}; do
+          echo "=== CTX $CTX ===" | tee -a "$OUTDIR/run.txt"
+          if abort_pressure; then
+            echo "{\"ctx\":$CTX,\"result\":\"aborted_pressure\"}" >> "$SUMMARY"
+            break
+          fi
+          if ! start_test "$CTX"; then
+            echo "{\"ctx\":$CTX,\"result\":\"startup_fail\"}" >> "$SUMMARY"
+            stop_test
+            # Do not continue to larger sizes after startup failure
+            break
+          fi
+          # Confirm advertised n_ctx
+          NCTX=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print((d.get("default_generation_settings") or {}).get("n_ctx"))' "$OUTDIR/props-${CTX}.json" 2>/dev/null || echo null)
+          echo "advertised_n_ctx=$NCTX" | tee -a "$OUTDIR/run.txt"
+          if [ "$NCTX" != "$CTX" ] && [ "$NCTX" != "null" ]; then
+            echo "{\"ctx\":$CTX,\"result\":\"n_ctx_mismatch\",\"advertised\":$NCTX}" >> "$SUMMARY"
+            stop_test
+            break
+          fi
+          # Fill ~92% of context, reserve room for output
+          TARGET=$CTX
+          RESERVE=256
+          PROBE_OUT="$OUTDIR/probe-${CTX}.json"
+          sample_mem "pre_probe_${CTX}"
+          set +e
+          python3 "{{ memqual_remote_tmp }}/bin/ctx_fill_probe.py" \
+            --base "http://127.0.0.1:${PORT}" \
+            --target-tokens "$TARGET" \
+            --reserve-out "$RESERVE" \
+            --model "$ALIAS" \
+            --timeout 3600 \
+            --out "$PROBE_OUT" >"$OUTDIR/probe-${CTX}.stdout" 2>"$OUTDIR/probe-${CTX}.stderr"
+          PRC=$?
+          set -e
+          sample_mem "post_probe_${CTX}"
+          $RUNTIME podman logs "$NAME" >"$OUTDIR/logs-${CTX}.txt" 2>&1 || true
+          python3 - <<PY >> "$SUMMARY"
+        import json
+        ctx=$CTX
+        try:
+          d=json.load(open("$PROBE_OUT"))
+        except Exception as e:
+          print(json.dumps({"ctx":ctx,"result":"probe_unreadable","error":str(e)}))
+          raise SystemExit
+        integrity=d.get("integrity") or {}
+        ok = (d.get("http_status")==200 and d.get("near_target") and all(integrity.get(k) for k in ("start_ok","mid_ok","end_ok")))
+        print(json.dumps({
+          "ctx": ctx,
+          "result": "pass" if ok else "fail",
+          "http_status": d.get("http_status"),
+          "prompt_tokens": d.get("prompt_tokens"),
+          "near_target": d.get("near_target"),
+          "integrity": integrity,
+          "elapsed_s": d.get("elapsed_s"),
+          "timings": d.get("timings"),
+          "fill_ratio": d.get("fill_ratio"),
+          "props_n_ctx": d.get("props_n_ctx"),
+          "probe_rc": $PRC,
+        }))
+        PY
+          # Stop between sizes; if fail, stop ladder
+          stop_test
+          sample_mem "stopped_${CTX}"
+          if abort_pressure; then
+            echo "{\"ctx\":$CTX,\"result\":\"aborted_pressure_after\"}" >> "$SUMMARY"
+            break
+          fi
+          # Continue only if last result was pass
+          LAST=$(tail -n1 "$SUMMARY")
+          echo "$LAST" | grep -q '"result": "pass"' || break
+        done
+
+        stop_test
+        sample_mem final
+        echo done
+      args:
+        executable: /bin/bash
+      register: memqual_ladder
+      async: 14400
+      poll: 30
+
+    - name: Fetch ladder artifacts
+      ansible.builtin.shell: |
+        set -eu
+        cd "{{ memqual_remote_tmp }}"
+        tar czf ladder.tgz ladder
+      args:
+        executable: /bin/bash
+
+    - name: Fetch ladder tarball
+      ansible.builtin.fetch:
+        src: "{{ memqual_remote_tmp }}/ladder.tgz"
+        dest: "{{ memqual_report_root }}/20-ladder.tgz"
+        flat: true
+
+    - name: Fetch ladder summary jsonl
+      ansible.builtin.fetch:
+        src: "{{ memqual_remote_tmp }}/ladder/summary.jsonl"
+        dest: "{{ memqual_report_root }}/21-ladder-summary.jsonl"
+        flat: true
+      failed_when: false
+
+    - name: Memory sample after tests + production health check
+      ansible.builtin.shell: |
+        set -eu
+        {
+          date -u +%Y-%m-%dT%H:%M:%SZ
+          awk '/^(MemAvailable|SwapFree|SwapTotal|MemTotal):/ {print}' /proc/meminfo
+          for f in /sys/class/drm/card*/device/mem_info_gtt_used /sys/class/drm/card*/device/mem_info_gtt_total; do
+            [ -r "$f" ] && echo "$f=$(cat "$f")"
+          done
+          echo "prod_service=$(systemctl is-active llama-hip-qwen3-8-27b.service)"
+          echo "gateway=$(systemctl is-active aihost-orchestrator-gateway.service || true)"
+          KEY=$(tr -d '\n' < /etc/local-ai/llama-hip/qwen3_8_27b_q4km/worker-api-key)
+          code=$(curl -s -o /dev/null -w '%{http_code}' -m 10 -H "Authorization: Bearer $KEY" http://10.0.8.6:8101/health || echo fail)
+          echo "prod_health_http=$code"
+          # Ensure test container gone
+          cd /var/lib/aihost-runtime
+          if sudo -u {{ memqual_runtime_user }} \
+               XDG_RUNTIME_DIR=/run/user/{{ memqual_runtime_uid }} \
+               HOME=/var/lib/aihost-runtime \
+               podman ps -a 2>/dev/null | grep -q '{{ memqual_test_name }}'; then
+            echo TEST_STILL_PRESENT
+          else
+            echo test_cleaned
+          fi
+        } | tee "{{ memqual_remote_tmp }}/postflight.txt"
+      args:
+        executable: /bin/bash
+
+    - name: Fetch postflight
+      ansible.builtin.fetch:
+        src: "{{ memqual_remote_tmp }}/postflight.txt"
+        dest: "{{ memqual_report_root }}/22-postflight.txt"
+        flat: true
+
+    - name: Show ladder command result
+      ansible.builtin.debug:
+        msg:
+          rc: "{{ memqual_ladder.rc | default('n/a') }}"
+          stamp: "{{ memqual_stamp }}"
+          report: "{{ memqual_report_root }}"

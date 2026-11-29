@@ -1,0 +1,13 @@
+Starting API at http://127.0.0.1:8192/v1
+inferssd launch: measuring this machine before its first launch
+inferssd launch: later launches reuse /root/.local/state/inferssd/machine.json
+inferssd launch: will measure cpu: no saved profile
+inferssd launch: will measure memory: no saved profile
+inferssd launch: will measure compute: no saved profile
+inferssd launch: will measure gpus: no saved profile
+inferssd launch: will measure storage:linux:nvme:CT2000E100SSD8:e27ab990b766cb4e2a9d026aeb2da1731cba3dbaa024accc26eba7a6be0d1cdc: no saved profile
+inferssd launch: reading CPU topology and memory size
+inferssd launch: CPU probe: ggml compute and DRAM read with 1,2,4,8,16,31,32 threads
+inferssd launch: GPU probe: VRAM size and transfer rates
+inferssd launch: SSD probe: random reads in 2 existing files on CT2000E100SSD8 (nvme)
+inferssd launch: warning: gpus partial: not measured: pci-0000:bd:00.0

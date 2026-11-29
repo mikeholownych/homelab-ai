@@ -1,0 +1,12 @@
+{
+    "ansible_host": "10.0.8.6",
+    "ansible_user": "mike",
+    "become_method": "sudo",
+    "collected_at_utc": "20261123T153812Z",
+    "controller_cwd": "/home/mike/Projects/aihost",
+    "controller_hostname": "mike-dev",
+    "git_branch": "fix/ms-s1-vllm-top-telemetry",
+    "git_head": "f55849a1c11c059ed08745eb3483fc6d4bafff7d",
+    "inventory_host": "ai-ms-s1-max-01",
+    "playbook": "playbooks/qualification/ms_s1_memory_baseline.yml"
+}

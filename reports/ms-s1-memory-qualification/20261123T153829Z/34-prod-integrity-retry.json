@@ -1,0 +1,58 @@
+{
+  "base": "http://127.0.0.1:8191",
+  "target_tokens": 65536,
+  "reserve_out": 512,
+  "fill_ratio_requested": 0.5,
+  "props_n_ctx": 65536,
+  "total_slots": 1,
+  "model_path": "/models/gguf/qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf",
+  "prompt_meta": {
+    "marker_start": "MARKER_START_ALPHA_918273",
+    "marker_mid": "MARKER_MID_BETA_564738",
+    "marker_end": "MARKER_END_GAMMA_192837",
+    "unit_tokens": 17,
+    "wrapper_tokens_est": 100,
+    "n_units": 1929,
+    "prompt_tokens_tokenized": 30966,
+    "target_prompt_tokens": 32768
+  },
+  "prompt_chars": 116054,
+  "prompt_budget": 32768,
+  "http_status": 200,
+  "elapsed_s": 102.968,
+  "usage": {
+    "completion_tokens": 128,
+    "prompt_tokens": 31022,
+    "total_tokens": 31150,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    }
+  },
+  "response_text": "",
+  "reasoning_text": "We need answer user's request. Need produce final exactly three lines:\nSTART=<the start marker>\nMID=<the mid marker>\nEND=<the end marker>\nNeed extract markers from prompt.\nPrompt:\nIMPORTANT_START: MARKER_START_ALPHA_918273\n...\nIMPORTANT_MID: MARKER_MID_BETA_564738\n...\nIMPORTANT_END: MARKER_END_GAMMA_192837\nAt end reply exactly three lines:\nSTART=<the start marker>\nMID=<the mid marker>\nEND=<the end",
+  "message_keys": [
+    "content",
+    "reasoning_content",
+    "role"
+  ],
+  "integrity": {
+    "start_ok": true,
+    "mid_ok": true,
+    "end_ok": true
+  },
+  "timings": {
+    "cache_n": 0,
+    "prompt_n": 31022,
+    "prompt_ms": 91903.223,
+    "prompt_per_token_ms": 2.962517664882986,
+    "prompt_per_second": 337.5507298585165,
+    "predicted_n": 128,
+    "predicted_ms": 11042.0,
+    "predicted_per_token_ms": 86.94488188976378,
+    "predicted_per_second": 11.501539576163738
+  },
+  "prompt_tokens": 31022,
+  "fill_ratio_actual": 0.4734,
+  "near_target": false,
+  "within_n_ctx": true
+}

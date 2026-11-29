@@ -1,0 +1,1010 @@
+[0/2] Re-checking globbed directories...
+[1/458] Building CXX object engine/ggml/src/CMakeFiles/ggml-base.dir/ggml-threading.cpp.o
+[2/458] Building CXX object engine/ggml/src/CMakeFiles/ggml-base.dir/ggml.cpp.o
+[3/458] Building C object engine/ggml/src/CMakeFiles/ggml-base.dir/ggml-alloc.c.o
+[4/458] Building CXX object engine/ggml/src/CMakeFiles/ggml-base.dir/ggml-opt.cpp.o
+[5/458] Building CXX object engine/ggml/src/ggml-ssd/settings/CMakeFiles/ggml-ssd-settings.dir/__/telemetry/debug.cpp.o
+[6/458] Building CXX object engine/ggml/src/ggml-ssd/settings/CMakeFiles/ggml-ssd-settings.dir/__/telemetry/telemetry.cpp.o
+[7/458] Building CXX object engine/ggml/src/CMakeFiles/ggml-base.dir/ggml-backend.cpp.o
+[8/458] Building CXX object engine/ggml/src/ggml-ssd/platform/CMakeFiles/ggml-ssd-platform.dir/memory.cpp.o
+[9/458] Building C object engine/ggml/src/CMakeFiles/ggml-base.dir/ggml.c.o
+[10/458] Building CXX object engine/ggml/src/ggml-ssd/platform/CMakeFiles/ggml-ssd-platform.dir/file.cpp.o
+[11/458] Building CXX object engine/ggml/src/ggml-ssd/platform/CMakeFiles/ggml-ssd-platform.dir/threads.cpp.o
+[12/458] Linking CXX static library engine/ggml/src/ggml-ssd/platform/libggml-ssd-platform.a
+[13/458] Building CXX object engine/ggml/src/ggml-ssd/io/CMakeFiles/ggml-ssd-linux-ring.dir/linux-ring.cpp.o
+[14/458] Building CXX object engine/ggml/src/ggml-ssd/stream/CMakeFiles/ggml-ssd-stream.dir/runtime.cpp.o
+[15/458] Building CXX object engine/ggml/src/CMakeFiles/ggml-base.dir/ggml-backend-meta.cpp.o
+[16/458] Building CXX object engine/ggml/src/CMakeFiles/ggml-base.dir/gguf.cpp.o
+[17/458] Building CXX object engine/ggml/src/ggml-ssd/io/CMakeFiles/ggml-ssd-pool-ring.dir/pool-ring.cpp.o
+[18/458] Building CXX object engine/ggml/src/ggml-ssd/settings/CMakeFiles/ggml-ssd-settings.dir/settings.cpp.o
+[19/458] Linking CXX static library engine/ggml/src/ggml-ssd/settings/libggml-ssd-settings.a
+[20/458] Building CXX object engine/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/hbm.cpp.o
+[21/458] Building C object engine/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/ggml-cpu.c.o
+[22/458] Building CXX object engine/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/ggml-cpu.cpp.o
+[23/458] Building CXX object engine/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/traits.cpp.o
+[24/458] Building CXX object engine/ggml/src/ggml-ssd/host/CMakeFiles/ggml-ssd-host.dir/arbiter.cpp.o
+[25/458] Building CXX object engine/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/amx/amx.cpp.o
+[26/458] Building C object engine/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/quants.c.o
+[27/458] Building CXX object engine/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/amx/mmq.cpp.o
+[28/458] Building CXX object engine/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/ssd/cpu-prefill.cpp.o
+[29/458] Building CXX object engine/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/vec.cpp.o
+[30/458] Building C object engine/ggml/src/CMakeFiles/ggml-base.dir/ggml-quants.c.o
+[31/458] Linking CXX shared library bin/libggml-base.so.0.10.0
+[32/458] Creating library symlink bin/libggml-base.so.0 bin/libggml-base.so
+[33/458] Building CXX object engine/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/binary-ops.cpp.o
+[34/458] Linking CXX static library engine/ggml/src/ggml-ssd/host/libggml-ssd-host.a
+[35/458] Linking CXX static library engine/ggml/src/ggml-ssd/io/libggml-ssd-linux-ring.a
+[36/458] Linking CXX static library engine/ggml/src/ggml-ssd/io/libggml-ssd-pool-ring.a
+[37/458] Linking CXX static library engine/ggml/src/ggml-ssd/stream/libggml-ssd-stream.a
+[38/458] Building C object engine/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/arch/x86/quants.c.o
+[39/458] Building CXX object engine/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/unary-ops.cpp.o
+[40/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/acc.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[41/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/activation-quant-reuse.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[42/458] Building CXX object engine/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/repack.cpp.o
+[43/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/add-id.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[44/458] Building CXX object engine/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/llamafile/sgemm.cpp.o
+[45/458] Building CXX object engine/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/arch/x86/repack.cpp.o
+[46/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/arange.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[47/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/argmax.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[48/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/argsort.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[49/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/clamp.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[50/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/concat.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[51/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/conv-transpose-1d.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[52/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/conv2d-dw.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[53/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/conv2d-transpose.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[54/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/conv2d.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[55/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/count-equal.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[56/458] Building CXX object engine/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/ops.cpp.o
+[57/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/convert.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[58/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/cross-entropy-loss.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[59/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/cpy.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[60/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/cumsum.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[61/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/diag.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[62/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/diagmask.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[63/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/dsv4-hc.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[64/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/fattn-tile.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[65/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/fill.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[66/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/fattn.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[67/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/gated_delta_net.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[68/458] Building CXX object engine/ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/ssd/cpu-sink.cpp.o
+[69/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/getrows.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[70/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/fattn-wmma-f16.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[71/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/gla.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[72/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/im2col.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[73/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/mean.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[74/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/mmf.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[75/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/binbcast.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[76/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/mmid.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[77/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/mmvf-f16-cpu.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[78/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/mmvf-f32-cpu.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[79/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/ggml-cuda.cu.o
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ggml-cuda.cu:200:12: warning: duplicate 'extern' declaration specifier [-Wduplicate-decl-specifier]
+  200 | extern "C" GGML_BACKEND_API bool ggml_cuda_admit_host_alloc(size_t size) {
+      |            ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/../include/ggml-backend.h:14:75: note: expanded from macro 'GGML_BACKEND_API'
+   14 | #        define GGML_BACKEND_API __attribute__ ((visibility ("default"))) extern
+      |                                                                           ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ggml-cuda.cu:1230:12: warning: duplicate 'extern' declaration specifier [-Wduplicate-decl-specifier]
+ 1230 | extern "C" GGML_BACKEND_API bool ggml_cuda_oom_reclaimer_register(
+      |            ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/../include/ggml-backend.h:14:75: note: expanded from macro 'GGML_BACKEND_API'
+   14 | #        define GGML_BACKEND_API __attribute__ ((visibility ("default"))) extern
+      |                                                                           ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ggml-cuda.cu:1245:12: warning: duplicate 'extern' declaration specifier [-Wduplicate-decl-specifier]
+ 1245 | extern "C" GGML_BACKEND_API bool ggml_cuda_oom_reclaimer_unregister(
+      |            ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/../include/ggml-backend.h:14:75: note: expanded from macro 'GGML_BACKEND_API'
+   14 | #        define GGML_BACKEND_API __attribute__ ((visibility ("default"))) extern
+      |                                                                           ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ggml-cuda.cu:1265:12: warning: duplicate 'extern' declaration specifier [-Wduplicate-decl-specifier]
+ 1265 | extern "C" GGML_BACKEND_API bool ggml_cuda_oom_reclaimer_inject_failures(int device, uint64_t count) {
+      |            ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/../include/ggml-backend.h:14:75: note: expanded from macro 'GGML_BACKEND_API'
+   14 | #        define GGML_BACKEND_API __attribute__ ((visibility ("default"))) extern
+      |                                                                           ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ggml-cuda.cu:5678:12: warning: duplicate 'extern' declaration specifier [-Wduplicate-decl-specifier]
+ 5678 | extern "C" GGML_BACKEND_API bool ggml_cuda_backend_event_wait_timed(
+      |            ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/../include/ggml-backend.h:14:75: note: expanded from macro 'GGML_BACKEND_API'
+   14 | #        define GGML_BACKEND_API __attribute__ ((visibility ("default"))) extern
+      |                                                                           ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ggml-cuda.cu:5681:12: warning: duplicate 'extern' declaration specifier [-Wduplicate-decl-specifier]
+ 5681 | extern "C" GGML_BACKEND_API bool ggml_cuda_backend_event_wait_timing_stats(
+      |            ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/../include/ggml-backend.h:14:75: note: expanded from macro 'GGML_BACKEND_API'
+   14 | #        define GGML_BACKEND_API __attribute__ ((visibility ("default"))) extern
+      |                                                                           ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ggml-cuda.cu:5703:12: warning: duplicate 'extern' declaration specifier [-Wduplicate-decl-specifier]
+ 5703 | extern "C" GGML_BACKEND_API bool ggml_cuda_backend_event_wait_timed(
+      |            ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/../include/ggml-backend.h:14:75: note: expanded from macro 'GGML_BACKEND_API'
+   14 | #        define GGML_BACKEND_API __attribute__ ((visibility ("default"))) extern
+      |                                                                           ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ggml-cuda.cu:5729:12: warning: duplicate 'extern' declaration specifier [-Wduplicate-decl-specifier]
+ 5729 | extern "C" GGML_BACKEND_API bool ggml_cuda_backend_event_wait_timing_stats(
+      |            ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/../include/ggml-backend.h:14:75: note: expanded from macro 'GGML_BACKEND_API'
+   14 | #        define GGML_BACKEND_API __attribute__ ((visibility ("default"))) extern
+      |                                                                           ^
+8 warnings generated when compiling for gfx1151.
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ggml-cuda.cu:200:12: warning: duplicate 'extern' declaration specifier [-Wduplicate-decl-specifier]
+  200 | extern "C" GGML_BACKEND_API bool ggml_cuda_admit_host_alloc(size_t size) {
+      |            ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/../include/ggml-backend.h:14:75: note: expanded from macro 'GGML_BACKEND_API'
+   14 | #        define GGML_BACKEND_API __attribute__ ((visibility ("default"))) extern
+      |                                                                           ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ggml-cuda.cu:1230:12: warning: duplicate 'extern' declaration specifier [-Wduplicate-decl-specifier]
+ 1230 | extern "C" GGML_BACKEND_API bool ggml_cuda_oom_reclaimer_register(
+      |            ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/../include/ggml-backend.h:14:75: note: expanded from macro 'GGML_BACKEND_API'
+   14 | #        define GGML_BACKEND_API __attribute__ ((visibility ("default"))) extern
+      |                                                                           ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ggml-cuda.cu:1245:12: warning: duplicate 'extern' declaration specifier [-Wduplicate-decl-specifier]
+ 1245 | extern "C" GGML_BACKEND_API bool ggml_cuda_oom_reclaimer_unregister(
+      |            ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/../include/ggml-backend.h:14:75: note: expanded from macro 'GGML_BACKEND_API'
+   14 | #        define GGML_BACKEND_API __attribute__ ((visibility ("default"))) extern
+      |                                                                           ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ggml-cuda.cu:1265:12: warning: duplicate 'extern' declaration specifier [-Wduplicate-decl-specifier]
+ 1265 | extern "C" GGML_BACKEND_API bool ggml_cuda_oom_reclaimer_inject_failures(int device, uint64_t count) {
+      |            ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/../include/ggml-backend.h:14:75: note: expanded from macro 'GGML_BACKEND_API'
+   14 | #        define GGML_BACKEND_API __attribute__ ((visibility ("default"))) extern
+      |                                                                           ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ggml-cuda.cu:5678:12: warning: duplicate 'extern' declaration specifier [-Wduplicate-decl-specifier]
+ 5678 | extern "C" GGML_BACKEND_API bool ggml_cuda_backend_event_wait_timed(
+      |            ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/../include/ggml-backend.h:14:75: note: expanded from macro 'GGML_BACKEND_API'
+   14 | #        define GGML_BACKEND_API __attribute__ ((visibility ("default"))) extern
+      |                                                                           ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ggml-cuda.cu:5681:12: warning: duplicate 'extern' declaration specifier [-Wduplicate-decl-specifier]
+ 5681 | extern "C" GGML_BACKEND_API bool ggml_cuda_backend_event_wait_timing_stats(
+      |            ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/../include/ggml-backend.h:14:75: note: expanded from macro 'GGML_BACKEND_API'
+   14 | #        define GGML_BACKEND_API __attribute__ ((visibility ("default"))) extern
+      |                                                                           ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ggml-cuda.cu:5703:12: warning: duplicate 'extern' declaration specifier [-Wduplicate-decl-specifier]
+ 5703 | extern "C" GGML_BACKEND_API bool ggml_cuda_backend_event_wait_timed(
+      |            ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/../include/ggml-backend.h:14:75: note: expanded from macro 'GGML_BACKEND_API'
+   14 | #        define GGML_BACKEND_API __attribute__ ((visibility ("default"))) extern
+      |                                                                           ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ggml-cuda.cu:5729:12: warning: duplicate 'extern' declaration specifier [-Wduplicate-decl-specifier]
+ 5729 | extern "C" GGML_BACKEND_API bool ggml_cuda_backend_event_wait_timing_stats(
+      |            ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/../include/ggml-backend.h:14:75: note: expanded from macro 'GGML_BACKEND_API'
+   14 | #        define GGML_BACKEND_API __attribute__ ((visibility ("default"))) extern
+      |                                                                           ^
+8 warnings generated when compiling for host.
+[80/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/mmvq-q8k.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[81/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/opt-step-adamw.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[82/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/opt-step-sgd.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[83/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/norm.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[84/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/out-prod.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[85/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/pad.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[86/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/pad_reflect_1d.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[87/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/pool2d.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[88/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/quantize.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[89/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/roll.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[90/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/row-mask.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[91/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/scale.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[92/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/set.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[93/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/rope.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[94/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/set-rows.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[95/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/softcap.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[96/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/softmax.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[97/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/sum.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[98/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/mmq.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[99/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/ssm-conv.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[100/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/solve_tri.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[101/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/ssm-scan.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[102/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/sumrows.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[103/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/top-k-mask.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[104/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/tsembd.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[105/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/tri.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[106/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/top-k.cu.o
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/top-k.cu:195:16: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  195 |     if (d_dst) cudaFree(d_dst);
+      |                ^~~~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/vendors/hip.h:70:18: note: expanded from macro 'cudaFree'
+   70 | #define cudaFree hipFree
+      |                  ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/top-k.cu:196:16: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  196 |     if (d_src) cudaFree(d_src);
+      |                ^~~~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/vendors/hip.h:70:18: note: expanded from macro 'cudaFree'
+   70 | #define cudaFree hipFree
+      |                  ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/top-k.cu:197:17: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  197 |     if (stream) cudaStreamDestroy(stream);
+      |                 ^~~~~~~~~~~~~~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/vendors/hip.h:116:27: note: expanded from macro 'cudaStreamDestroy'
+  116 | #define cudaStreamDestroy hipStreamDestroy
+      |                           ^
+3 warnings generated when compiling for gfx1151.
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/top-k.cu:195:16: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  195 |     if (d_dst) cudaFree(d_dst);
+      |                ^~~~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/vendors/hip.h:70:18: note: expanded from macro 'cudaFree'
+   70 | #define cudaFree hipFree
+      |                  ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/top-k.cu:196:16: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  196 |     if (d_src) cudaFree(d_src);
+      |                ^~~~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/vendors/hip.h:70:18: note: expanded from macro 'cudaFree'
+   70 | #define cudaFree hipFree
+      |                  ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/top-k.cu:197:17: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  197 |     if (stream) cudaStreamDestroy(stream);
+      |                 ^~~~~~~~~~~~~~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/vendors/hip.h:116:27: note: expanded from macro 'cudaStreamDestroy'
+  116 | #define cudaStreamDestroy hipStreamDestroy
+      |                           ^
+3 warnings generated when compiling for host.
+[107/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/topk-moe.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[108/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/upscale.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[109/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/unary.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[110/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/mmvf.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[111/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/wkv.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[112/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/mmvq.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[113/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-tile-instance-dkq40-dv40.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[114/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-tile-instance-dkq112-dv112.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[115/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-tile-instance-dkq576-dv512.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[116/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-tile-instance-dkq512-dv512.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[117/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_1-ncols2_16.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[118/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_1-ncols2_32.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[119/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-tile-instance-dkq72-dv72.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[120/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-tile-instance-dkq256-dv256.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[121/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_1-ncols2_8.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[122/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_16-ncols2_1.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[123/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_16-ncols2_2.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[124/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_2-ncols2_16.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[125/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_2-ncols2_32.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[126/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_16-ncols2_4.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[127/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-tile-instance-dkq80-dv80.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[128/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-tile-instance-dkq96-dv96.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[129/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-tile-instance-dkq64-dv64.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[130/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_4-ncols2_16.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[131/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_2-ncols2_4.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[132/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_2-ncols2_8.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[133/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_32-ncols2_1.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[134/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_32-ncols2_2.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[135/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_4-ncols2_2.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[136/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_4-ncols2_4.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[137/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-tile-instance-dkq128-dv128.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[138/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_4-ncols2_8.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[139/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_64-ncols2_1.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[140/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_8-ncols2_1.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[141/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_8-ncols2_2.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[142/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_8-ncols2_4.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[143/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-mma-f16-instance-ncols1_8-ncols2_8.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[144/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-iq1_s.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[145/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-iq2_s.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[146/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-iq2_xs.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[147/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-iq4_nl.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[148/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-iq4_xs.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[149/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-iq2_xxs.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[150/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-iq3_s.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[151/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-iq3_xxs.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[152/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-mxfp4.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[153/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-nvfp4.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[154/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-q1_0.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[155/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-q2_0.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[156/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-q2_k.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[157/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-q4_1.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[158/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-q4_0.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[159/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-q3_k.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[160/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-q4_k.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[161/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-q5_0.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[162/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmf-instance-ncols_1.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[163/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-q6_k.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[164/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-q5_1.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[165/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-q5_k.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[166/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmf-instance-ncols_10.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[167/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmq-instance-q8_0.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[168/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmf-instance-ncols_11.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[169/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmf-instance-ncols_12.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[170/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmf-instance-ncols_13.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[171/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmf-instance-ncols_14.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[172/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmf-instance-ncols_2.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[173/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmf-instance-ncols_15.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[174/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmf-instance-ncols_3.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[175/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmf-instance-ncols_16.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[176/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmf-instance-ncols_4.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[177/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-vec-instance-f16-f16.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[178/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmf-instance-ncols_5.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[179/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmf-instance-ncols_6.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[180/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmf-instance-ncols_7.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[181/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmf-instance-ncols_8.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[182/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/mmf-instance-ncols_9.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[183/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-vec-instance-q8_0-q8_0.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[184/458] Building CXX object engine/ggml/src/ggml-hip/ssd/CMakeFiles/ssd-vram-tier.dir/provider.cpp.o
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ssd/provider.cpp:21:48: warning: no previous declaration for ‘const ssd::gpu::provider_v1* ggml_backend_cuda_ssd_api_v1()’ [-Wmissing-declarations]
+   21 | GGML_BACKEND_API const ssd::gpu::provider_v1 * ggml_backend_cuda_ssd_api_v1() {
+      |                                                ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+[185/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/ssd/group-matmul.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[186/458] Linking CXX shared library bin/libggml-cpu.so.0.10.0
+[187/458] Building CXX object engine/ggml/src/CMakeFiles/ggml.dir/ggml-backend-dl.cpp.o
+[188/458] Creating library symlink bin/libggml-cpu.so.0 bin/libggml-cpu.so
+[189/458] Building HIP object engine/ggml/src/ggml-hip/ssd/CMakeFiles/ssd-vram-tier.dir/transport.cpp.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[190/458] Building HIP object engine/ggml/src/ggml-hip/ssd/CMakeFiles/ssd-vram-tier.dir/generic-compute-adapter.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[191/458] Building CXX object engine/ggml/src/ggml-ssd/store/CMakeFiles/ggml-ssd-c0-store.dir/gguf.cpp.o
+[192/458] Building CXX object engine/ggml/src/CMakeFiles/ggml.dir/ggml-backend-reg.cpp.o
+[193/458] Building HIP object engine/ggml/src/ggml-hip/ssd/CMakeFiles/ssd-vram-tier.dir/group-compute-adapter.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[194/458] Building CXX object engine/ggml/src/ggml-ssd/store/CMakeFiles/ggml-ssd-c0-store.dir/parser.cpp.o
+[195/458] Building CXX object engine/ggml/src/ggml-ssd/store/CMakeFiles/ggml-ssd-c0-store.dir/index.cpp.o
+[196/458] Linking CXX static library engine/ggml/src/ggml-ssd/store/libggml-ssd-c0-store.a
+[197/458] Building CXX object engine/src/CMakeFiles/llama.dir/ssd/model-adapter.cpp.o
+[198/458] Building CXX object engine/src/CMakeFiles/llama.dir/ssd/model-pages.cpp.o
+[199/458] Building CXX object engine/src/CMakeFiles/llama.dir/ssd/dense-homes.cpp.o
+[200/458] Building CXX object engine/src/CMakeFiles/llama.dir/ssd/options.cpp.o
+[201/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-vec-instance-q4_0-q4_0.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[202/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-arch.cpp.o
+[203/458] Building CXX object engine/src/CMakeFiles/llama.dir/ssd/model-facts.cpp.o
+[204/458] Building HIP object engine/ggml/src/ggml-hip/CMakeFiles/ggml-hip.dir/__/ggml-cuda/template-instances/fattn-vec-instance-bf16-bf16.cu.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[205/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama.cpp.o
+[206/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-cparams.cpp.o
+[207/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-adapter.cpp.o
+[208/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-batch.cpp.o
+[209/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-hparams.cpp.o
+[210/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-io.cpp.o
+[211/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-impl.cpp.o
+[212/458] Building CXX object engine/src/CMakeFiles/llama.dir/ssd/model-source.cpp.o
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/src/ssd/model-source.cpp:9:6: warning: no previous declaration for ‘void llama_coalesce_ranges(std::vector<llama_file_range>&)’ [-Wmissing-declarations]
+    9 | void llama_coalesce_ranges(std::vector<llama_file_range> & ranges) {
+      |      ^~~~~~~~~~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/src/ssd/model-source.cpp:33:6: warning: no previous declaration for ‘bool llama_is_expert_tensor_name(const std::string&, uint32_t&)’ [-Wmissing-declarations]
+   33 | bool llama_is_expert_tensor_name(const std::string & name, uint32_t & layer) {
+      |      ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+[213/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-chat.cpp.o
+[214/458] Building CXX object engine/src/CMakeFiles/llama.dir/inferssd/state-range.cpp.o
+[215/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-kv-cache-iswa.cpp.o
+[216/458] Building HIP object engine/ggml/src/ggml-hip/ssd/CMakeFiles/ssd-vram-tier.dir/vram-tier.cpp.o
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+[217/458] Linking HIP shared library bin/libggml-hip.so.0.10.0
+/opt/rocm-7.2.0/lib/llvm/bin/ld.lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/ld.lld)
+/opt/rocm-7.2.0/lib/llvm/bin/ld.lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/ld.lld)
+[218/458] Creating library symlink bin/libggml-hip.so.0 bin/libggml-hip.so
+[219/458] Linking CXX shared library bin/libggml.so.0.10.0
+[220/458] Creating library symlink bin/libggml.so.0 bin/libggml.so
+[221/458] Building CXX object engine/src/CMakeFiles/llama.dir/inferssd/state-iswa.cpp.o
+[222/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-memory.cpp.o
+[223/458] Building CXX object engine/src/CMakeFiles/llama.dir/inferssd/state-dsv4.cpp.o
+[224/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-graph.cpp.o
+In file included from /var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/src/llama-graph.cpp:8:
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/src/ssd/cpu-runtime.h:34:91: warning: missing initializer for member ‘ssd_cpu_sink_activation::post_exp_norm’ [-Wmissing-field-initializers]
+   34 |     ssd_cpu_sink_activation activation = { SSD_CPU_SINK_ACTIVATION_SITU, 0.0f, 0.0f, 0.0f };
+      |                                                                                           ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/src/ssd/cpu-runtime.h:34:91: warning: missing initializer for member ‘ssd_cpu_sink_activation::post_exp_norm_eps’ [-Wmissing-field-initializers]
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/src/llama-graph.cpp: In member function ‘ggml_tensor* llm_graph_context::build_moe_ffn(ggml_tensor*, ggml_tensor*, ggml_tensor*, ggml_tensor*, ggml_tensor*, ggml_tensor*, ggml_tensor*, ggml_tensor*, ggml_tensor*, ggml_tensor*, int64_t, int64_t, llm_ffn_op_type, bool, float, llama_expert_gating_func_type, int, ggml_tensor*, ggml_tensor*, ggml_tensor*, ggml_tensor*, ggml_tensor*, ggml_tensor*, int64_t, float, int64_t, ggml_tensor*, float) const’:
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/src/llama-graph.cpp:2084:113: warning: missing initializer for member ‘ssd_cpu_sink_activation::post_exp_norm’ [-Wmissing-field-initializers]
+ 2084 |                     ssd_cpu_sink_activation { SSD_CPU_SINK_ACTIVATION_SWIGLU_CLAMP, 0.0f, 0.0f, execution.clamp };
+      |                                                                                                                 ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/src/llama-graph.cpp:2084:113: warning: missing initializer for member ‘ssd_cpu_sink_activation::post_exp_norm_eps’ [-Wmissing-field-initializers]
+[225/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-memory-hybrid.cpp.o
+[226/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-memory-hybrid-iswa.cpp.o
+[227/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-memory-hybrid-idx.cpp.o
+[228/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-grammar.cpp.o
+[229/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-mmap.cpp.o
+[230/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-context.cpp.o
+In file included from /var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/src/llama-context.cpp:8:
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/src/ssd/cpu-runtime.h:34:91: warning: missing initializer for member ‘ssd_cpu_sink_activation::post_exp_norm’ [-Wmissing-field-initializers]
+   34 |     ssd_cpu_sink_activation activation = { SSD_CPU_SINK_ACTIVATION_SITU, 0.0f, 0.0f, 0.0f };
+      |                                                                                           ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/src/ssd/cpu-runtime.h:34:91: warning: missing initializer for member ‘ssd_cpu_sink_activation::post_exp_norm_eps’ [-Wmissing-field-initializers]
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/src/llama-context.cpp: In member function ‘void llama_context::hold_dense_layers()’:
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/src/llama-context.cpp:812:18: warning: unused variable ‘held’ [-Wunused-variable]
+  812 |     const size_t held = homes->hold(free > keep ? free - keep : 0);
+      |                  ^~~~
+[231/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-memory-recurrent.cpp.o
+[232/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-kv-cache-dsv4.cpp.o
+[233/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-model-saver.cpp.o
+[234/458] Building CXX object engine/src/CMakeFiles/llama.dir/unicode-data.cpp.o
+[235/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/afmoe.cpp.o
+[236/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-kv-cache.cpp.o
+[237/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/apertus.cpp.o
+[238/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/arcee.cpp.o
+[239/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/arctic.cpp.o
+[240/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/arwkv7.cpp.o
+[241/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/baichuan.cpp.o
+[242/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/bailingmoe.cpp.o
+[243/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/bailingmoe2.cpp.o
+[244/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/bert.cpp.o
+[245/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/bitnet.cpp.o
+[246/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/bloom.cpp.o
+[247/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-vocab.cpp.o
+[248/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/chameleon.cpp.o
+[249/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/chatglm.cpp.o
+[250/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-quant.cpp.o
+[251/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/codeshell.cpp.o
+[252/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/cogvlm.cpp.o
+[253/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/cohere2-iswa.cpp.o
+[254/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-sampler.cpp.o
+[255/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/command-r.cpp.o
+[256/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/dbrx.cpp.o
+[257/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/deci.cpp.o
+[258/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/deepseek.cpp.o
+[259/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/deepseek2.cpp.o
+[260/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/dots1.cpp.o
+[261/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-model-loader.cpp.o
+[262/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/delta-net-base.cpp.o
+[263/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/dream.cpp.o
+[264/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/deepseek41.cpp.o
+[265/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/ernie4-5-moe.cpp.o
+[266/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/ernie4-5.cpp.o
+[267/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/eurobert.cpp.o
+[268/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/exaone-moe.cpp.o
+[269/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/exaone.cpp.o
+[270/458] Building CXX object engine/src/CMakeFiles/llama.dir/unicode.cpp.o
+[271/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/falcon-h1.cpp.o
+[272/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/exaone4.cpp.o
+[273/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/gemma-embedding.cpp.o
+[274/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/gemma.cpp.o
+[275/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/falcon.cpp.o
+[276/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/gemma2-iswa.cpp.o
+[277/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/gemma3.cpp.o
+[278/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/gemma3n-iswa.cpp.o
+[279/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/gemma4-iswa.cpp.o
+[280/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/gpt2.cpp.o
+[281/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/glm4-moe.cpp.o
+[282/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/glm4.cpp.o
+[283/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/gptneox.cpp.o
+[284/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/granite-hybrid.cpp.o
+[285/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/granite.cpp.o
+[286/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/grok.cpp.o
+[287/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/grovemoe.cpp.o
+[288/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/hunyuan-dense.cpp.o
+[289/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/hunyuan-moe.cpp.o
+[290/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/internlm2.cpp.o
+[291/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/jais.cpp.o
+[292/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/jamba.cpp.o
+[293/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/jais2.cpp.o
+[294/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/llada-moe.cpp.o
+[295/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/kimi-linear.cpp.o
+[296/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/llada.cpp.o
+[297/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/lfm2.cpp.o
+[298/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/llama.cpp.o
+[299/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/maincoder.cpp.o
+[300/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/llama4.cpp.o
+[301/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/mamba-base.cpp.o
+[302/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/mamba.cpp.o
+[303/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/mimo2-iswa.cpp.o
+[304/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/minicpm3.cpp.o
+[305/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/minimax-m2.cpp.o
+[306/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/mistral3.cpp.o
+[307/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/modern-bert.cpp.o
+[308/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/mpt.cpp.o
+[309/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/muse-spark.cpp.o
+[310/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/nemotron-h.cpp.o
+[311/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/nemotron.cpp.o
+[312/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/neo-bert.cpp.o
+[313/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/olmo.cpp.o
+[314/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/olmo2.cpp.o
+[315/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/olmoe.cpp.o
+[316/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/openai-moe-iswa.cpp.o
+[317/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/openelm.cpp.o
+[318/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/orion.cpp.o
+[319/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/paddleocr.cpp.o
+[320/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/pangu-embedded.cpp.o
+[321/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/phi2.cpp.o
+[322/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/plamo.cpp.o
+[323/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/phi3.cpp.o
+[324/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/plamo2.cpp.o
+[325/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/plamo3.cpp.o
+[326/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/plm.cpp.o
+[327/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/qwen.cpp.o
+[328/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/qwen2.cpp.o
+[329/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/qwen2moe.cpp.o
+[330/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/qwen2vl.cpp.o
+[331/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/qwen3.cpp.o
+[332/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/qwen35.cpp.o
+[333/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/qwen3moe.cpp.o
+[334/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/qwen35moe.cpp.o
+[335/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/qwen3next.cpp.o
+[336/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/qwen3vl.cpp.o
+[337/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/qwen3vl-moe.cpp.o
+[338/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/refact.cpp.o
+[339/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/rnd1.cpp.o
+[340/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/rwkv6-base.cpp.o
+[341/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/rwkv6.cpp.o
+[342/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/rwkv6qwen2.cpp.o
+[343/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/rwkv7-base.cpp.o
+[344/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/qwen4exp.cpp.o
+[345/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/rwkv7.cpp.o
+[346/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/seed-oss.cpp.o
+[347/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/smallthinker.cpp.o
+[348/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/smollm3.cpp.o
+[349/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/stablelm.cpp.o
+[350/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/starcoder.cpp.o
+[351/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/starcoder2.cpp.o
+[352/458] Building CXX object engine/common/CMakeFiles/llama-common-base.dir/build-info.cpp.o
+[353/458] Linking CXX static library engine/common/libllama-common-base.a
+[354/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/step35-iswa.cpp.o
+[355/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/t5.cpp.o
+[356/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/t5encoder.cpp.o
+[357/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/wavtokenizer-dec.cpp.o
+[358/458] Building CXX object engine/src/CMakeFiles/llama.dir/models/xverse.cpp.o
+[359/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/inferssd/options.cpp.o
+[360/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/chat-auto-parser-helpers.cpp.o
+[361/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/chat-auto-parser-generator.cpp.o
+[362/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/console.cpp.o
+[363/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/chat-peg-parser.cpp.o
+[364/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/common.cpp.o
+[365/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/debug.cpp.o
+[366/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/chat-diff-analyzer.cpp.o
+[367/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/fit.cpp.o
+[368/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/chat.cpp.o
+[369/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/llguidance.cpp.o
+[370/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/log.cpp.o
+[371/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/ngram-cache.cpp.o
+[372/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/ngram-map.cpp.o
+[373/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/ngram-mod.cpp.o
+[374/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/download.cpp.o
+[375/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/json-partial.cpp.o
+[376/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/arg.cpp.o
+[377/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/hf-cache.cpp.o
+[378/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/inferssd/chat-source.cpp.o
+[379/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/inferssd/reasoning-budget.cpp.o
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/common/inferssd/reasoning-budget.cpp: In function ‘llama_sampler* common_reasoning_budget_init_state(const llama_vocab*, const std::vector<int>&, const std::vector<int>&, const std::vector<int>&, int32_t, common_reasoning_budget_state)’:
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/common/inferssd/reasoning-budget.cpp:232:9: warning: missing initializer for member ‘common_reasoning_budget_ctx::log_prefix’ [-Wmissing-field-initializers]
+  232 |         }
+      |         ^
+[380/458] Building CXX object engine/vendor/cpp-httplib/CMakeFiles/cpp-httplib.dir/httplib.cpp.o
+[381/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/preset.cpp.o
+[382/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/unicode.cpp.o
+[383/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/json-schema-to-grammar.cpp.o
+[384/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/sampling.cpp.o
+[385/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/regex-partial.cpp.o
+[386/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/jinja/lexer.cpp.o
+[387/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/speculative.cpp.o
+[388/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/jinja/string.cpp.o
+[389/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/__/__/license.cpp.o
+[390/458] Linking CXX static library engine/vendor/cpp-httplib/libcpp-httplib.a
+[391/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/inferssd/chat-templates.cpp.o
+[392/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/jinja/parser.cpp.o
+[393/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/mtmd-audio.cpp.o
+[394/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/jinja/runtime.cpp.o
+[395/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/mtmd.cpp.o
+[396/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/mtmd-image.cpp.o
+[397/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/cogvlm.cpp.o
+[398/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/conformer.cpp.o
+[399/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/dotsocr.cpp.o
+[400/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/jinja/caps.cpp.o
+[401/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/gemma4a.cpp.o
+[402/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/gemma4v.cpp.o
+[403/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/glm4v.cpp.o
+[404/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/hunyuanocr.cpp.o
+[405/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/internvl.cpp.o
+[406/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/kimivl.cpp.o
+[407/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/kimik25.cpp.o
+[408/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/nemotron-v2-vl.cpp.o
+[409/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/jinja/value.cpp.o
+[410/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/llama4.cpp.o
+[411/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/llava.cpp.o
+[412/458] Building CXX object engine/src/CMakeFiles/llama.dir/llama-model.cpp.o
+[413/458] Linking CXX shared library bin/libllama.so.0.0.0
+[414/458] Creating library symlink bin/libllama.so.0 bin/libllama.so
+[415/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/minicpmv.cpp.o
+[416/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/paddleocr.cpp.o
+[417/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/pixtral.cpp.o
+[418/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/qwen2vl.cpp.o
+[419/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/qwen3vl.cpp.o
+[420/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/qwen3a.cpp.o
+[421/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/step3vl.cpp.o
+[422/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/siglip.cpp.o
+[423/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/whisper-enc.cpp.o
+[424/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/deepseekocr.cpp.o
+[425/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/youtuvl.cpp.o
+[426/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/yasa2.cpp.o
+[427/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/models/mobilenetv5.cpp.o
+[428/458] Building CXX object engine/common/CMakeFiles/llama-common.dir/peg-parser.cpp.o
+[429/458] Linking CXX shared library bin/libllama-common.so.0.0.0
+[430/458] Creating library symlink bin/libllama-common.so.0 bin/libllama-common.so
+[431/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/clip.cpp.o
+[432/458] Building CXX object engine/tools/server/CMakeFiles/server-context.dir/inferssd/prompt-cache.cpp.o
+[433/458] Building CXX object engine/tools/server/CMakeFiles/server-context.dir/inferssd/usage.cpp.o
+[434/458] Building CXX object engine/tools/server/CMakeFiles/server-context.dir/server-queue.cpp.o
+[435/458] Building CXX object engine/tools/inferssd-probe/CMakeFiles/inferssd-ssdprobe.dir/ssdprobe.cpp.o
+[436/458] Building CXX object engine/tools/mtmd/CMakeFiles/mtmd.dir/mtmd-helper.cpp.o
+[437/458] Linking CXX shared library bin/libmtmd.so.0.0.0
+[438/458] Creating library symlink bin/libmtmd.so.0 bin/libmtmd.so
+[439/458] Linking CXX executable bin/inferssd-ssdprobe
+[440/458] Building CXX object engine/tools/server/CMakeFiles/server-context.dir/server-chat.cpp.o
+[441/458] Building CXX object engine/tools/inferssd-probe/CMakeFiles/inferssd-cpuprobe.dir/cpuprobe.cpp.o
+[442/458] Building HIP object engine/tools/inferssd-probe/memprobe/CMakeFiles/inferssd-memprobe.dir/__/memprobe.cu.o
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/tools/inferssd-probe/memprobe.cu:102:9: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  102 |         cudaEventDestroy(stop);
+      |         ^~~~~~~~~~~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ssd/../vendors/hip.h:69:26: note: expanded from macro 'cudaEventDestroy'
+   69 | #define cudaEventDestroy hipEventDestroy
+      |                          ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/tools/inferssd-probe/memprobe.cu:103:9: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  103 |         cudaEventDestroy(start);
+      |         ^~~~~~~~~~~~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ssd/../vendors/hip.h:69:26: note: expanded from macro 'cudaEventDestroy'
+   69 | #define cudaEventDestroy hipEventDestroy
+      |                          ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/tools/inferssd-probe/memprobe.cu:104:9: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  104 |         cudaStreamDestroy(stream);
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ssd/../vendors/hip.h:116:27: note: expanded from macro 'cudaStreamDestroy'
+  116 | #define cudaStreamDestroy hipStreamDestroy
+      |                           ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/tools/inferssd-probe/memprobe.cu:216:9: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  216 |         cudaFreeHost(pinned);
+      |         ^~~~~~~~~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ssd/../vendors/hip.h:71:22: note: expanded from macro 'cudaFreeHost'
+   71 | #define cudaFreeHost hipHostFree
+      |                      ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/tools/inferssd-probe/memprobe.cu:217:9: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  217 |         cudaFree(sink);
+      |         ^~~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ssd/../vendors/hip.h:70:18: note: expanded from macro 'cudaFree'
+   70 | #define cudaFree hipFree
+      |                  ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/tools/inferssd-probe/memprobe.cu:218:9: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  218 |         cudaFree(dev);
+      |         ^~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ssd/../vendors/hip.h:70:18: note: expanded from macro 'cudaFree'
+   70 | #define cudaFree hipFree
+      |                  ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/tools/inferssd-probe/memprobe.cu:256:13: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |             cudaGetLastError();  // clears the error so the next device's launch checks do not report it
+      |             ^~~~~~~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ssd/../vendors/hip.h:76:26: note: expanded from macro 'cudaGetLastError'
+   76 | #define cudaGetLastError hipGetLastError
+      |                          ^
+7 warnings generated when compiling for gfx1151.
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/opt/rocm-7.2.0/lib/llvm/bin/lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/lld)
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/tools/inferssd-probe/memprobe.cu:102:9: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  102 |         cudaEventDestroy(stop);
+      |         ^~~~~~~~~~~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ssd/../vendors/hip.h:69:26: note: expanded from macro 'cudaEventDestroy'
+   69 | #define cudaEventDestroy hipEventDestroy
+      |                          ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/tools/inferssd-probe/memprobe.cu:103:9: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  103 |         cudaEventDestroy(start);
+      |         ^~~~~~~~~~~~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ssd/../vendors/hip.h:69:26: note: expanded from macro 'cudaEventDestroy'
+   69 | #define cudaEventDestroy hipEventDestroy
+      |                          ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/tools/inferssd-probe/memprobe.cu:104:9: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  104 |         cudaStreamDestroy(stream);
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ssd/../vendors/hip.h:116:27: note: expanded from macro 'cudaStreamDestroy'
+  116 | #define cudaStreamDestroy hipStreamDestroy
+      |                           ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/tools/inferssd-probe/memprobe.cu:216:9: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  216 |         cudaFreeHost(pinned);
+      |         ^~~~~~~~~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ssd/../vendors/hip.h:71:22: note: expanded from macro 'cudaFreeHost'
+   71 | #define cudaFreeHost hipHostFree
+      |                      ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/tools/inferssd-probe/memprobe.cu:217:9: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  217 |         cudaFree(sink);
+      |         ^~~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ssd/../vendors/hip.h:70:18: note: expanded from macro 'cudaFree'
+   70 | #define cudaFree hipFree
+      |                  ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/tools/inferssd-probe/memprobe.cu:218:9: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  218 |         cudaFree(dev);
+      |         ^~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ssd/../vendors/hip.h:70:18: note: expanded from macro 'cudaFree'
+   70 | #define cudaFree hipFree
+      |                  ^
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/tools/inferssd-probe/memprobe.cu:256:13: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |             cudaGetLastError();  // clears the error so the next device's launch checks do not report it
+      |             ^~~~~~~~~~~~~~~~~~
+/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/ggml/src/ggml-cuda/ssd/../vendors/hip.h:76:26: note: expanded from macro 'cudaGetLastError'
+   76 | #define cudaGetLastError hipGetLastError
+      |                          ^
+7 warnings generated when compiling for host.
+[443/458] Linking HIP executable bin/inferssd-memprobe
+/opt/rocm-7.2.0/lib/llvm/bin/ld.lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/ld.lld)
+/opt/rocm-7.2.0/lib/llvm/bin/ld.lld: /var/lib/local-ai/inferssd-eval/libcompat/libxml2.so.2: no version information available (required by /opt/rocm-7.2.0/lib/llvm/bin/ld.lld)
+[444/458] Linking CXX executable bin/inferssd-cpuprobe
+[445/458] Building CXX object engine/tools/server/CMakeFiles/server-context.dir/server-common.cpp.o
+[446/458] Building CXX object engine/tools/server/CMakeFiles/server-context.dir/server-task.cpp.o
+[447/458] Building CXX object engine/tools/server/CMakeFiles/server-context.dir/server-tools.cpp.o
+[448/458] Building CXX object engine/tools/server/CMakeFiles/server-context.dir/server-context.cpp.o
+[449/458] Linking CXX static library engine/tools/server/libserver-context.a
+[450/458] Generating loading.html.hpp
+[451/458] Generating index.html.hpp
+[452/458] Generating bundle.css.hpp
+[453/458] Generating bundle.js.hpp
+[454/458] Building CXX object engine/tools/server/CMakeFiles/inferssd-server.dir/server-http.cpp.o
+[455/458] Building CXX object engine/tools/server/CMakeFiles/inferssd-server.dir/server.cpp.o
+[456/458] Building CXX object engine/tools/server/CMakeFiles/inferssd-server.dir/server-models.cpp.o
+[457/458] Linking CXX executable bin/inferssd-server

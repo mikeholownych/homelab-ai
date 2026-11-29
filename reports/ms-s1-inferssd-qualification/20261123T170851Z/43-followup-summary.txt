@@ -1,0 +1,29 @@
+ai-ms-s1-max-01 | CHANGED | rc=0 >>
+active
+LISTEN 0      512         10.0.8.6:8101       0.0.0.0:*   
+port8192_free
+total 60
+drwxr-xr-x 2 root root 4096 Nov 23 21:51 .
+drwxr-xr-x 7 root root 4096 Nov 23 21:34 ..
+-rw-r--r-- 1 root root  229 Nov 23 21:48 after_measure.txt
+-rw-r--r-- 1 root root  211 Nov 23 21:50 after_prod_stop.txt
+-rw-r--r-- 1 root root  299 Nov 23 21:50 before.txt
+-rw-r--r-- 1 root root  735 Nov 23 21:51 cmdline.txt
+-rw-r--r-- 1 root root 3224 Nov 23 21:51 load_hints.txt
+-rw-r--r-- 1 root root  876 Nov 23 21:41 measure_40000.json
+-rw-r--r-- 1 root root  877 Nov 23 21:48 measure_48000.json
+-rw-r--r-- 1 root root  374 Nov 23 21:51 measure_50000.json
+-rw-r--r-- 1 root root  374 Nov 23 21:50 measure_52000.json
+-rw-r--r-- 1 root root  374 Nov 23 21:36 measure_55000.json
+-rw-r--r-- 1 root root  338 Nov 23 21:51 measure_summary.txt
+-rw-r--r-- 1 root root 8076 Nov 23 21:48 server_tail_hints.txt
+==== measure_40000.json
+{'status': 200, 'elapsed_s': 235.935, 'usage': {'completion_tokens': 47, 'prompt_tokens': 40088, 'total_tokens': 40135, 'prompt_tokens_details': {'cached_tokens': 0}}, 'timings': {'cache_n': 0, 'prompt_n': 40088, 'prompt_ms': 230669.683, 'prompt_per_token_ms': 5.754083092197166, 'prompt_per_second': 173.78963493871885, 'predicted_n': 47, 'predicted_ms': 5158.702, 'predicted_per_token_ms': 109.7596170212766, 'predicted_per_second': 9.110818961824117}, 'integrity': {'s': True, 'm': True, 'e': True}, 'error': None}
+==== measure_48000.json
+{'status': 200, 'elapsed_s': 315.206, 'usage': {'completion_tokens': 47, 'prompt_tokens': 48088, 'total_tokens': 48135, 'prompt_tokens_details': {'cached_tokens': 0}}, 'timings': {'cache_n': 0, 'prompt_n': 48088, 'prompt_ms': 309486.725, 'prompt_per_token_ms': 6.435841062219264, 'prompt_per_second': 155.37984706775387, 'predicted_n': 47, 'predicted_ms': 5603.642, 'predicted_per_token_ms': 119.22642553191488, 'predicted_per_second': 8.387402335838013}, 'integrity': {'s': True, 'm': True, 'e': True}, 'error': None}
+==== measure_50000.json
+{'status': 0, 'elapsed_s': 22.282, 'usage': None, 'timings': None, 'integrity': {'s': False, 'm': False, 'e': False}, 'error': 'Remote end closed connection without response'}
+==== measure_52000.json
+{'status': 0, 'elapsed_s': 23.125, 'usage': None, 'timings': None, 'integrity': {'s': False, 'm': False, 'e': False}, 'error': 'Remote end closed connection without response'}
+==== measure_55000.json
+{'status': 0, 'elapsed_s': 55.648, 'usage': None, 'timings': None, 'integrity': {'s': False, 'm': False, 'e': False}, 'error': 'Remote end closed connection without response'}

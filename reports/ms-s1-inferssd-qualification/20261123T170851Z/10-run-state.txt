@@ -1,0 +1,300 @@
+ai-ms-s1-max-01 | CHANGED | rc=0 >>
+/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/.inferssd-owner
+/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/server.log
+/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/settings.ssd
+/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/strategy.json
+/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/runtime.json
+/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/owner.log
+/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/guardian-launch.json
+/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/guardian.log
+/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/resources-before.json
+/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/server-state.json
+/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/memory-samples.jsonl
+/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/native-events.jsonl
+---
+total 420
+drwxr-xr-x 2 root root   4096 Nov 23 17:29 .
+drwxr-xr-x 3 root root     46 Nov 23 17:29 ..
+-rw------- 1 root root     72 Nov 23 17:29 .inferssd-owner
+-rw-r--r-- 1 root root    635 Nov 23 17:29 guardian-launch.json
+-rw-r--r-- 1 root root      0 Nov 23 17:29 guardian.log
+-rw-r--r-- 1 root root  82724 Nov 23 17:30 memory-samples.jsonl
+-rw------- 1 root root   2703 Nov 23 17:29 native-events.jsonl
+-rw-r--r-- 1 root root      0 Nov 23 17:29 owner.log
+-rw-r--r-- 1 root root    960 Nov 23 17:29 resources-before.json
+-rw-r--r-- 1 root root   1846 Nov 23 17:29 runtime.json
+-rw-r--r-- 1 root root     42 Nov 23 17:29 server-state.json
+-rw-r--r-- 1 root root 166850 Nov 23 17:30 server.log
+-rw-r--r-- 1 root root   1094 Nov 23 17:29 settings.ssd
+-rw-r--r-- 1 root root   2752 Nov 23 17:29 strategy.json
+==== /var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/guardian-launch.json
+{
+  "argv": [
+    "systemd-run",
+    "--scope",
+    "--quiet",
+    "--unit=inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope",
+    "-p",
+    "MemoryMax=131737915392",
+    "-p",
+    "MemorySwapMax=0",
+    "-p",
+    "Delegate=yes",
+    "/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/venv/bin/python",
+    "-I",
+    "-m",
+    "inferssd.platform.worker",
+    "--worker",
+    "--spec",
+    "/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/runtime.json",
+    "--socket",
+    "/tmp/inferssd-native-lease-5vghlfey/lease.sock",
+    "--lock-dev",
+    "64513",
+    "--lock-ino",
+    "629162028"
+  ]
+}
+
+==== /var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/guardian.log
+
+==== /var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/memory-samples.jsonl
+{"enforcement": "cgroup-v2 hard limit; zero swap", "scope": "/sys/fs/cgroup/system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope", "ancestors": [{"path": "/sys/fs/cgroup/system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope", "memory.max": "131737915392", "memory.swap.max": "0", "memory.current": "14786560", "memory.peak": "14786560", "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"}, {"path": "/sys/fs/cgroup/system.slice", "memory.max": "max", "memory.swap.max": "max", "memory.current": "641908736", "memory.peak": "743026688", "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"}, {"path": "/sys/fs/cgroup"}], "available_bytes": 88829300736, "monotonic": 221398.048434267}
+{"enforcement": "cgroup-v2 hard limit; zero swap", "scope": "/sys/fs/cgroup/system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope", "ancestors": [{"path": "/sys/fs/cgroup/system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope", "memory.max": "131737915392", "memory.swap.max": "0", "memory.current": "201273344", "memory.peak": "201289728", "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"}, {"path": "/sys/fs/cgroup/system.slice", "memory.max": "max", "memory.swap.max": "max", "memory.current": "828751872", "memory.peak": "829091840", "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"}, {"path": "/sys/fs/cgroup"}], "available_bytes": 87844102144, "monotonic": 221398.549605303}
+{"enforcement": "cgroup-v2 hard limit; zero swap", "scope": "/sys/fs/cgroup/system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope", "ancestors": [{"path": "/sys/fs/cgroup/system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope", "memory.max": "131737915392", "memory.swap.max": "0", "memory.current": "591286272", "memory.peak": "591290368", "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"}, {"path": "/sys/fs/cgroup/system.slice", "memory.max": "max", "memory.swap.max": "max", "memory.current": "1218236416", "memory.peak": "1219084288", "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"}, {"path": "/sys/fs/cgroup"}], "available_bytes": 84281786368, "monotonic": 221399.050749959}
+{"enforcement": "cgroup-v2 hard limit; zero swap", "scope": "/sys/fs/cgroup/system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope", "ancestors": [{"path": "/sys/fs/cgroup/system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope", "memory.max": "131737915392", "memory.swap.max": "0", "memory.current": "592334848", "memory.peak": "592334848", "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"}, {"path": "/sys/fs/cgroup/system.slice", "memory.max": "max", "memory.swap.max": "max", "memory.current": "1220886528", "memory.peak": "1220898816", "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"}, {"path": "/sys/fs/cgroup"}], "available_bytes": 84238917632, "monotonic": 221399.551832676}
+{"enforcement": "cgroup-v2 hard limit; zero swap", "scope": "/sys/fs/cgroup/system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope", "ancestors": [{"path": "/sys/fs/cgroup/system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope", "memory.max": "131737915392", "memory.swap.max": "0", "memory.current": "337330176", "memory.peak": "592855040", "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"}, {"path": "/sys/fs/cgroup/system.slice", "memory.max": "max", "memory.swap.max": "max", "memory.current": "964243456", "memory.peak": "1221124096", "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"}, {"path": "/sys/fs/cgroup"}], "available_bytes": 84169588736, "monotonic": 221400.053135168}
+{"enforcement": "cgroup-v2 hard limit; zero swap", "scope": "/sys/fs/cgroup/system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope", "ancestors": [{"path": "/sys/fs/cgroup/system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope", "memory.max": "131737915392", "memory.swap.max": "0", "memory.current": "564621312", "memory.peak": "592855040", "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"}, {"path": "/sys/fs/cgroup/system.slice", "memory.max": "max", "memory.swap.max": "max", "memory.current": "1191886848", "memory.peak": "1221124096", "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"}, {"path": "/sys/fs/cgroup"}], "available_bytes": 73944055808, "monotonic": 221400.554456725}
+{"enforcement": "cgroup-v2 hard limit; zero swap", "scope": "/sys/fs/cgroup/system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope", "ancestors": [{"path": "/sys/fs/cgroup/system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope", "memory.max": "131737915392", "memory.
+==== /var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/native-events.jsonl
+{"v":1,"ev":"ssd.settings","seq":0,"values":{"expert.source":["/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf","/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00002-of-00003.gguf","/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00003-of-00003.gguf"],"cpu.io_cpus":[31],"cpu.decode_participants":0,"prefetch.depth":64,"place.costs":{"drive_gbps":3.7999499999999999},"prefill.lookahead":1,"vram.budget":"auto","vram.max_slots":0,"vram.reserve_mib":1024,"host.headroom_mib":512,"host.budget_mib":0,"model.engram_prefetch":0,"model.hc_fused":1},"sources":{"expert.source":{"origin":"file","location":"/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/settings.ssd:2","receipt":" source=model; input=its GGUF shards"},"cpu.io_cpus":{"origin":"file","location":"/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/settings.ssd:3","receipt":" source=strategy; input=all placement: I/O on CPU 31, decode 31 and prefill 31 unpinned threads for the 32 allowed CPUs 0-31; decode not on a cluster alone: one CPU cluster"},"cpu.decode_participants":{"origin":"file","location":"/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/settings.ssd:4","receipt":" source=strategy; input=decode computes on every thread of its pool"},"prefetch.depth":{"origin":"default","location":"registry","receipt":""},"place.costs":{"origin":"file","location":"/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/settings.ssd:5","receipt":" source=strategy; input=the drive CT2000E100SSD8 reads 3.80 GB/s with 1 MiB reads at QD 16, the best from its knee QD 4 up to QD 24 (a role read is 458780 bytes on average)"},"prefill.lookahead":{"origin":"default","location":"registry","receipt":""},"vram.budget":{"origin":"default","location":"registry","receipt":""},"vram.max_slots":{"origin":"default","location":"registry","receipt":""},"vram.reserve_mib":{"origin":"file","location":"/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/settings.ssd:6","receipt":" source=strategy; input=pci-0000:bd:00.0 runs 1 compute process(es); 1024 MiB stays free for them"},"host.headroom_mib":{"origin":"default","location":"registry","receipt":""},"host.budget_mib":{"origin":"default","location":"registry","receipt":""},"model.engram_prefetch":{"origin":"default","location":"registry","receipt":""},"model.hc_fused":{"origin":"default","location":"registry","receipt":""}}}
+{"v":1,"ev":"ssd.controller.begin","seq":1,"schema":1}
+
+==== /var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/owner.log
+
+==== /var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/resources-before.json
+{
+  "enforcement": "cgroup-v2 hard limit; zero swap",
+  "scope": "/sys/fs/cgroup/system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope",
+  "ancestors": [
+    {
+      "path": "/sys/fs/cgroup/system.slice/inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope",
+      "memory.max": "131737915392",
+      "memory.swap.max": "0",
+      "memory.current": "14524416",
+      "memory.peak": "14524416",
+      "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"
+    },
+    {
+      "path": "/sys/fs/cgroup/system.slice",
+      "memory.max": "max",
+      "memory.swap.max": "max",
+      "memory.current": "641753088",
+      "memory.peak": "743026688",
+      "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0"
+    },
+    {
+      "path": "/sys/fs/cgroup"
+    }
+  ],
+  "available_bytes": 88829300736,
+  "memlock": {
+    "soft": 8388608,
+    "hard": 8388608,
+    "minimum_bytes": 0
+  }
+}
+
+==== /var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/runtime.json
+{
+  "argv": [
+    "/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/build-linux-rocm/bin/inferssd-server",
+    "-m",
+    "/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf",
+    "--ssd-settings",
+    "/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/settings.ssd",
+    "--ssd-telemetry",
+    "/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/native-events.jsonl",
+    "--ssd-no-layer-events",
+    "--mmap",
+    "--no-repack",
+    "--fit",
+    "off",
+    "--no-warmup",
+    "-ngl",
+    "99",
+    "-c",
+    "65536",
+    "-b",
+    "65536",
+    "-ub",
+    "65536",
+    "-t",
+    "31",
+    "-tb",
+    "31",
+    "--cache-disk",
+    "/root/.cache/inferssd/prompts/Qwen3.8-Flash-Next-UD-IQ1_S",
+    "--cache-disk-mib",
+    "4096",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "8192",
+    "-np",
+    "1",
+    "--defer-experts",
+    "--ctx-checkpoints",
+    "1"
+  ],
+  "directory": "/var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc",
+  "scope": [
+    "systemd-run",
+    "--scope",
+    "--quiet",
+    "--unit=inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope",
+    "-p",
+    "MemoryMax=131737915392",
+    "-p",
+    "MemorySwapMax=0",
+    "-p",
+    "Delegate=yes"
+  ],
+  "unit": "inferssd-2c0648e0914148cd9d63fa8f093fb86c.scope",
+  "policy": {
+    "platform": "linux",
+    "lock_path": "/var/lib/local-ai/inferssd-eval/state/runtime.lock",
+    "stop_path": "/var/lib/local-ai/inferssd-eval/state/runtime.stop",
+    "memory_budget_bytes": 131737915392,
+    "host_reserve_bytes": null,
+    "minimum_memlock_bytes": 0,
+    "max_compressor_growth_bytes": null,
+    "max_swap_growth_bytes": null,
+    "runtime_seconds": null,
+    "cleanup_seconds": 30
+  },
+  "command_mode": false
+}
+
+==== /var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/server-state.json
+{
+  "pid": 315842,
+  "returncode": null
+}
+
+==== /var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/server.log
+ggml_cuda_init: found 1 ROCm devices (Total VRAM: 62817 MiB):
+  Device 0: AMD Radeon Graphics, gfx1151 (0x1151), VMM: no, Wave Size: 32, VRAM: 62817 MiB
+build_info: unknown
+system_info: n_threads = 31 (n_threads_batch = 31) / 32 | ROCm : NO_VMM = 1 | PEER_MAX_BATCH_SIZE = 128 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX_VNNI = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | AVX512 = 1 | AVX512_VBMI = 1 | AVX512_VNNI = 1 | AVX512_BF16 = 1 | LLAMAFILE = 1 | REPACK = 1 | 
+Running without SSL
+init: using 31 threads for HTTP server
+start: binding port with default address family
+main: loading model
+srv    load_model: loading model '/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf'
+llama_model_load_from_file_impl: using device ROCm0 (AMD Radeon Graphics) (0000:bd:00.0) - 62817 MiB free
+llama_model_loader: additional 2 GGUFs metadata loaded.
+llama_model_loader: loaded meta data with 67 key-value pairs and 1224 tensors from /var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf (version GGUF V3 (latest))
+llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+llama_model_loader: - kv   0:                       general.architecture str              = qwen4exp
+llama_model_loader: - kv   1:                               general.type str              = model
+llama_model_loader: - kv   2:                     general.sampling.top_k i32              = 20
+llama_model_loader: - kv   3:                     general.sampling.top_p f32              = 0.950000
+llama_model_loader: - kv   4:                      general.sampling.temp f32              = 1.000000
+llama_model_loader: - kv   5:                               general.name str              = Qwen3.8 Flash Next
+llama_model_loader: - kv   6:                        general.description str              = A Preview of the Qwen4 Architecture
+llama_model_loader: - kv   7:                         general.size_label str              = 512x56B
+llama_model_loader: - kv   8:                       qwen4exp.block_count u32              = 48
+llama_model_loader: - kv   9:                    qwen4exp.context_length u32              = 262144
+llama_model_loader: - kv  10:                  qwen4exp.embedding_length u32              = 2560
+llama_model_loader: - kv  11:              qwen4exp.attention.head_count u32              = 24
+llama_model_loader: - kv  12:           qwen4exp.attention.head_count_kv u32              = 2
+llama_model_loader: - kv  13:           qwen4exp.rope.dimension_sections arr[i32,4]       = [11, 11, 10, 0]
+llama_model_loader: - kv  14:                    qwen4exp.rope.freq_base f32              = 10000000.000000
+llama_model_loader: - kv  15:  qwen4exp.attention.layer_norm_rms_epsilon f32              = 0.000001
+llama_model_loader: - kv  16:                      qwen4exp.expert_count u32              = 512
+llama_model_loader: - kv  17:                 qwen4exp.expert_used_count u32              = 10
+llama_model_loader: - kv  18:              qwen4exp.attention.key_length u32              = 256
+llama_model_loader: - kv  19:            qwen4exp.attention.value_length u32              = 256
+llama_model_loader: - kv  20:        qwen4exp.expert_feed_forward_length u32              = 640
+llama_model_loader: - kv  21: qwen4exp.expert_shared_feed_forward_length u32              = 640
+llama_model_loader: - kv  22:                   qwen4exp.ssm.conv_kernel u32              = 4
+llama_model_loader: - kv  23:                    qwen4exp.ssm.state_size u32              = 128
+llama_model_loader: - kv  24:                   qwen4exp.ssm.group_count u32              = 16
+llama_model_loader: - kv  25:                qwen4exp.ssm.time_step_rank u32              = 48
+llama_model_loader: - kv  26:                    qwen4exp.ssm.inner_size u32              = 6144
+llama_model_loader: - kv  27:           qwen4exp.full_attention_interval u32              = 4
+llama_model_loader: - kv  28:              qwen4exp.rope.dimension_count u32              = 64
+llama_model_loader: - kv  29:            qwen4exp.hyper_connection.count u32              = 4
+llama_model_loader: - kv  30:         qwen4exp.hyper_connection.low_rank u32              = 320
+llama_model_loader: - kv  31:      qwen4exp.attention.indexer.head_count u32              = 4
+llama_model_loader: - kv  32:      qwen4exp.attention.indexer.key_length u32              = 128
+llama_model_loader: - kv  33:           qwen4exp.attention.indexer.top_k u32              = 2048
+llama_model_loader: - kv  34:         qwen4exp.attention.compress_ratios arr[i32,48]      = [0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0, 4, ...
+llama_model_loader: - kv  35:                        qwen4exp.ple.layers arr[i32,1]       = [1]
+llama_model_loader: - kv  36:                    qwen4exp.ple.ngram_size u32              = 3
+llama_model_loader: - kv  37:               qwen4exp.ple.heads_per_ngram u
+==== /var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/settings.ssd
+inferssd-settings 1
+expert.source = ["/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf", "/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00002-of-00003.gguf", "/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00003-of-00003.gguf"]  # source=model; input=its GGUF shards
+cpu.io_cpus = "31"  # source=strategy; input=all placement: I/O on CPU 31, decode 31 and prefill 31 unpinned threads for the 32 allowed CPUs 0-31; decode not on a cluster alone: one CPU cluster
+cpu.decode_participants = 0  # source=strategy; input=decode computes on every thread of its pool
+place.costs = "drive_gbps=3.7999499999999999"  # source=strategy; input=the drive CT2000E100SSD8 reads 3.80 GB/s with 1 MiB reads at QD 16, the best from its knee QD 4 up to QD 24 (a role read is 458780 bytes on average)
+vram.reserve_mib = 1024  # source=strategy; input=pci-0000:bd:00.0 runs 1 compute process(es); 1024 MiB stays free for them
+
+==== /var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/strategy.json
+{
+  "inputs": {
+    "characteristics_sha256": "3ed6f0075e5c67a3278d01ffe51ac82f98d75a069ef044bd2fce76b1defb0862",
+    "model_paths": [
+      "/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf",
+      "/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00002-of-00003.gguf",
+      "/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00003-of-00003.gguf"
+    ],
+    "model_drive": "linux:nvme:CT2000E100SSD8:e27ab990b766cb4e2a9d026aeb2da1731cba3dbaa024accc26eba7a6be0d1cdc",
+    "platform": "linux"
+  },
+  "chosen": {
+    "settings": {
+      "cpu.io_cpus": {
+        "value": "\"31\"",
+        "reason": "all placement: I/O on CPU 31, decode 31 and prefill 31 unpinned threads for the 32 allowed CPUs 0-31; decode not on a cluster alone: one CPU cluster"
+      },
+      "cpu.decode_participants": {
+        "value": "0",
+        "reason": "decode computes on every thread of its pool"
+      },
+      "place.costs": {
+        "value": "\"drive_gbps=3.7999499999999999\"",
+        "reason": "the drive CT2000E100SSD8 reads 3.80 GB/s with 1 MiB reads at QD 16, the best from its knee QD 4 up to QD 24 (a role read is 458780 bytes on average)"
+      },
+      "vram.reserve_mib": {
+        "value": "1024",
+        "reason": "pci-0000:bd:00.0 runs 1 compute process(es); 1024 MiB stays free for them"
+      }
+    },
+    "threads": {
+      "decode": 31,
+      "batch": 31
+    },
+    "server_args": [
+      "--ctx-checkpoints",
+      "1"
+    ]
+  },
+  "kept": [],
+  "dropped": [],
+  "notes": [
+    "threads: decode 31, IQ2_XXS not measured at one token",
+    "threads: prefill 31, every allowed CPU but one, which stays with the I/O threads (IQ2_XXS not measured at a prompt)",
+    "threads: all placement, decode 31 and prefill 31 unpinned threads for the 32 allowed CPUs 0-31 (uniform); decode not on a cluster alone: one CPU cluster",
+    "place.costs: cpu omitted, no CPU compute measurement of IQ2_XXS, Q2_0",
+    "place.costs: link omitted, the GPU pci-0000:bd:00.0 was not measured",
+    "place.costs: drive the drive CT2000E100SSD8 reads 3.80 GB/s with 1 MiB reads at QD 16, the best from its knee QD 4 up to QD 24 (a role read is 458780 bytes on average)",
+    "vram.budget: default auto for pci-0000:bd:00.0",
+    "vram.reserve_mib: pci-0000:bd:00.0 runs 1 compute process(es); 1024 MiB stays free for them",
+    "prefill: the SSD sink for every pass; it reads only what the VRAM tier and the RAM cache do not hold",
+    "prefill: one pass a prompt, -b and -ub as large as the context; a pass reads every expert it routes to once",
+    "server: --ctx-checkpoints 1"
+  ]
+}

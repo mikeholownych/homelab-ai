@@ -1,0 +1,14 @@
+ts=2026-11-23T17:28:07Z
+MemTotal:       128650308 kB
+MemAvailable:   86778828 kB
+Buffers:          761052 kB
+Cached:         89560236 kB
+SwapTotal:       8388604 kB
+SwapFree:        8388256 kB
+Committed_AS:   20872232 kB
+/sys/class/drm/card1/device/mem_info_gtt_used=20313608192
+/sys/class/drm/card1/device/mem_info_gtt_total=65868955648
+/sys/class/drm/card1/device/mem_info_vram_used=192450560
+/sys/class/drm/card1/device/mem_info_vram_total=536870912
+active
+/dev/mapper/ubuntu--vg-local--ai--lv 1098974756864 383566843904 715407912960  35% /var/lib/local-ai

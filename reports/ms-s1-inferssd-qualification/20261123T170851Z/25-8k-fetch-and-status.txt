@@ -1,0 +1,119 @@
+ai-ms-s1-max-01 | CHANGED | rc=0 >>
+print_info: n_ctx_train           = 262144
+print_info: n_ctx_orig_yarn       = 262144
+load_tensors: defer expert mmap probe: defer_experts=1 use_mmap=1 expert_ranges=3 dense=30.71 GiB deferred=31.10 GiB active=1
+load_tensors: offloaded 49/49 layers to GPU
+load_tensors:   CPU_Mapped model buffer size = 35305.36 MiB
+load_tensors:   CPU_Mapped model buffer size = 27465.95 MiB
+llama_context: n_ctx         = 65536
+llama_context: n_ctx_seq     = 65536
+llama_context: n_ctx_seq (65536) < n_ctx_train (262144) -- the full capacity of the model will not be utilized
+llama_kv_cache:      ROCm0 KV buffer size =  1536.00 MiB
+llama_kv_cache:      ROCm0 KV buffer size =   384.00 MiB
+[reserve_horizon] n_ctx_reserve=65536 n_ctx=65536 n_tokens=1
+[reserve_horizon] n_ctx_reserve=65536 n_ctx=65536 n_tokens=1
+slot   load_model: id  0 | task -1 | new slot, n_ctx = 65536
+slot update_slots: id  0 | task 0 | new prompt, n_ctx_slot = 65536, n_keep = 0, task.n_tokens = 17
+slot update_slots: id  0 | task 0 | prompt processing done, n_tokens = 17, batch.n_tokens = 4
+[reserve_horizon] n_ctx_reserve=65536 n_ctx=65536 n_tokens=1
+prompt eval time =    1125.94 ms /    17 tokens (   66.23 ms per token,    15.10 tokens per second)
+       eval time =     105.88 ms /     2 tokens (   52.94 ms per token,    18.89 tokens per second)
+slot      release: id  0 | task 0 | stop processing: n_tokens = 18, truncated = 0
+slot update_slots: id  0 | task 4 | new prompt, n_ctx_slot = 65536, n_keep = 0, task.n_tokens = 8031
+[reserve_horizon] n_ctx_reserve=8192 n_ctx=65536 n_tokens=3840
+[reserve_horizon] n_ctx_reserve=8192 n_ctx=65536 n_tokens=1792
+[reserve_horizon] n_ctx_reserve=8192 n_ctx=65536 n_tokens=768
+[reserve_horizon] n_ctx_reserve=8192 n_ctx=65536 n_tokens=256
+[reserve_horizon] n_ctx_reserve=65536 n_ctx=65536 n_tokens=1
+slot update_slots: id  0 | task 4 | prompt processing done, n_tokens = 8031, batch.n_tokens = 4
+[reserve_horizon] n_ctx_reserve=65536 n_ctx=65536 n_tokens=1
+prompt eval time = 1677812.64 ms /  8031 tokens (  208.92 ms per token,     4.79 tokens per second)
+       eval time =    4827.82 ms /    47 tokens (  102.72 ms per token,     9.74 tokens per second)
+slot      release: id  0 | task 4 | stop processing: n_tokens = 8077, truncated = 0
+slot update_slots: id  0 | task 6 | new prompt, n_ctx_slot = 65536, n_keep = 0, task.n_tokens = 17
+slot update_slots: id  0 | task 6 | prompt processing done, n_tokens = 17, batch.n_tokens = 4
+[reserve_horizon] n_ctx_reserve=65536 n_ctx=65536 n_tokens=1
+prompt eval time =     866.58 ms /    17 tokens (   50.98 ms per token,    19.62 tokens per second)
+       eval time =      73.29 ms /     2 tokens (   36.64 ms per token,    27.29 tokens per second)
+slot      release: id  0 | task 6 | stop processing: n_tokens = 18, truncated = 0
+slot update_slots: id  0 | task 57 | new prompt, n_ctx_slot = 65536, n_keep = 0, task.n_tokens = 8031
+slot update_slots: id  0 | task 57 | prompt processing done, n_tokens = 8031, batch.n_tokens = 4
+[reserve_horizon] n_ctx_reserve=8192 n_ctx=65536 n_tokens=2
+[reserve_horizon] n_ctx_reserve=65536 n_ctx=65536 n_tokens=1
+[reserve_horizon] n_ctx_reserve=65536 n_ctx=65536 n_tokens=1
+prompt eval time =     689.63 ms /     4 tokens (  172.41 ms per token,     5.80 tokens per second)
+       eval time =    5166.57 ms /    47 tokens (  109.93 ms per token,     9.10 tokens per second)
+slot      release: id  0 | task 57 | stop processing: n_tokens = 8077, truncated = 0
+slot update_slots: id  0 | task 105 | new prompt, n_ctx_slot = 65536, n_keep = 0, task.n_tokens = 17
+slot update_slots: id  0 | task 105 | prompt processing done, n_tokens = 17, batch.n_tokens = 4
+[reserve_horizon] n_ctx_reserve=65536 n_ctx=65536 n_tokens=1
+prompt eval time =     931.42 ms /    17 tokens (   54.79 ms per token,    18.25 tokens per second)
+       eval time =     130.01 ms /     2 tokens (   65.00 ms per token,    15.38 tokens per second)
+slot      release: id  0 | task 105 | stop processing: n_tokens = 18, truncated = 0
+slot update_slots: id  0 | task 109 | new prompt, n_ctx_slot = 65536, n_keep = 0, task.n_tokens = 8031
+slot update_slots: id  0 | task 109 | prompt processing done, n_tokens = 8031, batch.n_tokens = 4
+[reserve_horizon] n_ctx_reserve=8192 n_ctx=65536 n_tokens=2
+[reserve_horizon] n_ctx_reserve=65536 n_ctx=65536 n_tokens=1
+[reserve_horizon] n_ctx_reserve=65536 n_ctx=65536 n_tokens=1
+prompt eval time =     597.28 ms /     4 tokens (  149.32 ms per token,     6.70 tokens per second)
+       eval time =    5027.87 ms /    47 tokens (  106.98 ms per token,     9.35 tokens per second)
+slot      release: id  0 | task 109 | stop processing: n_tokens = 8077, truncated = 0
+slot update_slots: id  0 | task 157 | new prompt, n_ctx_slot = 65536, n_keep = 0, task.n_tokens = 60015
+[reserve_horizon] n_ctx_reserve=60160 n_ctx=65536 n_tokens=29952
+[reserve_horizon] n_ctx_reserve=60160 n_ctx=65536 n_tokens=44800
+[reserve_horizon] n_ctx_reserve=60160 n_ctx=65536 n_tokens=52224
+===
+total 64823424
+drwxr-xr-x 2 root root         171 Nov 23 17:24 .
+drwxr-xr-x 4 root root          36 Nov 23 17:11 ..
+-rw-r--r-- 1 root root    10946618 Nov 23 17:11 Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf
+-rw-r--r-- 1 root root 37568095648 Nov 23 17:24 Qwen3.8-Flash-Next-UD-IQ1_S-00002-of-00003.gguf
+-rw-r--r-- 1 root root 28800138432 Nov 23 17:20 Qwen3.8-Flash-Next-UD-IQ1_S-00003-of-00003.gguf
+# /etc/systemd/system/llama-hip-qwen3-8-27b.service
+[Unit]
+Description=llama.cpp HIP worker llama-hip-qwen3-8-27b
+After=network-online.target user-runtime-dir@999.service
+Requires=user-runtime-dir@999.service
+Wants=network-online.target
+StartLimitIntervalSec=300s
+StartLimitBurst=3
+
+[Service]
+SuccessExitStatus=143
+Type=simple
+User=aihost-runtime
+Group=aihost-runtime
+SupplementaryGroups=render video
+WorkingDirectory=/var/lib/aihost-runtime
+Environment=XDG_RUNTIME_DIR=/run/user/999
+Environment=TMPDIR=/var/lib/local-ai/podman-aihost-runtime/tmp
+ExecStartPre=-/usr/bin/podman rm -f llama-hip-qwen3-8-27b
+ExecStart=/usr/bin/podman run --rm --name llama-hip-qwen3-8-27b \
+  --network host --security-opt no-new-privileges \
+  --device /dev/kfd --device /dev/dri --group-add keep-groups \
+  -v /var/lib/local-ai/models/gguf:/models:ro \
+  -v /etc/local-ai/llama-hip/qwen3_8_27b_q4km/worker-api-key:/cfg/api-key:ro \
+  ghcr.io/ggml-org/llama.cpp@sha256:9c44da4d33fa3e1250ec910d3af7b7acd1154baef3fe0efda53d91ae4a9f4184 \
+  -m /models/qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf -c 65536 \
+  --host 10.0.8.6 --port 8101 \
+  --alias Qwen3.8-27B-UD-Q4_K_M \
+  --api-key-file /cfg/api-key \
+  -ngl 99 -fa on --jinja -np 1 --metrics
+ExecStop=/usr/bin/podman stop -t 20 llama-hip-qwen3-8-27b
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=900s
+TimeoutStopSec=60s
+KillMode=control-group
+LimitNOFILE=65536
+LimitMEMLOCK=infinity
+Delegate=yes
+ProtectSystem=strict
+Filesystem                            Size  Used Avail Use% Mounted on
+/dev/mapper/ubuntu--vg-local--ai--lv  1.0T  359G  666G  36% /var/lib/local-ai
+NO_60K_YET
+478135 /bin/sh -c python3 - <<PY import json p="/var/lib/local-ai/inferssd-eval/runs/flashnext-ud-iq1s-ctx65536/measure_calibrated_8k.json" d=json.load(open(p)) print("chars_per_token", d.get("chars_per_token_est")) print("8k tokenize", d.get("integrity_8k",{}).get("tokenize")) print("short timings", d.get("short",{}).get("timings")) print("8k timings", d.get("integrity_8k",{}).get("timings")) print("8k response", d.get("integrity_8k",{}).get("response_text","")[:300]) # compute fill chars for ~60000 prompt tokens (leave headroom for system+completion under 65536) cpt=d.get("chars_per_token_est") or 4.0 fill=int(60000*cpt) print("planned_fill_chars", fill) open("/tmp/inferssd_fill_chars.txt","w").write(str(fill)) PY FILL=$(cat /tmp/inferssd_fill_chars.txt) # sample before long RUN=/var/lib/local-ai/inferssd-eval/runs/flashnext-ud-iq1s-ctx65536 {   echo ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)   awk "/^(MemAvailable|SwapFree|AnonPages):/{print}" /proc/meminfo   for f in /sys/class/drm/card*/device/mem_info_gtt_used /sys/class/drm/card*/device/gpu_busy_percent; do [ -r $f ] && echo $f=$(cat $f); done } > $RUN/mem_before_long60k.txt python3 /var/lib/local-ai/inferssd-eval/bin/inferssd_calibrated_measure.py  --base http://127.0.0.1:8192  --out $RUN/measure_calibrated_60k.json  --fill-chars $FILL  --timeout 14400 
+478142 python3 /var/lib/local-ai/inferssd-eval/bin/inferssd_calibrated_measure.py --base http://127.0.0.1:8192 --out /var/lib/local-ai/inferssd-eval/runs/flashnext-ud-iq1s-ctx65536/measure_calibrated_60k.json --fill-chars 224928 --timeout 14400
+478323 /bin/sh -c LOG=/var/lib/local-ai/inferssd-eval/state/runs/d8f39741eb0b456da639fa95ab04a760/server.log grep -E "prompt eval time|eval time|ROCm0 KV|n_ctx|offloaded|CPU_Mapped|defer expert|truncated|prompt processing done|new prompt" "$LOG" | grep -v ssd_ | head -80 echo === # model files + sha already recorded? ls -la /var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/UD-IQ1_S/ cat /var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S/*.json 2>/dev/null | head -50 # check if prod llama can even see qwen4exp systemctl cat llama-hip-qwen3-8-27b.service 2>/dev/null | head -40 # disk free df -h /var/lib/local-ai # 60k progress ls -la /var/lib/local-ai/inferssd-eval/runs/flashnext-ud-iq1s-ctx65536/measure_calibrated_60k.json 2>/dev/null || echo NO_60K_YET pgrep -af calibrated_measure | head -3 ss -tn | grep 8192 || true 
+ESTAB 0      0          127.0.0.1:57262     127.0.0.1:8192 
+ESTAB 0      0          127.0.0.1:8192      127.0.0.1:57262

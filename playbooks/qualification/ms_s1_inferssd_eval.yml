@@ -1,0 +1,311 @@
+---
+# Isolated InferSSD evaluation on ai-ms-s1-max-01.
+# Pin: release tag 261122.341 / SHA 4cb86d291ae7a4ac494489f1b3f071e3bfce9942
+# Does not replace or stop production llama-hip / gateway services.
+- name: MS-S1 InferSSD isolated qualification
+  hosts: ai-ms-s1-max-01
+  gather_facts: false
+  become: true
+  vars:
+    inferssd_tag: "261122.341"
+    inferssd_sha: "4cb86d291ae7a4ac494489f1b3f071e3bfce9942"
+    inferssd_tarball: /home/mike/work/inferssd-eval/inferssd-261122.341-4cb86d2.tar.gz
+    inferssd_root: /var/lib/local-ai/inferssd-eval
+    inferssd_release: "{{ inferssd_root }}/releases/{{ inferssd_tag }}-{{ inferssd_sha[:12] }}"
+    inferssd_src: "{{ inferssd_release }}/source"
+    inferssd_report_parent: "{{ playbook_dir }}/../../reports/ms-s1-inferssd-qualification"
+    inferssd_port: 8192
+    inferssd_jobs: 8
+    # Smallest listed Flash Next quant; README 66.4 GB; HF API ~61.8 GiB.
+    inferssd_model_repo: unsloth/Qwen3.8-Flash-Next-GGUF
+    inferssd_model_quant: UD-IQ1_S
+    inferssd_model_dir: "{{ inferssd_root }}/models/Qwen3.8-Flash-Next-{{ inferssd_model_quant }}"
+    inferssd_model_revision: f5d175de2cf7f720d45d6064019a81fcf056e986
+  tasks:
+    - name: Allocate report stamp
+      ansible.builtin.set_fact:
+        inferssd_stamp: "{{ lookup('pipe', 'date -u +%Y%m%dT%H%M%SZ') }}"
+      run_once: true
+
+    - name: Derive report path
+      ansible.builtin.set_fact:
+        inferssd_report: "{{ inferssd_report_parent }}/{{ inferssd_stamp }}"
+
+    - name: Ensure controller report directory
+      ansible.builtin.file:
+        path: "{{ inferssd_report }}"
+        state: directory
+        mode: "0755"
+      become: false
+      delegate_to: localhost
+      run_once: true
+
+    - name: Write LATEST_STAMP
+      ansible.builtin.copy:
+        dest: "{{ inferssd_report_parent }}/LATEST_STAMP"
+        content: "{{ inferssd_stamp }}\n"
+        mode: "0644"
+      become: false
+      delegate_to: localhost
+
+    - name: Record pin + inventory metadata
+      ansible.builtin.copy:
+        dest: "{{ inferssd_report }}/00-controller-meta.json"
+        mode: "0644"
+        content: |
+          {{
+            {
+              'stamp': inferssd_stamp,
+              'controller': lookup('pipe', 'hostname'),
+              'inventory_host': inventory_hostname,
+              'ansible_host': hostvars[inventory_hostname].ansible_host,
+              'pin_tag': inferssd_tag,
+              'pin_sha': inferssd_sha,
+              'playbook': 'playbooks/qualification/ms_s1_inferssd_eval.yml',
+              'test_port': inferssd_port,
+              'listen': '127.0.0.1',
+              'install_root': inferssd_root,
+              'model_repo': inferssd_model_repo,
+              'model_quant': inferssd_model_quant,
+              'model_revision': inferssd_model_revision,
+            } | to_nice_json
+          }}
+      become: false
+      delegate_to: localhost
+
+    - name: Preflight disk budget (>=20% free after ~67 GiB model)
+      ansible.builtin.shell: |
+        set -eu
+        python3 - <<'PY'
+        import shutil, json, pathlib
+        total, used, free = shutil.disk_usage("/var/lib/local-ai")
+        need = 67 * 1024**3
+        out = {
+          "total_gib": round(total/1024**3, 2),
+          "free_gib": round(free/1024**3, 2),
+          "free_pct": round(100*free/total, 2),
+          "after_67gib_free_pct": round(100*(free-need)/total, 2),
+          "ok_20pct": (free-need)/total >= 0.20,
+        }
+        print(json.dumps(out, indent=2))
+        pathlib.Path("{{ inferssd_root }}").mkdir(parents=True, exist_ok=True)
+        if not out["ok_20pct"]:
+          raise SystemExit("insufficient free space for Flash Next download under 20% rule")
+        PY
+        # Production must stay up
+        systemctl is-active llama-hip-qwen3-8-27b.service
+        # Port free
+        if ss -lntp | awk '{print $4}' | grep -E ':{{ inferssd_port }}$' >/dev/null; then
+          echo "port {{ inferssd_port }} in use"; exit 20
+        fi
+        echo "preflight_ok"
+      args:
+        executable: /bin/bash
+      register: inferssd_preflight
+
+    - name: Save preflight
+      ansible.builtin.copy:
+        dest: "{{ inferssd_report }}/01-preflight.txt"
+        content: "{{ inferssd_preflight.stdout }}\n"
+        mode: "0644"
+      become: false
+      delegate_to: localhost
+
+    - name: Create isolated eval directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ inferssd_root }}"
+        - "{{ inferssd_root }}/releases"
+        - "{{ inferssd_root }}/models"
+        - "{{ inferssd_root }}/state"
+        - "{{ inferssd_root }}/bin"
+        - "{{ inferssd_release }}"
+        - "{{ inferssd_model_dir }}"
+        - "{{ inferssd_root }}/runs"
+
+    - name: Copy pinned source tarball to host
+      ansible.builtin.copy:
+        src: "{{ inferssd_tarball }}"
+        dest: "{{ inferssd_release }}/source.tar.gz"
+        mode: "0644"
+
+    - name: Verify tarball checksum
+      ansible.builtin.shell: |
+        set -eu
+        echo "85daa5b4259040ba1aec97e87ea4d4ed076673343c5e7233b648c7813a26a1cd  {{ inferssd_release }}/source.tar.gz" | sha256sum -c -
+      args:
+        executable: /bin/bash
+
+    - name: Extract pinned source (git archive has no top-level directory)
+      ansible.builtin.shell: |
+        set -eu
+        mkdir -p "{{ inferssd_src }}"
+        if [ ! -f "{{ inferssd_src }}/CMakePresets.json" ]; then
+          tar -xzf "{{ inferssd_release }}/source.tar.gz" -C "{{ inferssd_src }}"
+        fi
+        test -f "{{ inferssd_src }}/CMakePresets.json"
+        echo "{{ inferssd_sha }}" > "{{ inferssd_release }}/PIN_SHA"
+        echo "{{ inferssd_tag }}" > "{{ inferssd_release }}/PIN_TAG"
+        ls "{{ inferssd_src }}" | head
+      args:
+        executable: /bin/bash
+
+    - name: Create Python venv and install framework + build tools
+      ansible.builtin.shell: |
+        set -eu
+        cd "{{ inferssd_release }}"
+        python3 -m venv venv
+        ./venv/bin/python -m pip install --upgrade pip
+        ./venv/bin/python -m pip install 'cmake>=3.24,<5' ninja '{{ inferssd_src }}/framework[hf]'
+        ./venv/bin/inferssd --help >/dev/null
+        ./venv/bin/cmake --version | head -1
+        ./venv/bin/ninja --version
+      args:
+        executable: /bin/bash
+      register: inferssd_venv
+      async: 1800
+      poll: 15
+
+    - name: Save venv log
+      ansible.builtin.copy:
+        dest: "{{ inferssd_report }}/02-venv.txt"
+        content: "{{ inferssd_venv.stdout }}\n{{ inferssd_venv.stderr | default('') }}\n"
+        mode: "0644"
+      become: false
+      delegate_to: localhost
+
+    - name: Configure and build linux-rocm for gfx1151
+      ansible.builtin.shell: |
+        set -eu
+        cd "{{ inferssd_src }}"
+        export PATH="{{ inferssd_release }}/venv/bin:$PATH"
+        export HIPCXX="$(hipconfig -l)/clang++"
+        export GPU_TARGETS=gfx1151
+        export AMDGPU_TARGETS=gfx1151
+        echo "HIPCXX=$HIPCXX"
+        echo "GPU_TARGETS=$GPU_TARGETS"
+        hipconfig --version || true
+        # Configure
+        cmake --preset linux-rocm -DGPU_TARGETS=gfx1151 -DAMDGPU_TARGETS=gfx1151 2>&1 | tee "{{ inferssd_release }}/cmake-configure.log"
+        # Build
+        cmake --build build-linux-rocm --parallel {{ inferssd_jobs }} \
+          --target inferssd-server inferssd-cpuprobe inferssd-ssdprobe inferssd-memprobe \
+          2>&1 | tee "{{ inferssd_release }}/cmake-build.log"
+        # Engine descriptor
+        python3 scripts/engine-resources.py \
+          --build build-linux-rocm \
+          --output "{{ inferssd_release }}/engine-resources.json"
+        # Capture build identity
+        python3 - <<'PY'
+        import json, pathlib, subprocess, os
+        out=pathlib.Path("{{ inferssd_release }}/build-identity.json")
+        er=json.loads(pathlib.Path("{{ inferssd_release }}/engine-resources.json").read_text())
+        # Try to find HIP arch in cmake cache
+        cache=pathlib.Path("build-linux-rocm/CMakeCache.txt").read_text(errors="replace")
+        keys=[ln for ln in cache.splitlines() if any(k in ln for k in ("HIP","GPU_TARGETS","AMDGPU","CMAKE_HIP"))]
+        meta={
+          "engine_resources_keys": sorted(er.keys()) if isinstance(er, dict) else type(er).__name__,
+          "engine_resources": er,
+          "cmake_hip_related": keys[:80],
+          "gpu_targets_env": os.environ.get("GPU_TARGETS"),
+        }
+        out.write_text(json.dumps(meta, indent=2, default=str))
+        PY
+        ls -la build-linux-rocm/bin 2>/dev/null | head -30 || ls -la build-linux-rocm/ | head -40
+        echo BUILD_OK
+      args:
+        executable: /bin/bash
+      register: inferssd_build
+      async: 14400
+      poll: 30
+
+    - name: Fetch build logs
+      ansible.builtin.fetch:
+        src: "{{ item.src }}"
+        dest: "{{ inferssd_report }}/{{ item.dest }}"
+        flat: true
+      loop:
+        - {src: "{{ inferssd_release }}/cmake-configure.log", dest: "03-cmake-configure.log"}
+        - {src: "{{ inferssd_release }}/cmake-build.log", dest: "03-cmake-build.log"}
+        - {src: "{{ inferssd_release }}/engine-resources.json", dest: "03-engine-resources.json"}
+        - {src: "{{ inferssd_release }}/build-identity.json", dest: "03-build-identity.json"}
+      failed_when: false
+
+    - name: Fail if build did not complete
+      ansible.builtin.assert:
+        that:
+          - inferssd_build.rc == 0
+          - "'BUILD_OK' in inferssd_build.stdout"
+        fail_msg: "InferSSD ROCm build failed; see 03-cmake-*.log"
+
+    - name: Download Flash Next UD-IQ1_S (preserve >=20% free)
+      ansible.builtin.shell: |
+        set -eu
+        export PATH="{{ inferssd_release }}/venv/bin:$PATH"
+        export HF_HUB_ENABLE_HF_TRANSFER=0
+        # Disk check again immediately before download
+        python3 - <<'PY'
+        import shutil, sys
+        total, used, free = shutil.disk_usage("/var/lib/local-ai")
+        need = 67 * 1024**3
+        assert (free-need)/total >= 0.20, f"free {free} need {need} total {total}"
+        print(f"pre_download_free_gib={free/1024**3:.1f}")
+        PY
+        mkdir -p "{{ inferssd_model_dir }}"
+        python3 - <<'PY'
+        from huggingface_hub import snapshot_download
+        import json, pathlib
+        path = snapshot_download(
+            repo_id="{{ inferssd_model_repo }}",
+            revision="{{ inferssd_model_revision }}",
+            allow_patterns=["{{ inferssd_model_quant }}/*"],
+            local_dir="{{ inferssd_model_dir }}",
+        )
+        root = pathlib.Path(path)
+        files = sorted(root.rglob("*.gguf"))
+        meta = {
+          "local_dir": str(root),
+          "files": [{"path": str(p.relative_to(root)), "size": p.stat().st_size} for p in files],
+          "total_bytes": sum(p.stat().st_size for p in files),
+        }
+        pathlib.Path("{{ inferssd_release }}/model-download.json").write_text(json.dumps(meta, indent=2))
+        print(json.dumps(meta, indent=2))
+        PY
+        # Checksums
+        (cd "{{ inferssd_model_dir }}" && find . -name '*.gguf' -print0 | sort -z | xargs -0 sha256sum) \
+          | tee "{{ inferssd_release }}/model-sha256.txt"
+        df -h /var/lib/local-ai | tee "{{ inferssd_release }}/disk-after-download.txt"
+        echo DOWNLOAD_OK
+      args:
+        executable: /bin/bash
+      register: inferssd_dl
+      async: 21600
+      poll: 60
+
+    - name: Fetch model download evidence
+      ansible.builtin.fetch:
+        src: "{{ item.src }}"
+        dest: "{{ inferssd_report }}/{{ item.dest }}"
+        flat: true
+      loop:
+        - {src: "{{ inferssd_release }}/model-download.json", dest: "04-model-download.json"}
+        - {src: "{{ inferssd_release }}/model-sha256.txt", dest: "04-model-sha256.txt"}
+        - {src: "{{ inferssd_release }}/disk-after-download.txt", dest: "04-disk-after-download.txt"}
+
+    - name: Install loopback-only wrapper (no PATH pollution of production)
+      ansible.builtin.copy:
+        dest: "{{ inferssd_root }}/bin/inferssd"
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          export INFERSSD_HOME="${INFERSSD_HOME:-{{ inferssd_root }}}"
+          export INFERSSD_RESOURCES="${INFERSSD_RESOURCES:-{{ inferssd_release }}/engine-resources.json}"
+          export PATH="{{ inferssd_release }}/venv/bin:$PATH"
+          exec "{{ inferssd_release }}/venv/bin/inferssd" "$@"
+
+    - name: Summarize phase complete
+      ansible.builtin.debug:
+        msg: "Build+download complete stamp={{ inferssd_stamp }} release={{ inferssd_release }}"

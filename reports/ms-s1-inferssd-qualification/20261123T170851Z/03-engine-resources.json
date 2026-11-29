@@ -1,0 +1,27 @@
+{
+  "schema": "inferssd-engine 1",
+  "binary": "/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/build-linux-rocm/bin/inferssd-server",
+  "revision": "unknown",
+  "version": null,
+  "tag": null,
+  "build": null,
+  "date": null,
+  "branch": null,
+  "capabilities": {
+    "settings": "inferssd-settings 1",
+    "telemetry": 1,
+    "platform": "linux",
+    "gpu_backends": [
+      "ROCm"
+    ]
+  },
+  "templates": {
+    "dsv": "/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/models/templates/deepseek-ai-DeepSeek-V4.1.jinja",
+    "muse": "/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/engine/models/templates/muse-spark.jinja"
+  },
+  "probes": {
+    "memory": "/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/build-linux-rocm/bin/inferssd-memprobe",
+    "ssd": "/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/build-linux-rocm/bin/inferssd-ssdprobe",
+    "cpu": "/var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/source/build-linux-rocm/bin/inferssd-cpuprobe"
+  }
+}

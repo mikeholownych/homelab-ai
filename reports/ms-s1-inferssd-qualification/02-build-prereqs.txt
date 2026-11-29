@@ -1,0 +1,24 @@
+ai-ms-s1-max-01 | CHANGED | rc=0 >>
+cmake=
+ninja=
+=== cgroup ===
+cgroup2 on /sys/fs/cgroup type cgroup2 (rw,nosuid,nodev,noexec,relatime,nsdelegate,memory_recursiveprot,memory_hugetlb_accounting)
+cpuset cpu io memory hugetlb pids rdma misc dmem
+UID=1000
+Linger=no
+generator.late
+inaccessible
+io.systemd.AskPassword
+io.systemd.Manager
+notify
+private
+propagate
+transient
+units
+running
+=== hip clang ===
+/opt/rocm-7.2.0/lib/llvm/bin/opt/rocm-7.2.0/lib/llvm/bin/clang++
+=== ports ===
+State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess                                                 
+LISTEN 0      512         10.0.8.6:8101       0.0.0.0:*    users:(("llama-server",pid=2659858,fd=5))              
+LISTEN 0      128        127.0.0.1:8080       0.0.0.0:*    users:(("xerj",pid=597490,fd=11))                      

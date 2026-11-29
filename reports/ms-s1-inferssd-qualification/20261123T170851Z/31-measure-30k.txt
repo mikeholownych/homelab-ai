@@ -1,0 +1,39 @@
+ai-ms-s1-max-01 | CHANGED | rc=0 >>
+{"status":"ok"}
+{
+  "tokenize_status": 200,
+  "tokenize_n": 30065,
+  "tokenize_elapsed_s": 0.038,
+  "status": 200,
+  "elapsed_s": 1115.977,
+  "target_tokens": 30000,
+  "prompt_chars": 112664,
+  "usage": {
+    "completion_tokens": 47,
+    "prompt_tokens": 30088,
+    "total_tokens": 30135,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    }
+  },
+  "timings": {
+    "cache_n": 0,
+    "prompt_n": 30088,
+    "prompt_ms": 1110915.8,
+    "prompt_per_token_ms": 36.92222148364797,
+    "prompt_per_second": 27.083960818632697,
+    "predicted_n": 47,
+    "predicted_ms": 4972.408,
+    "predicted_per_token_ms": 105.79591489361702,
+    "predicted_per_second": 9.452160804181796
+  },
+  "error": null,
+  "integrity": {
+    "s": true,
+    "m": true,
+    "e": true
+  }
+}
+response: START=MARKER_START_ALPHA_918273
+MID=MARKER_MID_BETA_564738
+END=MARKER_END_GAMMA_192837

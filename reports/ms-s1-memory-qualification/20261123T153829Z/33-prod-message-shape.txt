@@ -1,0 +1,8 @@
+ai-ms-s1-max-01 | CHANGED | rc=0 >>
+keys dict_keys(['base', 'target_tokens', 'reserve_out', 'fill_ratio_requested', 'props_n_ctx', 'total_slots', 'model_path', 'prompt_meta', 'prompt_chars', 'prompt_budget', 'http_status', 'elapsed_s', 'usage', 'response_text', 'integrity', 'timings', 'prompt_tokens', 'fill_ratio_actual', 'near_target', 'within_n_ctx'])
+probe-65536.stdout bytes 1349
+probe-65536.json bytes 1348
+response_text repr ''
+full dump truncated
+{'base': 'http://127.0.0.1:8191', 'target_tokens': 65536, 'reserve_out': 256, 'fill_ratio_requested': 0.85, 'props_n_ctx': 65536, 'total_slots': 1, 'model_path': '/models/gguf/qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf', 'prompt_chars': 196994, 'prompt_budget': 55705, 'http_status': 200, 'elapsed_s': 188.428, 'usage': {'completion_tokens': 128, 'prompt_tokens': 52606, 'total_tokens': 52734, 'prompt_tokens_details': {'cached_tokens': 0}}, 'response_text': '', 'integrity': {'start_ok': False, 'mid_ok': False, 'end_ok': False}, 'timings': {'cache_n': 0, 'prompt_n': 52606, 'prompt_ms': 176573.256, 'prompt_per_token_ms': 3.356523134243242, 'prompt_per_second': 297.9273373086579, 'predicted_n': 128, 'predicted_ms': 11817.356, 'predicted_per_token_ms': 93.05004724409449, 'predicted_per_second': 10.746904806794346}, 'prompt_tokens': 52606, 'fill_ratio_actual': 0.8027, 'near_target': True, 'within_n_ctx': True}
+{'role': 'assistant', 'content': 'Hi.', 'reasoning_content': 'The user wants me to say "hi" in one word. The simplest response is just "Hi."'}

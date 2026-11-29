@@ -1,0 +1,18 @@
+ai-ms-s1-max-01 | CHANGED | rc=0 >>
+16384
+llama_context: n_ctx         = 16384
+llama_kv_cache: size =  384.00 MiB ( 16384 cells,  12 layers,  1/1 seqs), K (f16):  192.00 MiB, V (f16):  192.00 MiB
+llama_kv_cache: size =   96.00 MiB ( 16384 cells,  12 layers,  1/1 seqs), K (f16):   96.00 MiB, V (f16):    0.00 MiB
+stopped_eval_port_8192
+port_free
+CLEANUP_DONE
+active
+Filesystem                            Size  Used Avail Use% Mounted on
+/dev/mapper/ubuntu--vg-local--ai--lv  1.0T  358G  666G  35% /var/lib/local-ai
+bin
+libcompat
+models
+releases
+runs
+state
+port8192_free

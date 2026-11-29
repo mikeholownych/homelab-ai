@@ -1,0 +1,21 @@
+{
+  "local_dir": "/var/lib/local-ai/inferssd-eval/models/Qwen3.8-Flash-Next-UD-IQ1_S",
+  "revision": "f5d175de2cf7f720d45d6064019a81fcf056e986",
+  "quant": "UD-IQ1_S",
+  "publisher": "unsloth",
+  "files": [
+    {
+      "path": "UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00001-of-00003.gguf",
+      "size": 10946618
+    },
+    {
+      "path": "UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00002-of-00003.gguf",
+      "size": 37568095648
+    },
+    {
+      "path": "UD-IQ1_S/Qwen3.8-Flash-Next-UD-IQ1_S-00003-of-00003.gguf",
+      "size": 28800138432
+    }
+  ],
+  "total_bytes": 66379180698
+}

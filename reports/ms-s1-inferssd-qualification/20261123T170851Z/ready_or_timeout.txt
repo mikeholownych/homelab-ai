@@ -1,0 +1,50 @@
+ts=2026-11-23T17:30:10Z
+tag=ready_or_timeout
+MemTotal:       128650308 kB
+MemAvailable:   42245952 kB
+Buffers:          756620 kB
+Cached:         29475172 kB
+SwapTotal:       8388604 kB
+SwapFree:        8259580 kB
+AnonPages:       6578092 kB
+Mapped:          1070184 kB
+Committed_AS:   22267720 kB
+/sys/class/drm/card1/device/mem_info_gtt_used=65142996992
+/sys/class/drm/card1/device/mem_info_gtt_total=65868955648
+/sys/class/drm/card1/device/mem_info_vram_used=193490944
+/sys/class/drm/card1/device/mem_info_vram_total=536870912
+/sys/class/drm/card1/device/gpu_busy_percent=100
+Name:	inferssd
+Pid:	307669
+VmSize:	   44108 kB
+VmRSS:	   34464 kB
+VmSwap:	     116 kB
+Threads:	1
+315839 /var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/venv/bin/python -I -m inferssd.platform.worker --guardian --spec /var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/runtime.json --controller-fd 7 --lock-fd 5
+    PID    PPID   RSS    VSZ %CPU %MEM CMD
+ 315839  307669 25916  36096  0.3  0.0 /var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/venv/bin/python -I -m inferssd.platform.worker --guardian --spec /var/lib/local-ai/inferssd-eval/state/runs/2339036c821a4fa1a9fd887588a615dc/runtime.json --controller-fd 7 --lock-fd 5
+Linux 7.0.0-44-generic (ai-ms-s1-max-01) 	11/23/2026 	_x86_64_	(32 CPU)
+
+Device            r/s     rMB/s   rrqm/s  %rrqm r_await rareq-sz     w/s     wMB/s   wrqm/s  %wrqm w_await wareq-sz     d/s     dMB/s   drqm/s  %drqm d_await dareq-sz     f/s f_await  aqu-sz  %util
+dm-0             0.49      0.01     0.00   0.00    0.12    19.80   15.49      0.36     0.00   0.00    0.20    24.01    0.05      0.20     0.00   0.00    1.33  4423.77    0.00    0.00    0.00   1.12
+dm-1            10.19      1.60     0.00   0.00    0.34   160.61    5.27      1.61     0.00   0.00    1.23   313.58    0.00      8.20     0.00   0.00    3.91 2497762.76    0.00    0.00    0.01   0.18
+loop0            0.00      0.00     0.00   0.00    0.04     7.63    0.00      0.00     0.00   0.00    0.00     0.00    0.00      0.00     0.00   0.00    0.00     0.00    0.00    0.00    0.00   0.00
+loop1            0.00      0.00     0.00   0.00    0.05     3.26    0.00      0.00     0.00   0.00    0.00     0.00    0.00      0.00     0.00   0.00    0.00     0.00    0.00    0.00    0.00   0.00
+loop2            0.00      0.00     0.00   0.00    0.11    19.32    0.00      0.00     0.00   0.00    0.00     0.00    0.00      0.00     0.00   0.00    0.00     0.00    0.00    0.00    0.00   0.00
+loop3            0.00      0.00     0.00   0.00    0.00     7.03    0.00      0.00     0.00   0.00    0.00     0.00    0.00      0.00     0.00   0.00    0.00     0.00    0.00    0.00    0.00   0.00
+nvme0n1         16.25      1.61     0.09   0.57    0.98   101.29   23.16      1.98    11.67  33.50    0.60    87.45    0.05      8.41     0.00   0.24    1.47 172710.32    1.05    0.19    0.03   0.21
+
+
+GPU: 0
+    USAGE: N/A
+    MEM_USAGE:
+        TOTAL_VRAM: 512 MB
+        USED_VRAM: 184 MB
+        FREE_VRAM: 328 MB
+        TOTAL_VISIBLE_VRAM: 512 MB
+        USED_VISIBLE_VRAM: 184 MB
+        FREE_VISIBLE_VRAM: 328 MB
+        TOTAL_GTT: 62817 MB
+        USED_GTT: 62125 MB
+        FREE_GTT: 692 MB
+
