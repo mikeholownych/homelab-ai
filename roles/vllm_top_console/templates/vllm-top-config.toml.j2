@@ -1,0 +1,6 @@
+{% for worker_id in vllm_top_console_gateway_workers %}
+[[instances]]
+name = {{ worker_id | to_json }}
+kind = "gateway"
+url = {{ ('http://127.0.0.1:' ~ vllm_top_console_gateway_port | string ~ '#' ~ worker_id) | to_json }}
+{% endfor %}

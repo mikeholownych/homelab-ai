@@ -19,6 +19,28 @@
       found: {{ vllm_top_console_version.stdout | default('unknown') }}
   when: vllm_top_console_enabled | bool
 
+- name: Create the vllm-top user configuration directory
+  ansible.builtin.file:
+    path: "{{ vllm_top_console_user_config | dirname }}"
+    state: directory
+    owner: "{{ vllm_top_console_user }}"
+    group: "{{ vllm_top_console_user }}"
+    mode: "0755"
+  when:
+    - vllm_top_console_enabled | bool
+    - vllm_top_console_gateway_workers | length > 0
+
+- name: Install the gateway-only default vllm-top configuration
+  ansible.builtin.template:
+    src: vllm-top-config.toml.j2
+    dest: "{{ vllm_top_console_user_config }}"
+    owner: "{{ vllm_top_console_user }}"
+    group: "{{ vllm_top_console_user }}"
+    mode: "0644"
+  when:
+    - vllm_top_console_enabled | bool
+    - vllm_top_console_gateway_workers | length > 0
+
 - name: Install the vllm-top binary (root-owned)
   ansible.builtin.copy:
     src: "{{ vllm_top_console_binary_src }}"

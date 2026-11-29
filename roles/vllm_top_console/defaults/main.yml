@@ -6,6 +6,7 @@ vllm_top_console_enabled: false
 vllm_top_console_binary_src: "{{ playbook_dir }}/../vllm-top/target/release/vllm-top"
 vllm_top_console_binary_dest: /usr/local/bin/vllm-top
 vllm_top_console_user: mike
+vllm_top_console_user_config: "/home/{{ vllm_top_console_user }}/.config/vllm-top/config.toml"
 vllm_top_console_tty: tty1
 # Startup wait for the orchestrator gateway so one-shot discovery finds it (see the unit template).
 vllm_top_console_gateway_port: "{{ orchestrator_gateway_port | default(8010) }}"
