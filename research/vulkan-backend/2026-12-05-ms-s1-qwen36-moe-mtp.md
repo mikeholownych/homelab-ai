@@ -102,9 +102,10 @@ tool call, structured JSON, executable code, 8k-context needle):
 | **total** | **6.19 s** | **14.28 s** |
 
 Gateway telemetry over the pass (two samples): MoE 1,327 prompt tok/s and 103.8 gen tok/s vs Gufo 546 and
-45.0 — ~2.4x and ~2.3x, consistent with the isolated benchmark at short context. The MoE worker does not
-publish a TTFT histogram through the llama.cpp adapter (engine timings still show it); this is a telemetry
-gap, not a routing failure.
+45.0 — ~2.4x and ~2.3x, consistent with the isolated benchmark at short context. Native llama.cpp exposes
+no completion counter or latency histograms, so the gateway now fills those from its own per-worker
+observations (`e8e4180`): `/health` shows `requests_completed_total` with `source: gateway` and a TTFT
+histogram for this worker (verified: 1 request, count 1; the streaming path also observes TTFT).
 
 ### Scheduled telemetry
 
