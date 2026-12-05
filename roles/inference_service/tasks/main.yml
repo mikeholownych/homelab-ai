@@ -112,11 +112,13 @@
 - name: Wait for the worker API to answer with the configured model
   ansible.builtin.shell: |
     set -eu
+    # The worker-port nft rule admits only the gateway uid on loopback; probe as that uid.
+    if id aihost-gateway >/dev/null 2>&1; then RUN="runuser -u aihost-gateway --"; else RUN=""; fi
     {% if item.api_key_env is defined %}
     key=$(sed -n 's/^[^=]*=//p' {{ item.env_file }})
-    curl -sf -m 5 -H "Authorization: Bearer $key" "http://{{ item.host }}:{{ item.port }}/v1/models" >/dev/null
+    $RUN curl -sf -m 5 -H "Authorization: Bearer $key" "http://{{ item.host }}:{{ item.port }}/v1/models" >/dev/null
     {% else %}
-    curl -sf -m 5 "http://{{ item.host }}:{{ item.port }}/v1/models" >/dev/null
+    $RUN curl -sf -m 5 "http://{{ item.host }}:{{ item.port }}/v1/models" >/dev/null
     {% endif %}
   args:
     executable: /bin/bash
