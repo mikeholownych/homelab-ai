@@ -68,6 +68,8 @@ pub struct Snapshot {
     pub observed_at: Option<f64>,
     /// Optional count of prompt tokens currently in prefill (present for llama.cpp via gateway or /slots).
     pub prompt_in_flight: Option<f64>,
+    /// Optional count of generation tokens currently decoding (present for llama.cpp via gateway or /slots).
+    pub gen_in_flight: Option<f64>,
 }
 
 /// Work observed *by this monitor process*, since it started watching this
@@ -290,6 +292,7 @@ impl Snapshot {
             raw_samples: samples.len(),
             observed_at: samples.iter().find(|s| s.name == "aihost:observed_at").map(|s| s.value),
             prompt_in_flight: samples.iter().find(|s| s.name == "aihost:prompt_tokens_in_flight").map(|s| s.value),
+            gen_in_flight: samples.iter().find(|s| s.name == "aihost:generation_tokens_in_flight").map(|s| s.value),
         }
     }
 

@@ -336,8 +336,9 @@ pub fn normalize_llamacpp_samples(
         (p, _) => push("vllm:prompt_tokens_total", p),
     }
 
-    if let Some((_, _, p_flight)) = slot_stats {
+    if let Some((_, g_flight, p_flight)) = slot_stats {
         push("aihost:prompt_tokens_in_flight", Some(p_flight));
+        push("aihost:generation_tokens_in_flight", Some(g_flight));
     }
     if let Some(done) = sum_series("halogen:requests_total") {
         let mut labels = std::collections::BTreeMap::new();
@@ -446,6 +447,9 @@ pub fn samples_from_gateway_health(body: &serde_json::Value, worker: &str) -> Re
     }
     if let Some(v) = num("prompt_tokens_in_flight") {
         out.push(Sample { name: "aihost:prompt_tokens_in_flight".to_string(), labels: std::collections::BTreeMap::new(), value: v });
+    }
+    if let Some(v) = num("generation_tokens_in_flight") {
+        out.push(Sample { name: "aihost:generation_tokens_in_flight".to_string(), labels: std::collections::BTreeMap::new(), value: v });
     }
     Ok(out)
 }

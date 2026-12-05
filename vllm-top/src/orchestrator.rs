@@ -142,6 +142,9 @@ pub struct EngineStats {
     /// Prompt tokens currently in prefill (llama.cpp `/slots` with `decoded == 0`).
     #[serde(default)]
     pub prompt_tokens_in_flight: Option<f64>,
+    /// Generation tokens currently decoding (llama.cpp `/slots` `n_decoded`).
+    #[serde(default)]
+    pub generation_tokens_in_flight: Option<f64>,
     /// Gateway wall-clock (epoch seconds) when it read the engine; rates use this, not our poll time.
     #[serde(default)]
     pub observed_at: f64,
