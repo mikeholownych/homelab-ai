@@ -812,12 +812,17 @@ def build_deterministic_prompt(
     model: str,
     max_deviation_pct: float = 5.0,
     tokenize_timeout: float = 30.0,
+    suffix: str = "",
 ) -> Dict[str, Any]:
     """Deterministic synthetic prompt sized to a target token budget using the
-    authoritative server tokenizer when available."""
+    authoritative server tokenizer when available.
+
+    ``suffix`` appends an instruction after the sized filler so workloads that
+    need long completions do not stop at the filler's natural end of text.
+    """
     seed = f"b0-{prompt_class}-{target_tokens}"
     if prompt_class == "fixed_custom":
-        text = "Write a short sentence about efficient inference."
+        text = "Write a short sentence about efficient inference." + suffix
         observed = None
         source = "estimated"
         estimate = max(int(len(text) / 4.0), 1)
@@ -862,6 +867,16 @@ def build_deterministic_prompt(
     else:
         observed = max(int(len(text) / 3.8), 1)
         source = "estimated"
+
+    if suffix:
+        text = f"{text}{suffix}"
+        tok = tokenize_prompt(base_url, api_key, model, text, timeout_sec=tokenize_timeout)
+        if tok.get("ok") and tok["count"] > 0:
+            observed = tok["count"]
+            source = "server_tokenize"
+        else:
+            observed = max(int(len(text) / 3.8), 1)
+            source = "estimated"
 
     deviation = abs(observed - target_tokens)
     deviation_pct = (deviation / target_tokens * 100.0) if target_tokens else None
@@ -1601,6 +1616,7 @@ def run_real_benchmark(args: argparse.Namespace) -> Tuple[Dict[str, Any], List[D
         model=args.model,
         max_deviation_pct=args.max_deviation_pct,
         tokenize_timeout=args.request_timeout,
+        suffix=args.prompt_suffix,
     )
     if prompted.get("token_source") == "server_tokenize" and args.prompt_class != "fixed_custom":
         target = PROMPT_CLASSES.get(args.prompt_class, 1)
@@ -1865,6 +1881,8 @@ def main() -> int:
                         default="0000000000000000000000000000000000000000000000000000000000000000")
     parser.add_argument("--quantization", default="FP16")
     parser.add_argument("--prompt", default="Write a short sentence about efficient inference.")
+    parser.add_argument("--prompt-suffix", default="",
+                        help="Instruction appended after the sized filler prompt")
     parser.add_argument("--max-new-tokens", type=int, default=128)
     parser.add_argument("--iterations", type=int, default=5)
     parser.add_argument("--duration", type=float, default=30.0, help="Wall-clock budget seconds")

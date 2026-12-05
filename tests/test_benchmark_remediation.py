@@ -63,6 +63,7 @@ def base_args(mod, **overrides) -> argparse.Namespace:
         "artifact_sha256": "0" * 64,
         "quantization": "AWQ-4bit",
         "prompt": "Write a short sentence about efficient inference.",
+        "prompt_suffix": "",
         "max_new_tokens": 32,
         "iterations": 1,
         "duration": 2.0,
@@ -421,6 +422,29 @@ def test_prompt_calibration_iterates_to_deviation_bound(monkeypatch):
     assert result["token_source"] == "server_tokenize"
     assert result["deviation_pct"] <= 5.0
     assert state["calls"] >= 2
+
+
+def test_prompt_suffix_is_appended_and_resized(monkeypatch):
+    mod = load_harness()
+    monkeypatch.setattr(mod, "tokenize_prompt", lambda *a, **k: {"ok": False})
+    result = mod.build_deterministic_prompt(
+        prompt_class="medium", target_tokens=4096,
+        base_url="http://127.0.0.1:8000", api_key=None, model="m",
+        suffix="\n\nExplain the code above in detail.",
+    )
+    assert result["prompt_text"].endswith("\n\nExplain the code above in detail.")
+    assert result["observed_tokens"] == max(int(len(result["prompt_text"]) / 3.8), 1)
+
+
+def test_fixed_custom_prompt_accepts_suffix(monkeypatch):
+    mod = load_harness()
+    monkeypatch.setattr(mod, "tokenize_prompt", lambda *a, **k: {"ok": False})
+    result = mod.build_deterministic_prompt(
+        prompt_class="fixed_custom", target_tokens=1024,
+        base_url="http://127.0.0.1:8000", api_key=None, model="m",
+        suffix=" Be detailed.",
+    )
+    assert result["prompt_text"].endswith("Be detailed.")
 
 
 # --------------------------------------------------------------------------- J
