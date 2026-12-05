@@ -19,18 +19,18 @@ about 2x decode at production depth.
 
 | depth | HIP | Vulkan | Gufo + DFlash2 |
 |---|---|---|---|
-| ~1k | **395 / 12.9 / 2.6** | 332 / **13.0** / 3.1 | 455 / 28.0 / 2.2 |
-| ~16k | 376 / 12.3 / 41.6 | **395 / 12.6 / 39.6** | 627 / 28.9 / 25.0 |
-| ~45k | 307 / 11.2 / 143.3 | **340 / 11.4 / 129.4** | 536 / 25.2 / 82.1 |
-| ~65k | 273 / 10.5 / 232.3 | **314 / 10.7 / 202.2** | 505 / 21.6 / 125.7 |
+| ~1k | **395 / 12.9 / 2.6** | 334 / 12.9 / 3.0 | 455 / 28.0 / 2.2 |
+| ~16k | 376 / 12.3 / 41.6 | **396 / 12.6 / 39.5** | 627 / 28.9 / 25.0 |
+| ~45k | 307 / 11.2 / 143.3 | **340 / 11.3 / 129.4** | 536 / 25.2 / 82.1 |
+| ~65k | 273 / 10.5 / 232.3 | **314 / 10.7 / 202.1** | 505 / 21.6 / 125.7 |
 
 Vulkan vs HIP:
 
 | depth | prefill | decode | TTFT |
 |---|---|---|---|
-| 1k | -16% | +0.8% | +18% (worse) |
+| 1k | -15% | 0% | +15% (worse) |
 | 16k | +5% | +2.4% | -5% |
-| 45k | +11% | +1.8% | -10% |
+| 45k | +11% | +1% | -10% |
 | 65k | +15% | +1.9% | -13% |
 
 Gufo vs Vulkan at 65k: **+61% prefill, +102% decode, -38% TTFT**. Gufo wins at every measured depth.
@@ -53,8 +53,10 @@ Gufo vs Vulkan at 65k: **+61% prefill, +102% decode, -38% TTFT**. Gufo wins at e
   copy flags across those builds.
 - `--group-add keep-groups` is load-bearing: without it ggml silently falls back to llvmpipe (CPU).
 
-## Raw data caveat
+## Raw evidence
 
-Per-depth summary rows were captured from the harness's JSON output but the raw JSONL lines were not
-persisted to this directory (the harness output was filtered in the same command). The commands and
-numbers are reproducible with the harness above; a future campaign should tee the raw JSONL.
+`evidence/20261205T164309Z/` holds the raw JSONL for each depth (`raw-1000`, `raw-16000`, `raw-45000`,
+`raw-65000`), the empty stderr files, `thermal.txt` (GPU temp before/after each run; peak 68 °C) and
+`metadata.txt` (kernel, cmdline, GTT total, harness sha256, image digest and the exact systemd ExecStart).
+A second full pass reproduced the first within noise (1k 332→334, 16k 395→396, 45k 340/11.4→340/11.3,
+65k 314/10.7→314/10.7).

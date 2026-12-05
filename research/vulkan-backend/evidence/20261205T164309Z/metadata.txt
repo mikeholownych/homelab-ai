@@ -1,0 +1,8 @@
+ts=20261205T164309Z
+host=ai-ms-s1-max-01
+kernel=7.0.0-44-generic
+cmdline=BOOT_IMAGE=/vmlinuz-7.0.0-44-generic root=/dev/mapper/ubuntu--vg-ubuntu--lv ro crashkernel=2G-4G:320M,4G-32G:512M,32G-64G:1024M,64G-128G:2048M,128G-:4096M
+gtt_total_kb=65868951552
+harness_sha256=43eea59ba61a095a452fc3b07cbba159e63b30c0934c08ff0be038646709548e
+image=localhost/llama-vulkan@sha256:9e00b761bb368ccd031da0ccb16220870aed3cafb4acb9f7b8252cb9b228298b
+unit={ path=/usr/bin/podman ; argv[]=/usr/bin/podman run --rm --name llama-vulkan-qwen3-8-27b --network host --security-opt no-new-privileges --device /dev/dri --group-add keep-groups -e AMD_VULKAN_ICD=RADV -v /var/lib/local-ai/models/gguf:/models:ro localhost/llama-vulkan@sha256:9e00b761bb368ccd031da0ccb16220870aed3cafb4acb9f7b8252cb9b228298b -m /models/qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf -c 65536 --host 127.0.0.1 --port 8111 --alias Qwen3.8-27B-UD-Q4_K_M -ngl 99 -fa on --jinja -np 1 --metrics ; ignore_errors=no ; start_time=[Sat 2026-12-05 16:43:36 UTC] ; stop_time=[n/a] ; pid=194613 ; code=(null) ; status=0/0 }
