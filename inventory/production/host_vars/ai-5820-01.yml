@@ -281,6 +281,25 @@ orchestrator_gateway_otlp_endpoint: "http://10.0.8.2:4318/v1/traces"
 orchestrator_gateway_otlp_service_name: "aihost-gateway"
 orchestrator_gateway_evidence_path: /var/lib/aihost-gateway/evidence-chain.jsonl
 orchestrator_gateway_capability_evidence:
+  # Measured 2026-12-05: Gufo 0.40 with the existing UD-Q4_K_M + DFlash2 passed all 11
+  # deterministic tasks including the tool call (research/capability-mix/evidence/20261205T055900Z).
+  "sha256:322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482":
+    tools:
+      result: pass
+      evidence_id: engine-bakeoff-20261205
+      date: "2026-12-05"
+    parallel_tool_calls:
+      result: pass
+      evidence_id: engine-bakeoff-20261205
+      date: "2026-12-05"
+    structured_output:
+      result: pass
+      evidence_id: engine-bakeoff-20261205
+      date: "2026-12-05"
+    streaming:
+      result: pass
+      evidence_id: engine-bakeoff-20261205
+      date: "2026-12-05"
   # Rollback target (pre-promotion deep model, Qwen3.5-27B). Its chat template sets neither llama.cpp reasoning flag,
   # so the engine cannot declare reasoning; the bounded Phase B run on this exact file (sha256 re-verified on the
   # host 2026-10-09) reasoned on 61 of 61 attempts (evaluations/engx/evidence/engx-evidence-2026-10-07.tar.gz).
@@ -502,8 +521,8 @@ orchestrator_gateway_workers:
     model_id: Qwen3.8-27B-UD-Q4_K_M
     revision: gguf-322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482
     artifact_digest: sha256:322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482
-    runtime_image_digest: sha256:9c44da4d33fa3e1250ec910d3af7b7acd1154baef3fe0efda53d91ae4a9f4184
-    topology: llama-cpp-hip
+    runtime_image_digest: sha256:5879bce86eafb25d8fcd2e60098461487b44084f5d31fd932ebf772038e7afec
+    topology: gufo
     hardware_class: amd-strix-halo-gfx1151
     gpu_assignment: ["0"]
     capabilities: [navigation, coding, structured_output, tool_call_proposal]
@@ -511,7 +530,8 @@ orchestrator_gateway_workers:
     context_limit: 65536
     max_concurrency: 1
     resource_envelope: {memory_reserve_gib: 8, memory_available_floor_gib: 8}
-    evidence_ids: [rocm-strix-halo-bakeoff-20261121T073429Z, capability-mix-r-text-20261122T212239Z]
+    evidence_ids: [rocm-strix-halo-bakeoff-20261121T073429Z, capability-mix-r-text-20261122T212239Z,
+                   engine-bakeoff-20261205]
     registry_version: 1
     measured_at: "2026-11-22T21:22:39+00:00"
     valid_until: "2026-12-31T00:00:00+00:00"
