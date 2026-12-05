@@ -86,3 +86,32 @@ Wired as a declared, coexisting worker rather than a replacement:
 - Tool/structured capability evidence is recorded for the model digest
   `sha256:0b21525e…` from the deep-quality run.
 
+### Trial client pass (2026-12-05 18:18Z)
+
+Six representative requests through the TLS gateway to each alias; all passed 6/6 (chat, SSE streaming,
+tool call, structured JSON, executable code, 8k-context needle):
+
+| task | interactive-moe | interactive-rocm (Gufo) |
+|---|---|---|
+| chat | 0.31 s | 0.65 s |
+| stream (TTFT) | 0.26 s (0.115 s) | 0.59 s (0.309 s) |
+| tool call | 1.12 s | 1.61 s |
+| structured JSON | 0.27 s | 0.75 s |
+| code | 0.37 s | 0.88 s |
+| 8k needle | 3.86 s | 9.80 s |
+| **total** | **6.19 s** | **14.28 s** |
+
+Gateway telemetry over the pass (two samples): MoE 1,327 prompt tok/s and 103.8 gen tok/s vs Gufo 546 and
+45.0 — ~2.4x and ~2.3x, consistent with the isolated benchmark at short context. The MoE worker does not
+publish a TTFT histogram through the llama.cpp adapter (engine timings still show it); this is a telemetry
+gap, not a routing failure.
+
+### Scheduled telemetry
+
+- `MS-S1 MoE trial telemetry sample` (automation `aut_2476e1408001oxW9xEow1IpNSo`): every 15 minutes appends
+  both workers' status and engine counters to `evidence/moe-trial/telemetry.jsonl`.
+- `MS-S1 MoE trial daily summary` (`aut_2476e14a1001mNNY0nMIK58p7i`): daily 09:00 UTC writes
+  `evidence/moe-trial/daily-YYYY-MM-DD.md`.
+- Scripts: `scripts/moe_trial_telemetry.py` (sample/summary) and `scripts/moe_trial_client_pass.py`.
+  The telemetry token is `operator` (monitoring scope); the client pass uses `nexus` (workload).
+
