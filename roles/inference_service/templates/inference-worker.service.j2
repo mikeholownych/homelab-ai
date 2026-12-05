@@ -33,6 +33,7 @@ Delegate=yes
 ProtectSystem=strict
 ProtectHome=read-only
 ReadWritePaths={{ inference_service_log_dir }} {{ inference_service_home }} /run/user/{{ inference_service_uid }}{% if inference_service_storage_root | length > 0 %} {{ inference_service_storage_root }}{% endif %}
+
 PrivateTmp=true
 ProtectControlGroups=no
 StandardOutput=append:{{ inference_service_log_dir }}/{{ w.worker_id }}.log
