@@ -1,0 +1,10 @@
+{
+  "benchmark_run_id": "20261205T142853Z-996585db",
+  "summary": "Run 20261205T142853Z-996585db\nstatus=PASS validity=VALID simulated=False\nprompt_class=medium output_class=short\nconcurrency=1 requests=5 warmup=1\ndecode_tokens_per_second p50=27.98239 p95=31.586116 p99=31.586116\nttft_ms p50=11.994824 p95=12.147467 p99=12.147467\nmodel=Qwen3.8-27B-UD-Q4_K_M",
+  "status": "PASS",
+  "validity": {
+    "state": "VALID",
+    "reasons": [],
+    "interrupted": false
+  }
+}

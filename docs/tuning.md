@@ -200,9 +200,10 @@ The candidate is **not selected in inventory**; converge it explicitly with
 `-e "os_tuning_profile=ms_s1_max_strix_halo_unified_memory"` when the experiment
 is authorized, then reboot before benchmarking.
 
-**Measured outcome (2026-12-05):** three runs per side on `ai-ms-s1-max-01`
-showed decode 23.88 -> 23.76 tok/s (-0.5%) and TTFT p50 29.1 -> 68.3 ms. The
-production 27B model uses ~39 GiB of the baseline 61 GiB window, so the wider
-window adds capacity headroom rather than throughput. The candidate was not
-promoted and remains a candidate; evidence lives in
-`reports/ms-s1-unified-memory-benchmark/20261205/`.
+**Measured outcome (2026-12-05):** a start-up-dominated first campaign and a
+fair long-output rerun (five measured 128-token generations per run) both
+failed the +3 % gate. The rerun measured decode 27.95 -> 28.38 tok/s (+1.55 %),
+TTFT p50 36.3 -> 33.8 ms and peak temperature 84 -> 80 C. It was not promoted:
+the production 27B model uses ~39 GiB of the baseline 61 GiB window, so the
+wider window is capacity headroom rather than throughput. Evidence lives in
+`reports/ms-s1-unified-memory-benchmark/`.

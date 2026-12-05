@@ -1,0 +1,82 @@
+{
+  "schema_version": "2.0.0",
+  "benchmark_run_id": "20261205T143130Z-8b24cb40",
+  "counts": {
+    "attempted": 6,
+    "measured": 5,
+    "warmup": 1,
+    "failed": 0,
+    "timed_out": 0,
+    "invalid_response": 0,
+    "oom": 0,
+    "device_lost": 0
+  },
+  "distributions": {
+    "ttft_ms": {
+      "count": 5,
+      "min": 11.999237,
+      "max": 45.49121,
+      "mean": 37.751393,
+      "p50": 44.040445,
+      "p95": 45.073314,
+      "p99": 45.073314
+    },
+    "inter_token_latency_ms": {
+      "count": 635,
+      "min": 0.006502,
+      "max": 108.479096,
+      "mean": 39.512266,
+      "p50": 0.018164,
+      "p95": 101.798058,
+      "p99": 106.148408
+    },
+    "end_to_end_ms": {
+      "count": 5,
+      "min": 4059.39613,
+      "max": 5891.561389,
+      "mean": 5056.019832,
+      "p50": 4997.10173,
+      "p95": 5702.716334,
+      "p99": 5702.716334
+    },
+    "decode_tokens_per_second": {
+      "count": 5,
+      "min": 21.882554,
+      "max": 31.625265,
+      "mean": 25.979531,
+      "p50": 25.850175,
+      "p95": 27.915397,
+      "p99": 27.915397
+    },
+    "prompt_tokens": {
+      "count": 5,
+      "min": 5008.0,
+      "max": 5008.0,
+      "mean": 5008.0,
+      "p50": 5008.0,
+      "p95": 5008.0,
+      "p99": 5008.0
+    },
+    "completion_tokens": {
+      "count": 5,
+      "min": 128.0,
+      "max": 128.0,
+      "mean": 128.0,
+      "p50": 128.0,
+      "p95": 128.0,
+      "p99": 128.0
+    }
+  },
+  "aggregates": {
+    "requests_per_second": 0.167328,
+    "decode_tokens_per_second": 25.5068,
+    "wall_seconds": 29.881486,
+    "group_wall_seconds": 29.881486
+  },
+  "prefill": {
+    "classification": "UNSUPPORTED",
+    "tokens_per_second": null,
+    "estimated_prompt_seconds": null,
+    "reason": "exact prefill duration is not exposed by the streaming API; never report prompt_tokens/generation_seconds as prefill throughput"
+  }
+}
