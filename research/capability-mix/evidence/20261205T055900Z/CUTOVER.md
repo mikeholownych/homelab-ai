@@ -5,17 +5,19 @@ attempted production cutover, why it was stopped, and the state that was restore
 
 ## Outcome (final, 2026-12-05)
 
-- **MS-S1 is cut over to Gufo** (commit `85c117b`, `inference_service` role): `aihost-gufo-worker`,
-  Qwen3.8-27B UD-Q4_K_M + DFlash2, 11/11 quality, tool call verified through the 5820 gateway
-  (`engineering/interactive-rocm` -> calculator 17*19). ufw keeps 8101 reachable only from 10.0.8.5.
-- **The 5820 lead stays on llama.cpp SYCL.** vLLM itself is healthy (11/11 thinking off, 3.5x decode),
-  but vLLM 0.34 **renames `reasoning_content` to `reasoning`**; the gateway only reads
-  `reasoning_content`, so the reasoning-on lead route returned the trace inline. That needs a small
-  gateway normalization (plus a release id) before the lead can move.
-- 5820 deep stays on llama.cpp; Strata needs a gateway engine adapter.
-- The 5820 lead, gateway spec and routes are back at the pre-cutover state; gateway 3/3. MS-S1 1/1.
-- The vLLM image, INT4 checkpoint, Gufo/Halogen/Strata artifacts and the `inference_service` role stay
-  in the tree for the next attempt.
+- **5820 GPU 0 is cut over to vLLM XPU 0.34 + RedHat INT4 + MTP-3** (commits `eb77dbb`,
+  `0bc260e`): `aihost-vllm-worker1`, `--tool-call-parser qwen3_coder`, `--reasoning-parser qwen3`.
+  Quality 11/11; `engineering/lead` now returns the answer in `content` with the trace in
+  `reasoning_content`; `engineering/interactive` returns no reasoning (control works); tool call
+  verified through the gateway.
+- **MS-S1 is cut over to Gufo 0.40** (commit `85c117b`): Qwen3.8-27B UD-Q4_K_M + DFlash2, 11/11,
+  tool call verified through the 5820 gateway. ufw keeps 8101 reachable only from 10.0.8.5.
+- **5820 GPU 1 still runs llama.cpp SYCL** (Flash-Next IQ1_M). Strata is measured (6x prefill /
+  2.7x decode, 11/11) but needs its own gateway engine adapter; not deployed.
+- Gateways: 5820 3/3, MS-S1 1/1. Reconcile timers active; the committed inventory is the live state.
+- The vLLM reasoning-field gap was fixed in `orchestrator_runtime` (accept `reasoning` as
+  `reasoning_content`, non-streaming and streaming) and the gateway release identity was bumped to
+  `eb77dbb`.
 
 ## What was attempted
 
