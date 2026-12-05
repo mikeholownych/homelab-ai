@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.7
+
+**Fixed** — Accurate live throughput and ad-hoc server telemetry on ROCm / llama.cpp hosts:
+- `RateTracker` derives smooth per-second rates across discrete multi-second prefill batches (`llama.cpp` `n_batch=2048`) and respects gateway `observed_at` timestamps so `PROMPT` and `GEN` no longer alternate between `0/s` dropouts and fake spikes.
+- `DirectSource` now translates direct `llamacpp:*` (and `halogen:*`) Prometheus metrics, `/slots`, and `/v1/models` onto the standard series instead of displaying zero/blank metrics.
+- `GatewaySource` parses HTTP 503 `/health` JSON bodies so degraded multi-worker gateways keep reporting healthy workers and unhealthy workers surface their real status.
+- Config files support `auto_discover = true` alongside explicit `[[instances]]` so gateway-first configs still discover ad-hoc local servers, and dual-stack wildcard/loopback listeners (`0.0.0.0:P` + `[::]:P`) are deduplicated to one entry.
+- `--once` renders `n/a` when TTFT histograms are unavailable instead of `0µs/0µs`.
+
 ## 1.0.6
 
 **Fixed** — On AMD APU / unified-memory hosts (Strix Halo and similar), the GPU memory panel now uses the

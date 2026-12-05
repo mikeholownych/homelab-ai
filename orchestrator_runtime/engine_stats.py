@@ -84,7 +84,12 @@ def slots_summary(slots: Any) -> dict[str, float] | None:
         used += prompt + decoded
         if slot.get("is_processing") is True:
             gen_in_flight += decoded
-            prompt_in_flight += _number(slot.get("n_prompt_tokens_processed")) or 0.0
+            # llama-server commits n_prompt_tokens_processed into llamacpp:prompt_tokens_total as
+            # soon as prompt evaluation finishes (when decoding begins, decoded > 0), while keeping
+            # n_prompt_tokens_processed populated until the slot releases. Counting it once
+            # decoded > 0 double-counts the entire prompt and freezes prompt_tokens_live.
+            if decoded <= 0.0:
+                prompt_in_flight += _number(slot.get("n_prompt_tokens_processed")) or 0.0
     return {
         "kv_cache_usage": min(1.0, used / capacity),
         "generation_tokens_in_flight": gen_in_flight,
@@ -95,9 +100,12 @@ def slots_summary(slots: Any) -> dict[str, float] | None:
 def with_live_counters(stats: dict[str, Any], previous: dict[str, Any] | None) -> dict[str, Any]:
     """Add monotonic ``*_tokens_live`` counters (completed + in flight).
 
-    The two reads are not atomic, so the raw sum can dip when a request finishes between them. Consumers
-    treat a decreasing counter as an engine restart, so within one counter epoch the value never goes
-    backwards; when the completed total itself decreases the engine restarted and the guard resets.
+    The two reads are not atomic, so the raw sum can dip for one poll when a request finishes between
+    them. Consumers treat a decreasing counter as an engine restart, so within one counter epoch the
+    value does not go backwards while in-flight work transitions to completed. When nothing is in
+    flight across two consecutive polls, resync to ``completed`` so any transient overshoot can never
+    permanently freeze the counter. When the completed total itself decreases the engine restarted and
+    the guard resets.
     """
     for total, flight, live in (
         ("generation_tokens_total", "generation_tokens_in_flight", "generation_tokens_live"),
@@ -107,8 +115,11 @@ def with_live_counters(stats: dict[str, Any], previous: dict[str, Any] | None) -
         if completed is None or in_flight is None:
             continue
         value = completed + in_flight
-        before, before_total = (previous or {}).get(live), (previous or {}).get(total)
-        if before is not None and before_total is not None and completed >= before_total:
+        before = (previous or {}).get(live)
+        before_total = (previous or {}).get(total)
+        before_flight = (previous or {}).get(flight)
+        idle_settled = in_flight == 0.0 and before_flight == 0.0
+        if before is not None and before_total is not None and completed >= before_total and not idle_settled:
             value = max(value, before)
         stats[live] = value
     return stats

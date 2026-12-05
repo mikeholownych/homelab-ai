@@ -1,7 +1,8 @@
 use crate::config::SourceKind;
 use crate::promparse::{self, Sample};
 use anyhow::{bail, Context, Result};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// A place samples can be pulled from.
@@ -18,6 +19,8 @@ pub fn build(kind: SourceKind, url: &str, api_key: Option<&str>) -> Result<Arc<d
             url: url.to_string(),
             client,
             api_key,
+            cached_model: Mutex::new(None),
+            slots_supported: AtomicBool::new(true),
         }),
         SourceKind::Limited => Arc::new(LimitedSource { url: url.to_string(), client }),
         SourceKind::Ollama => Arc::new(OllamaSource { url: url.to_string(), client }),
@@ -152,11 +155,66 @@ fn client() -> Result<reqwest::blocking::Client> {
         .build()?)
 }
 
-/// Scrapes a vLLM server's own Prometheus-format endpoint.
+/// Scrapes a server's own Prometheus-format `/metrics` endpoint. Native `vllm:*`
+/// series pass through unchanged; `llamacpp:*` (llama.cpp / Halogen) series are
+/// mapped onto the same `vllm:*` vocabulary the rest of the app reads, enriched
+/// with `/slots` (when exposed) and `/v1/models` (cached once).
 pub struct DirectSource {
     url: String,
     client: reqwest::blocking::Client,
     api_key: Option<String>,
+    cached_model: Mutex<Option<Option<String>>>,
+    slots_supported: AtomicBool,
+}
+
+impl DirectSource {
+    fn model_name(&self) -> Option<String> {
+        let mut guard = self.cached_model.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(cached) = guard.as_ref() {
+            return cached.clone();
+        }
+        let endpoint = format!("{}/v1/models", self.url.trim_end_matches('/'));
+        let mut req = self.client.get(&endpoint);
+        if let Some(key) = &self.api_key {
+            req = req.bearer_auth(key);
+        }
+        let found = req
+            .send()
+            .ok()
+            .filter(|r| r.status().is_success())
+            .and_then(|r| r.json::<serde_json::Value>().ok())
+            .and_then(|v| {
+                v.get("data")
+                    .and_then(serde_json::Value::as_array)
+                    .and_then(|arr| arr.first())
+                    .and_then(|m| m.get("id"))
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_string)
+            });
+        *guard = Some(found.clone());
+        found
+    }
+
+    fn fetch_slots(&self) -> Option<serde_json::Value> {
+        if !self.slots_supported.load(Ordering::Relaxed) {
+            return None;
+        }
+        let endpoint = format!("{}/slots", self.url.trim_end_matches('/'));
+        let mut req = self.client.get(&endpoint);
+        if let Some(key) = &self.api_key {
+            req = req.bearer_auth(key);
+        }
+        let resp = req.send().ok()?;
+        let code = resp.status().as_u16();
+        if matches!(code, 404 | 405 | 501) {
+            self.slots_supported.store(false, Ordering::Relaxed);
+            return None;
+        }
+        if !resp.status().is_success() {
+            return None;
+        }
+        resp.json().ok()
+    }
 }
 
 impl MetricsSource for DirectSource {
@@ -172,8 +230,124 @@ impl MetricsSource for DirectSource {
             .error_for_status()
             .with_context(|| format!("GET {endpoint}"))?;
         let body = resp.text().context("reading /metrics body")?;
-        Ok(promparse::parse(&body))
+        let samples = promparse::parse(&body);
+        if !samples.iter().any(|s| s.name.starts_with("vllm:"))
+            && samples.iter().any(|s| s.name.starts_with("llamacpp:"))
+        {
+            let model = self.model_name();
+            let slots = self.fetch_slots();
+            return Ok(normalize_llamacpp_samples(&samples, model.as_deref(), slots.as_ref()));
+        }
+        Ok(samples)
     }
+}
+
+/// Extract KV occupancy and uncommitted in-flight token counts from llama.cpp `/slots`.
+/// Prompt tokens are counted as in-flight only while `decoded == 0` because llama-server
+/// commits `n_prompt_tokens_processed` into `llamacpp:prompt_tokens_total` as soon as
+/// prompt evaluation finishes and decoding begins.
+fn summarize_llama_slots(slots: &serde_json::Value) -> Option<(f64, f64, f64)> {
+    let arr = slots.as_array()?;
+    if arr.is_empty() {
+        return None;
+    }
+    let (mut used, mut capacity, mut gen_in_flight, mut prompt_in_flight) = (0.0, 0.0, 0.0, 0.0);
+    for slot in arr {
+        let obj = slot.as_object()?;
+        let n_ctx = obj.get("n_ctx").and_then(serde_json::Value::as_f64)?;
+        if n_ctx <= 0.0 {
+            return None;
+        }
+        let decoded = obj
+            .get("next_token")
+            .and_then(|nt| nt.as_array().and_then(|a| a.first()).or(Some(nt)))
+            .and_then(|nt| nt.get("n_decoded"))
+            .and_then(serde_json::Value::as_f64)
+            .unwrap_or(0.0);
+        let prompt = obj.get("n_prompt_tokens").and_then(serde_json::Value::as_f64).unwrap_or(0.0);
+        capacity += n_ctx;
+        used += prompt + decoded;
+        if obj.get("is_processing").and_then(serde_json::Value::as_bool) == Some(true) {
+            gen_in_flight += decoded;
+            if decoded <= 0.0 {
+                prompt_in_flight += obj
+                    .get("n_prompt_tokens_processed")
+                    .and_then(serde_json::Value::as_f64)
+                    .unwrap_or(0.0);
+            }
+        }
+    }
+    Some(((used / capacity).clamp(0.0, 1.0), gen_in_flight, prompt_in_flight))
+}
+
+/// Pure translation of direct `llamacpp:*` (and `halogen:*`) Prometheus samples onto the `vllm:*`
+/// series `Snapshot::extract` understands.
+pub fn normalize_llamacpp_samples(
+    samples: &[Sample],
+    model_name: Option<&str>,
+    slots: Option<&serde_json::Value>,
+) -> Vec<Sample> {
+    let sum_series = |name: &str| -> Option<f64> {
+        let mut found = false;
+        let mut total = 0.0;
+        for s in samples {
+            if s.name == name {
+                found = true;
+                total += s.value;
+            }
+        }
+        found.then_some(total)
+    };
+
+    let slot_stats = slots.and_then(summarize_llama_slots);
+    let mut out = Vec::new();
+    let mut push = |name: &str, value: Option<f64>| {
+        if let Some(v) = value {
+            let mut labels = std::collections::BTreeMap::new();
+            if let Some(m) = model_name.filter(|m| !m.is_empty()) {
+                labels.insert("model_name".to_string(), m.to_string());
+            }
+            out.push(Sample { name: name.to_string(), labels, value: v });
+        }
+    };
+
+    push("vllm:num_requests_running", sum_series("llamacpp:requests_processing"));
+    push("vllm:num_requests_waiting", sum_series("llamacpp:requests_deferred"));
+    push(
+        "vllm:kv_cache_usage_perc",
+        sum_series("llamacpp:kv_cache_usage_ratio").or_else(|| slot_stats.map(|(kv, _, _)| kv)),
+    );
+
+    let gen_total = sum_series("llamacpp:tokens_predicted_total")
+        .map(|base| base + slot_stats.map(|(_, g, _)| g).unwrap_or(0.0));
+    push("vllm:generation_tokens_total", gen_total);
+
+    let prompt_processed = sum_series("llamacpp:prompt_tokens_total")
+        .map(|base| base + slot_stats.map(|(_, _, p)| p).unwrap_or(0.0));
+    let prompt_cached = sum_series("llamacpp:prompt_tokens_cached_total")
+        .or_else(|| sum_series("halogen:prompt_tokens_cached_total"));
+    match (prompt_processed, prompt_cached) {
+        (Some(p), Some(c)) => {
+            push("vllm:prompt_tokens_total", Some(p + c));
+            push("vllm:prompt_tokens_cached_total", Some(c));
+            push("vllm:prefix_cache_queries_total", Some(p + c));
+            push("vllm:prefix_cache_hits_total", Some(c));
+        }
+        (p, _) => push("vllm:prompt_tokens_total", p),
+    }
+
+    if let Some((_, _, p_flight)) = slot_stats {
+        push("aihost:prompt_tokens_in_flight", Some(p_flight));
+    }
+    if let Some(done) = sum_series("halogen:requests_total") {
+        let mut labels = std::collections::BTreeMap::new();
+        labels.insert("finished_reason".to_string(), "completed".to_string());
+        if let Some(m) = model_name.filter(|m| !m.is_empty()) {
+            labels.insert("model_name".to_string(), m.to_string());
+        }
+        out.push(Sample { name: "vllm:request_success_total".to_string(), labels, value: done });
+    }
+    out
 }
 
 /// One worker's engine statistics, republished by the orchestrator gateway in a neutral shape and mapped
@@ -189,13 +363,20 @@ impl MetricsSource for GatewaySource {
     fn fetch(&self) -> Result<Vec<Sample>> {
         let base = self.base.trim_end_matches('/');
         let endpoint = format!("{base}/health");
-        let body: serde_json::Value = self
+        let resp = self
             .client
             .get(&endpoint)
             .send()
-            .with_context(|| format!("GET {endpoint}"))?
-            .error_for_status()
-            .with_context(|| format!("GET {endpoint}"))?
+            .with_context(|| format!("GET {endpoint}"))?;
+        let status = resp.status();
+        // Gateway /health returns 503 with a full JSON payload when any worker is degraded;
+        // parse the body so healthy workers continue reporting and unhealthy ones show their exact status.
+        let resp = if status.as_u16() == 503 {
+            resp
+        } else {
+            resp.error_for_status().with_context(|| format!("GET {endpoint}"))?
+        };
+        let body: serde_json::Value = resp
             .json()
             .context("parsing gateway /health")?;
         let mut samples = samples_from_gateway_health(&body, &self.worker)?;
@@ -256,8 +437,15 @@ pub fn samples_from_gateway_health(body: &serde_json::Value, worker: &str) -> Re
         }
         (p, _) => push("vllm:prompt_tokens_total", p),
     }
+    drop(push);
     if out.is_empty() {
         bail!("gateway engine statistics for {worker:?} are empty");
+    }
+    if let Some(v) = num("observed_at") {
+        out.push(Sample { name: "aihost:observed_at".to_string(), labels: std::collections::BTreeMap::new(), value: v });
+    }
+    if let Some(v) = num("prompt_tokens_in_flight") {
+        out.push(Sample { name: "aihost:prompt_tokens_in_flight".to_string(), labels: std::collections::BTreeMap::new(), value: v });
     }
     Ok(out)
 }
@@ -558,5 +746,48 @@ aihost_inference_inter_token_latency_seconds_count{worker_id="w-llama"} 50
         assert_eq!(snap.ttft.count, 10.0);
         assert_eq!(snap.queue.count, 10.0);
         assert_eq!(snap.itl.count, 50.0);
+    }
+
+    #[test]
+    fn direct_llamacpp_and_halogen_metrics_normalize_onto_vllm_series() {
+        const HALOGEN: &str = "\
+llamacpp:prompt_tokens_total 60611
+llamacpp:tokens_predicted_total 192
+llamacpp:requests_processing 1
+llamacpp:requests_deferred 0
+llamacpp:kv_cache_usage_ratio 0.1167
+halogen:requests_total 3
+halogen:prompt_tokens_cached_total 1000
+";
+        let raw = promparse::parse(HALOGEN);
+        let mapped = normalize_llamacpp_samples(&raw, Some("halogen-qwen3.8-27b"), None);
+        let snap = Snapshot::extract(&mapped);
+        assert_eq!(snap.model.as_deref(), Some("halogen-qwen3.8-27b"));
+        assert_eq!((snap.running, snap.waiting), (1.0, 0.0));
+        assert!((snap.kv_cache_usage - 0.1167).abs() < 1e-6);
+        assert_eq!(snap.prompt_tokens, 61_611.0);
+        assert_eq!(snap.prompt_tokens_cached, 1_000.0);
+        assert_eq!(snap.generation_tokens, 192.0);
+        assert_eq!(snap.success_total, 3.0);
+        assert!(snap.has.kv && snap.has.prefix);
+
+        // With llama.cpp /slots: prefill adds in-flight prompt tokens; decode does NOT double-count them.
+        const LLAMA: &str = "\
+llamacpp:prompt_tokens_total 1000
+llamacpp:tokens_predicted_total 50
+llamacpp:requests_processing 1
+";
+        let raw_llama = promparse::parse(LLAMA);
+        let slots_prefill = serde_json::json!([{"n_ctx": 65536, "is_processing": true, "n_prompt_tokens": 4096, "n_prompt_tokens_processed": 2048, "next_token": [{"n_decoded": 0}]}]);
+        let pre = Snapshot::extract(&normalize_llamacpp_samples(&raw_llama, Some("qwen"), Some(&slots_prefill)));
+        assert_eq!(pre.prompt_tokens, 3048.0);
+        assert_eq!(pre.prompt_in_flight, Some(2048.0));
+        assert_eq!(pre.generation_tokens, 50.0);
+
+        let slots_decode = serde_json::json!([{"n_ctx": 65536, "is_processing": true, "n_prompt_tokens": 4106, "n_prompt_tokens_processed": 4096, "next_token": [{"n_decoded": 10}]}]);
+        let dec = Snapshot::extract(&normalize_llamacpp_samples(&raw_llama, Some("qwen"), Some(&slots_decode)));
+        assert_eq!(dec.prompt_tokens, 1000.0, "must not double-count prompt tokens once decoding starts");
+        assert_eq!(dec.prompt_in_flight, Some(0.0));
+        assert_eq!(dec.generation_tokens, 60.0);
     }
 }

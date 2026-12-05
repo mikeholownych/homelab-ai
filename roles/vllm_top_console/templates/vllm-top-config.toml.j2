@@ -1,3 +1,5 @@
+auto_discover = true
+
 {% for worker_id in vllm_top_console_gateway_workers %}
 [[instances]]
 name = {{ worker_id | to_json }}

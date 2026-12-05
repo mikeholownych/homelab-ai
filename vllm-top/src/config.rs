@@ -113,6 +113,9 @@ pub struct Settings {
 struct FileConfig {
     poll_ms: Option<u64>,
     history: Option<usize>,
+    /// Keep local endpoint discovery active even when `[[instances]]` is set
+    /// (e.g. a gateway-first config that still wants to surface ad-hoc local servers).
+    auto_discover: Option<bool>,
     #[serde(default)]
     instances: Vec<FileInstance>,
 }
@@ -130,7 +133,11 @@ struct FileInstance {
 /// Merge CLI flags and the config file into a concrete instance list.
 pub fn resolve(cli: &Cli) -> Result<(Settings, Vec<InstanceDef>)> {
     let file = load_file(cli.config.as_deref())?;
-    let auto_discover = cli.urls.is_empty() && file.instances.is_empty();
+    let auto_discover = if !cli.urls.is_empty() {
+        false
+    } else {
+        file.auto_discover.unwrap_or(file.instances.is_empty())
+    };
 
     // The credential for the local vLLM instance: an explicit --api-key
     // wins, otherwise the same VLLM_API_KEY environment variable vLLM
@@ -222,6 +229,14 @@ pub fn resolve(cli: &Cli) -> Result<(Settings, Vec<InstanceDef>)> {
             for def in defs.iter_mut() {
                 if def.api_key.is_none() && is_loopback_url(&def.url) {
                     def.api_key = Some(key.clone());
+                }
+            }
+        }
+        if auto_discover {
+            for inst in discover_local_instances(configured_api_key.as_deref()) {
+                let norm = inst.url.trim_end_matches('/');
+                if !defs.iter().any(|d| d.url.trim_end_matches('/') == norm) {
+                    defs.push(inst);
                 }
             }
         }
