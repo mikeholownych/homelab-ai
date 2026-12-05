@@ -1,0 +1,9 @@
+ts=20261205T172000Z
+host=ai-ms-s1-max-01
+engine=llama.cpp b12464 Vulkan (localhost/llama-vulkan)
+model=Qwen3.6-35B-A3B-MTP-UD-Q4_K_M
+sha256=0b21525e972670ed59e1812e170b27c26355381f0656ecc4e25617ece7dac58b
+ctx=65536
+network=host
+spec=draft-mtp --spec-draft-n-max 2 (on)
+harness_sha256=43eea59ba61a095a452fc3b07cbba159e63b30c0934c08ff0be038646709548e

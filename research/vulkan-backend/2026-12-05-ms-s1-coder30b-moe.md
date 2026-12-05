@@ -66,3 +66,6 @@ MoE vs dense Vulkan (same backend/build): decode 4.6x / 3.4x / 2.5x / 2.1x; pref
 `evidence/20261205T165514Z/`: `raw-{1000,16000,45000,65000}.jsonl`, `quality.out`, `thermal.txt` (peak 67 °C),
 `metadata.txt` (harness/quality sha256, model, ctx, command). Note one operational detail: a manual
 `podman run` needs `--network host`, or the server binds inside the container namespace and is unreachable.
+
+See also: `2026-12-05-ms-s1-qwen36-moe-mtp.md` — a Q4 35B-A3B MoE with MTP does **not** converge at 65k
+and beats Gufo by ~3x decode. The "converges at 65k" result here is specific to this Q8 30B model.
