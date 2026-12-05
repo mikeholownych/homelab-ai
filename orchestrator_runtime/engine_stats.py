@@ -38,6 +38,7 @@ _LLAMA = {
     # llama-server has no completion counter, so this stays None there.
     "requests_completed_total": (
         "gufo_request_success_total",
+        "strata:requests_total",
         "llamacpp:request_success_total",
         "strata_request_success_total",
     ),

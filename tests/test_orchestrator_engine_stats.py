@@ -90,6 +90,11 @@ def test_latency_alone_is_usable_and_absent_families_stay_absent():
     assert "ttft" not in stats["latency"]
 
 
+def test_strata_finished_requests_are_the_completed_total():
+    stats = extract("strata", "strata:requests_total 12\nllamacpp:prompt_tokens_total 904\n")
+    assert stats["requests_completed_total"] == 12.0
+
+
 class _Engine(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
         if self.headers.get("Authorization") != "Bearer sekret-worker-token-123":
