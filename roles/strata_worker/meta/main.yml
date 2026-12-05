@@ -1,0 +1,7 @@
+---
+galaxy_info:
+  author: aihost
+  description: Strata host-process inference worker (SYCL)
+  license: proprietary
+  min_ansible_version: "2.15"
+dependencies: []

@@ -1,0 +1,124 @@
+---
+- name: Validate Strata worker inputs
+  ansible.builtin.assert:
+    that:
+      - strata_worker_cli | length > 0
+      - strata_worker_config | length > 0
+    fail_msg: A Strata worker needs the CLI path and the run config path.
+  when: strata_worker_enabled | bool
+
+- name: Require the Strata CLI
+  ansible.builtin.stat:
+    path: "{{ strata_worker_cli }}"
+  register: strata_worker_cli_stat
+  when: strata_worker_enabled | bool
+
+- name: Fail with the install instruction when the CLI is missing
+  ansible.builtin.fail:
+    msg: >-
+      {{ strata_worker_cli }} is missing. Install it from the signed release tarball
+      (strata-control-<version>-linux-x86_64.tar.gz, bin/strata) and set
+      strata_worker_cli_sha256 to its sha256.
+  when:
+    - strata_worker_enabled | bool
+    - not strata_worker_cli_stat.stat.exists
+
+- name: Verify the pinned Strata CLI hash
+  ansible.builtin.command:
+    argv: [sha256sum, "{{ strata_worker_cli }}"]
+  register: strata_worker_cli_hash
+  changed_when: false
+  when:
+    - strata_worker_enabled | bool
+    - strata_worker_cli_sha256 | length > 0
+
+- name: Assert the CLI hash
+  ansible.builtin.assert:
+    that: strata_worker_cli_hash.stdout.split()[0] == strata_worker_cli_sha256
+    fail_msg: "{{ strata_worker_cli }} does not match strata_worker_cli_sha256"
+  when:
+    - strata_worker_enabled | bool
+    - strata_worker_cli_sha256 | length > 0
+
+- name: Create Strata directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner | default('root') }}"
+    group: "{{ item.group | default('root') }}"
+    mode: "{{ item.mode | default('0750') }}"
+  loop:
+    - {path: "{{ strata_worker_log_dir }}"}
+    - {path: "{{ strata_worker_config | dirname }}"}
+    - {path: "{{ strata_worker_data_dir }}"}
+  when: strata_worker_enabled | bool
+
+- name: Install the Strata run config
+  ansible.builtin.copy:
+    src: "{{ strata_worker_config_source }}"
+    dest: "{{ strata_worker_config }}"
+    owner: root
+    group: root
+    mode: "0600"
+  when: strata_worker_enabled | bool
+
+- name: Install the expert profile
+  ansible.builtin.copy:
+    src: expert-profile-coder.bin
+    dest: "{{ strata_worker_data_dir }}/expert-profile-coder.bin"
+    owner: root
+    group: root
+    mode: "0644"
+  when: strata_worker_enabled | bool
+
+- name: Install the Strata worker unit
+  ansible.builtin.template:
+    src: strata-worker.service.j2
+    dest: "/etc/systemd/system/{{ strata_worker_service_name }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: strata_worker_enabled | bool
+
+- name: Stop and disable the superseded engine
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop: "{{ strata_worker_retired_units }}"
+  failed_when: false
+  when: strata_worker_enabled | bool
+
+- name: Remove superseded unit files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ strata_worker_retired_unit_files }}"
+  when: strata_worker_enabled | bool
+
+- name: Reload systemd units
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: strata_worker_enabled | bool
+
+- name: Start the Strata worker
+  ansible.builtin.systemd:
+    name: "{{ strata_worker_service_name }}"
+    state: started
+    enabled: true
+  when: strata_worker_enabled | bool
+
+- name: Wait for the Strata API
+  ansible.builtin.shell: |
+    set -eu
+    if id aihost-gateway >/dev/null 2>&1; then RUN="runuser -u aihost-gateway --"; else RUN=""; fi
+    $RUN curl -sf -m 5 "http://{{ strata_worker_host }}:{{ strata_worker_port }}/v1/models" >/dev/null
+  args:
+    executable: /bin/bash
+  register: strata_worker_api
+  retries: 180
+  delay: 5
+  until: strata_worker_api.rc == 0
+  changed_when: false
+  no_log: true
+  when: strata_worker_enabled | bool

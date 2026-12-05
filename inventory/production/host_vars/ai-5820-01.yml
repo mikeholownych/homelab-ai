@@ -43,7 +43,7 @@ validation_not_applicable:
   llama_cpp_fallback: "llama.cpp is the primary engine on both GPUs; there is no fallback path to exercise"
 validation_required_units:
   - aihost-vllm-worker1.service
-  - aihost-llama-worker2.service
+  - aihost-strata-worker.service
   - aihost-orchestrator-gateway.service
   - aihost-inference-policy.service
   - prometheus-node-exporter.service
@@ -51,7 +51,7 @@ validation_required_units:
 # Reconciliation runs hourly from the controller (roles/reconcile_controller); the appliance holds no CA key.
 validation_reconcile_stamp: /var/lib/local-ai/evidence/reconcile-last.json
 validation_vault_config: /etc/aihost/vault/platform-credentials.json
-validation_inference_workers: [b0-live-vllm-worker1, b0-live-llama-deep-worker2]
+validation_inference_workers: [b0-live-vllm-worker1, b0-live-strata-deep-worker]
 validation_gateway_evidence: /var/lib/aihost-gateway/evidence-chain.jsonl
 validation_gpu_stack_gate: true
 
@@ -172,7 +172,7 @@ vllm_xpu_workers:
 
 # GPU 1 runs llama.cpp (SYCL) instead of a second vLLM worker: measured 4x faster decode on
 # the same model (76-79 vs ~18 tok/s) with warm prompt-cache reuse; vLLM has been retired on this host.
-llama_cpp_container_enabled: true
+llama_cpp_container_enabled: false
 llama_cpp_container_digest: sha256:2f4940610095fe48aabff3db7f87feb4f553081302b1a5a8744a589eb123b451
 # Retired vLLM worker2 config plus the manual dual-worker experiment configs; all embed API keys.
 llama_cpp_container_retired_paths:
@@ -245,6 +245,22 @@ inference_service_workers:
       - "${VLLM_API_KEY}"
 inference_service_retired_units: [aihost-llama-worker1.service]
 inference_service_retired_unit_files: [/etc/systemd/system/aihost-llama-worker1.service]
+
+# Measured deep-pool cutover (2026-12-05): Strata 0.2.27 / engine 0.1.73, SYCL on GPU 1,
+# pack built from the deployed IQ1_M. At 45k: 1,887 tok/s prefill / 37.7 decode vs 315 / 14.2
+# on llama.cpp; 11/11 quality. Strata serves a llama-server-shaped API, so the gateway's
+# llama.cpp adapter (/props, /slots, /metrics/prometheus) and reasoning_content contract apply.
+strata_worker_enabled: true
+strata_worker_cli: /usr/local/bin/strata
+strata_worker_cli_sha256: bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915
+strata_worker_config: /etc/strata/iq1_m-64k.json
+strata_worker_data_dir: /var/lib/local-ai/strata-data
+strata_worker_log_dir: /var/log/local-ai/strata
+strata_worker_host: 127.0.0.1
+strata_worker_port: 8001
+strata_worker_start_timeout: 900
+strata_worker_retired_units: [aihost-llama-worker2.service]
+strata_worker_retired_unit_files: [/etc/systemd/system/aihost-llama-worker2.service]
 
 # Scheduled lifecycle timers are OFF. The snapshot runner needs a deployed repo snapshot at /opt/local-ai
 # (absent), and the reconcile unit converges with site.yml, which would overwrite the live inference
@@ -535,29 +551,29 @@ orchestrator_gateway_workers:
     measured_at: "2026-12-05T05:30:00+00:00"
     valid_until: "2026-12-31T00:00:00+00:00"
     endpoint: http://127.0.0.1:8000
-  - worker_id: b0-live-llama-deep-worker2
+  - worker_id: b0-live-strata-deep-worker
     credential_name: worker-deep-token
     credential_source: /etc/local-ai/llama/worker2/worker-api-key
     token_file: worker-deep-token
-    reasoning_budget: 4096
     pool: deep
     engine: llama.cpp
+    reasoning_budget: 4096
     port: 8001
     public_model_id: engineering/deep
-    model_id: Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M
+    model_id: qwen3.8-flash-next-coder-iq1_m
     revision: gguf-935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2
     artifact_digest: sha256:935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2
-    runtime_image_digest: sha256:6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9
-    topology: llama-cpp-sycl
+    runtime_image_digest: sha256:bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915
+    topology: strata-sycl
     hardware_class: intel-arc-pro-b65-32g
     gpu_assignment: ["1"]
     capabilities: [navigation, coding, structured_output, tool_call_proposal, review]
     context_limit: 65536
     max_concurrency: 1
     resource_envelope: {memory_reserve_gib: 8, memory_available_floor_gib: 8}
-    evidence_ids: [qbudget-flashnext-2026-10-08, qualification-flashnext-2026-10-08]
+    evidence_ids: [qbudget-flashnext-2026-10-08, qualification-flashnext-2026-10-08, engine-bakeoff-20261205]
     registry_version: 1
-    measured_at: "2026-10-08T19:03:31+00:00"
+    measured_at: "2026-12-05T08:40:00+00:00"
     valid_until: "2026-12-31T00:00:00+00:00"
     endpoint: http://127.0.0.1:8001
   # Remote worker on ai-ms-s1-max-01 (AMD Strix Halo, llama.cpp HIP). Identity fields mirror that host's own gateway

@@ -1,0 +1,18 @@
+---
+# Strata worker: the vendor CLI serves a prepared pack over a llama-server-shaped API
+# (/v1/models, /props, /slots, /health, /metrics/prometheus). It is a host process,
+# not a container; this role installs the CLI/config and a supervised systemd unit.
+strata_worker_enabled: false
+strata_worker_cli: /usr/local/bin/strata
+# The CLI is installed out of band from the signed release tarball; the role pins its hash.
+strata_worker_cli_sha256: ""
+strata_worker_config: /etc/strata/iq1_m-64k.json
+strata_worker_config_source: ai-5820-01-iq1_m-64k.json
+strata_worker_data_dir: /var/lib/local-ai/strata-data
+strata_worker_log_dir: /var/log/local-ai/strata
+strata_worker_service_name: aihost-strata-worker.service
+strata_worker_host: 127.0.0.1
+strata_worker_port: 8001
+strata_worker_start_timeout: 900
+strata_worker_retired_units: []
+strata_worker_retired_unit_files: []

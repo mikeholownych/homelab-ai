@@ -118,6 +118,15 @@
         - llama_cpp_hip_enabled | default(false) | bool
       tags: [site, gpu, runtime, inference, llama_cpp_hip]
 
+    - name: Include the Strata host-process worker (measured deep engine)
+      ansible.builtin.include_role:
+        name: strata_worker
+      when:
+        - capabilities.gpu | default(false) | bool
+        - capabilities.inference | default(false) | bool
+        - strata_worker_enabled | default(false) | bool
+      tags: [site, gpu, runtime, inference, strata]
+
     - name: Include generic inference service containers (measured engines)
       ansible.builtin.include_role:
         name: inference_service
