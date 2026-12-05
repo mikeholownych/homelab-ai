@@ -3,15 +3,19 @@
 Authorization: operator chose **vLLM + Gufo now** after the bake-off (`REPORT.md`). This note records the
 attempted production cutover, why it was stopped, and the state that was restored.
 
-## Outcome
+## Outcome (final, 2026-12-05)
 
-**No production change persists.** Both hosts are serving the pre-cutover engines:
-
-- `ai-5820-01`: `aihost-llama-worker1` (llama.cpp SYCL, Qwen3.8-27B GGUF) + `aihost-llama-worker2`
-  (Flash-Next IQ1_M); gateway 3/3 workers.
-- `ai-ms-s1-max-01`: `llama-hip-qwen3-8-27b` (llama.cpp HIP, Qwen3.8-27B GGUF); gateway 1/1.
-- Inventory, routes, gateway specs and unit files are at commit `7c258b9` (plus this note). The vLLM
-  image, INT4 checkpoint, Halogen/Gufo/Strata artifacts stay on disk for the next attempt.
+- **MS-S1 is cut over to Gufo** (commit `85c117b`, `inference_service` role): `aihost-gufo-worker`,
+  Qwen3.8-27B UD-Q4_K_M + DFlash2, 11/11 quality, tool call verified through the 5820 gateway
+  (`engineering/interactive-rocm` -> calculator 17*19). ufw keeps 8101 reachable only from 10.0.8.5.
+- **The 5820 lead stays on llama.cpp SYCL.** vLLM itself is healthy (11/11 thinking off, 3.5x decode),
+  but vLLM 0.34 **renames `reasoning_content` to `reasoning`**; the gateway only reads
+  `reasoning_content`, so the reasoning-on lead route returned the trace inline. That needs a small
+  gateway normalization (plus a release id) before the lead can move.
+- 5820 deep stays on llama.cpp; Strata needs a gateway engine adapter.
+- The 5820 lead, gateway spec and routes are back at the pre-cutover state; gateway 3/3. MS-S1 1/1.
+- The vLLM image, INT4 checkpoint, Gufo/Halogen/Strata artifacts and the `inference_service` role stay
+  in the tree for the next attempt.
 
 ## What was attempted
 
