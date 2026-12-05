@@ -447,12 +447,13 @@ class HealthManager:
         engine = worker_record.get("engine", "unknown")
         if engine in ("unknown", "", None):
             return
+        metrics_path = worker_record.get("metrics_path") or "/metrics"
         try:
-            req = urllib.request.Request(endpoint.rstrip("/") + "/metrics", headers=headers, method="GET")
+            req = urllib.request.Request(endpoint.rstrip("/") + metrics_path, headers=headers, method="GET")
             with urllib.request.urlopen(req, timeout=3.0) as resp:
                 body = resp.read(4_000_000).decode("utf-8", errors="replace")
             slots = None
-            if engine == "llama.cpp":
+            if engine in ("llama.cpp", "strata"):
                 # Live per-request progress (KV occupancy, in-flight tokens); optional and never fatal.
                 try:
                     slots_req = urllib.request.Request(endpoint.rstrip("/") + "/slots", headers=headers, method="GET")

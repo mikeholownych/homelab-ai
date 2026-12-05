@@ -154,6 +154,33 @@ def test_fit_checked_fallback_uses_a_larger_window(fakes, tmp_path):
     assert result["status"] == "ok" and result["route"]["worker_id"] == "b"
 
 
+def test_strata_adapter_observes_the_llama_shaped_api(fakes):
+    from orchestrator_runtime.engines import adapter_for
+    fake = fakes()
+    adapter = adapter_for("strata", fake.endpoint, None)
+    observation = adapter.observe()
+    assert observation is not None and observation.engine == "strata"
+    assert observation.ctx_per_slot == 4096
+    assert observation.declared["tools"] is True and observation.declared["reasoning"] is True
+    assert adapter.count_prompt({"messages": []}) is None  # no /apply-template on Strata
+
+
+def test_health_collects_strata_stats_from_the_configured_metrics_path(fakes):
+    from orchestrator_runtime.health import HealthManager
+    from orchestrator_runtime.metrics import MetricsRegistry
+    fake = fakes()
+    record = {"worker_id": "deep", "engine": "strata", "endpoint": fake.endpoint,
+              "metrics_path": "/metrics/prometheus", "pool": "deep",
+              "public_model_id": "engineering/deep", "model_id": "m"}
+    health = HealthManager(CapabilityRegistry([]), {}, MetricsRegistry())
+    health._collect_engine_stats(record, fake.endpoint, {})
+    stats = health._engine_stats.get("deep")
+    assert stats is not None
+    assert stats["requests_running"] == 1.0
+    assert stats["requests_waiting"] == 2.0
+    assert stats["kv_cache_usage"] == 0.5
+
+
 # ============================================================ bounded reasoning (Design 02 / R8)
 def test_reasoning_policy_is_monotonic():
     policy = rp.RoutePolicy(mode="on", budget=4096, answer_allowance=8192)

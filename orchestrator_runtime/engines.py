@@ -82,8 +82,8 @@ class LlamaCppAdapter(EngineAdapter):
             return None
         return self.parse_props(props)
 
-    @staticmethod
-    def parse_props(props: Any) -> EngineObservation | None:
+    @classmethod
+    def parse_props(cls, props: Any) -> EngineObservation | None:
         if not isinstance(props, dict):
             return None
         settings = props.get("default_generation_settings") or {}
@@ -98,7 +98,7 @@ class LlamaCppAdapter(EngineAdapter):
             "reasoning": bool(caps.get("supports_reasoning_effort") or caps.get("supports_preserve_reasoning")),
         }
         return EngineObservation(
-            engine="llama.cpp",
+            engine=cls.engine,
             engine_version=str(props.get("build_info")) if props.get("build_info") else None,
             model_path=props.get("model_path"),
             model_alias=props.get("model_alias"),
@@ -124,6 +124,20 @@ class LlamaCppAdapter(EngineAdapter):
             return None
         ids = tokens.get("tokens") if isinstance(tokens, dict) else None
         return len(ids) if isinstance(ids, list) else None
+
+
+class StrataAdapter(LlamaCppAdapter):
+    """Strata serves a llama-server-shaped API (/props, /slots, /v1/models, reasoning_content).
+
+    It needs its own engine name so monitors show the real engine and the stats collector can use
+    Strata's Prometheus path (/metrics/prometheus) instead of llama-server's /metrics.
+    """
+
+    engine = "strata"
+
+    def count_prompt(self, request: dict[str, Any]) -> int | None:
+        # Strata has no /apply-template route; the gateway falls back to its estimated count.
+        return None
 
 
 class VllmAdapter(EngineAdapter):
@@ -170,7 +184,7 @@ class VllmAdapter(EngineAdapter):
         return _int(counted.get("count")) if isinstance(counted, dict) else None
 
 
-_ADAPTERS: dict[str, type[EngineAdapter]] = {"llama.cpp": LlamaCppAdapter, "vllm": VllmAdapter}
+_ADAPTERS: dict[str, type[EngineAdapter]] = {"llama.cpp": LlamaCppAdapter, "vllm": VllmAdapter, "strata": StrataAdapter}
 
 
 def adapter_for(engine: str, endpoint: str | None, token: str | None) -> EngineAdapter | None:

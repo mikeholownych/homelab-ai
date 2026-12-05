@@ -34,7 +34,7 @@ _LLAMA = {
     "nvme_io_wait_ratio": ("homelab_ai_nvme_io_wait_ratio",),
     "nvme_stream_bandwidth_bytes_per_sec": ("homelab_ai_nvme_stream_bandwidth_bytes_per_sec",),
 }
-_MAPS = {"vllm": _VLLM, "llama.cpp": _LLAMA}
+_MAPS = {"vllm": _VLLM, "llama.cpp": _LLAMA, "strata": _LLAMA}
 
 
 def parse_prometheus(text: str) -> dict[str, float]:
@@ -140,7 +140,7 @@ def extract(engine: str, metrics_text: str, slots: Any = None) -> dict[str, Any]
     stats.pop("prefix_cache_hits_total", None)
     if all(v is None for v in stats.values()):
         return None
-    if engine == "llama.cpp":
+    if engine in ("llama.cpp", "strata"):
         cached, processed = stats.get("prompt_tokens_cached_total"), stats.get("prompt_tokens_total")
         if cached is not None and processed is not None and cached + processed > 0:
             stats["prefix_cache_hit_ratio"] = cached / (cached + processed)

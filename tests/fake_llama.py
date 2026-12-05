@@ -62,8 +62,10 @@ class FakeLlama:
                     self._json(200, [{"id": i, "n_ctx": fake.n_ctx, "is_processing": i < fake.busy} for i in range(fake.slots)])
                 elif self.path in ("/health", "/v1/models"):
                     self._json(200, {"status": "ok", "data": [{"id": fake.alias}]})
-                elif self.path == "/metrics":
-                    body = b"llamacpp:requests_processing 0\n"
+                elif self.path in ("/metrics", "/metrics/prometheus"):
+                    body = (b"llamacpp:requests_processing 1\nllamacpp:requests_deferred 2\n"
+                            b"llamacpp:kv_cache_usage_ratio 0.5\nllamacpp:prompt_tokens_total 10\n"
+                            b"llamacpp:tokens_predicted_total 20\n")
                     self.send_response(200)
                     self.send_header("Content-Length", str(len(body)))
                     self.end_headers()
