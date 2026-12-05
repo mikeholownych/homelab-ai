@@ -556,7 +556,9 @@ orchestrator_gateway_workers:
     credential_source: /etc/local-ai/llama/worker2/worker-api-key
     token_file: worker-deep-token
     pool: deep
-    engine: llama.cpp
+    engine: strata
+    # Strata's Prometheus exposition is /metrics/prometheus; /metrics is its JSON monitor view.
+    metrics_path: /metrics/prometheus
     reasoning_budget: 4096
     port: 8001
     public_model_id: engineering/deep
