@@ -5,19 +5,35 @@ attempted production cutover, why it was stopped, and the state that was restore
 
 ## Outcome (final, 2026-12-05)
 
-- **5820 GPU 0 is cut over to vLLM XPU 0.34 + RedHat INT4 + MTP-3** (commits `eb77dbb`,
-  `0bc260e`): `aihost-vllm-worker1`, `--tool-call-parser qwen3_coder`, `--reasoning-parser qwen3`.
-  Quality 11/11; `engineering/lead` now returns the answer in `content` with the trace in
-  `reasoning_content`; `engineering/interactive` returns no reasoning (control works); tool call
-  verified through the gateway.
-- **MS-S1 is cut over to Gufo 0.40** (commit `85c117b`): Qwen3.8-27B UD-Q4_K_M + DFlash2, 11/11,
-  tool call verified through the 5820 gateway. ufw keeps 8101 reachable only from 10.0.8.5.
-- **5820 GPU 1 still runs llama.cpp SYCL** (Flash-Next IQ1_M). Strata is measured (6x prefill /
-  2.7x decode, 11/11) but needs its own gateway engine adapter; not deployed.
-- Gateways: 5820 3/3, MS-S1 1/1. Reconcile timers active; the committed inventory is the live state.
-- The vLLM reasoning-field gap was fixed in `orchestrator_runtime` (accept `reasoning` as
-  `reasoning_content`, non-streaming and streaming) and the gateway release identity was bumped to
-  `eb77dbb`.
+- **5820 GPU 0 (lead): vLLM XPU 0.34 + RedHat INT4 + MTP-3** (`aihost-vllm-worker1`).
+  Quality 11/11; `engineering/lead` splits `reasoning_content` from `content`;
+  `engineering/interactive` reasons off; tool calls verified.
+- **5820 GPU 1 (deep): Strata 0.2.27 / engine 0.1.73** (`aihost-strata-worker`) serving
+  the existing IQ1_M pack. Strata is llama-server-shaped (`/props`, `/slots`,
+  `/v1/models`, `/metrics/prometheus`, `reasoning_content`), so the existing
+  `llama.cpp` adapter applies; no gateway code was needed. 45k measured 1,887
+  prefill / 37.7 decode vs 315 / 14.2; quality 11/11; `engineering/deep` tool call
+  and `reasoning_content` verified.
+- **MS-S1: Gufo 0.40** with UD-Q4_K_M + DFlash2, 11/11, tool call verified.
+- Gateways 3/3 and 1/1. The controller reconcile snapshot was pinned at
+  `643dfce` (it reverted the engines at 09:01); it is now updated to `ace701d`,
+  the commit that ships this state, and the timers are active again.
+
+### Strata service notes
+
+- CLI installed at `/opt/strata` (launcher + `strata.py` + `strata_cli` +
+  `strata_control` + `strata_tokenizer` under `tools/` + the private Python).
+  `strata_worker_cli_sha256` pins `/opt/strata/bin/strata`.
+- Run config `/etc/strata/iq1_m-64k.json` points at the stable pack
+  (`/var/lib/local-ai/strata-data/packs/coder-iq1_m`), the GGUF files, and the
+  expert profile copied into the data dir. The engine package lives in
+  `/root/.local/share/strata`.
+- The unit runs as **root** (`strata serve` host process). This is a deliberate
+  deviation from the rootless-container model for the other engines: Strata is
+  distributed as a signed host CLI/engine, not a container. Revisit if a rootless
+  install is required.
+- First start after a reboot takes 2-3 minutes (expert load); `TimeoutStartSec`
+  is 900 s and the deep route falls back to the vLLM lead.
 
 ## What was attempted
 
