@@ -23,6 +23,7 @@
   when:
     - os_tuning_apply_mutations | bool
     - os_tuning_managed_cmdline | length == 0
+  notify: Apply grub configuration update for tuning
   tags: [tuning]
 
 # Runtime THP writes need shell redirection into sysfs; there is no module that
