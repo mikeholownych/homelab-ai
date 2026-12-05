@@ -672,6 +672,19 @@ mod linux {
         client: &reqwest::blocking::Client,
         base: &str,
     ) -> Option<&'static str> {
+        // Decide from evidence already fetched before probing other engines' fingerprint
+        // paths. Every discovery cycle used to GET /get_server_info, /api/version and /info
+        // against llama.cpp/Gufo servers, which answer 404 and log three warnings each time.
+        if looks_like_vllm_metrics(metrics) {
+            return Some("vLLM");
+        }
+        let names: Vec<String> = crate::promparse::parse(metrics).into_iter().map(|s| s.name).collect();
+        if names.iter().any(|name| name.starts_with("llamacpp:"))
+            || props.is_some_and(|value| value.get("total_slots").is_some() || value.get("model_alias").is_some())
+        {
+            return Some("llama.cpp");
+        }
+
         let sglang_info = get_json(client, &format!("{base}/get_server_info")).is_some();
         let ollama_version = get_json(client, &format!("{base}/api/version"))
             .is_some_and(|v| v.get("version").is_some());
@@ -1111,6 +1124,50 @@ aihost_worker_health_status{worker_id=\"b0-live-tp1-worker1\"} 1
             assert_eq!(dedup_key(v4_any, 18130), dedup_key(v6_any, 18130));
             assert_eq!(dedup_key(v4_any, 18130), dedup_key(v6_lo, 18130));
             assert_ne!(dedup_key(lan, 8101), dedup_key(v4_any, 8101));
+        }
+
+        #[test]
+        fn known_llama_engine_does_not_probe_other_fingerprint_paths() {
+            use std::io::{Read, Write};
+            use std::net::TcpListener;
+            use std::sync::atomic::{AtomicUsize, Ordering};
+            use std::sync::Arc;
+
+            let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+            let base = format!("http://{}", listener.local_addr().expect("addr"));
+            let stranger_hits = Arc::new(AtomicUsize::new(0));
+            let hits = stranger_hits.clone();
+            std::thread::spawn(move || {
+                for stream in listener.incoming() {
+                    let Ok(mut stream) = stream else { break };
+                    let mut buffer = [0u8; 2048];
+                    let read = stream.read(&mut buffer).unwrap_or(0);
+                    let request = String::from_utf8_lossy(&buffer[..read]).to_string();
+                    let path = request.split_whitespace().nth(1).unwrap_or("");
+                    let (status, body) = match path {
+                        "/metrics" => ("200 OK", "llamacpp:tokens_predicted_total 1\n"),
+                        "/props" => ("200 OK", "{\"total_slots\":1}"),
+                        "/v1/models" => ("200 OK", "{\"data\":[]}"),
+                        _ => {
+                            hits.fetch_add(1, Ordering::SeqCst);
+                            ("404 Not Found", "{}")
+                        }
+                    };
+                    let _ = write!(
+                        stream,
+                        "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                }
+            });
+
+            let instance = validate(&base, None, "test", Confidence::Verified).expect("classified");
+            assert_eq!(instance.engine, "llama.cpp");
+            assert_eq!(
+                stranger_hits.load(Ordering::SeqCst),
+                0,
+                "a known engine must not be probed for other engines' fingerprints"
+            );
         }
     }
 }

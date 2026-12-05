@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1
+
+**Fixed** — Discovery no longer probes other engines' fingerprint endpoints against a server it has
+already identified. `/get_server_info`, `/api/version` and `/info` were requested on every refresh
+cycle even for llama.cpp/Gufo servers (three 404 warnings per worker each time); the engine is now
+classified from `/metrics` and `/props` first and only unknown servers get those probes.
+
 ## 1.1.0
 
 **Fixed** — Gateway-sourced instances now show real latency and a live `done` count:
