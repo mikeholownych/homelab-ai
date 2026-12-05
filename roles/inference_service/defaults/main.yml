@@ -1,0 +1,15 @@
+---
+# Generic inference worker role: one OpenAI-compatible engine container per declared
+# worker, with an explicit argv. It exists so a measured engine (vLLM XPU, Gufo) can
+# be deployed without teaching a llama.cpp-specific role to speak another CLI.
+inference_service_enabled: false
+inference_service_user: "{{ host_runtime_account.name | default('aihost-runtime') }}"
+inference_service_home: "{{ host_runtime_account.home | default('/var/lib/aihost-runtime') }}"
+inference_service_uid: "{{ host_runtime_uid | default(999) }}"
+inference_service_log_dir: /var/log/local-ai/engines
+inference_service_config_dir: /etc/local-ai/engines
+inference_service_workers: []
+# Units stopped and removed when this role takes over their GPU/port.
+inference_service_retired_units: []
+inference_service_retired_unit_files: []
+inference_service_start_timeout: 1200

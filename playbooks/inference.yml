@@ -47,6 +47,12 @@
         - capabilities.inference | default(false) | bool
         - llama_cpp_container_enabled | default(false) | bool
       tags: [inference, runtime, llama]
+    - role: inference_service
+      when:
+        - capabilities.gpu | default(false) | bool
+        - capabilities.inference | default(false) | bool
+        - inference_service_enabled | default(false) | bool
+      tags: [inference, runtime, engines]
     - role: orchestrator_gateway
       when:
         - capabilities.inference | default(false) | bool

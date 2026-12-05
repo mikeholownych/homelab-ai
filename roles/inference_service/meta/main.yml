@@ -1,0 +1,7 @@
+---
+galaxy_info:
+  author: aihost
+  description: Generic OpenAI-compatible inference worker containers
+  license: proprietary
+  min_ansible_version: "2.15"
+dependencies: []

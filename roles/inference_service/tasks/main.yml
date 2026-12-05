@@ -1,0 +1,134 @@
+---
+- name: Validate inference service inputs
+  ansible.builtin.assert:
+    that:
+      - inference_service_workers | length > 0
+      - item.image is match('^.+@sha256:[0-9a-f]{64}$')
+      - item.backend in ['intel', 'amd']
+      - item.command | length > 0
+    fail_msg: >-
+      Each inference worker needs a digest-pinned image, a backend of intel or amd, and a non-empty argv.
+  loop: "{{ inference_service_workers }}"
+  loop_control:
+    label: "{{ item.worker_id | default(item.container_name) }}"
+  when: inference_service_enabled | bool
+
+- name: Create inference service directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ inference_service_user }}"
+    group: "{{ inference_service_user }}"
+    mode: "0750"
+  loop:
+    - "{{ inference_service_log_dir }}"
+    - "{{ inference_service_config_dir }}"
+    - "{{ inference_service_home }}/tmp"
+  when: inference_service_enabled | bool
+
+- name: Read worker API credentials
+  ansible.builtin.slurp:
+    src: "{{ item.api_key_source }}"
+  loop: "{{ inference_service_workers }}"
+  loop_control:
+    label: "{{ item.worker_id }}"
+  register: inference_service_keys
+  failed_when: false
+  no_log: true
+  when:
+    - inference_service_enabled | bool
+    - item.api_key_source is defined
+
+- name: Render worker environment files
+  ansible.builtin.copy:
+    content: "{{ item.item.api_key_env }}={{ item.content | b64decode | trim }}\n"
+    dest: "{{ item.item.env_file }}"
+    owner: "{{ inference_service_user }}"
+    group: "{{ inference_service_user }}"
+    mode: "0600"
+  loop: "{{ inference_service_keys.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.worker_id }}"
+  no_log: true
+  when:
+    - inference_service_enabled | bool
+    - item.item.api_key_env is defined
+    - item.content is defined
+
+- name: Stop and disable superseded engines before the new owner starts
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop: "{{ inference_service_retired_units }}"
+  failed_when: false
+  when: inference_service_enabled | bool
+
+- name: Remove superseded unit files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ inference_service_retired_unit_files }}"
+  when: inference_service_enabled | bool
+
+- name: Install inference worker units
+  ansible.builtin.template:
+    src: inference-worker.service.j2
+    dest: "/etc/systemd/system/{{ item.name }}"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    w: "{{ item }}"
+  loop: "{{ inference_service_workers }}"
+  loop_control:
+    label: "{{ item.worker_id }}"
+  when: inference_service_enabled | bool
+
+- name: Verify the rendered units
+  ansible.builtin.command:
+    argv: [systemd-analyze, verify, "/etc/systemd/system/{{ item.name }}"]
+  loop: "{{ inference_service_workers }}"
+  loop_control:
+    label: "{{ item.worker_id }}"
+  changed_when: false
+  when: inference_service_enabled | bool
+
+- name: Reload systemd units
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: inference_service_enabled | bool
+
+- name: Start inference workers
+  ansible.builtin.systemd:
+    name: "{{ item.name }}"
+    state: started
+    enabled: true
+  loop: "{{ inference_service_workers }}"
+  loop_control:
+    label: "{{ item.worker_id }}"
+  when: inference_service_enabled | bool
+
+- name: Wait for the worker API to answer with the configured model
+  ansible.builtin.shell: |
+    set -eu
+    {% if item.api_key_env is defined %}
+    key=$(sed -n 's/^[^=]*=//p' {{ item.env_file }})
+    curl -sf -m 5 -H "Authorization: Bearer $key" "http://{{ item.host }}:{{ item.port }}/v1/models" >/dev/null
+    {% else %}
+    curl -sf -m 5 "http://{{ item.host }}:{{ item.port }}/v1/models" >/dev/null
+    {% endif %}
+  args:
+    executable: /bin/bash
+  register: inference_service_api
+  retries: 120
+  delay: 5
+  until: inference_service_api.rc == 0
+  changed_when: false
+  no_log: true
+  loop: "{{ inference_service_workers }}"
+  loop_control:
+    label: "{{ item.worker_id }}"
+  when:
+    - inference_service_enabled | bool
+    - item.wait | default(true)

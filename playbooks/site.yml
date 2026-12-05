@@ -118,6 +118,15 @@
         - llama_cpp_hip_enabled | default(false) | bool
       tags: [site, gpu, runtime, inference, llama_cpp_hip]
 
+    - name: Include generic inference service containers (measured engines)
+      ansible.builtin.include_role:
+        name: inference_service
+      when:
+        - capabilities.gpu | default(false) | bool
+        - capabilities.inference | default(false) | bool
+        - inference_service_enabled | default(false) | bool
+      tags: [site, gpu, runtime, inference, engines]
+
     - name: Include authenticated orchestrator gateway for declared platforms
       ansible.builtin.include_role:
         name: orchestrator_gateway

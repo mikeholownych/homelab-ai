@@ -1,0 +1,42 @@
+[Unit]
+Description={{ w.description | default('Inference worker ' ~ w.worker_id) }}
+After=network-online.target user-runtime-dir@{{ inference_service_uid }}.service
+Requires=user-runtime-dir@{{ inference_service_uid }}.service
+Wants=network-online.target
+StartLimitIntervalSec=300s
+StartLimitBurst=3
+
+[Service]
+SuccessExitStatus=143
+Type=simple
+User={{ inference_service_user }}
+Group={{ inference_service_user }}
+SupplementaryGroups=render video
+WorkingDirectory={{ inference_service_home }}
+Environment=XDG_RUNTIME_DIR=/run/user/{{ inference_service_uid }}
+Environment=TMPDIR={{ inference_service_home }}/tmp
+{% if w.env_file is defined %}
+EnvironmentFile={{ w.env_file }}
+{% endif %}
+
+ExecStart=/usr/bin/podman run --rm --name {{ w.container_name }} --network host --ipc host --security-opt no-new-privileges {% if w.userns | default(false) %}--userns=keep-id:uid={{ inference_service_uid }},gid={{ inference_service_uid }} {% endif %}{% if w.backend == 'intel' %}--device local-ai.intel/gpu=all --group-add keep-groups -e ONEAPI_DEVICE_SELECTOR=level_zero:{{ w.gpu }} -e ZE_AFFINITY_MASK={{ w.gpu }} {% else %}--device /dev/kfd --device /dev/dri --group-add keep-groups {% endif %}{% for k, v in (w.env | default({})).items() %}-e {{ k }}={{ v }} {% endfor %}{% for m in (w.mounts | default([])) %}-v {{ m.src }}:{{ m.dst }}{{ m.mode | default(':ro') }} {% endfor %}{{ w.image }} {% for a in w.command %}{{ ("'" ~ a ~ "'") if '"' in a else a }} {% endfor %}
+
+ExecStop=/usr/bin/podman stop -t 30 {{ w.container_name }}
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec={{ inference_service_start_timeout }}
+TimeoutStopSec=90s
+KillMode=control-group
+LimitNOFILE=65536
+LimitMEMLOCK=infinity
+Delegate=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths={{ inference_service_log_dir }} {{ inference_service_home }} /run/user/{{ inference_service_uid }}
+PrivateTmp=true
+ProtectControlGroups=no
+StandardOutput=append:{{ inference_service_log_dir }}/{{ w.worker_id }}.log
+StandardError=append:{{ inference_service_log_dir }}/{{ w.worker_id }}-error.log
+
+[Install]
+WantedBy=multi-user.target

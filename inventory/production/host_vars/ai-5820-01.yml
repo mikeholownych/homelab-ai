@@ -39,10 +39,10 @@ features:
 # observes live on the node. Nothing is reported PASS without an observation.
 validation_not_applicable:
   vllm_service: "vLLM retired; two independent llama.cpp SYCL workers serve inference"
-  dual_gpu_inference: "no tensor parallelism: two independent TP=1 workers, one per GPU"
+  dual_gpu_inference: "no tensor parallelism: vLLM TP=1 on GPU 0, llama.cpp SYCL TP=1 on GPU 1"
   llama_cpp_fallback: "llama.cpp is the primary engine on both GPUs; there is no fallback path to exercise"
 validation_required_units:
-  - aihost-llama-worker1.service
+  - aihost-vllm-worker1.service
   - aihost-llama-worker2.service
   - aihost-orchestrator-gateway.service
   - aihost-inference-policy.service
@@ -51,7 +51,7 @@ validation_required_units:
 # Reconciliation runs hourly from the controller (roles/reconcile_controller); the appliance holds no CA key.
 validation_reconcile_stamp: /var/lib/local-ai/evidence/reconcile-last.json
 validation_vault_config: /etc/aihost/vault/platform-credentials.json
-validation_inference_workers: [b0-live-llama-worker1, b0-live-llama-deep-worker2]
+validation_inference_workers: [b0-live-vllm-worker1, b0-live-llama-deep-worker2]
 validation_gateway_evidence: /var/lib/aihost-gateway/evidence-chain.jsonl
 validation_gpu_stack_gate: true
 
@@ -180,27 +180,6 @@ llama_cpp_container_retired_paths:
   - /etc/local-ai/t5820-dual-worker
   - /etc/local-ai/t5820-dual-worker-attempt2
 llama_cpp_container_workers:
-  worker1:
-    worker_id: b0-live-llama-worker1
-    service_name: aihost-llama-worker1.service
-    container_name: llama-sycl-worker1
-    gpu: 0
-    port: 8000
-    config_dir: /etc/local-ai/llama/worker1
-    # SYCL research image (llama.cpp HEAD a956a852, pre-#31540 IGC/NEO pins), XMX-ESIMD off: see
-    # research/sycl-optimization/integration-recommendations.md. Rollback = remove image_ref and env.
-    image_ref: localhost/sycl-research/llama@sha256:6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9
-    env: {GGML_SYCL_ENABLE_XMX_ESIMD: 0}
-    # Track L cutover (docs/superpowers/plans/2026-11-22-lead-rocm-capability-mix.md Task 5): Qwen3.8-27B won the
-    # lead bake-off and holds CAIS grants q-coding.routine-412a2b3ad304-85f81041 and
-    # q-coding.complex-412a2b3ad304-b1d7481e (reasoning on, budget 4096).
-    # Rollback = Qwen3.6-35B-A3B qwen3.6-35b-a3b/Qwen3.6-35B-A3B-UD-Q4_K_M.gguf (sha256:ac0e2c11...), budget 8192.
-    model_file: qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf
-    served_name: Qwen3.8-27B-UD-Q4_K_M
-    context: 65536
-    # Matches the granted profile's reasoning budget (evaluations/cais/profiles/lead-qwen38.json).
-    reasoning_budget: 4096
-    cpuset_cpus: "0,1,4,5"
   worker2:
     worker_id: b0-live-llama-deep-worker2
     service_name: aihost-llama-worker2.service
@@ -219,6 +198,51 @@ llama_cpp_container_workers:
            "--lazy-mode", "on", "--cache-ram", "8192"]
     reasoning_budget: 4096
     cpuset_cpus: "2,3,6,7"
+
+# Measured engine cutover (2026-12-05 bake-off, research/capability-mix/evidence/20261205T055900Z):
+# GPU 0 runs vLLM XPU with RedHat INT4 + MTP-3; the llama.cpp SYCL worker1 unit is retired by this role.
+# 45k depth: 796 tok/s prefill / 36.6 decode vs 737 / 10.4 on llama.cpp; 11/11 quality with qwen3_coder.
+inference_service_enabled: true
+inference_service_workers:
+  - name: aihost-vllm-worker1.service
+    worker_id: b0-live-vllm-worker1
+    description: vLLM XPU INT4 worker (Qwen3.8-27B) on GPU 0
+    container_name: vllm-xpu-worker1
+    image: "docker.io/vllm/vllm-openai-xpu:v0.34.0@sha256:a49fe492ef736568d4ace5ca047a6e973fdf93de18e86b20cf22a77c65f286f2"  # yamllint disable-line rule:line-length
+    backend: intel
+    gpu: "0"
+    host: 127.0.0.1
+    port: 8000
+    api_key_source: /etc/local-ai/llama/worker1/worker-api-key
+    api_key_env: VLLM_API_KEY
+    env_file: /etc/local-ai/engines/vllm-worker1.env
+    env:
+      VLLM_WORKER_MULTIPROC_METHOD: spawn
+    mounts:
+      - {src: /var/lib/local-ai/models/hf/qwen3.8-27b-int4, dst: /models, mode: ":ro"}
+    command:
+      - "/models"
+      - "--served-model-name"
+      - "Qwen3.8-27B-INT4"
+      - "--host"
+      - "127.0.0.1"
+      - "--port"
+      - "8000"
+      - "--max-model-len"
+      - "65536"
+      - "--max-num-seqs"
+      - "64"
+      - "--gpu-memory-utilization"
+      - "0.92"
+      - "--enable-auto-tool-choice"
+      - "--tool-call-parser"
+      - "qwen3_coder"
+      - "--speculative-config"
+      - '{"method":"qwen3_5_mtp","num_speculative_tokens":3}'
+      - "--api-key"
+      - "${VLLM_API_KEY}"
+inference_service_retired_units: [aihost-llama-worker1.service]
+inference_service_retired_unit_files: [/etc/systemd/system/aihost-llama-worker1.service]
 
 # Scheduled lifecycle timers are OFF. The snapshot runner needs a deployed repo snapshot at /opt/local-ai
 # (absent), and the reconcile unit converges with site.yml, which would overwrite the live inference
@@ -253,7 +277,8 @@ orchestrator_gateway_cais_mode: enforce
 orchestrator_gateway_venv_enabled: true
 orchestrator_gateway_remote_host: 10.0.8.5
 orchestrator_gateway_remote_port: 8443
-# 10.0.8.95 is the controller. 10.0.8.6 is Nexus on ai-ms-s1-max-01; it uses this gateway so lead, deep, and rocm stay one front door.
+# 10.0.8.95 is the controller. 10.0.8.6 is Nexus on ai-ms-s1-max-01; it uses this gateway so lead,
+# deep, and rocm stay one front door.
 orchestrator_gateway_remote_client_cidrs: [10.0.8.95/32, 10.0.8.6/32]
 orchestrator_gateway_tls_sans: [IP:10.0.8.5, DNS:ai-5820-01]
 orchestrator_gateway_tls_pki_dir: /home/mike/.local/share/aihost/pki/ai-5820-01
@@ -281,6 +306,33 @@ orchestrator_gateway_otlp_endpoint: "http://10.0.8.2:4318/v1/traces"
 orchestrator_gateway_otlp_service_name: "aihost-gateway"
 orchestrator_gateway_evidence_path: /var/lib/aihost-gateway/evidence-chain.jsonl
 orchestrator_gateway_capability_evidence:
+  # Measured 2026-12-05 (research/capability-mix/evidence/20261205T055900Z): vLLM XPU + RedHat INT4 +
+  # MTP-3 with --tool-call-parser qwen3_coder passed all 11 deterministic tasks including the tool call.
+  "sha256:fd5c287e3a03f30b0e53fd5fe66ec90ab5fdd94807f7f8df699cca3ae9534910":
+    tools:
+      result: pass
+      evidence_id: engine-bakeoff-20261205
+      date: "2026-12-05"
+    parallel_tool_calls:
+      result: pass
+      evidence_id: engine-bakeoff-20261205
+      date: "2026-12-05"
+    structured_output:
+      result: pass
+      evidence_id: engine-bakeoff-20261205
+      date: "2026-12-05"
+    streaming:
+      result: pass
+      evidence_id: engine-bakeoff-20261205
+      date: "2026-12-05"
+    reasoning:
+      result: pass
+      evidence_id: engine-bakeoff-reasoning-20261205
+      date: "2026-12-05"
+    reasoning_controllable:
+      result: pass
+      evidence_id: engine-bakeoff-reasoning-20261205
+      date: "2026-12-05"
   # Rollback target (pre-promotion deep model, Qwen3.5-27B). Its chat template sets neither llama.cpp reasoning flag,
   # so the engine cannot declare reasoning; the bounded Phase B run on this exact file (sha256 re-verified on the
   # host 2026-10-09) reasoned on 61 of 61 attempts (evaluations/engx/evidence/engx-evidence-2026-10-07.tar.gz).
@@ -437,30 +489,29 @@ orchestrator_gateway_clients:
     quota: {requests_per_minute: 60}
   - {client_id: ansible-admin, scopes: [admin, monitoring]}
 orchestrator_gateway_workers:
-  - worker_id: b0-live-llama-worker1
+  - worker_id: b0-live-vllm-worker1
     credential_name: worker-lead-token
     credential_source: /etc/local-ai/llama/worker1/worker-api-key
     token_file: worker-lead-token
     pool: lead
-    engine: llama.cpp
+    engine: vllm
     reasoning_budget: 4096
     port: 8000
     public_model_id: engineering/b0
-    model_id: Qwen3.8-27B-UD-Q4_K_M
-    revision: gguf-322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482
-    artifact_digest: sha256:322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482
-    runtime_image_digest: sha256:6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9
-    topology: llama-cpp-sycl
+    model_id: Qwen3.8-27B-INT4
+    revision: hf-23af0959d2c3a48290e57392f450dfcdce98246f
+    artifact_digest: sha256:fd5c287e3a03f30b0e53fd5fe66ec90ab5fdd94807f7f8df699cca3ae9534910
+    runtime_image_digest: sha256:a49fe492ef736568d4ace5ca047a6e973fdf93de18e86b20cf22a77c65f286f2
+    topology: vllm-xpu
     hardware_class: intel-arc-pro-b65-32g
     gpu_assignment: ["0"]
     capabilities: [navigation, coding, structured_output, tool_call_proposal]
     context_limit: 65536
-    max_concurrency: 1
+    max_concurrency: 4
     resource_envelope: {memory_reserve_gib: 8, memory_available_floor_gib: 8}
-    evidence_ids: [eng-hard-b-q38-27b-q4km, q-coding.routine-412a2b3ad304-85f81041,
-                   q-coding.complex-412a2b3ad304-b1d7481e]
+    evidence_ids: [engine-bakeoff-20261205]
     registry_version: 1
-    measured_at: "2026-11-22T20:49:03+00:00"
+    measured_at: "2026-12-05T05:30:00+00:00"
     valid_until: "2026-12-31T00:00:00+00:00"
     endpoint: http://127.0.0.1:8000
   - worker_id: b0-live-llama-deep-worker2
