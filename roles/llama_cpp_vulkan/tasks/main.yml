@@ -18,13 +18,14 @@
     that:
       - not (llama_cpp_hip_enabled | default(false) | bool)
       - not (llama_cpp_container_enabled | default(false) | bool)
-      - not (inference_service_enabled | default(false) | bool)
+      # The only permitted pairing is a trial beside the generic engine, and only when explicitly declared.
+      - (not (inference_service_enabled | default(false) | bool)) or (llama_cpp_vulkan_coexist | default(false) | bool)
       - not (vllm_rocm_enabled | default(false) | bool)
       - not (sglang_rocm_enabled | default(false) | bool)
       - not (strata_worker_enabled | default(false) | bool)
     fail_msg: >-
-      llama_cpp_vulkan_enabled is mutually exclusive with the other engine enable flags on a host. Stop the
-      resident engine first (for example -e inference_service_enabled=false and systemctl stop of its unit).
+      llama_cpp_vulkan_enabled is mutually exclusive with the other engine enable flags on a host, except the
+      generic inference_service engine when llama_cpp_vulkan_coexist=true (documented shared-APU trial).
   when: llama_cpp_vulkan_enabled | bool
 
 - name: Read the subordinate id ranges

@@ -71,3 +71,18 @@ beats Gufo.
 `evidence/20261205T172000Z/`: `mtp-on-*.jsonl` (1k/16k/45k/65k), `mtp-off-*.jsonl` (16k/65k control),
 `quality-on.out`, `thermal-on.txt`, `thermal-off.txt`, `metadata.txt` (model sha, harness sha, ctx, flags).
 Operational note: manual `podman run` needs `--network host`.
+
+## Trial deployment (2026-12-05)
+
+Wired as a declared, coexisting worker rather than a replacement:
+
+- `llama-vulkan-qwen36-mtp.service` on `127.0.0.1:8112`, context **32768** (reduced from the measured 65536
+  to leave APU headroom beside Gufo), `--spec-type draft-mtp --spec-draft-n-max 2`, API-key protected.
+- `llama_cpp_vulkan_coexist: true` permits this one pairing; every other engine combination is still refused.
+- Gateway: pool `moe`, alias `engineering/interactive-moe`, route before `default`, fallback `rocm`; Gufo
+  keeps `engineering/interactive-rocm` and `default`. `orchestrator_gateway_production_worker_count: 2`.
+- Live state: Gufo + MTP both active, GTT 49.9 of 65.9 GiB (≈16 GiB headroom), 27 °C idle, gateway healthy
+  with both workers; `/v1/models` reports `tools` and `structured_output` for both aliases.
+- Tool/structured capability evidence is recorded for the model digest
+  `sha256:0b21525e…` from the deep-quality run.
+

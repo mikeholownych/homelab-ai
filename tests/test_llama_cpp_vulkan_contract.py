@@ -137,11 +137,14 @@ def test_site_wires_vulkan_role_behind_enable_flag_and_tag():
     assert "llama_cpp_vulkan" in task["tags"]
 
 
-def test_ms_s1_candidate_is_pinned_and_disabled():
+def test_ms_s1_trial_is_pinned_and_declared():
     hv = load("inventory/production/host_vars/ai-ms-s1-max-01.yml")
-    assert hv["llama_cpp_vulkan_enabled"] is False
+    assert hv["llama_cpp_vulkan_enabled"] is True
+    assert hv["llama_cpp_vulkan_coexist"] is True
+    assert hv["llama_cpp_vulkan_api_key_required"] is True
     assert hv["llama_cpp_vulkan_digest"].startswith("sha256:")
     assert len(hv["llama_cpp_vulkan_digest"]) == len("sha256:") + 64
+    assert len(hv["llama_cpp_vulkan_workers"]) == 1
 
 
 def _guard_task():

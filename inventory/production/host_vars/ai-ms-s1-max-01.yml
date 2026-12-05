@@ -131,40 +131,34 @@ inference_service_workers:
 inference_service_retired_units: [llama-hip-qwen3-8-27b.service]
 inference_service_retired_unit_files: [/etc/systemd/system/llama-hip-qwen3-8-27b.service]
 
-# Vulkan/RADV A/B candidate (2026-12-05). The Strix Halo backend-crossover evidence shows Vulkan/RADV wins
-# decode 12-28% on Qwen GGUF rows while HIP wins long-prompt prefill, and this host was only ever measured on
-# HIP then Gufo, never Vulkan. Declared but DISABLED: the Gufo worker owns the APU.
-# Image: built locally from llama.cpp b12464 (revision d3c3e242, the same build the HIP engine uses) with
-# GGML_VULKAN=ON via research/vulkan-backend/Dockerfile.vulkan. The stock ghcr server-vulkan tags stop at b5350
-# and cannot load qwen35, so the local build is required. Rebuild: research/vulkan-backend/build.sh.
-# Baseline context: /proc/cmdline carries no amdgpu params and GTT is ~61 GiB (docs/tuning.md section 15);
-# the guide's ~124 GiB window was tested and not promoted.
-# A/B procedure (production interruption, one engine per APU):
-#   1. systemctl stop aihost-gufo-worker.service
-#   2. ansible-playbook playbooks/site.yml -i inventory/production --tags llama_cpp_vulkan \
-#        -e llama_cpp_vulkan_enabled=true -e inference_service_enabled=false
-#   3. measure with research/capability-mix/harness/engine_bench.py at 1k/16k/45k/65k, 64 tokens, thinking off
-#   4. revert: systemctl stop llama-vulkan-qwen3-8-27b.service, then systemctl start aihost-gufo-worker.service
-# Measured 2026-12-05: Vulkan edges HIP by 2-15% prefill at >=16k and ~2% decode, but Gufo is ~2x decode at
-# 45-65k, so production stays on Gufo. Details: research/vulkan-backend/2026-12-05-ms-s1-vulkan-results.md.
-llama_cpp_vulkan_enabled: false
+# Vulkan/RADV MoE trial (2026-12-05). Runs Qwen3.6-35B-A3B-MTP Q4 beside Gufo on the same APU via
+# llama_cpp_vulkan_coexist, behind the explicit alias engineering/interactive-moe. Gufo keeps
+# engineering/interactive-rocm and the default route.
+# Throughput: research/vulkan-backend/2026-12-05-ms-s1-qwen36-moe-mtp.md (2.1x prefill / 3.0x decode at 65k).
+# Quality:   research/vulkan-backend/2026-12-05-ms-s1-deep-quality.md (23/24 vs 23/24).
+# Memory: Gufo holds ~24 GiB GTT; this worker ~21 GiB weights + KV, so context is 32768 (not 65536) to keep
+# headroom. If GTT or thermals get tight, stop this unit; Gufo is unaffected on /dev/kfd.
+# Image: locally built from llama.cpp b12464 with GGML_VULKAN=ON (research/vulkan-backend/).
+llama_cpp_vulkan_enabled: true
+llama_cpp_vulkan_coexist: true
 llama_cpp_vulkan_image: localhost/llama-vulkan
 # Digest of localhost/llama-vulkan:b12464 as built 2026-12-05 (podman image inspect .Digest).
 # Preflight: RADV GFX1151 enumerates with --group-add keep-groups; without it ggml falls back to llvmpipe/CPU.
 # The role's require_gpu guard fails closed on that fallback.
 llama_cpp_vulkan_digest: "sha256:9e00b761bb368ccd031da0ccb16220870aed3cafb4acb9f7b8252cb9b228298b"
 llama_cpp_vulkan_host: "127.0.0.1"
-llama_cpp_vulkan_api_key_required: false
+llama_cpp_vulkan_api_key_required: true
 llama_cpp_vulkan_workers:
-  qwen3_8_27b_vulkan:
-    service_name: llama-vulkan-qwen3-8-27b.service
-    container_name: llama-vulkan-qwen3-8-27b
-    served_name: Qwen3.8-27B-UD-Q4_K_M
-    port: 8111
-    context: 65536
-    model_file: qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf
-    # b12464 takes a value for flash attention: "-fa on". (The stock b5350 build treated -fa as a boolean.)
-    args: ["-ngl", "99", "-fa", "on", "--jinja", "-np", "1", "--metrics"]
+  qwen36_35b_mtp:
+    service_name: llama-vulkan-qwen36-mtp.service
+    container_name: llama-vulkan-qwen36-mtp
+    served_name: Qwen3.6-35B-A3B-MTP-UD-Q4_K_M
+    port: 8112
+    context: 32768
+    model_file: qwen3.6-35b-a3b-mtp/Qwen3.6-35B-A3B-MTP-UD-Q4_K_M.gguf
+    # b12464 takes a value for flash attention ("-fa on"); the MTP head is in the same GGUF.
+    args: ["-ngl", "99", "-fa", "on", "--jinja", "-np", "1", "--metrics",
+           "--spec-type", "draft-mtp", "--spec-draft-n-max", "2"]
 
 # capability-mix bolt-ons (not yet enabled; no unit, worker record, alias or firewall rule exists for them):
 # r-ocr: GLM-OCR llama.cpp multimodal, on demand, 127.0.0.1:8021 (research/capability-mix/r-ocr-lab.md)
@@ -180,8 +174,8 @@ orchestrator_gateway_host: 127.0.0.1
 orchestrator_gateway_local_listener_mode: local
 orchestrator_gateway_engine: asgi
 orchestrator_gateway_venv_enabled: true
-# One production worker (the Intel host declares two).
-orchestrator_gateway_production_worker_count: 1
+# Two production workers: Gufo (rocm) and the Vulkan MoE trial (moe).
+orchestrator_gateway_production_worker_count: 2
 orchestrator_gateway_remote_host: 10.0.8.6
 orchestrator_gateway_remote_port: 8443
 orchestrator_gateway_tls_sans: [IP:10.0.8.6, DNS:ai-ms-s1-max-01]
@@ -206,6 +200,11 @@ orchestrator_gateway_client_token_extra_file: ""
 orchestrator_gateway_evidence_predecessors: []
 # Model routing: one pool (rocm), one worker. No fallback pool exists on this host.
 orchestrator_gateway_routes:
+  - id: interactive-moe
+    match: {model: [engineering/interactive-moe]}
+    pool: moe
+    fallback: [rocm]
+    reasoning: {mode: "off", answer_allowance: 8192}
   - id: interactive-rocm
     match: {model: [engineering/interactive-rocm]}
     pool: rocm
@@ -218,7 +217,23 @@ orchestrator_gateway_routes:
     reasoning: {mode: "off", answer_allowance: 8192}
 orchestrator_gateway_model_aliases:
   engineering/interactive-rocm: {pool: rocm, reasoning: {mode: "off", answer_allowance: 8192}}
+  engineering/interactive-moe: {pool: moe, reasoning: {mode: "off", answer_allowance: 8192}}
 orchestrator_gateway_capability_evidence:
+  # Measured 2026-12-05 on Qwen3.6-35B-A3B-MTP Q4 (Vulkan b12464, MTP-2):
+  # research/vulkan-backend/2026-12-05-ms-s1-deep-quality.md (tools 3/3 incl. multi-turn, structured 3/3).
+  "sha256:0b21525e972670ed59e1812e170b27c26355381f0656ecc4e25617ece7dac58b":
+    tools:
+      result: pass
+      evidence_id: moe-quality-20261205
+      date: "2026-12-05"
+    structured_output:
+      result: pass
+      evidence_id: moe-quality-20261205
+      date: "2026-12-05"
+    streaming:
+      result: pass
+      evidence_id: engine-bakeoff-20261205
+      date: "2026-12-05"
   # Measured 2026-12-05 (research/capability-mix/evidence/20261205T055900Z): Gufo 0.40 with the
   # existing UD-Q4_K_M + DFlash2 passed all 11 deterministic tasks including the tool call.
   "sha256:322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482":
@@ -285,6 +300,31 @@ orchestrator_gateway_workers:
     measured_at: "2026-11-22T21:22:39+00:00"
     valid_until: "2026-12-31T00:00:00+00:00"
     endpoint: http://10.0.8.6:8101
+  - worker_id: ms-s1-vulkan-qwen36-mtp
+    credential_name: worker-moe-token
+    credential_source: /etc/local-ai/llama-vulkan/qwen36_35b_mtp/worker-api-key
+    token_file: worker-moe-token
+    pool: moe
+    engine: llama.cpp
+    port: 8112
+    public_model_id: engineering/interactive-moe
+    model_id: Qwen3.6-35B-A3B-MTP-UD-Q4_K_M
+    revision: gguf-0b21525e972670ed59e1812e170b27c26355381f0656ecc4e25617ece7dac58b
+    artifact_digest: sha256:0b21525e972670ed59e1812e170b27c26355381f0656ecc4e25617ece7dac58b
+    runtime_image_digest: sha256:9e00b761bb368ccd031da0ccb16220870aed3cafb4acb9f7b8252cb9b228298b
+    topology: vulkan
+    hardware_class: amd-strix-halo-gfx1151
+    gpu_assignment: ["0"]
+    capabilities: [navigation, coding, structured_output, tool_call_proposal]
+    # Trial context is 32768 while sharing the APU with Gufo; see llama_cpp_vulkan_workers.qwen36_35b_mtp.
+    context_limit: 32768
+    max_concurrency: 1
+    resource_envelope: {memory_reserve_gib: 8, memory_available_floor_gib: 8}
+    evidence_ids: [engine-bakeoff-20261205, moe-throughput-20261205, moe-quality-20261205]
+    registry_version: 1
+    measured_at: "2026-12-05T17:44:00+00:00"
+    valid_until: "2026-12-31T00:00:00+00:00"
+    endpoint: http://127.0.0.1:8112
 
 # Phase 3e: monitoring + reconcile, matching the 5820 peer subset (single-host AMD peer, no Intel scrapes).
 # The observability stack itself (Alloy, VictoriaMetrics, Grafana, Loki) lives on the grafana host only. Like
@@ -303,7 +343,7 @@ node_exporter_listen_address: "10.0.8.6:9100"
 node_exporter_disabled_collectors: [xfs]
 # TTY1 monitoring console (vllm-top, built from ~/Projects/vllm-top)
 vllm_top_console_enabled: true
-vllm_top_console_gateway_workers: [ms-s1-hip-qwen38-27b]
+vllm_top_console_gateway_workers: [ms-s1-hip-qwen38-27b, ms-s1-vulkan-qwen36-mtp]
 # Scheduled lifecycle timers are OFF on the host, exactly as on ai-5820-01: reconciliation runs from the controller
 # (roles/reconcile_controller, aihost-reconcile-ai-ms-s1-max-01.timer) because the gateway CA key lives there, and
 # there is no /opt/local-ai snapshot on the appliance for the on-host runner.

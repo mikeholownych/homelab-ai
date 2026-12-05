@@ -78,19 +78,22 @@ def test_ms_s1_gateway_is_rocm_only():
     assert hv["orchestrator_gateway_tls_sans"] == ["IP:10.0.8.6", "DNS:ai-ms-s1-max-01"]
 
     aliases = hv["orchestrator_gateway_model_aliases"]
-    assert aliases == {"engineering/interactive-rocm": {
-        "pool": "rocm", "reasoning": {"mode": "off", "answer_allowance": 8192}}}
+    assert aliases["engineering/interactive-rocm"]["pool"] == "rocm"
+    assert aliases["engineering/interactive-moe"]["pool"] == "moe"
     for intel_alias in ("engineering/lead", "engineering/deep", "engineering/lead-reasoning"):
         assert intel_alias not in aliases, intel_alias
 
     routes = hv["orchestrator_gateway_routes"]
-    assert [route["id"] for route in routes] == ["interactive-rocm", "default"]
-    assert routes[0]["match"] == {"model": ["engineering/interactive-rocm"]}
-    assert {route["pool"] for route in routes} == {"rocm"}
-    assert all(route["fallback"] == [] for route in routes)
+    assert [route["id"] for route in routes] == ["interactive-moe", "interactive-rocm", "default"]
+    assert routes[1]["match"] == {"model": ["engineering/interactive-rocm"]}
+    assert routes[0]["pool"] == "moe"
+    assert routes[0]["fallback"] == ["rocm"]
+    assert {route["pool"] for route in routes} == {"rocm", "moe"}
+    assert routes[1]["fallback"] == [] and routes[2]["fallback"] == []
 
-    (worker,) = hv["orchestrator_gateway_workers"]
-    assert worker["worker_id"] == "ms-s1-hip-qwen38-27b"
+    workers = {w["worker_id"]: w for w in hv["orchestrator_gateway_workers"]}
+    assert set(workers) == {"ms-s1-hip-qwen38-27b", "ms-s1-vulkan-qwen36-mtp"}
+    worker = workers["ms-s1-hip-qwen38-27b"]
     assert worker["pool"] == "rocm"
     assert worker["endpoint"] == "http://10.0.8.6:8101"
     # The worker identity is retained from the HIP phase; the runtime is now the Gufo image.
@@ -100,9 +103,18 @@ def test_ms_s1_gateway_is_rocm_only():
     assert worker["runtime_image_digest"] == gufo_digest
     assert worker["topology"] == "gufo"
     assert worker["model_id"] == "Qwen3.8-27B-UD-Q4_K_M"
-    assert hv["orchestrator_gateway_production_worker_count"] == 1
+    assert hv["orchestrator_gateway_production_worker_count"] == 2
     assert worker["port"] == gufo["port"]
-    assert {w["pool"] for w in hv["orchestrator_gateway_workers"]} == {"rocm"}
+
+    moe = workers["ms-s1-vulkan-qwen36-mtp"]
+    assert moe["pool"] == "moe"
+    assert moe["endpoint"] == "http://127.0.0.1:8112"
+    assert moe["port"] == 8112
+    assert moe["context_limit"] == 32768
+    assert moe["credential_source"] == "/etc/local-ai/llama-vulkan/qwen36_35b_mtp/worker-api-key"
+    assert moe["runtime_image_digest"] == hv["llama_cpp_vulkan_digest"]
+    assert moe["model_id"] == hv["llama_cpp_vulkan_workers"]["qwen36_35b_mtp"]["served_name"]
+    assert {w["pool"] for w in hv["orchestrator_gateway_workers"]} == {"rocm", "moe"}
 
 
 def test_ms_s1_gateway_tls_port_open_to_controller_only():
@@ -156,7 +168,8 @@ def test_5820_advertises_ms_s1_rocm_worker_as_parallel_alias():
 
     rocm = workers["ms-s1-hip-qwen38-27b"]
     ms_s1 = load(f"inventory/production/host_vars/{HOST}.yml")
-    (ms_s1_worker,) = ms_s1["orchestrator_gateway_workers"]
+    ms_s1_worker = next(w for w in ms_s1["orchestrator_gateway_workers"]
+                        if w["worker_id"] == "ms-s1-hip-qwen38-27b")
     assert rocm["pool"] == "rocm"
     assert rocm["endpoint"] == "http://10.0.8.6:8101"
     assert rocm["port"] == 8101

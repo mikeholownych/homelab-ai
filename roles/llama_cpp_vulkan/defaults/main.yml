@@ -26,6 +26,10 @@ llama_cpp_vulkan_default_env:
 # name -> {service_name, container_name, served_name, port, context, model_file, [model_source], [args], [env]}
 llama_cpp_vulkan_workers: {}
 llama_cpp_vulkan_drain_via_gateway: false
+# Allow the Vulkan worker to coexist with the generic inference_service engine (Gufo) during a documented
+# trial. Both then share the APU's GTT, so keep the Vulkan worker's context small and watch total GTT use.
+# Every other engine pairing stays hard-excluded.
+llama_cpp_vulkan_coexist: false
 # Fail closed unless the pinned image enumerates a real RADV device. Without --group-add keep-groups (or with the
 # render node missing) ggml falls back to llvmpipe/CPU while still printing "Found 1 Vulkan devices", so a run can
 # look plausible and measure the CPU. Verified on ai-ms-s1-max-01 with server-vulkan-b4731 (2026-12-05).

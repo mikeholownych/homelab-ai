@@ -297,7 +297,9 @@ Clients ─► 5820 gateway    https://10.0.8.5:8443 ─┬► SYCL lead/deep wo
 
 #### Dual gateway (3c, 3d)
 
-- **MS-S1 gateway:** ASGI + TLS on `10.0.8.6:8443` (SANs `IP:10.0.8.6`, `DNS:ai-ms-s1-max-01`). It declares only the `rocm` pool; any other model name falls to the `default` rule on `rocm` and no Intel model is served. CA: `evidence/ai-ms-s1-max-01/gateway-ca.crt` (the controller OS trust store only holds the 5820 CA). Client tokens are root-only files in `/etc/local-ai/orchestrator/clients/`.
+- **MS-S1 gateway:** ASGI + TLS on `10.0.8.6:8443` (SANs `IP:10.0.8.6`, `DNS:ai-ms-s1-max-01`). Pools:
+  `rocm` (Gufo, `engineering/interactive-rocm` and the default) and `moe` (Qwen3.6-35B-A3B MTP trial,
+  `engineering/interactive-moe`). No Intel model is served. CA: `evidence/ai-ms-s1-max-01/gateway-ca.crt` (the controller OS trust store only holds the 5820 CA). Client tokens are root-only files in `/etc/local-ai/orchestrator/clients/`.
 - **5820 gateway:** remote worker `ms-s1-hip-coder30b` (`http://10.0.8.6:8101`) plus route/alias `engineering/interactive-rocm`, placed before `default`. The key is installed at `/etc/local-ai/orchestrator/remote-ms-s1-hip-api-key` and reaches the gateway only through systemd `LoadCredential`.
 - Both gateways ship the same artifact; any gateway code change needs both `orchestrator_gateway_release_id` values bumped (`tests/test_gateway_release_identity.py`).
 - Any change to the 5820 gateway needs pre/post checks that `engineering/lead` and `engineering/deep` still route to SYCL workers.
