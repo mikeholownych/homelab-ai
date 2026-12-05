@@ -18,7 +18,7 @@ llama_cpp_vulkan_host: 127.0.0.1
 llama_cpp_vulkan_api_key_required: false
 llama_cpp_vulkan_config_root: /etc/local-ai/llama-vulkan
 # --metrics is required so the gateway can republish engine_stats for vllm-top (same as llama_cpp_hip).
-llama_cpp_vulkan_default_args: ["-ngl", "99", "-fa", "--jinja", "-np", "1", "--metrics"]
+llama_cpp_vulkan_default_args: ["-ngl", "99", "-fa", "on", "--jinja", "-np", "1", "--metrics"]
 # Environment applied to every worker before the per-worker env. RADV is the only ICD in the bundled Mesa;
 # set explicitly so a future image that also ships AMDVLK keeps the measured path.
 llama_cpp_vulkan_default_env:

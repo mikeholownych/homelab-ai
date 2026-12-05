@@ -50,11 +50,12 @@ def test_ms_s1_declares_vulkan_decoder_candidate_but_leaves_it_disabled():
     assert worker["port"] == 8111
     assert worker["context"] == 65536
     assert worker["model_file"] == "qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf"
-    assert worker["args"] == ["-ngl", "99", "-fa", "--jinja", "-np", "1", "--metrics"]
-    # Same GGUF and context as the HIP rollback worker so the A/B changes only the backend.
+    assert worker["args"] == ["-ngl", "99", "-fa", "on", "--jinja", "-np", "1", "--metrics"]
+    # Same GGUF, context and argv as the HIP rollback worker so the A/B changes only the backend.
     hip = hv["llama_cpp_hip_workers"]["qwen3_8_27b_q4km"]
     assert worker["model_file"] == hip["model_file"]
     assert worker["context"] == hip["context"]
+    assert worker["args"] == hip["args"]
 
 
 def test_host_not_in_lab_inventory():

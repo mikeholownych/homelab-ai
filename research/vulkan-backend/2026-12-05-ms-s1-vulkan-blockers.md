@@ -1,7 +1,8 @@
 # MS-S1 Vulkan/RADV backend A/B — blocked on model-architecture support (2026-12-05)
 
-Status: **blocked, no benchmark numbers; production restored to Gufo.** The Vulkan role and candidate are
-landed but disabled. This note records what was verified, what failed, and the two ways forward.
+Status: **resolved 2026-12-05** — a local Vulkan build at b12464 was compiled and measured. See
+`2026-12-05-ms-s1-vulkan-results.md`. Outcome: Vulkan edges HIP by 2-15% at long context but Gufo stays
+~2x faster on decode, so production remains on Gufo. The original blocker note is kept below for the record.
 
 ## Why the experiment exists
 

@@ -1,0 +1,49 @@
+# Vulkan/RADV server image built from a chosen llama.cpp revision.
+# The stock ghcr.io/ggml-org/llama.cpp:server-vulkan tags top out at b5350, which predates the qwen35
+# architecture, so Qwen3.8-27B cannot load there. This builds the server target from source at a
+# revision that supports it (b12464, revision d3c3e242c16b8cbf51400fad410cd69b22d64f35).
+ARG UBUNTU_VERSION=26.04
+ARG NODE_VERSION=24
+
+# The server links the embedded chat UI (llama_ui_get_assets is used unconditionally in
+# tools/server/server-http.cpp), so the static assets must exist before CMake provisions them.
+FROM docker.io/node:${NODE_VERSION} AS web
+WORKDIR /src/ui/apps/chat
+COPY ui/apps/chat/package.json ui/apps/chat/package-lock.json ./
+RUN npm ci
+COPY ui/apps/chat/ ./
+RUN npm run build
+
+FROM docker.io/ubuntu:${UBUNTU_VERSION} AS build
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       build-essential cmake git libssl-dev libvulkan-dev glslc spirv-headers pkg-config ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY . .
+COPY --from=web /src/ui/apps/chat/dist ui/apps/chat/dist
+RUN cmake -B build \
+      -DGGML_VULKAN=ON \
+      -DGGML_NATIVE=ON \
+      -DLLAMA_BUILD_TESTS=OFF \
+      -DLLAMA_CURL=OFF \
+      -DLLAMA_USE_PREBUILT_UI=OFF \
+    && cmake --build build --config Release --target llama-server -j"$(nproc)"
+# The build links shared ggml/llama libraries; ship them next to the binary.
+RUN mkdir -p /out \
+    && cp build/bin/llama-server /out/ \
+    && cp -a build/bin/*.so* /out/ 2>/dev/null || true
+
+FROM docker.io/ubuntu:${UBUNTU_VERSION}
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       libgomp1 libvulkan1 mesa-vulkan-drivers libglvnd0 libgl1 libglx0 libegl1 libgles2 curl \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=build /out/ /app/
+ENV LD_LIBRARY_PATH=/app
+ENV LLAMA_ARG_HOST=0.0.0.0
+ENV LLAMA_ARG_PORT=8080
+WORKDIR /app
+ENTRYPOINT ["/app/llama-server"]
