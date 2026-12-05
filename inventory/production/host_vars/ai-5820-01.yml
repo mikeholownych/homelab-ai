@@ -251,7 +251,7 @@ inference_service_retired_unit_files: [/etc/systemd/system/aihost-llama-worker1.
 # on llama.cpp; 11/11 quality. Strata serves a llama-server-shaped API, so the gateway's
 # llama.cpp adapter (/props, /slots, /metrics/prometheus) and reasoning_content contract apply.
 strata_worker_enabled: true
-strata_worker_cli: /usr/local/bin/strata
+strata_worker_cli: /opt/strata/bin/strata
 strata_worker_cli_sha256: bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915
 strata_worker_config: /etc/strata/iq1_m-64k.json
 strata_worker_data_dir: /var/lib/local-ai/strata-data
