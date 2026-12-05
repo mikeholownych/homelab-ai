@@ -83,7 +83,14 @@
   loop: "{{ inference_service_workers }}"
   loop_control:
     label: "{{ item.worker_id }}"
+  register: inference_service_units
   when: inference_service_enabled | bool
+
+- name: Record worker units whose definition changed
+  ansible.builtin.set_fact:
+    inference_service_changed: >-
+      {{ (inference_service_units.results | default([]) | selectattr('changed') | map(attribute='item.name') | list)
+         if inference_service_enabled | bool else [] }}
 
 - name: Verify the rendered units
   ansible.builtin.command:
@@ -102,7 +109,7 @@
 - name: Start inference workers
   ansible.builtin.systemd:
     name: "{{ item.name }}"
-    state: started
+    state: "{{ 'restarted' if item.name in inference_service_changed else 'started' }}"
     enabled: true
   loop: "{{ inference_service_workers }}"
   loop_control:
