@@ -50,6 +50,37 @@
                else (os_tuning_managed_sysctl | length ~ ' keys') }}
         observed: {summary: "verified against /proc/sys", value: "{{ os_tuning_managed_sysctl | length }} keys"}
         evidence_refs: ["memory-policy.json"]
+      os_tuning_kernel_memory:
+        # Presence in /proc/cmdline only happens after a reboot, so a managed
+        # parameter that is declared but not yet live reports NOT_TESTED
+        # (pending reboot) instead of FAIL. Effective GTT size must cover at
+        # least 95% of the requested window; the driver may reserve a little.
+        status: >-
+          {{ 'NOT_APPLICABLE' if tuning_memory_params | length == 0
+             else ('NOT_TESTED' if tuning_memory_params_missing | length > 0
+             else ('PASS' if ((tuning_gttsize_mb | string | length == 0
+                    or ((observed_gtt_total_bytes | string is match('^[0-9]+$'))
+                        and (observed_gtt_total_bytes | int) >= (tuning_gttsize_mb | int) * 1048576 * 95 / 100))
+                   and (tuning_ttm_pages_limit | string | length == 0
+                    or (observed_ttm_pages_limit | string) == (tuning_ttm_pages_limit | string)))
+             else 'FAIL')) }}
+        expected:
+          summary: "Boot-time GPU unified-memory parameters"
+          value: >-
+            {{ 'unmanaged (not applicable for profile)'
+               if tuning_memory_params | length == 0
+               else (tuning_memory_params | join(' ')) }}
+        observed:
+          summary: "/proc/cmdline, amdgpu/ttm module parameters, mem_info_gtt_total"
+          value: >-
+            {{ 'NOT_APPLICABLE (profile manages no GPU memory parameters)'
+               if tuning_memory_params | length == 0
+               else ('pending reboot; not in /proc/cmdline: ' ~ (tuning_memory_params_missing | join(', '))
+                     if tuning_memory_params_missing | length > 0
+                     else ('gtt_total=' ~ (observed_gtt_total_mib | string) ~ ' MiB, gttsize_param='
+                           ~ (tuning_gttsize_mb | string) ~ ' MiB, ttm_pages_limit='
+                           ~ (observed_ttm_pages_limit | string))) }}
+        evidence_refs: ["kernel.json"]
       running_kernel:
         status: "{{ 'NOT_APPLICABLE' if tuning_kernel.expected_release is none else
                     ('PASS' if observed_kernel == tuning_kernel.expected_release else 'FAIL') }}"
@@ -85,6 +116,27 @@
     expected_aspm: >-
       {{ (tuning_kernel.cmdline | select('match', '^pcie_aspm[.]policy=')
           | map('regex_replace', '^pcie_aspm[.]policy=', '') | first) | default(none) }}
+    # Unified-memory verification inputs. The two parameters are the only
+    # amdgpu/ttm knobs the allowlist permits, and only the Strix Halo candidate
+    # manages them; every other profile resolves to NOT_APPLICABLE.
+    tuning_memory_params: >-
+      {{ tuning_kernel.cmdline | select('match', '^(amdgpu[.]gttsize|ttm[.]pages_limit)=')
+         | list }}
+    tuning_memory_params_missing: >-
+      {{ tuning_memory_params | difference(os_tuning_observed.kernel.cmdline_parameters | default([], true)) }}
+    tuning_gttsize_mb: >-
+      {{ tuning_memory_params | select('match', '^amdgpu[.]gttsize=')
+         | map('regex_replace', '^amdgpu[.]gttsize=', '') | first | default('', true) }}
+    tuning_ttm_pages_limit: >-
+      {{ tuning_memory_params | select('match', '^ttm[.]pages_limit=')
+         | map('regex_replace', '^ttm[.]pages_limit=', '') | first | default('', true) }}
+    observed_gtt_total_bytes: >-
+      {{ (os_tuning_observed.kernel.gpu_memory | default({}, true)).gtt_total_bytes | default({}, true) }}
+    observed_gtt_total_mib: >-
+      {{ (((observed_gtt_total_bytes | string) | int) / 1048576) | int
+         if (observed_gtt_total_bytes | string is match('^[0-9]+$')) else 'unavailable' }}
+    observed_ttm_pages_limit: >-
+      {{ (os_tuning_observed.kernel.gpu_memory | default({}, true)).ttm_pages_limit | default('unavailable', true) }}
   tags: [tuning, validation]
 
 - name: Persist tuning validation check fragment

@@ -321,6 +321,27 @@ def _secure_boot_state():
         return {"status": UNAVAILABLE, "reason": "SecureBoot efivar not readable"}
 
 
+def collect_gpu_memory():
+    """Expose the unified-memory window requested by amdgpu.gttsize / ttm.pages_limit.
+
+    The module parameters report the values applied at boot; mem_info_gtt_total
+    reports the effective GTT window per DRM card. Everything is read-only and
+    optional, so hosts without an AMD GPU record explicit unavailability.
+    """
+    gtt_byte_values = {}
+    for path in sorted(Path("/sys/class/drm").glob("card[0-9]*/device/mem_info_gtt_total")):
+        gtt_byte_values[path.parent.parent.name] = read_int(path)
+    numeric_totals = [value for value in gtt_byte_values.values() if isinstance(value, int)]
+    return {
+        "amdgpu_gttsize_mb": read_int("/sys/module/amdgpu/parameters/gttsize"),
+        "ttm_pages_limit": read_int("/sys/module/ttm/parameters/pages_limit"),
+        "gtt_total_bytes_by_card": gtt_byte_values,
+        "gtt_total_bytes": max(numeric_totals)
+        if numeric_totals
+        else {"status": UNAVAILABLE, "reason": "no amdgpu mem_info_gtt_total under /sys/class/drm"},
+    }
+
+
 def collect_kernel():
     installed = run(["dpkg-query", "-W", "-f=${Package}=${Version}\n", "linux-image-generic"])
     cmdline_raw = read_text("/proc/cmdline")
@@ -334,6 +355,9 @@ def collect_kernel():
         "secure_boot": _secure_boot_state(),
         # Active PCIe ASPM policy (the bracketed choice); the kernel parameter is pcie_aspm.policy=<policy>.
         "pcie_aspm_policy": bracketed_choice(aspm_policy) if isinstance(aspm_policy, str) else aspm_policy,
+        # Unified-memory knobs and the effective GTT window, for the
+        # ms_s1_max_strix_halo_unified_memory candidate and post-reboot checks.
+        "gpu_memory": collect_gpu_memory(),
     }
 
 

@@ -37,6 +37,7 @@ REQUIRED_CHECKS_SPEC = {
     "os_tuning_thp": {"category": "operations", "classification": "operations", "severity": "warning", "summary": "THP mode matches profile", "value": "PASS"},
     "os_tuning_hugepages": {"category": "operations", "classification": "operations", "severity": "warning", "summary": "HugeTLB state matches profile", "value": "PASS"},
     "os_tuning_sysctl": {"category": "operations", "classification": "operations", "severity": "warning", "summary": "Managed sysctl values active", "value": "PASS"},
+    "os_tuning_kernel_memory": {"category": "operations", "classification": "operations", "severity": "warning", "summary": "Boot-time GPU memory window matches profile", "value": "PASS"},
     "os_tuning_pcie_aspm": {"category": "operations", "classification": "operations", "severity": "warning", "summary": "PCIe ASPM policy matches profile", "value": "PASS"},
     "running_kernel": {"category": "system", "classification": "runtime", "severity": "blocking", "summary": "Expected kernel running", "value": "PASS"},
     "numa_topology": {"category": "platform", "classification": "hardware", "severity": "warning", "summary": "NUMA topology stable", "value": "PASS"},

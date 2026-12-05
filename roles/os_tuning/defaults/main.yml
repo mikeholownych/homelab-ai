@@ -64,6 +64,12 @@ os_tuning_allowed_boot_parameter_patterns:
   - '^hugepages=[0-9]+$'
   # The ASPM policy parameter is pcie_aspm.policy=; plain pcie_aspm= only takes off|force and ignores a policy name.
   - '^pcie_aspm[.]policy=(default|performance|powersave|powersupersave)$'
+  # AMD Strix Halo unified-memory window, managed only by
+  # profiles/tuning/ms_s1_max_strix_halo_unified_memory.yml. IOMMU policy is
+  # intentionally not allowed here: amd_iommu=/iommu= disable the NPU and
+  # DMA-attack isolation, so they need their own deliberate experiment.
+  - '^amdgpu[.]gttsize=[0-9]+$'
+  - '^ttm[.]pages_limit=[0-9]+$'
 os_tuning_allowed_governors:
   - performance
   - powersave

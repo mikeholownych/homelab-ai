@@ -153,6 +153,12 @@ required_checks:
     applies_when: when_os_tuning_manages_sysctl
     expected:
       type: profile_match
+  - id: os_tuning_kernel_memory
+    classification: operations
+    severity: warning
+    applies_when: when_os_tuning_manages_kernel_memory
+    expected:
+      type: profile_match
   - id: running_kernel
     classification: runtime
     severity: blocking

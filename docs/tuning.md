@@ -167,3 +167,35 @@ parameters. Kernel drift is special-cased: a running-kernel mismatch against
 `expected_release` fails closed and blocks dependent convergence instead of
 attempting automatic kernel rollback; unexpected NUMA/GPU topology changes are
 reported through the `numa_topology` validation check.
+
+## 15. Unified memory on Strix Halo (gttsize / ttm.pages_limit)
+
+`ai-ms-s1-max-01` is an AMD Ryzen AI MAX+ ("Strix Halo", gfx1151) host whose GPU
+shares system RAM. The candidate profile
+`profiles/tuning/ms_s1_max_strix_halo_unified_memory.yml` requests a ~124 GiB
+unified-memory window with `amdgpu.gttsize=126976 ttm.pages_limit=32505856`,
+following the Ubuntu/Debian (GRUB) host-optimization guidance at
+<https://strix-halo-toolboxes.com/#config>. It changes only the `kernel`
+subsystem, so a benchmark delta is attributable to the memory window alone.
+
+- Mechanism: parameters are written to the `95-aihost-tuning.cfg` GRUB drop-in
+  and `update-grub` is run, exactly like THP/HugeTLB boot persistence. They are
+  live only after a reboot.
+- IOMMU is deliberately excluded. The same guidance pairs these parameters with
+  `amd_iommu=off` (a reported 5-12% gain over `iommu=pt`, at the cost of the
+  NPU and DMA-attack isolation). That is a separate experiment: it needs its own
+  candidate and its own allowlist entry, never a silent addition here.
+- Verification: the `os_tuning_kernel_memory` check compares the declared
+  parameters against `/proc/cmdline` and the effective window reported by
+  `/sys/module/amdgpu/parameters/gttsize`,
+  `/sys/module/ttm/parameters/pages_limit` and `mem_info_gtt_total` (persisted
+  in `kernel.json`). Before the first reboot it reports `NOT_TESTED` (pending
+  reboot); afterwards it reports `PASS`/`FAIL`, allowing the effective GTT total
+  to sit up to 5% below the requested window for driver reservations.
+- Rollback: reconverge the baseline profile. The tuning drop-in is removed when
+  no command-line parameters are managed, and the removal persists after the
+  next reboot.
+
+The candidate is **not selected in inventory**; converge it explicitly with
+`-e "os_tuning_profile=ms_s1_max_strix_halo_unified_memory"` when the experiment
+is authorized, then reboot before benchmarking.

@@ -38,6 +38,7 @@ TUNING_CHECK_IDS = (
     "os_tuning_thp",
     "os_tuning_hugepages",
     "os_tuning_sysctl",
+    "os_tuning_kernel_memory",
     "running_kernel",
     "numa_topology",
 )
@@ -69,7 +70,14 @@ def subsystem_deltas(candidate: dict, baseline: dict) -> list[str]:
 class TuningProfileContractTests(unittest.TestCase):
     def test_expected_profile_set_exists(self) -> None:
         self.assertEqual(
-            ["baseline", "custom_kernel_candidate", "d5820_dual_b65", "inference_candidate_01", "inference_candidate_02"],
+            [
+                "baseline",
+                "custom_kernel_candidate",
+                "d5820_dual_b65",
+                "inference_candidate_01",
+                "inference_candidate_02",
+                "ms_s1_max_strix_halo_unified_memory",
+            ],
             profile_names(),
         )
 
@@ -253,6 +261,7 @@ class TelemetryCollectorTests(unittest.TestCase):
             self.assertIn(section, observed)
         self.assertIs(observed["simulated"], False)
         self.assertIsInstance(observed["kernel"]["running_release"], str)
+        self.assertIsInstance(observed["kernel"]["gpu_memory"], dict)
         self.assertIsInstance(observed["interrupts"]["total_irq_lines"], int)
 
     def test_bracketed_choice_parses_active_thp_mode(self) -> None:
@@ -339,6 +348,51 @@ class HugepagesParamContractTests(unittest.TestCase):
                 any(re.match(str(p), bad) for p in patterns),
                 f"{bad} is not valid kernel syntax but the allowlist accepts it",
             )
+
+
+class UnifiedMemoryProfileContractTests(unittest.TestCase):
+    """The Strix Halo unified-memory candidate must move only the kernel window."""
+
+    PROFILE = TUNING_DIR / "ms_s1_max_strix_halo_unified_memory.yml"
+    MANAGED_PARAMS = ["amdgpu.gttsize=126976", "ttm.pages_limit=32505856"]
+
+    def test_profile_is_a_kernel_only_candidate_derived_from_baseline(self) -> None:
+        baseline = load_yaml(TUNING_DIR / "baseline.yml")
+        candidate = load_yaml(self.PROFILE)
+        self.assertEqual("candidate", candidate["state"])
+        self.assertEqual("baseline", candidate["parent_baseline"])
+        self.assertEqual(["kernel"], subsystem_deltas(candidate, baseline))
+        self.assertEqual(self.MANAGED_PARAMS, candidate["os_tuning"]["kernel"]["cmdline"])
+
+    def test_allowlist_accepts_only_numeric_unified_memory_values(self) -> None:
+        import re
+
+        defaults = load_yaml(ROLE_DIR / "defaults" / "main.yml")
+        patterns = defaults["os_tuning_allowed_boot_parameter_patterns"]
+        for param in self.MANAGED_PARAMS:
+            self.assertTrue(
+                any(re.match(str(pattern), param) for pattern in patterns),
+                f"{param} would be rejected by the tuning allowlist",
+            )
+        for bad in ("amdgpu.gttsize=all", "ttm.pages_limit=unlimited", "amdgpu.gttsize="):
+            self.assertFalse(
+                any(re.match(str(pattern), bad) for pattern in patterns),
+                f"{bad} is not a numeric memory window but the allowlist accepts it",
+            )
+
+    def test_iommu_policy_is_a_separate_experiment(self) -> None:
+        candidate = load_yaml(self.PROFILE)
+        params = candidate["os_tuning"]["kernel"]["cmdline"]
+        self.assertFalse(
+            any(param.startswith(("amd_iommu=", "iommu=")) for param in params),
+            "IOMMU must stay out of the memory-only candidate",
+        )
+
+    def test_collector_records_memory_window_inputs(self) -> None:
+        module = load_module("collect_telemetry_gpu_memory_under_test", COLLECTOR_PATH)
+        snapshot = module.collect_gpu_memory()
+        for key in ("amdgpu_gttsize_mb", "ttm_pages_limit", "gtt_total_bytes", "gtt_total_bytes_by_card"):
+            self.assertIn(key, snapshot)
 
 
 class CpuPowerHelperToleranceTests(unittest.TestCase):

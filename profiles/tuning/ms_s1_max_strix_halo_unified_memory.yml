@@ -1,0 +1,86 @@
+---
+# AMD Strix Halo (Ryzen AI MAX+, gfx1151) unified-memory window.
+#
+# Source: the Ubuntu/Debian (GRUB) host-optimization guidance at
+# https://strix-halo-toolboxes.com/#config, which sets these two parameters via
+# /etc/default/grub and rebuilds with update-grub. This profile expresses the
+# same intent through the repo's own 95-aihost-tuning.cfg GRUB drop-in, so it
+# stays reconciled and reversible like every other tuning candidate.
+#
+# The values request ~124 GiB of unified memory for the GPU:
+#   gttsize 126976 MiB, ttm.pages_limit 32505856 x 4 KiB pages.
+#
+# IOMMU is deliberately NOT part of this candidate. The same guidance pairs
+# these parameters with amd_iommu=off (5-12% reported gain versus iommu=pt,
+# at the cost of the NPU and DMA-attack isolation), so that is a separate
+# experiment with its own allowlist entry and its own evidence. Keep this
+# profile memory-only so a throughput delta is attributable to one subsystem.
+#
+# Boot parameters only take effect after a reboot; until then the
+# os_tuning_kernel_memory check reports NOT_TESTED (pending reboot).
+#
+# Promotion follows policies/tuning.yml: candidate -> benchmark versus
+# baseline -> accepted only with recorded evidence refs.
+schema_version: "1.0.0"
+profile_name: ms_s1_max_strix_halo_unified_memory
+state: candidate
+revision: "r1"
+description: >-
+  Strix Halo unified-memory window: expose ~124 GiB to the GPU via
+  amdgpu.gttsize and ttm.pages_limit, exactly as the strix-halo-toolboxes host
+  guidance recommends for Ubuntu/Debian on GRUB. Deliberately excludes IOMMU
+  and every other subsystem so benchmark deltas stay attributable.
+parent_baseline: baseline
+benchmark_refs: []
+os_tuning:
+  cpu:
+    governor: null
+    energy_performance_preference: null
+    cstate_policy: null
+    affinity_enabled: false
+    isolated_cpus: []
+  numa:
+    policy: default
+    preferred_nodes: []
+    interleave_nodes: []
+    runtime_binding_enabled: false
+  memory:
+    swappiness: null
+    dirty_ratio: null
+    dirty_background_ratio: null
+    zone_reclaim_mode: null
+  transparent_hugepages:
+    enabled: default
+    defrag: default
+  hugepages:
+    enabled: false
+    size_kib: null
+    count: 0
+  io:
+    scheduler: null
+    read_ahead_kb: null
+  irq:
+    affinity_enabled: false
+    managed_irq_policy: default
+  kernel:
+    sysctl: {}
+    cmdline:
+      - amdgpu.gttsize=126976
+      - ttm.pages_limit=32505856
+      # IOMMU stays a separate experiment. To evaluate it later, first extend
+      # os_tuning_allowed_boot_parameter_patterns, then add exactly one of:
+      #   - amd_iommu=off   # highest throughput, disables NPU + DMA isolation
+      #   - iommu=pt        # conservative passthrough alternative
+    expected_release: null
+  pcie:
+    validate_rebar: true
+    validate_above_4g: true
+    validate_link_width: true
+    validate_link_speed: true
+    validate_bar_sizes: true
+    validate_p2p: true
+  custom_kernel:
+    enabled: false
+    version: null
+    artifact_path: null
+    sha256: null
