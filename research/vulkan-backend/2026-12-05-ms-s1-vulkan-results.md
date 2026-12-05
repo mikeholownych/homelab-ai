@@ -60,3 +60,6 @@ Gufo vs Vulkan at 65k: **+61% prefill, +102% decode, -38% TTFT**. Gufo wins at e
 `metadata.txt` (kernel, cmdline, GTT total, harness sha256, image digest and the exact systemd ExecStart).
 A second full pass reproduced the first within noise (1k 332→334, 16k 395→396, 45k 340/11.4→340/11.3,
 65k 314/10.7→314/10.7).
+
+See also: `2026-12-05-ms-s1-coder30b-moe.md` — the same harness on Qwen3-Coder-30B-A3B Q8 shows the MoE
+is 2-3x faster at 1k-16k but converges with Gufo by 65k.

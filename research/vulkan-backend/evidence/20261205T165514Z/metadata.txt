@@ -1,0 +1,9 @@
+ts=20261205T165514Z
+host=ai-ms-s1-max-01
+engine=llama.cpp b12464 Vulkan (localhost/llama-vulkan)
+model=Qwen3-Coder-30B-A3B-Instruct-Q8_0
+ctx=65536
+network=host
+harness_sha256=43eea59ba61a095a452fc3b07cbba159e63b30c0934c08ff0be038646709548e
+quality_sha256=0b6bb536c89da181c5ef622dc8ccdb9eca0ce06d88756af6243f09ae3902e0e6
+cmd=-ngl 99 -fa on --jinja -np 1 --metrics

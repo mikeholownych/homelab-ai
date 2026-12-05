@@ -1,0 +1,8 @@
+depth=1000 temp_before=26000
+depth=1000 temp_after=38000
+depth=16000 temp_before=37000
+depth=16000 temp_after=45000
+depth=45000 temp_before=33000
+depth=45000 temp_after=60000
+depth=65000 temp_before=42000
+depth=65000 temp_after=67000
