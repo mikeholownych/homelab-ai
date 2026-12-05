@@ -75,3 +75,28 @@ file (which held the worker key) were removed; `llama-sycl-worker1` is up and he
    the documented ufw-only bind (8101 from 10.0.8.5). The measured worker is otherwise ready.
 
 The performance/quality decision is unchanged; only the deployment path failed.
+
+## vLLM-top / Strata telemetry (2026-12-05 09:30-10:00)
+
+- Added a `strata` engine adapter (llama-shaped `/props`, no `/apply-template`) and mapped its
+  `llamacpp:` series. The gateway reads Strata's Prometheus at `/metrics/prometheus` (its `/metrics`
+  is JSON), so `/health` now publishes `engine: strata` with `requests_running`, `requests_waiting`,
+  `kv_cache_usage`, token counters and prefix-cache hit ratio. vllm-top renders the deep worker as
+  `deep/strata` with live rates; no vllm-top binary rebuild was needed.
+- Gateway release identity is `98b1b24` (Strata stats fix); the controller snapshot is now at
+  `3936e35` and the reconcile timers are active.
+
+## MS-S1 reboot incident (09:41-09:55)
+
+The parallel unified-memory tuning candidate (`9c04590`, `amdgpu.gttsize` + `ttm.pages_limit`)
+rebooted MS-S1. On boot the Ubuntu default
+`kernel.apparmor_restrict_unprivileged_userns=1` returned, so rootless podman could not create its
+user namespace (`unshare -Ur` failed with `uid_map: Operation not permitted`); the Gufo container
+exited 125 and the gateway sat in activation. A stale `/run/user/999/libpod/tmp/pause.pid` from the
+failed starts compounded it.
+
+Recovery: set `kernel.apparmor_restrict_unprivileged_userns=0` in
+`/etc/sysctl.d/99-aihost-userns.conf`, clear `/run/user/999/{libpod,containers}`, and restart
+`aihost-gufo-worker`. The worker and both gateways recovered (5820 3/3, MS-S1 1/1). Any future OS
+tuning reboot must preserve that sysctl (or ship an AppArmor profile that permits podman's userns);
+it is not yet in the repo's tuning profile.
