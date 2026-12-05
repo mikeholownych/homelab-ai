@@ -1,4 +1,5 @@
 use crate::config::SourceKind;
+use crate::orchestrator::{EngineLatency, LatencySamples};
 use crate::promparse::{self, Sample};
 use anyhow::{bail, Context, Result};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -438,7 +439,18 @@ pub fn samples_from_gateway_health(body: &serde_json::Value, worker: &str) -> Re
         }
         (p, _) => push("vllm:prompt_tokens_total", p),
     }
+    push("vllm:request_success_total", num("requests_completed_total"));
     drop(push);
+    // Engine-side histograms travel in the neutral shape; map them back onto the series the UI reads.
+    if let Some(latency) = stats
+        .get("latency")
+        .and_then(|value| serde_json::from_value::<EngineLatency>(value.clone()).ok())
+    {
+        gateway_histogram(&mut out, "vllm:time_to_first_token_seconds", latency.ttft.as_ref(), &model);
+        gateway_histogram(&mut out, "vllm:request_queue_time_seconds", latency.queue.as_ref(), &model);
+        gateway_histogram(&mut out, "vllm:e2e_request_latency_seconds", latency.e2e.as_ref(), &model);
+        gateway_histogram(&mut out, "vllm:inter_token_latency_seconds", latency.itl.as_ref(), &model);
+    }
     if out.is_empty() {
         bail!("gateway engine statistics for {worker:?} are empty");
     }
@@ -452,6 +464,34 @@ pub fn samples_from_gateway_health(body: &serde_json::Value, worker: &str) -> Re
         out.push(Sample { name: "aihost:generation_tokens_in_flight".to_string(), labels: std::collections::BTreeMap::new(), value: v });
     }
     Ok(out)
+}
+
+/// Map one neutral engine histogram onto the vLLM series name the UI already parses.
+fn gateway_histogram(out: &mut Vec<Sample>, series: &str, hist: Option<&LatencySamples>, model: &str) {
+    let Some(hist) = hist else { return };
+    for bucket in &hist.buckets {
+        let (Some(le), Some(value)) = (bucket.first(), bucket.get(1)) else { continue };
+        let le = match le {
+            serde_json::Value::Number(number) => number.to_string(),
+            serde_json::Value::String(text) => text.clone(),
+            _ => continue,
+        };
+        let Some(value) = value.as_f64() else { continue };
+        let mut labels = std::collections::BTreeMap::new();
+        labels.insert("le".to_string(), le);
+        if !model.is_empty() {
+            labels.insert("model_name".to_string(), model.to_string());
+        }
+        out.push(Sample { name: format!("{series}_bucket"), labels, value });
+    }
+    for (suffix, value) in [("_count", hist.count), ("_sum", hist.sum)] {
+        let Some(value) = value else { continue };
+        let mut labels = std::collections::BTreeMap::new();
+        if !model.is_empty() {
+            labels.insert("model_name".to_string(), model.to_string());
+        }
+        out.push(Sample { name: format!("{series}{suffix}"), labels, value });
+    }
 }
 
 /// The gateway's own per-worker request metrics, renamed onto the series vllm-top already understands:
@@ -714,6 +754,25 @@ aihost_inference_duration_seconds_count{worker_id="other",model="m"} 7
         assert!(!snap.has.prefix, "no cached-token series: n/a, not 0%");
         assert!(!snap.has.ttft && !snap.has.queue && !snap.has.e2e && !snap.has.itl);
         assert_eq!((snap.generation_tokens, snap.prompt_tokens), (5.0, 7.0), "falls back to the completed totals");
+    }
+
+    #[test]
+    fn engine_latency_histograms_and_completed_total_survive_the_gateway_round_trip() {
+        let body = health(r#"{"healthy":true,"model_id":"m","engine_stats":{
+            "requests_running":0,
+            "requests_completed_total":41,
+            "latency":{
+              "ttft":{"count":6,"sum":1.2,"buckets":[[0.1,2],[0.5,6],["+Inf",6]]},
+              "e2e":{"count":6,"sum":12.0,"buckets":[[1.0,1],["+Inf",6]]}
+            }}}"#);
+        let samples = samples_from_gateway_health(&body, "w-llama").unwrap();
+        let snap = Snapshot::extract(&samples);
+        assert_eq!(snap.success_total, 41.0, "done reflects the engine's own completed total");
+        assert!(snap.has.ttft && snap.has.e2e);
+        assert!(!snap.has.queue && !snap.has.itl, "absent families stay n/a");
+        assert_eq!(snap.ttft.count, 6.0);
+        assert!(snap.ttft.p50 > 0.0 && snap.ttft.p50 <= 0.5);
+        assert_eq!(snap.e2e.count, 6.0);
     }
 
     #[test]

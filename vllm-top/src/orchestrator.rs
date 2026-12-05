@@ -133,6 +133,12 @@ pub struct EngineStats {
     pub generation_tokens_total: Option<f64>,
     #[serde(default)]
     pub prefix_cache_hit_ratio: Option<f64>,
+    /// Engine-side completed requests (llama.cpp-compatible engines only). Monotonic per engine epoch.
+    #[serde(default)]
+    pub requests_completed_total: Option<f64>,
+    /// Engine-side request latency histograms, cumulative for the engine's lifetime.
+    #[serde(default)]
+    pub latency: Option<EngineLatency>,
     /// Completed plus in-flight tokens (llama.cpp only counts a request when it finishes). Monotonic per
     /// engine epoch, so rates computed from it are smooth while a request is still generating.
     #[serde(default)]
@@ -148,6 +154,30 @@ pub struct EngineStats {
     /// Gateway wall-clock (epoch seconds) when it read the engine; rates use this, not our poll time.
     #[serde(default)]
     pub observed_at: f64,
+}
+
+/// One cumulative engine histogram: bounds are numbers, except the `+Inf` upper bound which is a string.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
+pub struct LatencySamples {
+    #[serde(default)]
+    pub count: Option<f64>,
+    #[serde(default)]
+    pub sum: Option<f64>,
+    /// `[[le, cumulative_count], ...]`.
+    #[serde(default)]
+    pub buckets: Vec<Vec<serde_json::Value>>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
+pub struct EngineLatency {
+    #[serde(default)]
+    pub ttft: Option<LatencySamples>,
+    #[serde(default)]
+    pub queue: Option<LatencySamples>,
+    #[serde(default)]
+    pub e2e: Option<LatencySamples>,
+    #[serde(default)]
+    pub itl: Option<LatencySamples>,
 }
 
 /// Token rates derived from two consecutive gateway observations of one worker.

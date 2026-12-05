@@ -180,8 +180,12 @@ fn histogram(samples: &[Sample], base: &str) -> Histogram {
     for s in samples {
         if let Some(rest) = s.name.strip_suffix("_bucket") {
             if matches(rest, base) {
-                let Some(le) = s.label("le").and_then(|v| v.parse::<f64>().ok()) else {
-                    continue;
+                let Some(raw_le) = s.label("le") else { continue };
+                let le = if matches!(raw_le, "+Inf" | "Inf" | "inf") {
+                    f64::INFINITY
+                } else {
+                    let Ok(parsed) = raw_le.parse::<f64>() else { continue };
+                    parsed
                 };
                 match buckets.iter_mut().find(|(l, _)| *l == le) {
                     Some((_, v)) => *v += s.value,

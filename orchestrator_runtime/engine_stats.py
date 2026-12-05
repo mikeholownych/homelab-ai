@@ -21,6 +21,7 @@ _VLLM = {
     "generation_tokens_total": ("vllm:generation_tokens_total",),
     "prefix_cache_queries_total": ("vllm:prefix_cache_queries_total",),
     "prefix_cache_hits_total": ("vllm:prefix_cache_hits_total",),
+    "requests_completed_total": ("vllm:request_success_total",),
 }
 _LLAMA = {
     "requests_running": ("llamacpp:requests_processing",),
@@ -33,8 +34,30 @@ _LLAMA = {
     "generation_seconds_total": ("llamacpp:tokens_predicted_seconds_total",),
     "nvme_io_wait_ratio": ("homelab_ai_nvme_io_wait_ratio",),
     "nvme_stream_bandwidth_bytes_per_sec": ("homelab_ai_nvme_stream_bandwidth_bytes_per_sec",),
+    # Gufo exposes a llama.cpp-compatible surface plus its own success counter. Native
+    # llama-server has no completion counter, so this stays None there.
+    "requests_completed_total": (
+        "gufo_request_success_total",
+        "llamacpp:request_success_total",
+        "strata_request_success_total",
+    ),
 }
 _MAPS = {"vllm": _VLLM, "llama.cpp": _LLAMA, "strata": _LLAMA}
+
+# Latency histograms per engine, keyed by the neutral family name vllm-top uses.
+_VLLM_LATENCY = {
+    "ttft": "vllm:time_to_first_token_seconds",
+    "queue": "vllm:request_queue_time_seconds",
+    "e2e": "vllm:e2e_request_latency_seconds",
+    "itl": "vllm:inter_token_latency_seconds",
+}
+_LLAMA_LATENCY = {
+    "ttft": "gufo_time_to_first_token_seconds",
+    "queue": "gufo_request_queue_seconds",
+    "e2e": "gufo_e2e_request_latency_seconds",
+    "itl": "gufo_inter_token_latency_seconds",
+}
+_LATENCY_MAPS = {"vllm": _VLLM_LATENCY, "llama.cpp": _LLAMA_LATENCY, "strata": _LLAMA_LATENCY}
 
 
 def parse_prometheus(text: str) -> dict[str, float]:
@@ -58,6 +81,55 @@ def parse_prometheus(text: str) -> dict[str, float]:
 
 def _number(value: Any) -> float | None:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and value == value else None
+
+
+_HIST_SAMPLE = re.compile(r'^([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{([^}]*)\})?\s+([-+0-9.eEInfNa]+)\s*(?:\d+)?$')
+_LE_LABEL = re.compile(r'\ble="([^"]*)"')
+
+
+def parse_histogram(text: str, base: str) -> dict[str, Any] | None:
+    """Read one cumulative Prometheus histogram as ``{count, sum, buckets}``.
+
+    ``le`` keeps the wire spelling for ``+Inf`` because it is not a JSON number;
+    every other bound is returned as a float. Duplicate bounds (several label
+    sets for one worker) are summed.
+    """
+    buckets: dict[str, float] = {}
+    count: float | None = None
+    total: float | None = None
+    for line in text.splitlines():
+        if not line or line.startswith("#"):
+            continue
+        match = _HIST_SAMPLE.match(line.strip())
+        if not match:
+            continue
+        name, labels, raw = match.group(1), match.group(2) or "", match.group(3)
+        try:
+            value = float(raw)
+        except ValueError:
+            continue
+        if value != value or value in (float("inf"), float("-inf")):
+            continue
+        if name == base + "_bucket":
+            le = _LE_LABEL.search(labels)
+            if le:
+                buckets[le.group(1)] = buckets.get(le.group(1), 0.0) + value
+        elif name == base + "_count":
+            count = (count or 0.0) + value
+        elif name == base + "_sum":
+            total = (total or 0.0) + value
+    if not buckets and count is None and total is None:
+        return None
+
+    def bound(value: str) -> float | str:
+        return value if value in ("+Inf", "Inf") else float(value)
+
+    ordered = sorted(buckets.items(), key=lambda item: float("inf") if item[0] in ("+Inf", "Inf") else float(item[0]))
+    return {
+        "count": count,
+        "sum": total,
+        "buckets": [[bound(le), value] for le, value in ordered],
+    }
 
 
 def slots_summary(slots: Any) -> dict[str, float] | None:
@@ -138,7 +210,14 @@ def extract(engine: str, metrics_text: str, slots: Any = None) -> dict[str, Any]
     stats["prefix_cache_hit_ratio"] = (hits / queries) if queries and hits is not None else None
     stats.pop("prefix_cache_queries_total", None)
     stats.pop("prefix_cache_hits_total", None)
-    if all(v is None for v in stats.values()):
+    latency: dict[str, Any] = {}
+    for family, base in (_LATENCY_MAPS.get(engine) or {}).items():
+        parsed = parse_histogram(metrics_text, base)
+        if parsed is not None:
+            latency[family] = parsed
+    if latency:
+        stats["latency"] = latency
+    if all(v is None for v in stats.values() if not isinstance(v, dict)) and not latency:
         return None
     if engine in ("llama.cpp", "strata"):
         cached, processed = stats.get("prompt_tokens_cached_total"), stats.get("prompt_tokens_total")

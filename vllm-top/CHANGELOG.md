@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+
+**Fixed** — Gateway-sourced instances now show real latency and a live `done` count:
+- `EngineStats` accepts the engine-side `requests_completed_total` and cumulative `latency` histograms
+  (`ttft`, `queue`, `e2e`, `itl`) that the gateway republishes from the engine's own `/metrics`.
+- `GatewaySource` maps those histograms onto the standard `vllm:*` series, so a worker whose requests were
+  dispatched by another gateway (for example the front door) still shows its own latency instead of `n/a`.
+- `+Inf` histogram bounds are parsed instead of dropped, for gateway and direct sources alike.
+
 ## 1.0.7
 
 **Fixed** — Accurate live throughput and ad-hoc server telemetry on ROCm / llama.cpp hosts:

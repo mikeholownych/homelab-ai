@@ -55,6 +55,41 @@ def test_parser_sums_labelled_samples_and_ignores_comments():
     assert parse_prometheus('a{x="1"} 2\na{x="2"} 3\n# c\nb 4\n') == {"a": 5.0, "b": 4.0}
 
 
+GUFO = """gufo_prompt_tokens_total 5000
+gufo_request_success_total 41
+gufo_time_to_first_token_seconds_bucket{le="0.1"} 2
+gufo_time_to_first_token_seconds_bucket{le="0.5"} 6
+gufo_time_to_first_token_seconds_bucket{le="+Inf"} 6
+gufo_time_to_first_token_seconds_sum 1.2
+gufo_time_to_first_token_seconds_count 6
+gufo_e2e_request_latency_seconds_bucket{le="1"} 1
+gufo_e2e_request_latency_seconds_bucket{le="+Inf"} 6
+gufo_e2e_request_latency_seconds_sum 12.0
+gufo_e2e_request_latency_seconds_count 6
+gufo_request_queue_seconds_bucket{le="+Inf"} 6
+gufo_request_queue_seconds_sum 0.6
+gufo_request_queue_seconds_count 6
+gufo_inter_token_latency_seconds_bucket{le="+Inf"} 300
+gufo_inter_token_latency_seconds_sum 12.0
+gufo_inter_token_latency_seconds_count 300
+"""
+
+
+def test_gufo_latency_histograms_and_completed_total_are_published():
+    stats = extract("llama.cpp", GUFO)
+    assert stats["requests_completed_total"] == 41.0
+    ttft = stats["latency"]["ttft"]
+    assert ttft["count"] == 6.0 and ttft["sum"] == 1.2
+    assert ttft["buckets"] == [[0.1, 2.0], [0.5, 6.0], ["+Inf", 6.0]]
+    assert set(stats["latency"]) == {"ttft", "queue", "e2e", "itl"}
+
+
+def test_latency_alone_is_usable_and_absent_families_stay_absent():
+    stats = extract("llama.cpp", 'gufo_request_queue_seconds_bucket{le="+Inf"} 3\n')
+    assert stats["latency"]["queue"]["buckets"] == [["+Inf", 3.0]]
+    assert "ttft" not in stats["latency"]
+
+
 class _Engine(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
         if self.headers.get("Authorization") != "Bearer sekret-worker-token-123":
