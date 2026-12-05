@@ -170,8 +170,7 @@ def test_health_collects_strata_stats_from_the_configured_metrics_path(fakes):
     from orchestrator_runtime.metrics import MetricsRegistry
     fake = fakes()
     record = {"worker_id": "deep", "engine": "strata", "endpoint": fake.endpoint,
-              "metrics_path": "/metrics/prometheus", "pool": "deep",
-              "public_model_id": "engineering/deep", "model_id": "m"}
+              "pool": "deep", "public_model_id": "engineering/deep", "model_id": "m"}
     health = HealthManager(CapabilityRegistry([]), {}, MetricsRegistry())
     health._collect_engine_stats(record, fake.endpoint, {})
     stats = health._engine_stats.get("deep")

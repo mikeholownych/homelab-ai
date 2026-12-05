@@ -447,7 +447,8 @@ class HealthManager:
         engine = worker_record.get("engine", "unknown")
         if engine in ("unknown", "", None):
             return
-        metrics_path = worker_record.get("metrics_path") or "/metrics"
+        # Strata exposes its Prometheus text at /metrics/prometheus; /metrics is its JSON monitor view.
+        metrics_path = worker_record.get("metrics_path") or ("/metrics/prometheus" if engine == "strata" else "/metrics")
         try:
             req = urllib.request.Request(endpoint.rstrip("/") + metrics_path, headers=headers, method="GET")
             with urllib.request.urlopen(req, timeout=3.0) as resp:
