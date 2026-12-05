@@ -52,13 +52,39 @@
   register: reconcile_controller_vllm_top
   tags: [reconcile]
 
+- name: Read the snapshot's expected vllm-top Cargo version
+  ansible.builtin.slurp:
+    src: "{{ reconcile_controller_snapshot_dir }}/vllm-top/Cargo.toml"
+  register: reconcile_controller_vllm_top_cargo
+  tags: [reconcile]
+
+- name: Check the snapshot's built vllm-top version
+  ansible.builtin.command:
+    argv: ["{{ reconcile_controller_snapshot_dir }}/vllm-top/target/release/vllm-top", --version]
+  register: reconcile_controller_vllm_top_version
+  changed_when: false
+  failed_when: false
+  when: reconcile_controller_vllm_top.stat.exists
+  tags: [reconcile]
+
 # roles/vllm_top_console deploys the binary built on the controller from the in-repo source; the snapshot builds its
 # own so the deployed console always matches the snapshot (target/ is gitignored, so the tree stays clean).
 - name: Build the snapshot's vllm-top (locked dependencies)
+  vars:
+    reconcile_controller_vllm_top_expected: >-
+      {{ (reconcile_controller_vllm_top_cargo.content | b64decode
+          | regex_search('(?m)^version\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"', '\1')
+          | default([], true)) | first | default('') }}
+    reconcile_controller_vllm_top_built: >-
+      {{ reconcile_controller_vllm_top_version.stdout | default('')
+         | regex_search('[0-9]+\.[0-9]+\.[0-9]+') | default('', true) }}
   ansible.builtin.command:
     argv: ["{{ reconcile_controller_cargo }}", build, --release, --locked]
     chdir: "{{ reconcile_controller_snapshot_dir }}/vllm-top"
-  when: reconcile_controller_snapshot.changed or not reconcile_controller_vllm_top.stat.exists
+  when: >-
+    reconcile_controller_snapshot.changed
+    or not reconcile_controller_vllm_top.stat.exists
+    or reconcile_controller_vllm_top_built != reconcile_controller_vllm_top_expected
   changed_when: true
   tags: [reconcile]
 
