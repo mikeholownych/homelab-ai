@@ -1,0 +1,2 @@
+{"label": "deep-gufo-qwen38-27b", "passed": 23, "total": 24, "by_category": {"code": {"passed": 7, "total": 7}, "tools": {"passed": 3, "total": 3}, "structured": {"passed": 3, "total": 3}, "instruction": {"passed": 3, "total": 3}, "reasoning": {"passed": 3, "total": 4}, "sql": {"passed": 2, "total": 2}, "long_context": {"passed": 2, "total": 2}}, "failures": [{"category": "reasoning", "task": "anagram", "passed": false, "note": "120"}]}
+{"label": "deep-gufo-qwen38-27b", "task": "anagram", "category": "reasoning", "note": "120"}

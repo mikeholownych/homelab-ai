@@ -58,9 +58,9 @@ beats Gufo.
 
 1. **Trial this as the MS-S1 primary.** It is the first configuration that beats Gufo by ~3x decode at the
    depth the agent workload uses, with 11/11 on the deterministic gate.
-2. **Deepen quality before cutover.** The 11-task gate is a regression gate, not a coding/agent benchmark.
-   Compare Qwen3.6-35B-A3B against Qwen3.8-27B on the actual Nexus/agent tasks (tool loops, long-code edits)
-   before promoting; Qwen3.8 is the newer family.
+2. **Deepen quality before cutover.** Done in `2026-12-05-ms-s1-deep-quality.md`: both engines score 23/24 on a
+   harder 24-task suite (executable code, tool loops, SQL, 16k/45k long context) with different stable misses,
+   so there is no measured quality gap. Remaining step is a controlled trial on real agent traffic.
 3. Keep Gufo as the rollback. If the deeper eval is neutral or better, switch; if Qwen3.6 loses on quality,
    keep Gufo and use this MoE as a short/medium-context pool.
 4. If adopted, pin the model sha and the Vulkan image digest in inventory, and record `--spec-type draft-mtp`
