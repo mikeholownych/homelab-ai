@@ -1,0 +1,280 @@
+---
+- name: Validate llama.cpp Vulkan inputs
+  ansible.builtin.assert:
+    that:
+      - llama_cpp_vulkan_digest is match('^sha256:[0-9a-f]{64}$')
+      - llama_cpp_vulkan_workers | length > 0
+      - llama_cpp_vulkan_api_key_required is boolean
+      - (llama_cpp_vulkan_api_key_required | bool) or llama_cpp_vulkan_host == '127.0.0.1'
+      - not (llama_cpp_vulkan_drain_via_gateway | bool)
+    fail_msg: >-
+      llama.cpp Vulkan workers require an image pinned by sha256 digest, at least one declared worker, a loopback
+      bind unless llama_cpp_vulkan_api_key_required=true (an unauthenticated worker must never listen off-loopback)
+      and llama_cpp_vulkan_drain_via_gateway=false (draining is not implemented for this role).
+  when: llama_cpp_vulkan_enabled | bool
+
+- name: Refuse a second inference engine on the same GPU (one engine process on the APU)
+  ansible.builtin.assert:
+    that:
+      - not (llama_cpp_hip_enabled | default(false) | bool)
+      - not (llama_cpp_container_enabled | default(false) | bool)
+      - not (inference_service_enabled | default(false) | bool)
+      - not (vllm_rocm_enabled | default(false) | bool)
+      - not (sglang_rocm_enabled | default(false) | bool)
+      - not (strata_worker_enabled | default(false) | bool)
+    fail_msg: >-
+      llama_cpp_vulkan_enabled is mutually exclusive with the other engine enable flags on a host. Stop the
+      resident engine first (for example -e inference_service_enabled=false and systemctl stop of its unit).
+  when: llama_cpp_vulkan_enabled | bool
+
+- name: Read the subordinate id ranges
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop: [/etc/subuid, /etc/subgid]
+  register: llama_cpp_vulkan_subids
+  check_mode: false
+  when: llama_cpp_vulkan_enabled | bool
+
+- name: Require rootless-podman prerequisites of the runtime account
+  ansible.builtin.assert:
+    that:
+      - (item.content | b64decode) is search('(?m)^' ~ llama_cpp_vulkan_user ~ ':')
+    fail_msg: >-
+      {{ llama_cpp_vulkan_user }} has no entry in {{ item.item }}; converge the users role with
+      users_runtime_rootless_enabled=true first (--tags users).
+  loop: "{{ llama_cpp_vulkan_subids.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: llama_cpp_vulkan_enabled | bool and not ansible_check_mode
+
+- name: Create the managed model directory
+  ansible.builtin.file:
+    path: "{{ llama_cpp_vulkan_model_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: llama_cpp_vulkan_enabled | bool
+
+# A hard link shares its inode with the source, so no owner/mode is set here (it would rewrite the source's).
+- name: Hard-link already-downloaded models into the managed model directory
+  ansible.builtin.file:  # noqa: risky-file-permissions
+    src: "{{ item.value.model_source }}"
+    dest: "{{ llama_cpp_vulkan_model_dir }}/{{ item.value.model_file }}"
+    state: hard
+  loop: "{{ llama_cpp_vulkan_workers | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when:
+    - llama_cpp_vulkan_enabled | bool
+    - item.value.model_source is defined
+
+- name: Verify the declared model files exist
+  ansible.builtin.stat:
+    path: "{{ llama_cpp_vulkan_model_dir }}/{{ item.value.model_file }}"
+  loop: "{{ llama_cpp_vulkan_workers | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: llama_cpp_vulkan_model_stat
+  when: llama_cpp_vulkan_enabled | bool
+
+- name: Require the model files before starting any worker
+  ansible.builtin.assert:
+    that: item.stat.exists | default(true)
+    fail_msg: >-
+      Model file missing for {{ item.item.key }}: {{ llama_cpp_vulkan_model_dir }}/{{ item.item.value.model_file }}
+  loop: "{{ llama_cpp_vulkan_model_stat.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  when: llama_cpp_vulkan_enabled | bool and not ansible_check_mode
+
+- name: Create the runtime account's container storage directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ llama_cpp_vulkan_user }}"
+    group: "{{ llama_cpp_vulkan_user }}"
+    mode: "0700"
+  loop:
+    - "{{ llama_cpp_vulkan_storage_root }}"
+    - "{{ llama_cpp_vulkan_storage_root }}/storage"
+    - "{{ llama_cpp_vulkan_storage_root }}/tmp"
+    - "{{ llama_cpp_vulkan_home }}/.config"
+    - "{{ llama_cpp_vulkan_home }}/.config/containers"
+  when: llama_cpp_vulkan_enabled | bool
+
+- name: Point the runtime account's podman store at the data volume
+  ansible.builtin.copy:
+    dest: "{{ llama_cpp_vulkan_home }}/.config/containers/storage.conf"
+    owner: "{{ llama_cpp_vulkan_user }}"
+    group: "{{ llama_cpp_vulkan_user }}"
+    mode: "0600"
+    content: |
+      [storage]
+      driver = "overlay"
+      graphroot = "{{ llama_cpp_vulkan_storage_root }}/storage"
+  when: llama_cpp_vulkan_enabled | bool
+
+- name: Ensure the runtime account's user manager and XDG_RUNTIME_DIR exist (linger only applies at the next boot)
+  ansible.builtin.systemd_service:
+    name: "user@{{ llama_cpp_vulkan_uid }}.service"
+    state: started
+  when: llama_cpp_vulkan_enabled | bool and not ansible_check_mode
+
+- name: Check whether the pinned image is already in the runtime account's store
+  ansible.builtin.command:
+    argv: [runuser, -u, "{{ llama_cpp_vulkan_user }}", --, env,
+           "XDG_RUNTIME_DIR=/run/user/{{ llama_cpp_vulkan_uid }}",
+           "TMPDIR={{ llama_cpp_vulkan_storage_root }}/tmp",
+           podman, image, exists, "{{ llama_cpp_vulkan_image }}@{{ llama_cpp_vulkan_digest }}"]
+  args:
+    chdir: "{{ llama_cpp_vulkan_home }}"
+  register: llama_cpp_vulkan_image_present
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: llama_cpp_vulkan_enabled | bool
+
+- name: Pre-pull the pinned image (large; done here so unit start is not delayed)
+  ansible.builtin.command:
+    argv: [runuser, -u, "{{ llama_cpp_vulkan_user }}", --, env,
+           "XDG_RUNTIME_DIR=/run/user/{{ llama_cpp_vulkan_uid }}",
+           "TMPDIR={{ llama_cpp_vulkan_storage_root }}/tmp",
+           podman, pull, "{{ llama_cpp_vulkan_image }}@{{ llama_cpp_vulkan_digest }}"]
+  args:
+    chdir: "{{ llama_cpp_vulkan_home }}"
+  async: 3600
+  poll: 30
+  changed_when: true
+  when:
+    - llama_cpp_vulkan_enabled | bool
+    - llama_cpp_vulkan_image_present.rc | default(0) != 0
+
+- name: Enumerate Vulkan devices inside the pinned image
+  ansible.builtin.command:
+    argv: [runuser, -u, "{{ llama_cpp_vulkan_user }}", --, env,
+           "XDG_RUNTIME_DIR=/run/user/{{ llama_cpp_vulkan_uid }}",
+           podman, run, --rm, --device, /dev/dri, --group-add, keep-groups,
+           "{{ llama_cpp_vulkan_image }}@{{ llama_cpp_vulkan_digest }}", --list-devices]
+  args:
+    chdir: "{{ llama_cpp_vulkan_home }}"
+  register: llama_cpp_vulkan_devices
+  changed_when: false
+  failed_when: false
+  when:
+    - llama_cpp_vulkan_enabled | bool
+    - llama_cpp_vulkan_require_gpu | bool
+
+- name: Require a RADV device (llvmpipe means the render node was not accessible)
+  ansible.builtin.assert:
+    that:
+      - "'radv' in (llama_cpp_vulkan_devices.stdout | default('') | lower)"
+      - "'llvmpipe' not in (llama_cpp_vulkan_devices.stdout | default('') | lower)"
+    fail_msg: >-
+      Vulkan fell back to llvmpipe/CPU or found no RADV device. Check that /dev/dri/renderD128 exists, the runtime
+      account has the render and video groups, and the podman run uses --group-add keep-groups.
+  when:
+    - llama_cpp_vulkan_enabled | bool
+    - llama_cpp_vulkan_require_gpu | bool
+    - not ansible_check_mode
+
+- name: Create the per-worker API key directories
+  ansible.builtin.file:
+    path: "{{ llama_cpp_vulkan_config_root }}{{ item }}"
+    state: directory
+    owner: "{{ llama_cpp_vulkan_user if item else 'root' }}"
+    group: "{{ llama_cpp_vulkan_user if item else 'root' }}"
+    mode: "{{ '0750' if item else '0755' }}"
+  loop: "{{ [''] + (llama_cpp_vulkan_workers.keys() | map('regex_replace', '^', '/') | list) }}"
+  when:
+    - llama_cpp_vulkan_enabled | bool
+    - llama_cpp_vulkan_api_key_required | bool
+
+- name: Read existing per-worker API credentials
+  ansible.builtin.slurp:
+    src: "{{ llama_cpp_vulkan_config_root }}/{{ item.key }}/worker-api-key"
+  loop: "{{ llama_cpp_vulkan_workers | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: llama_cpp_vulkan_keys_existing
+  failed_when: false
+  check_mode: false
+  no_log: true
+  when:
+    - llama_cpp_vulkan_enabled | bool
+    - llama_cpp_vulkan_api_key_required | bool
+
+- name: Set per-worker API credentials (preserve existing, otherwise generate)
+  ansible.builtin.set_fact:
+    llama_cpp_vulkan_keys: >-
+      {{ (llama_cpp_vulkan_keys | default({}))
+         | combine({ item.item.key:
+             ((item.content | b64decode | trim)
+              if (item.content is defined and item.content | length > 0)
+              else lookup('ansible.builtin.password', '/dev/null chars=ascii_letters,digits length=43')) }) }}
+  loop: "{{ llama_cpp_vulkan_keys_existing.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  no_log: true
+  when:
+    - llama_cpp_vulkan_enabled | bool
+    - llama_cpp_vulkan_api_key_required | bool
+
+- name: Install per-worker API credential files
+  ansible.builtin.copy:
+    content: "{{ llama_cpp_vulkan_keys[item.key] }}\n"
+    dest: "{{ llama_cpp_vulkan_config_root }}/{{ item.key }}/worker-api-key"
+    owner: "{{ llama_cpp_vulkan_user }}"
+    group: "{{ llama_cpp_vulkan_user }}"
+    mode: "0400"
+  loop: "{{ llama_cpp_vulkan_workers | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  no_log: true
+  when:
+    - llama_cpp_vulkan_enabled | bool
+    - llama_cpp_vulkan_api_key_required | bool
+  register: llama_cpp_vulkan_key_files
+
+- name: Install llama.cpp Vulkan worker service units
+  ansible.builtin.template:
+    src: llama-vulkan.service.j2
+    dest: "/etc/systemd/system/{{ item.value.service_name }}"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    llama_worker: "{{ item.value }}"
+    llama_worker_key: "{{ item.key }}"
+  loop: "{{ llama_cpp_vulkan_workers | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: llama_cpp_vulkan_units
+  when: llama_cpp_vulkan_enabled | bool
+
+- name: Reload systemd after installing unit files
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when:
+    - llama_cpp_vulkan_enabled | bool
+    - not ansible_check_mode
+    - llama_cpp_vulkan_units.changed | default(false) | bool
+
+- name: Create the evidence directory
+  ansible.builtin.file:
+    path: "{{ llama_cpp_vulkan_evidence_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: llama_cpp_vulkan_enabled | bool
+
+- name: Start llama.cpp Vulkan workers (restart only when their unit changed)
+  ansible.builtin.include_tasks: start_worker.yml
+  loop: "{{ llama_cpp_vulkan_workers | dict2items }}"
+  loop_control:
+    loop_var: llama_item
+    label: "{{ llama_item.key }}"
+  when:
+    - llama_cpp_vulkan_enabled | bool
+    - not ansible_check_mode

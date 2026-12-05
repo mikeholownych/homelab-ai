@@ -50,7 +50,12 @@ def test_production_host_vars_promotion_contract():
         "distributed_vllm_enabled",
     ):
         assert features[flag] is False, flag
-    assert hv["llama_cpp_hip_enabled"] is True
+    assert hv["inference_service_enabled"] is True
+    assert hv["llama_cpp_hip_enabled"] is False
+    (gufo,) = hv["inference_service_workers"]
+    assert gufo["worker_id"] == "ms-s1-gufo-qwen38-27b"
+    assert gufo["port"] == 8101
+    # The LAN bind and its key-file paths stay declared for the HIP rollback artifact.
     assert hv["llama_cpp_hip_host"] == "10.0.8.6"
     assert hv["orchestrator_gateway_enabled"] is True
     assert hv["security_firewall_enabled"] is True
@@ -88,11 +93,15 @@ def test_ms_s1_gateway_is_rocm_only():
     assert worker["worker_id"] == "ms-s1-hip-qwen38-27b"
     assert worker["pool"] == "rocm"
     assert worker["endpoint"] == "http://10.0.8.6:8101"
+    # The worker identity is retained from the HIP phase; the runtime is now the Gufo image.
     assert worker["credential_source"] == "/etc/local-ai/llama-hip/qwen3_8_27b_q4km/worker-api-key"
-    assert worker["runtime_image_digest"] == hv["llama_cpp_hip_digest"]
-    assert worker["model_id"] == hv["llama_cpp_hip_workers"]["qwen3_8_27b_q4km"]["served_name"]
+    (gufo,) = hv["inference_service_workers"]
+    gufo_digest = gufo["image"].rsplit("@", 1)[1]
+    assert worker["runtime_image_digest"] == gufo_digest
+    assert worker["topology"] == "gufo"
+    assert worker["model_id"] == "Qwen3.8-27B-UD-Q4_K_M"
     assert hv["orchestrator_gateway_production_worker_count"] == 1
-    assert worker["port"] == hv["llama_cpp_hip_workers"]["qwen3_8_27b_q4km"]["port"]
+    assert worker["port"] == gufo["port"]
     assert {w["pool"] for w in hv["orchestrator_gateway_workers"]} == {"rocm"}
 
 
@@ -138,11 +147,11 @@ def test_5820_advertises_ms_s1_rocm_worker_as_parallel_alias():
         assert "rocm" not in route.get("fallback", []), route["id"]
 
     workers = {w["worker_id"]: w for w in hv["orchestrator_gateway_workers"]}
-    assert set(workers) == {"b0-live-llama-worker1", "b0-live-llama-deep-worker2", "ms-s1-hip-qwen38-27b"}
-    assert workers["b0-live-llama-worker1"]["pool"] == "lead"
-    assert workers["b0-live-llama-worker1"]["endpoint"] == "http://127.0.0.1:8000"
-    assert workers["b0-live-llama-deep-worker2"]["pool"] == "deep"
-    assert workers["b0-live-llama-deep-worker2"]["endpoint"] == "http://127.0.0.1:8001"
+    assert set(workers) == {"b0-live-vllm-worker1", "b0-live-strata-deep-worker", "ms-s1-hip-qwen38-27b"}
+    assert workers["b0-live-vllm-worker1"]["pool"] == "lead"
+    assert workers["b0-live-vllm-worker1"]["endpoint"] == "http://127.0.0.1:8000"
+    assert workers["b0-live-strata-deep-worker"]["pool"] == "deep"
+    assert workers["b0-live-strata-deep-worker"]["endpoint"] == "http://127.0.0.1:8001"
     assert hv["orchestrator_gateway_production_worker_count"] == 3
 
     rocm = workers["ms-s1-hip-qwen38-27b"]

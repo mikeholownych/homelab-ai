@@ -737,6 +737,8 @@ def is_allowed_credential_value(raw_value: str, name: str = "") -> bool:
         return True  # path/Vault reference, empty collection, or prose message
     if name and value.lower() == name.lower():
         return True  # enum-style label, e.g. STALE_FENCING_TOKEN = "STALE_FENCING_TOKEN"
+    if name.lower().endswith("_env") and re.fullmatch(r"[A-Z][A-Z0-9_]*", value):
+        return True  # environment variable NAME (a reference), e.g. api_key_env: VLLM_API_KEY
     if value in {"", "null", "Null", "NULL", "~", "None", "true", "false", "True", "False"}:
         return True
     if value.startswith(("{{", "{%", "!vault", "|", ">", "&", "*")):
@@ -1214,6 +1216,15 @@ class LiteralCredentialTests(unittest.TestCase):
             'api_key_name = compute()\n'
         )
         self.assertEqual([], find_literal_credentials(source, "x.py"))
+
+    def test_env_name_reference_is_not_a_literal_secret(self) -> None:
+        for allowed in (
+            "api_key_env: VLLM_API_KEY\n",
+            "vllm_xpu_api_key_env: SOME_KEY_NAME\n",
+        ):
+            self.assertEqual([], find_literal_credentials(allowed, "x.yml"))
+        # A literal secret value under an _env key is still flagged.
+        self.assertEqual(1, len(find_literal_credentials("api_key_env: abc123abc123\n", "x.yml")))
 
     def test_yaml_literal_credentials_are_flagged_and_expressions_allowed(self) -> None:
         bad = "observability_grafana_admin_password: s3cr3t-value\n  - api_key: abc123abc123\n"

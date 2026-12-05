@@ -118,6 +118,17 @@
         - llama_cpp_hip_enabled | default(false) | bool
       tags: [site, gpu, runtime, inference, llama_cpp_hip]
 
+    - name: Include llama.cpp Vulkan role for RADV containerized inference nodes
+      ansible.builtin.include_role:
+        name: llama_cpp_vulkan
+        apply:
+          tags: [site, gpu, runtime, inference, llama_cpp_vulkan]
+      when:
+        - capabilities.gpu | default(false) | bool
+        - capabilities.inference | default(false) | bool
+        - llama_cpp_vulkan_enabled | default(false) | bool
+      tags: [site, gpu, runtime, inference, llama_cpp_vulkan]
+
     - name: Include the Strata host-process worker (measured deep engine)
       ansible.builtin.include_role:
         name: strata_worker

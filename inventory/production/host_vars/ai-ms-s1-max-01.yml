@@ -131,6 +131,34 @@ inference_service_workers:
 inference_service_retired_units: [llama-hip-qwen3-8-27b.service]
 inference_service_retired_unit_files: [/etc/systemd/system/llama-hip-qwen3-8-27b.service]
 
+# Vulkan/RADV A/B candidate (2026-12-05). The Strix Halo backend-crossover evidence shows Vulkan/RADV wins decode
+# 12-28% on Qwen GGUF rows while HIP wins long-prompt prefill, and this host was only ever measured on HIP then Gufo,
+# never Vulkan. Declared but DISABLED: the Gufo worker owns the APU. Baseline context: /proc/cmdline carries no
+# amdgpu params and GTT is ~61 GiB (docs/tuning.md section 15); the guide's ~124 GiB window was tested and not promoted.
+# A/B procedure (production interruption, one engine per APU):
+#   1. systemctl stop aihost-gufo-worker.service
+#   2. ansible-playbook playbooks/site.yml -i inventory/production --tags llama_cpp_vulkan \
+#        -e llama_cpp_vulkan_enabled=true -e inference_service_enabled=false
+#   3. measure pp512/tg128 and a real 64k prompt against http://127.0.0.1:8111/v1
+#   4. revert: -e llama_cpp_vulkan_enabled=false and reconverge inference_service (re-enables Gufo)
+# Parity: same GGUF, context and argv as llama_cpp_hip_workers.qwen3_8_27b_q4km. The guide's tuned point is
+# -b 2048 -ub 512; A/B that flag pair separately rather than in this first run.
+llama_cpp_vulkan_enabled: false
+llama_cpp_vulkan_image: ghcr.io/ggml-org/llama.cpp
+# server-vulkan-b4731 (the image bundles Ubuntu 26.04 mesa-vulkan-drivers / RADV, so no host ICD mount is needed).
+llama_cpp_vulkan_digest: "sha256:db3dd6abaaf6a049fa696a83a5caaefdd0980c8d9b3f4835069d0135592e93f3"
+llama_cpp_vulkan_host: "127.0.0.1"
+llama_cpp_vulkan_api_key_required: false
+llama_cpp_vulkan_workers:
+  qwen3_8_27b_vulkan:
+    service_name: llama-vulkan-qwen3-8-27b.service
+    container_name: llama-vulkan-qwen3-8-27b
+    served_name: Qwen3.8-27B-UD-Q4_K_M
+    port: 8111
+    context: 65536
+    model_file: qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf
+    args: ["-ngl", "99", "-fa", "on", "--jinja", "-np", "1", "--metrics"]
+
 # capability-mix bolt-ons (not yet enabled; no unit, worker record, alias or firewall rule exists for them):
 # r-ocr: GLM-OCR llama.cpp multimodal, on demand, 127.0.0.1:8021 (research/capability-mix/r-ocr-lab.md)
 # r-img: ComfyUI + SDXL-Turbo, on demand, 127.0.0.1:8188 (research/capability-mix/r-img-feasibility.md)

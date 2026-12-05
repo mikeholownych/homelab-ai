@@ -1,4 +1,8 @@
-"""Phase 2d contract: the Strix Halo bake-off winner (llama.cpp HIP) is wired on the production host only (promoted in Phase 3a)."""
+"""Engine wiring contract for ai-ms-s1-max-01.
+
+The bake-off winner promoted in Phase 3a was llama.cpp HIP. The 2026-12-05 cutover (commit ``85c117b``) replaced it
+with Gufo via the generic inference_service role; the HIP worker stays declared as the rollback artifact.
+"""
 from pathlib import Path
 import re
 
@@ -9,8 +13,10 @@ HOST = "ai-ms-s1-max-01"
 ENGINE_FLAGS = (
     "llama_cpp_container_enabled",
     "llama_cpp_hip_enabled",
+    "llama_cpp_vulkan_enabled",
     "vllm_rocm_enabled",
     "sglang_rocm_enabled",
+    "inference_service_enabled",
 )
 
 
@@ -22,12 +28,33 @@ def host_vars() -> dict:
     return load(f"inventory/production/host_vars/{HOST}.yml")
 
 
-def test_ms_s1_inference_enabled_for_winner_only():
+def test_ms_s1_runs_exactly_one_engine_and_it_is_gufo():
     hv = host_vars()
     assert hv["node_roles"]["inference"] is True
     assert hv["capabilities"]["inference"] is True
     enabled = [flag for flag in ENGINE_FLAGS if hv.get(flag)]
-    assert enabled == ["llama_cpp_hip_enabled"]
+    assert enabled == ["inference_service_enabled"]
+    (worker,) = hv["inference_service_workers"]
+    assert worker["worker_id"] == "ms-s1-gufo-qwen38-27b"
+    assert worker["container_name"] == "gufo-qwen38-27b"
+    assert worker["port"] == 8101
+    # The HIP worker is the documented rollback path, not a second running engine.
+    assert hv["llama_cpp_hip_enabled"] is False
+    assert "llama-hip-qwen3-8-27b.service" in hv["inference_service_retired_units"]
+
+
+def test_ms_s1_declares_vulkan_decoder_candidate_but_leaves_it_disabled():
+    hv = host_vars()
+    assert hv["llama_cpp_vulkan_enabled"] is False
+    (worker,) = hv["llama_cpp_vulkan_workers"].values()
+    assert worker["port"] == 8111
+    assert worker["context"] == 65536
+    assert worker["model_file"] == "qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf"
+    assert worker["args"] == ["-ngl", "99", "-fa", "on", "--jinja", "-np", "1", "--metrics"]
+    # Same GGUF as the HIP rollback worker so the A/B changes only the backend.
+    hip = hv["llama_cpp_hip_workers"]["qwen3_8_27b_q4km"]
+    assert worker["model_file"] == hip["model_file"]
+    assert worker["args"] == hip["args"]
 
 
 def test_host_not_in_lab_inventory():

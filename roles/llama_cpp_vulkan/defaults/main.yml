@@ -1,0 +1,35 @@
+---
+# llama.cpp (Vulkan/RADV) server workers for AMD Strix Halo (gfx1151) hosts. Mirror of llama_cpp_hip with the
+# device mapping swapped: Vulkan talks to the DRM render node (/dev/dri/renderD128) and does not need /dev/kfd.
+# The ggml-org `server-vulkan` image bundles Ubuntu 26.04 mesa-vulkan-drivers (RADV), so no host ICD or Mesa
+# mount is required; override `env` per worker only if a run must pin a different ICD.
+# Workers run as rootless-podman systemd services under the runtime account and are declared in
+# llama_cpp_vulkan_workers. The image is pinned by digest (never a floating tag).
+llama_cpp_vulkan_enabled: false
+llama_cpp_vulkan_image: ghcr.io/ggml-org/llama.cpp
+llama_cpp_vulkan_digest: ""
+llama_cpp_vulkan_user: "{{ host_runtime_account.name | default('aihost-runtime') }}"
+llama_cpp_vulkan_home: "{{ host_runtime_account.home | default('/var/lib/aihost-runtime') }}"
+llama_cpp_vulkan_uid: "{{ host_runtime_uid | default(999) }}"
+llama_cpp_vulkan_storage_root: /var/lib/local-ai/podman-{{ llama_cpp_vulkan_user }}
+llama_cpp_vulkan_model_dir: /var/lib/local-ai/models/gguf
+# Loopback only by default. A non-loopback bind requires the per-worker key, exactly like the HIP role.
+llama_cpp_vulkan_host: 127.0.0.1
+llama_cpp_vulkan_api_key_required: false
+llama_cpp_vulkan_config_root: /etc/local-ai/llama-vulkan
+# --metrics is required so the gateway can republish engine_stats for vllm-top (same as llama_cpp_hip).
+llama_cpp_vulkan_default_args: ["-ngl", "99", "-fa", "on", "--jinja", "-np", "1", "--metrics"]
+# Environment applied to every worker before the per-worker env. RADV is the only ICD in the bundled Mesa;
+# set explicitly so a future image that also ships AMDVLK keeps the measured path.
+llama_cpp_vulkan_default_env:
+  AMD_VULKAN_ICD: RADV
+# name -> {service_name, container_name, served_name, port, context, model_file, [model_source], [args], [env]}
+llama_cpp_vulkan_workers: {}
+llama_cpp_vulkan_drain_via_gateway: false
+# Fail closed unless the pinned image enumerates a real RADV device. Without --group-add keep-groups (or with the
+# render node missing) ggml falls back to llvmpipe/CPU while still printing "Found 1 Vulkan devices", so a run can
+# look plausible and measure the CPU. Verified on ai-ms-s1-max-01 with server-vulkan-b4731 (2026-12-05).
+llama_cpp_vulkan_require_gpu: true
+llama_cpp_vulkan_health_retries: 90
+llama_cpp_vulkan_health_delay: 10
+llama_cpp_vulkan_evidence_dir: /var/lib/local-ai/evidence/llama-vulkan
