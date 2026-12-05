@@ -199,3 +199,10 @@ subsystem, so a benchmark delta is attributable to the memory window alone.
 The candidate is **not selected in inventory**; converge it explicitly with
 `-e "os_tuning_profile=ms_s1_max_strix_halo_unified_memory"` when the experiment
 is authorized, then reboot before benchmarking.
+
+**Measured outcome (2026-12-05):** three runs per side on `ai-ms-s1-max-01`
+showed decode 23.88 -> 23.76 tok/s (-0.5%) and TTFT p50 29.1 -> 68.3 ms. The
+production 27B model uses ~39 GiB of the baseline 61 GiB window, so the wider
+window adds capacity headroom rather than throughput. The candidate was not
+promoted and remains a candidate; evidence lives in
+`reports/ms-s1-unified-memory-benchmark/20261205/`.

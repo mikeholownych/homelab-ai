@@ -30,8 +30,20 @@ description: >-
   amdgpu.gttsize and ttm.pages_limit, exactly as the strix-halo-toolboxes host
   guidance recommends for Ubuntu/Debian on GRUB. Deliberately excludes IOMMU
   and every other subsystem so benchmark deltas stay attributable.
+  Measured on ai-ms-s1-max-01 on 2026-12-05: decode 23.88 tok/s baseline vs
+  23.76 tok/s candidate (-0.5%) and TTFT p50 29.1 ms vs 68.3 ms over three
+  runs each. The 27B production model uses about 39 GiB of the baseline 61 GiB
+  window, so the wider window buys capacity headroom, not throughput; it is
+  not promoted under the throughput criteria in policies/tuning.yml. Evidence:
+  reports/ms-s1-unified-memory-benchmark/20261205/.
 parent_baseline: baseline
-benchmark_refs: []
+benchmark_refs:
+  - 20261205T131233Z-59a714b8
+  - 20261205T131240Z-c98a69d1
+  - 20261205T131250Z-75947fc2
+  - 20261205T131750Z-19b406dc
+  - 20261205T131804Z-dba20a9b
+  - 20261205T131811Z-9ca43b3a
 os_tuning:
   cpu:
     governor: null
