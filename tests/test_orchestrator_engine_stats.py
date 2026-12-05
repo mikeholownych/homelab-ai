@@ -143,9 +143,14 @@ def test_llama_cached_tokens_drive_prefix_hit_ratio_and_seconds_totals_are_publi
 def test_slots_supply_kv_usage_and_in_flight_tokens_when_metrics_have_no_kv_series():
     idle = extract("llama.cpp", LLAMA_NEW, [_slot(prompt=13107)])
     assert idle["kv_cache_usage"] == 13107 / 65536 and idle["generation_tokens_in_flight"] == 0   # retained context
-    busy = extract("llama.cpp", LLAMA_NEW, [_slot(prompt=100, decoded=300, processing=True, processed=23)])
-    assert abs(busy["kv_cache_usage"] - 400 / 65536) < 1e-9
-    assert (busy["generation_tokens_in_flight"], busy["prompt_tokens_in_flight"]) == (300, 23)
+    prefill = extract("llama.cpp", LLAMA_NEW, [_slot(prompt=4096, decoded=0, processing=True, processed=2048)])
+    assert abs(prefill["kv_cache_usage"] - 4096 / 65536) < 1e-9
+    assert (prefill["generation_tokens_in_flight"], prefill["prompt_tokens_in_flight"]) == (0, 2048)
+    # Once decoding begins (decoded > 0), llama-server has already committed the prompt tokens into
+    # llamacpp:prompt_tokens_total; prompt_tokens_in_flight must be 0 to avoid double-counting.
+    decoding = extract("llama.cpp", LLAMA_NEW, [_slot(prompt=100, decoded=300, processing=True, processed=23)])
+    assert abs(decoding["kv_cache_usage"] - 400 / 65536) < 1e-9
+    assert (decoding["generation_tokens_in_flight"], decoding["prompt_tokens_in_flight"]) == (300, 0)
 
 
 def test_an_engine_kv_series_wins_over_the_slots_estimate_and_bad_slots_are_ignored():
@@ -167,6 +172,34 @@ def test_live_counters_never_go_backwards_within_an_epoch_and_reset_on_engine_re
     # engine restarted: completed total decreased -> guard resets instead of holding the old high-water mark
     d = with_live_counters(stats(10, 0), c);                 assert d["generation_tokens_live"] == 10
     assert "generation_tokens_live" not in with_live_counters({"generation_tokens_total": 5.0}, None)
+
+
+def test_live_prompt_counter_does_not_double_count_on_prefill_to_decode_and_heals_when_idle():
+    from orchestrator_runtime.engine_stats import with_live_counters
+
+    # Full llama-server lifecycle for a 63,456-token prompt followed by 64 decoded tokens.
+    m0 = "llamacpp:prompt_tokens_total 70827\nllamacpp:tokens_predicted_total 198\nllamacpp:requests_processing 1\n"
+    m1 = "llamacpp:prompt_tokens_total 134283\nllamacpp:tokens_predicted_total 198\nllamacpp:requests_processing 1\n"
+    m2 = "llamacpp:prompt_tokens_total 134283\nllamacpp:tokens_predicted_total 262\nllamacpp:requests_processing 0\n"
+
+    s_pre = with_live_counters(extract("llama.cpp", m0, [_slot(prompt=63456, decoded=0, processing=True, processed=61440)]), None)
+    assert s_pre["prompt_tokens_live"] == 70827 + 61440
+    # Prefill completes, decode starts: prompt_tokens_total jumps +63456 while /slots still reports processed=63456.
+    s_dec = with_live_counters(extract("llama.cpp", m1, [_slot(prompt=63465, decoded=9, processing=True, processed=63456)]), s_pre)
+    assert s_dec["prompt_tokens_in_flight"] == 0.0
+    assert s_dec["prompt_tokens_live"] == 134283.0
+    assert s_dec["generation_tokens_live"] == 207.0
+    # Request finishes: counters settle cleanly without freezing future prompts.
+    s_idle = with_live_counters(extract("llama.cpp", m2, [_slot(prompt=63520, decoded=0, processing=False, processed=0)]), s_dec)
+    assert s_idle["prompt_tokens_live"] == 134283.0
+    assert s_idle["generation_tokens_live"] == 262.0
+
+    # Overshoot self-healing: two consecutive idle polls resync live to completed.
+    overshot = {"prompt_tokens_total": 100.0, "prompt_tokens_in_flight": 0.0, "prompt_tokens_live": 500.0,
+                "generation_tokens_total": 10.0, "generation_tokens_in_flight": 0.0, "generation_tokens_live": 10.0}
+    healed = with_live_counters({"prompt_tokens_total": 100.0, "prompt_tokens_in_flight": 0.0,
+                                 "generation_tokens_total": 10.0, "generation_tokens_in_flight": 0.0}, overshot)
+    assert healed["prompt_tokens_live"] == 100.0
 
 
 class _LlamaWithSlots(BaseHTTPRequestHandler):
@@ -198,7 +231,7 @@ def test_health_collects_slots_for_llama_cpp_and_publishes_live_fields():
         hm.collect_all_engine_stats()
         hm.collect_all_engine_stats()
         stats = hm.check()[1]["workers"]["w4"]["engine_stats"]
-        assert stats["generation_tokens_live"] == 450 and stats["prompt_tokens_live"] == 1020
+        assert stats["generation_tokens_live"] == 450 and stats["prompt_tokens_live"] == 1000
         assert abs(stats["kv_cache_usage"] - 250 / 65536) < 1e-9 and stats["prefix_cache_hit_ratio"] == 0.9
     finally:
         server.shutdown(); server.server_close()

@@ -64,6 +64,12 @@ pub struct Snapshot {
     pub e2e: Histogram,
     pub itl: Histogram,
     pub raw_samples: usize,
+    /// Optional upstream observation timestamp (epoch seconds, e.g. gateway `engine_stats.observed_at`).
+    pub observed_at: Option<f64>,
+    /// Optional count of prompt tokens currently in prefill (present for llama.cpp via gateway or /slots).
+    pub prompt_in_flight: Option<f64>,
+    /// Optional count of generation tokens currently decoding (present for llama.cpp via gateway or /slots).
+    pub gen_in_flight: Option<f64>,
 }
 
 /// Work observed *by this monitor process*, since it started watching this
@@ -284,6 +290,9 @@ impl Snapshot {
             e2e: histogram(samples, "vllm:e2e_request_latency_seconds"),
             itl: histogram(samples, "vllm:inter_token_latency_seconds"),
             raw_samples: samples.len(),
+            observed_at: samples.iter().find(|s| s.name == "aihost:observed_at").map(|s| s.value),
+            prompt_in_flight: samples.iter().find(|s| s.name == "aihost:prompt_tokens_in_flight").map(|s| s.value),
+            gen_in_flight: samples.iter().find(|s| s.name == "aihost:generation_tokens_in_flight").map(|s| s.value),
         }
     }
 
@@ -354,6 +363,72 @@ fn merge_hist<'a>(iter: impl Iterator<Item = &'a Histogram>) -> Histogram {
 // ---------------------------------------------------------------------------
 // rates between two snapshots
 // ---------------------------------------------------------------------------
+
+/// Reset-safe rate estimator for monotonic counters that may advance smoothly
+/// every poll (vLLM, llama.cpp decode) or in discrete multi-second batches
+/// (llama.cpp long-context prefill advancing by 2048 tokens every 5-9s).
+#[derive(Clone, Debug, Default)]
+pub struct RateTracker {
+    anchor_t: Option<f64>,
+    last_val: Option<f64>,
+    last_rate: f64,
+    last_delta: f64,
+    last_dt: f64,
+}
+
+impl RateTracker {
+    pub fn update(&mut self, t: f64, val: f64, active: bool) -> f64 {
+        let Some(prev_val) = self.last_val else {
+            self.last_val = Some(val);
+            self.anchor_t = Some(t);
+            return 0.0;
+        };
+        if val < prev_val {
+            // Counter reset (engine restart).
+            self.last_val = Some(val);
+            self.anchor_t = Some(t);
+            self.last_rate = 0.0;
+            self.last_delta = 0.0;
+            self.last_dt = 0.0;
+            return 0.0;
+        }
+        let anchor = self.anchor_t.unwrap_or(t);
+        let dt = t - anchor;
+        let delta = val - prev_val;
+        if delta > 0.0 {
+            let eff_dt = dt.max(0.001);
+            let rate = delta / eff_dt;
+            self.anchor_t = Some(t);
+            self.last_val = Some(val);
+            self.last_rate = rate;
+            self.last_delta = delta;
+            self.last_dt = eff_dt;
+            return rate;
+        }
+        if !active {
+            // Anchor at the idle boundary so the next active burst measures
+            // elapsed time from when work actually began.
+            self.anchor_t = Some(t);
+            self.last_rate = 0.0;
+            self.last_delta = 0.0;
+            self.last_dt = 0.0;
+            return 0.0;
+        }
+        if self.last_rate <= 0.0 {
+            return 0.0;
+        }
+        let elapsed = dt.max(0.0);
+        if elapsed <= self.last_dt {
+            self.last_rate
+        } else if elapsed <= (self.last_dt * 3.0).max(15.0) {
+            self.last_delta / elapsed
+        } else {
+            self.last_rate = 0.0;
+            self.last_delta = 0.0;
+            0.0
+        }
+    }
+}
 
 fn delta(prev: f64, cur: f64) -> f64 {
     // Counters reset (server restart) or report out of order: ignore it.
@@ -561,5 +636,39 @@ vllm:time_to_first_token_seconds_count 10.0
         assert!(!merged.has.itl);
         let d = derive(&bare, Instant::now(), &a, Instant::now(), None).0;
         assert_eq!(d.has, a.has, "derived values carry the snapshot's availability");
+    }
+
+    #[test]
+    fn rate_tracker_smooths_batch_quantized_prefill_and_drops_cleanly_when_idle() {
+        let mut rt = RateTracker::default();
+        // Idle for 600s: anchor advances to t=600 so the first batch uses true work duration.
+        assert_eq!(rt.update(0.0, 1000.0, false), 0.0);
+        assert_eq!(rt.update(600.0, 1000.0, false), 0.0);
+        // Active prefill starts: no jump until first 2048-token batch completes at t=608 (dt=8s -> 256 tok/s).
+        for t in 601..608 {
+            assert_eq!(rt.update(t as f64, 1000.0, true), 0.0);
+        }
+        assert!((rt.update(608.0, 3048.0, true) - 256.0).abs() < 1e-6);
+        // Between batches (t=609..616), holds ~256 tok/s instead of dropping to 0.
+        for t in 609..=616 {
+            assert!((rt.update(t as f64, 3048.0, true) - 256.0).abs() < 1e-6);
+        }
+        // If next batch takes longer (t=618, elapsed=10s > last_dt=8s), decays smoothly to 2048/10.
+        assert!((rt.update(618.0, 3048.0, true) - 204.8).abs() < 1e-6);
+        // Batch 2 completes at t=618 (+2048 over 10s -> 204.8 tok/s).
+        assert!((rt.update(618.0, 5096.0, true) - 204.8).abs() < 1e-6);
+        // Transitions to idle/decode (active=false): drops immediately to 0.
+        assert_eq!(rt.update(619.0, 5096.0, false), 0.0);
+    }
+
+    #[test]
+    fn rate_tracker_matches_instantaneous_rate_for_continuous_updates_and_handles_restart() {
+        let mut rt = RateTracker::default();
+        assert_eq!(rt.update(10.0, 100.0, true), 0.0);
+        assert!((rt.update(11.0, 112.0, true) - 12.0).abs() < 1e-6);
+        assert!((rt.update(12.0, 125.0, true) - 13.0).abs() < 1e-6);
+        // Engine restart: counter drops -> 0, then resumes accurately.
+        assert_eq!(rt.update(13.0, 5.0, true), 0.0);
+        assert!((rt.update(14.0, 17.0, true) - 12.0).abs() < 1e-6);
     }
 }

@@ -242,7 +242,7 @@ mod linux {
                 if is_ignored_port(sock.port) {
                     continue;
                 }
-                if !seen.insert((sock.addr, sock.port)) {
+                if !seen.insert(dedup_key(sock.addr, sock.port)) {
                     continue;
                 }
                 let via = match confidence {
@@ -266,7 +266,7 @@ mod linux {
             cache.retain(|inode, (at, _)| live_inodes.contains(inode) && at.elapsed() < FINGERPRINT_TTL);
             for sock in &listen_table {
                 if let Some((_, result)) = cache.get(&sock.inode) {
-                    if seen.insert((sock.addr, sock.port)) {
+                    if seen.insert(dedup_key(sock.addr, sock.port)) {
                         cached.extend(result.clone());
                     }
                 }
@@ -276,7 +276,7 @@ mod linux {
             if is_ignored_port(sock.port) {
                 continue;
             }
-            if seen.insert((sock.addr, sock.port)) {
+            if seen.insert(dedup_key(sock.addr, sock.port)) {
                 scanned.push((
                     sock.inode,
                     normalize_bind_addr(sock.addr),
@@ -583,6 +583,18 @@ mod linux {
             IpAddr::V4(v4) if v4.is_unspecified() => IpAddr::V4(Ipv4Addr::LOCALHOST),
             IpAddr::V6(v6) if v6.is_unspecified() => IpAddr::V6(Ipv6Addr::LOCALHOST),
             other => other,
+        }
+    }
+
+    /// Collapse IPv4 and IPv6 loopback/wildcard bindings on the same port into one
+    /// deduplication key so dual-stack servers (listening on both `0.0.0.0:P` and
+    /// `[::]:P`) are not probed and reported twice.
+    pub(super) fn dedup_key(addr: IpAddr, port: u16) -> (IpAddr, u16) {
+        let norm = normalize_bind_addr(addr);
+        if norm.is_loopback() {
+            (IpAddr::V4(Ipv4Addr::LOCALHOST), port)
+        } else {
+            (norm, port)
         }
     }
 
@@ -1088,6 +1100,17 @@ aihost_worker_health_status{worker_id=\"b0-live-tp1-worker1\"} 1
                 .expect("not ambiguous")
                 .expect("found");
             assert_eq!(found.url, "http://127.0.0.1:8000");
+        }
+
+        #[test]
+        fn dual_stack_wildcard_and_loopback_sockets_collapse_to_one_dedup_key() {
+            let v4_any = IpAddr::V4(Ipv4Addr::UNSPECIFIED);
+            let v6_any = IpAddr::V6(Ipv6Addr::UNSPECIFIED);
+            let v6_lo = IpAddr::V6(Ipv6Addr::LOCALHOST);
+            let lan = IpAddr::V4(Ipv4Addr::new(10, 0, 8, 6));
+            assert_eq!(dedup_key(v4_any, 18130), dedup_key(v6_any, 18130));
+            assert_eq!(dedup_key(v4_any, 18130), dedup_key(v6_lo, 18130));
+            assert_ne!(dedup_key(lan, 8101), dedup_key(v4_any, 8101));
         }
     }
 }

@@ -112,6 +112,9 @@ pub struct Runtime {
     pub derived: Derived,
     pub hist: Histories,
     pub prefix_hit_rate: Option<f64>,
+    prompt_rate: metrics::RateTracker,
+    gen_rate: metrics::RateTracker,
+    last_observed_at: Option<f64>,
     pub last_error: Option<String>,
     pub last_ok: Option<Instant>,
     pub started: Instant,
@@ -203,17 +206,37 @@ impl Runtime {
                 let snap = Snapshot::extract(&samples);
                 let now = Instant::now();
                 if !paused {
-                    let (derived, rate) = match &self.prev {
-                        Some((prev, t_prev)) => {
-                            self.session.accumulate(prev, &snap);
-                            metrics::derive(prev, *t_prev, &snap, now, self.prefix_hit_rate)
-                        }
-                        None => (metrics::initial(&snap), self.prefix_hit_rate),
-                    };
-                    self.prefix_hit_rate = rate;
-                    self.derived = derived;
-                    self.hist.push(&self.derived);
-                    self.prev = Some((snap.clone(), now));
+                    let same_upstream = matches!(
+                        (self.last_observed_at, snap.observed_at),
+                        (Some(prev_obs), Some(cur_obs)) if cur_obs <= prev_obs
+                    );
+                    if same_upstream {
+                        // Gateway returned the exact same engine observation as the previous poll:
+                        // keep the current rates instead of logging a false 0 tok/s dropout.
+                        self.hist.push(&self.derived);
+                    } else {
+                        let t = snap
+                            .observed_at
+                            .unwrap_or_else(|| now.duration_since(self.started).as_secs_f64());
+                        let (prompt_active, gen_active) =
+                            phase_active(snap.running > 0.0, snap.prompt_in_flight, snap.gen_in_flight);
+                        let prompt_tps = self.prompt_rate.update(t, snap.prompt_tokens, prompt_active);
+                        let gen_tps = self.gen_rate.update(t, snap.generation_tokens, gen_active);
+                        let (mut derived, rate) = match &self.prev {
+                            Some((prev, t_prev)) => {
+                                self.session.accumulate(prev, &snap);
+                                metrics::derive(prev, *t_prev, &snap, now, self.prefix_hit_rate)
+                            }
+                            None => (metrics::initial(&snap), self.prefix_hit_rate),
+                        };
+                        derived.prompt_tps = prompt_tps;
+                        derived.gen_tps = gen_tps;
+                        self.prefix_hit_rate = rate;
+                        self.derived = derived;
+                        self.hist.push(&self.derived);
+                        self.prev = Some((snap.clone(), now));
+                        self.last_observed_at = snap.observed_at;
+                    }
                 }
                 self.snapshot = Some(snap);
                 self.last_ok = Some(now);
@@ -299,6 +322,7 @@ pub struct App {
     /// Latest engine observation per worker, and the token rates derived from the last two *distinct*
     /// gateway observations (the gateway refreshes every ~10s, so most polls see the same sample).
     orch_prev_engine: std::collections::BTreeMap<String, orchestrator::EngineStats>,
+    orch_worker_trackers: std::collections::BTreeMap<String, (metrics::RateTracker, metrics::RateTracker)>,
     pub orch_worker_rates: std::collections::BTreeMap<String, orchestrator::EngineRates>,
     orch_rx: Option<Receiver<Option<orchestrator::Snapshot>>>,
     last_orch_poll: Instant,
@@ -362,6 +386,7 @@ impl App {
             orch_dispatch_rate: 0.0,
             orch_prev: None,
             orch_prev_engine: Default::default(),
+            orch_worker_trackers: Default::default(),
             orch_worker_rates: Default::default(),
             orch_rx: None,
             last_orch_poll: Instant::now() - ORCH_POLL_INTERVAL,
@@ -674,17 +699,36 @@ impl App {
             .collect();
         self.orch_worker_rates.retain(|name, _| present.contains(name));
         self.orch_prev_engine.retain(|name, _| present.contains(name));
+        self.orch_worker_trackers.retain(|name, _| present.contains(name));
         for (name, worker) in &snap.health.workers {
             let Some(cur) = &worker.engine_stats else { continue };
+            let running = cur.requests_running.unwrap_or(0.0) > 0.0;
+            let (prompt_active, gen_active) =
+                phase_active(running, cur.prompt_tokens_in_flight, cur.generation_tokens_in_flight);
+            let prompt_val = cur.prompt_tokens_live.or(cur.prompt_tokens_total);
+            let gen_val = cur.generation_tokens_live.or(cur.generation_tokens_total);
             match self.orch_prev_engine.get(name) {
                 Some(prev) if cur.observed_at > prev.observed_at => {
-                    if let Some(rates) = orchestrator::engine_rates(prev, cur) {
+                    if let (Some(pv), Some(gv)) = (prompt_val, gen_val) {
+                        let (pt, gt) = self.orch_worker_trackers.entry(name.clone()).or_default();
+                        let prompt_tps = pt.update(cur.observed_at, pv, prompt_active);
+                        let generation_tps = gt.update(cur.observed_at, gv, gen_active);
+                        self.orch_worker_rates.insert(
+                            name.clone(),
+                            orchestrator::EngineRates { prompt_tps, generation_tps },
+                        );
+                    } else if let Some(rates) = orchestrator::engine_rates(prev, cur) {
                         self.orch_worker_rates.insert(name.clone(), rates);
                     }
                     self.orch_prev_engine.insert(name.clone(), cur.clone());
                 }
                 Some(_) => {} // same observation as last time: keep the rates we already derived
                 None => {
+                    if let (Some(pv), Some(gv)) = (prompt_val, gen_val) {
+                        let (pt, gt) = self.orch_worker_trackers.entry(name.clone()).or_default();
+                        pt.update(cur.observed_at, pv, prompt_active);
+                        gt.update(cur.observed_at, gv, gen_active);
+                    }
                     self.orch_prev_engine.insert(name.clone(), cur.clone());
                 }
             }
@@ -866,6 +910,21 @@ fn discovered_instance_expired(rt: &Runtime, present: bool, now: Instant) -> boo
     now.saturating_duration_since(last_seen) >= DISCOVERED_DOWN_RETENTION
 }
 
+/// Determine whether prompt evaluation and token generation are each active for rate tracking.
+/// When `/slots` in-flight counts are available, this prevents the first prefill batch from
+/// spiking (anchored at prefill start even while `prompt_in_flight == 0`) and prevents the first
+/// decoded tokens from being averaged across the preceding prefill duration.
+fn phase_active(running: bool, prompt_in_flight: Option<f64>, gen_in_flight: Option<f64>) -> (bool, bool) {
+    if !running {
+        return (false, false);
+    }
+    match (prompt_in_flight, gen_in_flight) {
+        (Some(p), Some(g)) => (p > 0.0 || g == 0.0, g > 0.0),
+        (Some(p), None) => (p > 0.0, p == 0.0),
+        _ => (true, true),
+    }
+}
+
 fn make_runtime(settings: &Settings, def: InstanceDef) -> Result<Runtime> {
     let src = source::build(def.kind, &def.url, def.api_key.as_deref())?;
     let (vllm_version, max_model_len) = match def.kind {
@@ -885,6 +944,9 @@ fn make_runtime(settings: &Settings, def: InstanceDef) -> Result<Runtime> {
         derived: Derived::default(),
         hist: Histories::new(settings.history),
         prefix_hit_rate: None,
+        prompt_rate: metrics::RateTracker::default(),
+        gen_rate: metrics::RateTracker::default(),
+        last_observed_at: None,
         last_error: None,
         last_ok: None,
         started: Instant::now(),

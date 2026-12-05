@@ -129,8 +129,13 @@ fn once(defs: Vec<config::InstanceDef>) -> Result<()> {
             Ok(samples) => {
                 let snap = metrics::Snapshot::extract(&samples);
                 let model = snap.model.clone().unwrap_or_else(|| "-".into());
+                let ttft = if snap.has.ttft {
+                    format!("{:>9}/{:<8}", util::fmt_secs(snap.ttft.p50), util::fmt_secs(snap.ttft.p99))
+                } else {
+                    format!("{:>18}", "n/a")
+                };
                 println!(
-                    "{:<18} {:<10} {:<30} {:<26} {:>5.0} {:>6.0} {:>6.1}% {:>12} {:>12} {:>9}/{:<8}",
+                    "{:<18} {:<10} {:<30} {:<26} {:>5.0} {:>6.0} {:>6.1}% {:>12} {:>12} {}",
                     util::truncate_for_cli(&def.name, 18),
                     def.kind.label(),
                     util::truncate_for_cli(&util::short_url(&def.url), 30),
@@ -140,8 +145,7 @@ fn once(defs: Vec<config::InstanceDef>) -> Result<()> {
                     snap.kv_cache_usage * 100.0,
                     util::fmt_si(snap.prompt_tokens),
                     util::fmt_si(snap.generation_tokens),
-                    util::fmt_secs(snap.ttft.p50),
-                    util::fmt_secs(snap.ttft.p99),
+                    ttft,
                 );
             }
             Err(err) => {
