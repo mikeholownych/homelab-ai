@@ -131,22 +131,30 @@ inference_service_workers:
 inference_service_retired_units: [llama-hip-qwen3-8-27b.service]
 inference_service_retired_unit_files: [/etc/systemd/system/llama-hip-qwen3-8-27b.service]
 
-# Vulkan/RADV A/B candidate (2026-12-05). The Strix Halo backend-crossover evidence shows Vulkan/RADV wins decode
-# 12-28% on Qwen GGUF rows while HIP wins long-prompt prefill, and this host was only ever measured on HIP then Gufo,
-# never Vulkan. Declared but DISABLED: the Gufo worker owns the APU. Baseline context: /proc/cmdline carries no
-# amdgpu params and GTT is ~61 GiB (docs/tuning.md section 15); the guide's ~124 GiB window was tested and not promoted.
-# A/B procedure (production interruption, one engine per APU):
+# Vulkan/RADV A/B candidate (2026-12-05) — BLOCKED, do not enable as-is.
+# The Strix Halo backend-crossover evidence shows Vulkan/RADV wins decode 12-28% on Qwen GGUF rows while HIP wins
+# long-prompt prefill, and this host was only ever measured on HIP then Gufo, never Vulkan. Declared but DISABLED.
+# BLOCKER: the newest published stock Vulkan image (server-vulkan-b5350) exits on
+# "unknown model architecture: 'qwen35'" for Qwen3.8-27B. The working HIP image is b12464 (AMD build,
+# revision d3c3e242, digest sha256:9c44da4d...). A Vulkan build >= b12464 is required first: either build
+# llama.cpp with -DGGML_VULKAN=ON from that revision, or run the backend A/B on a model b5350 supports
+# (Qwen3.6-35B-A3B / Qwen3-Coder-30B), which are the models the guide's crossover table actually used.
+# Baseline context: /proc/cmdline carries no amdgpu params and GTT is ~61 GiB (docs/tuning.md section 15);
+# the guide's ~124 GiB window was tested and not promoted.
+# A/B procedure once a supported image is pinned (production interruption, one engine per APU):
 #   1. systemctl stop aihost-gufo-worker.service
 #   2. ansible-playbook playbooks/site.yml -i inventory/production --tags llama_cpp_vulkan \
 #        -e llama_cpp_vulkan_enabled=true -e inference_service_enabled=false
-#   3. measure pp512/tg128 and a real 64k prompt against http://127.0.0.1:8111/v1
-#   4. revert: -e llama_cpp_vulkan_enabled=false and reconverge inference_service (re-enables Gufo)
-# Parity: same GGUF, context and argv as llama_cpp_hip_workers.qwen3_8_27b_q4km. The guide's tuned point is
-# -b 2048 -ub 512; A/B that flag pair separately rather than in this first run.
+#   3. measure with research/capability-mix/harness/engine_bench.py at 1k/16k/45k/65k, 64 tokens, thinking off
+#   4. revert: -e llama_cpp_vulkan_enabled=false, then systemctl start aihost-gufo-worker.service
+# Parity: same GGUF and context as llama_cpp_hip_workers.qwen3_8_27b_q4km, except -fa is a boolean in current
+# builds ("-fa", not "-fa on"). The guide's tuned point is -b 2048 -ub 512; A/B that flag pair separately.
 llama_cpp_vulkan_enabled: false
 llama_cpp_vulkan_image: ghcr.io/ggml-org/llama.cpp
-# server-vulkan-b4731 (the image bundles Ubuntu 26.04 mesa-vulkan-drivers / RADV, so no host ICD mount is needed).
-llama_cpp_vulkan_digest: "sha256:db3dd6abaaf6a049fa696a83a5caaefdd0980c8d9b3f4835069d0135592e93f3"
+# server-vulkan-b5350 (bundles Ubuntu 26.04 mesa-vulkan-drivers / RADV, so no host ICD mount is needed).
+# Verified 2026-12-05 on this host: RADV GFX1151 enumerates with --group-add keep-groups; without it ggml falls
+# back to llvmpipe/CPU. The role's require_gpu guard fails closed on that fallback.
+llama_cpp_vulkan_digest: "sha256:9852e5cea8915e0ca988d269396f7e1a24eacd29d3515883e224371796894e8a"
 llama_cpp_vulkan_host: "127.0.0.1"
 llama_cpp_vulkan_api_key_required: false
 llama_cpp_vulkan_workers:
@@ -157,7 +165,8 @@ llama_cpp_vulkan_workers:
     port: 8111
     context: 65536
     model_file: qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf
-    args: ["-ngl", "99", "-fa", "on", "--jinja", "-np", "1", "--metrics"]
+    # Current builds declare -fa as a boolean flag (no "on" value); "-fa on" exits with "invalid argument: on".
+    args: ["-ngl", "99", "-fa", "--jinja", "-np", "1", "--metrics"]
 
 # capability-mix bolt-ons (not yet enabled; no unit, worker record, alias or firewall rule exists for them):
 # r-ocr: GLM-OCR llama.cpp multimodal, on demand, 127.0.0.1:8021 (research/capability-mix/r-ocr-lab.md)
