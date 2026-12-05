@@ -1,0 +1,42 @@
+== start vllm 2026-12-05T05:15:35Z
+busy (25 journal lines), waiting
+busy (41 journal lines), waiting
+busy (46 journal lines), waiting
+busy (46 journal lines), waiting
+busy (46 journal lines), waiting
+busy (46 journal lines), waiting
+busy (46 journal lines), waiting
+busy (46 journal lines), waiting
+== restore 2026-12-05T05:19:16Z
+Terminated                 sleep 30
+restored: worker1 active on 8000
+== start vllm 2026-12-05T05:19:32Z
+idle confirmed
+== arm: MTP3
+76a3896971bad47b1411e2eaa95f6a1ab38aed48210d7bc05bb6d9f9b67e25c4
+== restore 2026-12-05T05:23:26Z
+Terminated                 sleep 5
+restored: worker1 active on 8000
+== start vllm 2026-12-05T05:24:11Z
+idle confirmed
+== arm: MTP3
+7ce6b32f012560c3adb3b1bd45fa97f9b2dbe9a8308a7a0bda1d089fcac6c8c5
+mtp3 ready 2026-12-05T05:29:25Z
+{"label": "5820-vllm-int4-mtp3", "target_tokens": 1000, "prompt_tokens": 1016, "completion_tokens": 64, "cached_tokens": null, "ttft_s": 0.891, "prefill_tok_s": 1140, "wall_s": 2.21, "decode_tok_s": 48.5, "finish": "length", "text_chars": 282}
+{"label": "5820-vllm-int4-mtp3", "target_tokens": 16000, "prompt_tokens": 15653, "completion_tokens": 64, "cached_tokens": null, "ttft_s": 15.69, "prefill_tok_s": 998, "wall_s": 17.23, "decode_tok_s": 41.7, "finish": "length", "text_chars": 290}
+{"label": "5820-vllm-int4-mtp3", "target_tokens": 45000, "prompt_tokens": 43945, "completion_tokens": 64, "cached_tokens": null, "ttft_s": 55.222, "prefill_tok_s": 796, "wall_s": 56.97, "decode_tok_s": 36.6, "finish": "length", "text_chars": 290}
+{"label": "5820-vllm-int4-mtp3", "target_tokens": 65000, "prompt_tokens": 63453, "completion_tokens": 64, "cached_tokens": null, "ttft_s": 91.285, "prefill_tok_s": 695, "wall_s": 93.23, "decode_tok_s": 32.8, "finish": "length", "text_chars": 290}
+{"label": "5820-vllm-int4-mtp3", "test": "tools", "tool_calls": 0, "names": [], "has_17x19": false, "wall_s": 0.7, "finish": "stop", "chars": 0}
+{"label": "5820-vllm-int4-mtp3", "test": "coherence", "completion_tokens": 234, "finish": "stop", "chars": 759, "max_repeated_ngram": 1, "ok": true}
+== arm: no MTP
+95ff6a49680ba0fe72905f6a986703c845ef8581bfa55957d0776fcf05b0f652
+nomtp ready 2026-12-05T05:35:51Z
+{"label": "5820-vllm-int4-nomtp", "target_tokens": 1000, "prompt_tokens": 1017, "completion_tokens": 64, "cached_tokens": null, "ttft_s": 1.016, "prefill_tok_s": 1001, "wall_s": 3.14, "decode_tok_s": 30.1, "finish": "length", "text_chars": 282}
+{"label": "5820-vllm-int4-nomtp", "target_tokens": 16000, "prompt_tokens": 15653, "completion_tokens": 64, "cached_tokens": null, "ttft_s": 15.416, "prefill_tok_s": 1015, "wall_s": 17.61, "decode_tok_s": 29.1, "finish": "length", "text_chars": 290}
+{"label": "5820-vllm-int4-nomtp", "target_tokens": 45000, "prompt_tokens": 43944, "completion_tokens": 64, "cached_tokens": null, "ttft_s": 53.72, "prefill_tok_s": 818, "wall_s": 56.09, "decode_tok_s": 27.1, "finish": "length", "text_chars": 290}
+{"label": "5820-vllm-int4-nomtp", "target_tokens": 65000, "prompt_tokens": 63457, "completion_tokens": 64, "cached_tokens": null, "ttft_s": 88.444, "prefill_tok_s": 717, "wall_s": 90.91, "decode_tok_s": 25.9, "finish": "length", "text_chars": 290}
+{"label": "5820-vllm-int4-nomtp", "test": "tools", "tool_calls": 0, "names": [], "has_17x19": false, "wall_s": 1.46, "finish": "stop", "chars": 0}
+{"label": "5820-vllm-int4-nomtp", "test": "coherence", "completion_tokens": 234, "finish": "stop", "chars": 759, "max_repeated_ngram": 1, "ok": true}
+== done 2026-12-05T05:38:48Z
+== restore 2026-12-05T05:38:48Z
+restored: worker1 active on 8000

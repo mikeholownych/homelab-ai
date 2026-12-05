@@ -1,0 +1,21 @@
+== start quality 2026-12-05T05:40:26Z
+{"label": "5820-vllm-int4", "passed": 10, "total": 11, "failures": [{"task": "tool", "note": ""}]}
+{"label": "5820-vllm-int4", "task": "tool", "note": ""}
+== done 2026-12-05T05:43:38Z
+== restore 2026-12-05T05:43:44Z
+== start quality 2026-12-05T05:44:47Z
+== start quality 2026-12-05T05:50:40Z
+Terminated                 sleep 5
+== restore 2026-12-05T05:51:23Z
+restored
+== start quality 2026-12-05T05:53:29Z
+Terminated                 sleep 30
+== restore 2026-12-05T05:59:03Z
+Terminated                 sleep 5
+== restore 2026-12-05T05:59:03Z
+restored
+== start quality 2026-12-05T06:04:22Z
+{"label": "5820-vllm-int4", "passed": 11, "total": 11, "failures": []}
+== done 2026-12-05T06:08:35Z
+== restore 2026-12-05T06:08:41Z
+restored

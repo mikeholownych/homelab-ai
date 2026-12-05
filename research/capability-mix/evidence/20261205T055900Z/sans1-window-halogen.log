@@ -1,0 +1,40 @@
+== start halogen 2026-12-05T05:08:19Z
+busy (162 journal lines), waiting
+busy (170 journal lines), waiting
+busy (146 journal lines), waiting
+busy (132 journal lines), waiting
+busy (128 journal lines), waiting
+busy (124 journal lines), waiting
+busy (144 journal lines), waiting
+busy (136 journal lines), waiting
+busy (128 journal lines), waiting
+busy (106 journal lines), waiting
+busy (96 journal lines), waiting
+busy (86 journal lines), waiting
+busy (78 journal lines), waiting
+busy (70 journal lines), waiting
+busy (62 journal lines), waiting
+busy (56 journal lines), waiting
+busy (48 journal lines), waiting
+busy (30 journal lines), waiting
+busy (10 journal lines), waiting
+busy (26 journal lines), waiting
+busy (26 journal lines), waiting
+busy (26 journal lines), waiting
+== restore 2026-12-05T05:19:12Z
+Terminated                 sleep 30
+restored: worker active on 8101
+== start halogen 2026-12-05T05:19:31Z
+idle confirmed
+b916f9afe404fe6c3dfee0bb6063c2dc87fe97ed6b1586f4f8a40cce760cc281
+ready 2026-12-05T05:20:09Z
+{"label": "sans1-halogen", "target_tokens": 1000, "prompt_tokens": 1016, "completion_tokens": 64, "cached_tokens": 0, "ttft_s": 1.5, "prefill_tok_s": 677, "wall_s": 3.2, "decode_tok_s": 37.6, "finish": "length", "text_chars": 278, "timings": {"prompt_n": 1016, "predicted_n": 64, "prompt_ms": 1465.0, "predicted_ms": 1700.2, "prompt_per_second": 693.515, "predicted_per_second": 37.643, "cache_n": 0, "disk_restore_n": 0, "disk_restore_ms": 0.0, "draft_n": 96, "draft_n_accepted": 42, "speculation": {"drafter": "mtp", "rounds": 21, "head": {"rounds": 21, "drafted": 96, "accepted": 42}, "lookup": {"rounds": 0, "drafted": 0, "accepted": 0}, "grammar": {"rounds": 0, "drafted": 0, "accepted": 0}}}}
+{"label": "sans1-halogen", "target_tokens": 16000, "prompt_tokens": 15653, "completion_tokens": 64, "cached_tokens": 0, "ttft_s": 22.166, "prefill_tok_s": 706, "wall_s": 24.33, "decode_tok_s": 29.5, "finish": "length", "text_chars": 282, "timings": {"prompt_n": 15653, "predicted_n": 64, "prompt_ms": 22135.3, "predicted_ms": 2165.6, "prompt_per_second": 707.151, "predicted_per_second": 29.553, "cache_n": 0, "disk_restore_n": 0, "disk_restore_ms": 0.0, "prefix_n": 6, "draft_n": 89, "draft_n_accepted": 42, "speculation": {"drafter": "mtp", "rounds": 21, "head": {"rounds": 21, "drafted": 89, "accepted": 42}, "lookup": {"rounds": 0, "drafted": 0, "accepted": 0}, "grammar": {"rounds": 0, "drafted": 0, "accepted": 0}}}}
+{"label": "sans1-halogen", "target_tokens": 45000, "prompt_tokens": 43942, "completion_tokens": 64, "cached_tokens": 0, "ttft_s": 76.993, "prefill_tok_s": 571, "wall_s": 79.81, "decode_tok_s": 22.7, "finish": "length", "text_chars": 282, "timings": {"prompt_n": 43942, "predicted_n": 64, "prompt_ms": 76933.1, "predicted_ms": 2808.5, "prompt_per_second": 571.172, "predicted_per_second": 22.788, "cache_n": 0, "disk_restore_n": 0, "disk_restore_ms": 0.0, "prefix_n": 6, "draft_n": 70, "draft_n_accepted": 41, "speculation": {"drafter": "mtp", "rounds": 22, "head": {"rounds": 22, "drafted": 70, "accepted": 41}, "lookup": {"rounds": 0, "drafted": 0, "accepted": 0}, "grammar": {"rounds": 0, "drafted": 0, "accepted": 0}}}}
+{"label": "sans1-halogen", "target_tokens": 65000, "prompt_tokens": 63457, "completion_tokens": 64, "cached_tokens": 0, "ttft_s": 123.926, "prefill_tok_s": 512, "wall_s": 127.4, "decode_tok_s": 18.4, "finish": "length", "text_chars": 278, "timings": {"prompt_n": 63457, "predicted_n": 64, "prompt_ms": 123830.0, "predicted_ms": 3463.5, "prompt_per_second": 512.453, "predicted_per_second": 18.478, "cache_n": 0, "disk_restore_n": 0, "disk_restore_ms": 0.0, "prefix_n": 6, "draft_n": 68, "draft_n_accepted": 39, "speculation": {"drafter": "mtp", "rounds": 24, "head": {"rounds": 24, "drafted": 68, "accepted": 39}, "lookup": {"rounds": 0, "drafted": 0, "accepted": 0}, "grammar": {"rounds": 0, "drafted": 0, "accepted": 0}}}}
+{"label": "sans1-halogen", "test": "tools", "tool_calls": 9, "names": ["calculator", null, null, null, null, null, null, null, null], "has_17x19": false, "wall_s": 1.16, "finish": "tool_calls", "chars": 0}
+{"label": "sans1-halogen", "test": "coherence", "completion_tokens": 236, "finish": "stop", "chars": 768, "max_repeated_ngram": 1, "ok": true}
+{"label": "sans1-halogen", "passed": 11, "total": 11, "failures": []}
+== done 2026-12-05T05:24:14Z
+== restore 2026-12-05T05:24:14Z
+restored: worker active on 8101

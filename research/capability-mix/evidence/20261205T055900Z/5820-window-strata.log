@@ -1,0 +1,105 @@
+== start strata 2026-12-05T05:40:27Z
+idle confirmed
+strata: /var/lib/local-ai/strata-window is a system folder, and Strata should not keep model files there. Pick another folder you own, for example ~/strata-models. Nothing was downloaded or changed.
+launch returned 2 2026-12-05T05:40:37Z
+== restore 2026-12-05T05:44:19Z
+Terminated                 sleep 5
+restored: worker2 active on 8001
+== start strata 2026-12-05T05:45:01Z
+idle confirmed
+    These files are coder IQ1_M.
+[!] The engine for Intel cards is used, now and next time. `strata launch --backend auto` goes back to the PC's own choice.
+[!] The Arc Pro B65 is a B-series Arc card. It is new to Strata and we have not tested it ourselves, so pictures or long answers may fail on it. If something fails, start again with --vision off to turn pictures off, and tell us at https://github.com/Niko1221/Strata/issues (say it is a B-series card and attach the engine log).
+Main: GPU 2 (--gpu 1) Arc Pro B65. Off: GPU 1 (--gpu 0) Arc Pro B65.
+    Checking the engine for this computer…
+    No engine is installed yet. Getting the one for your graphics card…
+    Reading the signed update feed
+    Downloading engine 0.1.73 linux-x86_64-sycl (189 MB)
+    Downloading the engine… 0%
+    Downloading the engine… 6%
+    Downloading the engine… 12%
+    Downloading the engine… 17%
+    Downloading the engine… 22%
+    Downloading the engine… 27%
+    Downloading the engine… 31%
+    Downloading the engine… 37%
+    Downloading the engine… 42%
+    Downloading the engine… 46%
+    Downloading the engine… 52%
+    Downloading the engine… 56%
+    Downloading the engine… 62%
+    Downloading the engine… 69%
+    Downloading the engine… 74%
+    Downloading the engine… 80%
+    Downloading the engine… 86%
+    Downloading the engine… 91%
+    Downloading the engine… 96%
+    Downloading the engine… 100%
+    Unpacking 0.1.73 linux-x86_64-sycl
+    Checking the package signature and every file
+    Test-starting engine 0.1.73 linux-x86_64-sycl before switching to it
+    Switching to engine 0.1.73 linux-x86_64-sycl
+    Engine 0.1.73 is installed and will be used on the next start
+    The engine is installed.
+    Preparing the model files for this graphics card (once, a few minutes; nothing is downloaded)…
+[!] Used your prepared model files and wrote the run settings (strata-coder-iq1_m.json); this card is not one the built-in downloader sets up.
+    Writing this launch's settings…
+    Settings are saved.
+    Starting the engine and loading the model. The first start can take a few minutes.
+    Loading the model… 15 s
+    The model is loaded and answering.
+    Ready: http://127.0.0.1:18122
+    Strata is serving.
+
+Strata is serving.
+  This computer  http://127.0.0.1:18122/v1
+  Anthropic apps http://127.0.0.1:18122   (Claude Code: ANTHROPIC_BASE_URL, no /v1 at the end)
+  Engine log     /root/.local/state/strata/launch/iq1_m-64k.engine.log   (follow it: strata logs --follow)
+[!] The downloader built into this Terminal sets up NVIDIA and AMD cards only (Intel Arc cards have a separate installer), so Strata wrote the run settings itself from the prepared model files already on this computer (strata-coder-iq1_m.json). No model files were downloaded.
+  Watch it:    strata monitor --url http://127.0.0.1:18122
+  Connect an app:  strata connect opencode      Stop:  strata launch --stop
+  To keep these settings for next time, add --save-preset NAME.
+launch returned 0 2026-12-05T05:46:03Z
+serving qwen3.8-flash-next-coder-iq1_m
+{"label": "5820-strata-iq1m", "target_tokens": 1000, "prompt_tokens": 1017, "completion_tokens": 64, "cached_tokens": 0, "ttft_s": 20.35, "prefill_tok_s": 50, "wall_s": 23.02, "decode_tok_s": 24.0, "finish": "length", "text_chars": 286, "timings": {"cache_n": 0, "prompt_n": 1017, "prompt_ms": 20303.4, "prompt_per_token_ms": 19.964, "prompt_per_second": 50.1, "predicted_n": 64, "predicted_ms": 2697.5, "predicted_per_token_ms": 42.148, "predicted_per_second": 23.7, "draft_n": 7, "draft_n_accepted": 6}}
+{"label": "5820-strata-iq1m", "target_tokens": 16000, "prompt_tokens": 15651, "completion_tokens": 64, "cached_tokens": 0, "ttft_s": 8.949, "prefill_tok_s": 1749, "wall_s": 10.62, "decode_tok_s": 38.4, "finish": "length", "text_chars": 286, "timings": {"cache_n": 0, "prompt_n": 15651, "prompt_ms": 8901.9, "prompt_per_token_ms": 0.569, "prompt_per_second": 1758.2, "predicted_n": 64, "predicted_ms": 1694.6, "predicted_per_token_ms": 26.478, "predicted_per_second": 37.8, "draft_n": 10, "draft_n_accepted": 6}}
+{"label": "5820-strata-iq1m", "target_tokens": 45000, "prompt_tokens": 43944, "completion_tokens": 64, "cached_tokens": 0, "ttft_s": 23.285, "prefill_tok_s": 1887, "wall_s": 24.98, "decode_tok_s": 37.7, "finish": "length", "text_chars": 286, "timings": {"cache_n": 0, "prompt_n": 43944, "prompt_ms": 23215.7, "prompt_per_token_ms": 0.528, "prompt_per_second": 1892.9, "predicted_n": 64, "predicted_ms": 1725.0, "predicted_per_token_ms": 26.953, "predicted_per_second": 37.1, "draft_n": 10, "draft_n_accepted": 6}}
+{"label": "5820-strata-iq1m", "test": "tools", "tool_calls": 10, "names": ["calculator", null, null, null, null, null, null, null, null, null], "has_17x19": false, "wall_s": 2.55, "finish": "tool_calls", "chars": 0}
+{"label": "5820-strata-iq1m", "test": "coherence", "completion_tokens": 128, "finish": "length", "chars": 540, "max_repeated_ngram": 2, "ok": true}
+== done 2026-12-05T05:47:08Z
+== restore 2026-12-05T05:47:08Z
+restored: worker2 active on 8001
+== start strata 2026-12-05T05:53:29Z
+busy (6), waiting
+busy (6), waiting
+busy (6), waiting
+busy (5), waiting
+idle confirmed
+    These files are coder IQ1_M.
+[!] The engine for Intel cards is used, now and next time. `strata launch --backend auto` goes back to the PC's own choice.
+[!] The Arc Pro B65 is a B-series Arc card. It is new to Strata and we have not tested it ourselves, so pictures or long answers may fail on it. If something fails, start again with --vision off to turn pictures off, and tell us at https://github.com/Niko1221/Strata/issues (say it is a B-series card and attach the engine log).
+Main: GPU 2 (--gpu 1) Arc Pro B65. Off: GPU 1 (--gpu 0) Arc Pro B65.
+    Checking the engine for this computer…
+    Engine 0.1.73 (sycl) is installed.
+    coder IQ1_M is already installed with these choices.
+    Writing this launch's settings…
+    Settings are saved.
+    Starting the engine and loading the model. The first start can take a few minutes.
+    Loading the model… 15 s
+    The model is loaded and answering.
+    Ready: http://127.0.0.1:18122
+    Strata is serving.
+
+Strata is serving.
+  This computer  http://127.0.0.1:18122/v1
+  Anthropic apps http://127.0.0.1:18122   (Claude Code: ANTHROPIC_BASE_URL, no /v1 at the end)
+  Engine log     /root/.local/state/strata/launch/iq1_m-64k.engine.log   (follow it: strata logs --follow)
+  Watch it:    strata monitor --url http://127.0.0.1:18122
+  Connect an app:  strata connect opencode      Stop:  strata launch --stop
+  To keep these settings for next time, add --save-preset NAME.
+launch returned 0 2026-12-05T05:56:08Z
+serving qwen3.8-flash-next-coder-iq1_m
+{"label": "5820-strata-iq1m", "passed": 11, "total": 11, "failures": []}
+== done 2026-12-05T05:56:41Z
+== restore 2026-12-05T05:56:41Z
+restored: worker2 active on 8001
