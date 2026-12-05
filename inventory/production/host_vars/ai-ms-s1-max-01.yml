@@ -84,6 +84,8 @@ llama_cpp_hip_workers:
 # 273 / 10.5 on llama.cpp HIP; 11/11 quality. Gufo does not enforce API keys; the worker is
 # firewalled to the 5820 gateway (ufw: 8101 only from 10.0.8.5), which is the documented trade.
 inference_service_enabled: true
+# Rootless podman storage lives on the data volume on this host; the unit needs it writable.
+inference_service_storage_root: /var/lib/local-ai/podman-aihost-runtime
 inference_service_workers:
   - name: aihost-gufo-worker.service
     worker_id: ms-s1-gufo-qwen38-27b

@@ -6,6 +6,8 @@ inference_service_enabled: false
 inference_service_user: "{{ host_runtime_account.name | default('aihost-runtime') }}"
 inference_service_home: "{{ host_runtime_account.home | default('/var/lib/aihost-runtime') }}"
 inference_service_uid: "{{ host_runtime_uid | default(999) }}"
+# Rootless podman storage root when it lives outside the runtime account home (MS-S1 uses the data volume).
+inference_service_storage_root: ""
 inference_service_log_dir: /var/log/local-ai/engines
 inference_service_config_dir: /etc/local-ai/engines
 inference_service_workers: []
