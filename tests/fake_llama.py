@@ -27,6 +27,8 @@ class FakeLlama:
         self.finish_reason = "stop"
         self.content = "ok"
         self.reasoning_content = ""
+        # llama.cpp emits reasoning_content; vLLM 0.34 emits the renamed `reasoning` field.
+        self.reasoning_key = "reasoning_content"
         self.fail_status: int | None = None
         self.requests: list[dict[str, Any]] = []
         self.aborted = 0
@@ -144,7 +146,7 @@ class FakeLlama:
                     reasoning = fake.reasoning_content
                     self._json(200, {
                         "choices": [{"finish_reason": fake.finish_reason,
-                                     "message": {"content": fake.content, "reasoning_content": reasoning}}],
+                                     "message": {"content": fake.content, fake.reasoning_key: reasoning}}],
                         "usage": {"prompt_tokens": 7, "completion_tokens": 3},
                         "timings": {"prompt_ms": 5.0, "predicted_ms": 30.0, "predicted_n": 3},
                     })

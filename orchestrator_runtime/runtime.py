@@ -43,6 +43,28 @@ SAFETY_MARGIN_TOKENS = 16
 MIN_COMPLETION_TOKENS = 64
 # Remembered requests for outcome reporting (R10) and escalation lookups (R3).
 _OUTCOME_INDEX_SIZE = 10_000
+
+
+def reasoning_of(value: dict[str, Any]) -> str:
+    """The reasoning text from a worker message or delta.
+
+    llama.cpp uses ``reasoning_content``; vLLM 0.34 renamed the field to
+    ``reasoning`` (entrypoints/openai/chat_completion/protocol.py deliberately maps the
+    deprecated name). Accept both so a vLLM worker reaches the same downstream contract.
+    """
+    text = value.get("reasoning_content")
+    if not isinstance(text, str):
+        text = value.get("reasoning")
+    return text if isinstance(text, str) else ""
+
+
+def normalize_reasoning_delta(delta: dict[str, Any]) -> dict[str, Any]:
+    """Carry a streaming delta's vLLM ``reasoning`` under ``reasoning_content``."""
+    if "reasoning" not in delta or "reasoning_content" in delta:
+        return delta
+    out = dict(delta)
+    out["reasoning_content"] = out.pop("reasoning")
+    return out
 # Qualification state found at dispatch time -> the CAIS failure the client receives.
 _CAIS_LAPSED = {"revoked": "qualification_revoked", "suspended": "qualification_suspended",
                 "expired": "qualification_expired", "context_unsupported": "context_unsupported"}
@@ -392,14 +414,16 @@ class OpenAIProviderAdapter:
             raise ProviderError(f"provider request failed: {error}") from error
         choice = (body.get("choices") or [{}])[0]
         message = choice.get("message") or {}
+        content = message.get("content")
         output = {
-            "content": message.get("content", ""),
+            "content": content if isinstance(content, str) else "",
             "tool_calls": message.get("tool_calls", []),
             "provider_status": status,
             "provider_finish_reason": choice.get("finish_reason"),
         }
-        if message.get("reasoning_content"):
-            output["reasoning_content"] = message["reasoning_content"]
+        reasoning_text = reasoning_of(message)
+        if reasoning_text:
+            output["reasoning_content"] = reasoning_text
         if isinstance(body.get("usage"), dict):
             output["usage"] = body["usage"]
         if isinstance(body.get("timings"), dict):
@@ -493,8 +517,9 @@ class OpenAIProviderAdapter:
                     delta = choice.get("delta") or {}
                     if isinstance(delta.get("content"), str):
                         content.append(delta["content"])
-                    if isinstance(delta.get("reasoning_content"), str):
-                        reasoning.append(delta["reasoning_content"])
+                    reasoning_text = reasoning_of(delta)
+                    if reasoning_text:
+                        reasoning.append(reasoning_text)
                     for call in delta.get("tool_calls") or []:
                         index = int(call.get("index", 0))
                         current = tool_calls.setdefault(index, {"id": "", "type": "function", "function": {"name": "", "arguments": ""}})
@@ -510,7 +535,8 @@ class OpenAIProviderAdapter:
                 # A normalized frame: the gateway owns its response id/model and sends its own final frame.
                 if choices:
                     on_chunk({"choices": [{"index": choices[0].get("index", 0),
-                                            "delta": choices[0].get("delta") or {}, "finish_reason": None}]})
+                                            "delta": normalize_reasoning_delta(choices[0].get("delta") or {}),
+                                            "finish_reason": None}]})
             if not saw_done and finish_reason is None:
                 # The connection ended with neither a finish chunk nor [DONE]: the worker died or was killed mid-generation.
                 # Reporting that as a normal "stop" would hand the client a truncated answer as if it were complete.

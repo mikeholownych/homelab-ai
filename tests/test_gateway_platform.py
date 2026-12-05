@@ -186,6 +186,32 @@ def test_reasoning_budget_exhaustion_and_truncation_are_reported_not_hidden(fake
     assert record["termination"] == "output_limit" and record["reasoning_budget_exhausted"] is True
 
 
+def test_vllm_reasoning_field_reaches_the_gateway_contract(fakes, tmp_path):
+    """vLLM 0.34 renamed reasoning_content to reasoning; the gateway must still emit reasoning_content.
+
+    Without the alias the lead route returned the trace inline (or dropped it) even though the
+    engine's answer was correct.
+    """
+    fake = fakes()
+    fake.reasoning_key = "reasoning"
+    fake.reasoning_content = "thought... "
+    fake.content = "answer"
+    routes = [{"id": "d", "match": {}, "pool": "lead", "reasoning": {"mode": "on", "budget": 512, "answer_allowance": 1024}}]
+    runtime = build(tmp_path, [(llama_worker("w1", fake, reasoning_budget=512), fake)], routes=routes)
+    result = runtime.complete(chat())
+    message = result["response"]["choices"][0]["message"]
+    assert message["content"] == "answer"
+    assert message["reasoning_content"] == "thought... "
+
+
+def test_vllm_streaming_reasoning_delta_is_renamed():
+    from orchestrator_runtime.runtime import normalize_reasoning_delta, reasoning_of
+    assert normalize_reasoning_delta({"reasoning": "x"})["reasoning_content"] == "x"
+    assert normalize_reasoning_delta({"reasoning_content": "keep", "reasoning": "drop"})["reasoning_content"] == "keep"
+    assert reasoning_of({"reasoning": "x"}) == "x"
+    assert reasoning_of({"reasoning_content": "y"}) == "y"
+
+
 # ============================================================ admission, priority, fairness, deadlines (R2/R7)
 def test_queue_full_and_max_wait_return_429_with_retry_after(fakes, tmp_path):
     fake = fakes()
