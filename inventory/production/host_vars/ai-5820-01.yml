@@ -237,6 +237,8 @@ inference_service_workers:
       - "--enable-auto-tool-choice"
       - "--tool-call-parser"
       - "qwen3_coder"
+      - "--reasoning-parser"
+      - "qwen3"
       - "--speculative-config"
       - '{"method":"qwen3_5_mtp","num_speculative_tokens":3}'
       - "--api-key"
