@@ -2360,6 +2360,11 @@ class OrchestratorRuntime:
                 itl = pred_per_token_ms / 1000.0
                 itl_provenance = "engine_reported_timings"
 
+        # The non-streaming path observes this from engine timings; streaming TTFT was only recorded in
+        # telemetry. Publish it to the per-worker histogram so /health and the trial summary see it.
+        if ttft is not None and ttft_provenance == "streaming_first_chunk":
+            self.metrics.inference_ttft_seconds.observe(ttft, worker_id=worker.worker_id)
+
         cached_prompt_tokens = None
         if isinstance(output.get("usage"), dict):
             cached_prompt_tokens = output["usage"].get("prompt_tokens_details", {}).get("cached_tokens")

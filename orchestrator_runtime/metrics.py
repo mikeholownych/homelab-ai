@@ -69,6 +69,14 @@ class Counter:
         with self._lock:
             return self._values.get(key, 0.0)
 
+    def get_partial(self, **labels: str) -> float:
+        """Sum every series matching the given labels, ignoring unmentioned label dimensions."""
+        index = {name: i for i, name in enumerate(self.label_names)}
+        wanted = {index[k]: str(v) for k, v in labels.items() if k in index}
+        with self._lock:
+            return sum(value for key, value in self._values.items()
+                       if all(key[i] == v for i, v in wanted.items()))
+
     def collect(self) -> list[str]:
         with self._lock:
             items = sorted(self._values.items(), key=lambda kv: kv[0])

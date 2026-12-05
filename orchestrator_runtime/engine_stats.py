@@ -133,6 +133,45 @@ def parse_histogram(text: str, base: str) -> dict[str, Any] | None:
     }
 
 
+def _distribution_to_histogram(dist: dict[str, Any]) -> dict[str, Any]:
+    """Convert MetricsRegistry histogram output to the parse_histogram shape.
+
+    The registry keeps cumulative bucket counts as a mapping; engine_stats publishes buckets as an
+    ordered list of ``[bound, cumulative_count]`` pairs, with ``+Inf`` kept as the wire spelling.
+    """
+
+    def bound(value: str) -> float | str:
+        return value if value in ("+Inf", "Inf") else float(value)
+
+    buckets = dist.get("buckets") or {}
+    ordered = sorted(
+        ((bound(str(le)), count) for le, count in buckets.items()),
+        key=lambda item: float("inf") if isinstance(item[0], str) else item[0],
+    )
+    return {"count": dist.get("count"), "sum": dist.get("sum"), "buckets": [[b, c] for b, c in ordered]}
+
+
+def with_observed(stats: dict[str, Any] | None, *, requests_completed: float | None = None,
+                  ttft: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """Fill engine-side gaps with the gateway's own observations.
+
+    llama.cpp exposes neither a completion counter nor latency histograms, so for those workers the
+    gateway's per-worker counters are the only source. Engine-provided values always win; this only
+    fills ``None``/absent fields and marks the provenance as ``gateway``.
+    """
+    if stats is None:
+        return None
+    if stats.get("requests_completed_total") is None and requests_completed is not None:
+        stats["requests_completed_total"] = float(requests_completed)
+        stats["requests_completed_source"] = "gateway"
+    has_ttft = isinstance(stats.get("latency"), dict) and "ttft" in stats["latency"]
+    if not has_ttft and isinstance(ttft, dict) and (ttft.get("count") or 0) > 0:
+        histogram = _distribution_to_histogram(ttft)
+        histogram["source"] = "gateway"
+        stats.setdefault("latency", {})["ttft"] = histogram
+    return stats
+
+
 def slots_summary(slots: Any) -> dict[str, float] | None:
     """llama.cpp ``/slots``: live per-request progress that the cumulative counters only report on completion.
 

@@ -466,6 +466,19 @@ class HealthManager:
         except Exception as exc:
             self._engine_unreachable(worker_record, exc)
             return
+        if stats is not None and self.metrics is not None:
+            # llama.cpp has no completion counter or latency histograms; fill those from the gateway's
+            # own per-worker observations. Engine-provided values are never overwritten.
+            try:
+                wid = worker_record["worker_id"]
+                stats = engine_stats.with_observed(
+                    stats,
+                    requests_completed=self.metrics.inference_completions_total.get_partial(
+                        worker_id=wid, outcome="completed"),
+                    ttft=self.metrics.inference_ttft_seconds.get_distribution(worker_id=wid),
+                )
+            except Exception:
+                pass
         if stats is not None:
             stats["observed_at"] = time.time()
             with self._lock:

@@ -6,7 +6,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from orchestrator_runtime import CapabilityRegistry, HealthManager, MetricsRegistry
-from orchestrator_runtime.engine_stats import extract, parse_prometheus
+from orchestrator_runtime.engine_stats import extract, parse_prometheus, with_observed
 from tests.test_orchestrator_runtime import worker
 
 VLLM = """# HELP vllm:num_requests_running running
@@ -296,5 +296,59 @@ def test_a_missing_slots_endpoint_leaves_metrics_stats_intact():
         stats = hm.check()[1]["workers"]["w5"]["engine_stats"]
         assert stats["generation_tokens_total"] == 400 and stats["kv_cache_usage"] is None
         assert "generation_tokens_live" not in stats
+    finally:
+        server.shutdown(); server.server_close()
+
+
+def test_with_observed_fills_gateway_completions_and_ttft():
+    stats = extract("llama.cpp", "llamacpp:prompt_tokens_total 7\n")
+    out = with_observed(stats, requests_completed=3,
+                        ttft={"count": 2, "sum": 0.3, "buckets": {"0.05": 1, "0.1": 1, "+Inf": 2}})
+    assert out["requests_completed_total"] == 3
+    assert out["requests_completed_source"] == "gateway"
+    ttft = out["latency"]["ttft"]
+    assert ttft["count"] == 2 and ttft["source"] == "gateway"
+    assert [b for b, _ in ttft["buckets"]] == [0.05, 0.1, "+Inf"]
+    assert ttft["buckets"][-1] == ["+Inf", 2]
+
+
+def test_with_observed_never_overrides_engine_values():
+    stats = extract("llama.cpp", GUFO)
+    before_total = stats["requests_completed_total"]
+    before_ttft = stats["latency"]["ttft"]["count"]
+    with_observed(stats, requests_completed=999,
+                  ttft={"count": 7, "sum": 1.0, "buckets": {"+Inf": 7}})
+    assert stats["requests_completed_total"] == before_total
+    assert stats["latency"]["ttft"]["count"] == before_ttft
+    assert "requests_completed_source" not in stats or stats.get("requests_completed_source") != "gateway"
+
+
+def test_counter_get_partial_sums_only_matching_series():
+    m = MetricsRegistry()
+    m.inference_completions_total.inc(2, worker_id="w", outcome="completed", failure_class="none")
+    m.inference_completions_total.inc(1, worker_id="w", outcome="failed", failure_class="provider")
+    m.inference_completions_total.inc(9, worker_id="other", outcome="completed", failure_class="none")
+    assert m.inference_completions_total.get_partial(worker_id="w", outcome="completed") == 2
+    assert m.inference_completions_total.get_partial(worker_id="w") == 3
+    assert m.inference_completions_total.get_partial(outcome="completed") == 11
+
+
+def test_health_merges_gateway_observations_into_llama_stats():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _LlamaWithSlots)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        w = worker("w6")
+        object.__setattr__(w, "endpoint", f"http://127.0.0.1:{server.server_address[1]}")
+        object.__setattr__(w, "auth_token", "sekret-worker-token-123")
+        object.__setattr__(w, "engine", "llama.cpp")
+        metrics = MetricsRegistry()
+        metrics.inference_completions_total.inc(4, worker_id="w6", outcome="completed", failure_class="none")
+        metrics.inference_ttft_seconds.observe(0.2, worker_id="w6")
+        hm = HealthManager(CapabilityRegistry([w]), {}, metrics)
+        hm.collect_all_engine_stats()
+        stats = hm.check()[1]["workers"]["w6"]["engine_stats"]
+        assert stats["requests_completed_total"] == 4
+        assert stats["requests_completed_source"] == "gateway"
+        assert stats["latency"]["ttft"]["count"] == 1
     finally:
         server.shutdown(); server.server_close()
