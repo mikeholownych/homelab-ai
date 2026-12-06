@@ -66,6 +66,9 @@ def apply(request: dict[str, Any], policy: RoutePolicy, *, worker_cap: int | Non
         raise ProfileError(f"unknown reasoning profile {profile!r}; use one of {sorted(PROFILES)}")
     clamped: list[str] = []
     out = dict(request)
+    # The public Chat Completions field is translated into gateway policy above; do not leak a
+    # provider-specific control field to an adapter after applying the normalized policy.
+    out.pop("reasoning_effort", None)
     kwargs = dict(out["chat_template_kwargs"]) if isinstance(out.get("chat_template_kwargs"), dict) else {}
 
     # Effective budget: route budget (or the worker cap when the route leaves it to the model), never above the

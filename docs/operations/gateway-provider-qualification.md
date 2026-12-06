@@ -1,0 +1,33 @@
+# Gateway provider qualification runbook
+
+**Scope:** non-production only. This runbook does not authorize production traffic, service restarts, credential changes, host configuration edits, or interruption of shared workers.
+**Contract:** `docs/superpowers/specs/2026-12-06-gateway-provider-contract.md`
+**Status at 2026-12-06:** the non-production qualification procedure remains **NOT_RUN / BLOCKED_ENVIRONMENT** because no non-production gateway and worker environment was identified. A separate, bounded production smoke probe was run after explicit user authorization; it does not satisfy this runbook or qualify the current checkout. See `HOMELAB_AI_GATEWAY_COMPLETION_2026-12-06T0846Z.md` for its results and limitations.
+
+## Entry conditions
+
+Before a run, the owner records the non-production environment identity, exact release/artifact hash and configuration hash, local client endpoint, test credential identity (never its value), worker IDs, and cleanup plan. Use a disposable VM or an explicitly designated non-production service. Confirm the target is not production by environment metadata and local runbook/inventory, not by hostname assumption. If identity, worker ownership, rollback, or cleanup cannot be verified, stop and mark `BLOCKED_ENVIRONMENT`.
+
+Use synthetic prompts such as `qualification request <run-id>`. Do not include customer data. Do not put prompts, Authorization headers, tokens, private keys, or raw provider responses in evidence. Keep concurrency within the configured non-production resource envelope. Each run is bounded to 10 minutes unless a separately approved longer window is recorded.
+
+## Cases and stop conditions
+
+| Case | Steps | Stop condition / expected result |
+|---|---|---|
+| Mixed-client streaming | Use two non-production clients, at most two concurrent streams per client, synthetic short requests. Run for no more than 10 minutes. Record response status, TTFT, inter-token timing, completion/error count, queue wait and health responsiveness. Include one deliberately slow reader, then disconnect that client. | Stop on unexpected worker selection, unbounded queue/memory growth, gateway health failure, leaked test credential, or effect on a non-test client. Disconnect cancellation must release the slot; target bound is pending baseline except the existing proposed <2 s disconnect-to-slot-release objective. |
+| Worker loss and recovery | On a disposable worker controlled by this run, disable exactly one worker using the non-production harness (not host-wide systemctl on a shared host). Verify capability-preserving fallback and unavailable behavior; restore through the same harness and verify readiness. | Stop if worker ownership is unclear, another workload is using it, or cleanup fails. No ineligible worker may receive a request. Recovery threshold is TBD until an agreed baseline is recorded. |
+| Resource limits | Bounded ramp at concurrency 1, 2, 4, then configured maximum; hold each step 60 seconds, overall at most 10 minutes. Capture cgroup/systemd memory/tasks, active requests, queue depth, admission rejects and health latency. | Stop before OOM, sustained memory increase, unhealthy readiness, or host pressure. No numeric headroom threshold is invented here; establish from a baseline on the same hardware and release. |
+| Latency and goodput | Replay a fixed synthetic workload mix (plain chat, tool schema, JSON schema, stream) at a recorded concurrency and request size. Report p50/p95/p99 TTFT, inter-token, queue wait, cancellation release, accepted/completed goodput, failures and overload responses. | Existing operations ledger proposes health p99 <250 ms under overload and disconnect-to-slot-release <2 s; the proposal is not accepted qualification until the owner confirms it. Other thresholds are TBD. Stop if overload affects the host or unrelated clients. |
+| Degraded startup/readiness | In an isolated non-production VM, start with one required worker unavailable, record process readiness and health, restore it and record recovery. Do not change production degraded-start policy. | Result must match documented all-required-worker startup policy or create a separately approved design change. Startup/recovery threshold is TBD. |
+| Activation rollback | Use the existing temporary-release/fake-service procedure from `docs/operations/gateway-quality.md`; verify previous release identity and readiness after injected activation failure. Do not execute Ansible activation against production. | Stop if the fixture can reach a real systemd service or real host. Must restore fixture state and preserve evidence. |
+| Single-host failure domain | Produce a tabletop record listing gateway, worker, credentials, network and recovery dependencies if the non-production host is lost. Do not induce failure on a shared host. | No host-level HA claim. Recovery objective is TBD by the service owner. |
+
+## Evidence record
+
+Create one JSON record per run using the fields in `gateway-qualification-evidence.schema.json`. Put raw numeric results and non-sensitive logs in an access-controlled non-production evidence store and record its location. Store no raw request/response payload. Mark cases `NOT_RUN` when blocked; planned work is never a pass.
+
+After each case, restore the test worker and fixture to their captured starting state, verify gateway/worker readiness, and record cleanup confirmation. If cleanup cannot be confirmed, stop and notify the non-production owner through their established process; do not broaden this procedure into production recovery.
+
+## Current execution status
+
+No non-production qualification case was executed. The separate production smoke probe exercised one plain response, one stream, and one synthetic tool case on each of two advertised models; one lead tool-contract check failed. It did not qualify service confinement, worker recovery, sustained load, measured latency/goodput, deployed configuration, rollback, or single-host recovery. Unit/fake-provider tests are separate evidence. HMG-05 remains open until a completed evidence record covers the exact release artifact and representative deployment.

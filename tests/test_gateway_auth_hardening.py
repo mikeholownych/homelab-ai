@@ -49,11 +49,13 @@ def build_registry() -> ClientRegistry:
 class Gateway:
     """One request interface over both engines."""
 
-    def __init__(self, engine: str, tmp_path, *, listener: str = "any", local: bool = False) -> None:
+    def __init__(self, engine: str, tmp_path, *, listener: str = "any", local: bool = False,
+                 registry: ClientRegistry | None = None) -> None:
         self.engine = engine
         runtime = build_runtime(tmp_path)
         kwargs = dict(
-            clients=build_registry(), monitoring_token=MONITORING_TOKEN, require_monitoring_auth=True, listener=listener
+            clients=registry or build_registry(), monitoring_token=MONITORING_TOKEN,
+            require_monitoring_auth=True, listener=listener
         )
         if engine == "asgi":
             peer = ("127.0.0.1", 50000) if local else ("203.0.113.9", 50000)  # loopback vs a remote caller
@@ -70,11 +72,16 @@ class Gateway:
     def request(self, method: str, path: str, token: str | None = None) -> int:
         headers = {"Authorization": f"Bearer {token}"} if token else {}
         if self.engine == "asgi":
-            return self.client.request(method, path, headers=headers).status_code
+            response = self.client.request(method, path, headers=headers)
+            self.last_response_headers = dict(response.headers)
+            return response.status_code
         host, port = self.server.server_address
         connection = HTTPConnection(host, port)
         connection.request(method, path, headers=headers, body=b"{}" if method == "POST" else None)
-        status = connection.getresponse().status
+        response = connection.getresponse()
+        status = response.status
+        self.last_response_headers = {name.lower(): value for name, value in response.getheaders()}
+        response.read()
         connection.close()
         return status
 
@@ -112,6 +119,37 @@ def test_query_string_token_is_rejected(gateway):
     for path in paths:
         for token in (ADMIN_TOKEN, MONITORING_TOKEN):
             assert gateway.request("GET", f"{path}?token={token}") == 401, path
+
+
+def test_every_unauthorized_api_path_has_bearer_challenge(gateway):
+    paths = [
+        ("GET", "/health"), ("GET", "/metrics"), ("GET", "/v1/models"), ("GET", "/v1/routes"),
+        ("GET", "/v1/outcomes/summary"), ("GET", "/v1/cais"), ("GET", "/admin/workers"),
+        ("POST", "/v1/chat/completions"), ("POST", "/v1/tokenize"), ("POST", "/v1/outcomes"),
+    ]
+    for method, path in paths:
+        assert gateway.request(method, path) == 401, path
+        assert gateway.last_response_headers.get("www-authenticate") == 'Bearer realm="aihost-gateway"', path
+        assert gateway.request(method, path, "malformed-or-invalid") == 401, path
+        assert gateway.last_response_headers.get("www-authenticate") == 'Bearer realm="aihost-gateway"', path
+
+
+def test_valid_but_under_scoped_identity_is_403_without_challenge(gateway):
+    assert gateway.request("GET", "/admin/workers", WORKLOAD_TOKEN) == 403
+    assert "www-authenticate" not in gateway.last_response_headers
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_expired_jwt_is_401_with_bearer_challenge(engine, tmp_path):
+    secret = "test-jwt-secret-that-is-long-enough-123456"
+    token = jwt.encode({"sub": "expired-client", "scopes": ["workload"], "exp": time.time() - 10},
+                       secret, algorithm="HS256")
+    gateway = Gateway(engine, tmp_path, registry=ClientRegistry([], jwt_secret=secret))
+    try:
+        assert gateway.request("GET", "/v1/models", token) == 401
+        assert gateway.last_response_headers.get("www-authenticate") == 'Bearer realm="aihost-gateway"'
+    finally:
+        gateway.close()
 
 
 @pytest.mark.parametrize("engine", ENGINES)

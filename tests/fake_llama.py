@@ -147,7 +147,7 @@ class FakeLlama:
                             return
                     reasoning = fake.reasoning_content
                     self._json(200, {
-                        "choices": [{"finish_reason": fake.finish_reason,
+                        "choices": [{"index": 0, "finish_reason": fake.finish_reason,
                                      "message": {"content": fake.content, fake.reasoning_key: reasoning}}],
                         "usage": {"prompt_tokens": 7, "completion_tokens": 3},
                         "timings": {"prompt_ms": 5.0, "predicted_ms": 30.0, "predicted_n": 3},

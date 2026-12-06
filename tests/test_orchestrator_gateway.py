@@ -212,7 +212,7 @@ def test_gateway_stream_gives_parallel_tool_calls_distinct_indexes(tmp_path):
         thread.join(timeout=2)
 
 
-def test_gateway_reasoning_effort_mapping(tmp_path):
+def test_gateway_rejects_explicit_reasoning_effort_when_route_policy_disables_it(tmp_path):
     class CaptureAdapter:
         def __init__(self):
             self.last_request = None
@@ -232,14 +232,14 @@ def test_gateway_reasoning_effort_mapping(tmp_path):
         body = json.dumps({"model": "engineering/ready", "messages": [{"role": "user", "content": "hi"}], "reasoning_effort": "low"})
         conn.request("POST", "/v1/chat/completions", body=body, headers={"Authorization": "Bearer client-secret", "Content-Type": "application/json"})
         resp = conn.getresponse()
-        assert resp.status == 200
+        assert resp.status == 422
         conn.close()
 
         conn = HTTPConnection(host, port)
         body = json.dumps({"model": "engineering/ready", "messages": [{"role": "user", "content": "hi"}]})
         conn.request("POST", "/v1/chat/completions", body=body, headers={"Authorization": "Bearer client-secret", "Content-Type": "application/json", "X-AIHost-Reasoning-Effort": "medium"})
         resp = conn.getresponse()
-        assert resp.status == 200
+        assert resp.status == 422
         conn.close()
     finally:
         server.shutdown()

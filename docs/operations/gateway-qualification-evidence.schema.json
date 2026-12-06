@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homelab-ai.local/schemas/gateway-qualification-evidence-v1.json",
+  "title": "Gateway non-production qualification evidence record",
+  "type": "object",
+  "required": ["schema_version", "run_id", "status", "environment", "artifact_sha256", "config_sha256", "started_at", "ended_at", "owner", "command", "workload", "raw_result_location", "cases", "cleanup_confirmed", "limitations"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "run_id": {"type": "string", "minLength": 1},
+    "status": {"enum": ["PASS", "FAIL", "NOT_RUN", "BLOCKED_ENVIRONMENT"]},
+    "environment": {"type": "object", "required": ["identity", "classification"], "properties": {"identity": {"type": "string"}, "classification": {"const": "non-production"}, "hardware": {"type": "string"}}, "additionalProperties": false},
+    "artifact_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "config_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "started_at": {"type": "string", "format": "date-time"},
+    "ended_at": {"type": "string", "format": "date-time"},
+    "owner": {"type": "string", "minLength": 1},
+    "command": {"type": "string", "minLength": 1},
+    "runner_id": {"type": "string"},
+    "workload": {"type": "object", "required": ["description", "request_count", "concurrency"], "properties": {"description": {"type": "string"}, "request_count": {"type": "integer", "minimum": 0}, "concurrency": {"type": "integer", "minimum": 0}, "duration_seconds": {"type": "number", "minimum": 0}}, "additionalProperties": false},
+    "raw_result_location": {"type": "string", "minLength": 1},
+    "cases": {"type": "array", "items": {"type": "object", "required": ["name", "status", "observations"], "properties": {"name": {"type": "string"}, "status": {"enum": ["PASS", "FAIL", "NOT_RUN", "BLOCKED_ENVIRONMENT"]}, "observations": {"type": "object"}, "threshold_source": {"type": "string"}, "limitations": {"type": "array", "items": {"type": "string"}}}, "additionalProperties": false}},
+    "cleanup_confirmed": {"type": "boolean"},
+    "limitations": {"type": "array", "items": {"type": "string"}},
+    "credential_values_included": {"const": false},
+    "prompt_content_included": {"const": false}
+  },
+  "additionalProperties": false
+}

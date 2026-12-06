@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "run_id": "NOT_RUN-YYYYMMDDTHHMMSSZ",
+  "status": "NOT_RUN",
+  "environment": {
+    "identity": "UNSET",
+    "classification": "non-production",
+    "hardware": "UNSET"
+  },
+  "artifact_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "config_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "started_at": "1970-01-01T00:00:00Z",
+  "ended_at": "1970-01-01T00:00:00Z",
+  "owner": "UNASSIGNED",
+  "runner_id": "UNSET",
+  "command": "NOT_RUN",
+  "workload": {
+    "description": "NOT_RUN",
+    "request_count": 0,
+    "concurrency": 0,
+    "duration_seconds": 0
+  },
+  "raw_result_location": "NOT_RUN",
+  "cases": [
+    {"name": "mixed-client-streaming", "status": "NOT_RUN", "observations": {}, "threshold_source": "TBD baseline", "limitations": ["No non-production target identified"]},
+    {"name": "worker-loss-recovery", "status": "NOT_RUN", "observations": {}, "threshold_source": "TBD baseline", "limitations": ["No non-production target identified"]},
+    {"name": "resource-limits", "status": "NOT_RUN", "observations": {}, "threshold_source": "TBD baseline", "limitations": ["No non-production target identified"]},
+    {"name": "latency-goodput", "status": "NOT_RUN", "observations": {}, "threshold_source": "docs/operations/gateway-quality.md proposed values require owner confirmation", "limitations": ["No non-production target identified"]},
+    {"name": "degraded-start-recovery", "status": "NOT_RUN", "observations": {}, "threshold_source": "TBD baseline", "limitations": ["No non-production target identified"]},
+    {"name": "activation-rollback", "status": "NOT_RUN", "observations": {}, "threshold_source": "Existing temporary fixture procedure", "limitations": ["No non-production target identified"]},
+    {"name": "single-host-failure-domain", "status": "NOT_RUN", "observations": {}, "threshold_source": "Owner-set recovery objective TBD", "limitations": ["No destructive outage injected"]}
+  ],
+  "cleanup_confirmed": false,
+  "limitations": ["Template only; no operational qualification was run"],
+  "credential_values_included": false,
+  "prompt_content_included": false
+}

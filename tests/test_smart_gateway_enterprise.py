@@ -7,6 +7,8 @@
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 import json
 import pytest
 
@@ -512,4 +514,50 @@ def test_unknown_model_does_not_use_engineering_auto_rule():
     assert d.rule_id == "default"
     assert d.pool == "lead"
     assert "rocm" not in d.fallback
+
+
+def test_least_busy_ranks_known_utilization_and_uses_pool_name_for_ties():
+    router = Router.from_config([{"id": "busy", "match": {}, "pool": "lead", "fallback": ["deep", "aux"],
+                                  "strategy": "least_busy"}])
+    decision = router.decide(model="engineering/auto", task_class=None, has_tools=False, prompt_tokens=10,
+                             pool_load={"lead": {"active": 2, "capacity": 2},
+                                        "deep": {"active": 1, "capacity": 4},
+                                        "aux": {"active": 0, "capacity": 2}})
+    assert decision.pool == "aux"
+    assert decision.fallback == ("deep", "lead")
+    assert "least_busy active-slot utilization 0/2" in decision.reason
+
+
+def test_least_busy_unknown_load_is_not_zero_and_preserves_unknown_order():
+    router = Router.from_config([{"id": "busy", "match": {}, "pool": "deep", "fallback": ["lead", "aux"],
+                                  "strategy": "least_busy"}])
+    decision = router.decide(model="engineering/auto", task_class=None, has_tools=False, prompt_tokens=10,
+                             pool_load={"deep": {"active": None, "capacity": None},
+                                        "lead": {"active": 0, "capacity": 2},
+                                        "aux": {"active": None, "capacity": None}})
+    assert decision.pool == "lead"
+    assert decision.fallback == ("deep", "aux")
+    all_unknown = router.decide(model="engineering/auto", task_class=None, has_tools=False, prompt_tokens=10)
+    assert all_unknown.pool == "deep" and all_unknown.fallback == ("lead", "aux")
+    assert "load_unavailable" in all_unknown.reason
+
+
+def test_least_busy_equal_utilization_tie_and_concurrent_decisions_are_deterministic():
+    router = Router.from_config([{"id": "busy", "match": {}, "pool": "zeta", "fallback": ["alpha"],
+                                  "strategy": "least_busy"}])
+    load = {"zeta": {"active": 1, "capacity": 2}, "alpha": {"active": 2, "capacity": 4}}
+    def choose(_index):
+        return router.decide(model="engineering/auto", task_class=None, has_tools=False,
+                             prompt_tokens=10, pool_load=load).pool
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        results = list(executor.map(choose, range(64)))
+    assert results == ["alpha"] * 64
+
+
+def test_least_latency_without_measurements_is_explicitly_configured_order():
+    router = Router.from_config([{"id": "latency", "match": {}, "pool": "lead", "fallback": ["deep"],
+                                  "strategy": "least_latency"}])
+    decision = router.decide(model="engineering/auto", task_class=None, has_tools=False, prompt_tokens=10)
+    assert decision.pool == "lead" and decision.fallback == ("deep",)
+    assert "data unavailable" in decision.reason
 

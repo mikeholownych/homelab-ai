@@ -55,6 +55,7 @@ def test_model_alias_is_an_explicit_choice_that_bypasses_the_table():
     [{"id": "a", "pool": "lead", "match": {"min_prompt_tokens": 10, "max_prompt_tokens": 5}}, {"id": "d", "pool": "lead"}],
     [{"id": "a", "pool": "lead", "match": {"has_tools": "yes"}}, {"id": "d", "pool": "lead"}],
     [{"id": "a", "pool": "lead", "match": {"min_prompt_tokens": -1}}, {"id": "d", "pool": "lead"}],
+    [{"id": "a", "pool": "lead", "strategy": "mystery"}, {"id": "d", "pool": "lead"}],
 ])
 def test_invalid_route_tables_are_rejected(bad):
     with pytest.raises(RouteConfigError):
@@ -80,7 +81,7 @@ def test_runtime_routes_by_rule_and_records_evidence(tmp_path):
     runtime, _ = _runtime(tmp_path)
     cases = [
         (dict(task_class="subagent"), "aux1", "subagent-aux"),
-        (dict(task_class=None, tools=[{"type": "function"}]), "lead1", "tools-lead"),
+        (dict(task_class=None, tools=[{"type": "function", "function": {"name": "read"}}]), "lead1", "tools-lead"),
         (dict(task_class=None), "lead1", "default"),
     ]
     for extra, expected_worker, rule in cases:
@@ -90,6 +91,20 @@ def test_runtime_routes_by_rule_and_records_evidence(tmp_path):
         assert result["route"]["worker_id"] == expected_worker and result["route"]["rule_id"] == rule
     selected = [r for r in runtime.evidence.records() if r["event"] == "worker_selected"]
     assert [r["route_rule"] for r in selected] == ["subagent-aux", "tools-lead", "default"]
+
+
+def test_pool_load_snapshot_uses_atomic_admission_active_and_slot_counts(tmp_path):
+    runtime, _ = _runtime(tmp_path)
+    before = runtime._pool_load_snapshot()
+    assert before["lead"] == {"active": 0, "capacity": 2}
+    ticket = runtime.admission.new_ticket("lead")
+    worker_id = runtime.admission.acquire(ticket, lambda: ["lead1"])
+    try:
+        during = runtime._pool_load_snapshot()
+        assert during["lead"] == {"active": 1, "capacity": 2}
+    finally:
+        runtime.admission.release(worker_id, ok=True)
+    assert runtime._pool_load_snapshot()["lead"] == {"active": 0, "capacity": 2}
 
 
 def test_aux_falls_back_to_lead_but_lead_never_falls_back_to_aux(tmp_path):
@@ -132,7 +147,7 @@ def test_gateway_exposes_route_header_inventory_and_aliases(tmp_path):
         assert status == 200 and payload["choices"][0]["message"]["content"] == "from-aux"
         assert headers["X-AIHost-Route"] == "rule=subagent-aux;pool=aux;worker=aux1;fallback=false"
 
-        status, headers, payload = _call(server, "POST", "/v1/chat/completions", _req(model="engineering/aux", tools=[{"type": "function"}]))
+        status, headers, payload = _call(server, "POST", "/v1/chat/completions", _req(model="engineering/aux", tools=[{"type": "function", "function": {"name": "read"}}]))
         assert payload["choices"][0]["message"]["content"] == "from-aux" and "rule=alias:engineering/aux" in headers["X-AIHost-Route"]
 
         status, _, inventory = _call(server, "GET", "/v1/routes")

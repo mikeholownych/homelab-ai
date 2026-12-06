@@ -412,7 +412,12 @@ class OpenAIProviderAdapter:
             body = json.loads(raw.decode())
         except (ValueError, UnicodeDecodeError) as error:
             raise ProviderError(f"provider request failed: {error}") from error
-        choice = (body.get("choices") or [{}])[0]
+        choices = body.get("choices")
+        if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
+            raise ProviderError("provider returned a choice count outside the gateway n=1 contract")
+        choice = choices[0]
+        if choice.get("index") != 0:
+            raise ProviderError("provider returned a missing or non-zero choice index for the gateway n=1 contract")
         message = choice.get("message") or {}
         content = message.get("content")
         output = {
@@ -513,7 +518,11 @@ class OpenAIProviderAdapter:
                     raise ProviderError("provider returned malformed SSE data") from error
                 choices = event.get("choices") or []
                 if choices:
+                    if len(choices) != 1 or not isinstance(choices[0], dict):
+                        raise ProviderError("provider stream returned multiple choices for the gateway n=1 contract")
                     choice = choices[0]
+                    if choice.get("index") != 0:
+                        raise ProviderError("provider stream returned a missing or non-zero choice index for the gateway n=1 contract")
                     delta = choice.get("delta") or {}
                     if isinstance(delta.get("content"), str):
                         content.append(delta["content"])
@@ -1170,6 +1179,29 @@ class OrchestratorRuntime:
         caps = self.capacity.capabilities(worker_id)
         return sorted(name for name in needs if not caps.get(name) or not caps[name].available)
 
+    def _pool_load_snapshot(self) -> dict[str, dict[str, int | None]]:
+        """Aggregate the admission controller's atomic active/slot snapshot by configured pool."""
+        slots = self.admission.load_snapshot()
+        totals: dict[str, list[int]] = {}
+        unknown: set[str] = set()
+        for worker in self.registry.snapshot():
+            pool = str(worker.get("pool", "lead"))
+            load = slots.get(worker["worker_id"])
+            if load is None or load[1] <= 0:
+                unknown.add(pool)
+                continue
+            aggregate = totals.setdefault(pool, [0, 0])
+            aggregate[0] += load[0]
+            aggregate[1] += load[1]
+        result: dict[str, dict[str, int | None]] = {}
+        for pool in set(totals) | unknown:
+            active, capacity = totals.get(pool, [0, 0])
+            if pool in unknown or capacity <= 0:
+                result[pool] = {"active": None, "capacity": None}
+            else:
+                result[pool] = {"active": active, "capacity": capacity}
+        return result
+
     def _eligible(self, pool: str | None, required: frozenset[str], public_model: str | None,
                   needs: frozenset[str], include_candidates: bool, missing: set[str],
                   pinned_worker_id: str | None = None) -> list[WorkerRecord]:
@@ -1303,6 +1335,9 @@ class OrchestratorRuntime:
         request_id = request.get("request_id") or str(uuid.uuid4())
         client_id = client.client_id if client else "default"
         cancel = cancel or threading.Event()
+        if type(request.get("n", 1)) is not int or request.get("n", 1) != 1:
+            return {"status": "unsupported", "failure_class": "unsupported_feature", "request_id": request_id,
+                    "http_status": 422, "message": "this gateway contract supports n=1 only"}
         self.metrics.inference_requests_total.inc(status="received")
         if self.shutting_down.is_set():
             return {"status": "unavailable", "failure_class": "gateway_restarting", "request_id": request_id,
@@ -1428,7 +1463,10 @@ class OrchestratorRuntime:
         # Deterministic Response Cache lookup
         cache_key = None
         # Never serve a qualified request from cache: the entry may predate a suspension or revocation.
-        if cais_requirement is None and self.cache is not None and self.cache.is_cacheable(request, cache_headers):
+        explicit_reasoning = (reasoning_profile not in (None, "off")
+                              or request.get("reasoning_effort") not in (None, "none"))
+        if cais_requirement is None and not explicit_reasoning and self.cache is not None \
+                and self.cache.is_cacheable(request, cache_headers):
             identities = [{k: w.get(k) for k in (
                 "worker_id", "revision", "artifact_digest", "runtime_image_digest",
                 "model_id", "context_limit", "reasoning_budget", "pool",
@@ -1521,7 +1559,7 @@ class OrchestratorRuntime:
             decision = self.router.decide(model=public_model, task_class=task_class, has_tools=bool(request.get("tools")),
                                           prompt_tokens=estimate, attempt=attempt,
                                           previous_outcome=self.previous_outcome(previous_request, client_id),
-                                          request=request)
+                                          request=request, pool_load=self._pool_load_snapshot())
             if getattr(decision, "complexity", None) is not None:
                 self.metrics.requests_by_complexity_tier_total.inc(tier=decision.complexity.tier)
             if client is not None and not client.permits_pool(decision.pool):
@@ -1538,7 +1576,12 @@ class OrchestratorRuntime:
                 include_candidates = True
             policy = decision.policy
             pools = list(decision.pools)
-            route = {"rule_id": decision.rule_id, "pool": decision.pool, "fallback_used": False, "reason": decision.reason}
+            reason_code = ("least_busy_load_unavailable" if decision.strategy == "least_busy"
+                           and "load_unavailable" in decision.reason else
+                           "least_busy_selected" if decision.strategy == "least_busy" else
+                           "strategy_selected")
+            route = {"rule_id": decision.rule_id, "pool": decision.pool, "fallback_used": False,
+                     "reason": decision.reason, "strategy": decision.strategy, "reason_code": reason_code}
             if decision.canary and _split_hit(affinity_key or request_id, decision.canary[1]):
                 pools = [decision.canary[0], *pools]
                 include_candidates = True
@@ -1551,11 +1594,18 @@ class OrchestratorRuntime:
         if client is not None:
             pools = [pool for pool in pools if client.permits_pool(pool)]
 
+        reasoning_requested = (cais_eval is None and policy.mode == "on" and reasoning_profile != "off")
+        explicit_reasoning = (reasoning_profile not in (None, "off")
+                              or request.get("reasoning_effort") not in (None, "none"))
+        if explicit_reasoning and policy.mode != "on":
+            return {"status": "unsupported", "failure_class": "unsupported_feature", "request_id": request_id,
+                    "http_status": 422, "message": "the selected route policy does not permit reasoning"}
+        reasoning_requested = reasoning_requested or explicit_reasoning
         try:
-            needs = capability_requirements(request, reasoning_requested=cais_eval is None and policy.mode == "on"
-                                            and reasoning_profile != "off")
-        except Exception:  # noqa: BLE001 - malformed parts are the provider's problem, not a routing requirement
-            needs = frozenset()
+            needs = capability_requirements(request, reasoning_requested=reasoning_requested)
+        except (TypeError, ValueError, AttributeError):
+            return {"status": "rejected", "failure_class": "invalid_request", "request_id": request_id,
+                    "http_status": 400, "message": "chat request has an invalid semantic field shape"}
         if reasoning_profile is not None and reasoning_profile not in reasoning_policy.PROFILES:
             return {"status": "rejected", "failure_class": "invalid_reasoning_profile", "request_id": request_id,
                     "http_status": 400, "message": f"unknown reasoning profile {reasoning_profile!r}"}

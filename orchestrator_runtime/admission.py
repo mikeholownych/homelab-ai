@@ -121,6 +121,11 @@ class AdmissionController:
             slot = self._workers.get(worker_id)
             return slot.limit if slot else 0
 
+    def load_snapshot(self) -> dict[str, tuple[int, int]]:
+        """Return an atomic in-process snapshot of active requests and current admitted slot limits."""
+        with self._cond:
+            return {worker_id: (slot.inflight, slot.limit) for worker_id, slot in self._workers.items()}
+
     def queue_depth(self, pool: str | None = None) -> int:
         with self._cond:
             if pool is not None:

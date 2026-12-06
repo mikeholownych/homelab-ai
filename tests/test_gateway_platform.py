@@ -154,6 +154,17 @@ def test_fit_checked_fallback_uses_a_larger_window(fakes, tmp_path):
     assert result["status"] == "ok" and result["route"]["worker_id"] == "b"
 
 
+def test_least_busy_route_decision_is_returned_with_stable_reason_code(fakes, tmp_path):
+    fake = fakes()
+    routes = [{"id": "busy", "match": {}, "pool": "lead", "strategy": "least_busy"}]
+    runtime = build(tmp_path, [(llama_worker("w1", fake), fake)], routes=routes)
+    result = runtime.complete(chat())
+    assert result["status"] == "ok"
+    assert result["route"]["strategy"] == "least_busy"
+    assert result["route"]["reason_code"] == "least_busy_selected"
+    assert "active-slot utilization" in result["route"]["reason"]
+
+
 def test_strata_adapter_observes_the_llama_shaped_api(fakes):
     from orchestrator_runtime.engines import adapter_for
     fake = fakes()

@@ -1,0 +1,106 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Homelab-AI Gateway Provider API",
+    "version": "2026-12-06.v1",
+    "description": "The gateway's documented subset only. Chat semantics target the OpenAI Chat Completions vendor API convention as accessed 2026-12-06 (https://developers.openai.com/api/reference/resources/chat); this is not a formal IETF or ISO standard and does not imply full OpenAI API compatibility. HTTP semantics follow RFC 9110 (June 2022). Streaming framing follows WHATWG HTML Living Standard Server-sent events (updated 2026-12-05); the JSON chunk format and data: [DONE] marker are API conventions."
+  },
+  "servers": [{"url": "https://{gateway}:8443", "variables": {"gateway": {"default": "gateway.local"}}}],
+  "security": [{"BearerAuth": []}],
+  "paths": {
+    "/v1/chat/completions": {
+      "post": {
+        "operationId": "createChatCompletion",
+        "summary": "Create one chat completion",
+        "description": "Supports n=1 only. n>1 and unknown semantic fields are rejected with 422 before provider dispatch. This is a documented subset, not full OpenAI Chat Completions compatibility.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChatCompletionRequest"}}}},
+        "responses": {
+          "200": {"description": "Completion or SSE stream", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChatCompletionResponse"}}, "text/event-stream": {"schema": {"type": "string", "description": "UTF-8 SSE records terminated by blank lines; one choice index 0; terminal finish chunk, optional usage, then data: [DONE]. An error after stream start is event: error."}}}},
+          "400": {"$ref": "#/components/responses/InvalidRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "422": {"$ref": "#/components/responses/Unsupported"},
+          "429": {"$ref": "#/components/responses/Overloaded"},
+          "503": {"$ref": "#/components/responses/Unavailable"},
+          "504": {"$ref": "#/components/responses/Deadline"}
+        }
+      }
+    },
+    "/v1/models": {"get": {"operationId": "listModels", "responses": {"200": {"description": "Gateway model and alias list"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}}}},
+    "/v1/tokenize": {"post": {"operationId": "tokenize", "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["model", "messages"], "properties": {"model": {"type": "string"}, "messages": {"type": "array", "items": {"$ref": "#/components/schemas/Message"}}}, "additionalProperties": false}}}}, "responses": {"200": {"description": "Token estimate or count"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}}}},
+    "/v1/routes": {"get": {"operationId": "inspectRoutes", "responses": {"200": {"description": "Route table and pool summary; no prompt or credential data"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}}}},
+    "/v1/outcomes": {"post": {"operationId": "reportOutcome", "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["request_id", "outcome"], "properties": {"request_id": {"type": "string", "maxLength": 128}, "outcome": {"enum": ["pass", "fail", "partial"]}, "detail": {"type": "string"}}, "additionalProperties": false}}}}, "responses": {"200": {"description": "Outcome recorded"}, "400": {"$ref": "#/components/responses/InvalidRequest"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}}}},
+    "/v1/outcomes/summary": {"get": {"operationId": "outcomeSummary", "responses": {"200": {"description": "Outcome summary"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}}}},
+    "/health": {"get": {"operationId": "health", "parameters": [{"name": "strict", "in": "query", "schema": {"type": "boolean"}}], "responses": {"200": {"description": "Health/readiness result"}, "503": {"description": "Not ready"}, "401": {"$ref": "#/components/responses/Unauthenticated"}}}},
+    "/metrics": {"get": {"operationId": "metrics", "responses": {"200": {"description": "Prometheus text exposition", "content": {"text/plain": {"schema": {"type": "string"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}}}},
+    "/v1/cais": {"get": {"operationId": "caisStatus", "responses": {"200": {"description": "Capability and qualification status"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}}}},
+    "/v1/admin/cais/reload": {"post": {"operationId": "reloadCais", "responses": {"200": {"description": "Reload result"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}}}},
+    "/v1/admin/cais/rebaseline": {"post": {"operationId": "rebaselineCais", "responses": {"200": {"description": "Rebaseline result"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}}}},
+    "/v1/admin/cais/qualifications/{qualification_id}/{action}": {"post": {"operationId": "changeQualificationState", "parameters": [{"name": "qualification_id", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "action", "in": "path", "required": true, "schema": {"enum": ["suspend", "revoke"]}}], "responses": {"200": {"description": "Qualification state changed"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}}}},
+    "/v1/admin/reload": {"post": {"operationId": "reloadGateway", "responses": {"200": {"description": "Reload result"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}}}},
+    "/v1/admin/status": {"get": {"operationId": "adminStatus", "responses": {"200": {"description": "Administrative gateway status"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}}}},
+    "/v1/admin/workers/{worker_id}/recover": {"post": {"operationId": "recoverWorker", "parameters": [{"name": "worker_id", "in": "path", "required": true, "schema": {"type": "string"}}], "responses": {"200": {"description": "Recovery result"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}}}},
+    "/admin/workers": {"get": {"operationId": "adminWorkers", "responses": {"200": {"description": "Worker details"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}}}},
+    "/admin/workers/{worker_id}/slot/{action}": {"post": {"operationId": "workerSlotAction", "parameters": [{"name": "worker_id", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "action", "in": "path", "required": true, "schema": {"enum": ["save", "restore"]}}], "responses": {"200": {"description": "Worker slot action result"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}}}},
+    "/admin/workers/{worker_id}/{action}": {"post": {"operationId": "workerAction", "parameters": [{"name": "worker_id", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "action", "in": "path", "required": true, "schema": {"enum": ["drain", "undrain"]}}], "responses": {"200": {"description": "Worker action result"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}}}},
+    "/admin": {"get": {"operationId": "adminUi", "responses": {"200": {"description": "Administrative HTML UI"}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}}}}
+  },
+  "components": {
+    "securitySchemes": {"BearerAuth": {"type": "http", "scheme": "bearer"}},
+    "schemas": {
+      "Error": {"type": "object", "required": ["error"], "properties": {"error": {"type": "object", "required": ["message", "type"], "properties": {"message": {"type": "string"}, "type": {"type": "string"}, "code": {"type": "string"}, "details": {}, "missing_capabilities": {"type": "array", "items": {"type": "string"}}, "request_id": {"type": "string"}}, "additionalProperties": true}}, "additionalProperties": false},
+      "ChatCompletionRequest": {
+        "type": "object", "required": ["messages"], "additionalProperties": false,
+        "properties": {
+          "model": {"type": "string", "description": "Gateway alias; omitted means configured auto route."},
+          "messages": {"type": "array", "minItems": 1, "items": {"$ref": "#/components/schemas/Message"}},
+          "stream": {"type": "boolean", "default": false},
+          "n": {"type": "integer", "const": 1, "default": 1, "description": "Only one choice is supported in contract v1; larger values return 422 before dispatch."},
+          "max_tokens": {"type": "integer", "minimum": 1},
+          "max_completion_tokens": {"type": "integer", "minimum": 1},
+          "temperature": {"type": "number", "minimum": 0, "maximum": 2},
+          "top_p": {"type": "number", "minimum": 0, "maximum": 1},
+          "presence_penalty": {"type": "number", "minimum": -2, "maximum": 2},
+          "frequency_penalty": {"type": "number", "minimum": -2, "maximum": 2},
+          "stop": {"oneOf": [{"type": "string"}, {"type": "array", "maxItems": 4, "items": {"type": "string"}}]},
+          "seed": {"type": "integer", "minimum": 0},
+          "tools": {"type": "array", "items": {"type": "object", "required": ["type", "function"], "properties": {"type": {"const": "function"}, "function": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}, "description": {"type": "string"}, "parameters": {"type": "object"}, "strict": {"type": "boolean"}}, "additionalProperties": false}}, "additionalProperties": false}},
+          "tool_choice": {"oneOf": [{"enum": ["none", "auto", "required"]}, {"type": "object", "required": ["type", "function"], "properties": {"type": {"const": "function"}, "function": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}}, "additionalProperties": false}}, "additionalProperties": false}]},
+          "parallel_tool_calls": {"type": "boolean"},
+          "response_format": {
+            "oneOf": [
+              {"type": "object", "required": ["type"], "properties": {"type": {"const": "text"}}, "additionalProperties": false},
+              {"type": "object", "required": ["type"], "properties": {"type": {"const": "json_object"}}, "additionalProperties": false},
+              {"type": "object", "required": ["type", "json_schema"], "properties": {
+                "type": {"const": "json_schema"},
+                "json_schema": {"type": "object", "required": ["name", "schema"], "properties": {
+                  "name": {"type": "string"}, "description": {"type": "string"},
+                  "schema": {"type": "object"}, "strict": {"type": "boolean"}
+                }, "additionalProperties": false}
+              }, "additionalProperties": false}
+            ]
+          },
+          "reasoning_effort": {"enum": ["none", "low", "medium", "high"]},
+          "stream_options": {"type": "object", "properties": {"include_usage": {"type": "boolean"}}, "additionalProperties": false, "description": "Only allowed when stream=true."}
+        },
+        "not": {"required": ["max_tokens", "max_completion_tokens"]},
+        "allOf": [
+          {"if": {"properties": {"parallel_tool_calls": {"const": true}}, "required": ["parallel_tool_calls"]}, "then": {"required": ["tools"], "properties": {"tools": {"minItems": 1}}}},
+          {"if": {"properties": {"tool_choice": {"not": {"const": "none"}}}, "required": ["tool_choice"]}, "then": {"required": ["tools"], "properties": {"tools": {"minItems": 1}}}},
+          {"if": {"required": ["stream_options"]}, "then": {"properties": {"stream": {"const": true}}}}
+        ]
+      },
+      "Message": {"type": "object", "required": ["role"], "properties": {"role": {"enum": ["system", "developer", "user", "assistant", "tool"]}, "content": {"oneOf": [{"type": "string"}, {"type": "array", "items": {"oneOf": [{"type": "object", "required": ["type", "text"], "properties": {"type": {"const": "text"}, "text": {"type": "string"}}, "additionalProperties": false}, {"type": "object", "required": ["type", "image_url"], "properties": {"type": {"const": "image_url"}, "image_url": {"oneOf": [{"type": "string"}, {"type": "object", "required": ["url"], "properties": {"url": {"type": "string"}, "detail": {"enum": ["auto", "low", "high"]}}, "additionalProperties": false}]}}, "additionalProperties": false}, {"type": "object", "required": ["type"], "properties": {"type": {"const": "input_image"}, "image_url": {"type": "string"}, "url": {"type": "string"}, "detail": {"type": "string"}}, "anyOf": [{"required": ["image_url"]}, {"required": ["url"]}], "additionalProperties": false}]}}]}, "name": {"type": "string"}, "tool_call_id": {"type": "string"}, "tool_calls": {"type": "array", "items": {"type": "object", "required": ["type", "function"], "properties": {"id": {"type": "string"}, "type": {"const": "function"}, "function": {"type": "object", "required": ["name", "arguments"], "properties": {"name": {"type": "string"}, "arguments": {"type": "string"}}, "additionalProperties": false}}, "additionalProperties": false}}}, "additionalProperties": false},
+      "ChatCompletionResponse": {"type": "object", "required": ["id", "object", "created", "model", "choices"], "properties": {"id": {"type": "string"}, "object": {"const": "chat.completion"}, "created": {"type": "integer"}, "model": {"type": "string"}, "choices": {"type": "array", "minItems": 1, "maxItems": 1, "items": {"type": "object", "required": ["index", "message", "finish_reason"], "properties": {"index": {"const": 0}, "message": {"type": "object"}, "finish_reason": {"enum": ["stop", "length", "tool_calls", "content_filter"]}}}}, "usage": {"type": "object", "description": "Included only when the provider reports usage."}}}
+    },
+    "responses": {
+      "InvalidRequest": {"description": "Invalid request; 400", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Unauthenticated": {"description": "401; includes WWW-Authenticate: Bearer realm=\"aihost-gateway\"", "headers": {"WWW-Authenticate": {"schema": {"type": "string"}, "description": "RFC 9110 challenge; no credential details."}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Forbidden": {"description": "Authenticated but missing required scope; 403 and no authentication challenge", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Unsupported": {"description": "Unsupported semantic field or capability; 422 before provider dispatch", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Overloaded": {"description": "Admission limit exceeded; 429 or configured 503", "headers": {"Retry-After": {"schema": {"type": "integer"}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Unavailable": {"description": "No serviceable provider; 503", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Deadline": {"description": "Request deadline elapsed; 504", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    }
+  }
+}

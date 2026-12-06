@@ -18,6 +18,7 @@ from typing import Any, Callable, Iterable
 from orchestrator_runtime import OrchestratorRuntime
 from orchestrator_runtime.cais import CaisConflict, CaisRequirement
 from orchestrator_runtime.clients import Client, ClientRegistry, token_digest
+from .chat_contract import ChatContractError, resolve_reasoning_profile, validate_chat_request
 
 # Endpoints that only read gateway state (allowed on the loopback monitoring listener).
 def cais_admin_call(action: Callable[[], dict[str, Any]]) -> tuple[int, dict[str, Any]]:
@@ -201,7 +202,8 @@ def create_gateway(
 
         def _unauthorized(self, route: str, request_id: str, message: str = "authentication required") -> int:
             runtime.metrics.http_auth_failures_total.inc(route=route)
-            self._send(HTTPStatus.UNAUTHORIZED, {"error": {"message": message, "type": "authentication_error"}}, request_id)
+            self._send(HTTPStatus.UNAUTHORIZED, {"error": {"message": message, "type": "authentication_error"}}, request_id,
+                       {"WWW-Authenticate": 'Bearer realm="aihost-gateway"'})
             return HTTPStatus.UNAUTHORIZED
 
         def _forbidden(self, request_id: str, message: str) -> int:
@@ -242,10 +244,8 @@ def create_gateway(
                     return
                 if route in ("health", "metrics"):
                     if not self._monitoring_authorized():
-                        runtime.metrics.http_auth_failures_total.inc(route=route)
                         status_code = HTTPStatus.UNAUTHORIZED
-                        self._send(status_code, {"error": {"message": "monitoring authentication required",
-                                                           "type": "authentication_error"}}, request_id)
+                        self._unauthorized(route, request_id, "monitoring authentication required")
                         return
                     if route == "health":
                         query = urllib.parse.parse_qs(parsed.query)
@@ -449,6 +449,16 @@ def create_gateway(
             return status
 
         def _completion(self, request: dict[str, Any], client: Client, request_id: str, t0: float) -> int:
+            try:
+                validate_chat_request(request)
+                reasoning_profile = resolve_reasoning_profile(
+                    request.get("reasoning_effort"), self.headers.get("X-AIHost-Reasoning-Effort"),
+                    self.headers.get("X-AIHost-Reasoning"))
+            except ChatContractError as error:
+                self._send(error.status, {"error": {"message": error.message,
+                            "type": "invalid_request_error" if error.status == 400 else "unsupported_feature",
+                            "code": error.code}}, request_id)
+                return error.status
             request["request_id"] = request_id
             pinned_worker = self.headers.get("X-AIHost-Worker")
             pinning_enabled = allow_worker_pinning or os.environ.get("ORCHESTRATOR_ALLOW_WORKER_PINNING") == "true"
@@ -539,17 +549,6 @@ def create_gateway(
                     if _client_gone(self.connection):
                         cancel.set()
                         return
-
-            raw_effort = self.headers.get("X-AIHost-Reasoning-Effort") or request.get("reasoning_effort")
-            body_profile = None
-            if isinstance(raw_effort, str) and raw_effort.strip():
-                lowered = raw_effort.strip().lower()
-                body_profile = {"medium": "standard", "high": "max", "none": "off"}.get(lowered, lowered)
-
-            reasoning_profile = (
-                self.headers.get("X-AIHost-Reasoning")
-                or body_profile
-            )
 
             threading.Thread(target=watch, daemon=True, name="client-watch").start()
             try:

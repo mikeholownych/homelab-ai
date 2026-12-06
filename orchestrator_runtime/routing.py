@@ -386,6 +386,7 @@ class Router:
         previous_outcome: str | None = None,
         request: dict[str, Any] | None = None,
         complexity_score: float | None = None,
+        pool_load: dict[str, dict[str, int | None]] | None = None,
     ) -> RouteDecision:
         # An omitted or blank model is the engineering/auto request.
         if model is None or (isinstance(model, str) and not model.strip()):
@@ -438,20 +439,27 @@ class Router:
 
                 # 3. Strategy Optimization
                 if rule.strategy == "least_latency" and self.latency_tracker is not None:
-                    # Sort available pools by EWMA duration
                     all_candidate_pools = [target_pool, *fallback_pools]
                     if self.circuit_breakers is not None:
                         healthy_candidates = [p for p in all_candidate_pools if self.circuit_breakers.is_pool_available(p)]
                     else:
                         healthy_candidates = all_candidate_pools
 
-                    if healthy_candidates:
-                        healthy_candidates.sort(key=lambda p: self.latency_tracker.pool_duration(p))
+                    latency_pools = self.latency_tracker.snapshot().get("pools", {})
+                    measured = [pool for pool in healthy_candidates
+                                if (latency_pools.get(pool) or {}).get("samples", 0) > 0]
+                    if measured:
+                        measured.sort(key=lambda p: (latency_pools[p]["ewma_duration_ms"], p))
+                        healthy_candidates = measured + [pool for pool in healthy_candidates if pool not in measured]
                         best_pool = healthy_candidates[0]
                         if best_pool != target_pool:
                             fallback_pools = [p for p in all_candidate_pools if p != best_pool]
                             target_pool = best_pool
                             reason += f"; optimized for least latency ({self.latency_tracker.pool_duration(best_pool)*1000:.0f}ms)"
+                    else:
+                        reason += "; least_latency data unavailable; configured order retained"
+                elif rule.strategy == "least_latency":
+                    reason += "; least_latency data unavailable; configured order retained"
 
                 elif rule.strategy == "cost_optimized" and self.cost_model is not None and complexity is not None:
                     # For simple tasks, prefer the lower-cost pool
@@ -463,6 +471,10 @@ class Router:
                             fallback_pools = [p for p in all_candidate_pools if p != cheapest_pool]
                             target_pool = cheapest_pool
                             reason += f"; optimized for cost (simple tier task routed to '{cheapest_pool}')"
+                    else:
+                        reason += "; cost_optimized inputs unavailable or task is not simple; configured order retained"
+                elif rule.strategy == "cost_optimized":
+                    reason += "; cost_optimized model or complexity unavailable; configured order retained"
 
                 elif rule.strategy == "quality_first":
                     all_candidate_pools = [target_pool, *fallback_pools]
@@ -488,6 +500,27 @@ class Router:
                         policy = QUALITY_FIRST_POOL_POLICIES.get(target_pool, rule.policy)
                         reason += f"; optimized for quality_first (fit order {order})"
 
+                elif rule.strategy == "least_busy":
+                    configured = [target_pool, *fallback_pools]
+                    positions = {pool: index for index, pool in enumerate(configured)}
+                    def load_key(pool: str) -> tuple[int, float, str, int]:
+                        signal = (pool_load or {}).get(pool)
+                        active = signal.get("active") if signal else None
+                        capacity = signal.get("capacity") if signal else None
+                        if (isinstance(active, bool) or not isinstance(active, int) or active < 0
+                                or isinstance(capacity, bool) or not isinstance(capacity, int) or capacity <= 0):
+                            return (1, 0.0, "", positions[pool])
+                        return (0, active / capacity, pool, positions[pool])
+                    configured.sort(key=load_key)
+                    target_pool, *fallback_pools = configured
+                    selected_load = (pool_load or {}).get(target_pool)
+                    if selected_load and isinstance(selected_load.get("active"), int) \
+                            and isinstance(selected_load.get("capacity"), int) and selected_load["capacity"] > 0:
+                        reason += (f"; least_busy active-slot utilization "
+                                   f"{selected_load['active']}/{selected_load['capacity']}")
+                    else:
+                        reason += "; least_busy load_unavailable; configured order retained"
+
                 return RouteDecision(
                     rule_id=rule.rule_id,
                     pool=target_pool,
@@ -509,6 +542,9 @@ class Router:
         res: dict[str, Any] = {
             "aliases": aliases,
             "rules": [r.describe() for r in self.rules],
+            "strategy_semantics": {
+                "least_busy": "in-process active admitted requests / current worker slot limit; no queue depth",
+            },
         }
         if self.circuit_breakers is not None:
             res["circuit_breakers"] = self.circuit_breakers.snapshot()

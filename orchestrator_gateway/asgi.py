@@ -30,6 +30,7 @@ from orchestrator_runtime.clients import Client, ClientRegistry, token_digest
 from orchestrator_runtime.tracing import TraceContext
 from .asgi_limits import BoundedExecutor, ExecutionBusy, IngressError, read_object, watch_disconnect, GatewayMetricsMiddleware
 from .server import MONITORING_ROUTES, _is_local, _route_headers, cais_admin_call, host_addresses
+from .chat_contract import ChatContractError, resolve_reasoning_profile, validate_chat_request
 
 _EXECUTOR_LOCK = threading.Lock()
 
@@ -157,7 +158,7 @@ def create_asgi_gateway(
         return JSONResponse(
             status_code=401,
             content={"error": {"message": message, "type": "authentication_error"}},
-            headers={"X-Request-ID": request_id},
+            headers={"X-Request-ID": request_id, "WWW-Authenticate": 'Bearer realm="aihost-gateway"'},
         )
 
     def forbidden_response(request_id: str, message: str) -> JSONResponse:
@@ -295,12 +296,12 @@ def create_asgi_gateway(
         except IngressError as error:
             return ingress_response(error)
 
-        if (not isinstance(body.get("messages"), list) or not body["messages"]
-                or any(not isinstance(message, dict) for message in body["messages"])
-                or ("stream" in body and not isinstance(body["stream"], bool))
-                or any(type(body[key]) is not int or body[key] < 1
-                       for key in ("max_tokens", "max_completion_tokens") if key in body)):
-            return ingress_response(IngressError(400, "invalid chat request fields"))
+        try:
+            validate_chat_request(body)
+        except ChatContractError as error:
+            return JSONResponse(status_code=error.status, headers={"X-Request-ID": req_id}, content={"error": {
+                "message": error.message, "type": "invalid_request_error" if error.status == 400 else "unsupported_feature",
+                "code": error.code}})
         if len(req_id) > 128:
             return ingress_response(IngressError(400, "request id exceeds 128 characters"))
         body["request_id"] = req_id
@@ -321,13 +322,13 @@ def create_asgi_gateway(
             except ValueError:
                 return None
 
-        raw_effort = request.headers.get("X-AIHost-Reasoning-Effort") or body.get("reasoning_effort")
-        body_profile = None
-        if isinstance(raw_effort, str) and raw_effort.strip():
-            lowered = raw_effort.strip().lower()
-            body_profile = {"medium": "standard", "high": "max", "none": "off"}.get(lowered, lowered)
-
-        reasoning_profile = request.headers.get("X-AIHost-Reasoning") or body_profile
+        try:
+            reasoning_profile = resolve_reasoning_profile(
+                body.get("reasoning_effort"), request.headers.get("X-AIHost-Reasoning-Effort"),
+                request.headers.get("X-AIHost-Reasoning"))
+        except ChatContractError as error:
+            return JSONResponse(status_code=error.status, headers={"X-Request-ID": req_id}, content={"error": {
+                "message": error.message, "type": "invalid_request_error", "code": error.code}})
         is_streaming = bool(body.get("stream"))
 
         # Cancellation is propagated while queued, before response headers and during generation.

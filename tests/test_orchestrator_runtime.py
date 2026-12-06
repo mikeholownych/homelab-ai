@@ -209,6 +209,7 @@ def test_provider_adapter_captures_safe_response_metadata(monkeypatch):
                 {
                     "choices": [
                         {
+                            "index": 0,
                             "finish_reason": "tool_calls",
                             "message": {"content": "", "tool_calls": [tool_call]},
                         }

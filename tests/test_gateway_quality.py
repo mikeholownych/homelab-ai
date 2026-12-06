@@ -187,7 +187,7 @@ def test_streams_do_not_need_default_executor_consumers(tmp_path):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test",
                                      headers={"Authorization": "Bearer tok"}) as c:
             results = await asyncio.wait_for(asyncio.gather(*[
-                c.post('/v1/chat/completions', json={"messages": [{}], "stream": True}) for _ in range(4)
+                c.post('/v1/chat/completions', json={"messages": [{"role": "user", "content": "hi"}], "stream": True}) for _ in range(4)
             ]), timeout=3)
             assert all(r.status_code == 200 and '[DONE]' in r.text for r in results)
     try:

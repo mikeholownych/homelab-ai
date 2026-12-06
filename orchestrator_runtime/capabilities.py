@@ -86,9 +86,12 @@ def intersect(per_worker: Iterable[dict[str, Capability]]) -> dict[str, Capabili
 def requirements(request: dict[str, Any], reasoning_requested: bool) -> frozenset[str]:
     """What a request needs from a worker (R9). Derived from the request itself, never guessed from content."""
     needs: set[str] = set()
-    if request.get("tools"):
+    has_tool_definitions = bool(request.get("tools"))
+    has_tool_history = any(isinstance(message, dict) and message.get("tool_calls")
+                           for message in request.get("messages") or [])
+    if has_tool_definitions or has_tool_history:
         needs.add("tools")
-        if request.get("parallel_tool_calls") is True:
+        if has_tool_definitions and request.get("parallel_tool_calls") is True:
             needs.add("parallel_tool_calls")
     response_format = request.get("response_format")
     if isinstance(response_format, dict) and response_format.get("type") in ("json_schema", "json_object"):
