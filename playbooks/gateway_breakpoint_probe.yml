@@ -90,6 +90,7 @@
           {{ gateway_breakpoint_observer }} snapshot
           --since {{ gateway_breakpoint_probe_record.started_at | quote }}
       register: gateway_breakpoint_host_state
+      become: true
       changed_when: false
       failed_when: false
 

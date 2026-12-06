@@ -41,6 +41,7 @@
           {{ gateway_breakpoint_observer }} snapshot
           --since {{ gateway_breakpoint_probe.started_at | quote }}
       register: gateway_breakpoint_incident
+      become: true
       changed_when: false
       failed_when: false
 
@@ -59,6 +60,7 @@
           --failure-time {{ gateway_breakpoint_probe.finished_at | quote }}
           --timeout-seconds 600 --interval-seconds 10 --stable-samples 3
       register: gateway_breakpoint_recovery
+      become: true
       changed_when: false
       failed_when: false
 
