@@ -75,15 +75,14 @@ def test_workers_reload_once_before_start_sequence_and_keep_drain():
     assert drain < worker_start
 
 
-def test_inference_reconcile_refuses_to_install_gateway_dependencies_implicitly():
+def test_inference_reconcile_allows_gateway_role_to_install_locked_dependencies():
     play = yaml.safe_load((ROOT / "playbooks/inference.yml").read_text())[0]
-    pre_tasks = play["pre_tasks"]
-    names = [item["name"] for item in pre_tasks]
-    inspect_index = names.index("Inspect the pinned gateway release virtualenv")
-    assert_index = names.index("Refuse reconciliation that would install gateway dependencies")
-    assert inspect_index < assert_index < len(pre_tasks)
-    gate = pre_tasks[assert_index]
-    assert "inference_gateway_venv.stat.exists" in gate["ansible.builtin.assert"]["that"]
-    assert "orchestrator_gateway_release_dir is defined" in gate["ansible.builtin.assert"]["that"]
-    assert "orchestrator_gateway_venv_enabled | default(false) | bool" in gate["when"]
+    pre_task_names = [item["name"] for item in play["pre_tasks"]]
+    gateway_tasks = tasks("orchestrator_gateway")
+    dependency_task = next(item for item in gateway_tasks if item["name"] == "Install gateway ASGI dependencies into virtual environment")
+    assert "Inspect the pinned gateway release virtualenv" not in pre_task_names
+    assert "Refuse reconciliation that would install gateway dependencies" not in pre_task_names
+    assert "ansible.builtin.pip" in dependency_task
+    assert dependency_task["ansible.builtin.pip"]["requirements"] == "{{ orchestrator_gateway_requirements_path }}"
+    assert dependency_task["ansible.builtin.pip"]["virtualenv"] == "{{ orchestrator_gateway_venv_dir }}"
     assert play["roles"]
