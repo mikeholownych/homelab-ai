@@ -8,6 +8,14 @@
     - hardware
     - runtime
     - operations
+  vars:
+    # Keep collector evidence and the aggregate report in one unique per-run directory on the host.
+    # The guarded runner supplies LOCAL_AI_EVIDENCE_RUN_DIR on the controller and captures the final report below.
+    local_ai_evidence_dir: >-
+      /var/lib/local-ai/evidence/runs/{{ lookup('ansible.builtin.env', 'LOCAL_AI_EVIDENCE_RUN_DIR')
+      | default('manual', true) | basename }}
+    os_tuning_apply_mutations: false
+    os_tuning_install_discovery_packages: false
   roles:
     - role: hardware_inventory
       tags: [validation, inventory, hardware]
@@ -15,11 +23,15 @@
       tags: [validation, hardware]
     - role: os_tuning
       tags: [validation, tuning, operations]
-  vars:
-    os_tuning_apply_mutations: false
-    os_tuning_install_discovery_packages: false
   post_tasks:
     - name: Run independent validation aggregation after tuning discovery
       ansible.builtin.include_role:
         name: validation
       tags: [validation, runtime, operations]
+    - name: Capture validation report in the guarded controller evidence run
+      ansible.builtin.fetch:
+        src: "{{ local_ai_evidence_dir }}/validation.json"
+        dest: "{{ lookup('ansible.builtin.env', 'LOCAL_AI_EVIDENCE_RUN_DIR') }}/validation.json"
+        flat: true
+      when: lookup('ansible.builtin.env', 'LOCAL_AI_EVIDENCE_RUN_DIR') | length > 0
+      tags: [validation, operations]

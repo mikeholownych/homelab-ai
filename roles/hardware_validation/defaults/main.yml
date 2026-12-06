@@ -3,8 +3,9 @@ hardware_validation_profile_path: "{{ playbook_dir }}/../profiles/hardware/{{ ha
 hardware_validation_classifier_path: /usr/local/libexec/local-ai-classify-hardware
 hardware_validation_install_dir: /usr/local/libexec
 hardware_validation_evidence_dir: >-
-  {{ lookup('ansible.builtin.env', 'LOCAL_AI_EVIDENCE_RUN_DIR') |
-     default('/var/lib/local-ai/evidence/manual', true) }}
+  {{ local_ai_evidence_dir | default(
+     lookup('ansible.builtin.env', 'LOCAL_AI_EVIDENCE_RUN_DIR') |
+     default('/var/lib/local-ai/evidence/manual', true)) }}
 hardware_validation_fail_on_blocking: true
 hardware_validation_work_dir: /var/lib/local-ai/hardware
 hardware_validation_observed_path: "{{ hardware_validation_work_dir }}/observed.json"

@@ -220,6 +220,17 @@ def test_hardware_evidence_preserves_not_applicable_pcie_status():
     assert doc["summary"]["not_applicable"] == 1
 
 
+def test_validation_playbook_uses_shared_per_run_evidence_and_fetches_report():
+    playbook = yaml.safe_load((REPO_ROOT / "playbooks/validate.yml").read_text())
+    play = playbook[0]
+    assert "local_ai_evidence_dir" in play["vars"]
+    assert "/var/lib/local-ai/evidence/runs/" in play["vars"]["local_ai_evidence_dir"]
+    fetch = next(task for task in play["post_tasks"]
+                 if task.get("name") == "Capture validation report in the guarded controller evidence run")
+    assert fetch["ansible.builtin.fetch"]["src"] == "{{ local_ai_evidence_dir }}/validation.json"
+    assert fetch["ansible.builtin.fetch"]["flat"] is True
+
+
 def test_evidence_dir_auto_discovery(tmp_path):
     mod = load_aggregator()
     schema = load_schema()
