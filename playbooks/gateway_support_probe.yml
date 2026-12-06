@@ -1,0 +1,82 @@
+---
+- name: Run one low-rate live support-contract probe through authenticated TLS
+  hosts: inference
+  serial: 1
+  gather_facts: false
+  vars:
+    gateway_support_probe_models:
+      ai-5820-01: [engineering/lead, engineering/lead-reasoning, engineering/deep, engineering/interactive-rocm]
+      ai-ms-s1-max-01: [engineering/interactive-rocm, engineering/interactive-moe]
+    gateway_support_probe_feature: "{{ support_feature | default('') }}"
+    gateway_support_probe_model: "{{ support_model | default('') }}"
+    gateway_support_probe_run_id: "{{ support_run_id | default('') }}"
+    gateway_support_probe_output_dir: "{{ playbook_dir }}/../evidence/gateway-support-probe/{{ gateway_support_probe_run_id }}"
+    gateway_support_probe_script: "{{ playbook_dir }}/../evaluations/engx/gateway_support_probe.py"
+    gateway_support_probe_file: >-
+      {{ gateway_support_probe_output_dir }}/{{ inventory_hostname }}-{{ gateway_support_probe_feature }}-{{ gateway_support_probe_model | regex_replace('[^A-Za-z0-9]+', '_') | default('auth', true) }}.json
+  tasks:
+    - name: Require a declared host, feature, alias, and unique evidence target
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname in gateway_support_probe_models
+          - gateway_support_probe_feature in ['auth', 'n-two', 'strict-tool', 'strict-json', 'tool', 'structured']
+          - gateway_support_probe_run_id is match('^[A-Za-z0-9]{8,64}$')
+          - gateway_support_probe_feature == 'auth' or gateway_support_probe_model in gateway_support_probe_models[inventory_hostname]
+          - gateway_support_probe_feature != 'auth' or gateway_support_probe_model == ''
+          - orchestrator_gateway_remote_host is defined
+          - orchestrator_gateway_remote_port | int == 8443
+          - not lookup('ansible.builtin.fileglob', gateway_support_probe_file)
+        fail_msg: "Unknown model, feature, endpoint, run id, or existing evidence; refusing the probe."
+
+    - name: Read the existing scoped qualification credential
+      ansible.builtin.slurp:
+        src: /etc/local-ai/orchestrator/clients/qualification.token
+      become: true
+      no_log: true
+      register: gateway_support_probe_token
+
+    - name: Create private controller evidence directory
+      ansible.builtin.file:
+        path: "{{ gateway_support_probe_output_dir }}"
+        state: directory
+        mode: "0700"
+      delegate_to: localhost
+      become: false
+
+    - name: Send exactly one contract probe (two safe GETs for auth distinction)
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ gateway_support_probe_script }}"
+          - --base
+          - "https://{{ orchestrator_gateway_remote_host }}:{{ orchestrator_gateway_remote_port }}"
+          - --ca
+          - "{{ playbook_dir }}/../evidence/{{ inventory_hostname }}/gateway-ca.crt"
+          - --feature
+          - "{{ gateway_support_probe_feature }}"
+          - --run-id
+          - "{{ gateway_support_probe_run_id }}"
+          - --model
+          - "{{ gateway_support_probe_model }}"
+          - --output
+          - "{{ gateway_support_probe_file }}"
+        stdin: "{{ {'qualification': gateway_support_probe_token.content | b64decode | trim} | to_json }}"
+      delegate_to: localhost
+      become: false
+      no_log: true
+      changed_when: false
+      register: gateway_support_probe_result
+
+    - name: Require a private support-probe evidence record
+      ansible.builtin.stat:
+        path: "{{ gateway_support_probe_file }}"
+      delegate_to: localhost
+      become: false
+      register: gateway_support_probe_stat
+
+    - name: Confirm evidence was saved without credentials or response bodies
+      ansible.builtin.assert:
+        that:
+          - gateway_support_probe_stat.stat.exists
+          - gateway_support_probe_stat.stat.mode == '0600'
+        fail_msg: "The support probe did not write a private evidence record."

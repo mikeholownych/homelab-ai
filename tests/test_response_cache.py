@@ -37,6 +37,18 @@ def test_response_cache_is_cacheable():
     )
 
 
+@pytest.mark.parametrize("body", [
+    {"messages": [{"role": "user", "content": "act"}], "tools": [{"type": "function"}], "cache": True},
+    {"messages": [{"role": "user", "content": "act"}], "tool_choice": "auto", "temperature": 0},
+    {"messages": [{"role": "user", "content": "act"}], "parallel_tool_calls": True, "cache": True},
+    {"messages": [{"role": "tool", "tool_call_id": "call-1", "content": "state"}], "cache": True},
+    {"messages": [{"role": "assistant", "tool_calls": [{"id": "call-1"}]}], "temperature": 0},
+])
+def test_action_bearing_requests_bypass_cache_even_when_forced(body):
+    cache = ResponseCache()
+    assert not cache.is_cacheable(body, headers={"X-AIHost-Cache": "force"})
+
+
 def test_response_cache_lru_and_ttl():
     cache = ResponseCache(max_entries=2, default_ttl=0.1)
     k1 = "key1"

@@ -1,0 +1,64 @@
+---
+- name: Run bounded, low-rate gateway review probes through authenticated TLS
+  hosts: inference
+  serial: 1
+  gather_facts: false
+  vars:
+    review_probe_run_id: "20261206T114821Z"
+    review_probe_max_tokens: 32
+    review_probe_traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+    review_probe_output_dir: "{{ playbook_dir }}/../evidence/gateway-google-review/{{ review_probe_run_id }}"
+    review_probe_script: "{{ playbook_dir }}/../evaluations/engx/gateway_review_probe.py"
+    review_probe_models:
+      ai-5820-01: engineering/lead
+      ai-ms-s1-max-01: engineering/interactive-rocm
+  tasks:
+    - name: Require a known inference host and a unique evidence target
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname in review_probe_models
+          - orchestrator_gateway_remote_host is defined
+          - orchestrator_gateway_remote_port | int == 8443
+          - not lookup('ansible.builtin.fileglob', review_probe_output_dir ~ '/' ~ inventory_hostname ~ '.json')
+        fail_msg: "Unknown host, gateway endpoint or existing evidence path; refusing probe."
+    - name: Read the existing scoped qualification credential
+      ansible.builtin.slurp:
+        src: /etc/local-ai/orchestrator/clients/qualification.token
+      become: true
+      no_log: true
+      register: review_probe_token
+    - name: Create private controller evidence directory
+      ansible.builtin.file:
+        path: "{{ review_probe_output_dir }}"
+        state: directory
+        mode: "0700"
+      delegate_to: localhost
+      become: false
+    - name: Send one normal and one streaming synthetic request with concurrency one
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ review_probe_script }}"
+          - --base
+          - "https://{{ orchestrator_gateway_remote_host }}:{{ orchestrator_gateway_remote_port }}"
+          - --model
+          - "{{ review_probe_models[inventory_hostname] }}"
+          - --ca
+          - "{{ playbook_dir }}/../evidence/{{ inventory_hostname }}/gateway-ca.crt"
+          - --run-id
+          - "{{ review_probe_run_id }}"
+          - --max-tokens
+          - "{{ review_probe_max_tokens | string }}"
+          - --traceparent
+          - "{{ review_probe_traceparent }}"
+          - --output
+          - "{{ review_probe_output_dir }}/{{ inventory_hostname }}.json"
+        stdin: "{{ {'token': review_probe_token.content | b64decode | trim} | to_json }}"
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      no_log: true
+      register: review_probe_result
+    - name: Report only the redacted probe summary
+      ansible.builtin.debug:
+        msg: "{{ review_probe_result.stdout }}"

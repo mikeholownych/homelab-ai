@@ -266,6 +266,7 @@ class DataContractTests(unittest.TestCase):
                 "os_tuning_thp",
                 "os_tuning_hugepages",
                 "os_tuning_sysctl",
+                "os_tuning_kernel_memory",
                 "running_kernel",
                 "intel_gpu_stack_status",
                 "numa_topology",
@@ -298,6 +299,8 @@ class DataContractTests(unittest.TestCase):
         self.assertEqual("when_llama_cpp_enabled", checks["llama_cpp_fallback_health"]["applies_when"])
         self.assertEqual("warning", checks["required_services"]["severity"])
         self.assertEqual("information", checks["scheduled_reconciliation"]["severity"])
+        self.assertEqual("when_os_tuning_manages_kernel_memory", checks["os_tuning_kernel_memory"]["applies_when"])
+        self.assertEqual("warning", checks["os_tuning_kernel_memory"]["severity"])
         self.assertEqual("blocking", checks["vault_access"]["severity"])
         self.assertEqual(
             "pre_verification_fail_closed", checks["intel_gpu_stack_status"]["expected"]["value"]

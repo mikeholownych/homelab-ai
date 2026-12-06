@@ -104,6 +104,29 @@ def test_runtime_returns_openai_shape_for_one_worker(tmp_path):
     assert result["response"]["model"] == "engineering/ready"
 
 
+def test_request_span_correlates_request_id_without_recording_prompt(tmp_path):
+    class RecordingTracer:
+        def __init__(self):
+            self.spans = []
+
+        def record_span(self, span):
+            self.spans.append(span)
+
+    tracer = RecordingTracer()
+    runtime = OrchestratorRuntime(
+        CapabilityRegistry([worker("ready")]),
+        {"ready": InMemoryAdapter("answer")},
+        EvidenceStore(tmp_path / "evidence.jsonl"),
+        tracer=tracer,
+    )
+    runtime.complete({"request_id": "synthetic-correlation-1", "model": "engineering/ready",
+                      "messages": [{"role": "user", "content": "private synthetic prompt"}]})
+
+    request_span = next(span for span in tracer.spans if span.name == "request")
+    assert request_span.attributes["aihost.request_id"] == "synthetic-correlation-1"
+    assert "private synthetic prompt" not in json.dumps(request_span.attributes)
+
+
 def test_runtime_reports_tool_call_finish_reason(tmp_path):
     class ToolCallAdapter:
         def complete(self, request, timeout):
@@ -138,6 +161,41 @@ def test_runtime_reports_tool_call_finish_reason(tmp_path):
         }
     ]
     assert choice["finish_reason"] == "tool_calls"
+
+
+@pytest.mark.parametrize("output", [
+    {"content": "ok", "tool_calls": [], "provider_finish_reason": "provider_private_reason"},
+    {"content": "", "provider_finish_reason": "tool_calls", "tool_calls": [
+        {"id": "call-1", "type": "function", "function": {"name": "act", "arguments": "{bad"}},
+    ]},
+])
+def test_runtime_rejects_unrepresentable_finish_and_malformed_completed_tool_calls(output, tmp_path):
+    class Adapter:
+        def complete(self, request, timeout):
+            return output
+
+    runtime = OrchestratorRuntime(CapabilityRegistry([worker("ready")]),
+                                  {"ready": Adapter()}, EvidenceStore(tmp_path / "evidence.jsonl"))
+    result = runtime.complete({"model": "engineering/ready", "messages": [{"role": "user", "content": "hi"}]})
+
+    assert result["status"] == "blocked"
+    assert result["failure_class"] == "invalid_provider_response"
+    assert result["http_status"] == 502
+    assert "response" not in result
+
+
+def test_runtime_does_not_expose_provider_private_reasoning(tmp_path):
+    class Adapter:
+        def complete(self, request, timeout):
+            return {"content": "answer", "reasoning_content": "private internal reasoning", "tool_calls": []}
+
+    runtime = OrchestratorRuntime(CapabilityRegistry([worker("ready")]),
+                                  {"ready": Adapter()}, EvidenceStore(tmp_path / "evidence.jsonl"))
+    result = runtime.complete({"model": "engineering/ready", "messages": [{"role": "user", "content": "hi"}]})
+
+    message = result["response"]["choices"][0]["message"]
+    assert message["content"] == "answer"
+    assert "reasoning_content" not in message and "reasoning" not in message
 
 
 def test_runtime_records_opt_in_response_lineage_without_arguments(tmp_path):

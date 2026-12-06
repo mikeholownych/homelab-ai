@@ -53,6 +53,16 @@ def test_gateway_cache_extension_is_not_forwarded_to_provider(monkeypatch):
     assert "cache" not in sent
 
 
+def test_provider_503_is_not_authoritative_proof_of_pre_dispatch_rejection(monkeypatch):
+    adapter = OpenAIProviderAdapter("http://127.0.0.1:9", "test-token")
+    monkeypatch.setattr(adapter, "_send", lambda *args, **kwargs:
+                        (503, b'{"error":{"message":"busy"}}'))
+    with pytest.raises(ProviderError) as raised:
+        adapter.complete({"messages": [{"role": "user", "content": "hi"}]}, timeout=1)
+    assert raised.value.status == 503
+    assert raised.value.pre_generation is False
+
+
 def _serve_sse(events: list[str]):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -78,7 +88,7 @@ def _serve_sse(events: list[str]):
 
 def test_stream_adapter_preserves_usage_finish_and_done_termination():
     events = [
-        json.dumps({"choices": [{"index": 0, "delta": {"content": "ok"}, "finish_reason": None}]}),
+        json.dumps({"choices": [{"index": 0, "delta": {"content": "ok", "reasoning": "private"}, "finish_reason": None}]}),
         json.dumps({"choices": [], "usage": {"prompt_tokens": 2, "completion_tokens": 1, "total_tokens": 3}}),
         json.dumps({"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}),
         "[DONE]",
@@ -92,8 +102,11 @@ def test_stream_adapter_preserves_usage_finish_and_done_termination():
         assert output["content"] == "ok"
         assert output["provider_finish_reason"] == "stop"
         assert output["usage"]["total_tokens"] == 3
+        assert output["reasoning_content"] == "private"
         assert len(chunks) == 2
         assert all(item["choices"][0]["index"] == 0 for item in chunks)
+        assert all("reasoning" not in item["choices"][0]["delta"]
+                   and "reasoning_content" not in item["choices"][0]["delta"] for item in chunks)
     finally:
         server.shutdown()
         server.server_close()

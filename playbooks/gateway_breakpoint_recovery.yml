@@ -1,0 +1,77 @@
+---
+- name: Capture a bounded load incident and observe gateway recovery
+  hosts: inference
+  serial: 1
+  gather_facts: false
+  become: true
+  vars:
+    gateway_breakpoint_run_id: "{{ breakpoint_run_id | default('') }}"
+    gateway_breakpoint_level: "{{ breakpoint_level | default(0) | int }}"
+    gateway_breakpoint_stop_reason: "{{ breakpoint_stop_reason | default('request_failure') }}"
+    gateway_breakpoint_output_dir: "{{ playbook_dir }}/../evidence/gateway-breakpoint/{{ gateway_breakpoint_run_id }}"
+    gateway_breakpoint_probe_path: "{{ gateway_breakpoint_output_dir }}/{{ inventory_hostname }}-{{ gateway_breakpoint_level }}.json"
+    gateway_breakpoint_probe: "{{ lookup('ansible.builtin.file', gateway_breakpoint_probe_path) | from_json }}"
+    gateway_breakpoint_observer: "{{ playbook_dir }}/../evaluations/engx/gateway_breakpoint_observe.py"
+  tasks:
+    - name: Require exact failed batch evidence for this host
+      ansible.builtin.assert:
+        that:
+          - gateway_breakpoint_run_id is match('^[A-Za-z0-9]{8,64}$')
+          - gateway_breakpoint_level in [1, 2, 4, 8, 16, 32]
+          - gateway_breakpoint_stop_reason in ['request_failure', 'readiness', 'queue_not_drained', 'resource_threshold', 'kernel_oom', 'successful_ramp', 'other']
+          - not gateway_breakpoint_probe.passed or gateway_breakpoint_stop_reason != 'request_failure'
+          - gateway_breakpoint_probe.host == orchestrator_gateway_remote_host
+          - gateway_breakpoint_probe.requests | int > 0
+          - lookup('ansible.builtin.fileglob', gateway_breakpoint_probe_path) | length > 0
+        fail_msg: "Recovery capture requires the exact failed batch evidence for this host."
+      delegate_to: localhost
+      become: false
+
+    - name: Create private controller evidence directory
+      ansible.builtin.file:
+        path: "{{ gateway_breakpoint_output_dir }}"
+        state: directory
+        mode: "0700"
+      delegate_to: localhost
+      become: false
+
+    - name: Capture host, gateway, cgroup, recovery timer, and kernel OOM evidence before recovery observation
+      ansible.builtin.script:
+        cmd: >-
+          {{ gateway_breakpoint_observer }} snapshot
+          --since {{ gateway_breakpoint_probe.started_at | quote }}
+      register: gateway_breakpoint_incident
+      changed_when: false
+      failed_when: false
+
+    - name: Persist immediate incident evidence before recovery polling
+      ansible.builtin.copy:
+        content: "{{ {'stop_reason': gateway_breakpoint_stop_reason, 'probe': gateway_breakpoint_probe, 'host_state': gateway_breakpoint_incident.stdout | from_json} | to_nice_json }}\n"
+        dest: "{{ gateway_breakpoint_output_dir }}/{{ inventory_hostname }}-incident.json"
+        mode: "0600"
+      delegate_to: localhost
+      become: false
+
+    - name: Observe recovery without sending more requests
+      ansible.builtin.script:
+        cmd: >-
+          {{ gateway_breakpoint_observer }} recover
+          --failure-time {{ gateway_breakpoint_probe.finished_at | quote }}
+          --timeout-seconds 600 --interval-seconds 10 --stable-samples 3
+      register: gateway_breakpoint_recovery
+      changed_when: false
+      failed_when: false
+
+    - name: Persist recovery samples before allowing any other host test
+      ansible.builtin.copy:
+        content: "{{ {'stop_reason': gateway_breakpoint_stop_reason, 'probe': gateway_breakpoint_probe, 'incident': gateway_breakpoint_incident.stdout | from_json, 'recovery': gateway_breakpoint_recovery.stdout | from_json} | to_nice_json }}\n"
+        dest: "{{ gateway_breakpoint_output_dir }}/{{ inventory_hostname }}-recovery.json"
+        mode: "0600"
+      delegate_to: localhost
+      become: false
+
+    - name: Require three stable ready and idle samples before continuing
+      ansible.builtin.assert:
+        that:
+          - (gateway_breakpoint_recovery.stdout | from_json).recovered
+        fail_msg: "Gateway did not recover within 10 minutes; stop and do not test another host."

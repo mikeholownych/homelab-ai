@@ -5,13 +5,13 @@ newer code into the directory named for older code. The release id must name a c
 to the working tree's (git history is required; CI checks out full history for this)."""
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-GATEWAY_CODE = ["orchestrator_gateway", "orchestrator_runtime", "orchestrator_contract"]
 
 
 def git(*args: str) -> subprocess.CompletedProcess:
@@ -19,17 +19,23 @@ def git(*args: str) -> subprocess.CompletedProcess:
 
 
 @pytest.mark.parametrize("host,prefix", [("ai-5820-01", "t5820-gateway"), ("ai-ms-s1-max-01", "ms-s1-gateway")])
-def test_release_id_names_a_commit_with_the_deployed_gateway_code(host, prefix):
+def test_release_id_names_a_commit_or_exact_content_addressed_artifact(host, prefix):
     if git("rev-parse", "--is-inside-work-tree").returncode != 0:
         pytest.skip("not a git checkout")
     host_vars = yaml.safe_load((ROOT / f"inventory/production/host_vars/{host}.yml").read_text())
     release_id = host_vars["orchestrator_gateway_release_id"]
-    match = re.fullmatch(prefix + r"-([0-9a-f]{7,40})", release_id)
-    assert match, f"release id {release_id!r} does not name a commit"
+    match = re.fullmatch(prefix + r"-(?:sha256-([0-9a-f]{64})|([0-9a-f]{7,40}))", release_id)
+    assert match, f"release id {release_id!r} is neither commit- nor manifest-addressed"
     assert host_vars["orchestrator_gateway_release_dir"].endswith("/" + release_id)
-    sha = match.group(1)
-    assert git("cat-file", "-e", sha + "^{commit}").returncode == 0, f"{sha} is not in this checkout's history"
-    diff = git("diff", "--quiet", sha, "--", *GATEWAY_CODE)
-    assert diff.returncode == 0, (
-        f"gateway code differs from {release_id}; bump orchestrator_gateway_release_id to the commit that ships it "
-        f"(git log -1 --format=%h -- {' '.join(GATEWAY_CODE)})")
+    if match.group(1):
+        digest = subprocess.run([
+            sys.executable, str(ROOT / "roles/orchestrator_gateway/files/gateway-artifact.py"),
+            str(ROOT), str(ROOT / "roles/orchestrator_gateway/files/gateway-requirements.lock"), "--digest",
+        ], capture_output=True, text=True, check=True).stdout.strip()
+        assert match.group(1) == digest, "release ID does not match exact gateway modules and dependency lock"
+    else:
+        sha = match.group(2)
+        assert git("cat-file", "-e", sha + "^{commit}").returncode == 0, f"{sha} is not in this checkout's history"
+        diff = git("diff", "--quiet", sha, "--", *GATEWAY_CODE)
+        assert diff.returncode == 0, (
+            f"gateway code differs from {release_id}; use a commit or content-addressed identity for the exact artifact")

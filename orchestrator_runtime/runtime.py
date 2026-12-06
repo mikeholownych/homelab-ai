@@ -59,12 +59,8 @@ def reasoning_of(value: dict[str, Any]) -> str:
 
 
 def normalize_reasoning_delta(delta: dict[str, Any]) -> dict[str, Any]:
-    """Carry a streaming delta's vLLM ``reasoning`` under ``reasoning_content``."""
-    if "reasoning" not in delta or "reasoning_content" in delta:
-        return delta
-    out = dict(delta)
-    out["reasoning_content"] = out.pop("reasoning")
-    return out
+    """Remove backend-private reasoning before a delta enters the public stream."""
+    return {key: value for key, value in delta.items() if key not in {"reasoning", "reasoning_content"}}
 # Qualification state found at dispatch time -> the CAIS failure the client receives.
 _CAIS_LAPSED = {"revoked": "qualification_revoked", "suspended": "qualification_suspended",
                 "expired": "qualification_expired", "context_unsupported": "context_unsupported"}
@@ -378,7 +374,7 @@ class OpenAIProviderAdapter:
             raise
         connection.close()
         error = outcome.get("error")
-        if isinstance(error, (ConnectionRefusedError, ConnectionResetError)) and "status" not in outcome:
+        if isinstance(error, ConnectionRefusedError) and "status" not in outcome:
             raise ProviderError(f"provider connection failed: {error}", pre_generation=True) from error
         if isinstance(error, TimeoutError):
             raise error
@@ -409,7 +405,9 @@ class OpenAIProviderAdapter:
         status, raw = self._send("/v1/chat/completions", payload, headers, timeout, cancel)
         if status >= 400:
             body = raw.decode(errors="replace")[:512]
-            raise ProviderError(f"provider HTTP {status}: {body}", status=status, body=body, pre_generation=status == 503)
+            # An HTTP response proves the provider received the request; 503 does not prove it
+            # rejected the request before generation or side effects began.
+            raise ProviderError(f"provider HTTP {status}: {body}", status=status, body=body)
         try:
             body = json.loads(raw.decode())
         except (ValueError, UnicodeDecodeError) as error:
@@ -459,13 +457,16 @@ class OpenAIProviderAdapter:
                 connection.request("POST", parts.path, body=payload, headers=headers)
                 upstream_socket = connection.sock
                 response = connection.getresponse()
-            except (ConnectionRefusedError, ConnectionResetError) as error:
-                # Nothing generated and nothing sent to the client yet: safe to retry elsewhere (R7).
+            except ConnectionRefusedError as error:
+                # A refused connection is authoritative evidence no HTTP request was dispatched.
                 raise ProviderError(f"provider connection failed: {error}", pre_generation=True) from error
+            except ConnectionResetError as error:
+                # A reset can occur after request bytes reached the provider, so execution is unknown.
+                raise ProviderError(f"provider connection failed: {error}") from error
             if response.status >= 400:
                 body = response.read(512).decode(errors="replace")
                 raise ProviderError(f"provider HTTP {response.status}: {body}", status=response.status,
-                                    body=body, pre_generation=response.status == 503)
+                                    body=body)
             on_start()
 
             def read_events() -> None:
@@ -2237,6 +2238,37 @@ class OrchestratorRuntime:
         else:
             self.metrics.authority_validations_total.inc(outcome="accepted")
 
+        # A provider may return extensions, but an unknown terminal reason cannot be
+        # represented faithfully by the gateway's public Chat Completions subset.
+        provider_finish = output.get("provider_finish_reason")
+        known_finish_reasons = {None, "stop", "length", "tool_calls", "content_filter"}
+        if provider_finish not in known_finish_reasons:
+            self.metrics.inference_completions_total.inc(
+                worker_id=worker.worker_id, outcome="failed", failure_class="invalid_provider_response")
+            self.evidence.append("response_rejected", request_id=request_id, client_id=client_id,
+                                 worker_id=worker.worker_id, failure_class="invalid_provider_response")
+            return {"status": "blocked", "failure_class": "invalid_provider_response",
+                    "http_status": 502, "request_id": request_id}
+
+        provider_tool_calls = output.get("tool_calls") or []
+        if provider_finish == "tool_calls" or (provider_finish is None and provider_tool_calls):
+            try:
+                if not isinstance(provider_tool_calls, list) or not provider_tool_calls:
+                    raise ValueError("tool_calls terminal reason without tool calls")
+                for call in provider_tool_calls:
+                    arguments = call["function"]["arguments"]
+                    if not isinstance(arguments, str):
+                        raise ValueError("tool arguments are not a string")
+                    json.loads(arguments)
+            except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+                self.metrics.inference_completions_total.inc(
+                    worker_id=worker.worker_id, outcome="failed", failure_class="invalid_provider_response")
+                self.evidence.append("response_rejected", request_id=request_id, client_id=client_id,
+                                     worker_id=worker.worker_id, failure_class="invalid_provider_response",
+                                     reason="malformed_tool_arguments")
+                return {"status": "blocked", "failure_class": "invalid_provider_response",
+                        "http_status": 502, "request_id": request_id}
+
         total_duration = time.monotonic() - started
         pool_label = str(route["pool"] or worker.pool)
         self.metrics.inference_duration_seconds.observe(total_duration, worker_id=worker.worker_id, model=worker.public_model_id, pool=pool_label)
@@ -2289,8 +2321,6 @@ class OrchestratorRuntime:
         if finish_reason not in ("stop", "length", "tool_calls", "content_filter"):
             finish_reason = "stop"
         message = {"role": "assistant", "content": output.get("content", ""), "tool_calls": tool_calls}
-        if output.get("reasoning_content"):
-            message["reasoning_content"] = output["reasoning_content"]
         response = {
             "id": "chatcmpl-" + request_id.replace("-", "")[:24],
             "object": "chat.completion",
@@ -2412,11 +2442,6 @@ class OrchestratorRuntime:
                 itl = pred_per_token_ms / 1000.0
                 itl_provenance = "engine_reported_timings"
 
-        # The non-streaming path observes this from engine timings; streaming TTFT was only recorded in
-        # telemetry. Publish it to the per-worker histogram so /health and the trial summary see it.
-        if ttft is not None and ttft_provenance == "streaming_first_chunk":
-            self.metrics.inference_ttft_seconds.observe(ttft, worker_id=worker.worker_id)
-
         cached_prompt_tokens = None
         if isinstance(output.get("usage"), dict):
             cached_prompt_tokens = output["usage"].get("prompt_tokens_details", {}).get("cached_tokens")
@@ -2469,6 +2494,7 @@ class OrchestratorRuntime:
                 end_time_ns=time.time_ns(),
                 attributes={
                     "gen_ai.system": "aihost",
+                    "aihost.request_id": request_id,
                     "client.id": client_id,
                     "gen_ai.response.model": worker.public_model_id,
                     "aihost.worker_id": worker.worker_id,

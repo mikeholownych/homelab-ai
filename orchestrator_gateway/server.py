@@ -18,7 +18,8 @@ from typing import Any, Callable, Iterable
 from orchestrator_runtime import OrchestratorRuntime
 from orchestrator_runtime.cais import CaisConflict, CaisRequirement
 from orchestrator_runtime.clients import Client, ClientRegistry, token_digest
-from .chat_contract import ChatContractError, resolve_reasoning_profile, validate_chat_request
+from .chat_contract import (ChatContractError, execution_status_for, resolve_reasoning_profile,
+                            retryable_for, validate_chat_request)
 
 # Endpoints that only read gateway state (allowed on the loopback monitoring listener).
 def cais_admin_call(action: Callable[[], dict[str, Any]]) -> tuple[int, dict[str, Any]]:
@@ -457,7 +458,7 @@ def create_gateway(
             except ChatContractError as error:
                 self._send(error.status, {"error": {"message": error.message,
                             "type": "invalid_request_error" if error.status == 400 else "unsupported_feature",
-                            "code": error.code}}, request_id)
+                            "code": error.code, "execution_status": "not_dispatched", "retryable": False}}, request_id)
                 return error.status
             request["request_id"] = request_id
             pinned_worker = self.headers.get("X-AIHost-Worker")
@@ -511,6 +512,9 @@ def create_gateway(
                 now = time.monotonic()
                 worker_id = meta.get("worker_id")
                 choices = event.get("choices", [])
+                if any((choice.get("delta") or {}).get("content") or
+                       (choice.get("delta") or {}).get("tool_calls") for choice in choices):
+                    stream_state["output_started"] = True
 
                 if not stream_state.get("first_token_observed") and choices:
                     stream_state["first_token_observed"] = True
@@ -588,8 +592,15 @@ def create_gateway(
                         self.wfile.write(b"data: [DONE]\n\n")
                         runtime.metrics.inference_streaming_requests_total.inc(worker_id=worker_used, outcome="success")
                     elif result.get("status") != "cancelled":
-                        error = {"error": {"message": result.get("message") or result.get("failure_class", "stream failed"),
-                                            "code": result.get("failure_class", "stream_failed")}}
+                        status = result.get("status", "blocked")
+                        error = {"error": {
+                            "message": result.get("message") or result.get("failure_class", "stream failed"),
+                            "code": result.get("failure_class", "stream_failed"),
+                            "execution_status": execution_status_for(
+                                status, result.get("failure_class"),
+                                output_started=bool(stream_state.get("output_started"))),
+                            "retryable": retryable_for(status, result),
+                        }}
                         self.wfile.write(f"event: error\ndata: {json.dumps(error, separators=(',', ':'))}\n\n".encode())
                         runtime.metrics.inference_streaming_requests_total.inc(worker_id=worker_used, outcome="failure")
                     self.wfile.flush()
@@ -610,7 +621,9 @@ def create_gateway(
                     headers["Retry-After"] = str(int(result["retry_after"]))
                 error = {"message": result.get("message") or result.get("failure_class", "error"),
                          "type": "invalid_request_error" if result["status"] == "rejected" else result["status"],
-                         "code": result.get("failure_class", "error")}
+                         "code": result.get("failure_class", "error"),
+                         "execution_status": execution_status_for(result.get("status", "error"), result.get("failure_class")),
+                         "retryable": retryable_for(result.get("status", "error"), result)}
                 for key in ("details", "missing_capabilities"):
                     if key in result:
                         error[key] = result[key]

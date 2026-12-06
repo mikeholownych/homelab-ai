@@ -48,7 +48,7 @@
   "components": {
     "securitySchemes": {"BearerAuth": {"type": "http", "scheme": "bearer"}},
     "schemas": {
-      "Error": {"type": "object", "required": ["error"], "properties": {"error": {"type": "object", "required": ["message", "type"], "properties": {"message": {"type": "string"}, "type": {"type": "string"}, "code": {"type": "string"}, "details": {}, "missing_capabilities": {"type": "array", "items": {"type": "string"}}, "request_id": {"type": "string"}}, "additionalProperties": true}}, "additionalProperties": false},
+      "Error": {"type": "object", "required": ["error"], "properties": {"error": {"type": "object", "required": ["message", "type"], "properties": {"message": {"type": "string"}, "type": {"type": "string"}, "code": {"type": "string"}, "execution_status": {"enum": ["not_dispatched", "dispatch_unknown", "generation_started", "completed"]}, "retryable": {"type": "boolean"}, "details": {}, "missing_capabilities": {"type": "array", "items": {"type": "string"}}, "request_id": {"type": "string"}}, "additionalProperties": true}}, "additionalProperties": false},
       "ChatCompletionRequest": {
         "type": "object", "required": ["messages"], "additionalProperties": false,
         "properties": {
@@ -65,7 +65,7 @@
           "frequency_penalty": {"type": "number", "minimum": -2, "maximum": 2},
           "stop": {"oneOf": [{"type": "string"}, {"type": "array", "maxItems": 4, "items": {"type": "string"}}]},
           "seed": {"type": "integer", "minimum": 0},
-          "tools": {"type": "array", "items": {"type": "object", "required": ["type", "function"], "properties": {"type": {"const": "function"}, "function": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}, "description": {"type": "string"}, "parameters": {"type": "object"}, "strict": {"type": "boolean"}}, "additionalProperties": false}}, "additionalProperties": false}},
+          "tools": {"type": "array", "items": {"type": "object", "required": ["type", "function"], "properties": {"type": {"const": "function"}, "function": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}, "description": {"type": "string"}, "parameters": {"type": "object"}, "strict": {"type": "boolean", "description": "Only false or omission is supported. strict=true is rejected with 422 before provider dispatch because no provider-specific strict-schema capability evidence is declared."}}, "additionalProperties": false}}, "additionalProperties": false}},
           "tool_choice": {"oneOf": [{"enum": ["none", "auto", "required"]}, {"type": "object", "required": ["type", "function"], "properties": {"type": {"const": "function"}, "function": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}}, "additionalProperties": false}}, "additionalProperties": false}]},
           "parallel_tool_calls": {"type": "boolean"},
           "response_format": {
@@ -76,7 +76,7 @@
                 "type": {"const": "json_schema"},
                 "json_schema": {"type": "object", "required": ["name", "schema"], "properties": {
                   "name": {"type": "string"}, "description": {"type": "string"},
-                  "schema": {"type": "object"}, "strict": {"type": "boolean"}
+                  "schema": {"type": "object"}, "strict": {"type": "boolean", "description": "Only false or omission is supported. strict=true is rejected with 422 before provider dispatch because no provider-specific strict-schema capability evidence is declared."}
                 }, "additionalProperties": false}
               }, "additionalProperties": false}
             ]

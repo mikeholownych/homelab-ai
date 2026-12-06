@@ -30,7 +30,8 @@ from orchestrator_runtime.clients import Client, ClientRegistry, token_digest
 from orchestrator_runtime.tracing import TraceContext
 from .asgi_limits import BoundedExecutor, ExecutionBusy, IngressError, read_object, watch_disconnect, GatewayMetricsMiddleware
 from .server import MONITORING_ROUTES, _is_local, _route_headers, cais_admin_call, host_addresses
-from .chat_contract import ChatContractError, resolve_reasoning_profile, validate_chat_request
+from .chat_contract import (ChatContractError, execution_status_for, resolve_reasoning_profile,
+                            retryable_for, validate_chat_request)
 
 _EXECUTOR_LOCK = threading.Lock()
 
@@ -301,7 +302,7 @@ def create_asgi_gateway(
         except ChatContractError as error:
             return JSONResponse(status_code=error.status, headers={"X-Request-ID": req_id}, content={"error": {
                 "message": error.message, "type": "invalid_request_error" if error.status == 400 else "unsupported_feature",
-                "code": error.code}})
+                "code": error.code, "execution_status": "not_dispatched", "retryable": False}})
         if len(req_id) > 128:
             return ingress_response(IngressError(400, "request id exceeds 128 characters"))
         body["request_id"] = req_id
@@ -353,6 +354,9 @@ def create_asgi_gateway(
                 meta = stream_state.get("meta")
                 now = time.monotonic()
                 choices = event.get("choices", [])
+                if any((choice.get("delta") or {}).get("content") or
+                       (choice.get("delta") or {}).get("tool_calls") for choice in choices):
+                    stream_state["output_started"] = True
                 worker_id = meta.get("worker_id") if meta else None
 
                 if not stream_state.get("first_token_observed") and choices:
@@ -451,7 +455,15 @@ def create_asgi_gateway(
                         yield f"data: {json.dumps(finish, separators=(',', ':'))}\n\n".encode("utf-8")
                         yield b"data: [DONE]\n\n"
                     elif res.get("status") != "cancelled" and not sync_cancel.is_set():
-                        err_payload = {"error": {"message": res.get("message") or res.get("failure_class", "stream failed"), "code": res.get("failure_class", "stream_failed")}}
+                        status = res.get("status", "blocked")
+                        err_payload = {"error": {
+                            "message": res.get("message") or res.get("failure_class", "stream failed"),
+                            "code": res.get("failure_class", "stream_failed"),
+                            "execution_status": execution_status_for(
+                                status, res.get("failure_class"),
+                                output_started=bool(stream_state.get("output_started"))),
+                            "retryable": retryable_for(status, res),
+                        }}
                         yield f"event: error\ndata: {json.dumps(err_payload, separators=(',', ':'))}\n\n".encode("utf-8")
                 finally:
                     sync_cancel.set()
@@ -477,6 +489,8 @@ def create_asgi_gateway(
                         "message": res.get("message") or res.get("failure_class", "error"),
                         "type": "invalid_request_error" if res.get("status") == "rejected" else res.get("status", "error"),
                         "code": res.get("failure_class", "error"),
+                        "execution_status": execution_status_for(res.get("status", "error"), res.get("failure_class")),
+                        "retryable": retryable_for(res.get("status", "error"), res),
                     }
                     for k in ("details", "missing_capabilities"):
                         if k in res:
@@ -544,6 +558,8 @@ def create_asgi_gateway(
                 "message": result.get("message") or result.get("failure_class", "error"),
                 "type": "invalid_request_error" if status_str == "rejected" else status_str,
                 "code": result.get("failure_class", "error"),
+                "execution_status": execution_status_for(status_str, result.get("failure_class")),
+                "retryable": retryable_for(status_str, result),
             }
             for k in ("details", "missing_capabilities"):
                 if k in result:

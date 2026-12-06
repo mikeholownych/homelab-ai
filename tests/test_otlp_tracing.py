@@ -51,6 +51,30 @@ def test_span_otlp_json_serialization():
     assert attr_map["cost"] == {"doubleValue": 0.0045}
 
 
+def test_trace_context_propagates_valid_parent_and_tracestate():
+    context = TraceContext.from_headers({
+        "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+        "tracestate": "vendor=value,acme@system=opaque",
+    })
+    assert context.trace_id == "4bf92f3577b34da6a3ce929d0e0e4736"
+    assert context.parent_span_id == "00f067aa0ba902b7"
+    assert context.tracestate == "vendor=value,acme@system=opaque"
+    assert TraceContext.from_headers(context.to_headers()).trace_id == context.trace_id
+
+
+@pytest.mark.parametrize("tracestate", [
+    "vendor=a,vendor=b", "=missing-key", "vendor=bad,value", "vendor=" + "x" * 513,
+])
+def test_malformed_tracestate_is_dropped_without_trusting_or_replacing_valid_traceparent(tracestate):
+    context = TraceContext.from_headers({
+        "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+        "tracestate": tracestate,
+    })
+    assert context.trace_id == "4bf92f3577b34da6a3ce929d0e0e4736"
+    assert context.parent_span_id == "00f067aa0ba902b7"
+    assert context.tracestate == ""
+
+
 def test_otlp_trace_exporter_hierarchy_and_collector():
     received_batches = []
 

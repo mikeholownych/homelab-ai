@@ -446,6 +446,30 @@
   changed_when: false
   check_mode: false
 
+- name: Build content-addressed gateway release digest on controller
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "{{ role_path }}/files/gateway-artifact.py"
+      - "{{ playbook_dir }}/.."
+      - "{{ role_path }}/files/gateway-requirements.lock"
+      - --digest
+  delegate_to: localhost
+  become: false
+  register: orchestrator_gateway_expected_digest
+  changed_when: false
+  check_mode: false
+
+- name: Verify content-addressed gateway release identity
+  ansible.builtin.assert:
+    that:
+      - >-
+        '-sha256-' not in orchestrator_gateway_release_id
+        or orchestrator_gateway_release_id.endswith('-sha256-' ~ orchestrator_gateway_expected_digest.stdout)
+    fail_msg: >-
+      A sha256 gateway release identity must end with the digest of the complete source and dependency-lock manifest.
+  when: orchestrator_gateway_enabled | bool
+
 - name: Read any existing immutable release manifest
   ansible.builtin.slurp:
     src: "{{ orchestrator_gateway_release_dir }}/ARTIFACT.json"

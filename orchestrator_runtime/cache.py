@@ -103,6 +103,17 @@ class ResponseCache:
         if not self.enabled:
             return False
 
+        # Replaying an action proposal or a stateful tool transcript can repeat stale side effects.
+        # Apply this before transport overrides so `X-AIHost-Cache: force` cannot bypass the rule.
+        if request.get("tools") or request.get("tool_choice") not in (None, "none") \
+                or request.get("parallel_tool_calls") is True:
+            return False
+        for message in request.get("messages") or []:
+            if not isinstance(message, dict):
+                continue
+            if message.get("role") == "tool" or message.get("tool_calls"):
+                return False
+
         # Streaming responses are not cached directly in current version
         if request.get("stream"):
             return False

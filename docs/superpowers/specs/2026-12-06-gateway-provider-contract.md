@@ -1,21 +1,21 @@
 # Gateway provider contract and remediation specification
 
 **Status:** implementation specification for HMG-01 through HMG-06
-**Baseline checkout:** `/home/mike/Projects/aihost`, branch `main`, commit `54bcce4ddbe6ccdacc56fd11b9b17dd714c118fe`, checked 2026-12-06.
-**Baseline note:** both review reports are pre-existing untracked files and remain untouched. `HOMELAB_AI_GATEWAY_REVIEW_2026-12-06.md` and `HOMELAB_AI_GATEWAY_REVIEW_2026-12-06T0807Z.md` remain preserved. Current source recheck finds HMG-01 through HMG-04 and HMG-06 still present; HMG-05 remains an open qualification evidence gap per `docs/operations/gateway-quality.md:60-79`.
+**Historical review baseline:** `/home/mike/Projects/aihost`, branch `main`, commit `54bcce4ddbe6ccdacc56fd11b9b17dd714c118fe`, checked 2026-12-06.
+**Current revalidation:** `/home/mike/Projects/aihost`, branch `main`, HEAD `c6269c195b40da021a1a945f658420a6bbd96df7`, checked 2026-12-06. Current status and live evidence are in `docs/reviews/2026-12-06-google-gateway-claims-ledger.md` and `docs/reviews/2026-12-06-google-gateway-completion.md`. The earlier review reports and pre-existing tracked/untracked changes were preserved. HMG-01 is fail-closed by rejecting `n>1`; HMG-02 has Bearer challenges; HMG-03 ranks `least_busy` by active-slot utilization; HMG-04 is partially addressed but still needs exhaustive provider capability evidence; HMG-05 remains open; HMG-06 has a versioned OpenAPI schema, though runtime compatibility remains bounded to its documented subset.
 
 ## 1. Baseline dispositions
 
 | Finding | Current disposition | Current evidence |
 |---|---|---|
-| HMG-01 | Still valid | `runtime.py` provider response translation reads only `choices[0]` (`orchestrator_runtime/runtime.py:412-430`); stream parser also reads only first choice (`:510-539`); runtime output always emits index 0 (`:2233-2252`). Gateway request validation does not check `n` (`orchestrator_gateway/asgi.py:298-303`). |
-| HMG-02 | Still valid | ASGI 401 helper omits `WWW-Authenticate` (`orchestrator_gateway/asgi.py:155-161`); sync gateway `_unauthorized` omits it (`orchestrator_gateway/server.py:202-205`); sync monitoring path builds another 401 (`:243-249`). |
-| HMG-03 | Still valid | `least_busy` remains accepted (`orchestrator_runtime/routing.py:24-35, 336-338`) but there is no selection branch; admission already tracks per-worker inflight and limits (`orchestrator_runtime/admission.py:62-115`). |
-| HMG-04 | Still valid, narrowed by recheck | Capability classification covers tools, structured output, images, reasoning (`orchestrator_runtime/capabilities.py:86-103`), but malformed parts currently can be downgraded to no capability in runtime (`runtime.py:1554-1558`) and body validation is shallow (`asgi.py:298-303`). Unknown fields are forwarded by the provider adapter (`runtime.py:389-407`). |
-| HMG-05 | Open; repository procedure can be improved | Operations ledger explicitly says not to label the release frontier-qualified and lists pending non-production qualification (`docs/operations/gateway-quality.md:60-79`). No non-production environment is identified for this task, so operational qualification will not be run. |
-| HMG-06 | Still valid | Gateway routes are implemented in ASGI (`orchestrator_gateway/asgi.py:839-859`) but no maintained public API schema was found during baseline inspection; support boundary is prose in `docs/operations/gateway-quality.md:10-11`. |
+| HMG-01 | Resolved by explicit rejection | `orchestrator_gateway/chat_contract.py` rejects `n != 1`; both ASGI and sync contract tests assert 422 and zero provider calls. Multiple choices remain unsupported. |
+| HMG-02 | Resolved | Both gateway unauthorized helpers include `WWW-Authenticate: Bearer realm="aihost-gateway"`; `tests/test_gateway_auth_hardening.py` checks 401 across API paths and 403 without challenge for valid under-scoped credentials. |
+| HMG-03 | Resolved | `orchestrator_runtime/routing.py` ranks configured pools by active admitted requests divided by active slot capacity; unknown measurements sort after known measurements, preserving configured order. It is not queue-depth aware. |
+| HMG-04 | Partially resolved | Request contract rejects unknown semantic fields and unsupported content parts before dispatch; feature eligibility tests cover tools/JSON/vision. This revalidation additionally found public private-reasoning exposure and output-completion validation gaps, addressed locally. Exhaustive feature/provider evidence and live conformance remain open. |
+| HMG-05 | Open | No separate non-production environment exists. The bounded live normal/stream probe is not a substitute for loss/recovery, saturation, resource, cancellation, performance, degraded-startup, rollback or single-host qualification. |
+| HMG-06 | Resolved as a versioned artifact; runtime parity remains partial | `schemas/gateway-provider.openapi.json` is OpenAPI 3.1.0 version `2026-12-06.v1`; schema/route consistency is tested. It defines the gateway subset only and does not establish full vendor API compatibility. |
 
-No pre-existing tracked or untracked source changes conflict with this work. The only worktree files before implementation were the two reports named above.
+At current task start, pre-existing tracked modifications included this spec, `orchestrator_gateway/chat_contract.py`, `schemas/gateway-provider.openapi.json`, and `tests/test_gateway_provider_contract.py`; the two original reports were pre-existing untracked files. They were preserved. Changes made for this task are described in the completion report.
 
 ## 2. Public contract
 
@@ -53,8 +53,8 @@ No embeddings, audio generation/transcription, image generation, Responses API, 
 - `n`: optional positive integer, default `1`; **only `1` is supported in this contract version**. `n>1` returns HTTP 422 `unsupported_feature` before routing or provider invocation. The gateway does not claim all providers support multiple choices. Future expansion requires end-to-end support evidence and a contract version update.
 - `max_tokens` / `max_completion_tokens`: optional positive integer; bounded by model context and gateway sizing. Both at once are rejected as ambiguous.
 - `temperature`, `top_p`, `presence_penalty`, `frequency_penalty`, `stop`, and `seed`: accepted only as typed in schema and passed through. Range validation follows the contract schema. Provider-specific inability is a provider error; these fields do not imply a routing capability unless a capability rule is added.
-- `tools`, `tool_choice`, tool-call history, and `parallel_tool_calls`: supported function-tool subset. Tool definitions or assistant tool-call history require `tools`; `parallel_tool_calls=true` also requires `parallel_tool_calls`. Explicit reasoning effort other than `none` requires a route policy that permits reasoning and current worker reasoning evidence; otherwise the request is rejected before dispatch. Tool outputs and finish reasons are returned in the one supported choice.
-- `response_format`: supports `text`, `json_object`, and `json_schema`; JSON formats require `structured_output` evidence.
+- `tools`, `tool_choice`, tool-call history, and `parallel_tool_calls`: supported function-tool subset. Tool definitions or assistant tool-call history require `tools`; `parallel_tool_calls=true` also requires `parallel_tool_calls`. `function.strict=true` is rejected with 422 before dispatch until a provider-specific strict-tool-schema capability has current evidence. Tool outputs and finish reasons are returned in the one supported choice; non-strict generated arguments remain provider output and may require client-side validation.
+- `response_format`: supports `text`, `json_object`, and non-strict `json_schema`; JSON formats require `structured_output` evidence. `json_schema.strict=true` is rejected with 422 before dispatch until a provider-specific strict-output capability has current evidence.
 - `reasoning_effort`: accepted values are `none`, `low`, `medium`, `high`; translated to the gateway reasoning policy and capability requirement. Vendor-specific reasoning controls not listed here are rejected.
 - `stream_options`: supported only for streaming and `include_usage: true`; terminal usage is included when provider reports usage. Other stream options are rejected.
 - Unknown top-level or message semantic fields are rejected as `unsupported_feature` (422); malformed known fields are `invalid_request` (400). Harmless extension metadata is not currently part of the contract and is rejected rather than forwarded by default.
@@ -119,8 +119,8 @@ Worker capability evidence is keyed to the existing artifact/runtime/model ident
 | `model` | Validate and normalize | Model alias/pool policy; backend model ID remains adapter-private. |
 | `messages` text | Validate/pass | Base chat capability; context fit is checked. |
 | Image content (`image_url`, `input_image`) | Validate/normalize/pass | Requires current `vision` capability. Other part types rejected before dispatch. |
-| `tools`, `tool_choice`, assistant tool-call history | Validate/pass | Requires `tools`; `parallel_tool_calls=true` also requires `parallel_tool_calls`. |
-| `response_format` | Validate/pass | JSON object/schema modes require `structured_output`; text does not. |
+| `tools`, `tool_choice`, assistant tool-call history | Validate/pass | Requires `tools`; `parallel_tool_calls=true` also requires `parallel_tool_calls`. `function.strict=true` is rejected pre-dispatch (422) because strict-schema evidence is not declared. |
+| `response_format` | Validate/pass | JSON object/schema modes require `structured_output`; text does not. `json_schema.strict=true` is rejected pre-dispatch (422) because strict-output evidence is not declared. |
 | `reasoning_effort` and supported gateway reasoning headers | Normalize/policy | Explicit non-`none` requests require a route policy that permits reasoning and current `reasoning` evidence; otherwise rejected before dispatch. |
 | `n` | Validate | Only one is supported; `n>1` rejected pre-dispatch. |
 | Sampling, stop, seed, token limits | Validate/pass | No unproven fallback or dropping; adapter/provider behavior is part of its contract test. |
@@ -165,4 +165,24 @@ Each run record must include exact source/artifact hash, config hash, environmen
 
 ## 6. Implementation plan
 
-The detailed sequenced work packages and acceptance criteria are in `docs/superpowers/plans/2026-12-06-gateway-provider-contract-plan.md`. Implementation order: enforce contract boundary first, then auth and routing fixes, then schema/consistency checks and operational runbook, then layered validation. No deployment or production actions are in scope.
+The detailed sequenced work packages and acceptance criteria are in `docs/superpowers/plans/2026-12-06-google-gateway-remediation-plan.md`. Deployment is allowed only through the documented Ansible path after safe preflight and exact-diff review.
+
+## 7. 2026-12-06 live-gate continuation
+
+The 16:40–17:00 UTC revalidation found both hosts initially running the older `*-gateway-7ebc19e` release while the checked-in desired release ID named the then-current artifact digest. Both hosts were healthy and idle. Gateway-only Ansible rollouts subsequently activated newer artifacts; later evidence and current deployment state are superseded by Section 8 below.
+
+Live auth checks on both supported endpoints verified unauthenticated `401` plus `WWW-Authenticate: Bearer realm="aihost-gateway"`, and a read-only request using the existing qualification identity verified `403` with no challenge. Live ordinary and short-stream smoke coverage is limited to 5820's `engineering/lead` route and MS-S1's `engineering/interactive-rocm` route. Other workers and semantic features remain capability-gated; a health capability record or historical bake-off is not equivalent to a current gateway/provider conformance probe.
+
+No production route currently selects `least_busy`. Its implemented and tested meaning remains one gateway process's active admitted requests divided by observed slot capacity; it is not fleet-wide. The live topology is independent gateway processes, so no cluster-wide load-balancing claim is made.
+
+The gateway request span now carries `aihost.request_id` as a trace attribute. Request IDs remain excluded from metrics labels. Synthetic trace receipt was verified on both hosts at the earlier evidence cut; see Section 8 for current deployed identities.
+
+The host-local qualification-lane review found unified cgroup v2 and large point-in-time memory headroom, while the production gateway itself has a 1 GiB memory cap and 256 task cap. The production unit does not enable a private network namespace or a CPU quota. No isolated lane was deployed because egress isolation, loopback-only fake-provider execution, exact artifact startup, and bounded cleanup were not verified together by the available Ansible lifecycle. Production worker loss, queue saturation, resource exhaustion, cancellation, and recovery remain unqualified.
+
+## 8. 2026-12-06 final continuation and superseding deployment state
+
+This section supersedes any earlier statement here that the `d34ed49e…` artifact is current on both hosts. At 17:38:08 UTC, read-only live checks found 5820 healthy/ready with 3/3 workers and zero active/queued requests, running `t5820-gateway-sha256-d34ed49e4dcac8523ae83b413816e08f68c43eeff824daa934890f5a87856adf` (manifest SHA-256 `240eafb01a885d732df60bf229455cd3c005445b148764e70555801d729313fc`; env `7d412f81d0fd70f4cf0603543cda54ddfe407fda0e483700083a0fca4ccc140e`; unit `0e1c053a38eb825150204a78cbbafee64b33ae52bdd7f766a754dcb4f605f940`). MS-S1 was healthy/ready with 2/2 workers and zero active/queued requests, but automated reconciliation had restored `ms-s1-gateway-7ebc19e` (manifest `8bcc58cbbd0a0c67ce7a2811b777fe0d52581d6bcb4e0dd03f89ec19a465edff`; env `0002a566e0cb8f215f24caa982f255c794b264236e890fb92bf53cab6e9a34da`; unit `812da89cb39802b5ff3b326968e805b6b9df1136c494d765e85994803ad703a0`). Its active service entered at 17:35:53 UTC. Both activation-recovery timers were active. Thus the earlier both-host d34 trace/auth/normal-stream evidence is historical and does not prove the currently deployed MS-S1 release.
+
+A further local streaming-metric correction removed a duplicate TTFT histogram observation. The exact artifact digest is now `af703905f13de2cf97417b50fe54bdcddd61a59f0aa4917ec5b27a6da6cf8ce8`; both mike-dev host_vars name it. The controller snapshot in the separate immutable reconcile checkout was observed running its pinned `c6269c195b40da021a1a945f658420a6bbd96df7` playbook against MS-S1 and restored the previous release. Because automatic reconciliation can overwrite mike-dev desired state, no competing deployment was attempted. The correction is local-tested but not deployed. A snapshot refresh/handoff followed by controlled deployment of the exact digest to both hosts is required before live-matched support can be claimed.
+
+The dated report `docs/reviews/2026-12-06T1738Z-gateway-support-gates-followup.md` records commands, evidence distinctions, the current verdict, and remaining gates. The verdict remains **PARTIALLY SUPPORTED**; provider feature parity and safe operational qualification remain open.

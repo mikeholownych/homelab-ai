@@ -29,3 +29,43 @@ Acceptance after an authorized deployment:
 Do not disable the reconciliation timer or XFS scrub to suppress warnings. The separate
 October 31 03:22:43-44 UTC burst accompanied OpenIPMI disablement in session 864 and is not
 part of the hourly nine-reload sequence.
+
+## Code-only snapshot handoff without dependency changes
+
+The controller snapshot is the authority for unattended host state. A host-local Ansible rollout is temporary unless the
+snapshot commit contains the matching desired release IDs and configuration. Never update the snapshot while either
+reconcile service or its snapshot lock is active.
+
+For a reviewed, pushed commit that changes gateway code/inventory but does not change controller or tool dependencies:
+
+1. Record the current snapshot SHA. Confirm both reconcile services are inactive, no
+   `run-ansible-snapshot` process is running, and both host lock paths are idle.
+2. Confirm the new commit exists in the configured source repository and that the desired artifact digest, manifest,
+   and host release IDs match the reviewed values. Compare dependency inputs with the current snapshot:
+
+   ```sh
+   git diff --exit-code <old-snapshot-sha> <new-commit-sha> -- \
+     requirements.txt requirements.yml vllm-top/Cargo.toml vllm-top/Cargo.lock
+   ```
+
+3. Confirm the snapshot virtualenv and built `vllm-top` binary already exist and are usable. The snapshot deployment
+   normally bootstraps Python/Ansible collections and rebuilds `vllm-top` whenever the checkout moves. When the
+   dependency comparison above is empty and both existing tools are verified, skip only those two tasks:
+
+   ```sh
+   .venv/bin/ansible-playbook playbooks/reconcile-controller.yml \
+     -e reconcile_controller_snapshot_ref=<new-commit-sha> \
+     --skip-tags controller_tools_bootstrap,controller_vllm_top_build
+   ```
+
+   Do not use these skip tags if any dependency input changed, either tool is missing, or its existing version cannot
+   be verified. In those cases the no-dependency-change handoff is not applicable.
+
+4. Verify the controller snapshot HEAD equals the new commit, its worktree is clean, and both systemd unit descriptions
+   name that snapshot. Confirm both timers remain active.
+5. Start the established primary reconciliation service and wait for its recorded completion and host acceptance.
+   Verify release/configuration hashes and health before starting the MS-S1 service. After MS-S1 completes, verify it
+   independently. Do not run a separate rollout against a snapshot that still names older desired state.
+
+The tag names deliberately scope the optional skips to the two tool-preparation tasks; the repository checkout,
+systemd units, timers, watchdog, and gateway reconciliation remain managed by the role.

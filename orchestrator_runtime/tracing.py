@@ -22,6 +22,33 @@ from dataclasses import dataclass, field
 from typing import Any, Mapping
 
 _TRACEPARENT_PATTERN = re.compile(r"^([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$")
+_TRACESTATE_SIMPLE_KEY = re.compile(r"^[a-z][a-z0-9_*/-]{0,255}$")
+_TRACESTATE_TENANT_KEY = re.compile(r"^[a-z0-9_*/-]{1,241}@[a-z][a-z0-9_*/-]{0,13}$")
+
+
+def _valid_tracestate(value: str) -> bool:
+    """Validate W3C Trace Context list limits and member syntax before propagation."""
+    if not value:
+        return True
+    if len(value) > 512:
+        return False
+    members = value.split(",")
+    if len(members) > 32:
+        return False
+    seen: set[str] = set()
+    for raw_member in members:
+        member = raw_member.strip()
+        if member.count("=") != 1:
+            return False
+        key, item_value = member.split("=", 1)
+        if not (_TRACESTATE_SIMPLE_KEY.fullmatch(key) or _TRACESTATE_TENANT_KEY.fullmatch(key)):
+            return False
+        if key in seen or len(item_value) > 256:
+            return False
+        if item_value != item_value.strip() or any(ord(char) < 0x20 or ord(char) > 0x7e or char in ",=" for char in item_value):
+            return False
+        seen.add(key)
+    return True
 
 
 @dataclass
@@ -123,6 +150,9 @@ class TraceContext:
 
         flags = int(flags_hex, 16)
         sampled = bool(flags & 0x01)
+        # Keep the valid traceparent relationship while dropping malformed optional state.
+        if not _valid_tracestate(tracestate):
+            tracestate = ""
 
         # Gateway creates a new server span for this hop
         server_span_id = os.urandom(8).hex()

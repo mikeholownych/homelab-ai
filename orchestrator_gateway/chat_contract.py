@@ -12,6 +12,22 @@ class ChatContractError(ValueError):
         self.message = message
 
 
+def execution_status_for(status: str, failure_class: str | None = None, *, output_started: bool = False) -> str:
+    """Classify execution certainty without guessing from an HTTP/provider error code."""
+    if output_started:
+        return "generation_started"
+    if status == "ok" or failure_class in {"invalid_provider_response", "external_validation"}:
+        return "completed"
+    if status in {"rejected", "unsupported", "forbidden", "limited", "unavailable"}:
+        return "not_dispatched"
+    return "dispatch_unknown"
+
+
+def retryable_for(status: str, result: dict[str, Any]) -> bool:
+    """Only mark bounded admission rejection retryable when the server supplies Retry-After."""
+    return status == "limited" and result.get("retry_after") is not None
+
+
 _TOP_LEVEL = {
     "model", "messages", "stream", "n", "max_tokens", "max_completion_tokens", "temperature", "top_p",
     "presence_penalty", "frequency_penalty", "stop", "seed", "tools", "tool_choice", "parallel_tool_calls",
@@ -161,6 +177,8 @@ def validate_chat_request(body: dict[str, Any]) -> None:
                 raise _invalid("function tool parameters must be a JSON schema object")
             if "strict" in function and not isinstance(function["strict"], bool):
                 raise _invalid("function tool strict must be a boolean")
+            if function.get("strict") is True:
+                raise _unsupported("strict function-tool schema enforcement is not supported by this gateway contract")
     if "tool_choice" in body:
         choice = body["tool_choice"]
         if not (choice in {"none", "auto", "required"} if isinstance(choice, str) else
@@ -184,6 +202,8 @@ def validate_chat_request(body: dict[str, Any]) -> None:
             if schema_fields or not isinstance(response_format["json_schema"].get("name"), str) \
                     or "schema" not in response_format["json_schema"]:
                 raise _invalid("json_schema requires name and schema and supports only description/strict options")
+            if response_format["json_schema"].get("strict") is True:
+                raise _unsupported("strict JSON schema output enforcement is not supported by this gateway contract")
     for message in body["messages"]:
         if "name" in message and not isinstance(message["name"], str):
             raise _invalid("message name must be a string")

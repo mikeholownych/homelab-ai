@@ -22,17 +22,26 @@ def manifest(root, lock):
     return files
 
 
+def manifest_digest(value):
+    """Return a stable identity for the complete module and dependency-lock manifest."""
+    encoded = json.dumps(value, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("root", type=Path)
     a.add_argument("lock", type=Path)
     a.add_argument("--verify", type=Path)
+    a.add_argument("--digest", action="store_true", help="print SHA-256 of the canonical content manifest")
     args = a.parse_args()
     actual = manifest(args.root, args.lock)
     if args.verify:
         expected = json.loads(args.verify.read_text())
         if actual != expected:
             raise SystemExit("gateway artifact content verification failed")
+    elif args.digest:
+        print(manifest_digest(actual))
     else:
         print(json.dumps(actual, sort_keys=True))
 

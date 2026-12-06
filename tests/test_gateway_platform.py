@@ -223,12 +223,7 @@ def test_reasoning_budget_exhaustion_and_truncation_are_reported_not_hidden(fake
     assert record["termination"] == "output_limit" and record["reasoning_budget_exhausted"] is True
 
 
-def test_vllm_reasoning_field_reaches_the_gateway_contract(fakes, tmp_path):
-    """vLLM 0.34 renamed reasoning_content to reasoning; the gateway must still emit reasoning_content.
-
-    Without the alias the lead route returned the trace inline (or dropped it) even though the
-    engine's answer was correct.
-    """
+def test_private_reasoning_is_not_exposed_in_gateway_response(fakes, tmp_path):
     fake = fakes()
     fake.reasoning_key = "reasoning"
     fake.reasoning_content = "thought... "
@@ -238,13 +233,14 @@ def test_vllm_reasoning_field_reaches_the_gateway_contract(fakes, tmp_path):
     result = runtime.complete(chat())
     message = result["response"]["choices"][0]["message"]
     assert message["content"] == "answer"
-    assert message["reasoning_content"] == "thought... "
+    assert "reasoning_content" not in message
+    assert "reasoning" not in message
 
 
-def test_vllm_streaming_reasoning_delta_is_renamed():
+def test_private_reasoning_is_removed_from_public_stream_delta():
     from orchestrator_runtime.runtime import normalize_reasoning_delta, reasoning_of
-    assert normalize_reasoning_delta({"reasoning": "x"})["reasoning_content"] == "x"
-    assert normalize_reasoning_delta({"reasoning_content": "keep", "reasoning": "drop"})["reasoning_content"] == "keep"
+    assert normalize_reasoning_delta({"reasoning": "x", "content": "answer"}) == {"content": "answer"}
+    assert normalize_reasoning_delta({"reasoning_content": "keep", "reasoning": "drop", "content": "answer"}) == {"content": "answer"}
     assert reasoning_of({"reasoning": "x"}) == "x"
     assert reasoning_of({"reasoning_content": "y"}) == "y"
 

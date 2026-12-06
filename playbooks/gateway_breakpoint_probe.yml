@@ -1,0 +1,102 @@
+---
+- name: Run one bounded synthetic gateway breakpoint batch from mike-dev
+  hosts: inference
+  serial: 1
+  gather_facts: false
+  vars:
+    gateway_breakpoint_models:
+      ai-5820-01: engineering/lead
+      ai-ms-s1-max-01: engineering/interactive-rocm
+    gateway_breakpoint_run_id: "{{ breakpoint_run_id | default('') }}"
+    gateway_breakpoint_level: "{{ breakpoint_level | default(0) | int }}"
+    gateway_breakpoint_max_level: 32
+    gateway_breakpoint_output_dir: >-
+      {{ playbook_dir }}/../evidence/gateway-breakpoint/{{ gateway_breakpoint_run_id }}
+    gateway_breakpoint_script: "{{ playbook_dir }}/../evaluations/engx/gateway_breakpoint_probe.py"
+    gateway_breakpoint_observer: "{{ playbook_dir }}/../evaluations/engx/gateway_breakpoint_observe.py"
+  tasks:
+    - name: Require an explicit host, unique run id, and bounded ramp level
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname in gateway_breakpoint_models
+          - gateway_breakpoint_run_id is match('^[A-Za-z0-9]{8,64}$')
+          - gateway_breakpoint_level in [1, 2, 4, 8, 16, 32]
+          - orchestrator_gateway_remote_host is defined
+          - orchestrator_gateway_remote_port | int == 8443
+          - not lookup('ansible.builtin.fileglob', gateway_breakpoint_output_dir ~ '/' ~ inventory_hostname ~ '-' ~ gateway_breakpoint_level ~ '.json')
+        fail_msg: "Unknown host, run id, level, endpoint, or existing evidence; refusing the load batch."
+
+    - name: Read the existing scoped qualification credential
+      ansible.builtin.slurp:
+        src: /etc/local-ai/orchestrator/clients/qualification.token
+      become: true
+      no_log: true
+      register: gateway_breakpoint_token
+
+    - name: Create private controller evidence directory
+      ansible.builtin.file:
+        path: "{{ gateway_breakpoint_output_dir }}"
+        state: directory
+        mode: "0700"
+      delegate_to: localhost
+      become: false
+
+    - name: Send exactly one bounded concurrency level through authenticated TLS
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ gateway_breakpoint_script }}"
+          - --base
+          - "https://{{ orchestrator_gateway_remote_host }}:{{ orchestrator_gateway_remote_port }}"
+          - --model
+          - "{{ gateway_breakpoint_models[inventory_hostname] }}"
+          - --ca
+          - "{{ playbook_dir }}/../evidence/{{ inventory_hostname }}/gateway-ca.crt"
+          - --run-id
+          - "{{ gateway_breakpoint_run_id }}"
+          - --level
+          - "{{ gateway_breakpoint_level | string }}"
+          - --output
+          - "{{ gateway_breakpoint_output_dir }}/{{ inventory_hostname }}-{{ gateway_breakpoint_level }}.json"
+        stdin: "{{ {'qualification': gateway_breakpoint_token.content | b64decode | trim} | to_json }}"
+      delegate_to: localhost
+      become: false
+      no_log: true
+      changed_when: false
+
+    - name: Confirm that evidence was written without reading credentials or response text
+      ansible.builtin.stat:
+        path: "{{ gateway_breakpoint_output_dir }}/{{ inventory_hostname }}-{{ gateway_breakpoint_level }}.json"
+      delegate_to: localhost
+      become: false
+      register: gateway_breakpoint_evidence
+
+    - name: Require a private evidence record
+      ansible.builtin.assert:
+        that:
+          - gateway_breakpoint_evidence.stat.exists
+          - gateway_breakpoint_evidence.stat.mode == '0600'
+        fail_msg: "The bounded probe did not write a private evidence record."
+
+    - name: Load the just-written sanitized batch metadata
+      ansible.builtin.set_fact:
+        gateway_breakpoint_probe_record: >-
+          {{ lookup('ansible.builtin.file', gateway_breakpoint_output_dir ~ '/' ~ inventory_hostname ~ '-' ~ gateway_breakpoint_level ~ '.json') | from_json }}
+      no_log: true
+
+    - name: Capture live health, gateway cgroup, host memory, recovery timer, and OOM counter after this level
+      ansible.builtin.script:
+        cmd: >-
+          {{ gateway_breakpoint_observer }} snapshot
+          --since {{ gateway_breakpoint_probe_record.started_at | quote }}
+      register: gateway_breakpoint_host_state
+      changed_when: false
+      failed_when: false
+
+    - name: Persist the host resource observation for this level
+      ansible.builtin.copy:
+        content: "{{ {'probe': gateway_breakpoint_probe_record, 'host_state': gateway_breakpoint_host_state.stdout | from_json} | to_nice_json }}\n"
+        dest: "{{ gateway_breakpoint_output_dir }}/{{ inventory_hostname }}-{{ gateway_breakpoint_level }}-host-state.json"
+        mode: "0600"
+      delegate_to: localhost
+      become: false
