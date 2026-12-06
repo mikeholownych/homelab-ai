@@ -57,11 +57,13 @@ def main() -> int:
     parser.add_argument("--base", required=True)
     parser.add_argument("--ca", required=True)
     parser.add_argument("--model", default=None)
+    parser.add_argument("--max-tokens", type=int, default=256)
     parser.add_argument("--feature", choices=("auth", "n-two", "strict-tool", "strict-json", "tool", "structured"), required=True)
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    if not args.base.startswith("https://") or not re.fullmatch(r"[A-Za-z0-9]{8,64}", args.run_id):
+    if not args.base.startswith("https://") or not re.fullmatch(r"[A-Za-z0-9]{8,64}", args.run_id) \
+            or not 16 <= args.max_tokens <= 512:
         raise SystemExit("invalid TLS endpoint or run id")
     if args.feature != "auth" and not args.model:
         raise SystemExit("a declared model alias is required for this feature")
@@ -85,7 +87,7 @@ def main() -> int:
                "underscoped_credential": {k: underscoped.get(k) for k in ("status", "www_authenticate", "request_id", "seconds", "error_class")}}
     else:
         body = {"model": args.model, "messages": [{"role": "user", "content": "Return the requested synthetic result."}],
-                "temperature": 0, "max_tokens": 64, "cache": False}
+                "temperature": 0, "max_tokens": args.max_tokens, "cache": False}
         if args.feature == "n-two":
             body["n"] = 2
         elif args.feature == "strict-tool":
@@ -148,7 +150,7 @@ def main() -> int:
         row.update(shape)
 
     record = {"environment": "production", "host": args.base.split("//", 1)[1].split(":", 1)[0],
-              "model": args.model, "feature": args.feature, "run_id": args.run_id,
+              "model": args.model, "feature": args.feature, "max_tokens": args.max_tokens, "run_id": args.run_id,
               "trace_id": trace_id if args.feature != "auth" else None,
               "request_sha256": digest(body) if args.feature != "auth" else None,
               "started_at": datetime.now(timezone.utc).isoformat(), "passed": passed, "result": row,

@@ -9,6 +9,7 @@
       ai-ms-s1-max-01: [engineering/interactive-rocm, engineering/interactive-moe]
     gateway_support_probe_feature: "{{ support_feature | default('') }}"
     gateway_support_probe_model: "{{ support_model | default('') }}"
+    gateway_support_probe_max_tokens: "{{ support_max_tokens | default(256) | int }}"
     gateway_support_probe_run_id: "{{ support_run_id | default('') }}"
     gateway_support_probe_output_dir: "{{ playbook_dir }}/../evidence/gateway-support-probe/{{ gateway_support_probe_run_id }}"
     gateway_support_probe_script: "{{ playbook_dir }}/../evaluations/engx/gateway_support_probe.py"
@@ -20,6 +21,8 @@
         that:
           - inventory_hostname in gateway_support_probe_models
           - gateway_support_probe_feature in ['auth', 'n-two', 'strict-tool', 'strict-json', 'tool', 'structured']
+          - gateway_support_probe_max_tokens | int >= 16
+          - gateway_support_probe_max_tokens | int <= 512
           - gateway_support_probe_run_id is match('^[A-Za-z0-9]{8,64}$')
           - gateway_support_probe_feature == 'auth' or gateway_support_probe_model in gateway_support_probe_models[inventory_hostname]
           - gateway_support_probe_feature != 'auth' or gateway_support_probe_model == ''
@@ -58,6 +61,8 @@
           - "{{ gateway_support_probe_run_id }}"
           - --model
           - "{{ gateway_support_probe_model }}"
+          - --max-tokens
+          - "{{ gateway_support_probe_max_tokens | string }}"
           - --output
           - "{{ gateway_support_probe_file }}"
         stdin: "{{ {'qualification': gateway_support_probe_token.content | b64decode | trim} | to_json }}"
