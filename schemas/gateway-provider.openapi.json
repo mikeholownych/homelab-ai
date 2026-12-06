@@ -55,6 +55,7 @@
           "model": {"type": "string", "description": "Gateway alias; omitted means configured auto route."},
           "messages": {"type": "array", "minItems": 1, "items": {"$ref": "#/components/schemas/Message"}},
           "stream": {"type": "boolean", "default": false},
+          "cache": {"type": "boolean", "description": "AIHost gateway extension: true requests deterministic response caching when eligible; false bypasses the response cache. Consumed by the gateway and not forwarded to providers."},
           "n": {"type": "integer", "const": 1, "default": 1, "description": "Only one choice is supported in contract v1; larger values return 422 before dispatch."},
           "max_tokens": {"type": "integer", "minimum": 1},
           "max_completion_tokens": {"type": "integer", "minimum": 1},

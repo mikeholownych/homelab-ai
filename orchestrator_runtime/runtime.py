@@ -391,6 +391,8 @@ class OpenAIProviderAdapter:
                  on_stream_chunk: Callable[[dict[str, Any]], None] | None = None,
                  trace_context: Any = None) -> dict[str, Any]:
         provider_request = dict(request)
+        # `cache` is a gateway extension that controls response-cache eligibility; providers must never receive it.
+        provider_request.pop("cache", None)
         if self.model_id is not None:
             provider_request["model"] = self.model_id
         streaming = bool(request.get("stream"))

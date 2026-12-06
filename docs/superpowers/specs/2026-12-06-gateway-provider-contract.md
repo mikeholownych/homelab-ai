@@ -49,6 +49,7 @@ No embeddings, audio generation/transcription, image generation, Responses API, 
 - `model`: optional string; omission/blank uses the configured auto route. A supplied identifier is a gateway public alias/model identifier, not a backend model name.
 - `messages`: required non-empty array. Roles are `system`, `developer`, `user`, `assistant`, and `tool`. Text and image content are supported; image requests require the `vision` capability. Tool-call history fields are accepted only in their documented shapes.
 - `stream`: optional boolean, default `false`.
+- `cache`: optional AIHost gateway extension boolean. `false` bypasses the deterministic response cache; `true` requests caching when the request is eligible; omission uses normal gateway policy. It is consumed at ingress and never forwarded to providers. `Cache-Control` and `X-AIHost-Cache` remain supported transport controls.
 - `n`: optional positive integer, default `1`; **only `1` is supported in this contract version**. `n>1` returns HTTP 422 `unsupported_feature` before routing or provider invocation. The gateway does not claim all providers support multiple choices. Future expansion requires end-to-end support evidence and a contract version update.
 - `max_tokens` / `max_completion_tokens`: optional positive integer; bounded by model context and gateway sizing. Both at once are rejected as ambiguous.
 - `temperature`, `top_p`, `presence_penalty`, `frequency_penalty`, `stop`, and `seed`: accepted only as typed in schema and passed through. Range validation follows the contract schema. Provider-specific inability is a provider error; these fields do not imply a routing capability unless a capability rule is added.
@@ -124,6 +125,7 @@ Worker capability evidence is keyed to the existing artifact/runtime/model ident
 | `n` | Validate | Only one is supported; `n>1` rejected pre-dispatch. |
 | Sampling, stop, seed, token limits | Validate/pass | No unproven fallback or dropping; adapter/provider behavior is part of its contract test. |
 | `stream`, supported `stream_options` | Validate/translate | Requires streaming adapter support; usage option is honored when provider supplies usage. |
+| `cache` | Validate and consume at gateway | Boolean response-cache policy extension; never forwarded to inference providers. |
 | Unknown top-level keys, unsupported content parts, unsupported modalities/audio/logprobs/logit bias | Reject | No pass-through; stable 422 before routing/provider dispatch. |
 | Request ID, session/affinity and tracing headers | Gateway metadata | Used only for correlation/routing; never model prompt text or credentials. |
 

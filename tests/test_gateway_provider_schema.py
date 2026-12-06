@@ -25,7 +25,7 @@ def test_openapi_json_and_embedded_request_schemas_are_valid():
     request_schema["properties"]["messages"] = {"type": "array", "minItems": 1, "items": schemas["Message"]}
     jsonschema.Draft202012Validator.check_schema(request_schema)
     validator = jsonschema.Draft202012Validator(request_schema)
-    valid = {"messages": [{"role": "user", "content": "hello"}], "n": 1}
+    valid = {"messages": [{"role": "user", "content": "hello"}], "n": 1, "cache": False}
     invalid = {"messages": [{"role": "user", "content": "hello"}], "n": 2}
     assert validator.is_valid(valid)
     assert not validator.is_valid(invalid)

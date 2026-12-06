@@ -37,6 +37,9 @@ gpu:
         source: rocminfo_coarse_pool
 
 pcie:
+  applicable: false
+  not_applicable_reason: >-
+    The Radeon 8060S is an integrated GPU using the APU's unified memory; no discrete PCIe slot lanes exist to qualify.
   host_link:
     max_generation: 4
     expected_negotiated_generation: 0

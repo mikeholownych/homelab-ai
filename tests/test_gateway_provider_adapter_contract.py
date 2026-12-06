@@ -38,6 +38,21 @@ def test_nonstream_adapter_preserves_single_choice_finish_reason_and_usage(monke
     assert output["usage"] == body["usage"]
 
 
+def test_gateway_cache_extension_is_not_forwarded_to_provider(monkeypatch):
+    adapter = OpenAIProviderAdapter("http://127.0.0.1:9", "test-token")
+    body = {"choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"},
+                         "finish_reason": "stop"}]}
+    sent = {}
+
+    def send(_path, payload, *_args, **_kwargs):
+        sent.update(json.loads(payload))
+        return 200, json.dumps(body).encode()
+
+    monkeypatch.setattr(adapter, "_send", send)
+    adapter.complete({"messages": [{"role": "user", "content": "hi"}], "cache": False}, timeout=1)
+    assert "cache" not in sent
+
+
 def _serve_sse(events: list[str]):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"

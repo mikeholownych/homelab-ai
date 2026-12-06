@@ -323,6 +323,9 @@ def test_ms_s1_max_healthy_passes_rocm_backend():
         c["rule"] in ("level_zero_detected", "dual_bdf_correlation") and c["status"] == "fail"
         for c in result["checks"]
     )
+    pcie = next(c for c in result["checks"] if c["rule"] == "pcie_link_health")
+    assert pcie["status"] == "not_applicable"
+    assert "unified memory" in pcie["rationale"]
 
 
 def test_ms_s1_max_missing_npu_blocks():

@@ -15,7 +15,7 @@ class ChatContractError(ValueError):
 _TOP_LEVEL = {
     "model", "messages", "stream", "n", "max_tokens", "max_completion_tokens", "temperature", "top_p",
     "presence_penalty", "frequency_penalty", "stop", "seed", "tools", "tool_choice", "parallel_tool_calls",
-    "response_format", "reasoning_effort", "stream_options",
+    "response_format", "reasoning_effort", "stream_options", "cache",
 }
 _MESSAGE_KEYS = {"role", "content", "name", "tool_calls", "tool_call_id"}
 _ROLES = {"system", "developer", "user", "assistant", "tool"}
@@ -67,6 +67,8 @@ def validate_chat_request(body: dict[str, Any]) -> None:
         raise _invalid("model must be a string")
     if "stream" in body and not isinstance(body["stream"], bool):
         raise _invalid("stream must be a boolean")
+    if "cache" in body and not isinstance(body["cache"], bool):
+        raise _invalid("cache must be a boolean")
     if "n" in body:
         value = body["n"]
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:

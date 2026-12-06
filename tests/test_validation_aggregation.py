@@ -202,6 +202,24 @@ def test_not_applicable_checks_do_not_block_healthy_status():
     assert doc["summary"]["failed_checks"] == 0
 
 
+def test_hardware_evidence_preserves_not_applicable_pcie_status():
+    mod = load_aggregator()
+    pcie = mod._evidence_check("not_applicable", "not applicable",
+                               "integrated GPU with unified memory", "pci.json")
+    doc = mod.build_validation_document(
+        node_id="ai-ms-s1-max-01",
+        environment="production",
+        hardware_profile="ms_s1_max_strix_halo",
+        git_sha="0123456789abcdef0123456789abcdef01234567",
+        simulated=False,
+        checks_data={"pcie_topology": pcie},
+    )
+    by_id = {check["id"]: check for check in doc["checks"]}
+    assert by_id["pcie_topology"]["status"] == "NOT_APPLICABLE"
+    assert by_id["pcie_topology"]["observed"]["value"] == "integrated GPU with unified memory"
+    assert doc["summary"]["not_applicable"] == 1
+
+
 def test_evidence_dir_auto_discovery(tmp_path):
     mod = load_aggregator()
     schema = load_schema()

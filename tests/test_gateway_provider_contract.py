@@ -82,6 +82,17 @@ def test_n_one_retains_single_choice_contract(engine, tmp_path):
         gateway.close()
 
 
+@pytest.mark.parametrize("value", [True, False])
+def test_gateway_cache_extension_is_a_validated_boolean(value):
+    validate_chat_request({"messages": [{"role": "user", "content": "hi"}], "cache": value})
+
+
+def test_gateway_cache_extension_rejects_non_boolean():
+    with pytest.raises(ChatContractError) as error:
+        validate_chat_request({"messages": [{"role": "user", "content": "hi"}], "cache": "off"})
+    assert error.value.status == 400
+
+
 @pytest.mark.parametrize("body", [
     {"messages": [{"role": "user", "content": "hi"}], "logprobs": True},
     {"messages": [{"role": "user", "content": [{"type": "input_audio", "input_audio": {"data": "x"}}]}]},

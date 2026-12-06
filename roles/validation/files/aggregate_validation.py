@@ -223,7 +223,9 @@ def build_validation_document(
 
 
 def _evidence_check(rule_status: Any, expected: Any, observed: Any, ref: str) -> Dict[str, Any]:
-    status = {"pass": "PASS", "fail": "FAIL"}.get(str(rule_status).lower(), "NOT_TESTED")
+    status = {"pass": "PASS", "fail": "FAIL", "not_applicable": "NOT_APPLICABLE"}.get(
+        str(rule_status).lower(), "NOT_TESTED"
+    )
     return {"status": status, "expected": wrap_summary_value(expected), "observed": wrap_summary_value(observed),
             "evidence_refs": [ref]}
 

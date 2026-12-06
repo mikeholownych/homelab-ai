@@ -164,6 +164,22 @@ def _above_4g_check(profile, observed):
 
 
 def _pcie_link_check(profile, approved_pci, expected_gpus, severity):
+    if profile.get("pcie", {}).get("applicable", True) is False:
+        return {
+            "rule": "pcie_link_health",
+            "expected": "not applicable",
+            "observed": [{
+                "bdf": item.get("bdf"),
+                "current_generation": item.get("current_generation"),
+                "current_width": item.get("current_width"),
+                "slot_width": item.get("slot_width"),
+            } for item in approved_pci],
+            "status": "not_applicable",
+            "severity": "informational",
+            "rationale": profile["pcie"].get(
+                "not_applicable_reason", "Discrete PCIe slot lane validation is not applicable to this platform."
+            ),
+        }
     ratio_min = profile["pcie"]["material_degradation"]["minimum_negotiated_to_slot_ratio"]
     unhealthy = []
     expected_generation = profile["pcie"]["host_link"]["expected_negotiated_generation"]
