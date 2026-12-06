@@ -73,3 +73,17 @@ def test_workers_reload_once_before_start_sequence_and_keep_drain():
     drain = next(i for i, n in enumerate(names) if n.startswith("Assert drain succeeded"))
     worker_start = next(i for i, n in enumerate(names) if n.startswith("Ensure the worker"))
     assert drain < worker_start
+
+
+def test_inference_reconcile_refuses_to_install_gateway_dependencies_implicitly():
+    play = yaml.safe_load((ROOT / "playbooks/inference.yml").read_text())[0]
+    pre_tasks = play["pre_tasks"]
+    names = [item["name"] for item in pre_tasks]
+    inspect_index = names.index("Inspect the pinned gateway release virtualenv")
+    assert_index = names.index("Refuse reconciliation that would install gateway dependencies")
+    assert inspect_index < assert_index < len(pre_tasks)
+    gate = pre_tasks[assert_index]
+    assert "inference_gateway_venv.stat.exists" in gate["ansible.builtin.assert"]["that"]
+    assert "orchestrator_gateway_release_dir is defined" in gate["ansible.builtin.assert"]["that"]
+    assert "orchestrator_gateway_venv_enabled | default(false) | bool" in gate["when"]
+    assert play["roles"]

@@ -26,6 +26,30 @@
           Re-apply it with playbooks/candidate.yml -e candidate=<profile>, or end it with
           -e candidate_state=absent, before converging serving with this play.
       tags: [inference, runtime, llama, orchestrator, security, inference_policy]
+
+    # Gateway releases own separate virtualenvs. Refuse a new release before any host role changes
+    # when its environment is absent, since the gateway role would install the locked dependencies.
+    - name: Inspect the pinned gateway release virtualenv
+      ansible.builtin.stat:
+        path: "{{ orchestrator_gateway_release_dir | default('/__missing_gateway_release__') }}/venv/bin/python3"
+      register: inference_gateway_venv
+      when:
+        - orchestrator_gateway_enabled | default(false) | bool
+        - orchestrator_gateway_venv_enabled | default(false) | bool
+      tags: [inference, orchestrator, runtime]
+
+    - name: Refuse reconciliation that would install gateway dependencies
+      ansible.builtin.assert:
+        that:
+          - orchestrator_gateway_release_dir is defined
+          - inference_gateway_venv.stat.exists
+        fail_msg: >-
+          The pinned gateway release has no pre-existing virtualenv. This reconciliation would install gateway
+          dependencies, which requires an explicit authorized release procedure; no host changes were made.
+      when:
+        - orchestrator_gateway_enabled | default(false) | bool
+        - orchestrator_gateway_venv_enabled | default(false) | bool
+      tags: [inference, orchestrator, runtime]
   roles:
     - role: systemd_compat
       when: systemd_compat_enabled | default(false) | bool
