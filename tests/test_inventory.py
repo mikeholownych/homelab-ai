@@ -339,6 +339,11 @@ class InventoryContractTests(unittest.TestCase):
         origin_defaults = load_yaml(REPO_ROOT / "roles/inference_origin/defaults/main.yml")
         origin_tasks = (REPO_ROOT / "roles/inference_origin/tasks/main.yml").read_text()
         self.assertTrue(host_vars["inference_origin_retire_onhost_tools"])
+        active_units = {worker["name"] for worker in host_vars["inference_service_workers"]}
+        retired_units = set(host_vars.get("inference_origin_retired_units", origin_defaults["inference_origin_retired_units"]))
+        retired_services = set(host_vars.get("inference_origin_retired_services", origin_defaults["inference_origin_retired_services"]))
+        self.assertFalse(active_units & retired_units, "on-host retirement must not delete a declared worker unit")
+        self.assertFalse(active_units & retired_services, "on-host retirement must not stop a declared worker service")
         self.assertEqual(64, len(origin_defaults["inference_origin_evidence_sha256"]))
         self.assertIn("inference_origin_archive_stat.stat.checksum == inference_origin_evidence_sha256", origin_tasks)
         self.assertIn("Remove archived direct-worker evaluation checkout from the host", origin_tasks)

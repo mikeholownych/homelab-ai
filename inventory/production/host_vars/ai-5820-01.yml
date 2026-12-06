@@ -246,6 +246,15 @@ inference_service_workers:
 inference_service_retired_units: [aihost-llama-worker1.service]
 inference_service_retired_unit_files: [/etc/systemd/system/aihost-llama-worker1.service]
 
+# Worker1 is the current vLLM service below. Keep it out of the legacy-origin cleanup list;
+# deleting and recreating this same unit on every full reconcile restarts the live worker.
+inference_origin_retired_units:
+  - aihost-benchmark.service
+  - aihost-benchmark.timer
+  - aihost-vllm-worker2.service
+inference_origin_retired_services:
+  - aihost-vllm-worker2.service
+
 # Measured deep-pool cutover (2026-12-05): Strata 0.2.27 / engine 0.1.73, SYCL on GPU 1,
 # pack built from the deployed IQ1_M. At 45k: 1,887 tok/s prefill / 37.7 decode vs 315 / 14.2
 # on llama.cpp; 11/11 quality. Strata serves a llama-server-shaped API, so the gateway's
