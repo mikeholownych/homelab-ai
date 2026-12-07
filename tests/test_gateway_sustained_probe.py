@@ -3,6 +3,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import yaml
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "evaluations/engx"))
 
@@ -56,3 +58,15 @@ def test_observer_heartbeat_stops_load_when_samples_disappear(tmp_path) -> None:
     assert probe.control_stop_reason(None, heartbeat, 35, now=100) == "observer_heartbeat_timeout"
     os.utime(heartbeat, (90, 90))
     assert probe.control_stop_reason(None, heartbeat, 35, now=100) is None
+
+
+def test_sustained_sampling_captures_observer_result_before_normalizing_it() -> None:
+    tasks = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_sample.yml").read_text(encoding="utf-8"))
+    observe, normalize = tasks[:2]
+
+    assert observe["ansible.builtin.script"]["cmd"].endswith("--since {{ gateway_sustained_started.stdout | quote }}")
+    assert observe["register"] == "gateway_sustained_sample"
+    assert observe["no_log"] is True
+    assert normalize["ansible.builtin.set_fact"]["gateway_sustained_sample_record"].startswith(
+        "{{ gateway_sustained_sample.stdout"
+    )

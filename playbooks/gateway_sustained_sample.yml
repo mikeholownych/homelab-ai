@@ -1,4 +1,15 @@
 ---
+- name: Capture target health and resource state before polling the load client
+  ansible.builtin.script:
+    cmd: >-
+      {{ gateway_sustained_observer }} snapshot
+      --since {{ gateway_sustained_started.stdout | quote }}
+  register: gateway_sustained_sample
+  become: true
+  changed_when: false
+  failed_when: false
+  no_log: true
+
 - name: Normalize the observer result before recording or acting on it
   ansible.builtin.set_fact:
     gateway_sustained_sample_record: "{{ gateway_sustained_sample.stdout | from_json if gateway_sustained_sample.rc == 0 else {} }}"
