@@ -195,6 +195,10 @@ orchestrator_gateway_remote_client_cidrs: [10.0.8.95/32]
 # identical to the one deployed on ai-5820-01.
 orchestrator_gateway_release_id: ms-s1-gateway-sha256-a62ff60c0720676c4a8d9b58f38da77fac332946361d9bc655607ada88290794
 orchestrator_gateway_release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-a62ff60c0720676c4a8d9b58f38da77fac332946361d9bc655607ada88290794
+# Temporary, committed qualification profile for the bounded MS-S1 breakpoint run.
+# Restore to the production defaults immediately after this host recovers.
+orchestrator_gateway_http_dispatch_limit: 64
+orchestrator_gateway_http_client_dispatch_limit: 64
 # Same existing Homelab-AI Tempo OTLP receiver as the 5820 gateway; verified reachable from MS-S1.
 orchestrator_gateway_otlp_endpoint: "http://10.0.8.2:4318/v1/traces"
 orchestrator_gateway_otlp_service_name: "aihost-gateway"
@@ -282,7 +286,7 @@ orchestrator_gateway_clients:
     scopes: [qualification]
     default_priority: batch
     max_priority: batch
-    quota: {requests_per_minute: 60}
+    quota: {requests_per_minute: 100}
   - {client_id: ansible-admin, scopes: [admin, monitoring]}
 orchestrator_gateway_workers:
   - worker_id: ms-s1-hip-qwen38-27b
