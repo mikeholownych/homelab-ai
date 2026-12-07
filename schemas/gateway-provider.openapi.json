@@ -99,8 +99,8 @@
       "Unauthenticated": {"description": "401; includes WWW-Authenticate: Bearer realm=\"aihost-gateway\"", "headers": {"WWW-Authenticate": {"schema": {"type": "string"}, "description": "RFC 9110 challenge; no credential details."}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
       "Forbidden": {"description": "Authenticated but missing required scope; 403 and no authentication challenge", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
       "Unsupported": {"description": "Unsupported semantic field or capability; 422 before provider dispatch", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-      "Overloaded": {"description": "Admission limit exceeded; 429 or configured 503", "headers": {"Retry-After": {"schema": {"type": "integer"}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-      "Unavailable": {"description": "No serviceable provider; 503", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Overloaded": {"description": "Rate limit exceeded; 429", "headers": {"Retry-After": {"schema": {"type": "integer"}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Unavailable": {"description": "No serviceable provider or gateway execution capacity exhausted; 503. Admission saturation returns error.code=overloaded and Retry-After: 1.", "headers": {"Retry-After": {"schema": {"type": "integer"}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
       "Deadline": {"description": "Request deadline elapsed; 504", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
     }
   }

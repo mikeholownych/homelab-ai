@@ -300,6 +300,50 @@ def test_per_client_dispatch_limit_preserves_other_client_capacity():
         executor.shutdown()
 
 
+def test_http_dispatch_overload_response_matches_openapi_503(tmp_path, monkeypatch):
+    monkeypatch.setenv("ORCHESTRATOR_HTTP_CLIENT_DISPATCH_LIMIT", "1")
+    runtime = make_runtime(tmp_path)
+    started, release = threading.Event(), threading.Event()
+
+    def completion(body, **kwargs):
+        started.set()
+        assert release.wait(2)
+        return {"status": "ok", "response": {
+            "id": "overload-fixture", "object": "chat.completion", "created": 0, "model": "fixture",
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"},
+                         "finish_reason": "stop"}],
+        }}
+
+    runtime.complete = completion
+    app = create_asgi_gateway(runtime, "tok")
+    spec = json.loads((Path(__file__).resolve().parents[1] / "schemas/gateway-provider.openapi.json").read_text())
+    overload_ref = spec["paths"]["/v1/chat/completions"]["post"]["responses"]["503"]["$ref"]
+    documented = spec["components"]["responses"][overload_ref.rsplit("/", 1)[-1]]
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test",
+                                     headers={"Authorization": "Bearer tok"}) as client:
+            body = {"messages": [{"role": "user", "content": "hello"}], "max_tokens": 2}
+            first = asyncio.create_task(client.post("/v1/chat/completions", json=body))
+            assert await asyncio.to_thread(started.wait, 1), "first request did not enter the provider fake"
+            overloaded = await client.post("/v1/chat/completions", json=body)
+            assert overloaded.status_code == 503
+            assert overloaded.headers["Retry-After"] == "1"
+            assert documented["headers"]["Retry-After"]
+            import jsonschema
+            jsonschema.validate(overloaded.json(), spec["components"]["schemas"]["Error"])
+            assert overloaded.json()["error"]["type"] == "service_unavailable"
+            assert overloaded.json()["error"]["code"] == "overloaded"
+            release.set()
+            assert (await first).status_code == 200
+
+    try:
+        asyncio.run(run())
+    finally:
+        release.set()
+        close_runtime(runtime)
+
+
 def test_health_head_does_not_wait_for_evidence_file_io(tmp_path, monkeypatch):
     path = tmp_path / 'evidence.jsonl'
     evidence = EvidenceStore(path)

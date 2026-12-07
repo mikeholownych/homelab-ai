@@ -85,7 +85,8 @@ def create_asgi_gateway(
 
     def busy_response():
         return JSONResponse(status_code=503, headers={"Retry-After": "1"},
-                            content={"error": {"message": "gateway execution capacity exhausted", "code": "overloaded"}})
+                            content={"error": {"message": "gateway execution capacity exhausted",
+                                                "type": "service_unavailable", "code": "overloaded"}})
 
     env_mon = monitoring_token or os.environ.get("ORCHESTRATOR_MONITORING_TOKEN")
     monitoring_digest = token_digest(env_mon) if env_mon else None
