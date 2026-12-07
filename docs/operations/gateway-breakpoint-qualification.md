@@ -10,24 +10,36 @@ at a time. It is a bounded breakpoint test, not a soak test or a performance pro
 - Record the recovery timer, gateway cgroup `MemoryCurrent`/`MemoryMax`, host `MemAvailable`/`MemTotal`, service state,
   worker count, and kernel OOM event count before the first batch.
 - Use only the existing scoped qualification identity and verified host CA. Never print or store the token.
-- Test 5820's `engineering/lead` route first. Complete its recovery observation and verify idle state before testing
-  MS-S1's `engineering/interactive-rocm` route.
+- For the current run, test MS-S1's `engineering/interactive-rocm` route first because its release has just converged.
+  Test 5820's `engineering/lead` route only after MS-S1's batch and recovery checks complete.
 
-## Ramp and stop conditions
+## Load phases and stop conditions
 
-Run one batch at a time with levels `1, 2, 4, 8, 16, 32`. Each batch sends exactly `level` concurrent SSE requests with
-a short synthetic prompt and a 16-token output cap. Each request times out after 45 seconds, below the active worker
-watchdog's 120-second stuck threshold. Total request count is capped at 63 per host. Do not use long prompts, tool
-definitions, replayed conversations, action-bearing requests, or retries.
+### Concurrency ramp
+
+Run one batch at a time at levels `1, 2, 4, 8, 16`. Each batch sends exactly `level` concurrent SSE requests with a
+short synthetic prompt and a 16-token output cap. Each request times out after 45 seconds, below the active worker
+watchdog's 120-second stuck threshold. Do not use long prompts, tool definitions, replayed conversations, action-bearing
+requests, or retries.
+
+### Explicit breaking-point phase
+
+After the ramp batches pass and the host is ready and idle, run one final batch at concurrency `32`. This reaches the
+gateway's configured HTTP dispatch ceiling. The qualification identity is limited to 60 requests per minute, so wait
+at least 60 seconds after the last ramp request before this final batch. The phase is capped at 32; do not send a larger
+batch because it would exceed the configured dispatch ceiling and confound the result with the qualification token's
+rate limit. The total planned count is at most 63 requests per host. If the 32-request batch fails, record that result as
+the observed boundary and stop. If it passes, report “no failure through the configured concurrency ceiling of 32”;
+capacity beyond that ceiling remains unmeasured.
+
+Each batch is submitted once, with no automatic retry. The requests in a concurrent batch are already in flight before
+its first response can be judged, so let that batch settle; submit no later batch after the first failure.
 
 After every successful batch, inspect its result and recheck readiness, workers, active/queued work, host memory, and
-gateway cgroup memory before starting the next level. Stop immediately after the first non-200 response, stream error,
-timeout, unhealthy readiness, worker loss, non-draining queue, kernel OOM indication, gateway cgroup memory above 80%
-of its limit, or host `MemAvailable` below 25% of `MemTotal`. Do not start another batch after any stop condition.
-An OOM or host-instability event is recorded as the observed boundary; it does not invalidate the run.
-
-If all levels pass, report “no failure through concurrency 32” and do not increase the cap. This does not establish an
-unbounded capacity limit.
+gateway cgroup memory before starting the next level. Stop after the first non-200 response, stream error, timeout,
+unhealthy readiness, worker loss, non-draining queue, kernel OOM indication, gateway cgroup memory above 80% of its
+limit, or host `MemAvailable` below 25% of `MemTotal`. Do not start another batch after any stop condition. An OOM or
+host-instability event is recorded as the observed boundary; it does not invalidate the run.
 
 ## Incident evidence and recovery
 
@@ -47,10 +59,12 @@ class. It stores no response text or credentials. On the first failure:
 Example commands, run from mike-dev and one host at a time:
 
 ```sh
-.venv/bin/ansible-playbook -i inventory/production/hosts.yml playbooks/gateway_breakpoint_probe.yml \
+flock --wait 60 /home/mike/.local/share/aihost/reconcile/lock/ansible-snapshot.lock \
+  .venv/bin/ansible-playbook -i inventory/production/hosts.yml playbooks/gateway_breakpoint_probe.yml \
   --limit ai-5820-01 -e breakpoint_run_id=<unique-id> -e breakpoint_level=1
 # Inspect evidence and live resource state before selecting the next level.
-.venv/bin/ansible-playbook -i inventory/production/hosts.yml playbooks/gateway_breakpoint_recovery.yml \
+flock --wait 60 /home/mike/.local/share/aihost/reconcile/lock/ansible-snapshot.lock \
+  .venv/bin/ansible-playbook -i inventory/production/hosts.yml playbooks/gateway_breakpoint_recovery.yml \
   --limit ai-5820-01 -e breakpoint_run_id=<unique-id> -e breakpoint_level=<failed-level> \
   -e breakpoint_stop_reason=request_failure
 ```
