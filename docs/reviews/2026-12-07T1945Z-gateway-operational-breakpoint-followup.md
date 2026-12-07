@@ -1,6 +1,6 @@
 # Homelab-AI gateway parity and operational qualification — follow-up
 
-**Evidence cut:** 2026-12-07 19:48 UTC
+**Evidence cut:** 2026-12-07 20:08 UTC
 **Verdict:** **PARTIALLY SUPPORTED**
 **Scope:** Homelab-AI only. No Nexus Code or client repository was inspected or modified.
 
@@ -56,6 +56,7 @@ The controller snapshot was not disabled, raced, or bypassed. The prior explanat
 | MS-S1 pre-scheduled check, 19:27:35 | Ready; 2 workers; idle; timer active; zero OOM; `MemAvailable=43,996,860 KiB`. | Exact `f414…`; production environment `8115e9ac…`; unit `d4ca1c56…`. |
 | Both after their current controller reconciliations, 19:41:13–19:41:16 | 5820 ready/idle, 3 workers; MS1 ready/idle, 2 workers; both timers active, service units active, OOM kill count zero. | Exact artifact and verifier pass on both; full manifest/lock/environment/unit/release-ID hashes in the identity table above. |
 | Final post-trace observation, 19:48:20–19:48:24 | 5820 ready/idle, 3 workers; MS1 ready/idle, 2 workers; timers and gateway units active; OOM kill count zero. | Artifact digest, host release IDs, environment hashes and unit hashes unchanged from the identity table. |
+| After scheduled 5820 reconciliation, 20:07:59–20:08:02 | 5820 ready/idle, 3 workers; MS1 ready/idle, 2 workers; both timers and gateway units active; OOM kill count zero. | 5820 stamp records `git_sha=6b1303274281ad1780ddb5713b45e9e877b76264`, success at 20:07:29 UTC. Both artifact verifiers pass and all host hashes remain as listed above. |
 
 Fresh plain/stream smoke `20261207T1937RPAR` returned 200/200, finish `stop`, usage and one choice on both hosts: 5820 route `engineering/lead` to `b0-live-vllm-worker1`; MS1 `engineering/interactive-rocm` to `ms-s1-hip-qwen38-27b`. A post-smoke snapshot confirmed both queues drained.
 
