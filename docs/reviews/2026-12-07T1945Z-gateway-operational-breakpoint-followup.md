@@ -15,7 +15,7 @@ The gateway is not **SUPPORTED BY EVIDENCE** for its entire intended surface. HM
 ## Repository and release identity
 
 - Repository: `/home/mike/Projects/aihost`, branch `main`.
-- Source HEAD and `origin/main`: `6b1303274281ad1780ddb5713b45e9e877b76264` (`ops(qualification): restore 5820 production profile`). The source worktree was clean before this report was added; the earlier task-owned temporary profile and its restoration were separately committed and pushed. No pre-existing user changes were altered.
+- Runtime desired-state commit and controller pin: `6b1303274281ad1780ddb5713b45e9e877b76264` (`ops(qualification): restore 5820 production profile`). Later `main` commits add only this follow-up report and report corrections; the two host variable files are identical between the pin and current `main`. The source worktree was clean before this report was added; the earlier task-owned temporary profile and its restoration were separately committed and pushed. No pre-existing user changes were altered.
 - The temporary test-profile commit was `caaad698a5fa6a0526073511b710b68d74ccec88`; it affected only 5820 gateway limits and the qualification quota. The restoration commit above removed the temporary overrides and restored the original 60/minute quota. Both commits are on `origin/main`.
 - No dependencies were installed or upgraded. The two profile commits have no dependency-input changes.
 - Gateway artifact digest on both hosts: `f414ad2be3f939f3dd8a5f650c865641ea77ae05a0a320b214ceeb668370cac8`.
