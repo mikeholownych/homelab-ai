@@ -28,6 +28,7 @@
     argv: [sha256sum, "{{ strata_worker_cli }}"]
   register: strata_worker_cli_hash
   changed_when: false
+  check_mode: false
   when:
     - strata_worker_enabled | bool
     - strata_worker_cli_sha256 | length > 0

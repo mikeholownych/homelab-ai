@@ -5,6 +5,12 @@
   gather_facts: false
   become: true
   vars:
+    gateway_breakpoint_models:
+      ai-5820-01: engineering/lead
+      ai-ms-s1-max-01: engineering/interactive-rocm
+    gateway_breakpoint_worker_counts:
+      ai-5820-01: 3
+      ai-ms-s1-max-01: 2
     gateway_breakpoint_run_id: "{{ breakpoint_run_id | default('') }}"
     gateway_breakpoint_level: "{{ breakpoint_level | default(0) | int }}"
     gateway_breakpoint_stop_reason: "{{ breakpoint_stop_reason | default('request_failure') }}"
@@ -17,7 +23,7 @@
       ansible.builtin.assert:
         that:
           - gateway_breakpoint_run_id is match('^[A-Za-z0-9]{8,64}$')
-          - gateway_breakpoint_level in [1, 2, 4, 8, 16, 32]
+          - gateway_breakpoint_level in [1, 2, 4, 8, 16, 32, 64]
           - gateway_breakpoint_stop_reason in ['request_failure', 'readiness', 'queue_not_drained', 'resource_threshold', 'kernel_oom', 'successful_ramp', 'other']
           - not gateway_breakpoint_probe.passed or gateway_breakpoint_stop_reason != 'request_failure'
           - gateway_breakpoint_probe.host == orchestrator_gateway_remote_host
@@ -64,9 +70,50 @@
       changed_when: false
       failed_when: false
 
+    - name: Read the existing qualification identity for a post-recovery smoke
+      ansible.builtin.slurp:
+        src: /etc/local-ai/orchestrator/clients/qualification.token
+      register: gateway_breakpoint_recovery_token
+      no_log: true
+      when: (gateway_breakpoint_recovery.stdout | from_json).recovered | default(false)
+
+    - name: Send a low-rate known-good smoke after recovery
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/../evaluations/engx/gateway_review_probe.py"
+          - --base
+          - "https://{{ orchestrator_gateway_remote_host }}:{{ orchestrator_gateway_remote_port }}"
+          - --model
+          - "{{ gateway_breakpoint_models[inventory_hostname] }}"
+          - --ca
+          - "{{ playbook_dir }}/../evidence/{{ inventory_hostname }}/gateway-ca.crt"
+          - --run-id
+          - "{{ gateway_breakpoint_run_id }}Recovery"
+          - --output
+          - "{{ gateway_breakpoint_output_dir }}/{{ inventory_hostname }}-recovery-smoke.json"
+        stdin: "{{ {'token': gateway_breakpoint_recovery_token.content | b64decode | trim} | to_json }}"
+      delegate_to: localhost
+      become: false
+      no_log: true
+      changed_when: false
+      register: gateway_breakpoint_recovery_smoke
+      failed_when: false
+      when: (gateway_breakpoint_recovery.stdout | from_json).recovered | default(false)
+
+    - name: Capture post-smoke health and queue cleanup
+      ansible.builtin.script:
+        cmd: "{{ gateway_breakpoint_observer }} snapshot"
+      register: gateway_breakpoint_post_smoke_state
+      become: true
+      changed_when: false
+      failed_when: false
+      no_log: true
+      when: (gateway_breakpoint_recovery.stdout | from_json).recovered | default(false)
+
     - name: Persist recovery samples before allowing any other host test
       ansible.builtin.copy:
-        content: "{{ {'stop_reason': gateway_breakpoint_stop_reason, 'probe': gateway_breakpoint_probe, 'incident': gateway_breakpoint_incident.stdout | from_json, 'recovery': gateway_breakpoint_recovery.stdout | from_json} | to_nice_json }}\n"
+        content: "{{ {'stop_reason': gateway_breakpoint_stop_reason, 'probe': gateway_breakpoint_probe, 'incident': gateway_breakpoint_incident.stdout | from_json, 'recovery': gateway_breakpoint_recovery.stdout | from_json, 'recovery_smoke': (gateway_breakpoint_recovery_smoke.stdout | default('{}') | from_json), 'post_smoke_state': (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json)} | to_nice_json }}\n"
         dest: "{{ gateway_breakpoint_output_dir }}/{{ inventory_hostname }}-recovery.json"
         mode: "0600"
       delegate_to: localhost
@@ -76,4 +123,12 @@
       ansible.builtin.assert:
         that:
           - (gateway_breakpoint_recovery.stdout | from_json).recovered
+          - gateway_breakpoint_recovery_smoke.rc | default(1) == 0
+          - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.ready | default(false)
+          - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.release_id == orchestrator_gateway_release_id
+          - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.workers | int == gateway_breakpoint_worker_counts[inventory_hostname]
+          - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.active | default(-1) == 0
+          - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.queued | default(-1) == 0
+          - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).release.artifact_verification_passed
+          - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).recovery_timer == 'active'
         fail_msg: "Gateway did not recover within 10 minutes; stop and do not test another host."

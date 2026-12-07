@@ -20,13 +20,16 @@ from controlled_probe import Gateway  # noqa: E402
 from gateway_load import stream_request  # noqa: E402
 
 
+BREAKPOINT_LEVELS = (1, 2, 4, 8, 16, 32, 64)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", required=True)
     parser.add_argument("--model", required=True)
     parser.add_argument("--ca", required=True)
     parser.add_argument("--run-id", required=True)
-    parser.add_argument("--level", type=int, choices=(1, 2, 4, 8, 16, 32), required=True)
+    parser.add_argument("--level", type=int, choices=BREAKPOINT_LEVELS, required=True)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     if not args.base.startswith("https://") or not re.fullmatch(r"[A-Za-z0-9]{8,64}", args.run_id):

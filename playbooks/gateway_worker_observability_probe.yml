@@ -1,0 +1,73 @@
+---
+- name: Check read-only Vulkan observability endpoints with the configured worker credential
+  hosts: ai-ms-s1-max-01
+  gather_facts: false
+  become: true
+  vars:
+    target_worker: >-
+      {{ orchestrator_gateway_workers | selectattr('worker_id', 'equalto', 'ms-s1-vulkan-qwen36-mtp') | first }}
+    evidence_path: >-
+      {{ playbook_dir }}/../evidence/gateway-observability/20261207T0521Z-ms-s1-vulkan-auth.json
+  tasks:
+    - name: Require the configured Vulkan worker and a new evidence path
+      ansible.builtin.assert:
+        that:
+          - target_worker.endpoint == 'http://127.0.0.1:8112'
+          - target_worker.credential_source == '/etc/local-ai/llama-vulkan/qwen36_35b_mtp/worker-api-key'
+          - not lookup('ansible.builtin.fileglob', evidence_path)
+        fail_msg: "The worker identity, endpoint, credential source, or evidence target differs from the reviewed host configuration."
+
+    - name: Read the existing worker credential without exposing it
+      ansible.builtin.slurp:
+        src: "{{ target_worker.credential_source }}"
+      register: worker_token
+      no_log: true
+
+    - name: Probe metrics endpoint using the configured worker credential
+      ansible.builtin.uri:
+        url: "{{ target_worker.endpoint }}/metrics"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ worker_token.content | b64decode | trim }}"
+        status_code: [200, 401, 403]
+        return_content: false
+        use_proxy: false
+        timeout: 5
+      register: metrics_response
+      no_log: true
+      changed_when: false
+
+    - name: Probe slots endpoint using the configured worker credential
+      ansible.builtin.uri:
+        url: "{{ target_worker.endpoint }}/slots"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ worker_token.content | b64decode | trim }}"
+        status_code: [200, 401, 403]
+        return_content: false
+        use_proxy: false
+        timeout: 5
+      register: slots_response
+      no_log: true
+      changed_when: false
+
+    - name: Persist only redacted endpoint status and timestamp
+      ansible.builtin.copy:
+        content: >-
+          {{ {'captured_utc': lookup('pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ'),
+              'host': inventory_hostname, 'worker_id': target_worker.worker_id,
+              'metrics_status': metrics_response.status | default(None),
+              'slots_status': slots_response.status | default(None),
+              'request_content_recorded': false, 'credential_recorded': false} | to_nice_json }}
+        dest: "{{ evidence_path }}"
+        mode: "0600"
+      delegate_to: localhost
+      become: false
+
+    - name: Print only the endpoint status codes
+      ansible.builtin.debug:
+        msg:
+          host: "{{ inventory_hostname }}"
+          worker_id: "{{ target_worker.worker_id }}"
+          metrics_status: "{{ metrics_response.status | default('unknown') }}"
+          slots_status: "{{ slots_response.status | default('unknown') }}"

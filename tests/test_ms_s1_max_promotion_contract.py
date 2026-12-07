@@ -181,6 +181,18 @@ def test_5820_advertises_ms_s1_rocm_worker_as_parallel_alias():
         assert rocm[key] == ms_s1_worker[key], key
 
 
+def test_ms_s1_rocm_reasoning_control_is_verified_for_the_deployed_artifact():
+    hv = load(f"inventory/production/host_vars/{HOST}.yml")
+    digest = "sha256:322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482"
+    evidence = hv["orchestrator_gateway_capability_evidence"][digest]
+    assert evidence["reasoning"] == {
+        "result": "pass", "evidence_id": "ms1-rocm-reasoning-20261207T0643Z", "date": "2026-12-07"
+    }
+    assert evidence["reasoning_controllable"] == {
+        "result": "pass", "evidence_id": "ms1-rocm-reasoning-control-20261207T0644Z", "date": "2026-12-07"
+    }
+
+
 def test_5820_engineering_auto_quality_first_across_peers():
     hv = load("inventory/production/host_vars/ai-5820-01.yml")
     routes = {r["id"]: r for r in hv["orchestrator_gateway_routes"]}

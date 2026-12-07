@@ -1,0 +1,58 @@
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "evaluations/engx"))
+
+import gateway_sustained_probe as probe  # noqa: E402
+
+
+def test_sustained_probe_envelope_is_bounded_and_meets_qualification_duration() -> None:
+    assert probe.DURATION_SECONDS == 30 * 60
+    assert probe.CONCURRENCY == 8
+    assert probe.RATE_PER_MINUTE == 50
+    assert probe.MAX_REQUESTS == 1500
+    assert probe.MAX_TOKENS == 128
+
+
+def test_sustained_probe_uses_three_synthetic_input_sizes() -> None:
+    profiles = probe.profiles()
+    assert [item["name"] for item in profiles] == ["short", "medium", "long"]
+    lengths = [len(item["messages"][-1]["content"]) for item in profiles]
+    assert lengths[0] < 256
+    assert 1800 <= lengths[1] <= 2400
+    assert 8000 <= lengths[2] <= 9000
+
+
+def test_percentile_uses_nearest_rank_and_handles_empty_samples() -> None:
+    assert probe.percentile([], .95) is None
+    assert probe.percentile([4.0, 1.0, 3.0, 2.0], .50) == 2.0
+    assert probe.percentile([4.0, 1.0, 3.0, 2.0], .95) == 4.0
+
+
+def test_sustained_probe_requires_expected_worker_without_fallback() -> None:
+    route = "rule=alias:engineering/lead;pool=lead;worker=worker-a;fallback=false"
+    assert probe.route_matches_expected(route, "worker-a")
+    assert not probe.route_matches_expected(route, "worker-b")
+    assert not probe.route_matches_expected(route.replace("fallback=false", "fallback=true"), "worker-a")
+    assert not probe.route_matches_expected(None, "worker-a")
+
+
+def test_observer_stop_reason_is_read_without_losing_the_first_failure_reason(tmp_path) -> None:
+    stop_file = tmp_path / "stop-requested"
+    assert probe.read_stop_reason(stop_file) is None
+    stop_file.write_text("host_memory_floor\n", encoding="utf-8")
+    assert probe.read_stop_reason(stop_file) == "host_memory_floor"
+
+
+def test_observer_heartbeat_stops_load_when_samples_disappear(tmp_path) -> None:
+    heartbeat = tmp_path / "observer-heartbeat"
+    assert probe.control_stop_reason(None, heartbeat, 35, now=100) == "observer_heartbeat_missing"
+    heartbeat.touch()
+    import os
+    os.utime(heartbeat, (60, 60))
+    assert probe.control_stop_reason(None, heartbeat, 35, now=100) == "observer_heartbeat_timeout"
+    os.utime(heartbeat, (90, 90))
+    assert probe.control_stop_reason(None, heartbeat, 35, now=100) is None

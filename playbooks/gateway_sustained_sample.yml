@@ -1,0 +1,70 @@
+---
+- name: Normalize the observer result before recording or acting on it
+  ansible.builtin.set_fact:
+    gateway_sustained_sample_record: "{{ gateway_sustained_sample.stdout | from_json if gateway_sustained_sample.rc == 0 else {} }}"
+
+- name: Evaluate the normalized sample for the first unsafe condition
+  ansible.builtin.set_fact:
+    gateway_sustained_sample_stop_reason: >-
+      {{ 'observability_lost' if gateway_sustained_sample.rc != 0 else
+         'gateway_or_worker_unready' if not gateway_sustained_sample_record.health.ready or
+           gateway_sustained_sample_record.health.workers | int != gateway_sustained_worker_counts[inventory_hostname] else
+         'recovery_timer_inactive' if gateway_sustained_sample_record.recovery_timer != 'active' else
+         'host_memory_floor' if gateway_sustained_sample_record.host_memory_kib.MemAvailable | int < 8388608 else
+         'oom_or_cgroup_limit_event' if gateway_sustained_sample_record.kernel_oom_message_count_since_test_start | int > 0 or
+           gateway_sustained_sample_record.gateway_cgroup_events.max | int > gateway_sustained_baseline.gateway_cgroup_events.max | default(0) | int or
+           gateway_sustained_sample_record.gateway_cgroup_events.oom | int > gateway_sustained_baseline.gateway_cgroup_events.oom | default(0) | int or
+           gateway_sustained_sample_record.gateway_cgroup_events.oom_kill | int > gateway_sustained_baseline.gateway_cgroup_events.oom_kill | default(0) | int or
+           gateway_sustained_sample_record.gateway_cgroup_events.oom_group_kill | int > gateway_sustained_baseline.gateway_cgroup_events.oom_group_kill | default(0) | int else
+         'resource_observability_lost' if not gateway_sustained_sample_record.gateway_metrics.available or
+           not gateway_sustained_sample_record.gpu.metrics or
+           not gateway_sustained_sample_record.host_cpu_stat else
+         'none' }}
+  no_log: true
+
+- name: Persist each resource and latency observation before polling the load client
+  ansible.builtin.copy:
+    content: "{{ gateway_sustained_sample_record | to_nice_json }}\n"
+    dest: "{{ gateway_sustained_output_dir }}/{{ inventory_hostname }}-sustain-state-{{ '%03d' | format(gateway_sustained_sample_index) }}.json"
+    mode: "0600"
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Signal the client to stop at the first unsafe host sample
+  ansible.builtin.copy:
+    content: "{{ gateway_sustained_sample_stop_reason }}\n"
+    dest: "{{ gateway_sustained_stop_file }}"
+    mode: "0600"
+  delegate_to: localhost
+  become: false
+  no_log: true
+  when: gateway_sustained_sample_stop_reason != 'none'
+
+- name: Refresh the observer heartbeat only after a healthy complete sample
+  ansible.builtin.file:
+    path: "{{ gateway_sustained_heartbeat_file }}"
+    state: touch
+    mode: "0600"
+  delegate_to: localhost
+  become: false
+  when: gateway_sustained_sample_stop_reason == 'none'
+
+- name: Check whether the bounded probe has completed
+  ansible.builtin.async_status:
+    jid: "{{ gateway_sustained_job.ansible_job_id }}"
+  delegate_to: localhost
+  become: false
+  register: gateway_sustained_poll
+  failed_when: false
+
+- name: Stop the sampling loop when the probe has completed
+  ansible.builtin.set_fact:
+    gateway_sustained_probe_done: "{{ gateway_sustained_poll.finished | default(false) | bool }}"
+
+- name: Wait ten seconds between samples while the probe is active
+  ansible.builtin.pause:
+    seconds: 10
+  when:
+    - not (gateway_sustained_probe_done | bool)
+    - gateway_sustained_sample_index < 210

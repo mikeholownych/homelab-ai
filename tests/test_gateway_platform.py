@@ -538,6 +538,23 @@ def test_reasoning_the_template_does_not_declare_is_routable_only_with_verified_
     assert caps["reasoning"] == {"available": True, "provenance": "verified", "evidence": ["eng-hard-b-q35"], "verified_at": "2026-10-07"}
 
 
+def test_verified_reasoning_control_enforces_route_default_off(fakes, tmp_path):
+    # A verified model capability lets the route policy actively turn reasoning off even when the engine did not
+    # declare reasoning itself. This prevents an engine default from consuming the completion budget invisibly.
+    fake = fakes(reasoning=False)
+    routes = [{"id": "default", "match": {}, "pool": "lead",
+               "reasoning": {"mode": "off", "answer_allowance": 1024}}]
+    evidence = {"sha256:" + "b" * 64: {
+        "reasoning": {"result": "pass", "evidence_id": "reasoning-supported", "date": "2026-12-07"},
+        "reasoning_controllable": {"result": "pass", "evidence_id": "reasoning-switch-supported", "date": "2026-12-07"},
+    }}
+    runtime = build(tmp_path, [(llama_worker("w1", fake, capabilities=("navigation",)), fake)],
+                    routes=routes, capability_evidence=evidence)
+    result = runtime.complete(chat())
+    assert result["status"] == "ok"
+    assert fake.requests[-1]["chat_template_kwargs"]["enable_thinking"] is False
+
+
 def test_models_view_reports_the_policy_a_plain_request_actually_gets(fakes, tmp_path):
     # A worker's own model id is not an alias, so requests for it go through the rule table; /v1/models must report
     # that rule's policy, not a blank default (engineering/b0 was advertised as reasoning while served with it off).

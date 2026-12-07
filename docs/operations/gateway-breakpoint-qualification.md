@@ -1,76 +1,128 @@
-# Bounded gateway breakpoint qualification
+# Live gateway sustained-load and breakpoint qualification
 
-This procedure measures the first gateway failure boundary with short synthetic requests. It runs on one serving host
-at a time. It is a bounded breakpoint test, not a soak test or a performance promise.
+This is a controlled qualification procedure for the two Homelab-AI serving hosts. There is no separate test environment.
+The operator has explicitly authorized synthetic sustained-load and breakpoint testing on these hosts, including an
+observed OOM or host-instability boundary. That authorization covers only this procedure, one target host at a time,
+evidence capture, and recovery before testing the other host. No further approval is needed for those listed actions.
 
-## Preconditions
+Do not use this procedure for real user data, real tool execution, unbounded traffic, or simultaneous failure testing.
+Do not test a second host while the first host has an unresolved incident or has not passed recovery checks.
 
-- The reviewed content-addressed release and host-specific configuration are deployed and verified.
-- The selected gateway is ready, all declared workers are healthy, and active/queued work is zero.
-- Record the recovery timer, gateway cgroup `MemoryCurrent`/`MemoryMax`, host `MemAvailable`/`MemTotal`, service state,
-  worker count, and kernel OOM event count before the first batch.
-- Use only the existing scoped qualification identity and verified host CA. Never print or store the token.
-- For the current run, test MS-S1's `engineering/interactive-rocm` route first because its release has just converged.
-  Test 5820's `engineering/lead` route only after MS-S1's batch and recovery checks complete.
+## Preconditions and authorization record
 
-## Load phases and stop conditions
+Before each host run, record the source commit, controller snapshot commit, artifact and manifest digests, release ID,
+environment hash, unit hash, UTC time, and operator authorization from this session. The authorization covers the
+phases and limits below; it does not authorize unrelated configuration changes.
 
-### Concurrency ramp
+- Work from `/home/mike/Projects/aihost` on mike-dev. Preserve dirty and untracked work. All host changes use committed
+  inventory and the controller-owned Ansible path.
+- Confirm the controller snapshot is clean, both scheduled reconciliation timers are active, neither reconciliation
+  service is active, the shared snapshot lock is idle, and the next timer will not interrupt the run. Never race a
+  running reconciliation.
+- Confirm both hosts have the reviewed release and intended configuration. Record exact file hashes and verify the
+  release with `/usr/local/libexec/aihost-gateway-artifact` on each target.
+- Confirm both endpoints are reachable, ready, and idle; all declared workers are healthy; and the target's recovery
+  timer is active. Leave the other host untouched and available, but do not assume it can serve the target host's route.
+  Record gateway PID, cgroup memory and OOM counters, host memory, worker counts, and queue state.
+- Confirm the existing scoped qualification identity can be read through the Ansible task with `no_log`, the CA is
+  present, and the load generator does not retry automatically. The current identity is limited to 60 requests/minute;
+  cap generated traffic at 50 requests/minute and never print or persist the token.
+- Confirm SSH/Ansible can reach the target and that systemd automatically restarts its gateway and managed inference
+  workers. Do not intentionally reboot a host. If the target becomes unreachable or fails to recover, stop and leave
+  the other host untouched until an operator restores access.
+- Create a new mode `0700` evidence directory. Evidence files must be mode `0600` and contain no token, prompt text,
+  generated content, tool arguments, or private reasoning. Synthetic prompts may be represented by profile IDs and
+  request hashes.
 
-Run one batch at a time at levels `1, 2, 4, 8, 16`. Each batch sends exactly `level` concurrent SSE requests with a
-short synthetic prompt and a 16-token output cap. Each request times out after 45 seconds, below the active worker
-watchdog's 120-second stuck threshold. Do not use long prompts, tool definitions, replayed conversations, action-bearing
-requests, or retries.
+If a precondition is false or cannot be verified, do the safe repository and local work, record the exact missing item,
+and do not start that host's live load phase.
 
-### Explicit breaking-point phase
+## Workload and stop rules
 
-After the ramp batches pass and the host is ready and idle, run one final batch at concurrency `32`. This reaches the
-gateway's configured HTTP dispatch ceiling. The qualification identity is limited to 60 requests per minute, so wait
-at least 60 seconds after the last ramp request before this final batch. The phase is capped at 32; do not send a larger
-batch because it would exceed the configured dispatch ceiling and confound the result with the qualification token's
-rate limit. The total planned count is at most 63 requests per host. If the 32-request batch fails, record that result as
-the observed boundary and stop. If it passes, report “no failure through the configured concurrency ceiling of 32”;
-capacity beyond that ceiling remains unmeasured.
+Use synthetic prompts only. Disable semantic and response caching. Use the documented aliases, verify the route and
+worker, and never execute generated tools. Record status, finish reason, usage when emitted, request/route/worker
+identity, latency, and errors. Do not retain response text.
 
-Each batch is submitted once, with no automatic retry. The requests in a concurrent batch are already in flight before
-its first response can be judged, so let that batch settle; submit no later batch after the first failure.
+Use a mixed, deterministic request profile: short input (under 256 characters), medium input (about 2 KiB), and longer
+input (about 8 KiB); split requests evenly between streaming and non-streaming; request at most 128 output tokens. Do not
+use exact response wording as a correctness gate. Verify a non-empty valid completion, one choice at index zero,
+permitted finish metadata, usage shape when emitted, and the expected route/worker. Mark truncation as a separate result.
 
-After every successful batch, inspect its result and recheck readiness, workers, active/queued work, host memory, and
-gateway cgroup memory before starting the next level. Stop after the first non-200 response, stream error, timeout,
-unhealthy readiness, worker loss, non-draining queue, kernel OOM indication, gateway cgroup memory above 80% of its
-limit, or host `MemAvailable` below 25% of `MemTotal`. Do not start another batch after any stop condition. An OOM or
-host-instability event is recorded as the observed boundary; it does not invalidate the run.
+For every phase, stop generating new requests at the first unexpected HTTP status, timeout, malformed response,
+stream error, incorrect route/worker, invalid completion, worker loss, gateway unready state, non-draining queue,
+resource stop threshold, OOM event, or loss of observability. Let only already-submitted requests settle. Capture
+incident evidence and run the recovery observer on that same host immediately. Do not start another host until three
+consecutive ready/idle samples, expected worker counts, active recovery timer, and a known-good request all pass.
 
-## Incident evidence and recovery
+An explicitly expected 503 in the admission phase is recorded as admission rejection, not successful work. It ends that
+phase; do not treat it as a completed request. Any 503 in the sustained phase is a failure. In the breaking-point phase,
+the first overload response or provider/worker failure is the measured boundary; stop there and recover. If the configured
+admission limit prevents exercising the backend, use only a committed, host-specific, temporary Ansible profile whose
+limits are stated in the run record; advance the controller pin and deploy it to one host only. Restore the production
+profile through a later committed controller pin before moving to the other host.
 
-The per-level probe file is mode `0600` and stores only request status, timing, token usage, finish metadata, and failure
-class. It stores no response text or credentials. On the first failure:
+## Required phases per host
 
-1. Stop generating load. Run `playbooks/gateway_breakpoint_recovery.yml` on that same host before touching the other
-   host. It records the failed batch, immediate strict health, systemd/cgroup memory state, host memory, recovery timer,
-   and count of kernel OOM messages since the run began.
-2. The recovery observer sends no requests. It samples readiness, workers, active/queued work, and gateway service
-   state every 10 seconds, up to 10 minutes, and requires three consecutive ready/idle samples.
-3. Preserve the incident and recovery JSON evidence. Only proceed to the other host after recovery passes and a fresh
-   read-only check confirms readiness, expected workers, zero active/queued work, and active recovery timer.
-4. If recovery does not pass within 10 minutes, stop qualification. Do not restart workers or host manually as part of
-   this test. Report the exact condition and use the established Ansible release recovery procedure separately.
+1. **Baseline:** Send one bounded request per in-scope host/model/provider route, once non-streaming and once streaming.
+   Include default/auto paths if retained in the support envelope. Verify the semantic response shape, finish metadata,
+   usage when emitted, route/worker identity, and empty queue afterward.
+2. **Normal ramp:** Send single batches at concurrency `1`, `2`, `4`, and `8`. Inspect the batch and host state after
+   every level. Do not submit the next level after any failure.
+3. **Sustained plateau:** Hold concurrency `8` for at least 30 minutes at no more than 50 requests/minute and 1,500
+   requests total. Keep the mixed profile above, cache bypassed, and retries disabled. Sample host/gateway resources,
+   readiness, workers, queue, routes, and errors at least every 10 seconds. Any phase stop condition ends generation and
+   requires immediate incident capture and recovery.
+4. **Production admission behavior:** In a separate bounded batch, send 16 requests with the normal per-client limit
+   of 8. Verify no more than 8 are admitted, overload responses carry the documented status/body/header, rejected work
+   is not counted as completed or safely retryable without dispatch evidence, and the queue drains. This phase ends
+   after that single batch whether it passes or fails.
+5. **Breaking point:** The normal per-client executor cap is 8 and the global executor cap is 32. If the preceding
+   evidence shows that admission shielding prevents a backend boundary from being measured, commit and pin a temporary
+   test profile for the target host with per-client and global limits both set to 64 and the existing qualification
+   client's request quota set to 100/minute. The current 60/minute quota would reject some requests in a 64-request burst
+   before dispatch and would confound the backend boundary. Do not rotate or expose the credential. Keep all other
+   service limits, workers, models, and host settings unchanged. Wait at least 120 seconds after the last qualification
+   request before the first expanded batch, then wait 60 seconds between batches so the scoped bucket can refill. Run
+   single batches at `16`, `32`, then `64`, stopping at the first non-200 response, provider failure, worker/gateway
+   failure, instability, or observability loss. The temporary profile is a test input only; restore the production
+   values (`32` global, `8` per-client, `60/minute`) by a new committed controller pin immediately after this host
+   recovers. If all 64 pass, report “no failure through 64 concurrent requests”; do not extrapolate beyond that cap.
+6. **Recovery:** Capture the failed batch and immediate host state before waiting. Observe recovery for at most 10
+   minutes, with 10-second samples and three consecutive ready/idle observations. Then verify exact release/configuration
+   hashes, route and workers, timer, queue cleanup, resource baseline, and one known-good synthetic request. If automatic
+   recovery does not pass, use the committed controller-owned recovery or rollback procedure and keep the other host
+   untouched until health is restored.
 
-Example commands, run from mike-dev and one host at a time:
+The plateau may finish without a failure. Report it as a measured profile, not an SLO. The first failure is a valid
+characterization result, including an OOM or host-instability event; preserve the event and recovery evidence. Never
+continue generating load after that first failure.
 
-```sh
-flock --wait 60 /home/mike/.local/share/aihost/reconcile/lock/ansible-snapshot.lock \
-  .venv/bin/ansible-playbook -i inventory/production/hosts.yml playbooks/gateway_breakpoint_probe.yml \
-  --limit ai-5820-01 -e breakpoint_run_id=<unique-id> -e breakpoint_level=1
-# Inspect evidence and live resource state before selecting the next level.
-flock --wait 60 /home/mike/.local/share/aihost/reconcile/lock/ansible-snapshot.lock \
-  .venv/bin/ansible-playbook -i inventory/production/hosts.yml playbooks/gateway_breakpoint_recovery.yml \
-  --limit ai-5820-01 -e breakpoint_run_id=<unique-id> -e breakpoint_level=<failed-level> \
-  -e breakpoint_stop_reason=request_failure
-```
+## Required measurements and evidence
 
-The recovery play is required after any stop condition, including a successful HTTP batch followed by unhealthy
-readiness, a non-draining queue, or a resource threshold. Set `breakpoint_stop_reason` to the matching value from the
-playbook's allowed set. For a completed ramp without failure, run the same play with
-`-e breakpoint_stop_reason=successful_ramp` at the last level to save a quiet recovery observation before moving to
-the second host.
+For each host and phase, record UTC start/end, run ID, source/controller/artifact/config hashes, phase duration,
+concurrency, request rate/count, input and output token totals, stream mix, TTFT and total latency distributions,
+queue wait, goodput, completion/rejection/error counts, finish reasons, route/worker distribution, CPU, memory, swap,
+VRAM, GPU utilization and temperature when available, worker/gateway restarts, cgroup and kernel OOM evidence, drain
+time, recovery time, and cleanup status. Mark unavailable measurements explicitly. Do not estimate a measurement from
+another host or infer it from a fake-provider test.
+
+Do not invent thresholds. Use existing configured safety limits as stop conditions and report the observed operating
+range. If a stop threshold is reached before failure, record it as the safe test boundary and explain why further load
+would not meet the agreed preconditions.
+
+## Controller sequence
+
+All deployment and rollback are driven by committed source and the supported controller handoff in
+`docs/operations/reconciliation-reloads.md`:
+
+1. Verify the target and snapshot are idle and record the current pin.
+2. Commit and push the temporary target-host profile, if required. Advance the full pin under the snapshot lock.
+3. Run the controller for only the target host and verify release, hashes, workers, readiness, and idle state.
+4. Run that host's baseline, ramp, plateau, admission and breakpoint phases in order. Capture incident and recovery on
+   that host before touching another target.
+5. Commit and push the production-profile restoration. Advance the pin and reconcile the same host. Verify its exact
+   production configuration and health before beginning the other host.
+6. After both hosts pass, observe the next scheduled reconciliation and verify it preserves the intended source state.
+
+Never pause or bypass a reconciliation timer, race a separate checkout, hand-edit a host, or repeatedly deploy over a
+controller snapshot that names different desired state.

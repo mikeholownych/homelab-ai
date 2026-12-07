@@ -16,6 +16,11 @@ from pathlib import Path
 from typing import Any
 
 
+def is_ready_response(content: str) -> bool:
+    """Allow normal terminal punctuation for the synthetic READY semantic check."""
+    return re.fullmatch(r"\s*READY[.!]?\s*", content, flags=re.IGNORECASE) is not None
+
+
 def request(base: str, ca: str, token: str, model: str, run_id: str, stream: bool,
             max_tokens: int = 32, traceparent: str | None = None) -> dict[str, Any]:
     request_id = f"gw-review-{run_id}-{model.rsplit('/', 1)[-1]}-{'stream' if stream else 'plain'}"
@@ -82,7 +87,7 @@ def request(base: str, ca: str, token: str, model: str, run_id: str, stream: boo
                     tool_call_count=len(message.get("tool_calls") or []),
                 )
                 result["passed"] = (len(choices) == 1 and choice.get("index") == 0
-                                     and choice.get("finish_reason") == "stop" and content.strip() == "READY")
+                                     and choice.get("finish_reason") == "stop" and is_ready_response(content))
             else:
                 chunk_count = 0
                 comment_count = 0
@@ -92,6 +97,7 @@ def request(base: str, ca: str, token: str, model: str, run_id: str, stream: boo
                 indices: list[int] = []
                 content_chars = 0
                 content_hash = hashlib.sha256()
+                content_sample = ""
                 private_reasoning_present = False
                 usage = None
                 errors: list[str] = []
@@ -129,6 +135,8 @@ def request(base: str, ca: str, token: str, model: str, run_id: str, stream: boo
                         if content:
                             content_chars += len(content)
                             content_hash.update(content.encode())
+                            if len(content_sample) < 64:
+                                content_sample += content[:64 - len(content_sample)]
                         private_reasoning_present |= any(k in delta for k in ("reasoning_content", "reasoning", "analysis"))
                 result.update(
                     chunk_count=chunk_count,
@@ -143,8 +151,9 @@ def request(base: str, ca: str, token: str, model: str, run_id: str, stream: boo
                     private_reasoning_present=private_reasoning_present,
                     stream_errors=errors,
                 )
-                expected_content_hash = hashlib.sha256(b"READY").hexdigest()
-                result["content_matches_expected"] = content_hash.hexdigest() == expected_content_hash
+                result["content_matches_expected"] = is_ready_response(content_sample)
+                result["content_sha256"] = content_hash.hexdigest()
+                result["content_chars"] = content_chars
                 result["passed"] = (done_count == 1 and not errors and len(indices) == 1 and indices[0] == 0
                                      and finish_reasons == ["stop"] and result["content_matches_expected"])
     except urllib.error.HTTPError as error:

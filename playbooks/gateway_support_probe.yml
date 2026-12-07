@@ -20,12 +20,12 @@
       ansible.builtin.assert:
         that:
           - inventory_hostname in gateway_support_probe_models
-          - gateway_support_probe_feature in ['auth', 'n-two', 'strict-tool', 'strict-json', 'tool', 'structured']
+          - gateway_support_probe_feature in ['auth', 'n-two', 'strict-tool', 'strict-json', 'tool', 'structured', 'json-object', 'parallel-tools', 'options', 'reasoning-none', 'image-reject', 'default-route', 'max-completion', 'top-p', 'penalties', 'stop', 'seed']
           - gateway_support_probe_max_tokens | int >= 16
           - gateway_support_probe_max_tokens | int <= 512
           - gateway_support_probe_run_id is match('^[A-Za-z0-9]{8,64}$')
-          - gateway_support_probe_feature == 'auth' or gateway_support_probe_model in gateway_support_probe_models[inventory_hostname]
-          - gateway_support_probe_feature != 'auth' or gateway_support_probe_model == ''
+          - gateway_support_probe_feature in ['auth', 'default-route'] or gateway_support_probe_model in gateway_support_probe_models[inventory_hostname]
+          - gateway_support_probe_feature not in ['auth', 'default-route'] or gateway_support_probe_model == ''
           - orchestrator_gateway_remote_host is defined
           - orchestrator_gateway_remote_port | int == 8443
           - not lookup('ansible.builtin.fileglob', gateway_support_probe_file)
