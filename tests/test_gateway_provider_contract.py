@@ -95,6 +95,22 @@ def test_n_one_retains_single_choice_contract(engine, tmp_path):
 
 
 @pytest.mark.parametrize("engine", ["asgi", "sync"])
+def test_stream_usage_false_is_rejected_before_provider_dispatch(engine, tmp_path):
+    gateway = GatewayHarness(engine, tmp_path)
+    try:
+        result = gateway.post({"model": "engineering/w1", "messages": [{"role": "user", "content": "hi"}],
+                               "stream": True, "stream_options": {"include_usage": False}})
+        status, body = (result.status_code, result.json()) if engine == "asgi" else result
+        assert status == 422
+        assert body["error"]["code"] == "unsupported_feature"
+        assert body["error"]["execution_status"] == "not_dispatched"
+        assert body["error"]["retryable"] is False
+        assert gateway.adapter.calls == 0
+    finally:
+        gateway.close()
+
+
+@pytest.mark.parametrize("engine", ["asgi", "sync"])
 def test_provider_503_is_reported_as_ambiguous_and_not_retryable(engine, tmp_path):
     from orchestrator_runtime import ProviderError
 

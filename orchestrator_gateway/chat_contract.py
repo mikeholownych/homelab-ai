@@ -123,6 +123,8 @@ def validate_chat_request(body: dict[str, Any]) -> None:
             raise _unsupported("stream_options supports only include_usage on streaming requests")
         if "include_usage" in options and not isinstance(options["include_usage"], bool):
             raise _invalid("stream_options.include_usage must be a boolean")
+        if options.get("include_usage") is False:
+            raise _unsupported("stream_options.include_usage=false is unsupported; omit stream_options or set include_usage=true")
     for message in body["messages"]:
         if not isinstance(message, dict):
             raise _invalid("each message must be an object")

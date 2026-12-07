@@ -82,7 +82,7 @@
             ]
           },
           "reasoning_effort": {"enum": ["none", "low", "medium", "high"]},
-          "stream_options": {"type": "object", "properties": {"include_usage": {"type": "boolean"}}, "additionalProperties": false, "description": "Only allowed when stream=true."}
+          "stream_options": {"type": "object", "properties": {"include_usage": {"type": "boolean", "const": true, "description": "Only true is supported; false is rejected before provider dispatch."}}, "additionalProperties": false, "description": "Only allowed when stream=true. Omit the option to leave provider usage behavior unchanged."}
         },
         "not": {"required": ["max_tokens", "max_completion_tokens"]},
         "allOf": [

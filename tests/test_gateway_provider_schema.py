@@ -28,6 +28,8 @@ def test_openapi_json_and_embedded_request_schemas_are_valid():
     valid = {"messages": [{"role": "user", "content": "hello"}], "n": 1, "cache": False}
     invalid = {"messages": [{"role": "user", "content": "hello"}], "n": 2}
     assert validator.is_valid(valid)
+    assert validator.is_valid({**valid, "stream": True, "stream_options": {"include_usage": True}})
+    assert not validator.is_valid({**valid, "stream": True, "stream_options": {"include_usage": False}})
     assert not validator.is_valid(invalid)
     assert not validator.is_valid({**valid, "logprobs": True})
 
