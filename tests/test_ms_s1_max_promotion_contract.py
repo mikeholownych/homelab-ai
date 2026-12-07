@@ -1,4 +1,5 @@
 """Phase 3a contract: ai-ms-s1-max-01 is a production peer, no longer a lab host."""
+import json
 from pathlib import Path
 
 import jinja2
@@ -12,6 +13,7 @@ def jinja_env() -> jinja2.Environment:
     """Ansible's trim_blocks plus its bool filter (templates here are rendered without Ansible)."""
     env = jinja2.Environment(trim_blocks=True)
     env.filters["bool"] = bool
+    env.filters["to_json"] = json.dumps
     return env
 
 
@@ -231,6 +233,20 @@ def test_ms_s1_monitoring_matches_the_5820_peer_subset():
     assert hv.get("vllm_top_console_enabled") is True
     assert hv["xpu_smi_log_filter_enabled"] is False
     assert hv["intel_gpu_install_enabled"] is False
+
+
+def test_vllm_top_explicit_gateway_workers_disable_local_discovery():
+    """Explicit gateway instances must not probe protected worker sockets directly."""
+    template = (ROOT / "roles/vllm_top_console/templates/vllm-top-config.toml.j2").read_text()
+    env = jinja_env()
+    hv = load(f"inventory/production/host_vars/{HOST}.yml")
+    rendered = env.from_string(template).render(
+        vllm_top_console_gateway_workers=hv["vllm_top_console_gateway_workers"],
+        vllm_top_console_gateway_port=8010,
+    )
+    assert "auto_discover = false" in rendered
+    assert "kind = \"gateway\"" in rendered
+    assert all("http://127.0.0.1:8010#" in line for line in rendered.splitlines() if line.startswith("url = "))
 
 
 def test_grafana_scrapes_ms_s1_under_the_aihost_job():

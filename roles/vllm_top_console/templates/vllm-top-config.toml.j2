@@ -1,4 +1,9 @@
+{% if vllm_top_console_gateway_workers | length > 0 %}
+{# Explicit gateway entries are authoritative; skip direct local socket discovery. #}
+auto_discover = false
+{% else %}
 auto_discover = true
+{% endif %}
 
 {% for worker_id in vllm_top_console_gateway_workers %}
 [[instances]]
