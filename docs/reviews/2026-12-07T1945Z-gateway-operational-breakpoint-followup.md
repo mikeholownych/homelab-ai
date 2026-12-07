@@ -1,7 +1,7 @@
 # Homelab-AI gateway parity and operational qualification — follow-up
 
-**Evidence cut:** 2026-12-07 19:48 UTC  
-**Verdict:** **PARTIALLY SUPPORTED**  
+**Evidence cut:** 2026-12-07 19:48 UTC
+**Verdict:** **PARTIALLY SUPPORTED**
 **Scope:** Homelab-AI only. No Nexus Code or client repository was inspected or modified.
 
 ## Decision
