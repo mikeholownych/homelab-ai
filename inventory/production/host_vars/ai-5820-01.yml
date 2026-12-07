@@ -12,6 +12,10 @@ hardware_profile: d5820_dual_b65
 os_tuning_profile: d5820_dual_b65
 os_tuning_state: accepted
 
+# Temporary qualification-only profile for the bounded gateway breakpoint run.
+orchestrator_gateway_http_dispatch_limit: 64
+orchestrator_gateway_http_client_dispatch_limit: 64
+
 node_roles:
   inference: true
   gpu: true
@@ -531,8 +535,7 @@ orchestrator_gateway_clients:
     scopes: [qualification]
     default_priority: batch
     max_priority: batch
-    # 6 rpm throttled the multi-turn tool probes (HTTP 429); 60 matches the workload clients and stays batch priority.
-    quota: {requests_per_minute: 60}
+    quota: {requests_per_minute: 100}
   - {client_id: ansible-admin, scopes: [admin, monitoring]}
 orchestrator_gateway_workers:
   - worker_id: b0-live-vllm-worker1
