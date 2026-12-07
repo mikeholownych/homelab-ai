@@ -91,3 +91,20 @@ def test_sustained_sampling_fails_closed_when_health_is_missing_or_null() -> Non
     stop_task = next(task for task in tasks if task["name"] == "Signal the client to stop at the first unsafe host sample")
     assert stop_task["ansible.builtin.copy"]["content"] == "{{ gateway_sustained_sample_stop_reason }}\n"
     assert stop_task["when"] == "gateway_sustained_sample_stop_reason != 'none'"
+
+
+def test_sustained_summary_uses_the_exact_summary_artifact_path() -> None:
+    play = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_probe.yml").read_text(encoding="utf-8"))[0]
+    variables = play["vars"]
+    summary_path = Environment(undefined=StrictUndefined).from_string(
+        variables["gateway_sustained_summary_output"]
+    ).render(gateway_sustained_output_dir="/evidence/run", inventory_hostname="ai-ms-s1-max-01")
+    assert summary_path == "/evidence/run/ai-ms-s1-max-01-sustain.summary.json"
+
+    tasks = play["tasks"]
+    summary_stat = next(task for task in tasks if task["name"] == "Check for the sanitized sustained summary")
+    assert summary_stat["ansible.builtin.stat"]["path"] == "{{ gateway_sustained_summary_output }}"
+    summary_load = next(task for task in tasks if task["name"] == "Load summary metadata or record an interrupted probe")
+    assert "lookup('ansible.builtin.file', gateway_sustained_summary_output)" in (
+        summary_load["ansible.builtin.set_fact"]["gateway_sustained_summary"]
+    )

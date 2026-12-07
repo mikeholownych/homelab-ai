@@ -16,6 +16,7 @@
     gateway_sustained_run_id: "{{ sustained_run_id | default('') }}"
     gateway_sustained_output_dir: "{{ playbook_dir }}/../evidence/gateway-breakpoint/{{ gateway_sustained_run_id }}"
     gateway_sustained_output: "{{ gateway_sustained_output_dir }}/{{ inventory_hostname }}-sustain.jsonl"
+    gateway_sustained_summary_output: "{{ gateway_sustained_output_dir }}/{{ inventory_hostname }}-sustain.summary.json"
     gateway_sustained_script: "{{ playbook_dir }}/../evaluations/engx/gateway_sustained_probe.py"
     gateway_sustained_observer: "{{ playbook_dir }}/../evaluations/engx/gateway_breakpoint_observe.py"
     gateway_sustained_stop_file: "{{ gateway_sustained_output_dir }}/stop-requested"
@@ -38,7 +39,7 @@
           - orchestrator_gateway_remote_port | int == 8443
           - not gateway_sustained_output_dir_stat.stat.exists
           - not lookup('ansible.builtin.fileglob', gateway_sustained_output)
-          - not lookup('ansible.builtin.fileglob', gateway_sustained_output | regex_replace('\\.jsonl$', '.summary.json'))
+          - not lookup('ansible.builtin.fileglob', gateway_sustained_summary_output)
         fail_msg: "Unknown host, run id, endpoint, or existing evidence; refusing the sustained workload."
 
     - name: Read the existing scoped qualification credential
@@ -166,7 +167,7 @@
 
     - name: Check for the sanitized sustained summary
       ansible.builtin.stat:
-        path: "{{ gateway_sustained_output | regex_replace('\\.jsonl$', '.summary.json') }}"
+        path: "{{ gateway_sustained_summary_output }}"
       delegate_to: localhost
       become: false
       register: gateway_sustained_summary_stat
@@ -174,7 +175,7 @@
     - name: Load summary metadata or record an interrupted probe
       ansible.builtin.set_fact:
         gateway_sustained_summary: >-
-          {{ (lookup('ansible.builtin.file', gateway_sustained_output | regex_replace('\\.jsonl$', '.summary.json')) | from_json)
+          {{ (lookup('ansible.builtin.file', gateway_sustained_summary_output) | from_json)
              if gateway_sustained_summary_stat.stat.exists else
              {'passed': false, 'failure_class': 'summary_missing', 'finished_at': lookup('pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ'), 'requests': 0} }}
       no_log: true

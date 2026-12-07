@@ -9,6 +9,10 @@ platform_codename: resolute
 hardware_profile: ms_s1_max_strix_halo
 os_tuning_profile: baseline
 
+# Temporary qualification-only profile; restore after the bounded MS1 breakpoint batch.
+orchestrator_gateway_http_dispatch_limit: 64
+orchestrator_gateway_http_client_dispatch_limit: 64
+
 node_metadata:
   environment: production
   hostname: ai-ms-s1-max-01
@@ -282,7 +286,7 @@ orchestrator_gateway_clients:
     scopes: [qualification]
     default_priority: batch
     max_priority: batch
-    quota: {requests_per_minute: 60}
+    quota: {requests_per_minute: 100}
   - {client_id: ansible-admin, scopes: [admin, monitoring]}
 orchestrator_gateway_workers:
   - worker_id: ms-s1-hip-qwen38-27b
