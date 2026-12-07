@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from jinja2 import Environment, StrictUndefined
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -70,3 +71,23 @@ def test_sustained_sampling_captures_observer_result_before_normalizing_it() -> 
     assert normalize["ansible.builtin.set_fact"]["gateway_sustained_sample_record"].startswith(
         "{{ gateway_sustained_sample.stdout"
     )
+
+
+def test_sustained_sampling_fails_closed_when_health_is_missing_or_null() -> None:
+    tasks = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_sample.yml").read_text(encoding="utf-8"))
+    expression = tasks[2]["ansible.builtin.set_fact"]["gateway_sustained_sample_stop_reason"]
+    template = Environment(undefined=StrictUndefined).from_string(expression)
+
+    for record in ({}, {"health": None}):
+        result = template.render(
+            gateway_sustained_sample={"rc": 0},
+            gateway_sustained_sample_record=record,
+        )
+        assert result.strip() == "observability_lost"
+
+    result = template.render(gateway_sustained_sample={"rc": 1}, gateway_sustained_sample_record={})
+    assert result.strip() == "observability_lost"
+
+    stop_task = next(task for task in tasks if task["name"] == "Signal the client to stop at the first unsafe host sample")
+    assert stop_task["ansible.builtin.copy"]["content"] == "{{ gateway_sustained_sample_stop_reason }}\n"
+    assert stop_task["when"] == "gateway_sustained_sample_stop_reason != 'none'"

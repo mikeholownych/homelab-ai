@@ -18,9 +18,21 @@
   ansible.builtin.set_fact:
     gateway_sustained_sample_stop_reason: >-
       {{ 'observability_lost' if gateway_sustained_sample.rc != 0 else
+         'observability_lost' if gateway_sustained_sample_record is not mapping or
+           gateway_sustained_sample_record.health is not mapping or
+           gateway_sustained_sample_record.health.ready is not defined or
+           gateway_sustained_sample_record.health.workers is not defined else
          'gateway_or_worker_unready' if not gateway_sustained_sample_record.health.ready or
            gateway_sustained_sample_record.health.workers | int != gateway_sustained_worker_counts[inventory_hostname] else
          'recovery_timer_inactive' if gateway_sustained_sample_record.recovery_timer != 'active' else
+         'resource_observability_lost' if gateway_sustained_sample_record.host_memory_kib is not mapping or
+           gateway_sustained_sample_record.host_memory_kib.MemAvailable is not defined or
+           gateway_sustained_sample_record.kernel_oom_message_count_since_test_start is not defined or
+           gateway_sustained_sample_record.gateway_cgroup_events is not mapping or
+           gateway_sustained_sample_record.gateway_metrics is not mapping or
+           gateway_sustained_sample_record.gpu is not mapping or
+           gateway_sustained_sample_record.gpu.metrics is not mapping or
+           gateway_sustained_sample_record.host_cpu_stat is not string else
          'host_memory_floor' if gateway_sustained_sample_record.host_memory_kib.MemAvailable | int < 8388608 else
          'oom_or_cgroup_limit_event' if gateway_sustained_sample_record.kernel_oom_message_count_since_test_start | int > 0 or
            gateway_sustained_sample_record.gateway_cgroup_events.max | int > gateway_sustained_baseline.gateway_cgroup_events.max | default(0) | int or
