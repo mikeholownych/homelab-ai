@@ -512,6 +512,9 @@ orchestrator_gateway_pool_quality_weights:
   lead: 2.0
   deep: 3.0
   rocm: 2.5
+# TEMPORARY live breaking-point profile for this host only; restore both limits to 32/8 after test and recovery.
+orchestrator_gateway_http_dispatch_limit: 64
+orchestrator_gateway_http_client_dispatch_limit: 64
 # R6 per-client identity. Existing tokens are kept (legacy_token_file) so current clients keep working.
 # Every client token below is a Vault record (roles/vault_platform_credentials); rotate through Vault.
 orchestrator_gateway_vault_managed_clients: [nexus, opencode, operator, qualification, ansible-admin]
@@ -532,7 +535,8 @@ orchestrator_gateway_clients:
     default_priority: batch
     max_priority: batch
     # 6 rpm throttled the multi-turn tool probes (HTTP 429); 60 matches the workload clients and stays batch priority.
-    quota: {requests_per_minute: 60}
+    # TEMPORARY live breaking-point qualification profile; restore to 60/min after this host's test and recovery.
+    quota: {requests_per_minute: 100}
   - {client_id: ansible-admin, scopes: [admin, monitoring]}
 orchestrator_gateway_workers:
   - worker_id: b0-live-vllm-worker1

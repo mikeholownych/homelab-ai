@@ -185,8 +185,10 @@ class DockerBaselineHarness:
 
     def prepare_workspace(self) -> None:
         print("Copying repository into container workspace...")
+        # The baseline probes do not use local Rust build artifacts; copying vllm-top/target can add multiple GB.
         completed = self.exec_bash(
-            "mkdir -p /workspace/repo && rsync -a --delete --exclude .git --exclude .venv --exclude .ansible /src/ /workspace/repo/",
+            "mkdir -p /workspace/repo && rsync -a --delete --exclude .git --exclude .venv --exclude .ansible "
+            "--exclude=/vllm-top/target/ /src/ /workspace/repo/",
             check=True,
         )
         sys.stdout.write(completed.stdout)

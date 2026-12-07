@@ -2259,6 +2259,7 @@ class BaselineContractTests(unittest.TestCase):
         resolute_inventory_path = REPO_ROOT / "tests" / "fixtures" / "inventory" / "resolute.yml"
         harness_text = read_text(harness_path)
         self.assertIn(str(harness_path.relative_to(REPO_ROOT)), makefile)
+        self.assertIn("--exclude=/vllm-top/target/", harness_text)
         self.assertNotIn("baseline_idempotency.yml", makefile)
         self.assertIn("timeout -k 10s 1170s", makefile)
         self.assertTrue(dockerfile_path.exists(), "Expected pinned Ubuntu Dockerfile for baseline harness to exist")
