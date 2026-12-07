@@ -23,10 +23,30 @@ from gateway_load import stream_request  # noqa: E402
 BREAKPOINT_LEVELS = (1, 2, 4, 8, 16, 32, 64)
 
 
+def grade_response(row: dict, expected_worker: str) -> dict:
+    route_fields = dict(
+        field.split("=", 1) for field in (row.get("route") or "").split(";") if "=" in field
+    )
+    row["worker"] = route_fields.get("worker")
+    row["fallback"] = route_fields.get("fallback")
+    row["route_valid"] = row["worker"] == expected_worker and row["fallback"] == "false"
+    row["response_valid"] = (
+        row.get("status") == 200
+        and not row.get("failure_class")
+        and row.get("choice_indices") == [0]
+        and row.get("content_chars", 0) > 0
+        and row.get("done_count") == 1
+        and row.get("finish_reason") in {"stop", "length"}
+    )
+    row["passed"] = row["route_valid"] and row["response_valid"]
+    return row
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", required=True)
     parser.add_argument("--model", required=True)
+    parser.add_argument("--expected-worker", required=True)
     parser.add_argument("--ca", required=True)
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--level", type=int, choices=BREAKPOINT_LEVELS, required=True)
@@ -47,10 +67,16 @@ def main() -> int:
     started = datetime.now(timezone.utc)
     prompt = "Synthetic neutral request. Reply with exactly READY."
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.level) as pool:
-        rows = list(pool.map(lambda _: stream_request(gateway, prompt, max_tokens=16), range(args.level)))
+        rows = list(pool.map(
+            lambda index: stream_request(
+                gateway, prompt, max_tokens=16,
+                request_id=f"gw-breakpoint-{args.run_id}-{args.level}-{index:03d}",
+            ),
+            range(args.level),
+        ))
 
     for row in rows:
-        row["passed"] = row.get("status") == 200 and not row.get("failure_class")
+        grade_response(row, args.expected_worker)
         # Retain only bounded timing and response metadata; never store generated text.
         row.pop("chunk_gaps_seconds", None)
     passed = all(row["passed"] for row in rows)
@@ -58,6 +84,7 @@ def main() -> int:
         "environment": "production",
         "host": args.base.split("//", 1)[1].split(":", 1)[0],
         "model": args.model,
+        "expected_worker": args.expected_worker,
         "run_id": args.run_id,
         "started_at": started.isoformat(),
         "finished_at": datetime.now(timezone.utc).isoformat(),

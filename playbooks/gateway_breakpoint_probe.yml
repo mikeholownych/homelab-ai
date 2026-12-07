@@ -7,6 +7,9 @@
     gateway_breakpoint_models:
       ai-5820-01: engineering/lead
       ai-ms-s1-max-01: engineering/interactive-rocm
+    gateway_breakpoint_expected_workers:
+      ai-5820-01: b0-live-vllm-worker1
+      ai-ms-s1-max-01: ms-s1-hip-qwen38-27b
     gateway_breakpoint_run_id: "{{ breakpoint_run_id | default('') }}"
     gateway_breakpoint_level: "{{ breakpoint_level | default(0) | int }}"
     gateway_breakpoint_profile: "{{ qualification_breakpoint_profile | default('production') }}"
@@ -20,6 +23,7 @@
       ansible.builtin.assert:
         that:
           - inventory_hostname in gateway_breakpoint_models
+          - inventory_hostname in gateway_breakpoint_expected_workers
           - gateway_breakpoint_run_id is match('^[A-Za-z0-9]{8,64}$')
           - gateway_breakpoint_profile in ['production', 'expanded']
           - (gateway_breakpoint_profile == 'production' and gateway_breakpoint_level in [1, 2, 4, 8, 16]) or (gateway_breakpoint_profile == 'expanded' and gateway_breakpoint_level in [16, 32, 64])
@@ -55,6 +59,8 @@
           - "https://{{ orchestrator_gateway_remote_host }}:{{ orchestrator_gateway_remote_port }}"
           - --model
           - "{{ gateway_breakpoint_models[inventory_hostname] }}"
+          - --expected-worker
+          - "{{ gateway_breakpoint_expected_workers[inventory_hostname] }}"
           - --ca
           - "{{ playbook_dir }}/../evidence/{{ inventory_hostname }}/gateway-ca.crt"
           - --run-id

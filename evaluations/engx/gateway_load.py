@@ -24,27 +24,37 @@ PER_LEVEL = 3
 MAX_REQUESTS = 40
 
 
-def stream_request(gateway, prompt, max_tokens=128, messages=None, tools=None):
+def stream_request(gateway, prompt, max_tokens=128, messages=None, tools=None, request_id=None):
     messages = messages or [{"role": "user", "content": prompt + "\nReply with one short sentence."}]
     body = {"model": gateway.model, "messages": messages,
             "temperature": 0, "max_tokens": max_tokens, "cache": False, "stream": True,
             "stream_options": {"include_usage": True}}
     if tools:
         body["tools"] = tools
-    req = urllib.request.Request(gateway.base + "/v1/chat/completions", json.dumps(body).encode(), gateway.headers)
+    headers = dict(gateway.headers)
+    if request_id:
+        headers["X-Request-ID"] = request_id
+    req = urllib.request.Request(gateway.base + "/v1/chat/completions", json.dumps(body).encode(), headers)
     start = time.monotonic()
     row = {"status": None, "ttft_seconds": None, "chunk_gaps_seconds": [], "completion_tokens": None, "prompt_tokens": None,
-           "cached_prompt_tokens": None, "finish_reason": None, "failure_class": None}
+           "cached_prompt_tokens": None, "finish_reason": None, "failure_class": None,
+           "requested_request_id": request_id, "response_request_id": None, "route": None,
+           "choice_indices": [], "content_chars": 0, "done_count": 0}
     last = None
     try:
         with urllib.request.urlopen(req, context=gateway.context, timeout=gateway.timeout) as response:
             row["status"] = response.status
+            row["response_request_id"] = response.headers.get("X-Request-ID")
+            row["route"] = response.headers.get("X-AIHost-Route")
             for line in response:
                 line = line.decode().strip()
                 if line == "event: error":
                     row["failure_class"] = "stream_error"   # the gateway reports a failed stream as an SSE error event
                     continue
-                if not line.startswith("data:") or line == "data: [DONE]":
+                if line == "data: [DONE]":
+                    row["done_count"] += 1
+                    continue
+                if not line.startswith("data:"):
                     continue
                 chunk = json.loads(line[5:])
                 if "error" in chunk and "choices" not in chunk:
@@ -55,7 +65,12 @@ def stream_request(gateway, prompt, max_tokens=128, messages=None, tools=None):
                     row["prompt_tokens"] = usage.get("prompt_tokens")
                     row["cached_prompt_tokens"] = (usage.get("prompt_tokens_details") or {}).get("cached_tokens")
                 for choice in chunk.get("choices") or []:
-                    if (choice.get("delta") or {}).get("content"):
+                    index = choice.get("index")
+                    if isinstance(index, int) and index not in row["choice_indices"]:
+                        row["choice_indices"].append(index)
+                    content = (choice.get("delta") or {}).get("content")
+                    if isinstance(content, str) and content:
+                        row["content_chars"] += len(content)
                         now = time.monotonic()
                         if row["ttft_seconds"] is None:
                             row["ttft_seconds"] = now - start
@@ -65,8 +80,16 @@ def stream_request(gateway, prompt, max_tokens=128, messages=None, tools=None):
                     row["finish_reason"] = choice.get("finish_reason") or row["finish_reason"]
     except urllib.error.HTTPError as error:
         row["status"] = error.code
+        row["response_request_id"] = error.headers.get("X-Request-ID") if error.headers else None
+        row["route"] = error.headers.get("X-AIHost-Route") if error.headers else None
         try:
-            row["failure_class"] = (json.loads(error.read()).get("error") or {}).get("type") or "http_error"
+            payload = json.loads(error.read())
+            err = payload.get("error") or {}
+            row["failure_class"] = err.get("type") or "http_error"
+            # These are bounded public error metadata; never persist error messages or bodies.
+            for key in ("code", "execution_status", "retryable"):
+                if key in err and isinstance(err[key], (str, int, bool, type(None))):
+                    row[key] = err[key]
         except ValueError:
             row["failure_class"] = "http_error"
     except (OSError, ValueError) as error:
