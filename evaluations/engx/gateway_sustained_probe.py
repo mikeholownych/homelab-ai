@@ -20,7 +20,8 @@ from pathlib import Path
 from typing import Any
 
 
-DURATION_SECONDS = 1800
+# Leave a small margin because the deadline is established before the summary's duration clock starts.
+DURATION_SECONDS = 1810
 MAX_REQUESTS = 1500
 RATE_PER_MINUTE = 50
 MAX_TOKENS = 128

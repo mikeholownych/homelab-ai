@@ -13,7 +13,7 @@ import gateway_sustained_probe as probe  # noqa: E402
 
 
 def test_sustained_probe_envelope_is_bounded_and_meets_qualification_duration() -> None:
-    assert probe.DURATION_SECONDS == 30 * 60
+    assert probe.DURATION_SECONDS == 30 * 60 + 10
     assert probe.CONCURRENCY == 8
     assert probe.RATE_PER_MINUTE == 50
     assert probe.MAX_REQUESTS == 1500
