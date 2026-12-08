@@ -269,6 +269,10 @@ def main() -> int:
                      "usage_present": isinstance(response_body.get("usage"), dict)}
         row = {k: response.get(k) for k in ("status", "request_id", "seconds", "error_class", "route")}
         row.update(shape)
+        error = response_body.get("error") or {}
+        row.update({"error_code": error.get("code"),
+                    "execution_status": error.get("execution_status"),
+                    "retryable": error.get("retryable") if isinstance(error.get("retryable"), bool) else None})
 
     record = {"environment": "production", "host": args.base.split("//", 1)[1].split(":", 1)[0],
               "model": args.model, "feature": args.feature, "max_tokens": args.max_tokens, "run_id": args.run_id,

@@ -199,8 +199,8 @@ orchestrator_gateway_tls_controller_trust_store_enabled: false
 orchestrator_gateway_remote_client_cidrs: [10.0.8.95/32]
 # Release id names the commit whose gateway code ships here (tests/test_gateway_release_identity.py); the artifact is
 # identical to the one deployed on ai-5820-01.
-orchestrator_gateway_release_id: ms-s1-gateway-sha256-61801266c926c476434a5369b8262d0c025d5cb5bf43dacf9c6007d2b044b4ab
-orchestrator_gateway_release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-61801266c926c476434a5369b8262d0c025d5cb5bf43dacf9c6007d2b044b4ab
+orchestrator_gateway_release_id: ms-s1-gateway-sha256-c561f5456774de033541878d5b04bb0b9903b5b245571b35abee8e8ebad27c9b
+orchestrator_gateway_release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-c561f5456774de033541878d5b04bb0b9903b5b245571b35abee8e8ebad27c9b
 # Same existing Homelab-AI Tempo OTLP receiver as the 5820 gateway; verified reachable from MS-S1.
 orchestrator_gateway_otlp_endpoint: "http://10.0.8.2:4318/v1/traces"
 orchestrator_gateway_otlp_service_name: "aihost-gateway"
@@ -323,7 +323,9 @@ orchestrator_gateway_workers:
     topology: hrx-loom
     hardware_class: amd-ryzen-ai-max-plus-395-radeon-8060s
     gpu_assignment: ["integrated-gpu-0"]
-    capabilities: []
+    # The gateway's ordinary completion path requires the generic navigation task label.
+    # This label is separate from API feature evidence (tools, structured output, reasoning, etc.).
+    capabilities: [navigation]
     context_limit: 32768
     # Qwen4's locked model card declares four text execution rows; qualification will measure this limit live.
     max_concurrency: 4

@@ -5,8 +5,9 @@ import threading
 from http.client import HTTPConnection
 
 import pytest
+from starlette.testclient import TestClient
 
-from orchestrator_gateway import GatewayServer, create_gateway
+from orchestrator_gateway import GatewayServer, create_asgi_gateway, create_gateway
 from orchestrator_runtime import (
     CapabilityRegistry, EvidenceStore, InMemoryAdapter, OrchestratorRuntime, RouteConfigError, Router,
 )
@@ -174,6 +175,19 @@ def test_gateway_reports_pool_unavailable_with_the_matched_rule(tmp_path):
     try:
         status, headers, payload = _call(server, "POST", "/v1/chat/completions", _req())
         assert status == 503 and payload["error"]["code"] == "pool_unavailable"
+        assert payload["error"]["execution_status"] == "not_dispatched"
+        assert payload["error"]["retryable"] is False
         assert "rule=default" in headers["X-AIHost-Route"]
     finally:
         server.shutdown(); server.server_close()
+
+
+def test_asgi_reports_pool_unavailable_as_pre_dispatch(tmp_path):
+    runtime, _ = _runtime(tmp_path, lead_healthy=False)
+    with TestClient(create_asgi_gateway(runtime, "tok")) as client:
+        response = client.post("/v1/chat/completions", json=_req(),
+                               headers={"Authorization": "Bearer tok"})
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "pool_unavailable"
+    assert response.json()["error"]["execution_status"] == "not_dispatched"
+    assert response.json()["error"]["retryable"] is False

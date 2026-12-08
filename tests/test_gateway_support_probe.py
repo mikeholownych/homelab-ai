@@ -106,3 +106,16 @@ def test_sampling_option_probe_records_only_shape_hash_route_and_usage(monkeypat
     assert record["result"]["route"] == "worker=w1;fallback=false"
     assert record["result"]["content_chars"] == 6
     assert "READY" not in json.dumps(record)
+
+
+def test_failed_probe_records_sanitized_dispatch_certainty_only(monkeypatch, tmp_path) -> None:
+    response = {"status": 503, "request_id": "req-pool", "seconds": 0.1,
+                "route": "rule=alias:qwen4;pool=loom;worker=-;fallback=false",
+                "body": {"error": {"message": "private backend detail", "code": "pool_unavailable",
+                                    "execution_status": "not_dispatched", "retryable": False}}}
+    result, record = run_probe(monkeypatch, tmp_path, "reasoning-none", response)
+    assert result == 0 and not record["passed"]
+    assert record["result"]["error_code"] == "pool_unavailable"
+    assert record["result"]["execution_status"] == "not_dispatched"
+    assert record["result"]["retryable"] is False
+    assert "private backend detail" not in json.dumps(record)

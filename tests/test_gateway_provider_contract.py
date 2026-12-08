@@ -8,7 +8,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from orchestrator_gateway import GatewayServer, create_asgi_gateway, create_gateway
-from orchestrator_gateway.chat_contract import ChatContractError, validate_chat_request
+from orchestrator_gateway.chat_contract import ChatContractError, execution_status_for, validate_chat_request
 from orchestrator_runtime import CapabilityRegistry, EvidenceStore, OrchestratorRuntime
 from tests.test_orchestrator_runtime import worker
 
@@ -124,6 +124,11 @@ def test_provider_503_is_reported_as_ambiguous_and_not_retryable(engine, tmp_pat
         assert body["error"]["retryable"] is False
     finally:
         gateway.close()
+
+
+@pytest.mark.parametrize("failure_class", ["pool_unavailable", "adapter_unavailable"])
+def test_known_pre_dispatch_routing_failures_are_not_dispatched(failure_class):
+    assert execution_status_for("blocked", failure_class) == "not_dispatched"
 
 
 @pytest.mark.parametrize("engine", ["asgi", "sync"])

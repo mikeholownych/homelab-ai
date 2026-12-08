@@ -18,7 +18,10 @@ def execution_status_for(status: str, failure_class: str | None = None, *, outpu
         return "generation_started"
     if status == "ok" or failure_class in {"invalid_provider_response", "external_validation"}:
         return "completed"
-    if status in {"rejected", "unsupported", "forbidden", "limited", "unavailable"}:
+    if (
+        status in {"rejected", "unsupported", "forbidden", "limited", "unavailable"}
+        or failure_class in {"pool_unavailable", "adapter_unavailable"}
+    ):
         return "not_dispatched"
     return "dispatch_unknown"
 

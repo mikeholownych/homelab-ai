@@ -103,10 +103,13 @@ def test_ms_s1_gateway_exposes_only_the_exclusive_qwen4_loom_route():
     assert loom["endpoint"] == "http://127.0.0.1:18080"
     assert loom["pool"] == "loom" and loom["engine"] == "hrx_loom"
     assert loom["model_id"] == "Qwen/Qwen4-35B-A3B"
-    assert loom["capabilities"] == []
+    # Generic navigation is required by the completion dispatcher; API feature claims remain evidence-gated.
+    assert loom["capabilities"] == ["navigation"]
     assert loom["context_limit"] == 32768 and loom["max_concurrency"] == 4
     assert loom["resource_envelope"]["text_rows"] == 4
     assert loom["status"] == "provisional"
+    probe = load("playbooks/gateway_support_probe.yml")[0]
+    assert probe["vars"]["gateway_support_probe_models"][HOST] == ["engineering/qwen4-loom"]
     assert loom["artifact_digest"].startswith("sha256:")
     assert hv["orchestrator_gateway_production_worker_count"] == 1
     capability_evidence = hv["orchestrator_gateway_capability_evidence"]

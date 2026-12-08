@@ -6,7 +6,7 @@
   vars:
     gateway_support_probe_models:
       ai-5820-01: [engineering/lead, engineering/lead-reasoning, engineering/deep, engineering/interactive-rocm]
-      ai-ms-s1-max-01: [engineering/interactive-rocm, engineering/interactive-moe]
+      ai-ms-s1-max-01: [engineering/qwen4-loom]
     gateway_support_probe_feature: "{{ support_feature | default('') }}"
     gateway_support_probe_model: "{{ support_model | default('') }}"
     gateway_support_probe_max_tokens: "{{ support_max_tokens | default(256) | int }}"
