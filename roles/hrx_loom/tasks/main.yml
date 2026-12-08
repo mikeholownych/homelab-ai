@@ -46,6 +46,14 @@
           - hrx_loom_gpu_device_stats.results | selectattr('stat.exists') | list | length == 2
         fail_msg: "The exclusive Qwen4 Loom profile requires the single MS-S1 Strix Halo iGPU."
 
+    - name: Require the configured Loom listen port to be available before taking the GPU
+      ansible.builtin.wait_for:
+        host: "{{ hrx_loom_listen.split(':')[0] }}"
+        port: "{{ hrx_loom_listen.split(':')[1] | int }}"
+        state: stopped
+        timeout: 1
+      when: not ansible_check_mode
+
     - name: Stop and disable incumbent GPU engines before Loom gets exclusive access
       ansible.builtin.systemd_service:
         name: "{{ item }}"

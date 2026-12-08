@@ -36,6 +36,7 @@ def test_ms_s1_runs_gufo_plus_the_declared_vulkan_trial():
     if hv.get("hrx_loom_managed") and hv.get("hrx_loom_enabled"):
         assert hv["hrx_loom_exclusive"] is True
         assert enabled == []
+        assert hv["hrx_loom_listen"] == "127.0.0.1:18080"
         return
     assert set(enabled) == {"inference_service_enabled", "llama_cpp_vulkan_enabled"}
     # The pair is only allowed because the trial explicitly opts into shared-APU coexistence.
@@ -73,6 +74,14 @@ def test_host_not_in_lab_inventory():
     for name, group in lab["all"]["children"].items():
         assert HOST not in (group or {}).get("hosts", {}), name
     assert not (ROOT / f"inventory/lab/host_vars/{HOST}.yml").exists()
+
+
+def test_loom_checks_listen_port_before_stopping_production_engines():
+    tasks = (ROOT / "roles/hrx_loom/tasks/main.yml").read_text()
+    port_check = tasks.index("Require the configured Loom listen port to be available")
+    gpu_stop = tasks.index("Stop and disable incumbent GPU engines before Loom gets exclusive access")
+    assert port_check < gpu_stop
+    assert "state: stopped" in tasks[port_check:gpu_stop]
 
 
 def test_gpu_stack_stays_rocm_only():
