@@ -103,8 +103,8 @@ def test_ms_s1_gateway_exposes_only_the_exclusive_qwen4_loom_route():
     assert loom["endpoint"] == "http://127.0.0.1:18080"
     assert loom["pool"] == "loom" and loom["engine"] == "hrx_loom"
     assert loom["model_id"] == "Qwen/Qwen4-35B-A3B"
-    # Generic navigation is required by the completion dispatcher; API feature claims remain evidence-gated.
-    assert loom["capabilities"] == ["navigation"]
+    # Navigation is required by the completion dispatcher; Qwen4 reasoning is separately live-evidenced.
+    assert loom["capabilities"] == ["navigation", "reasoning"]
     assert loom["context_limit"] == 32768 and loom["max_concurrency"] == 4
     assert loom["resource_envelope"]["text_rows"] == 4
     assert loom["status"] == "provisional"
@@ -114,10 +114,14 @@ def test_ms_s1_gateway_exposes_only_the_exclusive_qwen4_loom_route():
     assert hv["orchestrator_gateway_production_worker_count"] == 1
     capability_evidence = hv["orchestrator_gateway_capability_evidence"]
     assert set(capability_evidence) == {
+        "sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
         "sha256:0b21525e972670ed59e1812e170b27c26355381f0656ecc4e25617ece7dac58b",
         "sha256:322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482",
     }
-    assert loom["artifact_digest"] not in capability_evidence
+    assert loom["artifact_digest"] in capability_evidence
+    loom_capability_evidence = capability_evidence[loom["artifact_digest"]]
+    assert loom_capability_evidence["reasoning"]["result"] == "pass"
+    assert loom_capability_evidence["reasoning_controllable"]["result"] == "pass"
 
 
 def test_ms_s1_gateway_tls_port_open_to_controller_only():

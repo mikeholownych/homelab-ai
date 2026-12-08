@@ -221,9 +221,13 @@ orchestrator_gateway_routes:
     reasoning: {mode: "off", answer_allowance: 8192}
 orchestrator_gateway_model_aliases:
   engineering/qwen4-loom: {pool: loom, reasoning: {mode: "off", answer_allowance: 8192}}
-# Historical capability evidence is retained only for the stopped llama.cpp rollback workers below. Their artifact
-# digests cannot match the active Qwen4 Loom record, which declares no tool or structured-output capability.
+# Historical tool/structured-output capability evidence is retained only for the stopped llama.cpp rollback workers.
+# Qwen4 Loom has separate live evidence for reasoning and its explicit thinking-off control; tool and structured-output
+# capabilities remain unavailable on the active model.
 orchestrator_gateway_capability_evidence:
+  "sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928":
+    reasoning: {result: pass, evidence_id: hrx-qwen4-reasoning-live-20261208T1322Z, date: "2026-12-08"}
+    reasoning_controllable: {result: pass, evidence_id: hrx-qwen4-thinking-control-live-20261208T1322Z, date: "2026-12-08"}
   "sha256:0b21525e972670ed59e1812e170b27c26355381f0656ecc4e25617ece7dac58b":
     tools: {result: pass, evidence_id: moe-quality-20261205, date: "2026-12-05"}
     structured_output: {result: pass, evidence_id: moe-quality-20261205, date: "2026-12-05"}
@@ -323,9 +327,9 @@ orchestrator_gateway_workers:
     topology: hrx-loom
     hardware_class: amd-ryzen-ai-max-plus-395-radeon-8060s
     gpu_assignment: ["integrated-gpu-0"]
-    # The gateway's ordinary completion path requires the generic navigation task label.
-    # This label is separate from API feature evidence (tools, structured output, reasoning, etc.).
-    capabilities: [navigation]
+    # Navigation is required by the completion dispatcher. Reasoning control is verified against this exact model
+    # artifact and causes the gateway to send chat_template_kwargs.enable_thinking=false for this off-only route.
+    capabilities: [navigation, reasoning]
     context_limit: 32768
     # Qwen4's locked model card declares four text execution rows; qualification will measure this limit live.
     max_concurrency: 4
