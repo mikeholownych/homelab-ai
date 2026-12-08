@@ -1,0 +1,30 @@
+hrx_loom_managed: false
+hrx_loom_enabled: false
+hrx_loom_exclusive: false
+hrx_loom_user: "{{ host_runtime_account.name | default('aihost-runtime') }}"
+hrx_loom_group: "{{ host_runtime_account.group | default(hrx_loom_user) }}"
+hrx_loom_home: "{{ host_runtime_account.home | default('/var/lib/aihost-runtime') }}"
+hrx_loom_python: /usr/bin/python3
+hrx_loom_root: /var/lib/local-ai/hrx-loom
+hrx_loom_venv: /var/lib/local-ai/hrx-loom/venv
+hrx_loom_model_dir: /var/lib/local-ai/models/loom/Qwen4-35B-A3B
+hrx_loom_listen: 127.0.0.1:8080
+hrx_loom_device: "amdgpu://?completion_spin_ns=4294967295"
+hrx_loom_memory_bytes: 83000000000
+hrx_loom_service: aihost-hrx-loom.service
+hrx_loom_wheel_url: https://files.pythonhosted.org/packages/9b/c1/86a4c6bb87d11966dc53990c1063c4dde1e7f3c5cf3efb9e03d5c75c3cc5/hrx_loom-0.3.0-py3-none-manylinux_2_39_x86_64.whl
+hrx_loom_wheel_sha256: 6252bb0df262351175bdb2c4aaca22ffa63d80d791659aa4d2fa5c92a0af426f
+hrx_loom_card_revision: 807a999fec6b69c119c64e624366cd482c56dcb0
+hrx_loom_checkpoint_revision: 900d704785a9c33062361bf7d773655f99d30fe6
+hrx_loom_model_revision: 06c1bf24df22f0045948928730f4ac8169a81f30
+hrx_loom_card_url: >-
+  https://huggingface.co/loom-fun/Qwen-Qwen4-35B-A3B-loom/resolve/{{ hrx_loom_card_revision }}/model.json
+hrx_loom_lock_url: >-
+  https://huggingface.co/loom-fun/Qwen-Qwen4-35B-A3B-loom/resolve/{{ hrx_loom_card_revision }}/model.json.lock
+hrx_loom_checkpoint_origin: >-
+  https://huggingface.co/loom-fun/Qwen4-35B-A3B-GGUF/resolve/{{ hrx_loom_checkpoint_revision }}
+hrx_loom_model_origin: >-
+  https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/{{ hrx_loom_model_revision }}
+hrx_loom_old_gpu_units:
+  - aihost-gufo-worker.service
+  - llama-vulkan-qwen36-mtp.service

@@ -1,0 +1,203 @@
+---
+- name: Stop Loom and remove its unit when returning to the production engines
+  when: not (hrx_loom_enabled | bool)
+  block:
+    - name: Stop and disable the Loom service if it exists
+      ansible.builtin.systemd_service:
+        name: "{{ hrx_loom_service }}"
+        state: stopped
+        enabled: false
+      failed_when: false
+
+    - name: Remove the Loom unit file
+      ansible.builtin.file:
+        path: "/etc/systemd/system/{{ hrx_loom_service }}"
+        state: absent
+
+    - name: Reload systemd after removing Loom
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+- name: Install and run pinned Qwen4 on the integrated GPU
+  when: hrx_loom_enabled | bool
+  block:
+    - name: Verify this profile is running on the intended Strix Halo host
+      ansible.builtin.command:
+        argv: [rocminfo]
+      register: hrx_loom_rocminfo
+      changed_when: false
+      check_mode: false
+
+    - name: Inspect required AMD GPU device nodes
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /dev/kfd
+        - /dev/dri/renderD128
+      register: hrx_loom_gpu_device_stats
+
+    - name: Require one gfx1151 GPU target and the Linux GPU device nodes
+      ansible.builtin.assert:
+        that:
+          - "'gfx1151' in hrx_loom_rocminfo.stdout"
+          - ansible_facts['distribution'] == 'Ubuntu'
+          - ansible_facts['architecture'] == 'x86_64'
+          - ansible_facts['memtotal_mb'] | int >= 120000
+          - hrx_loom_gpu_device_stats.results | selectattr('stat.exists') | list | length == 2
+        fail_msg: "The exclusive Qwen4 Loom profile requires the single MS-S1 Strix Halo iGPU."
+
+    - name: Stop and disable incumbent GPU engines before Loom gets exclusive access
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: stopped
+        enabled: false
+      loop: "{{ hrx_loom_old_gpu_units }}"
+
+    - name: Wait until incumbent GPU allocations have been released
+      ansible.builtin.command:
+        argv: [cat, /sys/class/drm/card1/device/mem_info_gtt_used]
+      register: hrx_loom_gtt_used
+      changed_when: false
+      check_mode: false
+      until: hrx_loom_gtt_used.stdout | int < 8000000000
+      retries: 60
+      delay: 2
+      when: not ansible_check_mode
+
+    - name: Create the isolated Loom installation and model parent directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ hrx_loom_user }}"
+        group: "{{ hrx_loom_group }}"
+        mode: "0750"
+      loop:
+        - "{{ hrx_loom_root }}"
+        - "{{ hrx_loom_root }}/wheels"
+        - "{{ hrx_loom_model_dir | dirname }}"
+      when: not ansible_check_mode
+
+    - name: Download the exact HRX Loom 0.3.0 wheel
+      ansible.builtin.get_url:
+        url: "{{ hrx_loom_wheel_url }}"
+        dest: "{{ hrx_loom_root }}/wheels/hrx_loom-0.3.0-py3-none-manylinux_2_39_x86_64.whl"
+        checksum: "sha256:{{ hrx_loom_wheel_sha256 }}"
+        owner: root
+        group: root
+        mode: "0644"
+      when: not ansible_check_mode
+
+    - name: Install the locked Loom environment requirements
+      ansible.builtin.copy:
+        src: requirements.lock
+        dest: "{{ hrx_loom_root }}/requirements.lock"
+        owner: root
+        group: root
+        mode: "0644"
+      when: not ansible_check_mode
+
+    - name: Create the isolated Python environment
+      ansible.builtin.command:
+        argv: ["{{ hrx_loom_python }}", -m, venv, "{{ hrx_loom_venv }}"]
+        creates: "{{ hrx_loom_venv }}/bin/python"
+      when: not ansible_check_mode
+
+    - name: Install hash-locked Loom and Hugging Face fetch dependencies
+      ansible.builtin.command:
+        argv:
+          - "{{ hrx_loom_venv }}/bin/python"
+          - -m
+          - pip
+          - install
+          - --disable-pip-version-check
+          - --require-hashes
+          - -r
+          - "{{ hrx_loom_root }}/requirements.lock"
+      register: hrx_loom_pip
+      changed_when: "'Successfully installed' in hrx_loom_pip.stdout"
+      when: not ansible_check_mode
+
+    - name: Fetch the pinned Loom Qwen4 chat package and SHA-verified model artifacts
+      ansible.builtin.command:
+        argv:
+          - "{{ hrx_loom_venv }}/bin/loom-fetch"
+          - "{{ hrx_loom_card_url }}"
+          - "--lockfile={{ hrx_loom_lock_url }}"
+          - "--origin=checkpoint={{ hrx_loom_checkpoint_origin }}"
+          - "--origin=model={{ hrx_loom_model_origin }}"
+          - --preset=chat
+          - "--output={{ hrx_loom_model_dir }}"
+          - --no-input
+      become_user: "{{ hrx_loom_user }}"
+      environment:
+        HOME: "{{ hrx_loom_home }}"
+      async: 21600
+      poll: 15
+      register: hrx_loom_fetch
+      changed_when: hrx_loom_fetch.rc == 0
+      when: not ansible_check_mode
+
+    - name: Set model package ownership and read permissions
+      ansible.builtin.file:
+        path: "{{ hrx_loom_model_dir }}"
+        state: directory
+        owner: "{{ hrx_loom_user }}"
+        group: "{{ hrx_loom_group }}"
+        mode: "u=rwX,g=rX,o="
+        recurse: true
+      when: not ansible_check_mode
+
+    - name: Verify the locked checkpoint, projector, MTP weights, and model card exist
+      ansible.builtin.stat:
+        path: "{{ hrx_loom_model_dir }}/{{ item }}"
+      loop:
+        - model.json
+        - model.json.lock
+        - parameter/Qwen4-35B-A3B-Q4_K_M.gguf
+        - parameter/mmproj-Qwen4-35B-A3B-BF16.gguf
+        - parameter/mtp-Qwen4-35B-A3B-Q8_0.gguf
+      register: hrx_loom_model_files
+      when: not ansible_check_mode
+
+    - name: Refuse to start without every verified Qwen4 artifact
+      ansible.builtin.assert:
+        that: item.stat.exists
+        fail_msg: "Missing verified Loom model package file {{ item.item }}"
+      loop: "{{ hrx_loom_model_files.results }}"
+      when: not ansible_check_mode
+
+    - name: Install the loopback-only Loom service unit
+      ansible.builtin.template:
+        src: hrx-loom.service.j2
+        dest: "/etc/systemd/system/{{ hrx_loom_service }}"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload systemd for HRX Loom
+      when: not ansible_check_mode
+
+    - name: Load the Loom service definition
+      ansible.builtin.meta: flush_handlers
+      when: not ansible_check_mode
+
+    - name: Start Loom with the full integrated GPU available
+      ansible.builtin.systemd_service:
+        name: "{{ hrx_loom_service }}"
+        state: started
+        enabled: true
+      when: not ansible_check_mode
+
+    - name: Wait for the Qwen4 OpenAI-compatible model endpoint
+      ansible.builtin.uri:
+        url: "http://{{ hrx_loom_listen }}/v1/models"
+        return_content: true
+        status_code: [200]
+        timeout: 15
+      register: hrx_loom_health
+      until:
+        - hrx_loom_health.status | default(0) == 200
+        - "'Qwen4-35B-A3B' in (hrx_loom_health.content | default(''))"
+      retries: 90
+      delay: 10
+      changed_when: false
+      when: not ansible_check_mode

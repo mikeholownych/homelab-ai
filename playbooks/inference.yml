@@ -27,6 +27,64 @@
           -e candidate_state=absent, before converging serving with this play.
       tags: [inference, runtime, llama, orchestrator, security, inference_policy]
 
+    - name: Require the MS-S1 gateway to be fully quiescent before exclusive Loom takeover
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ orchestrator_gateway_port | default(8010) }}/health?strict=true"
+        return_content: true
+        status_code: [200]
+        timeout: 5
+      register: hrx_loom_preflight_health
+      when:
+        - hrx_loom_managed | default(false) | bool
+        - hrx_loom_enabled | default(false) | bool
+        - hrx_loom_exclusive | default(false) | bool
+        - not ansible_check_mode
+      tags: [inference, runtime, hrx_loom]
+
+    - name: Refuse GPU takeover while any gateway work is active or queued
+      ansible.builtin.assert:
+        that:
+          - hrx_loom_preflight_health.json.ready | bool
+          - hrx_loom_preflight_health.json.scheduler.active_work | int == 0
+          - hrx_loom_preflight_health.json.scheduler.queued_work | int == 0
+          - >-
+            (hrx_loom_preflight_health.json.workers | dict2items
+             | map(attribute='value.engine_stats.requests_running') | map('float') | sum) == 0
+          - >-
+            (hrx_loom_preflight_health.json.workers | dict2items
+             | map(attribute='value.engine_stats.requests_waiting') | map('float') | sum) == 0
+        fail_msg: "MS-S1 gateway is not quiescent; leave both incumbent engines running."
+      when:
+        - hrx_loom_managed | default(false) | bool
+        - hrx_loom_enabled | default(false) | bool
+        - hrx_loom_exclusive | default(false) | bool
+        - not ansible_check_mode
+      tags: [inference, runtime, hrx_loom]
+
+    - name: Verify the integrated GPU is idle before exclusive Loom takeover
+      ansible.builtin.command:
+        argv: [cat, /sys/class/drm/card1/device/gpu_busy_percent]
+      register: hrx_loom_preflight_gpu_busy
+      changed_when: false
+      check_mode: false
+      when:
+        - hrx_loom_managed | default(false) | bool
+        - hrx_loom_enabled | default(false) | bool
+        - hrx_loom_exclusive | default(false) | bool
+        - not ansible_check_mode
+      tags: [inference, runtime, hrx_loom]
+
+    - name: Refuse GPU takeover while the integrated GPU reports active work
+      ansible.builtin.assert:
+        that: hrx_loom_preflight_gpu_busy.stdout | int <= 2
+        fail_msg: "MS-S1 integrated GPU is busy; leave the incumbent engines running."
+      when:
+        - hrx_loom_managed | default(false) | bool
+        - hrx_loom_enabled | default(false) | bool
+        - hrx_loom_exclusive | default(false) | bool
+        - not ansible_check_mode
+      tags: [inference, runtime, hrx_loom]
+
   roles:
     - role: systemd_compat
       when: systemd_compat_enabled | default(false) | bool
@@ -59,7 +117,25 @@
         - capabilities.gpu | default(false) | bool
         - capabilities.inference | default(false) | bool
         - inference_service_enabled | default(false) | bool
+        - not (hrx_loom_exclusive | default(false) | bool)
       tags: [inference, runtime, engines]
+    - role: llama_cpp_vulkan
+      when:
+        - capabilities.gpu | default(false) | bool
+        - capabilities.inference | default(false) | bool
+        - llama_cpp_vulkan_enabled | default(false) | bool
+        - not (hrx_loom_exclusive | default(false) | bool)
+      tags: [inference, runtime, llama_cpp_vulkan]
+    - role: llama_cpp_hip
+      when:
+        - capabilities.gpu | default(false) | bool
+        - capabilities.inference | default(false) | bool
+        - llama_cpp_hip_enabled | default(false) | bool
+        - not (hrx_loom_exclusive | default(false) | bool)
+      tags: [inference, runtime, llama_cpp_hip]
+    - role: hrx_loom
+      when: hrx_loom_managed | default(false) | bool
+      tags: [inference, runtime, hrx_loom]
     - role: orchestrator_gateway
       when:
         - capabilities.inference | default(false) | bool
