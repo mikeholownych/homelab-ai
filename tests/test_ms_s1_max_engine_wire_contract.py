@@ -33,6 +33,10 @@ def test_ms_s1_runs_gufo_plus_the_declared_vulkan_trial():
     assert hv["node_roles"]["inference"] is True
     assert hv["capabilities"]["inference"] is True
     enabled = [flag for flag in ENGINE_FLAGS if hv.get(flag)]
+    if hv.get("hrx_loom_managed") and hv.get("hrx_loom_enabled"):
+        assert hv["hrx_loom_exclusive"] is True
+        assert enabled == []
+        return
     assert set(enabled) == {"inference_service_enabled", "llama_cpp_vulkan_enabled"}
     # The pair is only allowed because the trial explicitly opts into shared-APU coexistence.
     assert hv["llama_cpp_vulkan_coexist"] is True
@@ -47,10 +51,16 @@ def test_ms_s1_runs_gufo_plus_the_declared_vulkan_trial():
 
 def test_ms_s1_vulkan_trial_is_the_qwen36_mtp_worker():
     hv = host_vars()
-    assert hv["llama_cpp_vulkan_enabled"] is True
+    loom_evaluation = (
+        hv.get("hrx_loom_managed") is True
+        and hv.get("hrx_loom_enabled") is True
+        and hv.get("hrx_loom_exclusive") is True
+    )
+    assert hv["llama_cpp_vulkan_enabled"] is (not loom_evaluation)
     (worker,) = hv["llama_cpp_vulkan_workers"].values()
     assert worker["service_name"] == "llama-vulkan-qwen36-mtp.service"
     assert worker["port"] == 8112
+    # The declared production worker stays unchanged, but is disabled during exclusive Loom evaluation.
     # Trial context is smaller than the 65k measurement because Gufo shares the APU.
     assert worker["context"] == 32768
     assert worker["model_file"] == "qwen3.6-35b-a3b-mtp/Qwen3.6-35B-A3B-MTP-UD-Q4_K_M.gguf"

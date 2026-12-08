@@ -52,7 +52,12 @@ def test_production_host_vars_promotion_contract():
         "distributed_vllm_enabled",
     ):
         assert features[flag] is False, flag
-    assert hv["inference_service_enabled"] is True
+    loom_evaluation = (
+        hv.get("hrx_loom_managed") is True
+        and hv.get("hrx_loom_enabled") is True
+        and hv.get("hrx_loom_exclusive") is True
+    )
+    assert hv["inference_service_enabled"] is (not loom_evaluation)
     assert hv["llama_cpp_hip_enabled"] is False
     (gufo,) = hv["inference_service_workers"]
     assert gufo["worker_id"] == "ms-s1-gufo-qwen38-27b"

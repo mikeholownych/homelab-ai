@@ -139,7 +139,12 @@ def test_site_wires_vulkan_role_behind_enable_flag_and_tag():
 
 def test_ms_s1_trial_is_pinned_and_declared():
     hv = load("inventory/production/host_vars/ai-ms-s1-max-01.yml")
-    assert hv["llama_cpp_vulkan_enabled"] is True
+    loom_evaluation = (
+        hv.get("hrx_loom_managed") is True
+        and hv.get("hrx_loom_enabled") is True
+        and hv.get("hrx_loom_exclusive") is True
+    )
+    assert hv["llama_cpp_vulkan_enabled"] is (not loom_evaluation)
     assert hv["llama_cpp_vulkan_coexist"] is True
     assert hv["llama_cpp_vulkan_api_key_required"] is True
     assert hv["llama_cpp_vulkan_digest"].startswith("sha256:")
