@@ -1,12 +1,12 @@
 # Gateway reconciliation, sustained-load and recovery follow-up
 
-**Evidence cut:** 2026-12-08 02:15 UTC
+**Evidence cut:** 2026-12-08 02:36 UTC
 **Verdict:** **PARTIALLY SUPPORTED**
 **Scope:** Homelab-AI only. No Nexus Code or other client repository was inspected or changed.
 
 ## Current source, desired state and release identity
 
-- Repository: `/home/mike/Projects/aihost`, branch `main`; before this follow-up's scoped changes, `HEAD` and `origin/main` were `9892071f776087609fa9902343a074ca0a20ef2c`. The original worktree was clean. The only task-owned source changes are the sustained-probe/sample playbooks and their regression tests; this report is new and does not replace prior reports. The final commit containing these files is pushed to `origin/main` and is the controller pin verified after the documented handoff; its full SHA is recorded in the terminal completion result.
+- Repository: `/home/mike/Projects/aihost`, branch `main`; the clean pre-change `HEAD` and `origin/main` were `9892071f776087609fa9902343a074ca0a20ef2c`. The sustained-probe/sample playbooks, regression tests and this new report were committed and pushed as `376907454ad3386ecefe54de12c5e521e75d31a0`. The controller snapshot was advanced to that exact SHA and is clean. This report revision is documentation-only; its pushed SHA and resulting controller pin are recorded in the terminal completion result.
 - The authoritative unattended desired state is the detached committed snapshot at `/home/mike/.local/share/aihost/reconcile/snapshot`. `aihost-reconcile.timer` owns `ai-5820-01`; `aihost-reconcile-ai-ms-s1-max-01.timer` owns `ai-ms-s1-max-01`. Both timers remain enabled. The exact handoff is documented in `docs/operations/reconciliation-reloads.md`; no host was hand-edited and no timer was disabled.
 - Before the handoff, the controller snapshot was clean at `9892071f776087609fa9902343a074ca0a20ef2c`. Its primary scheduled run completed 2026-12-08 02:03:17–02:06:35 UTC with exit 0, `176 ok, 1 changed (completion stamp), 0 failed, 0 unreachable`, and recorded `git_sha=9892071…`, `result=success`, `source=controller`.
 - Full artifact digest on both hosts: `a62ff60c0720676c4a8d9b58f38da77fac332946361d9bc655607ada88290794`. Manifest: `41ca423ca68bbe31aa0e1b3f80b30a64d6790df5045fd2a9da74100eef93c9bb`. Dependency lock: `180ae6b9a571dbfcffd33c0d0fb2c486d16b4921b40a292af831099517319baa`.
@@ -25,6 +25,20 @@ Reconciliation intentionally restores the state in its committed snapshot. The e
 The handoff used the documented order: wait for both reconciliation services and the snapshot lock to be idle; verify the pushed commit, desired artifact/manifest/host variables and unchanged dependency inputs; update the snapshot with `playbooks/reconcile-controller.yml`, skipping only the already verified `controller_tools_bootstrap` and `controller_vllm_top_build` tasks; verify clean snapshot HEAD and timer/unit ownership; then run the controller-owned primary reconciliation and verify it before MS-S1. The 02:03 primary reconciliation above completed before the handoff. The post-handoff primary and MS-S1 runs and scheduled preservation checks are recorded in the completion result and are prerequisites for closing release parity.
 
 The two-host reconciliation `--check --diff` completed from mike-dev with exit 0: 5820 `138 ok/3 predicted changed/89 skipped`; MS1 `93 ok/3 predicted changed/134 skipped`; no failures or unreachable hosts. `strata_worker : Verify the pinned Strata CLI hash` and `Assert the CLI hash` both passed. Check mode displayed an `unknown` Git SHA only in its simulated stamp diff; a subsequent read-only check confirmed the real host stamps remained unchanged at `9892071…` (`02:06:33Z` on 5820; `01:32:17Z` on MS1). No change was applied by check mode.
+
+### Controller handoff, deployment and scheduled preservation
+
+The handoff followed `docs/operations/reconciliation-reloads.md`. Before updating the snapshot, both reconciliation services were inactive, no `run-ansible-snapshot` process was running, and the snapshot lock was idle. Dependency inputs did not change between `9892071…` and `3769074…`; the controller's existing Ansible 2.21.3 and built `vllm-top` 1.1.1 were verified. The controller snapshot playbook completed with `18 ok, 6 changed, 0 failed`, skipped only `controller_tools_bootstrap,controller_vllm_top_build`, and left a clean detached snapshot at the pushed SHA. Both timers remained active and both units pointed at the snapshot.
+
+| Controller run | UTC interval | Result and host stamp |
+|---|---|---|
+| Controller-owned 5820 run | 02:22:17–02:25:32 | Exit 0; `176 ok, 1 changed (completion stamp), 0 failed/unreachable`; stamp `git_sha=376907454ad3386ecefe54de12c5e521e75d31a0`, success at 02:25:30Z. |
+| Controller-owned MS1 run | 02:26:11–02:28:14 | Exit 0; `124 ok, 1 changed (completion stamp), 0 failed/unreachable`; stamp `git_sha=376907454ad3386ecefe54de12c5e521e75d31a0`, success at 02:28:13Z. |
+| Subsequent scheduled MS1 run | 02:33:45–02:35:46 | Exit 0; `124 ok, 1 changed (completion stamp), 0 failed/unreachable`; same pinned SHA and artifact preserved. |
+
+Read-only snapshots after the controller-owned runs: 5820 at 02:25:59Z and MS1 at 02:28:44Z both showed exact a62 artifact verification, matching common manifest and dependency-lock digests, the per-host hashes in the table above, expected worker counts (3/2), ready gateways, active=0, queued=0, recovery timer active, and zero OOM counters. The scheduled MS1 stamp again recorded the exact pin and success.
+
+Final level-1 low-rate smoke `gateway_breakpoint_probe.yml` ran one host at a time. 5820 (`20261208T0229PIN5820`, 02:29:01.686–02:29:01.917Z) and MS1 (`20261208T0229PINMS1`, 02:29:26.622–02:29:27.004Z) each returned one HTTP 200, one choice index 0, finish `stop`, exactly one `[DONE]`, expected worker and no fallback. Both post-smoke snapshots show ready/idle and exact a62/config hashes; private evidence files are mode 0600.
 
 ## Current live load and recovery evidence
 
@@ -53,7 +67,7 @@ The live feature results below are bounded synthetic evidence on the a62 artifac
 
 Cross-cutting status: `n>1` returns HTTP 422 `unsupported_feature`, `not_dispatched`, with no route on both hosts; image input is rejected as unsupported before dispatch; stream `include_usage=true` is proven on 5820 lead and MS1 HIP. Usage omission/provider `include_usage=false`, every retained OpenAPI operation and option on every provider, complete default/auto route matrix, and live 503/429 body/header/dispatch parity remain unverified. Strict tool/JSON modes reject before dispatch. Semantic cache is disabled live; only local bypass behavior is claimed. Targeted traceparent correlation reached Tempo on both hosts after deployment, with no prompt, generated content, tool arguments or credentials found in the examined spans. This is not a complete audit of all log/trace sinks.
 
-The `Invalid API Key` lines supplied from MS1 remain in retained syslog as historical entries. A fresh journal count from the 00:39:33Z baseline through the current load window was zero; persistence in journal storage alone does not show a continuing error. The current local `aihost-metrics` writer reads `/proc` and sysfs, Grafana Alloy scrapes node exporter and local textfile metrics, and the vLLM scrape is disabled. These checks do not identify the source of the earlier rejected requests, so the observability-client idea remains unconfirmed. No credentials were changed. If entries recur, capture the caller process and request path while the burst is active.
+The `Invalid API Key` lines supplied from MS1 remain in retained syslog as historical entries; a direct query of 2026-12-07 05:13:45–05:14:03Z returned the supplied Vulkan worker and `podman` records. A fresh filtered query since the 00:39:33Z baseline returned `-- No entries --`. The earlier numeric `wc -l` check was invalid because it counted that no-entry notice as one line. The current local `aihost-metrics` writer reads `/proc` and sysfs, Grafana Alloy scrapes node exporter and local textfile metrics, and the vLLM scrape is disabled. These checks do not identify the source of the historical rejected requests, so the observability-client idea remains unconfirmed. No credentials were changed. If entries recur, capture the caller process and request path while the burst is active.
 
 | Gate | Status | Evidence boundary |
 |---|---|---|
