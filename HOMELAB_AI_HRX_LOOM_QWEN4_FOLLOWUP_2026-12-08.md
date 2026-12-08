@@ -5,15 +5,16 @@
 This is a dated follow-up to the earlier gateway qualification reports. It does not replace them. Work was limited to Homelab-AI and performed from mike-dev at `/home/mike/Projects/aihost`.
 
 - Repository: `/home/mike/Projects/aihost`
-- Branch / HEAD: `main` / `06332245c440476463ce26337ea5b7aef7b78c4d`
-- Origin: `main` matched HEAD at the start of this follow-up.
+- Branch / HEAD at investigation start: `main` / `06332245c440476463ce26337ea5b7aef7b78c4d`.
+- Follow-up report publication commit: `dc5cfa93b4ee8133642990a62a0588954731a4e7`, pushed to `origin/main`; the report-only commit contains no deployed source or inventory changes.
+- Origin: `main` matched the publication commit after push.
 - Worktree: clean; no tracked or untracked user work was changed.
 - Controller snapshot: `06332245c440476463ce26337ea5b7aef7b78c4d`, as recorded by the prior handoff. No handoff or rollout was run in this follow-up.
 - Reviewed gateway artifact digest: `61801266c926c476434a5369b8262d0c025d5cb5bf43dacf9c6007d2b044b4ab`.
 - MS-S1 release ID: `ms-s1-gateway-sha256-61801266c926c476434a5369b8262d0c025d5cb5bf43dacf9c6007d2b044b4ab`.
 - Previously verified MS-S1 deployed hashes: `RELEASE_ID` file `54cae4e68effa7b6a6857fb9d404216117440e40f35d5c5706db7e7b850370ca`; `ARTIFACT.json` `0f39c5d547a226074843fc212d26ba1c733097bdb440587f1120536103d5d017`; gateway environment `7003bf4644428f4661a9389ef37a60fe770089739c64c7d47fc4287e582b26c4`; gateway systemd unit `3c149a2f028645e42ee100eb666de95b6cdb6968387bfa2ebe9f89172e81266c`; metrics writer `d071c4915e694ec94cd6383bbac06875fab8ee5e5afa12b424f2951a30b021a8`.
 - Previously verified ai-5820-01 hashes (not refreshed in this follow-up): release ID file `4a013280beec4518c17ab18ee81c90ac1b69b38fe6da674125c0aff0c1c43660`; `ARTIFACT.json` `0f39c5d547a226074843fc212d26ba1c733097bdb440587f1120536103d5d017`; gateway environment `4c3761e7018a7f1001089d62406a3143d562d7f847a3a991d2f30afbf79da2f5`; gateway systemd unit `0c8da2507d075bd157364da5ffa1f0ed84830fbdb790c384a3ce08540c3929d9`.
-- This follow-up made no source, inventory, host, dependency, deployment, or controller changes.
+- No source, inventory, dependency, or manual host changes were made. The normal scheduled ai-5820-01 reconciliation ran after this report was first written; its evidence is recorded below.
 
 ## HRX Loom operating guidance applied
 
@@ -104,7 +105,11 @@ These results do not make the failed live request pass. The prior isolated retry
 
 ## Release parity and other host
 
-The controller handoff and MS-S1 rollout to snapshot `06332245...` succeeded in the preceding run. ai-5820-01 previously reported the same artifact digest under its host-specific release ID, but it was not freshly rechecked during this follow-up. No host was redeployed or manually edited here. Before any load phase, refresh the exact hash and health baseline on both hosts and verify the controller timers/lock are idle.
+The controller handoff and MS-S1 rollout to snapshot `06332245...` succeeded in the preceding run. The scheduled ai-5820-01 reconciliation then ran at `2026-12-08T11:00:14Z` to `11:04:16Z` from that same pinned snapshot. Its evidence directory is `/home/mike/.local/share/aihost/reconcile/evidence/ai-5820-01/2026-12-08T110018Z/`; run metadata records exit 0, 176 OK, 1 changed, 0 failed/unreachable, and the log shows the single change was the successful reconciliation stamp. No older artifact was restored.
+
+At `11:05:31Z`, ai-5820-01 was active with zero restarts, strict health ready, 2/2 workers healthy, active/queued work zero, and the exact release/config hashes listed above. At `11:05:48Z`, MS-S1 was active with zero restarts, strict health ready, 1/1 worker healthy, active/queued work zero, Loom `/ready` 200, registration ready/admission open, and the same exact release/config hashes listed above. Host-specific release ID text differs by design; both `ARTIFACT.json` digests equal the reviewed digest. No production files were hand-edited.
+
+The successful scheduled run confirms the controller continues to reconcile ai-5820-01 from the pushed source pin `06332245...`; the report-only `dc5cfa9` commit is not a deployment input. Before another live qualification phase, verify no controller service or shared lock is active and account for the next timer (MS-S1 11:31:32Z; ai-5820-01 12:01:10Z at the time of this capture).
 
 ## Verdict and exact remaining actions
 
