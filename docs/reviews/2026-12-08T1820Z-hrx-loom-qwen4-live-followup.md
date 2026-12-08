@@ -93,3 +93,25 @@ Remaining Google hypotheses: heterogeneous provider pools and model/context iden
 6. Obtain a separate read-only review of this report, severity register, live matrix and final support envelope. **Dependency:** independent reviewer availability.
 
 Until these items close, retain **PARTIALLY SUPPORTED**.
+
+## Post-cut update: pushed snapshot and scheduled MS1 reconciliation
+
+After the 18:20Z evidence cut above, the report was committed and pushed as `b368528688f3df5d838a9e896fd8ebb74b3cc880`. The runtime and dependency inputs were unchanged by that report-only commit. The documented controller handoff advanced the clean snapshot to the same full SHA; both controller unit descriptions name it, both timers remain active, and the dependency comparison was empty. The existing Ansible environment and built `vllm-top` binary were verified before skipping only the controller tool-bootstrap/build tasks.
+
+Controller-owned reconciliation results from that pin:
+
+- Primary 5820 run: 18:23:42–18:27:12 UTC, exit 0, `176 ok, 1 changed (completion stamp), 0 failed, 0 unreachable`.
+- Scheduled MS1 run: 18:31:39–18:34:45 UTC, exit 0, `134 ok, 2 changed, 0 failed, 0 unreachable`. The Loom fetch task is explicitly marked changed whenever the hash-locked fetch command succeeds; the task verifies locked model sources and all expected package files. This is not evidence of a changed model revision.
+- Both host reconciliation stamps now name `git_sha=b368528688f3df5d838a9e896fd8ebb74b3cc880` and `result=success`. Post-run strict health shows both on exact artifact `c561…`, gateways active with zero restarts, MS1 1/1 worker and 5820 2/2 workers, both idle. MS1 Loom `/readyz`, `/ready`, `/v1/status`, and `/v1/models` all report ready; status identifies the AMD Radeon 8060S device, Qwen4 model, and zero active/queued requests.
+
+Additional MS1 current-release contract probes:
+
+| Feature | Result |
+|---|---|
+| Strict tool calling | HTTP 422 `unsupported_feature`, `not_dispatched`, `retryable=false`; probe passed. |
+| Strict JSON Schema | HTTP 422 `unsupported_feature`, `not_dispatched`, `retryable=false`; probe passed. |
+| Default route with no explicit model | HTTP 200, one choice at index 0, `stop`, usage present; resolved model `engineering/qwen4-loom`, route `rule=default` to the Loom worker. |
+
+These results close the current Qwen4 strict-mode and default-route checks. They do not resolve the generic 64-token semantic-smoke failure or prove stream behavior with explicit `reasoning_effort=none`.
+
+The scheduled MS1 reconciliation item listed in the 18:20Z remaining-actions section is complete. The primary schedule and MS1 timer both now point at `b368528…`. The remaining live 5820 sustained/breakpoint qualification is deferred until after its next scheduled reconciliation at 19:04 UTC so the controlled run cannot overlap its controller owner.
