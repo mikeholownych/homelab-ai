@@ -83,7 +83,7 @@ llama_cpp_hip_workers:
 # Gufo 0.40 with the existing UD-Q4_K_M + DFlash2. 65k: 505 tok/s prefill / 21.6 decode vs
 # 273 / 10.5 on llama.cpp HIP; 11/11 quality. Gufo does not enforce API keys; the worker is
 # firewalled to the 5820 gateway (ufw: 8101 only from 10.0.8.5), which is the documented trade.
-inference_service_enabled: false
+inference_service_enabled: true
 # Rootless podman storage lives on the data volume on this host; the unit needs it writable.
 inference_service_storage_root: /var/lib/local-ai/podman-aihost-runtime
 inference_service_workers:
@@ -139,7 +139,7 @@ inference_service_retired_unit_files: [/etc/systemd/system/llama-hip-qwen3-8-27b
 # Memory: Gufo holds ~24 GiB GTT; this worker ~21 GiB weights + KV, so context is 32768 (not 65536) to keep
 # headroom. If GTT or thermals get tight, stop this unit; Gufo is unaffected on /dev/kfd.
 # Image: locally built from llama.cpp b12464 with GGML_VULKAN=ON (research/vulkan-backend/).
-llama_cpp_vulkan_enabled: false
+llama_cpp_vulkan_enabled: true
 llama_cpp_vulkan_coexist: true
 llama_cpp_vulkan_image: localhost/llama-vulkan
 # Digest of localhost/llama-vulkan:b12464 as built 2026-12-05 (podman image inspect .Digest).
@@ -160,10 +160,10 @@ llama_cpp_vulkan_workers:
     args: ["-ngl", "99", "-fa", "on", "--jinja", "-np", "1", "--metrics",
            "--spec-type", "draft-mtp", "--spec-draft-n-max", "2"]
 
-# Temporary, exclusive Qwen4/AMD Loom evaluation profile. The rollback commit restores the two production workers.
+# Restore the production workers after the first Qwen4 fetch failed before model installation.
 hrx_loom_managed: true
-hrx_loom_enabled: true
-hrx_loom_exclusive: true
+hrx_loom_enabled: false
+hrx_loom_exclusive: false
 
 # capability-mix bolt-ons (not yet enabled; no unit, worker record, alias or firewall rule exists for them):
 # r-ocr: GLM-OCR llama.cpp multimodal, on demand, 127.0.0.1:8021 (research/capability-mix/r-ocr-lab.md)
