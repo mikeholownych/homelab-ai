@@ -22,13 +22,82 @@ def test_healthy_gateway_requires_ready_and_empty_scheduler_and_worker_slots() -
     assert not preflight._healthy_gateway_is_idle(payload)
 
 
+def test_healthy_gateway_accepts_loom_when_engine_stats_are_unavailable_but_slots_are_zero() -> None:
+    payload = {
+        "ready": True,
+        "scheduler": {"active_work": 0, "queued_work": 0},
+        "workers": {
+            "loom": {
+                "engine": "hrx_loom",
+                "engine_stats": None,
+                "capacity": {"inflight": 0},
+                "drain": {"state": "active", "inflight": 0},
+            }
+        },
+    }
+    assert preflight._healthy_gateway_is_idle(payload)
+
+
+def test_healthy_gateway_still_fails_closed_when_loom_slot_counters_are_missing_or_nonzero() -> None:
+    payload = {
+        "ready": True,
+        "scheduler": {"active_work": 0, "queued_work": 0},
+        "workers": {
+            "loom": {
+                "engine": "hrx_loom",
+                "engine_stats": None,
+                "capacity": {"inflight": 0},
+                "drain": {"state": "active", "inflight": 0},
+            }
+        },
+    }
+    assert not preflight._healthy_gateway_is_idle({
+        **payload, "workers": {"loom": {**payload["workers"]["loom"], "capacity": {}}}
+    })
+    assert not preflight._healthy_gateway_is_idle({
+        **payload, "workers": {"loom": {**payload["workers"]["loom"], "drain": {"state": "active", "inflight": 1}}}
+    })
+
+
+def test_live_loom_status_requires_ready_open_and_zero_work() -> None:
+    payload = {
+        "data": [{
+            "id": "Qwen/Qwen4-35B-A3B",
+            "loom": {
+                "registration": "ready",
+                "parameter_operation": "idle",
+                "status": {"phase": "idle", "admission": "open", "active_requests": 0,
+                           "queued_requests": 0, "held_requests": 0, "tokenizer_requests": 0},
+                "parameters": {"primary": {"admission": {"waiting": False, "count": 0}}},
+            },
+        }],
+        "server": {"held_requests": 0},
+    }
+    assert preflight._healthy_loom_is_idle(payload, "Qwen/Qwen4-35B-A3B") == (True, [])
+    payload["data"][0]["loom"]["status"]["active_requests"] = 1
+    ok, failures = preflight._healthy_loom_is_idle(payload, "Qwen/Qwen4-35B-A3B")
+    assert not ok and "loom_active_requests_nonzero_or_missing" in failures
+
+
 def test_healthy_gateway_path_also_requires_the_integrated_gpu_to_be_idle(tmp_path, monkeypatch) -> None:
     payload = {
         "ready": True,
         "scheduler": {"active_work": 0, "queued_work": 0},
         "workers": {"loom": {"engine_stats": {"requests_running": 0, "requests_waiting": 0}}},
     }
-    monkeypatch.setattr(preflight, "_get_json", lambda _url: (200, payload))
+    loom_status = {
+        "data": [{
+            "id": "Qwen/Qwen4-35B-A3B",
+            "loom": {
+                "registration": "ready", "parameter_operation": "idle",
+                "status": {"phase": "idle", "admission": "open", "active_requests": 0,
+                           "queued_requests": 0, "held_requests": 0, "tokenizer_requests": 0},
+                "parameters": {"primary": {"admission": {"waiting": False, "count": 0}}},
+            },
+        }],
+        "server": {"held_requests": 0},
+    }
+    monkeypatch.setattr(preflight, "_get_json", lambda url: (200, loom_status if url.endswith("/v1/status") else payload))
     monkeypatch.setattr(preflight, "_systemd_state", lambda _unit: None)
     monkeypatch.setattr(preflight, "_port_open", lambda _port: False)
     busy = tmp_path / "gpu_busy_percent"
@@ -38,6 +107,34 @@ def test_healthy_gateway_path_also_requires_the_integrated_gpu_to_be_idle(tmp_pa
 
     assert not result["ok"]
     assert result["failed_checks"] == ["integrated_gpu_not_idle"]
+
+
+def test_healthy_gateway_and_loom_and_idle_gpu_pass_the_full_takeover_preflight(tmp_path, monkeypatch) -> None:
+    health = {
+        "ready": True,
+        "scheduler": {"active_work": 0, "queued_work": 0},
+        "workers": {"loom": {"engine": "hrx_loom", "engine_stats": None,
+                               "capacity": {"inflight": 0}, "drain": {"state": "active", "inflight": 0}}},
+    }
+    loom_status = {
+        "data": [{
+            "id": "Qwen/Qwen4-35B-A3B",
+            "loom": {
+                "registration": "ready", "parameter_operation": "idle",
+                "status": {"phase": "idle", "admission": "open", "active_requests": 0,
+                           "queued_requests": 0, "held_requests": 0, "tokenizer_requests": 0},
+                "parameters": {"primary": {"admission": {"waiting": False, "count": 0}}},
+            },
+        }],
+        "server": {"held_requests": 0},
+    }
+    monkeypatch.setattr(preflight, "_get_json", lambda url: (200, loom_status if url.endswith("/v1/status") else health))
+    busy = tmp_path / "gpu_busy_percent"
+    busy.write_text("0\n", encoding="ascii")
+
+    result = preflight.qualify(8010, "http://127.0.0.1:18080", "Qwen/Qwen4-35B-A3B", [], str(busy))
+
+    assert result == {"ok": True, "mode": "healthy_gateway_idle"}
 
 
 def test_offline_gateway_requires_no_listener_stopped_workers_idle_ready_loom_and_idle_gpu() -> None:

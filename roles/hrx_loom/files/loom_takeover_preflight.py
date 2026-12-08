@@ -83,14 +83,85 @@ def _healthy_gateway_is_idle(health: dict | None) -> bool:
         if float(scheduler["active_work"]) != 0 or float(scheduler["queued_work"]) != 0:
             return False
         for worker in workers.values():
-            stats = worker["engine_stats"]
-            if not isinstance(stats, dict):
+            if not isinstance(worker, dict):
                 return False
-            if float(stats["requests_running"]) != 0 or float(stats["requests_waiting"]) != 0:
+            stats = worker.get("engine_stats")
+            if isinstance(stats, dict):
+                if float(stats["requests_running"]) != 0 or float(stats["requests_waiting"]) != 0:
+                    return False
+                continue
+
+            # Some adapters, including HRX Loom, do not expose engine_stats through the
+            # gateway. In that case require both gateway-owned slot counters explicitly.
+            capacity = worker.get("capacity")
+            drain = worker.get("drain")
+            if not isinstance(capacity, dict) or not isinstance(drain, dict):
+                return False
+            if float(capacity["inflight"]) != 0 or float(drain["inflight"]) != 0:
+                return False
+            if drain.get("state") != "active":
                 return False
     except (KeyError, TypeError, ValueError):
         return False
     return True
+
+
+def _healthy_loom_is_idle(status: dict | None, model: str) -> tuple[bool, list[str]]:
+    """Require Loom's own registration and request counters to prove quiescence."""
+    failures: list[str] = []
+    if not isinstance(status, dict):
+        return False, ["loom_status_unavailable"]
+    entries = status.get("data")
+    if not isinstance(entries, list):
+        return False, ["loom_status_models_unavailable"]
+    matches = [entry for entry in entries if isinstance(entry, dict) and entry.get("id") == model]
+    if len(matches) != 1:
+        return False, ["loom_model_not_registered_exactly_once"]
+    loom = matches[0].get("loom")
+    if not isinstance(loom, dict):
+        return False, ["loom_model_status_unavailable"]
+    if loom.get("registration") != "ready":
+        failures.append("loom_model_not_ready")
+    if loom.get("parameter_operation") != "idle":
+        failures.append("loom_parameter_operation_not_idle")
+    model_status = loom.get("status")
+    if not isinstance(model_status, dict):
+        failures.append("loom_model_admission_status_unavailable")
+    else:
+        if model_status.get("phase") != "idle" or model_status.get("admission") != "open":
+            failures.append("loom_model_admission_not_idle_and_open")
+        for field, failure in (
+            ("active_requests", "loom_active_requests_nonzero_or_missing"),
+            ("queued_requests", "loom_queued_requests_nonzero_or_missing"),
+            ("held_requests", "loom_held_requests_nonzero_or_missing"),
+            ("tokenizer_requests", "loom_tokenizer_requests_nonzero_or_missing"),
+        ):
+            try:
+                idle = float(model_status[field]) == 0
+            except (KeyError, TypeError, ValueError):
+                idle = False
+            if not idle:
+                failures.append(failure)
+    parameters = loom.get("parameters")
+    primary = parameters.get("primary") if isinstance(parameters, dict) else None
+    primary_admission = primary.get("admission") if isinstance(primary, dict) else None
+    if not isinstance(primary_admission, dict):
+        failures.append("loom_parameter_admission_status_unavailable")
+    else:
+        try:
+            waiting = primary_admission["waiting"] is True or float(primary_admission["count"]) != 0
+        except (KeyError, TypeError, ValueError):
+            waiting = True
+        if waiting:
+            failures.append("loom_parameter_admission_waiting")
+    server = status.get("server")
+    try:
+        server_held = float(server["held_requests"]) == 0 if isinstance(server, dict) else False
+    except (KeyError, TypeError, ValueError):
+        server_held = False
+    if not server_held:
+        failures.append("loom_server_held_requests_nonzero_or_missing")
+    return not failures, failures
 
 
 def _offline_gateway_is_quiescent(
@@ -146,11 +217,15 @@ def qualify(
     except (OSError, ValueError):
         gpu_busy = None
     if health_status == 200:
-        if _healthy_gateway_is_idle(health) and gpu_busy is not None and gpu_busy <= 2:
+        loom_status_code, loom_status = _get_json(loom_base.rstrip("/") + "/v1/status")
+        loom_idle, loom_failures = _healthy_loom_is_idle(loom_status if loom_status_code == 200 else None, model)
+        if _healthy_gateway_is_idle(health) and loom_idle and gpu_busy is not None and gpu_busy <= 2:
             return {"ok": True, "mode": "healthy_gateway_idle"}
         failures = []
         if not _healthy_gateway_is_idle(health):
             failures.append("gateway_work_not_idle")
+        if not loom_idle:
+            failures.extend(loom_failures)
         if gpu_busy is None or gpu_busy > 2:
             failures.append("integrated_gpu_not_idle")
         return {"ok": False, "mode": "healthy_gateway_not_quiescent", "failed_checks": failures}
