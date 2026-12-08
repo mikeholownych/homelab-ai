@@ -72,8 +72,11 @@ profile through a later committed controller pin before moving to the other host
    failure. For MS-S1 HRX Loom, the locked Qwen4 model card declares four text execution rows, so the normal ramp ends
    at `4`.
 3. **Sustained plateau:** Hold the target's declared serving concurrency for at least 30 minutes at no more than 50
-   requests/minute and 1,500 requests total. For MS-S1 HRX Loom this is concurrency `4`; for the existing 5820 profile
-   it remains `8`. Keep the mixed profile above, cache bypassed, and retries disabled. Sample host/gateway resources,
+   requests/minute, with a hard request cap of 1,520. The client starts requests at a fixed 1.2-second interval and
+   stops new starts at its 1,810-second deadline; under that schedule, the deadline limits a complete run to about
+   1,509 requests. The larger cap is a guard margin, not a target request count. For MS-S1 HRX Loom this is
+   concurrency `4`; for the existing 5820 profile it remains `8`. Keep the mixed profile above, cache bypassed, and
+   retries disabled. Sample host/gateway resources,
    readiness, workers, queue, routes, and errors at least every 10 seconds. Any phase stop condition ends generation and
    requires immediate incident capture and recovery.
 4. **Production admission behavior:** In a separate bounded batch, send 16 requests with the normal per-client limit
