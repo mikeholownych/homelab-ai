@@ -43,7 +43,14 @@ _LLAMA = {
         "strata_request_success_total",
     ),
 }
-_MAPS = {"vllm": _VLLM, "llama.cpp": _LLAMA, "strata": _LLAMA}
+_HRX_LOOM = {
+    "requests_running": ("loom_serve_model_active_requests",),
+    "requests_waiting": ("loom_serve_model_queued_requests",),
+    "prompt_tokens_total": ("loom_serve_model_input_tokens_total",),
+    "generation_tokens_total": ("loom_serve_model_output_tokens_total",),
+    "requests_completed_total": ("loom_serve_model_completed_total",),
+}
+_MAPS = {"vllm": _VLLM, "llama.cpp": _LLAMA, "strata": _LLAMA, "hrx_loom": _HRX_LOOM}
 
 # Latency histograms per engine, keyed by the neutral family name vllm-top uses.
 _VLLM_LATENCY = {
@@ -58,7 +65,12 @@ _LLAMA_LATENCY = {
     "e2e": "gufo_e2e_request_latency_seconds",
     "itl": "gufo_inter_token_latency_seconds",
 }
-_LATENCY_MAPS = {"vllm": _VLLM_LATENCY, "llama.cpp": _LLAMA_LATENCY, "strata": _LLAMA_LATENCY}
+_HRX_LOOM_LATENCY = {
+    "ttft": "loom_serve_model_first_output_seconds",
+    "e2e": "loom_serve_model_request_duration_seconds",
+}
+_LATENCY_MAPS = {"vllm": _VLLM_LATENCY, "llama.cpp": _LLAMA_LATENCY, "strata": _LLAMA_LATENCY,
+                 "hrx_loom": _HRX_LOOM_LATENCY}
 
 
 def parse_prometheus(text: str) -> dict[str, float]:
@@ -88,7 +100,7 @@ _HIST_SAMPLE = re.compile(r'^([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{([^}]*)\})?\s+([-+0-
 _LE_LABEL = re.compile(r'\ble="([^"]*)"')
 
 
-def parse_histogram(text: str, base: str) -> dict[str, Any] | None:
+def parse_histogram(text: str, base: str, label_filters: dict[str, str] | None = None) -> dict[str, Any] | None:
     """Read one cumulative Prometheus histogram as ``{count, sum, buckets}``.
 
     ``le`` keeps the wire spelling for ``+Inf`` because it is not a JSON number;
@@ -105,6 +117,11 @@ def parse_histogram(text: str, base: str) -> dict[str, Any] | None:
         if not match:
             continue
         name, labels, raw = match.group(1), match.group(2) or "", match.group(3)
+        if label_filters and any(
+            not re.search(rf'(?:^|,)\s*{re.escape(key)}="{re.escape(value)}"(?:,|$)', labels)
+            for key, value in label_filters.items()
+        ):
+            continue
         try:
             value = float(raw)
         except ValueError:
@@ -252,7 +269,10 @@ def extract(engine: str, metrics_text: str, slots: Any = None) -> dict[str, Any]
     stats.pop("prefix_cache_hits_total", None)
     latency: dict[str, Any] = {}
     for family, base in (_LATENCY_MAPS.get(engine) or {}).items():
-        parsed = parse_histogram(metrics_text, base)
+        # Loom request durations include failed and rejected outcomes; publish only completed
+        # requests as end-to-end completion latency. Other Loom histogram labels are summed.
+        filters = {"outcome": "completed"} if engine == "hrx_loom" and family == "e2e" else None
+        parsed = parse_histogram(metrics_text, base, filters)
         if parsed is not None:
             latency[family] = parsed
     if latency:

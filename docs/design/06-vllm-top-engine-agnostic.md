@@ -47,6 +47,9 @@
    | SGLang | `/get_server_info` | /metrics `sglang:*` (num_running_reqs, num_queue_reqs, token_usage, gen_throughput) |
    | TGI | `/info` | /metrics `tgi_*` (tgi_queue_size, tgi_batch_current_size, tgi_request_*) |
    | Generic OpenAI | `/v1/models` | model list only; state `limited metrics` |
+   | HRX Loom (gateway worker) | gateway health reports engine `hrx_loom` | gateway-normalized active/queued requests, input/output token totals, completed requests, first-output and completed-request latency; KV cache, prefix cache, queue wait, and inter-token latency are unavailable |
+
+   HRX Loom engine statistics are read from the registered worker's `/metrics` endpoint by the gateway and exposed through its worker `engine_stats` object. The end-to-end latency histogram includes only `outcome="completed"`; missing Loom series remain absent so clients render them as unknown rather than zero. Direct vllm-top collection also normalizes the Loom `loom_serve_model_*` scrape when configured against that endpoint.
 
 3. **Continuous lifecycle:**
    - Instances have states `up`, `down` (socket gone or polls failing for ≥ 3 intervals, kept visible for 5 min with

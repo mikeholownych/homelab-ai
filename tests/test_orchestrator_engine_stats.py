@@ -28,6 +28,25 @@ llamacpp:requests_deferred 2
 llamacpp:kv_cache_usage_ratio 0.5
 """
 
+HRX_LOOM = """# TYPE loom_serve_model_active_requests gauge
+loom_serve_model_active_requests{model="Qwen/Qwen4-35B-A3B",kind="text"} 1
+loom_serve_model_queued_requests{model="Qwen/Qwen4-35B-A3B",kind="text"} 2
+loom_serve_model_input_tokens_total{model="Qwen/Qwen4-35B-A3B",kind="text"} 1200
+loom_serve_model_output_tokens_total{model="Qwen/Qwen4-35B-A3B",kind="text"} 340
+loom_serve_model_completed_total{model="Qwen/Qwen4-35B-A3B",kind="text"} 21
+loom_serve_model_first_output_seconds_bucket{model="Qwen/Qwen4-35B-A3B",kind="text",le="0.1"} 4
+loom_serve_model_first_output_seconds_bucket{model="Qwen/Qwen4-35B-A3B",kind="text",le="+Inf"} 4
+loom_serve_model_first_output_seconds_sum{model="Qwen/Qwen4-35B-A3B",kind="text"} 0.8
+loom_serve_model_first_output_seconds_count{model="Qwen/Qwen4-35B-A3B",kind="text"} 4
+loom_serve_model_request_duration_seconds_bucket{model="Qwen/Qwen4-35B-A3B",kind="text",outcome="completed",le="1"} 3
+loom_serve_model_request_duration_seconds_bucket{model="Qwen/Qwen4-35B-A3B",kind="text",outcome="completed",le="+Inf"} 3
+loom_serve_model_request_duration_seconds_sum{model="Qwen/Qwen4-35B-A3B",kind="text",outcome="completed"} 3.6
+loom_serve_model_request_duration_seconds_count{model="Qwen/Qwen4-35B-A3B",kind="text",outcome="completed"} 3
+loom_serve_model_request_duration_seconds_bucket{model="Qwen/Qwen4-35B-A3B",kind="text",outcome="rejected",le="+Inf"} 5
+loom_serve_model_request_duration_seconds_sum{model="Qwen/Qwen4-35B-A3B",kind="text",outcome="rejected"} 0.2
+loom_serve_model_request_duration_seconds_count{model="Qwen/Qwen4-35B-A3B",kind="text",outcome="rejected"} 5
+"""
+
 
 def test_vllm_series_are_mapped_to_neutral_names():
     stats = extract("vllm", VLLM)
@@ -49,6 +68,22 @@ def test_unknown_engine_or_empty_metrics_yield_nothing():
     assert extract("unknown", VLLM) is None
     assert extract("vllm", "# nothing here\n") is None
     assert extract("llama.cpp", "garbage line\nnot_a_metric{x=\"y\"} NaN\n") is None
+
+
+def test_hrx_loom_maps_reported_counters_and_completed_only_latency():
+    stats = extract("hrx_loom", HRX_LOOM)
+    assert stats["requests_running"] == 1 and stats["requests_waiting"] == 2
+    assert stats["prompt_tokens_total"] == 1200 and stats["generation_tokens_total"] == 340
+    assert stats["requests_completed_total"] == 21
+    assert "kv_cache_usage" not in stats and stats["prefix_cache_hit_ratio"] is None
+    assert set(stats["latency"]) == {"ttft", "e2e"}
+    assert stats["latency"]["ttft"]["count"] == 4
+    assert stats["latency"]["e2e"]["count"] == 3
+    assert stats["latency"]["e2e"]["sum"] == 3.6
+
+
+def test_hrx_loom_without_metrics_returns_unknown():
+    assert extract("hrx_loom", "# no series\n") is None
 
 
 def test_parser_sums_labelled_samples_and_ignores_comments():
@@ -104,6 +139,38 @@ class _Engine(BaseHTTPRequestHandler):
 
     def log_message(self, *a):
         return
+
+
+class _LoomMetrics(BaseHTTPRequestHandler):
+    def do_GET(self):  # noqa: N802
+        if self.headers.get("Authorization") != "Bearer loom-worker-token":
+            self.send_response(401); self.end_headers(); return
+        body = HRX_LOOM.encode()
+        self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+
+    def log_message(self, *a):
+        return
+
+
+def test_health_publishes_hrx_loom_engine_stats_without_inventing_cache_fields():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _LoomMetrics)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        w = worker("loom-worker")
+        object.__setattr__(w, "endpoint", f"http://127.0.0.1:{server.server_address[1]}")
+        object.__setattr__(w, "auth_token", "loom-worker-token")
+        object.__setattr__(w, "engine", "hrx_loom")
+        health = HealthManager(CapabilityRegistry([w]), {}, MetricsRegistry())
+        health.collect_all_engine_stats()
+        _, payload = health.check()
+        stats = payload["workers"]["loom-worker"]["engine_stats"]
+        assert stats["requests_running"] == 1 and stats["requests_waiting"] == 2
+        assert stats["requests_completed_total"] == 21
+        assert stats["latency"]["e2e"]["count"] == 3
+        assert "kv_cache_usage" not in stats and stats["prefix_cache_hit_ratio"] is None
+        assert "loom-worker-token" not in json.dumps(payload)
+    finally:
+        server.shutdown(); server.server_close()
 
 
 def test_health_publishes_pool_engine_and_stats_without_exposing_credentials():
