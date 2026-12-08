@@ -6,6 +6,9 @@ hrx_loom_group: "{{ host_runtime_account.group | default(hrx_loom_user) }}"
 hrx_loom_home: "{{ host_runtime_account.home | default('/var/lib/aihost-runtime') }}"
 hrx_loom_python: /usr/bin/python3
 hrx_loom_root: /var/lib/local-ai/hrx-loom
+hrx_loom_cache_dir: "{{ hrx_loom_root }}/cache"
+hrx_loom_hf_home: "{{ hrx_loom_cache_dir }}/huggingface"
+hrx_loom_hub_cache: "{{ hrx_loom_hf_home }}/hub"
 hrx_loom_venv: /var/lib/local-ai/hrx-loom/venv
 hrx_loom_model_dir: /var/lib/local-ai/models/loom/Qwen4-35B-A3B
 hrx_loom_listen: 127.0.0.1:8080

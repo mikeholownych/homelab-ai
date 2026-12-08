@@ -74,6 +74,7 @@
       loop:
         - "{{ hrx_loom_root }}"
         - "{{ hrx_loom_root }}/wheels"
+        - "{{ hrx_loom_hub_cache }}"
         - "{{ hrx_loom_model_dir | dirname }}"
       when: not ansible_check_mode
 
@@ -132,6 +133,9 @@
       become_user: "{{ hrx_loom_user }}"
       environment:
         HOME: "{{ hrx_loom_home }}"
+        HF_HOME: "{{ hrx_loom_hf_home }}"
+        HF_HUB_CACHE: "{{ hrx_loom_hub_cache }}"
+        HUGGINGFACE_HUB_CACHE: "{{ hrx_loom_hub_cache }}"
       async: 21600
       poll: 15
       register: hrx_loom_fetch
