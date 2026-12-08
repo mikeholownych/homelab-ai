@@ -111,6 +111,7 @@
           - install
           - --disable-pip-version-check
           - --require-hashes
+          - "--find-links={{ hrx_loom_root }}/wheels"
           - -r
           - "{{ hrx_loom_root }}/requirements.lock"
       register: hrx_loom_pip
