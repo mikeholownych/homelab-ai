@@ -22,7 +22,9 @@ from typing import Any
 
 # Leave a small margin because the deadline is established before the summary's duration clock starts.
 DURATION_SECONDS = 1810
-MAX_REQUESTS = 1500
+# Keep a bounded request margin above the rate needed to fill the full timed phase.
+# The 1810-second deadline, not this cap, is the sustained duration limit.
+MAX_REQUESTS = 1520
 RATE_PER_MINUTE = 50
 MAX_TOKENS = 128
 CONCURRENCY = 8

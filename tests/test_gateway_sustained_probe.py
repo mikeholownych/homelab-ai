@@ -16,7 +16,7 @@ def test_sustained_probe_envelope_is_bounded_and_meets_qualification_duration() 
     assert probe.DURATION_SECONDS == 30 * 60 + 10
     assert probe.CONCURRENCY == 8
     assert probe.RATE_PER_MINUTE == 50
-    assert probe.MAX_REQUESTS == 1500
+    assert probe.MAX_REQUESTS > probe.RATE_PER_MINUTE * probe.DURATION_SECONDS / 60
     assert probe.MAX_TOKENS == 128
     probe.validate_envelope(4, 128)
     import pytest
