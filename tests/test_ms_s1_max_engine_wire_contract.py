@@ -78,10 +78,30 @@ def test_host_not_in_lab_inventory():
 
 def test_loom_checks_listen_port_before_stopping_production_engines():
     tasks = (ROOT / "roles/hrx_loom/tasks/main.yml").read_text()
-    port_check = tasks.index("Require the configured Loom listen port to be available")
+    port_check = tasks.index("Require the configured Loom listen port to be free before starting the GPU owner")
     gpu_stop = tasks.index("Stop and disable incumbent GPU engines before Loom gets exclusive access")
     assert port_check < gpu_stop
     assert "state: stopped" in tasks[port_check:gpu_stop]
+
+
+def test_loom_reconcile_preserves_an_already_running_managed_model_server():
+    role_tasks = load("roles/hrx_loom/tasks/main.yml")
+    loom_block = next(task["block"] for task in role_tasks if task["name"] == "Install and run pinned Qwen4 on the integrated GPU")
+    service_probe = next(task for task in loom_block if task["name"] == "Inspect whether the managed Loom server is already running")
+    port_check = next(task for task in loom_block if task["name"] == "Require the configured Loom listen port to be free before starting the GPU owner")
+    gpu_wait = next(task for task in loom_block if task["name"] == "Wait until incumbent GPU allocations have been released")
+    gpu_stop = next(task for task in loom_block if task["name"] == "Stop and disable incumbent GPU engines before Loom gets exclusive access")
+
+    assert service_probe["ansible.builtin.command"]["argv"] == [
+        "systemctl",
+        "is-active",
+        "{{ hrx_loom_service }}",
+    ]
+    assert service_probe["changed_when"] is False
+    assert service_probe["check_mode"] is False
+    assert loom_block.index(service_probe) < loom_block.index(port_check) < loom_block.index(gpu_stop)
+    assert port_check["when"] == ["not ansible_check_mode", "hrx_loom_service_active.rc != 0"]
+    assert gpu_wait["when"] == ["not ansible_check_mode", "hrx_loom_service_active.rc != 0"]
 
 
 def test_gpu_stack_stays_rocm_only():
