@@ -234,28 +234,30 @@ def test_vllm_top_explicit_gateway_workers_disable_local_discovery():
     assert all("http://127.0.0.1:8010#" in line for line in rendered.splitlines() if line.startswith("url = "))
 
 
-def test_ms_s1_vllm_top_uses_loom_metrics_without_waiting_on_retired_workers():
+def test_ms_s1_vllm_top_uses_gateway_loom_metrics_without_duplicate_direct_instance():
     hv = load(f"inventory/production/host_vars/{HOST}.yml")
-    assert hv["vllm_top_console_gateway_workers"] == []
-    assert hv["vllm_top_console_loom_instance_enabled"] is True
+    assert hv["vllm_top_console_gateway_workers"] == ["ms-s1-hrx-loom-qwen4"]
+    assert hv["vllm_top_console_loom_instance_enabled"] is False
     config = (ROOT / "roles/vllm_top_console/templates/vllm-top-config.toml.j2").read_text()
     rendered = jinja_env().from_string(config).render(
-        vllm_top_console_gateway_workers=[],
-        vllm_top_console_loom_instance_enabled=True,
+        vllm_top_console_gateway_workers=hv["vllm_top_console_gateway_workers"],
+        vllm_top_console_loom_instance_enabled=False,
         vllm_top_console_loom_url="http://127.0.0.1:18080",
         vllm_top_console_gateway_port=8010,
     )
     assert "auto_discover = false" in rendered
-    assert 'name = "hrx-loom-qwen4"' in rendered
-    assert 'kind = "direct"' in rendered
-    assert 'url = "http://127.0.0.1:18080"' in rendered
+    assert 'name = "ms-s1-hrx-loom-qwen4"' in rendered
+    assert 'kind = "gateway"' in rendered
+    assert 'url = "http://127.0.0.1:8010#ms-s1-hrx-loom-qwen4"' in rendered
+    assert 'name = "hrx-loom-qwen4"' not in rendered
+    assert rendered.count("[[instances]]") == 1
 
     service = (ROOT / "roles/vllm_top_console/templates/vllm-top-console.service.j2").read_text()
     env = jinja_env()
     env.filters["quote"] = shlex.quote
     rendered_service = env.from_string(service).render(
-        vllm_top_console_gateway_workers=[],
-        vllm_top_console_loom_instance_enabled=True,
+        vllm_top_console_gateway_workers=hv["vllm_top_console_gateway_workers"],
+        vllm_top_console_loom_instance_enabled=False,
         vllm_top_console_user="mike",
         vllm_top_console_tty="tty1",
         vllm_top_console_binary_dest="/usr/local/bin/vllm-top",
@@ -264,8 +266,8 @@ def test_ms_s1_vllm_top_uses_loom_metrics_without_waiting_on_retired_workers():
         vllm_top_console_gateway_port=8010,
         vllm_top_console_gateway_wait_seconds=90,
     )
-    assert "ExecStartPre=" not in rendered_service
-    assert "After=multi-user.target network-online.target getty@tty1.service" in rendered_service
+    assert "ExecStartPre=" in rendered_service
+    assert "After=multi-user.target network-online.target aihost-orchestrator-gateway.service getty@tty1.service" in rendered_service
 
 
 def test_grafana_scrapes_ms_s1_under_the_aihost_job():

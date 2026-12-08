@@ -359,8 +359,8 @@ monitoring_hrx_loom_metrics_url: "{{ 'http://127.0.0.1:18080/metrics' if hrx_loo
 node_exporter_disabled_collectors: [xfs]
 # TTY1 monitoring console (vllm-top, built from ~/Projects/vllm-top)
 vllm_top_console_enabled: true
-vllm_top_console_gateway_workers: []
-vllm_top_console_loom_instance_enabled: true
+vllm_top_console_gateway_workers: [ms-s1-hrx-loom-qwen4]
+vllm_top_console_loom_instance_enabled: false
 # Scheduled lifecycle timers are OFF on the host, exactly as on ai-5820-01: reconciliation runs from the controller
 # (roles/reconcile_controller, aihost-reconcile-ai-ms-s1-max-01.timer) because the gateway CA key lives there, and
 # there is no /opt/local-ai snapshot on the appliance for the on-host runner.
