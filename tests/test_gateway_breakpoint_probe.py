@@ -13,6 +13,49 @@ def test_breakpoint_probe_supports_the_documented_bounded_levels() -> None:
     assert probe.BREAKPOINT_LEVELS == (1, 2, 4, 8, 16, 32, 64)
 
 
+def test_ms1_breakpoint_route_uses_the_locked_loom_model_profile() -> None:
+    import yaml
+
+    play = yaml.safe_load((REPO_ROOT / "playbooks/gateway_breakpoint_probe.yml").read_text())[0]
+    host = yaml.safe_load((REPO_ROOT / "inventory/production/host_vars/ai-ms-s1-max-01.yml").read_text())
+    worker = next(item for item in host["orchestrator_gateway_workers"]
+                  if item["worker_id"] == "ms-s1-hrx-loom-qwen4")
+    assert play["vars"]["gateway_breakpoint_models"]["ai-ms-s1-max-01"] == "engineering/qwen4-loom"
+    assert play["vars"]["gateway_breakpoint_expected_workers"]["ai-ms-s1-max-01"] == worker["worker_id"]
+    assert worker["max_concurrency"] == worker["resource_envelope"]["text_rows"] == 4
+
+
+def test_breakpoint_probe_passes_through_the_requested_token_cap(monkeypatch, tmp_path, capsys) -> None:
+    import io
+    import json
+
+    captured = {}
+    class FakeGateway:
+        def __init__(self, *args):
+            pass
+
+    def fake_stream(_gateway, prompt, max_tokens, request_id):
+        captured["max_tokens"] = max_tokens
+        return {"status": 200, "route": "rule=alias:test;pool=loom;worker=worker-a;fallback=false",
+                "choice_indices": [0], "content_chars": 5, "done_count": 1,
+                "finish_reason": "stop", "failure_class": None}
+
+    monkeypatch.setattr(probe, "Gateway", FakeGateway)
+    monkeypatch.setattr(probe, "stream_request", fake_stream)
+    monkeypatch.setattr("sys.stdin", io.StringIO('{"qualification":"redacted-fixture"}'))
+    output = tmp_path / "probe.json"
+    monkeypatch.setattr("sys.argv", [
+        "gateway_breakpoint_probe.py", "--base", "https://gateway.invalid", "--model", "engineering/qwen4-loom",
+        "--expected-worker", "worker-a", "--ca", "unused.pem", "--run-id", "testRun123", "--level", "1",
+        "--max-tokens", "128", "--output", str(output),
+    ])
+    assert probe.main() == 0
+    assert captured["max_tokens"] == 128
+    record = json.loads(output.read_text())
+    assert record["max_tokens"] == 128
+    assert "redacted-fixture" not in output.read_text()
+
+
 def test_breakpoint_grading_requires_expected_worker_and_complete_stream() -> None:
     row = {
         "status": 200,

@@ -57,7 +57,9 @@ LoadCredential=client-token:{{ orchestrator_gateway_client_token_file }}
 LoadCredential=opencode-client-token:{{ orchestrator_gateway_client_token_extra_file }}
 {% endif %}
 {% for worker in orchestrator_gateway_workers %}
+{% if worker.auth_mode | default('bearer') != 'none' %}
 LoadCredential={{ worker.credential_name }}:{{ worker.credential_source }}
+{% endif %}
 {% endfor %}
 {% if orchestrator_gateway_remote_host %}
 LoadCredential=gateway-tls-key:{{ orchestrator_gateway_tls_key }}

@@ -8,17 +8,20 @@ import urllib.request
 
 
 def ready(spec):
-    token_path = spec.get("token_file", "")
-    if not os.path.isabs(token_path):
-        root = os.environ.get("CREDENTIALS_DIRECTORY", "")
-        if not root:
-            return False
-        token_path = os.path.join(root, token_path)
     try:
-        with open(token_path, encoding="utf-8") as stream:
-            token = stream.read().strip()
+        headers = {}
+        if spec.get("auth_mode", "bearer") != "none":
+            token_path = spec.get("token_file", "")
+            if not os.path.isabs(token_path):
+                root = os.environ.get("CREDENTIALS_DIRECTORY", "")
+                if not root:
+                    return False
+                token_path = os.path.join(root, token_path)
+            with open(token_path, encoding="utf-8") as stream:
+                token = stream.read().strip()
+            headers["Authorization"] = "Bearer " + token
         endpoint = spec["endpoint"].rstrip("/") + "/v1/models"
-        request = urllib.request.Request(endpoint, headers={"Authorization": "Bearer " + token})
+        request = urllib.request.Request(endpoint, headers=headers)
         with urllib.request.urlopen(request, timeout=5) as response:
             return response.status == 200
     except (OSError, KeyError, TypeError, ValueError, urllib.error.URLError):

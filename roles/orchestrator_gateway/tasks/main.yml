@@ -5,17 +5,34 @@
       # exactly orchestrator_gateway_production_worker_count production workers (2 unless the host declares
       # otherwise); candidates (R4) are additional
       - >-
-        (orchestrator_gateway_workers | rejectattr('role', 'defined') | list | length)
-        + (orchestrator_gateway_workers | selectattr('role', 'defined') | selectattr('role', 'equalto', 'production')
-           | list | length) == orchestrator_gateway_production_worker_count | int
+        (orchestrator_gateway_workers | selectattr('state', 'undefined')
+         | rejectattr('role', 'defined') | list | length)
+        + (orchestrator_gateway_workers | selectattr('state', 'defined')
+           | rejectattr('state', 'equalto', 'stopped') | rejectattr('role', 'defined') | list | length)
+        + (orchestrator_gateway_workers | selectattr('state', 'undefined')
+           | selectattr('role', 'defined') | selectattr('role', 'equalto', 'production') | list | length)
+        + (orchestrator_gateway_workers | selectattr('state', 'defined')
+           | rejectattr('state', 'equalto', 'stopped') | selectattr('role', 'defined')
+           | selectattr('role', 'equalto', 'production') | list | length)
+        == orchestrator_gateway_production_worker_count | int
       - orchestrator_gateway_port == 8010
       - orchestrator_gateway_local_listener_mode == "local"
       - >-
-        orchestrator_gateway_workers | selectattr('credential_name', 'defined') | list | length
+        (orchestrator_gateway_workers | rejectattr('auth_mode', 'defined') | list | length)
+        + (orchestrator_gateway_workers | selectattr('auth_mode', 'defined') | selectattr('auth_mode', 'equalto', 'bearer') | list | length)
+        + (orchestrator_gateway_workers | selectattr('auth_mode', 'defined') | selectattr('auth_mode', 'equalto', 'none') | list | length)
         == orchestrator_gateway_workers | length
       - >-
-        orchestrator_gateway_workers | selectattr('credential_source', 'defined') | list | length
+        (orchestrator_gateway_workers | selectattr('auth_mode', 'defined') | selectattr('auth_mode', 'equalto', 'none') | list | length)
+        + (orchestrator_gateway_workers | selectattr('credential_name', 'defined') | list | length)
         == orchestrator_gateway_workers | length
+      - >-
+        (orchestrator_gateway_workers | selectattr('auth_mode', 'defined') | selectattr('auth_mode', 'equalto', 'none') | list | length)
+        + (orchestrator_gateway_workers | selectattr('credential_source', 'defined') | list | length)
+        == orchestrator_gateway_workers | length
+      - >-
+        orchestrator_gateway_workers | selectattr('auth_mode', 'defined') | selectattr('auth_mode', 'equalto', 'none')
+        | rejectattr('endpoint', 'match', '^http://127\\.0\\.0\\.1:') | list | length == 0
       - orchestrator_gateway_http_dispatch_limit | int > 0
       - orchestrator_gateway_http_client_dispatch_limit | int > 0
       - orchestrator_gateway_http_client_dispatch_limit | int <= orchestrator_gateway_http_dispatch_limit | int

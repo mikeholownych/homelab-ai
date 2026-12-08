@@ -66,18 +66,25 @@ profile through a later committed controller pin before moving to the other host
 1. **Baseline:** Send one bounded request per in-scope host/model/provider route, once non-streaming and once streaming.
    Include default/auto paths if retained in the support envelope. Verify the semantic response shape, finish metadata,
    usage when emitted, route/worker identity, and empty queue afterward.
-2. **Normal ramp:** Send single batches at concurrency `1`, `2`, `4`, and `8`. Inspect the batch and host state after
-   every level. Do not submit the next level after any failure.
-3. **Sustained plateau:** Hold concurrency `8` for at least 30 minutes at no more than 50 requests/minute and 1,500
-   requests total. Keep the mixed profile above, cache bypassed, and retries disabled. Sample host/gateway resources,
+2. **Normal ramp:** Send single batches at concurrency `1`, `2`, `4`, then the next level supported by the target's
+   pinned serving profile. Inspect the batch and host state after every level. Do not submit the next level after any
+   failure. For MS-S1 HRX Loom, the locked Qwen4 model card declares four text execution rows, so the normal ramp ends
+   at `4`.
+3. **Sustained plateau:** Hold the target's declared serving concurrency for at least 30 minutes at no more than 50
+   requests/minute and 1,500 requests total. For MS-S1 HRX Loom this is concurrency `4`; for the existing 5820 profile
+   it remains `8`. Keep the mixed profile above, cache bypassed, and retries disabled. Sample host/gateway resources,
    readiness, workers, queue, routes, and errors at least every 10 seconds. Any phase stop condition ends generation and
    requires immediate incident capture and recovery.
 4. **Production admission behavior:** In a separate bounded batch, send 16 requests with the normal per-client limit
    of 8. Verify no more than 8 are admitted, overload responses carry the documented status/body/header, rejected work
    is not counted as completed or safely retryable without dispatch evidence, and the queue drains. This phase ends
    after that single batch whether it passes or fails.
-5. **Breaking point:** The normal per-client executor cap is 8 and the global executor cap is 32. If the preceding
-   evidence shows that admission shielding prevents a backend boundary from being measured, commit and pin a temporary
+5. **Breaking point:** The normal per-client executor cap is 8 and the global executor cap is 32. Run one bounded batch
+   above the target's declared serving concurrency, stopping at the first overload response or provider/worker failure.
+   For MS-S1 HRX Loom, test concurrency `8` after a passing four-row plateau; this checks the gateway's admission
+   boundary around the model's four execution rows. Do not increase Loom's declared worker concurrency beyond those
+   four rows to force a backend failure. If the preceding evidence shows that admission shielding prevents a backend
+   boundary from being measured on another profile, commit and pin a temporary
    test profile for the target host with per-client and global limits both set to 64 and the existing qualification
    client's request quota set to 100/minute. The current 60/minute quota would reject some requests in a 64-request burst
    before dispatch and would confound the backend boundary. Do not rotate or expose the credential. Keep all other

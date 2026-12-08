@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from orchestrator_runtime.runtime import OpenAIProviderAdapter, ProviderError
+from orchestrator_gateway.__main__ import worker_records
 
 
 def test_nonstream_adapter_rejects_missing_or_multiple_backend_choices(monkeypatch):
@@ -63,11 +64,13 @@ def test_provider_503_is_not_authoritative_proof_of_pre_dispatch_rejection(monke
     assert raised.value.pre_generation is False
 
 
-def _serve_sse(events: list[str]):
+def _serve_sse(events: list[str], captured_headers: dict[str, str | None] | None = None):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
         def do_POST(self):
+            if captured_headers is not None:
+                captured_headers["authorization"] = self.headers.get("Authorization")
             length = int(self.headers.get("Content-Length", "0"))
             self.rfile.read(length)
             self.send_response(200)
@@ -129,3 +132,58 @@ def test_stream_adapter_rejects_multiple_or_nonzero_choice_indices():
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+
+
+def test_authless_worker_adapter_omits_authorization_for_nonstream_and_stream():
+    body = {"choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"},
+                         "finish_reason": "stop"}]}
+    seen = {}
+    adapter = OpenAIProviderAdapter("http://127.0.0.1:9", "")
+    # Non-stream requests expose headers to the transport in one place.
+    def fake_send(path, payload, headers, *args, **kwargs):
+        seen["nonstream"] = dict(headers)
+        return 200, json.dumps(body).encode()
+    adapter._send = fake_send
+    adapter.complete({"messages": [{"role": "user", "content": "hi"}]}, timeout=1)
+    assert "Authorization" not in seen["nonstream"]
+
+    events = [json.dumps({"choices": [{"index": 0, "delta": {"content": "ok"}, "finish_reason": None}]}),
+              json.dumps({"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}), "[DONE]"]
+    captured = {}
+    server, thread = _serve_sse(events, captured)
+    try:
+        stream_adapter = OpenAIProviderAdapter(f"http://127.0.0.1:{server.server_address[1]}", "")
+        stream_adapter.complete({"messages": [{"role": "user", "content": "hi"}], "stream": True},
+                                timeout=2, on_stream_start=lambda: None, on_stream_chunk=lambda _chunk: None)
+        assert captured["authorization"] is None
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_worker_records_loads_explicit_authless_loopback_worker_without_token_file(monkeypatch):
+    spec = {
+        "worker_id": "loom", "auth_mode": "none", "endpoint": "http://127.0.0.1:18080",
+        "public_model_id": "engineering/qwen4-loom", "model_id": "Qwen/Qwen4-35B-A3B",
+        "revision": "card-a-checkpoint-b-model-c", "artifact_digest": "sha256:" + "a" * 64,
+        "runtime_image_digest": "sha256:" + "b" * 64, "topology": "hrx-loom",
+        "gpu_assignment": ["integrated-gpu-0"], "capabilities": [], "context_limit": 32768,
+        "max_concurrency": 1, "resource_envelope": {"source": "inventory"},
+        "evidence_ids": ["direct-smoke"], "registry_version": 1,
+        "measured_at": "2026-12-08T00:00:00+00:00", "valid_until": "2026-12-09T00:00:00+00:00",
+        "status": "provisional", "pool": "loom", "engine": "hrx_loom",
+    }
+    monkeypatch.setenv("ORCHESTRATOR_WORKER_SPECS", json.dumps([spec]))
+    records = worker_records()
+    assert len(records) == 1
+    assert records[0].auth_token is None
+    assert records[0].engine == "hrx_loom"
+
+
+def test_worker_records_excludes_stopped_inventory_entries(monkeypatch):
+    spec = {
+        "worker_id": "stopped", "state": "stopped", "endpoint": "http://127.0.0.1:8112",
+    }
+    monkeypatch.setenv("ORCHESTRATOR_WORKER_SPECS", json.dumps([spec]))
+    assert worker_records() == []

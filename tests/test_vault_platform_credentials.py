@@ -130,6 +130,23 @@ class VaultPlatformCredentialContractTests(unittest.TestCase):
             self.assertEqual(captured["authorization"], "Bearer fixture-worker-token")
             self.assertEqual(captured["timeout"], 5)
 
+    def test_gateway_readiness_probes_authless_loopback_worker_without_authorization(self):
+        readiness = load_gateway_readiness("vault_gateway_readiness_authless")
+        captured = {}
+
+        class Response:
+            status = 200
+            def __enter__(self): return self
+            def __exit__(self, *_args): return False
+
+        def fake_urlopen(request, timeout):
+            captured["authorization"] = request.get_header("Authorization")
+            return Response()
+
+        with patch.object(readiness.urllib.request, "urlopen", side_effect=fake_urlopen):
+            self.assertTrue(readiness.ready({"auth_mode": "none", "endpoint": "http://127.0.0.1:18080"}))
+        self.assertIsNone(captured["authorization"])
+
     def test_gateway_readiness_ignores_workers_stopped_for_candidate_qualification(self):
         readiness = load_gateway_readiness("vault_gateway_readiness_stopped")
         specs = [

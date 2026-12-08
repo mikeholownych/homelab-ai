@@ -239,6 +239,9 @@ impl MetricsSource for DirectSource {
             let slots = self.fetch_slots();
             return Ok(normalize_llamacpp_samples(&samples, model.as_deref(), slots.as_ref()));
         }
+        if samples.iter().any(|s| s.name.starts_with("loom_serve_model_")) {
+            return Ok(normalize_hrx_loom_samples(&samples));
+        }
         Ok(samples)
     }
 }
@@ -348,6 +351,44 @@ pub fn normalize_llamacpp_samples(
             labels.insert("model_name".to_string(), m.to_string());
         }
         out.push(Sample { name: "vllm:request_success_total".to_string(), labels, value: done });
+    }
+    out
+}
+
+/// Translate HRX Loom's Prometheus families onto the neutral series consumed by vllm-top.
+/// Only Loom's published signals are mapped; absent KV, queue-wait, and inter-token latency
+/// families remain absent so the UI reports them as unavailable instead of zero.
+pub fn normalize_hrx_loom_samples(samples: &[Sample]) -> Vec<Sample> {
+    let mut out = Vec::new();
+    for sample in samples {
+        let (name, require_completed) = match sample.name.as_str() {
+            "loom_serve_model_active_requests" => ("vllm:num_requests_running", false),
+            "loom_serve_model_queued_requests" => ("vllm:num_requests_waiting", false),
+            "loom_serve_model_input_tokens_total" => ("vllm:prompt_tokens_total", false),
+            "loom_serve_model_output_tokens_total" => ("vllm:generation_tokens_total", false),
+            "loom_serve_model_completed_total" => ("vllm:request_success_total", false),
+            "loom_serve_model_first_output_seconds_bucket" => ("vllm:time_to_first_token_seconds_bucket", false),
+            "loom_serve_model_first_output_seconds_count" => ("vllm:time_to_first_token_seconds_count", false),
+            "loom_serve_model_first_output_seconds_sum" => ("vllm:time_to_first_token_seconds_sum", false),
+            "loom_serve_model_request_duration_seconds_bucket" => ("vllm:e2e_request_latency_seconds_bucket", true),
+            "loom_serve_model_request_duration_seconds_count" => ("vllm:e2e_request_latency_seconds_count", true),
+            "loom_serve_model_request_duration_seconds_sum" => ("vllm:e2e_request_latency_seconds_sum", true),
+            _ => continue,
+        };
+        if require_completed && sample.label("outcome") != Some("completed") {
+            continue;
+        }
+        let mut labels = std::collections::BTreeMap::new();
+        if let Some(model) = sample.label("model") {
+            labels.insert("model_name".to_string(), model.to_string());
+        }
+        if let Some(le) = sample.label("le") {
+            labels.insert("le".to_string(), le.to_string());
+        }
+        if sample.name == "loom_serve_model_completed_total" {
+            labels.insert("finished_reason".to_string(), "completed".to_string());
+        }
+        out.push(Sample { name: name.to_string(), labels, value: sample.value });
     }
     out
 }
@@ -852,5 +893,45 @@ llamacpp:requests_processing 1
         assert_eq!(dec.prompt_tokens, 1000.0, "must not double-count prompt tokens once decoding starts");
         assert_eq!(dec.prompt_in_flight, Some(0.0));
         assert_eq!(dec.generation_tokens, 60.0);
+    }
+}
+
+#[cfg(test)]
+mod hrx_loom_tests {
+    use super::normalize_hrx_loom_samples;
+    use crate::metrics::Snapshot;
+    use crate::promparse;
+
+    #[test]
+    fn maps_only_live_loom_metrics_and_keeps_unpublished_families_unavailable() {
+        const LOOM: &str = r#"
+loom_serve_model_active_requests{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1"} 1
+loom_serve_model_queued_requests{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1"} 2
+loom_serve_model_input_tokens_total{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1"} 500
+loom_serve_model_output_tokens_total{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1"} 50
+loom_serve_model_completed_total{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1"} 3
+loom_serve_model_first_output_seconds_bucket{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1",le="1"} 2
+loom_serve_model_first_output_seconds_bucket{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1",le="+Inf"} 3
+loom_serve_model_first_output_seconds_count{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1"} 3
+loom_serve_model_first_output_seconds_sum{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1"} 1.5
+loom_serve_model_request_duration_seconds_bucket{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1",outcome="completed",le="5"} 3
+loom_serve_model_request_duration_seconds_bucket{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1",outcome="failed",le="5"} 1
+loom_serve_model_request_duration_seconds_count{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1",outcome="completed"} 3
+loom_serve_model_request_duration_seconds_count{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1",outcome="failed"} 1
+loom_serve_model_request_duration_seconds_sum{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1",outcome="completed"} 6
+loom_serve_model_request_duration_seconds_sum{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1",outcome="failed"} 9
+loom_serve_model_observation{model="Qwen/Qwen4-35B-A3B",field="retained_bytes"} 4096
+"#;
+        let normalized = normalize_hrx_loom_samples(&promparse::parse(LOOM));
+        let snapshot = Snapshot::extract(&normalized);
+        assert_eq!(snapshot.model.as_deref(), Some("Qwen/Qwen4-35B-A3B"));
+        assert_eq!((snapshot.running, snapshot.waiting), (1.0, 2.0));
+        assert_eq!((snapshot.prompt_tokens, snapshot.generation_tokens), (500.0, 50.0));
+        assert_eq!(snapshot.success_total, 3.0);
+        assert_eq!((snapshot.ttft.count, snapshot.e2e.count), (3.0, 3.0));
+        assert!((snapshot.e2e.avg - 2.0).abs() < 1e-9, "failed request duration is excluded");
+        assert!(snapshot.has.ttft && snapshot.has.e2e);
+        assert!(!snapshot.has.kv && !snapshot.has.prefix && !snapshot.has.queue && !snapshot.has.itl);
+        assert!(normalized.iter().all(|s| !s.name.contains("observation")));
     }
 }

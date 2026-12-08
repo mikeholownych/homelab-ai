@@ -90,6 +90,70 @@ def test_freshness_timestamp_is_present_and_a_missing_gpu_tree_yields_valid_outp
     validate_exposition((out / "gpu.prom").read_text())
 
 
+def test_hrx_loom_metrics_are_bridged_through_the_existing_textfile_collector(tmp_path):
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    out = tmp_path / "metrics"
+    env_file = tmp_path / "monitoring.env"
+    env_file.write_text(
+        f"MONITORING_METRICS_TEXTFILE_DIR={out}\nMONITORING_LOG_DIR={tmp_path}/log\n"
+        f"MONITORING_ALERT_LOG_DIR={tmp_path}/alerts\nMONITORING_GPU_TEMP_STATE_DIR={tmp_path}/state\n"
+        "MONITORING_HRX_LOOM_METRICS_URL=http://127.0.0.1:18080/metrics\n"
+    )
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    mock = bin_dir / "curl"
+    mock.write_text(
+        '#!/bin/sh\n'
+        'case "$*" in\n'
+        '  *127.0.0.1:18080/metrics*)\n'
+        '    printf "%s\\n" "# HELP loom_serve_model_active_requests Current active Loom requests." '
+        '"# TYPE loom_serve_model_active_requests gauge" '
+        '"loom_serve_model_active_requests{model=\\\"Qwen/Qwen4-35B-A3B\\\"} 0" ;;\n'
+        '  *) exit 22 ;;\n'
+        'esac\n'
+    )
+    mock.chmod(0o755)
+    subprocess.run(
+        ["sh", str(SCRIPT)], check=True, capture_output=True, text=True,
+        env={**os.environ, "AIHOST_MONITORING_ENV": str(env_file), "AIHOST_HWMON_ROOT": str(empty),
+             "AIHOST_PCI_ROOT": str(empty), "PATH": f"{bin_dir}:{os.environ['PATH']}"},
+    )
+    text = (out / "hrx-loom.prom").read_text()
+    validate_exposition(text)
+    assert "aihost_hrx_loom_metrics_scrape_success 1" in text
+    assert 'loom_serve_model_active_requests{model="Qwen/Qwen4-35B-A3B"} 0' in text
+
+
+def test_hrx_loom_scrape_failure_replaces_stale_metrics_with_failure_state(tmp_path):
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    out = tmp_path / "metrics"
+    out.mkdir()
+    old = out / "hrx-loom.prom"
+    old.write_text("loom_serve_model_active_requests 9\\n")
+    env_file = tmp_path / "monitoring.env"
+    env_file.write_text(
+        f"MONITORING_METRICS_TEXTFILE_DIR={out}\nMONITORING_LOG_DIR={tmp_path}/log\n"
+        f"MONITORING_ALERT_LOG_DIR={tmp_path}/alerts\nMONITORING_GPU_TEMP_STATE_DIR={tmp_path}/state\n"
+        "MONITORING_HRX_LOOM_METRICS_URL=http://127.0.0.1:18080/metrics\n"
+    )
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    mock = bin_dir / "curl"
+    mock.write_text("#!/bin/sh\\nexit 22\\n")
+    mock.chmod(0o755)
+    subprocess.run(
+        ["sh", str(SCRIPT)], check=True, capture_output=True, text=True,
+        env={**os.environ, "AIHOST_MONITORING_ENV": str(env_file), "AIHOST_HWMON_ROOT": str(empty),
+             "AIHOST_PCI_ROOT": str(empty), "PATH": f"{bin_dir}:{os.environ['PATH']}"},
+    )
+    text = old.read_text()
+    validate_exposition(text)
+    assert "aihost_hrx_loom_metrics_scrape_success 0" in text
+    assert "loom_serve_model_active_requests" not in text
+
+
 REAL_LIMITS = {"pkg": 100_000, "vram": 105_000, "vram_ch_0": 105_000}      # what the Xe hwmon reports on this host
 
 

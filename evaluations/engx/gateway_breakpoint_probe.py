@@ -50,10 +50,13 @@ def main() -> int:
     parser.add_argument("--ca", required=True)
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--level", type=int, choices=BREAKPOINT_LEVELS, required=True)
+    parser.add_argument("--max-tokens", type=int, default=16)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     if not args.base.startswith("https://") or not re.fullmatch(r"[A-Za-z0-9]{8,64}", args.run_id):
         raise SystemExit("invalid TLS endpoint or run id")
+    if not 1 <= args.max_tokens <= 512:
+        raise SystemExit("max_tokens must be 1-512")
     if args.output.exists():
         raise SystemExit("refusing to overwrite existing evidence")
 
@@ -69,7 +72,7 @@ def main() -> int:
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.level) as pool:
         rows = list(pool.map(
             lambda index: stream_request(
-                gateway, prompt, max_tokens=16,
+                gateway, prompt, max_tokens=args.max_tokens,
                 request_id=f"gw-breakpoint-{args.run_id}-{args.level}-{index:03d}",
             ),
             range(args.level),
@@ -90,7 +93,7 @@ def main() -> int:
         "finished_at": datetime.now(timezone.utc).isoformat(),
         "concurrency": args.level,
         "requests": len(rows),
-        "max_tokens": 16,
+        "max_tokens": args.max_tokens,
         "passed": passed,
         "rows": rows,
         "limitations": ["one synthetic short-prompt batch", "no tool calls", "no response text or credentials recorded"],
@@ -100,6 +103,7 @@ def main() -> int:
         output.write(json.dumps(record, sort_keys=True, indent=2) + "\n")
     args.output.chmod(0o600)
     print(json.dumps({"passed": passed, "host": record["host"], "concurrency": args.level,
+                      "max_tokens": args.max_tokens,
                       "requests": len(rows), "statuses": [r.get("status") for r in rows],
                       "failure_classes": [r.get("failure_class") for r in rows if r.get("failure_class")],
                       "evidence": str(args.output)}))

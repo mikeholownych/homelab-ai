@@ -1,5 +1,6 @@
 """Phase 3a contract: ai-ms-s1-max-01 is a production peer, no longer a lab host."""
 import json
+import shlex
 from pathlib import Path
 
 import jinja2
@@ -76,8 +77,8 @@ def test_production_host_vars_promotion_contract():
     assert hv["storage_lvm"]["enabled"] is True
 
 
-def test_ms_s1_gateway_is_rocm_only():
-    """Phase 3c: the local gateway serves the ROCm alias from one HIP worker and never the Intel aliases."""
+def test_ms_s1_gateway_exposes_only_the_exclusive_qwen4_loom_route():
+    """The temporary Loom profile has one loopback-only Qwen4 worker and no inherited capabilities."""
     hv = load(f"inventory/production/host_vars/{HOST}.yml")
     assert hv["orchestrator_gateway_engine"] == "asgi"
     assert hv["orchestrator_gateway_remote_host"] == "10.0.8.6"
@@ -85,43 +86,35 @@ def test_ms_s1_gateway_is_rocm_only():
     assert hv["orchestrator_gateway_tls_sans"] == ["IP:10.0.8.6", "DNS:ai-ms-s1-max-01"]
 
     aliases = hv["orchestrator_gateway_model_aliases"]
-    assert aliases["engineering/interactive-rocm"]["pool"] == "rocm"
-    assert aliases["engineering/interactive-moe"]["pool"] == "moe"
-    for intel_alias in ("engineering/lead", "engineering/deep", "engineering/lead-reasoning"):
-        assert intel_alias not in aliases, intel_alias
+    assert aliases == {"engineering/qwen4-loom": {"pool": "loom", "reasoning": {"mode": "off", "answer_allowance": 8192}}}
 
     routes = hv["orchestrator_gateway_routes"]
-    assert [route["id"] for route in routes] == ["interactive-moe", "interactive-rocm", "default"]
-    assert routes[1]["match"] == {"model": ["engineering/interactive-rocm"]}
-    assert routes[0]["pool"] == "moe"
-    assert routes[0]["fallback"] == ["rocm"]
-    assert {route["pool"] for route in routes} == {"rocm", "moe"}
-    assert routes[1]["fallback"] == [] and routes[2]["fallback"] == []
+    assert [route["id"] for route in routes] == ["qwen4-loom", "default"]
+    assert routes[0]["match"] == {"model": ["engineering/qwen4-loom"]}
+    assert routes[0]["pool"] == routes[1]["pool"] == "loom"
+    assert routes[0]["fallback"] == routes[1]["fallback"] == []
 
     workers = {w["worker_id"]: w for w in hv["orchestrator_gateway_workers"]}
-    assert set(workers) == {"ms-s1-hip-qwen38-27b", "ms-s1-vulkan-qwen36-mtp"}
-    worker = workers["ms-s1-hip-qwen38-27b"]
-    assert worker["pool"] == "rocm"
-    assert worker["endpoint"] == "http://10.0.8.6:8101"
-    # The worker identity is retained from the HIP phase; the runtime is now the Gufo image.
-    assert worker["credential_source"] == "/etc/local-ai/llama-hip/qwen3_8_27b_q4km/worker-api-key"
-    (gufo,) = hv["inference_service_workers"]
-    gufo_digest = gufo["image"].rsplit("@", 1)[1]
-    assert worker["runtime_image_digest"] == gufo_digest
-    assert worker["topology"] == "gufo"
-    assert worker["model_id"] == "Qwen3.8-27B-UD-Q4_K_M"
-    assert hv["orchestrator_gateway_production_worker_count"] == 2
-    assert worker["port"] == gufo["port"]
-
-    moe = workers["ms-s1-vulkan-qwen36-mtp"]
-    assert moe["pool"] == "moe"
-    assert moe["endpoint"] == "http://127.0.0.1:8112"
-    assert moe["port"] == 8112
-    assert moe["context_limit"] == 32768
-    assert moe["credential_source"] == "/etc/local-ai/llama-vulkan/qwen36_35b_mtp/worker-api-key"
-    assert moe["runtime_image_digest"] == hv["llama_cpp_vulkan_digest"]
-    assert moe["model_id"] == hv["llama_cpp_vulkan_workers"]["qwen36_35b_mtp"]["served_name"]
-    assert {w["pool"] for w in hv["orchestrator_gateway_workers"]} == {"rocm", "moe"}
+    assert set(workers) == {"ms-s1-hip-qwen38-27b", "ms-s1-vulkan-qwen36-mtp", "ms-s1-hrx-loom-qwen4"}
+    assert workers["ms-s1-hip-qwen38-27b"]["state"] == "stopped"
+    assert workers["ms-s1-vulkan-qwen36-mtp"]["state"] == "stopped"
+    loom = workers["ms-s1-hrx-loom-qwen4"]
+    assert loom["auth_mode"] == "none"
+    assert loom["endpoint"] == "http://127.0.0.1:18080"
+    assert loom["pool"] == "loom" and loom["engine"] == "hrx_loom"
+    assert loom["model_id"] == "Qwen/Qwen4-35B-A3B"
+    assert loom["capabilities"] == []
+    assert loom["context_limit"] == 32768 and loom["max_concurrency"] == 4
+    assert loom["resource_envelope"]["text_rows"] == 4
+    assert loom["status"] == "provisional"
+    assert loom["artifact_digest"].startswith("sha256:")
+    assert hv["orchestrator_gateway_production_worker_count"] == 1
+    capability_evidence = hv["orchestrator_gateway_capability_evidence"]
+    assert set(capability_evidence) == {
+        "sha256:0b21525e972670ed59e1812e170b27c26355381f0656ecc4e25617ece7dac58b",
+        "sha256:322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482",
+    }
+    assert loom["artifact_digest"] not in capability_evidence
 
 
 def test_ms_s1_gateway_tls_port_open_to_controller_only():
@@ -141,29 +134,20 @@ def test_ms_s1_gateway_does_not_replace_the_5820_controller_trust():
     assert hv["orchestrator_gateway_tls_pki_dir"] != intel["orchestrator_gateway_tls_pki_dir"]
 
 
-def test_5820_advertises_ms_s1_rocm_worker_as_parallel_alias():
-    """Phase 3d: the 5820 gateway also serves the remote HIP worker; lead and deep stay Intel SYCL."""
+def test_5820_retires_remote_ms_s1_worker_for_exclusive_loom():
+    """The 5820 gateway must not require the retired MS-S1 GPU worker during Loom qualification."""
     hv = load("inventory/production/host_vars/ai-5820-01.yml")
     aliases = hv["orchestrator_gateway_model_aliases"]
-    assert aliases["engineering/interactive-rocm"] == {
-        "pool": "rocm", "reasoning": {"mode": "off", "answer_allowance": 8192}}
+    assert "engineering/interactive-rocm" not in aliases
     assert aliases["engineering/lead"]["pool"] == "lead"
     assert aliases["engineering/deep"]["pool"] == "deep"
     assert aliases["engineering/lead-reasoning"]["pool"] == "lead"
 
     routes = {route["id"]: route for route in hv["orchestrator_gateway_routes"]}
-    assert routes["interactive-rocm"]["match"] == {"model": ["engineering/interactive-rocm"]}
-    assert routes["interactive-rocm"]["pool"] == "rocm"
-    assert routes["interactive-rocm"]["fallback"] == []
-    # The new rule is explicit-model only: it must come before the catch-all and leave the default on the lead pool.
     ids = [route["id"] for route in hv["orchestrator_gateway_routes"]]
-    assert ids.index("interactive-rocm") < ids.index("default")
+    assert "interactive-rocm" not in routes
     assert routes["default"]["pool"] == "lead"
-    # No Intel rule may fall back to the remote pool.
-    for route in routes.values():
-        if route["id"] in ("interactive-rocm", "engineering-auto"):
-            continue
-        assert "rocm" not in route.get("fallback", []), route["id"]
+    assert routes["engineering-auto"]["fallback"] == ["deep"]
 
     workers = {w["worker_id"]: w for w in hv["orchestrator_gateway_workers"]}
     assert set(workers) == {"b0-live-vllm-worker1", "b0-live-strata-deep-worker", "ms-s1-hip-qwen38-27b"}
@@ -171,21 +155,8 @@ def test_5820_advertises_ms_s1_rocm_worker_as_parallel_alias():
     assert workers["b0-live-vllm-worker1"]["endpoint"] == "http://127.0.0.1:8000"
     assert workers["b0-live-strata-deep-worker"]["pool"] == "deep"
     assert workers["b0-live-strata-deep-worker"]["endpoint"] == "http://127.0.0.1:8001"
-    assert hv["orchestrator_gateway_production_worker_count"] == 3
-
-    rocm = workers["ms-s1-hip-qwen38-27b"]
-    ms_s1 = load(f"inventory/production/host_vars/{HOST}.yml")
-    ms_s1_worker = next(w for w in ms_s1["orchestrator_gateway_workers"]
-                        if w["worker_id"] == "ms-s1-hip-qwen38-27b")
-    assert rocm["pool"] == "rocm"
-    assert rocm["endpoint"] == "http://10.0.8.6:8101"
-    assert rocm["port"] == 8101
-    assert rocm["credential_source"] == "/etc/local-ai/orchestrator/remote-ms-s1-hip-api-key"
-    assert rocm["credential_name"] == "worker-ms-s1-hip-token" == rocm["token_file"]
-    # Identity fields are the MS-S1 worker's own, so the 5820 registry describes the same artifact.
-    for key in ("public_model_id", "model_id", "revision", "artifact_digest", "runtime_image_digest", "topology",
-                "hardware_class", "context_limit", "max_concurrency", "capabilities"):
-        assert rocm[key] == ms_s1_worker[key], key
+    assert hv["orchestrator_gateway_production_worker_count"] == 2
+    assert workers["ms-s1-hip-qwen38-27b"]["state"] == "stopped"
 
 
 def test_ms_s1_rocm_reasoning_control_is_verified_for_the_deployed_artifact():
@@ -207,16 +178,17 @@ def test_5820_engineering_auto_quality_first_across_peers():
     assert auto["match"] == {"model": ["engineering/auto"]}
     assert auto["strategy"] == "quality_first"
     assert auto["pool"] == "lead"
-    assert set(auto["fallback"]) == {"deep", "rocm"}
+    assert set(auto["fallback"]) == {"deep"}
     assert auto.get("fallback_on_saturation") is True
     ids = [r["id"] for r in hv["orchestrator_gateway_routes"]]
     assert ids.index("engineering-auto") < ids.index("default")
     aliases = hv["orchestrator_gateway_model_aliases"]
     assert "engineering/auto" not in aliases
-    for name in ("engineering/lead", "engineering/deep", "engineering/lead-reasoning", "engineering/interactive-rocm"):
+    for name in ("engineering/lead", "engineering/deep", "engineering/lead-reasoning"):
         assert name in aliases
+    assert "engineering/interactive-rocm" not in aliases
     assert hv["orchestrator_gateway_pool_quality_weights"] == {
-        "lead": 2.0, "deep": 3.0, "rocm": 2.5,
+        "lead": 2.0, "deep": 3.0,
     }
 
 
@@ -246,12 +218,47 @@ def test_vllm_top_explicit_gateway_workers_disable_local_discovery():
     env = jinja_env()
     hv = load(f"inventory/production/host_vars/{HOST}.yml")
     rendered = env.from_string(template).render(
-        vllm_top_console_gateway_workers=hv["vllm_top_console_gateway_workers"],
+        vllm_top_console_gateway_workers=["existing-worker"],
+        vllm_top_console_loom_instance_enabled=False,
         vllm_top_console_gateway_port=8010,
     )
     assert "auto_discover = false" in rendered
     assert "kind = \"gateway\"" in rendered
     assert all("http://127.0.0.1:8010#" in line for line in rendered.splitlines() if line.startswith("url = "))
+
+
+def test_ms_s1_vllm_top_uses_loom_metrics_without_waiting_on_retired_workers():
+    hv = load(f"inventory/production/host_vars/{HOST}.yml")
+    assert hv["vllm_top_console_gateway_workers"] == []
+    assert hv["vllm_top_console_loom_instance_enabled"] is True
+    config = (ROOT / "roles/vllm_top_console/templates/vllm-top-config.toml.j2").read_text()
+    rendered = jinja_env().from_string(config).render(
+        vllm_top_console_gateway_workers=[],
+        vllm_top_console_loom_instance_enabled=True,
+        vllm_top_console_loom_url="http://127.0.0.1:18080",
+        vllm_top_console_gateway_port=8010,
+    )
+    assert "auto_discover = false" in rendered
+    assert 'name = "hrx-loom-qwen4"' in rendered
+    assert 'kind = "direct"' in rendered
+    assert 'url = "http://127.0.0.1:18080"' in rendered
+
+    service = (ROOT / "roles/vllm_top_console/templates/vllm-top-console.service.j2").read_text()
+    env = jinja_env()
+    env.filters["quote"] = shlex.quote
+    rendered_service = env.from_string(service).render(
+        vllm_top_console_gateway_workers=[],
+        vllm_top_console_loom_instance_enabled=True,
+        vllm_top_console_user="mike",
+        vllm_top_console_tty="tty1",
+        vllm_top_console_binary_dest="/usr/local/bin/vllm-top",
+        vllm_top_console_user_config="/home/mike/.config/vllm-top/config.toml",
+        vllm_top_console_ignore_ports=[8443],
+        vllm_top_console_gateway_port=8010,
+        vllm_top_console_gateway_wait_seconds=90,
+    )
+    assert "ExecStartPre=" not in rendered_service
+    assert "After=multi-user.target network-online.target getty@tty1.service" in rendered_service
 
 
 def test_grafana_scrapes_ms_s1_under_the_aihost_job():

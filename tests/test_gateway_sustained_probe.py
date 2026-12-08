@@ -18,6 +18,25 @@ def test_sustained_probe_envelope_is_bounded_and_meets_qualification_duration() 
     assert probe.RATE_PER_MINUTE == 50
     assert probe.MAX_REQUESTS == 1500
     assert probe.MAX_TOKENS == 128
+    probe.validate_envelope(4, 128)
+    import pytest
+    with pytest.raises(ValueError, match="concurrency"):
+        probe.validate_envelope(0, 128)
+    with pytest.raises(ValueError, match="max_tokens"):
+        probe.validate_envelope(4, 513)
+
+
+def test_loom_sustained_profile_matches_pinned_model_rows_and_gateway_worker():
+    play = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_probe.yml").read_text(encoding="utf-8"))[0]
+    vars = play["vars"]
+    host = yaml.safe_load((REPO_ROOT / "inventory/production/host_vars/ai-ms-s1-max-01.yml").read_text())
+    worker = next(item for item in host["orchestrator_gateway_workers"]
+                  if item["worker_id"] == "ms-s1-hrx-loom-qwen4")
+    assert vars["gateway_sustained_concurrency"]["ai-ms-s1-max-01"] == 4
+    assert vars["gateway_sustained_models"]["ai-ms-s1-max-01"] == "engineering/qwen4-loom"
+    assert vars["gateway_sustained_expected_workers"]["ai-ms-s1-max-01"] == worker["worker_id"]
+    assert vars["gateway_sustained_worker_counts"]["ai-ms-s1-max-01"] == 1
+    assert worker["max_concurrency"] == worker["resource_envelope"]["text_rows"] == 4
 
 
 def test_sustained_probe_uses_three_synthetic_input_sizes() -> None:

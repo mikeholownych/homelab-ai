@@ -28,7 +28,7 @@
     mode: "0755"
   when:
     - vllm_top_console_enabled | bool
-    - vllm_top_console_gateway_workers | length > 0
+    - vllm_top_console_gateway_workers | length > 0 or vllm_top_console_loom_instance_enabled | bool
 
 - name: Install the default vllm-top configuration
   ansible.builtin.template:
@@ -39,7 +39,7 @@
     mode: "0644"
   when:
     - vllm_top_console_enabled | bool
-    - vllm_top_console_gateway_workers | length > 0
+    - vllm_top_console_gateway_workers | length > 0 or vllm_top_console_loom_instance_enabled | bool
   notify: Restart vllm-top console
 
 - name: Install the vllm-top binary (root-owned)

@@ -71,11 +71,17 @@ def control_stop_reason(stop_file: Path | None, heartbeat_file: Path | None,
     return "observer_heartbeat_timeout" if age > heartbeat_timeout_seconds else None
 
 
+def validate_envelope(concurrency: int, max_tokens: int) -> None:
+    if not 1 <= concurrency <= 64 or not 1 <= max_tokens <= 512:
+        raise ValueError("concurrency must be 1-64 and max_tokens must be 1-512")
+
+
 def request_once(base: str, context: ssl.SSLContext, token: str, model: str, request_id: str,
-                 profile: dict[str, Any], stream: bool, expected_worker: str) -> dict[str, Any]:
+                 profile: dict[str, Any], stream: bool, expected_worker: str,
+                 max_tokens: int = MAX_TOKENS) -> dict[str, Any]:
     messages = profile["messages"]
     encoded = json.dumps({"model": model, "messages": messages, "temperature": 0,
-                          "max_tokens": MAX_TOKENS, "cache": False, "stream": stream,
+                          "max_tokens": max_tokens, "cache": False, "stream": stream,
                           **({"stream_options": {"include_usage": True}} if stream else {})},
                          separators=(",", ":")).encode()
     content_bytes = messages[-1]["content"].encode()
@@ -181,7 +187,9 @@ def request_once(base: str, context: ssl.SSLContext, token: str, model: str, req
 def run(base: str, ca: str, token: str, model: str, expected_worker: str,
         run_id: str, output: Path, stop_file: Path | None = None,
         observer_heartbeat_file: Path | None = None,
-        observer_heartbeat_timeout_seconds: int = 35) -> dict[str, Any]:
+        observer_heartbeat_timeout_seconds: int = 35,
+        concurrency: int = CONCURRENCY, max_tokens: int = MAX_TOKENS) -> dict[str, Any]:
+    validate_envelope(concurrency, max_tokens)
     context = ssl.create_default_context(cafile=ca)
     deadline = time.monotonic() + DURATION_SECONDS
     next_slot = time.monotonic()
@@ -218,7 +226,7 @@ def run(base: str, ca: str, token: str, model: str, expected_worker: str,
             profile = profileset[item % len(profileset)]
             stream = item % 2 == 1
             row = request_once(base, context, token, model, f"gw-soak-{run_id}-{item:04d}",
-                               profile, stream, expected_worker)
+                               profile, stream, expected_worker, max_tokens)
             row["sequence"] = item
             row["worker_thread"] = worker_id
             with lock:
@@ -230,8 +238,8 @@ def run(base: str, ca: str, token: str, model: str, expected_worker: str,
                 stop.set()
 
     started_at = datetime.now(timezone.utc)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=CONCURRENCY) as pool:
-        futures = [pool.submit(worker, index) for index in range(CONCURRENCY)]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=concurrency) as pool:
+        futures = [pool.submit(worker, index) for index in range(concurrency)]
         for future in futures:
             future.result()
     finished_at = datetime.now(timezone.utc)
@@ -253,8 +261,8 @@ def run(base: str, ca: str, token: str, model: str, expected_worker: str,
                "started_at": started_at.isoformat(), "finished_at": finished_at.isoformat(),
                "planned_duration_seconds": DURATION_SECONDS,
                "observed_duration_seconds": observed_duration,
-               "concurrency": CONCURRENCY, "rate_limit_per_minute": RATE_PER_MINUTE,
-               "request_cap": MAX_REQUESTS, "max_tokens": MAX_TOKENS,
+               "concurrency": concurrency, "rate_limit_per_minute": RATE_PER_MINUTE,
+               "request_cap": MAX_REQUESTS, "max_tokens": max_tokens,
                "requests": len(records), "statuses": statuses, "passed": passed,
                "stop_reason": external_stop_reason,
                "failure_class": next((row["failure_class"] for row in records if not row["passed"]), None),
@@ -299,6 +307,8 @@ def main() -> int:
     parser.add_argument("--stop-file", type=Path, default=None)
     parser.add_argument("--observer-heartbeat-file", type=Path, default=None)
     parser.add_argument("--observer-heartbeat-timeout-seconds", type=int, default=35)
+    parser.add_argument("--concurrency", type=int, default=CONCURRENCY)
+    parser.add_argument("--max-tokens", type=int, default=MAX_TOKENS)
     args = parser.parse_args()
     if not args.base.startswith("https://") or not re.fullmatch(r"[A-Za-z0-9]{8,64}", args.run_id):
         raise SystemExit("invalid TLS endpoint or run id")
@@ -307,9 +317,13 @@ def main() -> int:
         raise SystemExit("missing qualification credential")
     if args.observer_heartbeat_file is not None and not 10 <= args.observer_heartbeat_timeout_seconds <= 120:
         raise SystemExit("observer heartbeat timeout must be 10-120 seconds")
+    try:
+        validate_envelope(args.concurrency, args.max_tokens)
+    except ValueError as error:
+        raise SystemExit("concurrency must be 1-64 and max_tokens must be 1-512")
     summary = run(args.base, args.ca, credential, args.model, args.expected_worker, args.run_id,
                   args.output, args.stop_file, args.observer_heartbeat_file,
-                  args.observer_heartbeat_timeout_seconds)
+                  args.observer_heartbeat_timeout_seconds, args.concurrency, args.max_tokens)
     print(json.dumps({key: summary[key] for key in
                       ("host", "model", "observed_duration_seconds", "concurrency", "requests", "statuses", "passed",
                       "failure_class", "stop_reason", "latency_seconds", "ttft_seconds", "evidence_jsonl")}))

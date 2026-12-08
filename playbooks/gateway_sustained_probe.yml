@@ -6,13 +6,17 @@
   vars:
     gateway_sustained_models:
       ai-5820-01: engineering/lead
-      ai-ms-s1-max-01: engineering/interactive-rocm
+      ai-ms-s1-max-01: engineering/qwen4-loom
     gateway_sustained_expected_workers:
       ai-5820-01: b0-live-vllm-worker1
-      ai-ms-s1-max-01: ms-s1-hip-qwen38-27b
+      ai-ms-s1-max-01: ms-s1-hrx-loom-qwen4
     gateway_sustained_worker_counts:
       ai-5820-01: 3
-      ai-ms-s1-max-01: 2
+      ai-ms-s1-max-01: 1
+    # Qwen4's pinned Loom model card declares four execution rows; other hosts keep their established profile.
+    gateway_sustained_concurrency:
+      ai-5820-01: 8
+      ai-ms-s1-max-01: 4
     # Keep the live probe aligned with the benchmark runner's configured abort.
     gateway_sustained_abort_temperature_c: 90
     gateway_sustained_run_id: "{{ sustained_run_id | default('') }}"
@@ -138,6 +142,10 @@
           - "{{ gateway_sustained_heartbeat_file }}"
           - --observer-heartbeat-timeout-seconds
           - "35"
+          - --concurrency
+          - "{{ gateway_sustained_concurrency[inventory_hostname] | string }}"
+          - --max-tokens
+          - "128"
         stdin: "{{ {'qualification': gateway_sustained_token.content | b64decode | trim} | to_json }}"
       delegate_to: localhost
       become: false

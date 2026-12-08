@@ -50,6 +50,14 @@ def worker_records() -> list[WorkerRecord]:
     if specs:
         records = []
         for spec in json.loads(specs):
+            # A deliberately auth-less backend is permitted only when the host inventory opts in
+            # with auth_mode=none. Its listener must remain private (validated by the Ansible role).
+            if spec.get("state", "running") == "stopped":
+                continue
+            auth_mode = spec.get("auth_mode", "bearer")
+            if auth_mode not in {"bearer", "none"}:
+                raise ValueError(f"unsupported worker auth_mode for {spec.get('worker_id', '<unknown>')}")
+            token = None if auth_mode == "none" else _credential_path(spec["token_file"]).read_text(encoding="utf-8").strip()
             records.append(
                 WorkerRecord(
                     worker_id=spec["worker_id"],
@@ -70,7 +78,7 @@ def worker_records() -> list[WorkerRecord]:
                     valid_until=spec["valid_until"],
                     status=spec.get("status", "measured"),
                     endpoint=spec["endpoint"],
-                    auth_token=_credential_path(spec["token_file"]).read_text(encoding="utf-8").strip(),
+                    auth_token=token,
                     pool=spec.get("pool", "lead"),
                     engine=spec.get("engine", "unknown"),
                     reasoning_budget=spec.get("reasoning_budget"),

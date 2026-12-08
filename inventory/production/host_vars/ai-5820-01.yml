@@ -304,8 +304,7 @@ orchestrator_gateway_cais_mode: enforce
 orchestrator_gateway_venv_enabled: true
 orchestrator_gateway_remote_host: 10.0.8.5
 orchestrator_gateway_remote_port: 8443
-# 10.0.8.95 is the controller. 10.0.8.6 is Nexus on ai-ms-s1-max-01; it uses this gateway so lead,
-# deep, and rocm stay one front door.
+# 10.0.8.95 is the controller. 10.0.8.6 is the client on ai-ms-s1-max-01; it uses this gateway for lead and deep.
 orchestrator_gateway_remote_client_cidrs: [10.0.8.95/32, 10.0.8.6/32]
 orchestrator_gateway_tls_sans: [IP:10.0.8.5, DNS:ai-5820-01]
 orchestrator_gateway_tls_pki_dir: /home/mike/.local/share/aihost/pki/ai-5820-01
@@ -325,10 +324,10 @@ inference_policy_remote_gateway_port: 8443
 inference_policy_gateway_client_cidrs: [10.0.8.95/32, 10.0.8.6/32]
 inference_policy_enabled: true
 inference_origin_retire_onhost_tools: true
-orchestrator_gateway_release_id: t5820-gateway-sha256-a62ff60c0720676c4a8d9b58f38da77fac332946361d9bc655607ada88290794
-orchestrator_gateway_release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-a62ff60c0720676c4a8d9b58f38da77fac332946361d9bc655607ada88290794
-# Two local Intel SYCL workers plus the remote MS-S1 HIP worker (Phase 3d); candidates are additional.
-orchestrator_gateway_production_worker_count: 3
+orchestrator_gateway_release_id: t5820-gateway-sha256-61801266c926c476434a5369b8262d0c025d5cb5bf43dacf9c6007d2b044b4ab
+orchestrator_gateway_release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-61801266c926c476434a5369b8262d0c025d5cb5bf43dacf9c6007d2b044b4ab
+# Two local Intel SYCL workers. The remote MS-S1 HIP worker is stopped while MS-S1 exclusively qualifies HRX Loom.
+orchestrator_gateway_production_worker_count: 2
 orchestrator_gateway_otlp_endpoint: "http://10.0.8.2:4318/v1/traces"
 orchestrator_gateway_otlp_service_name: "aihost-gateway"
 orchestrator_gateway_evidence_path: /var/lib/aihost-gateway/evidence-chain.jsonl
@@ -476,17 +475,10 @@ orchestrator_gateway_routes:
     pool: deep
     fallback: [lead]
     reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}
-  # Phase 3d: explicit opt-in to the remote ROCm worker on ai-ms-s1-max-01. Matches only this model name; no Intel
-  # rule falls back to it and it has no fallback, so lead/deep traffic never depends on the remote host.
-  - id: interactive-rocm
-    match: {model: [engineering/interactive-rocm]}
-    pool: rocm
-    fallback: []
-    reasoning: {mode: "off", answer_allowance: 8192}
   - id: engineering-auto
     match: {model: [engineering/auto]}
     pool: lead
-    fallback: [deep, rocm]
+    fallback: [deep]
     strategy: quality_first
     fallback_on_saturation: true
     reasoning: {mode: "off", answer_allowance: 8192}
@@ -506,12 +498,10 @@ orchestrator_gateway_model_aliases:
   # Track L cutover: the Qwen3.8 lead worker is capped at reasoning_budget 4096, so a request for 8192 here is clamped
   # to 4096 by the worker cap (reasoning.py); engineering/lead now already reasons at the granted 4096.
   engineering/lead-reasoning: {pool: lead, reasoning: {mode: "on", budget: 8192, answer_allowance: 8192}}
-  engineering/interactive-rocm: {pool: rocm, reasoning: {mode: "off", answer_allowance: 8192}}
 # Relative pool quality for the quality_first strategy (engineering/auto); matches QualityModel defaults.
 orchestrator_gateway_pool_quality_weights:
   lead: 2.0
   deep: 3.0
-  rocm: 2.5
 # R6 per-client identity. Existing tokens are kept (legacy_token_file) so current clients keep working.
 # Every client token below is a Vault record (roles/vault_platform_credentials); rotate through Vault.
 orchestrator_gateway_vault_managed_clients: [nexus, opencode, operator, qualification, ansible-admin]
@@ -587,9 +577,9 @@ orchestrator_gateway_workers:
     measured_at: "2026-12-05T08:40:00+00:00"
     valid_until: "2026-12-31T00:00:00+00:00"
     endpoint: http://127.0.0.1:8001
-  # Remote worker on ai-ms-s1-max-01 (AMD Strix Halo, llama.cpp HIP). Identity fields mirror that host's own gateway
-  # worker record. The key is a root-only copy of its worker-api-key (the host's ufw admits only this host on 8101).
+  # Retained for rollback only: MS-S1's exclusive HRX Loom qualification has stopped the former HIP worker.
   - worker_id: ms-s1-hip-qwen38-27b
+    state: stopped
     credential_name: worker-ms-s1-hip-token
     credential_source: /etc/local-ai/orchestrator/remote-ms-s1-hip-api-key
     token_file: worker-ms-s1-hip-token

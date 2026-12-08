@@ -399,7 +399,9 @@ class OpenAIProviderAdapter:
             return self._complete_stream(provider_request, timeout, cancel, on_stream_start, on_stream_chunk, trace_context=trace_context)
         provider_request.pop("stream_options", None)
         payload = json.dumps(provider_request).encode()
-        headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self.auth_token}"}
+        headers = {"Content-Type": "application/json"}
+        if self.auth_token:
+            headers["Authorization"] = f"Bearer {self.auth_token}"
         if trace_context is not None and hasattr(trace_context, "to_headers"):
             headers.update(trace_context.to_headers())
         status, raw = self._send("/v1/chat/completions", payload, headers, timeout, cancel)
@@ -443,7 +445,9 @@ class OpenAIProviderAdapter:
         parts = urllib.parse.urlsplit(self.endpoint.rstrip("/") + "/v1/chat/completions")
         connection_cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
         connection = connection_cls(parts.hostname, parts.port, timeout=timeout)
-        headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self.auth_token}"}
+        headers = {"Content-Type": "application/json"}
+        if self.auth_token:
+            headers["Authorization"] = f"Bearer {self.auth_token}"
         if trace_context is not None and hasattr(trace_context, "to_headers"):
             headers.update(trace_context.to_headers())
         payload = json.dumps(provider_request).encode()

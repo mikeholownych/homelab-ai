@@ -432,3 +432,37 @@ if [ -n "$GATEWAY_METRICS_URL" ] && command -v curl >/dev/null 2>&1; then
         rm -f "$TMP_GW"
     fi
 fi
+
+# Loom binds to loopback and has no built-in remote auth/TLS. Scrape its metrics locally and expose
+# the same Prometheus families through node_exporter's existing, firewall-restricted textfile path.
+HRX_LOOM_METRICS_URL="${MONITORING_HRX_LOOM_METRICS_URL:-}"
+HRX_LOOM_FILE="$OUT_DIR/hrx-loom.prom"
+if [ -n "$HRX_LOOM_METRICS_URL" ] && command -v curl >/dev/null 2>&1; then
+    TMP_LOOM="$HRX_LOOM_FILE.$$"
+    TMP_LOOM_OUT="$HRX_LOOM_FILE.out.$$"
+    if curl -s -f -m 3 "$HRX_LOOM_METRICS_URL" >"$TMP_LOOM" 2>/dev/null \
+        && grep -q '^loom_serve_model_' "$TMP_LOOM"; then
+        {
+            echo "# HELP aihost_hrx_loom_metrics_scrape_success Whether a ready HRX Loom metrics payload was collected."
+            echo "# TYPE aihost_hrx_loom_metrics_scrape_success gauge"
+            echo "aihost_hrx_loom_metrics_scrape_success 1"
+            cat "$TMP_LOOM"
+            echo "# HELP aihost_hrx_loom_metrics_scrape_timestamp_seconds Unix time of the latest Loom metrics scrape attempt."
+            echo "# TYPE aihost_hrx_loom_metrics_scrape_timestamp_seconds gauge"
+            echo "aihost_hrx_loom_metrics_scrape_timestamp_seconds $(date +%s)"
+        } >"$TMP_LOOM_OUT"
+    else
+        {
+            echo "# HELP aihost_hrx_loom_metrics_scrape_success Whether a ready HRX Loom metrics payload was collected."
+            echo "# TYPE aihost_hrx_loom_metrics_scrape_success gauge"
+            echo "aihost_hrx_loom_metrics_scrape_success 0"
+            echo "# HELP aihost_hrx_loom_metrics_scrape_timestamp_seconds Unix time of the latest Loom metrics scrape attempt."
+            echo "# TYPE aihost_hrx_loom_metrics_scrape_timestamp_seconds gauge"
+            echo "aihost_hrx_loom_metrics_scrape_timestamp_seconds $(date +%s)"
+        } >"$TMP_LOOM_OUT"
+    fi
+    rm -f "$TMP_LOOM"
+    mv "$TMP_LOOM_OUT" "$HRX_LOOM_FILE"
+else
+    rm -f "$HRX_LOOM_FILE"
+fi

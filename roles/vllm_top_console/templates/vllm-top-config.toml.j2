@@ -1,5 +1,5 @@
-{% if vllm_top_console_gateway_workers | length > 0 %}
-{# Explicit gateway entries are authoritative; skip direct local socket discovery. #}
+{% if vllm_top_console_gateway_workers | length > 0 or vllm_top_console_loom_instance_enabled | bool %}
+{# Explicit monitored instances are authoritative; skip local socket discovery. #}
 auto_discover = false
 {% else %}
 auto_discover = true
@@ -11,3 +11,9 @@ name = {{ worker_id | to_json }}
 kind = "gateway"
 url = {{ ('http://127.0.0.1:' ~ vllm_top_console_gateway_port | string ~ '#' ~ worker_id) | to_json }}
 {% endfor %}
+{% if vllm_top_console_loom_instance_enabled | bool %}
+[[instances]]
+name = "hrx-loom-qwen4"
+kind = "direct"
+url = {{ vllm_top_console_loom_url | to_json }}
+{% endif %}

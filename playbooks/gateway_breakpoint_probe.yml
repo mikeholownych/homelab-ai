@@ -6,10 +6,10 @@
   vars:
     gateway_breakpoint_models:
       ai-5820-01: engineering/lead
-      ai-ms-s1-max-01: engineering/interactive-rocm
+      ai-ms-s1-max-01: engineering/qwen4-loom
     gateway_breakpoint_expected_workers:
       ai-5820-01: b0-live-vllm-worker1
-      ai-ms-s1-max-01: ms-s1-hip-qwen38-27b
+      ai-ms-s1-max-01: ms-s1-hrx-loom-qwen4
     gateway_breakpoint_run_id: "{{ breakpoint_run_id | default('') }}"
     gateway_breakpoint_level: "{{ breakpoint_level | default(0) | int }}"
     gateway_breakpoint_profile: "{{ qualification_breakpoint_profile | default('production') }}"
@@ -67,6 +67,8 @@
           - "{{ gateway_breakpoint_run_id }}"
           - --level
           - "{{ gateway_breakpoint_level | string }}"
+          - --max-tokens
+          - "128"
           - --output
           - "{{ gateway_breakpoint_output_dir }}/{{ inventory_hostname }}-{{ gateway_breakpoint_level }}.json"
         stdin: "{{ {'qualification': gateway_breakpoint_token.content | b64decode | trim} | to_json }}"
