@@ -27,46 +27,17 @@
           -e candidate_state=absent, before converging serving with this play.
       tags: [inference, runtime, llama, orchestrator, security, inference_policy]
 
-    - name: Require the MS-S1 gateway to be fully quiescent before exclusive Loom takeover
-      ansible.builtin.uri:
-        url: "http://127.0.0.1:{{ orchestrator_gateway_port | default(8010) }}/health?strict=true"
-        return_content: true
-        status_code: [200]
-        timeout: 5
-      register: hrx_loom_preflight_health
-      when:
-        - hrx_loom_managed | default(false) | bool
-        - hrx_loom_enabled | default(false) | bool
-        - hrx_loom_exclusive | default(false) | bool
-        - not ansible_check_mode
-      tags: [inference, runtime, hrx_loom]
-
-    - name: Refuse GPU takeover while any gateway work is active or queued
-      ansible.builtin.assert:
-        that:
-          - hrx_loom_preflight_health.json.ready | bool
-          - hrx_loom_preflight_health.json.scheduler.active_work | int == 0
-          - hrx_loom_preflight_health.json.scheduler.queued_work | int == 0
-          - >-
-            (hrx_loom_preflight_health.json.workers | dict2items
-             | map(attribute='value.engine_stats.requests_running') | map('float') | sum) == 0
-          - >-
-            (hrx_loom_preflight_health.json.workers | dict2items
-             | map(attribute='value.engine_stats.requests_waiting') | map('float') | sum) == 0
-        fail_msg: "MS-S1 gateway is not quiescent; leave both incumbent engines running."
-      when:
-        - hrx_loom_managed | default(false) | bool
-        - hrx_loom_enabled | default(false) | bool
-        - hrx_loom_exclusive | default(false) | bool
-        - not ansible_check_mode
-      tags: [inference, runtime, hrx_loom]
-
-    - name: Verify the integrated GPU is idle before exclusive Loom takeover
-      ansible.builtin.command:
-        argv: [cat, /sys/class/drm/card1/device/gpu_busy_percent]
-      register: hrx_loom_preflight_gpu_busy
+    - name: Prove the gateway and integrated GPU are quiescent before exclusive Loom takeover
+      ansible.builtin.script:
+        cmd: >-
+          {{ playbook_dir }}/../roles/hrx_loom/files/loom_takeover_preflight.py
+          --gateway-port {{ orchestrator_gateway_port | default(8010) }}
+          --loom-base http://{{ hrx_loom_listen }}
+          --model Qwen/Qwen4-35B-A3B
+          --gpu-busy-path /sys/class/drm/card1/device/gpu_busy_percent
+          {% for unit in hrx_loom_old_gpu_units %} --legacy-unit {{ unit }}{% endfor %}
+      register: hrx_loom_preflight
       changed_when: false
-      check_mode: false
       when:
         - hrx_loom_managed | default(false) | bool
         - hrx_loom_enabled | default(false) | bool
@@ -74,10 +45,10 @@
         - not ansible_check_mode
       tags: [inference, runtime, hrx_loom]
 
-    - name: Refuse GPU takeover while the integrated GPU reports active work
+    - name: Require proof of an idle gateway or a stopped gateway with idle Loom and GPU
       ansible.builtin.assert:
-        that: hrx_loom_preflight_gpu_busy.stdout | int <= 2
-        fail_msg: "MS-S1 integrated GPU is busy; leave the incumbent engines running."
+        that: (hrx_loom_preflight.stdout | from_json).ok | bool
+        fail_msg: "Exclusive Loom takeover refused; gateway/GPU quiescence could not be proven."
       when:
         - hrx_loom_managed | default(false) | bool
         - hrx_loom_enabled | default(false) | bool
