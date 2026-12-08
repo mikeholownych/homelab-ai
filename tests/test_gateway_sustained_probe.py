@@ -39,6 +39,18 @@ def test_loom_sustained_profile_matches_pinned_model_rows_and_gateway_worker():
     assert worker["max_concurrency"] == worker["resource_envelope"]["text_rows"] == 4
 
 
+def test_sustained_expected_worker_counts_match_active_inventory_workers():
+    import yaml
+
+    play = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_probe.yml").read_text(encoding="utf-8"))[0]
+    counts = play["vars"]["gateway_sustained_worker_counts"]
+    for host in ("ai-5820-01", "ai-ms-s1-max-01"):
+        inventory = yaml.safe_load((REPO_ROOT / f"inventory/production/host_vars/{host}.yml").read_text())
+        active_workers = [w for w in inventory["orchestrator_gateway_workers"]
+                          if w.get("state", "active") != "stopped" and w.get("enabled", True)]
+        assert counts[host] == len(active_workers)
+
+
 def test_sustained_probe_uses_three_synthetic_input_sizes() -> None:
     profiles = probe.profiles()
     assert [item["name"] for item in profiles] == ["short", "medium", "long"]

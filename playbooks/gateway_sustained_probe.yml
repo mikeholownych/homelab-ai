@@ -11,7 +11,7 @@
       ai-5820-01: b0-live-vllm-worker1
       ai-ms-s1-max-01: ms-s1-hrx-loom-qwen4
     gateway_sustained_worker_counts:
-      ai-5820-01: 3
+      ai-5820-01: 2
       ai-ms-s1-max-01: 1
     # Qwen4's pinned Loom model card declares four execution rows; other hosts keep their established profile.
     gateway_sustained_concurrency:

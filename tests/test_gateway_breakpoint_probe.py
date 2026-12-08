@@ -25,6 +25,20 @@ def test_ms1_breakpoint_route_uses_the_locked_loom_model_profile() -> None:
     assert worker["max_concurrency"] == worker["resource_envelope"]["text_rows"] == 4
 
 
+def test_breakpoint_recovery_maps_current_models_and_active_worker_counts() -> None:
+    import yaml
+
+    recovery = yaml.safe_load((REPO_ROOT / "playbooks/gateway_breakpoint_recovery.yml").read_text())[0]
+    recovery_vars = recovery["vars"]
+    breakpoint = yaml.safe_load((REPO_ROOT / "playbooks/gateway_breakpoint_probe.yml").read_text())[0]["vars"]
+    for host in ("ai-5820-01", "ai-ms-s1-max-01"):
+        inventory = yaml.safe_load((REPO_ROOT / f"inventory/production/host_vars/{host}.yml").read_text())
+        active_workers = [w for w in inventory["orchestrator_gateway_workers"]
+                          if w.get("state", "active") != "stopped" and w.get("enabled", True)]
+        assert recovery_vars["gateway_breakpoint_worker_counts"][host] == len(active_workers)
+        assert recovery_vars["gateway_breakpoint_models"][host] == breakpoint["gateway_breakpoint_models"][host]
+
+
 def test_breakpoint_probe_passes_through_the_requested_token_cap(monkeypatch, tmp_path, capsys) -> None:
     import io
     import json
