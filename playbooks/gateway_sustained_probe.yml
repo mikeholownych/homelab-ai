@@ -13,6 +13,8 @@
     gateway_sustained_worker_counts:
       ai-5820-01: 3
       ai-ms-s1-max-01: 2
+    # Keep the live probe aligned with the benchmark runner's configured abort.
+    gateway_sustained_abort_temperature_c: 90
     gateway_sustained_run_id: "{{ sustained_run_id | default('') }}"
     gateway_sustained_output_dir: "{{ playbook_dir }}/../evidence/gateway-breakpoint/{{ gateway_sustained_run_id }}"
     gateway_sustained_output: "{{ gateway_sustained_output_dir }}/{{ inventory_hostname }}-sustain.jsonl"

@@ -14,6 +14,14 @@
   ansible.builtin.set_fact:
     gateway_sustained_sample_record: "{{ gateway_sustained_sample.stdout | from_json if gateway_sustained_sample.rc == 0 else {} }}"
 
+- name: Normalize the GPU temperature field across supported host telemetry
+  ansible.builtin.set_fact:
+    gateway_sustained_gpu_temperature_c: >-
+      {{ gateway_sustained_sample_record.get('gpu', {}).get('metrics', {}).get(
+           'temperature.gpu',
+           gateway_sustained_sample_record.get('gpu', {}).get('metrics', {}).get('Temperature (Sensor edge) (C)')) }}
+  no_log: true
+
 - name: Evaluate the normalized sample for the first unsafe condition
   ansible.builtin.set_fact:
     gateway_sustained_sample_stop_reason: >-
@@ -42,6 +50,8 @@
          'resource_observability_lost' if not gateway_sustained_sample_record.gateway_metrics.available or
            not gateway_sustained_sample_record.gpu.metrics or
            not gateway_sustained_sample_record.host_cpu_stat else
+         'resource_observability_lost' if gateway_sustained_gpu_temperature_c is none else
+         'gpu_temperature_abort' if gateway_sustained_gpu_temperature_c | float >= gateway_sustained_abort_temperature_c | float else
          'none' }}
   no_log: true
 
@@ -81,9 +91,18 @@
   register: gateway_sustained_poll
   failed_when: false
 
+- name: Check whether the sustained client has written its terminal summary
+  ansible.builtin.stat:
+    path: "{{ gateway_sustained_summary_output }}"
+  delegate_to: localhost
+  become: false
+  register: gateway_sustained_live_summary_stat
+
 - name: Stop the sampling loop when the probe has completed
   ansible.builtin.set_fact:
-    gateway_sustained_probe_done: "{{ gateway_sustained_poll.finished | default(false) | bool }}"
+    gateway_sustained_probe_done: >-
+      {{ (gateway_sustained_poll.finished | default(false) | bool) or
+         (gateway_sustained_live_summary_stat.stat.exists | default(false) | bool) }}
 
 - name: Wait ten seconds between samples while the probe is active
   ansible.builtin.pause:

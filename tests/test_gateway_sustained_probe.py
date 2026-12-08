@@ -75,22 +75,80 @@ def test_sustained_sampling_captures_observer_result_before_normalizing_it() -> 
 
 def test_sustained_sampling_fails_closed_when_health_is_missing_or_null() -> None:
     tasks = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_sample.yml").read_text(encoding="utf-8"))
-    expression = tasks[2]["ansible.builtin.set_fact"]["gateway_sustained_sample_stop_reason"]
+    stop_task = next(task for task in tasks if task["name"] == "Evaluate the normalized sample for the first unsafe condition")
+    expression = stop_task["ansible.builtin.set_fact"]["gateway_sustained_sample_stop_reason"]
     template = Environment(undefined=StrictUndefined).from_string(expression)
 
     for record in ({}, {"health": None}):
         result = template.render(
             gateway_sustained_sample={"rc": 0},
             gateway_sustained_sample_record=record,
+            gateway_sustained_gpu_temperature_c=None,
+            gateway_sustained_abort_temperature_c=90,
+            gateway_sustained_worker_counts={"ai-ms-s1-max-01": 2},
+            inventory_hostname="ai-ms-s1-max-01",
         )
         assert result.strip() == "observability_lost"
 
-    result = template.render(gateway_sustained_sample={"rc": 1}, gateway_sustained_sample_record={})
+    result = template.render(
+        gateway_sustained_sample={"rc": 1},
+        gateway_sustained_sample_record={},
+        gateway_sustained_gpu_temperature_c=None,
+        gateway_sustained_abort_temperature_c=90,
+        gateway_sustained_worker_counts={"ai-ms-s1-max-01": 2},
+        inventory_hostname="ai-ms-s1-max-01",
+    )
     assert result.strip() == "observability_lost"
 
-    stop_task = next(task for task in tasks if task["name"] == "Signal the client to stop at the first unsafe host sample")
-    assert stop_task["ansible.builtin.copy"]["content"] == "{{ gateway_sustained_sample_stop_reason }}\n"
-    assert stop_task["when"] == "gateway_sustained_sample_stop_reason != 'none'"
+    signal_task = next(task for task in tasks if task["name"] == "Signal the client to stop at the first unsafe host sample")
+    assert signal_task["ansible.builtin.copy"]["content"] == "{{ gateway_sustained_sample_stop_reason }}\n"
+    assert signal_task["when"] == "gateway_sustained_sample_stop_reason != 'none'"
+
+
+def test_sustained_sampling_normalizes_rocm_temperature_and_aborts_at_limit() -> None:
+    tasks = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_sample.yml").read_text(encoding="utf-8"))
+    normalize = next(task for task in tasks if task["name"] == "Normalize the GPU temperature field across supported host telemetry")
+    expression = normalize["ansible.builtin.set_fact"]["gateway_sustained_gpu_temperature_c"]
+    template = Environment(undefined=StrictUndefined).from_string(expression)
+    assert template.render(gateway_sustained_sample_record={"gpu": {"metrics": {"Temperature (Sensor edge) (C)": 90}}}).strip() == "90"
+
+    stop_task = next(task for task in tasks if task["name"] == "Evaluate the normalized sample for the first unsafe condition")
+    expression = stop_task["ansible.builtin.set_fact"]["gateway_sustained_sample_stop_reason"]
+    template = Environment(undefined=StrictUndefined).from_string(expression)
+    record = {
+        "health": {"ready": True, "workers": 2},
+        "recovery_timer": "active",
+        "host_memory_kib": {"MemAvailable": 16777216},
+        "kernel_oom_message_count_since_test_start": 0,
+        "gateway_cgroup_events": {"max": 0, "oom": 0, "oom_kill": 0, "oom_group_kill": 0},
+        "gateway_metrics": {"available": True},
+        "gpu": {"metrics": {"Temperature (Sensor edge) (C)": 90}},
+        "host_cpu_stat": "cpu 1 2",
+    }
+    common = {
+        "gateway_sustained_sample": {"rc": 0},
+        "gateway_sustained_sample_record": record,
+        "gateway_sustained_baseline": {"gateway_cgroup_events": {"max": 0, "oom": 0, "oom_kill": 0, "oom_group_kill": 0}},
+        "gateway_sustained_abort_temperature_c": 90,
+        "gateway_sustained_worker_counts": {"ai-ms-s1-max-01": 2},
+        "inventory_hostname": "ai-ms-s1-max-01",
+    }
+    assert template.render(**common, gateway_sustained_gpu_temperature_c=90).strip() == "gpu_temperature_abort"
+    assert template.render(**common, gateway_sustained_gpu_temperature_c=89).strip() == "none"
+
+
+def test_sustained_sampling_loop_stops_when_terminal_summary_exists() -> None:
+    tasks = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_sample.yml").read_text(encoding="utf-8"))
+    completion = next(task for task in tasks if task["name"] == "Stop the sampling loop when the probe has completed")
+    expression = completion["ansible.builtin.set_fact"]["gateway_sustained_probe_done"]
+    assert "gateway_sustained_live_summary_stat.stat.exists" in expression
+    assert "gateway_sustained_poll.finished" in expression
+
+
+def test_sustained_temperature_abort_matches_benchmark_default() -> None:
+    play = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_probe.yml").read_text(encoding="utf-8"))[0]
+    benchmark_defaults = yaml.safe_load((REPO_ROOT / "roles/benchmarking/defaults/main.yml").read_text(encoding="utf-8"))
+    assert play["vars"]["gateway_sustained_abort_temperature_c"] == benchmark_defaults["benchmarking_abort_temperature_c"]
 
 
 def test_sustained_summary_uses_the_exact_summary_artifact_path() -> None:
