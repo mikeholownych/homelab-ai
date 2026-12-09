@@ -506,9 +506,10 @@ fn draw_overview(frame: &mut Frame, app: &App, area: Rect) {
     spans.extend(kpi("WAIT", format!("{:.0}", d.waiting), WARN));
     spans.extend(kpi("GEN", format!("{}/s", util::fmt_si(d.gen_tps)), GOOD));
     spans.extend(kpi("PROMPT", format!("{}/s", util::fmt_si(d.prompt_tps)), GRAPH_2));
+    let loom_pool_only = snap.is_some_and(|s| s.has.loom_pool && !s.has.kv);
     if d.has.kv {
         spans.extend(kpi("KV", util::fmt_pct(d.kv), gauge_color(d.kv)));
-    } else {
+    } else if !loom_pool_only {
         spans.extend(kpi("KV", "n/a".to_string(), DIM));
     }
     if d.has.ttft {
@@ -609,7 +610,8 @@ fn draw_throughput_series(
 fn draw_kv(frame: &mut Frame, app: &App, area: Rect) {
     let d = app.derived();
     let snap = app.snapshot();
-    let block = panel(" kv cache ");
+    let loom_pool_only = snap.is_some_and(|s| s.has.loom_pool && !s.has.kv);
+    let block = panel(if loom_pool_only { " Loom pool " } else { " kv cache " });
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
@@ -620,8 +622,11 @@ fn draw_kv(frame: &mut Frame, app: &App, area: Rect) {
     ])
     .split(inner);
 
+    let pool_residency = snap.map(|s| s.pool_usage_ratio).unwrap_or(0.0);
     frame.render_widget(
-        Paragraph::new(if d.has.kv {
+        Paragraph::new(if loom_pool_only {
+            gradient_meter("pool resident", pool_residency, rows[0].width)
+        } else if d.has.kv {
             gradient_meter("kv cache", d.kv, rows[0].width)
         } else {
             na_line("kv cache")
@@ -629,7 +634,19 @@ fn draw_kv(frame: &mut Frame, app: &App, area: Rect) {
         rows[0],
     );
     frame.render_widget(
-        Paragraph::new(if d.has.prefix {
+        Paragraph::new(if loom_pool_only {
+            let s = snap.expect("Loom pool snapshot");
+            Line::from(vec![
+                Span::styled("pool tokens ", Style::default().fg(DIM)),
+                Span::styled(
+                    format!(
+                        "{:.0}/{:.0}  ·  prefix endpoints {:.0}",
+                        s.pool_resident_tokens, s.pool_capacity_tokens, s.prefix_cache_endpoints
+                    ),
+                    Style::default().fg(ratatui::style::Color::White),
+                ),
+            ])
+        } else if d.has.prefix {
             gradient_meter("prefix hit", d.prefix_hit_rate.unwrap_or(0.0), rows[1].width)
         } else {
             na_line("prefix hit")
@@ -1503,11 +1520,16 @@ fn draw_orchestrator_panel(frame: &mut Frame, app: &App, orch: &crate::orchestra
             let fmt = |v: Option<f64>, f: &dyn Fn(f64) -> String| v.map(f).unwrap_or_else(|| "\u{2013}".to_string());
             let rates = app.orch_worker_rates.get(name);
             let mut stat = format!(
-                "    run {} wait {} kv {}",
+                "    run {} wait {}",
                 fmt(es.requests_running, &|v| format!("{}", v as u64)),
                 fmt(es.requests_waiting, &|v| format!("{}", v as u64)),
-                fmt(es.kv_cache_usage, &|v| format!("{:.0}%", v * 100.0)),
             );
+            if w.engine.as_deref() != Some("hrx_loom") {
+                stat.push_str(&format!(
+                    " kv {}",
+                    fmt(es.kv_cache_usage, &|v| format!("{:.0}%", v * 100.0)),
+                ));
+            }
             if es.pool_resident_tokens.is_some() || es.pool_capacity_tokens.is_some() {
                 let resident = es.pool_resident_tokens.map(|v| format!("{v:.0}")).unwrap_or_else(|| "–".into());
                 let capacity = es.pool_capacity_tokens.map(|v| format!("{v:.0}")).unwrap_or_else(|| "–".into());
@@ -3087,8 +3109,20 @@ mod tests {
 
     #[test]
     fn orchestrator_panel_labels_loom_elastic_pool_and_prefix_endpoints() {
+        use crate::metrics::{Has, Snapshot};
         use crate::orchestrator::EngineStats;
         let mut app = single_instance_app();
+        let loom_snapshot = Snapshot {
+            has: Has { loom_pool: true, ..Default::default() },
+            model: Some("Qwen/Qwen4-35B-A3B".into()),
+            pool_resident_tokens: 400.0,
+            pool_capacity_tokens: 2_894_800.0,
+            pool_usage_ratio: 400.0 / 2_894_800.0,
+            prefix_cache_endpoints: 3.0,
+            ..Default::default()
+        };
+        app.runtimes[0].snapshot = Some(loom_snapshot);
+        app.runtimes[0].derived.has = Has { loom_pool: true, ..Default::default() };
         let mut snap = sample_orchestrator_snapshot();
         let w = snap.health.workers.get_mut("b0-live-tp1-worker1").expect("worker");
         w.pool = Some("production".into());
@@ -3107,8 +3141,12 @@ mod tests {
         let panel = panel_content(&text, " orchestrator ");
         assert!(panel.contains("loom pool 400/2894800 tok"), "Loom pool state missing:\n{panel}");
         assert!(panel.contains("prefix endpoints 3"), "Loom endpoint count missing:\n{panel}");
-        assert!(panel.contains("kv –"), "Loom pool state must not be labeled as KV usage:\n{panel}");
+        assert!(!panel.contains("kv "), "Loom pool state must not be labeled as KV usage:\n{panel}");
         assert!(!panel.contains("hit "), "endpoint count is not a prefix-hit ratio:\n{panel}");
+        assert!(!text.contains("KV n/a"), "Loom must not show an unsupported KV KPI:\n{text}");
+        let cache_panel = panel_content(&text, " Loom pool ");
+        assert!(cache_panel.contains("pool resident"), "Loom pool panel missing:\n{cache_panel}");
+        assert!(cache_panel.contains("pool tokens 400/2894800"), "Loom pool counts missing:\n{cache_panel}");
     }
 
     #[test]

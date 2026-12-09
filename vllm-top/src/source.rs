@@ -356,24 +356,40 @@ pub fn normalize_llamacpp_samples(
 }
 
 /// Translate HRX Loom's Prometheus families onto the neutral series consumed by vllm-top.
-/// Only Loom's published signals are mapped; absent KV, queue-wait, and inter-token latency
-/// families remain absent so the UI reports them as unavailable instead of zero.
+/// Elastic-pool residency and prefix endpoint count keep Loom-specific names; they are not
+/// vLLM KV occupancy or cumulative prefix-hit counters. Absent families remain absent.
 pub fn normalize_hrx_loom_samples(samples: &[Sample]) -> Vec<Sample> {
     let mut out = Vec::new();
     for sample in samples {
-        let (name, require_completed) = match sample.name.as_str() {
-            "loom_serve_model_active_requests" => ("vllm:num_requests_running", false),
-            "loom_serve_model_queued_requests" => ("vllm:num_requests_waiting", false),
-            "loom_serve_model_input_tokens_total" => ("vllm:prompt_tokens_total", false),
-            "loom_serve_model_output_tokens_total" => ("vllm:generation_tokens_total", false),
-            "loom_serve_model_completed_total" => ("vllm:request_success_total", false),
-            "loom_serve_model_first_output_seconds_bucket" => ("vllm:time_to_first_token_seconds_bucket", false),
-            "loom_serve_model_first_output_seconds_count" => ("vllm:time_to_first_token_seconds_count", false),
-            "loom_serve_model_first_output_seconds_sum" => ("vllm:time_to_first_token_seconds_sum", false),
-            "loom_serve_model_request_duration_seconds_bucket" => ("vllm:e2e_request_latency_seconds_bucket", true),
-            "loom_serve_model_request_duration_seconds_count" => ("vllm:e2e_request_latency_seconds_count", true),
-            "loom_serve_model_request_duration_seconds_sum" => ("vllm:e2e_request_latency_seconds_sum", true),
-            _ => continue,
+        let (name, require_completed) = if sample.name == "loom_serve_model_observation" {
+            let name = match sample.label("field") {
+                Some("pool_resident") if sample.label("unit") == Some("tokens") => {
+                    "loom:pool_resident_tokens"
+                }
+                Some("pool_capacity") if sample.label("unit") == Some("tokens") => {
+                    "loom:pool_capacity_tokens"
+                }
+                Some("prefix_cache_endpoints") if sample.label("unit") == Some("prefixes") => {
+                    "loom:prefix_cache_endpoints"
+                }
+                _ => continue,
+            };
+            (name, false)
+        } else {
+            match sample.name.as_str() {
+                "loom_serve_model_active_requests" => ("vllm:num_requests_running", false),
+                "loom_serve_model_queued_requests" => ("vllm:num_requests_waiting", false),
+                "loom_serve_model_input_tokens_total" => ("vllm:prompt_tokens_total", false),
+                "loom_serve_model_output_tokens_total" => ("vllm:generation_tokens_total", false),
+                "loom_serve_model_completed_total" => ("vllm:request_success_total", false),
+                "loom_serve_model_first_output_seconds_bucket" => ("vllm:time_to_first_token_seconds_bucket", false),
+                "loom_serve_model_first_output_seconds_count" => ("vllm:time_to_first_token_seconds_count", false),
+                "loom_serve_model_first_output_seconds_sum" => ("vllm:time_to_first_token_seconds_sum", false),
+                "loom_serve_model_request_duration_seconds_bucket" => ("vllm:e2e_request_latency_seconds_bucket", true),
+                "loom_serve_model_request_duration_seconds_count" => ("vllm:e2e_request_latency_seconds_count", true),
+                "loom_serve_model_request_duration_seconds_sum" => ("vllm:e2e_request_latency_seconds_sum", true),
+                _ => continue,
+            }
         };
         if require_completed && sample.label("outcome") != Some("completed") {
             continue;
@@ -389,6 +405,23 @@ pub fn normalize_hrx_loom_samples(samples: &[Sample]) -> Vec<Sample> {
             labels.insert("finished_reason".to_string(), "completed".to_string());
         }
         out.push(Sample { name: name.to_string(), labels, value: sample.value });
+    }
+    let resident: f64 = out
+        .iter()
+        .filter(|s| s.name == "loom:pool_resident_tokens")
+        .map(|s| s.value)
+        .sum();
+    let capacity: f64 = out
+        .iter()
+        .filter(|s| s.name == "loom:pool_capacity_tokens")
+        .map(|s| s.value)
+        .sum();
+    if capacity > 0.0 {
+        out.push(Sample {
+            name: "loom:pool_usage_ratio".to_string(),
+            labels: std::collections::BTreeMap::new(),
+            value: (resident / capacity).clamp(0.0, 1.0),
+        });
     }
     out
 }
@@ -954,6 +987,9 @@ loom_serve_model_request_duration_seconds_count{model="Qwen/Qwen4-35B-A3B",kind=
 loom_serve_model_request_duration_seconds_sum{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1",outcome="completed"} 6
 loom_serve_model_request_duration_seconds_sum{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1",outcome="failed"} 9
 loom_serve_model_observation{model="Qwen/Qwen4-35B-A3B",field="retained_bytes"} 4096
+loom_serve_model_observation{model="Qwen/Qwen4-35B-A3B",field="pool_resident",unit="tokens"} 400
+loom_serve_model_observation{model="Qwen/Qwen4-35B-A3B",field="pool_capacity",unit="tokens"} 2894800
+loom_serve_model_observation{model="Qwen/Qwen4-35B-A3B",field="prefix_cache_endpoints",unit="prefixes"} 3
 "#;
         let normalized = normalize_hrx_loom_samples(&promparse::parse(LOOM));
         let snapshot = Snapshot::extract(&normalized);
@@ -964,7 +1000,14 @@ loom_serve_model_observation{model="Qwen/Qwen4-35B-A3B",field="retained_bytes"} 
         assert_eq!((snapshot.ttft.count, snapshot.e2e.count), (3.0, 3.0));
         assert!((snapshot.e2e.avg - 2.0).abs() < 1e-9, "failed request duration is excluded");
         assert!(snapshot.has.ttft && snapshot.has.e2e);
+        assert!(snapshot.has.loom_pool);
+        assert_eq!(snapshot.pool_resident_tokens, 400.0);
+        assert_eq!(snapshot.pool_capacity_tokens, 2_894_800.0);
+        assert!((snapshot.pool_usage_ratio - 400.0 / 2_894_800.0).abs() < 1e-12);
+        assert_eq!(snapshot.prefix_cache_endpoints, 3.0);
         assert!(!snapshot.has.kv && !snapshot.has.prefix && !snapshot.has.queue && !snapshot.has.itl);
         assert!(normalized.iter().all(|s| !s.name.contains("observation")));
+        assert!(!normalized.iter().any(|s| s.name == "vllm:kv_cache_usage_perc"));
+        assert!(!normalized.iter().any(|s| s.name == "vllm:prefix_cache_hits_total"));
     }
 }

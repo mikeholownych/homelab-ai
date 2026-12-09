@@ -19,6 +19,8 @@ pub struct Histogram {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Has {
     pub kv: bool,
+    /// HRX Loom reports elastic-pool residency rather than KV allocator usage.
+    pub loom_pool: bool,
     pub prefix: bool,
     pub ttft: bool,
     pub queue: bool,
@@ -28,13 +30,22 @@ pub struct Has {
 
 impl Has {
     pub fn all() -> Has {
-        Has { kv: true, prefix: true, ttft: true, queue: true, e2e: true, itl: true }
+        Has {
+            kv: true,
+            loom_pool: false,
+            prefix: true,
+            ttft: true,
+            queue: true,
+            e2e: true,
+            itl: true,
+        }
     }
 
     /// A family is available in a cluster view when any instance publishes it.
     pub fn or(self, other: Has) -> Has {
         Has {
             kv: self.kv || other.kv,
+            loom_pool: self.loom_pool || other.loom_pool,
             prefix: self.prefix || other.prefix,
             ttft: self.ttft || other.ttft,
             queue: self.queue || other.queue,
@@ -51,6 +62,10 @@ pub struct Snapshot {
     pub running: f64,
     pub waiting: f64,
     pub kv_cache_usage: f64,
+    pub pool_resident_tokens: f64,
+    pub pool_capacity_tokens: f64,
+    pub pool_usage_ratio: f64,
+    pub prefix_cache_endpoints: f64,
     pub prompt_tokens: f64,
     pub generation_tokens: f64,
     pub prompt_tokens_cached: f64,
@@ -271,6 +286,8 @@ impl Snapshot {
         Snapshot {
             has: Has {
                 kv: present(samples, "vllm:kv_cache_usage_perc"),
+                loom_pool: present(samples, "loom:pool_resident_tokens")
+                    || present(samples, "loom:pool_capacity_tokens"),
                 prefix: present(samples, "vllm:prefix_cache_queries"),
                 ttft: present(samples, "vllm:time_to_first_token_seconds"),
                 queue: present(samples, "vllm:request_queue_time_seconds"),
@@ -281,6 +298,18 @@ impl Snapshot {
             running: sum(samples, "vllm:num_requests_running"),
             waiting: sum(samples, "vllm:num_requests_waiting"),
             kv_cache_usage: max_gauge(samples, "vllm:kv_cache_usage_perc"),
+            pool_resident_tokens: sum(samples, "loom:pool_resident_tokens"),
+            pool_capacity_tokens: sum(samples, "loom:pool_capacity_tokens"),
+            pool_usage_ratio: {
+                let resident = sum(samples, "loom:pool_resident_tokens");
+                let capacity = sum(samples, "loom:pool_capacity_tokens");
+                if capacity > 0.0 {
+                    (resident / capacity).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                }
+            },
+            prefix_cache_endpoints: sum(samples, "loom:prefix_cache_endpoints"),
             prompt_tokens: sum(samples, "vllm:prompt_tokens"),
             generation_tokens: sum(samples, "vllm:generation_tokens"),
             prompt_tokens_cached: sum(samples, "vllm:prompt_tokens_cached"),
@@ -314,6 +343,9 @@ impl Snapshot {
         for p in parts {
             out.running += p.running;
             out.waiting += p.waiting;
+            out.pool_resident_tokens += p.pool_resident_tokens;
+            out.pool_capacity_tokens += p.pool_capacity_tokens;
+            out.prefix_cache_endpoints += p.prefix_cache_endpoints;
             out.prompt_tokens += p.prompt_tokens;
             out.generation_tokens += p.generation_tokens;
             out.prompt_tokens_cached += p.prompt_tokens_cached;
@@ -326,6 +358,10 @@ impl Snapshot {
             for (k, v) in &p.success_by_reason {
                 *out.success_by_reason.entry(k.clone()).or_insert(0.0) += v;
             }
+        }
+        if out.pool_capacity_tokens > 0.0 {
+            out.pool_usage_ratio =
+                (out.pool_resident_tokens / out.pool_capacity_tokens).clamp(0.0, 1.0);
         }
         out.ttft = merge_hist(parts.iter().map(|p| &p.ttft));
         out.queue = merge_hist(parts.iter().map(|p| &p.queue));
