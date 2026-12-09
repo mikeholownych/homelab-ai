@@ -10,7 +10,7 @@ import gateway_breakpoint_probe as probe  # noqa: E402
 
 
 def test_breakpoint_probe_supports_the_documented_bounded_levels() -> None:
-    assert probe.BREAKPOINT_LEVELS == (1, 2, 4, 8, 16, 32, 64)
+    assert probe.BREAKPOINT_LEVELS == (1, 2, 4, 8, 16, 32, 36, 37, 64)
 
 
 def test_ms1_breakpoint_route_uses_the_locked_loom_model_profile() -> None:

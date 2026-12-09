@@ -26,9 +26,9 @@
           - inventory_hostname in gateway_breakpoint_expected_workers
           - gateway_breakpoint_run_id is match('^[A-Za-z0-9]{8,64}$')
           - gateway_breakpoint_profile in ['production', 'expanded']
-          - (gateway_breakpoint_profile == 'production' and gateway_breakpoint_level in [1, 2, 4, 8, 16]) or (gateway_breakpoint_profile == 'expanded' and gateway_breakpoint_level in [16, 32, 64])
-          - gateway_breakpoint_profile != 'expanded' or orchestrator_gateway_http_dispatch_limit | int >= gateway_breakpoint_level
-          - gateway_breakpoint_profile != 'expanded' or orchestrator_gateway_http_client_dispatch_limit | int >= gateway_breakpoint_level
+          - (gateway_breakpoint_profile == 'production' and gateway_breakpoint_level in [1, 2, 4, 8, 16]) or (gateway_breakpoint_profile == 'expanded' and gateway_breakpoint_level in [16, 32, 36, 37, 64])
+          - gateway_breakpoint_profile != 'expanded' or gateway_breakpoint_level <= orchestrator_gateway_http_dispatch_limit | int or gateway_breakpoint_level == (orchestrator_gateway_http_dispatch_limit | int) + 1
+          - gateway_breakpoint_profile != 'expanded' or gateway_breakpoint_level <= orchestrator_gateway_http_client_dispatch_limit | int or gateway_breakpoint_level == (orchestrator_gateway_http_client_dispatch_limit | int) + 1
           - gateway_breakpoint_profile != 'expanded' or (orchestrator_gateway_clients | selectattr('client_id', 'equalto', 'qualification') | map(attribute='quota.requests_per_minute') | first | int) >= gateway_breakpoint_level
           - orchestrator_gateway_remote_host is defined
           - orchestrator_gateway_remote_port | int == 8443

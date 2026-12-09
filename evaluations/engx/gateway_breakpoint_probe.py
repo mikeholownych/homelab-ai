@@ -20,7 +20,7 @@ from controlled_probe import Gateway  # noqa: E402
 from gateway_load import stream_request  # noqa: E402
 
 
-BREAKPOINT_LEVELS = (1, 2, 4, 8, 16, 32, 64)
+BREAKPOINT_LEVELS = (1, 2, 4, 8, 16, 32, 36, 37, 64)
 
 
 def grade_response(row: dict, expected_worker: str) -> dict:
