@@ -203,8 +203,8 @@ orchestrator_gateway_tls_controller_trust_store_enabled: false
 orchestrator_gateway_remote_client_cidrs: [10.0.8.95/32]
 # Release id names the commit whose gateway code ships here (tests/test_gateway_release_identity.py); the artifact is
 # identical to the one deployed on ai-5820-01.
-orchestrator_gateway_release_id: ms-s1-gateway-sha256-c296c22ddcc87275dc256e654a1d0ab24d1e45fcc706fe319a78ac55c217d530
-orchestrator_gateway_release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-c296c22ddcc87275dc256e654a1d0ab24d1e45fcc706fe319a78ac55c217d530
+orchestrator_gateway_release_id: ms-s1-gateway-sha256-541cc905ca292a45b1dc2cc4f48a5abe0c6532f63f3360280da24c583ebe1ba3
+orchestrator_gateway_release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-541cc905ca292a45b1dc2cc4f48a5abe0c6532f63f3360280da24c583ebe1ba3
 # Same existing Homelab-AI Tempo OTLP receiver as the 5820 gateway; verified reachable from MS-S1.
 orchestrator_gateway_otlp_endpoint: "http://10.0.8.2:4318/v1/traces"
 orchestrator_gateway_otlp_service_name: "aihost-gateway"
@@ -338,10 +338,11 @@ orchestrator_gateway_workers:
     # Qwen4's locked model card declares four text execution rows; qualification will measure this limit live.
     max_concurrency: 4
     resource_envelope: {source: model-card-and-inventory, text_rows: 4, memory_limit_bytes: 83000000000}
-    evidence_ids: [qwen4-loom-ms1-model-card-20261208, hrx-loom-qwen4-ms1-direct-smoke-20261208]
+    evidence_ids: [qwen4-loom-ms1-model-card-20261208, hrx-loom-qwen4-ms1-direct-smoke-20261208,
+                   qwen4-loom-ms1-direct-probe-20261209T073926Z]
     registry_version: 1
-    measured_at: "2026-12-08T06:55:22+00:00"
-    valid_until: "2026-12-09T06:55:22+00:00"
+    measured_at: "2026-12-09T07:39:26+00:00"
+    valid_until: "2026-12-10T07:39:26+00:00"
     status: provisional
     endpoint: http://127.0.0.1:18080
 

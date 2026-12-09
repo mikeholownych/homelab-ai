@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import json
 import threading
+import asyncio
 from http.client import HTTPConnection
 
 import pytest
 from starlette.testclient import TestClient
 
+import orchestrator_gateway.asgi as asgi
 from orchestrator_gateway import GatewayServer, create_asgi_gateway, create_gateway
 from orchestrator_runtime import (
     CapabilityRegistry, EvidenceStore, InMemoryAdapter, OrchestratorRuntime, RouteConfigError, Router,
@@ -191,3 +193,26 @@ def test_asgi_reports_pool_unavailable_as_pre_dispatch(tmp_path):
     assert response.json()["error"]["code"] == "pool_unavailable"
     assert response.json()["error"]["execution_status"] == "not_dispatched"
     assert response.json()["error"]["retryable"] is False
+
+
+def test_asgi_pool_unavailable_is_503_when_executor_finishes_before_response(monkeypatch, tmp_path):
+    class ImmediateExecutor:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def submit_for(self, _client_id, function, *args, **kwargs):
+            future = asyncio.get_running_loop().create_future()
+            future.set_result(function(*args, **kwargs))
+            return future
+
+        def shutdown(self):
+            pass
+
+    monkeypatch.setattr(asgi, "BoundedExecutor", ImmediateExecutor)
+    runtime, _ = _runtime(tmp_path, lead_healthy=False)
+    with TestClient(create_asgi_gateway(runtime, "tok")) as client:
+        response = client.post("/v1/chat/completions", json=_req(),
+                               headers={"Authorization": "Bearer tok"})
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "pool_unavailable"
+    assert response.json()["error"]["execution_status"] == "not_dispatched"

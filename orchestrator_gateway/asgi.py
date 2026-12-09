@@ -42,6 +42,7 @@ _STATUS = {
     "limited": 429,
     "deadline": 504,
     "unavailable": 503,
+    "blocked": 503,
     "cancelled": 499,
 }
 
