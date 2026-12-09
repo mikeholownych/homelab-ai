@@ -261,9 +261,10 @@ def host() -> dict:
     b.timeseries("Loom input and output tokens", "Cumulative model-server token counters. These are engine totals, not per-request usage or gateway accounting.",
                  [("loom_serve_model_input_tokens_total", "input {{model}}"),
                   ("loom_serve_model_output_tokens_total", "output {{model}}")], unit="short")
-    b.timeseries("Loom telemetry scrape status", "1 means the local textfile bridge received a valid Loom metrics payload; 0 means the bridge ran but could not collect it. Missing series means the bridge itself is not being scraped.",
-                 [("aihost_hrx_loom_metrics_scrape_success", "scrape success"),
-                  ("time() - aihost_hrx_loom_metrics_scrape_timestamp_seconds", "scrape age seconds")], unit="short", min_=0)
+    b.timeseries("Loom telemetry scrape outcome", "1 means the local textfile bridge received a valid Loom metrics payload; 0 means the bridge ran but could not collect it. Missing series means the bridge itself is not being scraped.",
+                 [("aihost_hrx_loom_metrics_scrape_success", "scrape success")], unit="short", min_=0, max_=1)
+    b.timeseries("Loom telemetry scrape age", "Seconds since the latest local scrape attempt. A fresh timestamp with success=0 indicates the bridge ran but could not collect a valid Loom metrics payload.",
+                 [("time() - aihost_hrx_loom_metrics_scrape_timestamp_seconds", "scrape age")], unit="s", min_=0)
 
     b.row("Host Disk, Network and Services")
     b.timeseries("Filesystem free space", "Free share of the root and local-ai model filesystems.",

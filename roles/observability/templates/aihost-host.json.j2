@@ -1507,6 +1507,7 @@
               "mode": "none"
             }
           },
+          "max": 1,
           "min": 0,
           "unit": "short"
         },
@@ -1539,7 +1540,49 @@
           "legendFormat": "scrape success",
           "range": true,
           "refId": "A"
+        }
+      ],
+      "title": "Loom telemetry scrape outcome",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Seconds since the latest local scrape attempt. A fresh timestamp with success=0 indicates the bridge ran but could not collect a valid Loom metrics payload.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "min": 0,
+          "unit": "s"
         },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 76
+      },
+      "id": 28,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
         {
           "datasource": {
             "type": "prometheus",
@@ -1547,12 +1590,12 @@
           },
           "editorMode": "code",
           "expr": "time() - aihost_hrx_loom_metrics_scrape_timestamp_seconds",
-          "legendFormat": "scrape age seconds",
+          "legendFormat": "scrape age",
           "range": true,
-          "refId": "B"
+          "refId": "A"
         }
       ],
-      "title": "Loom telemetry scrape status",
+      "title": "Loom telemetry scrape age",
       "type": "timeseries"
     },
     {
@@ -1561,9 +1604,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 76
+        "y": 84
       },
-      "id": 28,
+      "id": 29,
       "panels": [],
       "title": "Host Disk, Network and Services",
       "type": "row"
@@ -1594,9 +1637,9 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 77
+        "y": 85
       },
-      "id": 29,
+      "id": 30,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1646,9 +1689,9 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 77
+        "y": 85
       },
-      "id": 30,
+      "id": 31,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1709,9 +1752,9 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 77
+        "y": 85
       },
-      "id": 31,
+      "id": 32,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1761,9 +1804,9 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 85
+        "y": 93
       },
-      "id": 32,
+      "id": 33,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1824,9 +1867,9 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 85
+        "y": 93
       },
-      "id": 33,
+      "id": 34,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1889,9 +1932,9 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 85
+        "y": 93
       },
-      "id": 34,
+      "id": 35,
       "options": {
         "legend": {
           "displayMode": "list",

@@ -107,7 +107,7 @@ groups:
           severity: warning
         annotations:
           summary: "HRX Loom metrics are stale on {{ $labels.instance }}"
-          description: "The latest successful scrape timestamp is more than three minutes old."
+          description: "The latest local scrape-attempt timestamp is more than three minutes old."
 
       - alert: HRXLoomMetricsBridgeMissing
         expr: absent(aihost_hrx_loom_metrics_scrape_success{instance="ai-ms-s1-max-01"})

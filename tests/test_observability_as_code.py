@@ -136,10 +136,15 @@ def test_hrx_loom_dashboard_and_template_alerts_cover_live_engine_telemetry():
     assert "loom_serve_model_queued_requests" in panel_exprs
     assert "loom_serve_model_completed_total" in panel_exprs
     assert "aihost_hrx_loom_metrics_scrape_success" in panel_exprs
+    outcome = next(panel for panel in host_dashboard["panels"] if panel.get("title") == "Loom telemetry scrape outcome")
+    age = next(panel for panel in host_dashboard["panels"] if panel.get("title") == "Loom telemetry scrape age")
+    assert outcome["fieldConfig"]["defaults"]["unit"] == "short"
+    assert age["fieldConfig"]["defaults"]["unit"] == "s"
 
     template = (ROOT / "roles/observability/templates/vmalert-recording-rules.yml.j2").read_text()
     for alert in ("HRXLoomMetricsScrapeFailed", "HRXLoomMetricsScrapeStale", "HRXLoomMetricsBridgeMissing"):
         assert f"alert: {alert}" in template
+    assert "latest local scrape-attempt timestamp" in template
     template_env = jinja2.Environment()
     template_env.filters["bool"] = bool
     rendered = template_env.from_string(template).render(
