@@ -148,9 +148,10 @@ def _healthy_loom_is_idle(status: dict | None, model: str) -> tuple[bool, list[s
     if not isinstance(primary_admission, dict):
         failures.append("loom_parameter_admission_status_unavailable")
     else:
-        try:
-            waiting = primary_admission["waiting"] is True or float(primary_admission["count"]) != 0
-        except (KeyError, TypeError, ValueError):
+        # `count` is cumulative (it can remain nonzero after a completed wait).
+        # Only the live boolean answers whether parameter admission is waiting now.
+        waiting = primary_admission.get("waiting")
+        if not isinstance(waiting, bool):
             waiting = True
         if waiting:
             failures.append("loom_parameter_admission_waiting")

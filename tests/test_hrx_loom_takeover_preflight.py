@@ -74,6 +74,12 @@ def test_live_loom_status_requires_ready_open_and_zero_work() -> None:
         "server": {"held_requests": 0},
     }
     assert preflight._healthy_loom_is_idle(payload, "Qwen/Qwen4-35B-A3B") == (True, [])
+    payload["data"][0]["loom"]["parameters"]["primary"]["admission"]["count"] = 15
+    assert preflight._healthy_loom_is_idle(payload, "Qwen/Qwen4-35B-A3B") == (True, [])
+    payload["data"][0]["loom"]["parameters"]["primary"]["admission"]["waiting"] = True
+    ok, failures = preflight._healthy_loom_is_idle(payload, "Qwen/Qwen4-35B-A3B")
+    assert not ok and "loom_parameter_admission_waiting" in failures
+    payload["data"][0]["loom"]["parameters"]["primary"]["admission"]["waiting"] = False
     payload["data"][0]["loom"]["status"]["active_requests"] = 1
     ok, failures = preflight._healthy_loom_is_idle(payload, "Qwen/Qwen4-35B-A3B")
     assert not ok and "loom_active_requests_nonzero_or_missing" in failures
