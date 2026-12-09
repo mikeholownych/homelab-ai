@@ -135,14 +135,14 @@ fn once(defs: Vec<config::InstanceDef>) -> Result<()> {
                     format!("{:>18}", "n/a")
                 };
                 println!(
-                    "{:<18} {:<10} {:<30} {:<26} {:>5.0} {:>6.0} {:>6.1}% {:>12} {:>12} {}",
+                    "{:<18} {:<10} {:<30} {:<26} {:>5.0} {:>6.0} {:>7} {:>12} {:>12} {}",
                     util::truncate_for_cli(&def.name, 18),
                     def.kind.label(),
                     util::truncate_for_cli(&util::short_url(&def.url), 30),
                     util::truncate_for_cli(&model, 26),
                     snap.running,
                     snap.waiting,
-                    snap.kv_cache_usage * 100.0,
+                    format_kv_usage(&snap),
                     util::fmt_si(snap.prompt_tokens),
                     util::fmt_si(snap.generation_tokens),
                     ttft,
@@ -208,4 +208,28 @@ fn once(defs: Vec<config::InstanceDef>) -> Result<()> {
         anyhow::bail!("{failures} instance(s) failed");
     }
     Ok(())
+}
+
+fn format_kv_usage(snapshot: &metrics::Snapshot) -> String {
+    if snapshot.has.kv {
+        format!("{:.1}%", snapshot.kv_cache_usage * 100.0)
+    } else {
+        "n/a".to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::format_kv_usage;
+    use crate::metrics::Snapshot;
+
+    #[test]
+    fn one_shot_shows_unknown_kv_usage_as_unavailable_but_keeps_measured_zero() {
+        let unknown = Snapshot::extract(&[]);
+        assert_eq!(format_kv_usage(&unknown), "n/a");
+
+        let measured_zero =
+            Snapshot::extract(&crate::promparse::parse("vllm:kv_cache_usage_perc 0\n"));
+        assert_eq!(format_kv_usage(&measured_zero), "0.0%");
+    }
 }

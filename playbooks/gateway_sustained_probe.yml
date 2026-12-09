@@ -156,12 +156,14 @@
       register: gateway_sustained_job
 
     - name: Sample target resources every ten seconds until load exits or the full phase completes
-      ansible.builtin.include_tasks: gateway_sustained_sample.yml
+      ansible.builtin.include_tasks:
+        file: gateway_sustained_sample.yml
+        apply:
+          when: not (gateway_sustained_probe_done | default(false) | bool)
       loop: "{{ range(0, 211) | list }}"
       loop_control:
         loop_var: gateway_sustained_sample_index
         label: "sample {{ gateway_sustained_sample_index }}"
-      when: not (gateway_sustained_probe_done | default(false) | bool)
 
     - name: Collect final sustained-load process result
       ansible.builtin.async_status:

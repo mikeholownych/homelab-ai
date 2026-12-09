@@ -79,8 +79,11 @@ security_firewall_enabled: false
 security_auditd_enabled: false
 
 # Observability stack installation & runtime parameters
-observability_install_enabled: true
-observability_stack_status: commissioned
+observability_install_enabled: false
+observability_stack_status: pre_verification_fail_closed
+# Remote gateways send OTLP spans to this host. The stack's bind address below
+# is reachable on all interfaces, so installation stays fail-closed until the
+# required management and OTLP source CIDRs can be enforced by the host firewall.
 observability_server_bind_address: "0.0.0.0"
 
 observability_alloy_enabled: true

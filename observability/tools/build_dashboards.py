@@ -248,6 +248,23 @@ def host() -> dict:
     b.timeseries("Model file page-cache residency and faults", "Share of model weights cached in host OS page cache (0..1) and worker major page fault rate requiring disk reads. Complements GPU VRAM allocation with host-side page-cache visibility.",
                  [("aihost:llama_model_file_cache_residency:ratio", "cache ratio"), ("aihost:llama_worker_major_faults:rate5m", "major faults/s")], unit="short")
 
+    b.row("HRX Loom model server")
+    b.timeseries("Loom admission and request state", "Live HRX Loom request gauges. Zero active and queued requests is normal while idle; admission_open=0 means the engine is deliberately not accepting work.",
+                 [("loom_serve_model_active_requests", "active {{model}}"),
+                  ("loom_serve_model_queued_requests", "queued {{model}}"),
+                  ("loom_serve_model_admission_open", "admission open {{model}}")], unit="short", min_=0)
+    b.timeseries("Loom request outcomes", "Cumulative HRX Loom requests, completions, rejections, cancellations and failures. Counter increases show engine activity; the scrape status panel distinguishes missing telemetry.",
+                 [("loom_serve_model_completed_total", "completed {{model}}"),
+                  ("loom_serve_model_rejected_total", "rejected {{model}}"),
+                  ("loom_serve_model_cancelled_total", "cancelled {{model}}"),
+                  ("loom_serve_model_failed_total", "failed {{model}}")], unit="short")
+    b.timeseries("Loom input and output tokens", "Cumulative model-server token counters. These are engine totals, not per-request usage or gateway accounting.",
+                 [("loom_serve_model_input_tokens_total", "input {{model}}"),
+                  ("loom_serve_model_output_tokens_total", "output {{model}}")], unit="short")
+    b.timeseries("Loom telemetry scrape status", "1 means the local textfile bridge received a valid Loom metrics payload; 0 means the bridge ran but could not collect it. Missing series means the bridge itself is not being scraped.",
+                 [("aihost_hrx_loom_metrics_scrape_success", "scrape success"),
+                  ("time() - aihost_hrx_loom_metrics_scrape_timestamp_seconds", "scrape age seconds")], unit="short", min_=0)
+
     b.row("Host Disk, Network and Services")
     b.timeseries("Filesystem free space", "Free share of the root and local-ai model filesystems.",
                  [('node_filesystem_avail_bytes{mountpoint=~"/|/var/lib/local-ai",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{mountpoint=~"/|/var/lib/local-ai",fstype!~"tmpfs|overlay"}', "{{mountpoint}}")],

@@ -172,6 +172,13 @@ class ObservabilityRoleContractTests(unittest.TestCase):
             self.assertIn("observability", host_vars["features"], host_file.name)
             self.assertFalse(host_vars["features"]["observability"], host_file.name)
 
+    def test_grafana_stack_fails_closed_without_remote_ingress_firewall(self) -> None:
+        grafana = load_yaml(REPO_ROOT / "inventory/production/host_vars/grafana.yml")
+        self.assertFalse(grafana["security_firewall_enabled"])
+        self.assertFalse(grafana["observability_install_enabled"])
+        self.assertEqual("pre_verification_fail_closed", grafana["observability_stack_status"])
+        self.assertEqual("0.0.0.0", grafana["observability_server_bind_address"])
+
     def test_group_vars_follow_vault_secret_path_convention(self) -> None:
         observability_vars = load_yaml(GROUP_VARS / "observability.yml")
         for secret_path in observability_vars["observability_secret_paths"].values():

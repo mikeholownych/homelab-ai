@@ -176,6 +176,16 @@ def test_sustained_sampling_loop_stops_when_terminal_summary_exists() -> None:
     assert "gateway_sustained_poll.finished" in expression
 
 
+def test_sustained_sample_include_rechecks_completion_for_every_child_task() -> None:
+    play = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_probe.yml").read_text(encoding="utf-8"))[0]
+    include = next(task for task in play["tasks"] if "ansible.builtin.include_tasks" in task)
+
+    assert "when" not in include
+    include_args = include["ansible.builtin.include_tasks"]
+    assert include_args["file"] == "gateway_sustained_sample.yml"
+    assert include_args["apply"]["when"] == "not (gateway_sustained_probe_done | default(false) | bool)"
+
+
 def test_sustained_temperature_abort_matches_benchmark_default() -> None:
     play = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_probe.yml").read_text(encoding="utf-8"))[0]
     benchmark_defaults = yaml.safe_load((REPO_ROOT / "roles/benchmarking/defaults/main.yml").read_text(encoding="utf-8"))

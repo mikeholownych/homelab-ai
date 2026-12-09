@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import jinja2
 import yaml
 
 from orchestrator_runtime import MetricsRegistry
@@ -30,6 +31,13 @@ NODE_METRICS = {
     "node_disk_io_time_seconds_total", "node_network_receive_bytes_total",
     "node_network_transmit_bytes_total", "node_network_receive_errs_total",
     "node_network_transmit_errs_total",
+}
+HRX_LOOM_METRICS = {
+    "loom_serve_model_active_requests", "loom_serve_model_queued_requests",
+    "loom_serve_model_admission_open", "loom_serve_model_completed_total",
+    "loom_serve_model_rejected_total", "loom_serve_model_cancelled_total",
+    "loom_serve_model_failed_total", "loom_serve_model_input_tokens_total",
+    "loom_serve_model_output_tokens_total",
 }
 # Declared in the gateway registry but never emitted today (unused paths): a panel on
 # these would be permanently empty, which looks like "no problem" instead of "no data".
@@ -72,11 +80,11 @@ def _exprs_in_dashboards() -> list[tuple[str, str]]:
 
 
 def _referenced(expr: str) -> set[str]:
-    return set(re.findall(r"\b(?:aihost|node|homelab_ai)[_:][A-Za-z0-9_:]*", expr))
+    return set(re.findall(r"\b(?:aihost|node|homelab_ai|loom)[_:][A-Za-z0-9_:]*", expr))
 
 
 def test_every_referenced_metric_exists_and_is_actually_emitted():
-    known = _gateway_names() | _textfile_names() | _recorded() | NODE_METRICS
+    known = _gateway_names() | _textfile_names() | _recorded() | NODE_METRICS | HRX_LOOM_METRICS
     problems = []
     for expr in _exprs_in_rules() + [e for _, e in _exprs_in_dashboards()]:
         for name in _referenced(expr):
@@ -119,6 +127,29 @@ def test_committed_dashboards_match_the_generator_and_are_well_formed():
             assert panel["description"], f"{path.name}: '{panel['title']}' needs a description"
             assert panel["fieldConfig"]["defaults"].get("unit"), f"{path.name}: '{panel['title']}' needs a unit"
             assert panel["targets"], panel["title"]
+
+
+def test_hrx_loom_dashboard_and_template_alerts_cover_live_engine_telemetry():
+    host_dashboard = json.loads((OBS / "grafana/dashboards/aihost-host.json").read_text())
+    panel_exprs = {target["expr"] for panel in host_dashboard["panels"] for target in panel.get("targets", [])}
+    assert "loom_serve_model_active_requests" in panel_exprs
+    assert "loom_serve_model_queued_requests" in panel_exprs
+    assert "loom_serve_model_completed_total" in panel_exprs
+    assert "aihost_hrx_loom_metrics_scrape_success" in panel_exprs
+
+    template = (ROOT / "roles/observability/templates/vmalert-recording-rules.yml.j2").read_text()
+    for alert in ("HRXLoomMetricsScrapeFailed", "HRXLoomMetricsScrapeStale", "HRXLoomMetricsBridgeMissing"):
+        assert f"alert: {alert}" in template
+    template_env = jinja2.Environment()
+    template_env.filters["bool"] = bool
+    rendered = template_env.from_string(template).render(
+        observability_vllm_recording_rules_enabled=False
+    )
+    rendered_rules = yaml.safe_load(rendered)
+    alerts = {rule["alert"]: rule for group in rendered_rules["groups"] for rule in group["rules"] if "alert" in rule}
+    assert alerts["HRXLoomMetricsScrapeFailed"]["labels"]["severity"] == "critical"
+    assert alerts["HRXLoomMetricsScrapeStale"]["for"] == "1m"
+    assert alerts["HRXLoomMetricsBridgeMissing"]["for"] == "3m"
 
 
 @pytest.mark.skipif(not have_promtool, reason="promtool is not installed (a test-time dependency only)")

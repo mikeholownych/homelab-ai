@@ -1264,6 +1264,306 @@
       },
       "id": 23,
       "panels": [],
+      "title": "HRX Loom model server",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Live HRX Loom request gauges. Zero active and queued requests is normal while idle; admission_open=0 means the engine is deliberately not accepting work.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 60
+      },
+      "id": 24,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "loom_serve_model_active_requests",
+          "legendFormat": "active {{model}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "loom_serve_model_queued_requests",
+          "legendFormat": "queued {{model}}",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "loom_serve_model_admission_open",
+          "legendFormat": "admission open {{model}}",
+          "range": true,
+          "refId": "C"
+        }
+      ],
+      "title": "Loom admission and request state",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Cumulative HRX Loom requests, completions, rejections, cancellations and failures. Counter increases show engine activity; the scrape status panel distinguishes missing telemetry.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 60
+      },
+      "id": 25,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "loom_serve_model_completed_total",
+          "legendFormat": "completed {{model}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "loom_serve_model_rejected_total",
+          "legendFormat": "rejected {{model}}",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "loom_serve_model_cancelled_total",
+          "legendFormat": "cancelled {{model}}",
+          "range": true,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "loom_serve_model_failed_total",
+          "legendFormat": "failed {{model}}",
+          "range": true,
+          "refId": "D"
+        }
+      ],
+      "title": "Loom request outcomes",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Cumulative model-server token counters. These are engine totals, not per-request usage or gateway accounting.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 68
+      },
+      "id": 26,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "loom_serve_model_input_tokens_total",
+          "legendFormat": "input {{model}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "loom_serve_model_output_tokens_total",
+          "legendFormat": "output {{model}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Loom input and output tokens",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "1 means the local textfile bridge received a valid Loom metrics payload; 0 means the bridge ran but could not collect it. Missing series means the bridge itself is not being scraped.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 68
+      },
+      "id": 27,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "aihost_hrx_loom_metrics_scrape_success",
+          "legendFormat": "scrape success",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "time() - aihost_hrx_loom_metrics_scrape_timestamp_seconds",
+          "legendFormat": "scrape age seconds",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Loom telemetry scrape status",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 76
+      },
+      "id": 28,
+      "panels": [],
       "title": "Host Disk, Network and Services",
       "type": "row"
     },
@@ -1293,9 +1593,9 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 60
+        "y": 77
       },
-      "id": 24,
+      "id": 29,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1345,9 +1645,9 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 60
+        "y": 77
       },
-      "id": 25,
+      "id": 30,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1408,9 +1708,9 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 60
+        "y": 77
       },
-      "id": 26,
+      "id": 31,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1460,9 +1760,9 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 68
+        "y": 85
       },
-      "id": 27,
+      "id": 32,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1523,9 +1823,9 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 68
+        "y": 85
       },
-      "id": 28,
+      "id": 33,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1588,9 +1888,9 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 68
+        "y": 85
       },
-      "id": 29,
+      "id": 34,
       "options": {
         "legend": {
           "displayMode": "list",

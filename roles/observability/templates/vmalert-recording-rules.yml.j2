@@ -91,6 +91,33 @@ groups:
   - name: aihost_alerts
     interval: 15s
     rules:
+      - alert: HRXLoomMetricsScrapeFailed
+        expr: aihost_hrx_loom_metrics_scrape_success{instance="ai-ms-s1-max-01"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "HRX Loom metrics scrape failed on {{ $labels.instance }}"
+          description: "The local Loom textfile bridge is running but has not collected a valid metrics payload for at least one minute."
+
+      - alert: HRXLoomMetricsScrapeStale
+        expr: time() - aihost_hrx_loom_metrics_scrape_timestamp_seconds{instance="ai-ms-s1-max-01"} > 180
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "HRX Loom metrics are stale on {{ $labels.instance }}"
+          description: "The latest successful scrape timestamp is more than three minutes old."
+
+      - alert: HRXLoomMetricsBridgeMissing
+        expr: absent(aihost_hrx_loom_metrics_scrape_success{instance="ai-ms-s1-max-01"})
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "HRX Loom metrics bridge is missing on ai-ms-s1-max-01"
+          description: "No Loom scrape status series has reached the central metrics store for three minutes."
+
       - alert: GPUTemperatureWarning
         expr: max by (gpu, sensor) (aihost_gpu_temperature_celsius) >= 75
         for: 2m
