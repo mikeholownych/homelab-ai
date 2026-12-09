@@ -147,6 +147,75 @@ def test_gateway_stream_preserves_tool_call_and_terminal_finish_reason(tmp_path)
         thread.join(timeout=2)
 
 
+def test_gateway_rejects_empty_nonstream_completion_without_exposing_reasoning(tmp_path):
+    class EmptyCompletionAdapter:
+        def complete(self, request, timeout):
+            return {"content": "", "reasoning_content": "private reasoning", "tool_calls": [],
+                    "provider_finish_reason": "stop"}
+
+    runtime = OrchestratorRuntime(
+        CapabilityRegistry([worker("ready")]),
+        {"ready": EmptyCompletionAdapter()},
+        EvidenceStore(tmp_path / "evidence.jsonl"),
+    )
+    server = GatewayServer(("127.0.0.1", 0), create_gateway(runtime, "client-secret"))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        host, port = server.server_address
+        connection = HTTPConnection(host, port)
+        connection.request(
+            "POST",
+            "/v1/chat/completions",
+            body=json.dumps({"model": "engineering/ready", "messages": [{"role": "user", "content": "hi"}]}),
+            headers={"Authorization": "Bearer client-secret", "Content-Type": "application/json"},
+        )
+        response = connection.getresponse()
+        payload = json.loads(response.read())
+        assert response.status == 502
+        assert payload["error"]["code"] == "invalid_provider_response"
+        assert payload["error"]["execution_status"] == "completed"
+        assert "private reasoning" not in json.dumps(payload)
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_gateway_stream_reports_empty_completion_as_sse_error(tmp_path):
+    runtime = OrchestratorRuntime(
+        CapabilityRegistry([worker("ready")]),
+        {"ready": StreamingAdapter(content="")},
+        EvidenceStore(tmp_path / "evidence.jsonl"),
+    )
+    server = GatewayServer(("127.0.0.1", 0), create_gateway(runtime, "client-secret"))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        host, port = server.server_address
+        connection = HTTPConnection(host, port)
+        connection.request(
+            "POST",
+            "/v1/chat/completions",
+            body=json.dumps({"model": "engineering/ready", "stream": True,
+                             "messages": [{"role": "user", "content": "hi"}]}),
+            headers={"Authorization": "Bearer client-secret", "Content-Type": "application/json"},
+        )
+        response = connection.getresponse()
+        body = response.read().decode()
+        assert response.status == 200
+        assert "event: error\n" in body
+        error_line = next(line.removeprefix("data: ") for line in body.splitlines()
+                          if line.startswith("data: {") and '"error"' in line)
+        error = json.loads(error_line)["error"]
+        assert error["code"] == "invalid_provider_response"
+        assert "data: [DONE]" not in body
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
 def test_gateway_reports_context_overflow_as_client_error(tmp_path):
     from orchestrator_runtime import ProviderError
 

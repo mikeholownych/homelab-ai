@@ -2273,6 +2273,18 @@ class OrchestratorRuntime:
                 return {"status": "blocked", "failure_class": "invalid_provider_response",
                         "http_status": 502, "request_id": request_id}
 
+        content = output.get("content")
+        if provider_finish in (None, "stop") and not provider_tool_calls \
+                and (not isinstance(content, str) or not content.strip()):
+            self.metrics.inference_completions_total.inc(
+                worker_id=worker.worker_id, outcome="failed", failure_class="invalid_provider_response")
+            self.evidence.append("response_rejected", request_id=request_id, client_id=client_id,
+                                 worker_id=worker.worker_id, failure_class="invalid_provider_response",
+                                 reason="empty_user_facing_completion")
+            return {"status": "blocked", "failure_class": "invalid_provider_response",
+                    "http_status": 502, "request_id": request_id,
+                    "message": "provider completed without user-facing content"}
+
         total_duration = time.monotonic() - started
         pool_label = str(route["pool"] or worker.pool)
         self.metrics.inference_duration_seconds.observe(total_duration, worker_id=worker.worker_id, model=worker.public_model_id, pool=pool_label)

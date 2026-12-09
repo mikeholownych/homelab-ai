@@ -24,7 +24,7 @@ from tests.test_orchestrator_runtime import worker
 
 def make_runtime(tmp_path):
     return OrchestratorRuntime(CapabilityRegistry([worker("w1")]),
-                               {"w1": InMemoryAdapter({"content": "ok", "tool_calls": []})},
+                               {"w1": InMemoryAdapter("ok")},
                                EvidenceStore(tmp_path / "evidence.jsonl"))
 
 

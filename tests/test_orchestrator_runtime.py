@@ -165,11 +165,13 @@ def test_runtime_reports_tool_call_finish_reason(tmp_path):
 
 @pytest.mark.parametrize("output", [
     {"content": "ok", "tool_calls": [], "provider_finish_reason": "provider_private_reason"},
+    {"content": "", "tool_calls": [], "provider_finish_reason": "stop",
+     "reasoning_content": "private reasoning"},
     {"content": "", "provider_finish_reason": "tool_calls", "tool_calls": [
         {"id": "call-1", "type": "function", "function": {"name": "act", "arguments": "{bad"}},
     ]},
 ])
-def test_runtime_rejects_unrepresentable_finish_and_malformed_completed_tool_calls(output, tmp_path):
+def test_runtime_rejects_unrepresentable_finish_empty_completion_and_malformed_tool_calls(output, tmp_path):
     class Adapter:
         def complete(self, request, timeout):
             return output

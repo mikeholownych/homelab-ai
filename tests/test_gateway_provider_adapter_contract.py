@@ -39,6 +39,21 @@ def test_nonstream_adapter_preserves_single_choice_finish_reason_and_usage(monke
     assert output["usage"] == body["usage"]
 
 
+def test_nonstream_adapter_normalizes_null_text_without_exposing_reasoning(monkeypatch):
+    adapter = OpenAIProviderAdapter("http://127.0.0.1:9", "test-token")
+    body = {"choices": [{"index": 0,
+                         "message": {"role": "assistant", "content": None,
+                                     "reasoning_content": "private reasoning"},
+                         "finish_reason": "stop"}]}
+    monkeypatch.setattr(adapter, "_send", lambda *args, **kwargs: (200, json.dumps(body).encode()))
+
+    output = adapter.complete({"messages": [{"role": "user", "content": "hi"}]}, timeout=1)
+
+    assert output["content"] == ""
+    assert output["reasoning_content"] == "private reasoning"
+    assert output["provider_finish_reason"] == "stop"
+
+
 def test_gateway_cache_extension_is_not_forwarded_to_provider(monkeypatch):
     adapter = OpenAIProviderAdapter("http://127.0.0.1:9", "test-token")
     body = {"choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"},

@@ -199,7 +199,8 @@ def test_runtime_streaming_egress_dlp_redaction(tmp_path: Path):
             if on_stream_chunk:
                 on_stream_chunk({"choices": [{"delta": {"content": "Your token is "}}]})
                 on_stream_chunk({"choices": [{"delta": {"content": "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"}}]})
-            return {"choices": [{"message": {"content": "done"}}], "usage": {}}
+            return {"content": "Your token is ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", "tool_calls": [],
+                    "provider_finish_reason": "stop", "usage": {}}
 
     scanner = GuardrailScanner(action="redact", detect_secrets=True)
     runtime = OrchestratorRuntime(
