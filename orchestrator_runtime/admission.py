@@ -1,10 +1,12 @@
-"""Admission control: the gateway decides when a request may occupy a worker slot, and never queues inside a worker.
+"""Admission control: the gateway applies a capacity ceiling and keeps a bounded queue of its own.
 
-Each worker has an in-flight count and a bounded adaptive concurrency limit (start at the observed slot count, halve on
-distress, grow back after a run of healthy completions). Requests that cannot be admitted wait in a bounded per-pool
-queue ordered by priority class, then fair share across clients, then arrival (R2). Waiting ends at admission, at the
-request's deadline (R7), at the queue's maximum wait, or when the client goes away (R1). Drained workers (R5) admit
-nothing new. Everything here is deterministic given arrival order.
+Whether that ceiling also prevents engine-side queueing depends on the capacity tracker's evidence source and accuracy.
+
+Each worker has an in-flight count and a bounded adaptive concurrency limit (start at the capacity ceiling supplied by
+the capacity tracker, halve on explicit distress, grow back after healthy completions). Requests that cannot be
+admitted wait in a bounded per-pool queue ordered by priority class, then fair share across clients, then arrival (R2).
+Waiting ends at admission, at the request's deadline (R7), at the queue's maximum wait, or when the client goes away
+(R1). Drained workers (R5) admit nothing new. Everything here is deterministic given arrival order.
 """
 from __future__ import annotations
 
@@ -61,12 +63,11 @@ class _WorkerSlots:
 
 class AdmissionController:
     def __init__(self, *, queue_max: int = 32, max_wait_seconds: float = 120.0, metrics=None,
-                 aimd_increase_after: int = 5, aimd_degraded_factor: float = 3.0) -> None:
+                 aimd_increase_after: int = 5) -> None:
         self.queue_max = queue_max
         self.max_wait_seconds = max_wait_seconds
         self.metrics = metrics
         self.aimd_increase_after = aimd_increase_after
-        self.aimd_degraded_factor = aimd_degraded_factor
         self._cond = threading.Condition(threading.RLock())
         self._workers: dict[str, _WorkerSlots] = {}
         self._queues: dict[str, list[Ticket]] = {}
@@ -76,7 +77,7 @@ class AdmissionController:
 
     # ------------------------------------------------------------------ capacity input
     def set_slots(self, worker_id: str, slots_total: int) -> None:
-        """Observed slot count bounds the adaptive limit: never above what the engine can actually run at once."""
+        """The known capacity ceiling bounds admission; the capacity tracker labels observed vs declared values."""
         slots_total = max(1, int(slots_total))
         with self._cond:
             slot = self._workers.setdefault(worker_id, _WorkerSlots(limit=slots_total, ceiling=slots_total))
@@ -203,18 +204,18 @@ class AdmissionController:
             self.metrics.scheduler_queue_depth.set(len(self._queues.get(pool, [])), pool=pool)
 
     def release(self, worker_id: str, *, ok: bool, duration: float | None = None, distress: bool = False) -> None:
-        """Free the slot and adapt the limit: halve on distress (timeout, provider failure, or a call far slower than
-        this worker's recent median); add one after a run of healthy completions, never above the slot ceiling."""
+        """Free the slot and adapt the limit: halve on explicit distress or failure; add one after healthy completions.
+
+        Whole-call duration is deliberately not a distress signal: prompt and output lengths change it even when the
+        engine is healthy. Timeouts and provider failures pass ``distress=True``; successful long generations remain
+        healthy and can use the capacity ceiling supplied by the tracker.
+        """
         with self._cond:
             slot = self._workers.setdefault(worker_id, _WorkerSlots())
             slot.inflight = max(0, slot.inflight - 1)
-            slow = False
-            if duration is not None:
-                if slot.durations and len(slot.durations) >= 5:
-                    slow = duration > self.aimd_degraded_factor * statistics.median(slot.durations)
-                if ok:
-                    slot.durations.append(duration)
-            if distress or not ok or slow:
+            if duration is not None and ok:
+                slot.durations.append(duration)
+            if distress or not ok:
                 slot.limit = max(1, slot.limit // 2)
                 slot.healthy_streak = 0
             else:

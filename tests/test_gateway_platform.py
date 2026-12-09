@@ -315,6 +315,17 @@ def test_adaptive_concurrency_halves_under_distress_and_recovers():
     assert controller.limit("w") == 4  # recovered, never above the observed slots
 
 
+def test_adaptive_concurrency_does_not_penalize_long_successful_generation():
+    controller = AdmissionController()
+    controller.set_slots("w", 4)
+    for _ in range(5):
+        controller.acquire(controller.new_ticket("p"), lambda: ["w"])
+        controller.release("w", ok=True, duration=0.1)
+    controller.acquire(controller.new_ticket("p"), lambda: ["w"])
+    controller.release("w", ok=True, duration=10.0)
+    assert controller.limit("w") == 4
+
+
 # ============================================================ R1 cancellation
 def test_streaming_forwards_upstream_deltas_and_disconnect_aborts_generation(fakes, tmp_path):
     fake = fakes()

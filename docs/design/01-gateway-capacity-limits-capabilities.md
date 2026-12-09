@@ -96,8 +96,10 @@ Per worker, each capability is `{available: bool, provenance: "declared"|"verifi
 This one model drives both `/v1/models` and R9 routing.
 
 ## 5. Admission, queueing, backpressure, adaptive concurrency (`orchestrator_runtime/admission.py`)
-- Each worker has `concurrency_limit` (initially `slots_total`, bounded to `[1, slots_total]`). A request may dispatch to a
-  worker only while `inflight < concurrency_limit` and the worker is eligible.
+- Each worker has `concurrency_limit` (initially the capacity ceiling supplied by the capacity tracker, bounded to
+  `[1, slots_total]`). The tracker labels the ceiling as engine-observed when an adapter can measure it, or
+  inventory-declared otherwise. A request may dispatch only while `inflight < concurrency_limit` and the worker is
+  eligible.
 - **Queue:** one bounded queue per pool (`ORCHESTRATOR_QUEUE_MAX`, default 32).
   - Entries carry priority class, client id, deadline and enqueue time (R2/R7).
   - When a slot frees, the next entry is chosen by priority class, then fair share across clients, then FIFO.
@@ -108,11 +110,13 @@ This one model drives both `/v1/models` and R9 routing.
 - **Saturation fallback:** a route may set `fallback_on_saturation: true`. Then, if the primary pool cannot admit but a fallback
   pool can (fit-checked), the request goes there. Default `false` (queue first: model quality is a route decision).
 - **Adaptive concurrency (AIMD, bounded):**
-  - On a success whose TTFT and decode rate are within 2× the worker's rolling median: `+1` (≤ slots_total) after N=5 consecutive
-    healthy completions.
-  - On a timeout, a 5xx, or TTFT > 3× median: halve (≥1).
+  - On success: `+1` (≤ slots_total) after N=5 consecutive healthy completions.
+  - On an explicit provider distress signal, timeout, or failed call: halve (≥1).
+  - Whole-call duration alone does not indicate engine distress: prompt and output lengths change it even while the engine is
+    healthy. Successful long generations therefore do not reduce the concurrency ceiling.
   - Exposed as `aihost_worker_concurrency_limit`.
-  - With today's `-np 1` workers the limit is 1, and AIMD only matters for multi-slot workers. Tests use multi-slot fakes.
+  - For engines without a live slot-count adapter, the inventory declares `slots_total`; this is not proof of measured
+    engine concurrency. AIMD only adjusts within that ceiling. Tests use multi-slot fakes.
 - The worker queue inside llama.cpp is never used: the gateway never sends more than `concurrency_limit`.
 
 ## 6. Client-facing surface
