@@ -36,6 +36,7 @@
       - orchestrator_gateway_http_dispatch_limit | int > 0
       - orchestrator_gateway_http_client_dispatch_limit | int > 0
       - orchestrator_gateway_http_client_dispatch_limit | int <= orchestrator_gateway_http_dispatch_limit | int
+      - orchestrator_gateway_queue_max | int >= orchestrator_gateway_http_dispatch_limit | int
       - orchestrator_gateway_tokenize_limit | int > 0
       - orchestrator_gateway_http_connection_limit | int >= orchestrator_gateway_http_dispatch_limit | int
       - orchestrator_gateway_body_timeout_seconds | float > 0

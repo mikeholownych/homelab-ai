@@ -100,6 +100,8 @@ orchestrator_gateway_venv_dir: "{{ orchestrator_gateway_release_dir }}/venv"
 orchestrator_gateway_requirements_path: "{{ orchestrator_gateway_release_dir }}/gateway-requirements.lock"
 orchestrator_gateway_http_dispatch_limit: 32
 orchestrator_gateway_http_client_dispatch_limit: 8
+# Keep the per-pool waiting queue at least as large as the bounded HTTP dispatch pool.
+orchestrator_gateway_queue_max: "{{ orchestrator_gateway_http_dispatch_limit }}"
 orchestrator_gateway_tokenize_limit: 4
 orchestrator_gateway_http_connection_limit: 128
 orchestrator_gateway_body_timeout_seconds: 15

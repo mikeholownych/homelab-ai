@@ -182,8 +182,7 @@ orchestrator_gateway_engine: asgi
 orchestrator_gateway_venv_enabled: true
 # Temporary exclusive Qwen4 evaluation route: the one localhost Loom worker owns the iGPU.
 orchestrator_gateway_production_worker_count: 1
-# One-host Loom breakpoint profile (2026-12-09): permit only the documented 16/32/64 test batches
-# to reach Loom admission; restore production limits immediately after the run.
+# Temporary MS-S1-only Loom breakpoint profile; restore production limits after the bounded retest.
 orchestrator_gateway_http_dispatch_limit: 64
 orchestrator_gateway_http_client_dispatch_limit: 64
 orchestrator_gateway_remote_host: 10.0.8.6

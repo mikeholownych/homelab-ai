@@ -1,7 +1,9 @@
 """Bounded opt-in queueing must preserve explicit aliases and never retry after dispatch."""
 import time
+from pathlib import Path
 
 import pytest
+import yaml
 
 from orchestrator_runtime import CapabilityRegistry, EvidenceStore, InMemoryAdapter, OrchestratorRuntime, Router, RouteConfigError
 from tests.test_orchestrator_runtime import worker
@@ -56,6 +58,24 @@ def test_both_busy_return_retryable_capacity_before_overall_deadline(tmp_path):
     finally:
         for p in ('lead', 'deep'):r.admission.release(p, ok=True)
         close(r)
+
+
+def test_runtime_queue_budget_can_match_expanded_dispatch_ceiling(tmp_path, monkeypatch):
+    monkeypatch.setenv('ORCHESTRATOR_QUEUE_MAX', '64')
+    r = runtime(tmp_path)
+    try:
+        assert r.admission.queue_max == 64
+    finally:
+        close(r)
+
+
+def test_ansible_queue_budget_tracks_http_dispatch_limit_by_default():
+    root = Path(__file__).resolve().parents[1]
+    defaults = yaml.safe_load(
+        (root / 'roles/orchestrator_gateway/defaults/main.yml').read_text(encoding='utf-8'))
+    template = (root / 'roles/orchestrator_gateway/templates/gateway.env.j2').read_text(encoding='utf-8')
+    assert defaults['orchestrator_gateway_queue_max'] == '{{ orchestrator_gateway_http_dispatch_limit }}'
+    assert 'ORCHESTRATOR_QUEUE_MAX={{ orchestrator_gateway_queue_max }}' in template
 
 
 def test_pinned_alias_keeps_its_model_and_own_deadline(tmp_path):
