@@ -326,6 +326,10 @@ inference_policy_enabled: true
 inference_origin_retire_onhost_tools: true
 orchestrator_gateway_release_id: t5820-gateway-sha256-c296c22ddcc87275dc256e654a1d0ab24d1e45fcc706fe319a78ac55c217d530
 orchestrator_gateway_release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-c296c22ddcc87275dc256e654a1d0ab24d1e45fcc706fe319a78ac55c217d530
+# Four lead slots plus one deep slot, with a 32-request queue in each of the two active pools.
+orchestrator_gateway_http_dispatch_limit: 69
+orchestrator_gateway_http_client_dispatch_limit: 69
+orchestrator_gateway_queue_max: 32
 # Two local Intel SYCL workers. The remote MS-S1 HIP worker is stopped while MS-S1 exclusively qualifies HRX Loom.
 orchestrator_gateway_production_worker_count: 2
 orchestrator_gateway_otlp_endpoint: "http://10.0.8.2:4318/v1/traces"

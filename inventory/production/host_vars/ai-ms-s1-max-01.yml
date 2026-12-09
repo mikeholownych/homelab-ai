@@ -182,6 +182,10 @@ orchestrator_gateway_engine: asgi
 orchestrator_gateway_venv_enabled: true
 # Temporary exclusive Qwen4 evaluation route: the one localhost Loom worker owns the iGPU.
 orchestrator_gateway_production_worker_count: 1
+# Four Loom execution rows plus a 32-request queue for its single active pool.
+orchestrator_gateway_http_dispatch_limit: 36
+orchestrator_gateway_http_client_dispatch_limit: 36
+orchestrator_gateway_queue_max: 32
 orchestrator_gateway_remote_host: 10.0.8.6
 orchestrator_gateway_remote_port: 8443
 orchestrator_gateway_tls_sans: [IP:10.0.8.6, DNS:ai-ms-s1-max-01]

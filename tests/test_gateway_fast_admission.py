@@ -69,13 +69,29 @@ def test_runtime_queue_budget_can_match_expanded_dispatch_ceiling(tmp_path, monk
         close(r)
 
 
-def test_ansible_queue_budget_tracks_http_dispatch_limit_by_default():
+def test_ansible_client_budget_matches_global_dispatch_and_pool_queue_is_independent():
     root = Path(__file__).resolve().parents[1]
     defaults = yaml.safe_load(
         (root / 'roles/orchestrator_gateway/defaults/main.yml').read_text(encoding='utf-8'))
     template = (root / 'roles/orchestrator_gateway/templates/gateway.env.j2').read_text(encoding='utf-8')
-    assert defaults['orchestrator_gateway_queue_max'] == '{{ orchestrator_gateway_http_dispatch_limit }}'
+    assert defaults['orchestrator_gateway_http_client_dispatch_limit'] == '{{ orchestrator_gateway_http_dispatch_limit }}'
+    assert defaults['orchestrator_gateway_queue_max'] == 32
     assert 'ORCHESTRATOR_QUEUE_MAX={{ orchestrator_gateway_queue_max }}' in template
+
+
+def test_production_http_dispatch_budget_covers_active_slots_and_each_pool_queue():
+    root = Path(__file__).resolve().parents[1]
+    for host in ('ai-5820-01', 'ai-ms-s1-max-01'):
+        variables = yaml.safe_load(
+            (root / f'inventory/production/host_vars/{host}.yml').read_text(encoding='utf-8'))
+        workers = [worker for worker in variables['orchestrator_gateway_workers']
+                   if worker.get('state') != 'stopped' and worker.get('role') in (None, 'production')]
+        active_slots = sum(int(worker['max_concurrency']) for worker in workers)
+        active_pools = {worker['pool'] for worker in workers}
+        queue_budget = int(variables['orchestrator_gateway_queue_max']) * len(active_pools)
+        required = active_slots + queue_budget
+        assert variables['orchestrator_gateway_http_dispatch_limit'] == required
+        assert variables['orchestrator_gateway_http_client_dispatch_limit'] >= required
 
 
 def test_pinned_alias_keeps_its_model_and_own_deadline(tmp_path):

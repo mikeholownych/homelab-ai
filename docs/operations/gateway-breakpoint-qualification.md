@@ -79,27 +79,31 @@ profile through a later committed controller pin before moving to the other host
    retries disabled. Sample host/gateway resources,
    readiness, workers, queue, routes, and errors at least every 10 seconds. Any phase stop condition ends generation and
    requires immediate incident capture and recovery.
-4. **Production admission behavior:** In a separate bounded batch, send 16 requests with the normal per-client limit
-   of 8. Verify no more than 8 are admitted, overload responses carry the documented status/body/header, rejected work
-   is not counted as completed or safely retryable without dispatch evidence, and the queue drains. This phase ends
-   after that single batch whether it passes or fails.
-5. **Breaking point:** The normal per-client executor cap is 8 and the global executor cap is 32. Begin with one batch
+4. **Production admission behavior:** The production executor budget is sized to cover all configured active worker
+   slots and each active pool's bounded wait queue: `sum(active worker max_concurrency) + queue_max * active pool count`.
+   `queue_max` is 32 per pool. This yields 69 requests on ai-5820-01 (4 lead + 1 deep slot, two queues) and 36 on
+   ai-ms-s1-max-01 (4 Loom slots, one queue). The per-client limit matches the global executor limit so it does not
+   reject one client below that budget. Send one bounded mixed-route batch on the multi-engine host; verify every
+   requested route reaches its expected worker while its pool has queue capacity. Distinguish `503 overloaded` from
+   the shared executor (no route/worker dispatch) from `429 capacity_exhausted` when an individual pool queue is full.
+   Verify rejected work is not counted as completed or safely retryable without dispatch evidence, then confirm the
+   queue drains. This phase ends after that single batch whether it passes or fails.
+5. **Breaking point:** The production per-client/global executor caps are 69 on ai-5820-01 and 36 on
+   ai-ms-s1-max-01, derived from active slots and per-pool queue budgets above. Begin with one batch
    above the target's declared serving concurrency, stopping at the first overload response or provider/worker failure.
    For MS-S1 HRX Loom, test concurrency `8` after a passing four-row plateau; this checks admission around the model's
    four execution rows. Do not increase Loom's declared worker concurrency beyond those four rows to force a backend
-   failure. If that batch passes but the normal per-client/global limits shield the backend boundary, do not count a
-   gateway admission rejection as a backend-capacity result. Commit and pin a temporary test profile for that target
-   (including MS-S1 if needed) with per-client and global limits both set to 64 and the existing qualification client's
-   request quota set to 100/minute. The current 60/minute quota would reject requests in a 64-request burst before
-   dispatch and would confound the backend boundary. Do not rotate or expose the credential. Keep model concurrency,
-   worker count, models, and unrelated host settings unchanged. Wait at least 120 seconds after the last qualification
-   request before the first expanded batch, then wait 60 seconds between batches so the scoped bucket can refill. Run
-   single bounded batches at `16`, `32`, then `64`, advancing only after a fully passing batch. Stop at the first
-   non-200 response, provider failure, worker/gateway failure, instability, resource threshold, OOM, or observability
-   loss. The first failure is the measured boundary; capture it and recover before any other host. The temporary
-   profile is a test input only; restore production values (`32` global, `8` per-client, `60/minute`) by a new
-   committed controller pin immediately after recovery. If all 64 pass, report “no failure through 64 concurrent
-   requests”; do not extrapolate beyond that cap.
+   failure. A pool queue rejection is the measured admission boundary, not evidence of engine saturation. If all
+   production-profile levels pass through the derived executor budget but the engine boundary remains unknown, use a
+   committed, target-only qualification profile with a larger per-pool queue and matching dispatch/client budgets.
+   Raise the restricted qualification client's rate quota only through that committed test profile when the normal
+   quota would confound the batch; never rotate or expose its credential. Keep model concurrency, worker count, models,
+   and unrelated host settings unchanged. Wait at least 120 seconds after the last qualification request before an
+   expanded batch, then wait 60 seconds between batches so the scoped bucket can refill. Run bounded batches at
+   increasing levels and stop at the first non-200 response, provider failure, worker/gateway failure, instability,
+   resource threshold, OOM, or observability loss. Capture the first failure and recover before testing another host.
+   Restore the production profile through a new committed controller pin immediately after recovery. Report the exact
+   highest passing level; do not extrapolate beyond it.
 6. **Recovery:** Capture the failed batch and immediate host state before waiting. Observe recovery for at most 10
    minutes, with 10-second samples and three consecutive ready/idle observations. Then verify exact release/configuration
    hashes, route and workers, timer, queue cleanup, resource baseline, and one known-good synthetic request. If automatic
