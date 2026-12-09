@@ -20,10 +20,17 @@ from controlled_probe import Gateway  # noqa: E402
 from gateway_load import stream_request  # noqa: E402
 
 
-BREAKPOINT_LEVELS = (1, 2, 4, 8, 16, 32, 36, 37, 64)
+BREAKPOINT_LEVELS = (1, 2, 4, 8, 16, 32, 36, 37)
+WORKLOAD_PROMPTS = {
+    "short": "Synthetic neutral request. Reply with exactly READY.",
+    "long-output": (
+        "Output a long sequence of decimal digits with no spaces or explanation. "
+        "Keep generating until the token limit stops you."
+    ),
+}
 
 
-def grade_response(row: dict, expected_worker: str) -> dict:
+def grade_response(row: dict, expected_worker: str, min_completion_tokens: int = 0) -> dict:
     route_fields = dict(
         field.split("=", 1) for field in (row.get("route") or "").split(";") if "=" in field
     )
@@ -38,7 +45,12 @@ def grade_response(row: dict, expected_worker: str) -> dict:
         and row.get("done_count") == 1
         and row.get("finish_reason") in {"stop", "length"}
     )
-    row["passed"] = row["route_valid"] and row["response_valid"]
+    completion_tokens = row.get("completion_tokens")
+    row["output_tokens_valid"] = (
+        min_completion_tokens == 0
+        or isinstance(completion_tokens, int) and completion_tokens >= min_completion_tokens
+    )
+    row["passed"] = row["route_valid"] and row["response_valid"] and row["output_tokens_valid"]
     return row
 
 
@@ -50,6 +62,7 @@ def main() -> int:
     parser.add_argument("--ca", required=True)
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--level", type=int, choices=BREAKPOINT_LEVELS, required=True)
+    parser.add_argument("--workload", choices=tuple(WORKLOAD_PROMPTS), default="short")
     parser.add_argument("--max-tokens", type=int, default=16)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
@@ -65,21 +78,23 @@ def main() -> int:
     if not isinstance(token, str) or not token:
         raise SystemExit("missing qualification credential")
     gateway = Gateway(args.base, args.model, token, args.ca)
-    # Stay below the configured watchdog's 120-second stuck threshold.
-    gateway.timeout = 45
+    # Allow the bounded queue to drain while staying below the 120-second watchdog.
+    gateway.timeout = 100
     started = datetime.now(timezone.utc)
-    prompt = "Synthetic neutral request. Reply with exactly READY."
+    prompt = WORKLOAD_PROMPTS[args.workload]
+    min_completion_tokens = 64 if args.workload == "long-output" else 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.level) as pool:
         rows = list(pool.map(
             lambda index: stream_request(
                 gateway, prompt, max_tokens=args.max_tokens,
+                messages=[{"role": "user", "content": prompt}] if args.workload == "long-output" else None,
                 request_id=f"gw-breakpoint-{args.run_id}-{args.level}-{index:03d}",
             ),
             range(args.level),
         ))
 
     for row in rows:
-        grade_response(row, args.expected_worker)
+        grade_response(row, args.expected_worker, min_completion_tokens)
         # Retain only bounded timing and response metadata; never store generated text.
         row.pop("chunk_gaps_seconds", None)
     passed = all(row["passed"] for row in rows)
@@ -92,18 +107,20 @@ def main() -> int:
         "started_at": started.isoformat(),
         "finished_at": datetime.now(timezone.utc).isoformat(),
         "concurrency": args.level,
+        "workload": args.workload,
+        "minimum_completion_tokens": min_completion_tokens,
         "requests": len(rows),
         "max_tokens": args.max_tokens,
         "passed": passed,
         "rows": rows,
-        "limitations": ["one synthetic short-prompt batch", "no tool calls", "no response text or credentials recorded"],
+        "limitations": [f"one synthetic {args.workload} prompt batch", "no tool calls", "no response text or credentials recorded"],
     }
     args.output.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with args.output.open("x", encoding="utf-8") as output:
         output.write(json.dumps(record, sort_keys=True, indent=2) + "\n")
     args.output.chmod(0o600)
     print(json.dumps({"passed": passed, "host": record["host"], "concurrency": args.level,
-                      "max_tokens": args.max_tokens,
+                      "workload": args.workload, "max_tokens": args.max_tokens,
                       "requests": len(rows), "statuses": [r.get("status") for r in rows],
                       "failure_classes": [r.get("failure_class") for r in rows if r.get("failure_class")],
                       "evidence": str(args.output)}))

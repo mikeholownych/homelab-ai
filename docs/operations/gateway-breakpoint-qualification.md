@@ -91,6 +91,11 @@ profile through a later committed controller pin before moving to the other host
 5. **Breaking point:** The production per-client/global executor caps are 69 on ai-5820-01 and 36 on
    ai-ms-s1-max-01, derived from active slots and per-pool queue budgets above. Begin with one batch
    above the target's declared serving concurrency, stopping at the first overload response or provider/worker failure.
+   Use the `long-output` probe workload with a 128-token cap and at least 64 reported completion tokens for these
+   boundary batches; the short `READY` workload establishes arrival-burst handling only and may complete before every
+   request overlaps in-flight. Treat a batch with insufficient output tokens as an invalid capacity sample.
+   The probe's 100-second client deadline remains below the 120-second gateway stuck-request watchdog and gives the
+   bounded batch time to drain; no new requests are generated after that single batch starts.
    For MS-S1 HRX Loom, test concurrency `8` after a passing four-row plateau; this checks admission around the model's
    four execution rows. Do not increase Loom's declared worker concurrency beyond those four rows to force a backend
    failure. A pool queue rejection is the measured admission boundary, not evidence of engine saturation. If all

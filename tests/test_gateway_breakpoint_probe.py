@@ -10,7 +10,8 @@ import gateway_breakpoint_probe as probe  # noqa: E402
 
 
 def test_breakpoint_probe_supports_the_documented_bounded_levels() -> None:
-    assert probe.BREAKPOINT_LEVELS == (1, 2, 4, 8, 16, 32, 36, 37, 64)
+    assert probe.BREAKPOINT_LEVELS == (1, 2, 4, 8, 16, 32, 36, 37)
+    assert set(probe.WORKLOAD_PROMPTS) == {"short", "long-output"}
 
 
 def test_ms1_breakpoint_route_uses_the_locked_loom_model_profile() -> None:
@@ -48,8 +49,11 @@ def test_breakpoint_probe_passes_through_the_requested_token_cap(monkeypatch, tm
         def __init__(self, *args):
             pass
 
-    def fake_stream(_gateway, prompt, max_tokens, request_id):
+    def fake_stream(_gateway, prompt, max_tokens, request_id, messages=None):
         captured["max_tokens"] = max_tokens
+        captured["timeout"] = _gateway.timeout
+        captured["prompt"] = prompt
+        captured["request_id"] = request_id
         return {"status": 200, "route": "rule=alias:test;pool=loom;worker=worker-a;fallback=false",
                 "choice_indices": [0], "content_chars": 5, "done_count": 1,
                 "finish_reason": "stop", "failure_class": None}
@@ -65,9 +69,60 @@ def test_breakpoint_probe_passes_through_the_requested_token_cap(monkeypatch, tm
     ])
     assert probe.main() == 0
     assert captured["max_tokens"] == 128
+    assert captured["timeout"] == 100
     record = json.loads(output.read_text())
     assert record["max_tokens"] == 128
     assert "redacted-fixture" not in output.read_text()
+
+
+def test_long_output_workload_requires_minimum_tokens_to_count_as_a_pass() -> None:
+    row = {
+        "status": 200,
+        "route": "rule=alias:test;pool=loom;worker=worker-a;fallback=false",
+        "choice_indices": [0],
+        "content_chars": 250,
+        "done_count": 1,
+        "finish_reason": "length",
+        "completion_tokens": 63,
+    }
+    assert not probe.grade_response(dict(row), "worker-a", min_completion_tokens=64)["passed"]
+    row["completion_tokens"] = 64
+    assert probe.grade_response(dict(row), "worker-a", min_completion_tokens=64)["passed"]
+
+
+def test_long_output_probe_does_not_append_short_answer_instruction(monkeypatch, tmp_path, capsys) -> None:
+    import io
+    import json
+
+    captured = {}
+
+    class FakeGateway:
+        def __init__(self, *args):
+            pass
+
+    def fake_stream(_gateway, prompt, max_tokens, request_id, messages=None):
+        captured.update(prompt=prompt, messages=messages, max_tokens=max_tokens)
+        return {"status": 200, "route": "rule=alias:test;pool=loom;worker=worker-a;fallback=false",
+                "choice_indices": [0], "content_chars": 250, "done_count": 1,
+                "finish_reason": "length", "completion_tokens": 64}
+
+    monkeypatch.setattr(probe, "Gateway", FakeGateway)
+    monkeypatch.setattr(probe, "stream_request", fake_stream)
+    monkeypatch.setattr("sys.stdin", io.StringIO('{"qualification":"redacted-fixture"}'))
+    output = tmp_path / "long-output.json"
+    monkeypatch.setattr("sys.argv", [
+        "gateway_breakpoint_probe.py", "--base", "https://gateway.invalid", "--model", "engineering/qwen4-loom",
+        "--expected-worker", "worker-a", "--ca", "unused.pem", "--run-id", "testRun124", "--level", "1",
+        "--workload", "long-output", "--max-tokens", "128", "--output", str(output),
+    ])
+
+    assert probe.main() == 0
+    assert captured["messages"] == [{"role": "user", "content": probe.WORKLOAD_PROMPTS["long-output"]}]
+    assert "one short sentence" not in captured["messages"][0]["content"]
+    record = json.loads(output.read_text())
+    assert record["workload"] == "long-output"
+    assert record["minimum_completion_tokens"] == 64
+    assert record["limitations"][0] == "one synthetic long-output prompt batch"
 
 
 def test_breakpoint_grading_requires_expected_worker_and_complete_stream() -> None:
