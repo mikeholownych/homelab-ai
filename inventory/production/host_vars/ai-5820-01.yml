@@ -324,8 +324,8 @@ inference_policy_remote_gateway_port: 8443
 inference_policy_gateway_client_cidrs: [10.0.8.95/32, 10.0.8.6/32]
 inference_policy_enabled: true
 inference_origin_retire_onhost_tools: true
-orchestrator_gateway_release_id: t5820-gateway-sha256-2ca21b372618d2ee1c7d3cb9d2ab261502b940c93dd348c5fb788a2ff7f35756
-orchestrator_gateway_release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-2ca21b372618d2ee1c7d3cb9d2ab261502b940c93dd348c5fb788a2ff7f35756
+orchestrator_gateway_release_id: t5820-gateway-sha256-9b38edb63482c13981e466ae40ef6aa1ed617eb34ec5e063fc22cff69e5d0fdf
+orchestrator_gateway_release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-9b38edb63482c13981e466ae40ef6aa1ed617eb34ec5e063fc22cff69e5d0fdf
 # Four lead slots plus one deep slot, with a 32-request queue in each of the two active pools.
 orchestrator_gateway_http_dispatch_limit: 69
 orchestrator_gateway_http_client_dispatch_limit: 69

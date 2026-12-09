@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from orchestrator_runtime import CapabilityRegistry, HealthManager, MetricsRegistry
 from orchestrator_runtime.engine_stats import extract, parse_prometheus, with_observed
+from orchestrator_runtime.runtime import _cached_prompt_tokens
 from tests.test_orchestrator_runtime import worker
 
 VLLM = """# HELP vllm:num_requests_running running
@@ -34,6 +35,9 @@ loom_serve_model_queued_requests{model="Qwen/Qwen4-35B-A3B",kind="text"} 2
 loom_serve_model_input_tokens_total{model="Qwen/Qwen4-35B-A3B",kind="text"} 1200
 loom_serve_model_output_tokens_total{model="Qwen/Qwen4-35B-A3B",kind="text"} 340
 loom_serve_model_completed_total{model="Qwen/Qwen4-35B-A3B",kind="text"} 21
+loom_serve_model_observation{model="Qwen/Qwen4-35B-A3B",field="pool_resident",unit="tokens"} 400
+loom_serve_model_observation{model="Qwen/Qwen4-35B-A3B",field="pool_capacity",unit="tokens"} 2894800
+loom_serve_model_observation{model="Qwen/Qwen4-35B-A3B",field="prefix_cache_endpoints",unit="prefixes"} 3
 loom_serve_model_first_output_seconds_bucket{model="Qwen/Qwen4-35B-A3B",kind="text",le="0.1"} 4
 loom_serve_model_first_output_seconds_bucket{model="Qwen/Qwen4-35B-A3B",kind="text",le="+Inf"} 4
 loom_serve_model_first_output_seconds_sum{model="Qwen/Qwen4-35B-A3B",kind="text"} 0.8
@@ -76,6 +80,10 @@ def test_hrx_loom_maps_reported_counters_and_completed_only_latency():
     assert stats["prompt_tokens_total"] == 1200 and stats["generation_tokens_total"] == 340
     assert stats["requests_completed_total"] == 21
     assert "kv_cache_usage" not in stats and stats["prefix_cache_hit_ratio"] is None
+    assert stats["pool_resident_tokens"] == 400
+    assert stats["pool_capacity_tokens"] == 2894800
+    assert stats["pool_usage_ratio"] == 400 / 2894800
+    assert stats["prefix_cache_endpoints"] == 3
     assert set(stats["latency"]) == {"ttft", "e2e"}
     assert stats["latency"]["ttft"]["count"] == 4
     assert stats["latency"]["e2e"]["count"] == 3
@@ -88,6 +96,18 @@ def test_hrx_loom_without_metrics_returns_unknown():
 
 def test_parser_sums_labelled_samples_and_ignores_comments():
     assert parse_prometheus('a{x="1"} 2\na{x="2"} 3\n# c\nb 4\n') == {"a": 5.0, "b": 4.0}
+
+
+def test_cached_usage_requires_a_valid_provider_prompt_denominator():
+    assert _cached_prompt_tokens({"usage": {"prompt_tokens": 100, "prompt_tokens_details": {"cached_tokens": 25}}}) == 25
+    for usage in (
+        {"prompt_tokens": 100, "prompt_tokens_details": {"cached_tokens": 101}},
+        {"prompt_tokens": 100, "prompt_tokens_details": {"cached_tokens": True}},
+        {"prompt_tokens": 100, "prompt_tokens_details": {"cached_tokens": "25"}},
+        {"prompt_tokens": 100, "prompt_tokens_details": {"cached_tokens": -1}},
+        {"prompt_tokens_details": {"cached_tokens": 25}},
+    ):
+        assert _cached_prompt_tokens({"usage": usage}) is None
 
 
 GUFO = """gufo_prompt_tokens_total 5000
@@ -152,7 +172,7 @@ class _LoomMetrics(BaseHTTPRequestHandler):
         return
 
 
-def test_health_publishes_hrx_loom_engine_stats_without_inventing_cache_fields():
+def test_health_publishes_loom_pool_observations_and_request_usage_cache_stats():
     server = ThreadingHTTPServer(("127.0.0.1", 0), _LoomMetrics)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
@@ -160,14 +180,23 @@ def test_health_publishes_hrx_loom_engine_stats_without_inventing_cache_fields()
         object.__setattr__(w, "endpoint", f"http://127.0.0.1:{server.server_address[1]}")
         object.__setattr__(w, "auth_token", "loom-worker-token")
         object.__setattr__(w, "engine", "hrx_loom")
-        health = HealthManager(CapabilityRegistry([w]), {}, MetricsRegistry())
+        metrics = MetricsRegistry()
+        metrics.inference_prompt_tokens_total.inc(1000, worker_id="loom-worker", model="engineering/loom-worker", source="provider")
+        metrics.inference_prompt_tokens_cached_total.inc(250, worker_id="loom-worker", model="engineering/loom-worker")
+        health = HealthManager(CapabilityRegistry([w]), {}, metrics)
         health.collect_all_engine_stats()
         _, payload = health.check()
         stats = payload["workers"]["loom-worker"]["engine_stats"]
         assert stats["requests_running"] == 1 and stats["requests_waiting"] == 2
         assert stats["requests_completed_total"] == 21
         assert stats["latency"]["e2e"]["count"] == 3
-        assert "kv_cache_usage" not in stats and stats["prefix_cache_hit_ratio"] is None
+        assert "kv_cache_usage" not in stats
+        assert stats["pool_resident_tokens"] == 400 and stats["pool_capacity_tokens"] == 2894800
+        assert stats["pool_usage_ratio"] == 400 / 2894800 and stats["prefix_cache_endpoints"] == 3
+        assert stats["prompt_tokens_cached_total"] == 250
+        assert stats["provider_prompt_tokens_total"] == 1000
+        assert stats["prefix_cache_hit_ratio"] == 0.25
+        assert stats["prefix_cache_hit_ratio_source"] == "provider_usage"
         assert "loom-worker-token" not in json.dumps(payload)
     finally:
         server.shutdown(); server.server_close()

@@ -1508,6 +1508,17 @@ fn draw_orchestrator_panel(frame: &mut Frame, app: &App, orch: &crate::orchestra
                 fmt(es.requests_waiting, &|v| format!("{}", v as u64)),
                 fmt(es.kv_cache_usage, &|v| format!("{:.0}%", v * 100.0)),
             );
+            if es.pool_resident_tokens.is_some() || es.pool_capacity_tokens.is_some() {
+                let resident = es.pool_resident_tokens.map(|v| format!("{v:.0}")).unwrap_or_else(|| "–".into());
+                let capacity = es.pool_capacity_tokens.map(|v| format!("{v:.0}")).unwrap_or_else(|| "–".into());
+                stat.push_str(&format!("  loom pool {resident}/{capacity} tok"));
+                if let Some(ratio) = es.pool_usage_ratio {
+                    stat.push_str(&format!(" ({:.1}%)", ratio * 100.0));
+                }
+            }
+            if let Some(endpoints) = es.prefix_cache_endpoints {
+                stat.push_str(&format!("  prefix endpoints {:.0}", endpoints));
+            }
             if let Some(hit) = es.prefix_cache_hit_ratio {
                 stat.push_str(&format!(" hit {:.0}%", hit * 100.0));
             }
@@ -3072,6 +3083,32 @@ mod tests {
         assert!(panel.contains("gen 58.4 tok/s"), "derived generation rate missing:\n{panel}");
         assert!(panel.contains("default \u{2192} lead 12"), "route counters missing:\n{panel}");
         assert!(!panel.contains("hit "), "an unknown prefix-cache ratio must not be displayed:\n{panel}");
+    }
+
+    #[test]
+    fn orchestrator_panel_labels_loom_elastic_pool_and_prefix_endpoints() {
+        use crate::orchestrator::EngineStats;
+        let mut app = single_instance_app();
+        let mut snap = sample_orchestrator_snapshot();
+        let w = snap.health.workers.get_mut("b0-live-tp1-worker1").expect("worker");
+        w.pool = Some("production".into());
+        w.engine = Some("hrx_loom".into());
+        w.engine_stats = Some(EngineStats {
+            pool_resident_tokens: Some(400.0),
+            pool_capacity_tokens: Some(2_894_800.0),
+            pool_usage_ratio: Some(400.0 / 2_894_800.0),
+            prefix_cache_endpoints: Some(3.0),
+            kv_cache_usage: None,
+            prefix_cache_hit_ratio: None,
+            ..Default::default()
+        });
+        app.orchestrator = Some(snap);
+        let text = render_text(&app, 240, 67).expect("renders");
+        let panel = panel_content(&text, " orchestrator ");
+        assert!(panel.contains("loom pool 400/2894800 tok"), "Loom pool state missing:\n{panel}");
+        assert!(panel.contains("prefix endpoints 3"), "Loom endpoint count missing:\n{panel}");
+        assert!(panel.contains("kv –"), "Loom pool state must not be labeled as KV usage:\n{panel}");
+        assert!(!panel.contains("hit "), "endpoint count is not a prefix-hit ratio:\n{panel}");
     }
 
     #[test]

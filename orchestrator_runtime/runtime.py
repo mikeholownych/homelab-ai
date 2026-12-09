@@ -299,6 +299,18 @@ def _token_counts(output: dict[str, Any], context_tokens: int) -> tuple[int, int
     return prompt, completion, ("provider", completion_source)
 
 
+def _cached_prompt_tokens(output: dict[str, Any]) -> int | None:
+    """Return the provider-reported cached prompt count, when present and valid."""
+    usage = output.get("usage")
+    details = usage.get("prompt_tokens_details") if isinstance(usage, dict) else None
+    value = details.get("cached_tokens") if isinstance(details, dict) else None
+    prompt = usage.get("prompt_tokens") if isinstance(usage, dict) else None
+    if (not isinstance(value, int) or isinstance(value, bool) or value < 0
+            or not isinstance(prompt, int) or isinstance(prompt, bool) or prompt < value):
+        return None
+    return value
+
+
 class ProviderError(RuntimeError):
     """A worker call failed. ``pre_generation`` is True only when the worker provably produced nothing (the connection
     was refused, or it answered 503 before generating): only those failures may be retried elsewhere (R7)."""
@@ -2308,6 +2320,10 @@ class OrchestratorRuntime:
         prompt_tokens, completion_tokens, usage_source = _token_counts(output, plan.prompt_tokens)
         self.metrics.inference_prompt_tokens_total.inc(prompt_tokens, worker_id=worker.worker_id, model=worker.public_model_id, source=usage_source[0])
         self.metrics.inference_completion_tokens_total.inc(completion_tokens, worker_id=worker.worker_id, model=worker.public_model_id, source=usage_source[1])
+        cached_prompt_tokens = _cached_prompt_tokens(output)
+        if usage_source[0] == "provider" and cached_prompt_tokens is not None:
+            self.metrics.inference_prompt_tokens_cached_total.inc(
+                cached_prompt_tokens, worker_id=worker.worker_id, model=worker.public_model_id)
         if client is not None and getattr(self, "clients", None) is not None:
             self.clients.charge_tokens(client, prompt_tokens + completion_tokens, model=worker.public_model_id, pool=worker.pool)
         if self.tracer is not None:
@@ -2458,9 +2474,7 @@ class OrchestratorRuntime:
                 itl = pred_per_token_ms / 1000.0
                 itl_provenance = "engine_reported_timings"
 
-        cached_prompt_tokens = None
-        if isinstance(output.get("usage"), dict):
-            cached_prompt_tokens = output["usage"].get("prompt_tokens_details", {}).get("cached_tokens")
+        # Loom reports cache usage in OpenAI usage details, not /metrics counters.
         if cached_prompt_tokens is None and isinstance(timings, dict):
             cached_prompt_tokens = timings.get("cache_n")
 

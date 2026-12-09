@@ -127,12 +127,26 @@ pub struct EngineStats {
     /// Fraction 0..1.
     #[serde(default)]
     pub kv_cache_usage: Option<f64>,
+    /// Loom elastic pool residency. This is separate from KV cache utilization.
+    #[serde(default)]
+    pub pool_resident_tokens: Option<f64>,
+    #[serde(default)]
+    pub pool_capacity_tokens: Option<f64>,
+    /// Fraction of Loom's reported elastic pool capacity currently resident, when both values exist.
+    #[serde(default)]
+    pub pool_usage_ratio: Option<f64>,
+    /// Number of captured intermediate prefix endpoints, not a hit count.
+    #[serde(default)]
+    pub prefix_cache_endpoints: Option<f64>,
     #[serde(default)]
     pub prompt_tokens_total: Option<f64>,
     #[serde(default)]
     pub generation_tokens_total: Option<f64>,
     #[serde(default)]
     pub prefix_cache_hit_ratio: Option<f64>,
+    /// Provider usage prompt-token denominator for Loom's event-reported cache ratio.
+    #[serde(default)]
+    pub provider_prompt_tokens_total: Option<f64>,
     /// Engine-side completed requests (llama.cpp-compatible engines only). Monotonic per engine epoch.
     #[serde(default)]
     pub requests_completed_total: Option<f64>,

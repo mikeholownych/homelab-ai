@@ -166,7 +166,7 @@ METRICS_CATALOGUE: list[dict[str, Any]] = [
     },
     {
         "metric": "prefix_cache_hit_ratio",
-        "description": "Lifetime fraction (0..1) of prompt tokens served from prefix cache rather than recomputed.",
+        "description": "Fraction (0..1) of prompt tokens served from prefix cache; may be an engine lifetime ratio or a gateway-epoch provider-usage ratio.",
         "unit": "ratio",
         "scopes": ["worker"],
         "type": "gauge",
@@ -177,6 +177,50 @@ METRICS_CATALOGUE: list[dict[str, Any]] = [
                 "description": "Cached prompt tokens divided by sum of cached and processed tokens.",
             }
         ],
+        "request_correlation": False,
+        "freshness": "2.0s poll interval",
+    },
+    {
+        "metric": "pool_resident_tokens",
+        "description": "Token residency in HRX Loom's elastic pool; this is not KV-cache occupancy.",
+        "unit": "tokens",
+        "scopes": ["worker"],
+        "type": "gauge",
+        "methods": [{"name": "loom_pool_observation", "provenance": "engine_reported",
+                     "description": "loom_serve_model_observation field=pool_resident."}],
+        "request_correlation": False,
+        "freshness": "2.0s poll interval",
+    },
+    {
+        "metric": "pool_capacity_tokens",
+        "description": "Configured capacity of HRX Loom's elastic token pool.",
+        "unit": "tokens",
+        "scopes": ["worker"],
+        "type": "gauge",
+        "methods": [{"name": "loom_pool_observation", "provenance": "engine_reported",
+                     "description": "loom_serve_model_observation field=pool_capacity."}],
+        "request_correlation": False,
+        "freshness": "2.0s poll interval",
+    },
+    {
+        "metric": "pool_usage_ratio",
+        "description": "HRX Loom pool_resident_tokens divided by pool_capacity_tokens; not KV-cache utilization.",
+        "unit": "ratio",
+        "scopes": ["worker"],
+        "type": "gauge",
+        "methods": [{"name": "loom_pool_observation", "provenance": "derived_from_engine_reported",
+                     "description": "Resident tokens divided by positive reported pool capacity."}],
+        "request_correlation": False,
+        "freshness": "2.0s poll interval",
+    },
+    {
+        "metric": "prefix_cache_endpoints",
+        "description": "Captured intermediate prefix endpoints in HRX Loom; this is not a cache-hit count.",
+        "unit": "prefixes",
+        "scopes": ["worker"],
+        "type": "gauge",
+        "methods": [{"name": "loom_pool_observation", "provenance": "engine_reported",
+                     "description": "loom_serve_model_observation field=prefix_cache_endpoints."}],
         "request_correlation": False,
         "freshness": "2.0s poll interval",
     },
@@ -573,14 +617,23 @@ class TelemetryService:
         if hasattr(self.runtime, "health") and hasattr(self.runtime.health, "_engine_stats"):
             engine_stats = self.runtime.health._engine_stats.get(wid)
 
-        kv_cache = self.runtime.metrics.engine_kv_cache_usage_ratio.get(worker_id=wid, pool=pool, engine=worker_meta.get("engine", "unknown"))
-        prefix_cache = self.runtime.metrics.engine_prefix_cache_hit_ratio.get(worker_id=wid, pool=pool, engine=worker_meta.get("engine", "unknown"))
-        cached_tokens = self.runtime.metrics.engine_prompt_tokens_cached_total.get(worker_id=wid, pool=pool, engine=worker_meta.get("engine", "unknown"))
-
         cache_dict = {
-            "kv_cache_usage_ratio": round(kv_cache, 4) if kv_cache else None,
-            "prefix_cache_hit_ratio": round(prefix_cache, 4) if prefix_cache else None,
-            "prompt_tokens_cached_total": int(cached_tokens) if cached_tokens else None,
+            "kv_cache_usage_ratio": round(engine_stats["kv_cache_usage"], 4)
+            if engine_stats and engine_stats.get("kv_cache_usage") is not None else None,
+            "prefix_cache_hit_ratio": round(engine_stats["prefix_cache_hit_ratio"], 4)
+            if engine_stats and engine_stats.get("prefix_cache_hit_ratio") is not None else None,
+            "prompt_tokens_cached_total": int(engine_stats["prompt_tokens_cached_total"])
+            if engine_stats and engine_stats.get("prompt_tokens_cached_total") is not None else None,
+            "provider_prompt_tokens_total": int(engine_stats["provider_prompt_tokens_total"])
+            if engine_stats and engine_stats.get("provider_prompt_tokens_total") is not None else None,
+            "pool_resident_tokens": int(engine_stats["pool_resident_tokens"])
+            if engine_stats and engine_stats.get("pool_resident_tokens") is not None else None,
+            "pool_capacity_tokens": int(engine_stats["pool_capacity_tokens"])
+            if engine_stats and engine_stats.get("pool_capacity_tokens") is not None else None,
+            "pool_usage_ratio": round(engine_stats["pool_usage_ratio"], 4)
+            if engine_stats and engine_stats.get("pool_usage_ratio") is not None else None,
+            "prefix_cache_endpoints": int(engine_stats["prefix_cache_endpoints"])
+            if engine_stats and engine_stats.get("prefix_cache_endpoints") is not None else None,
         }
 
         # Counters

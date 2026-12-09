@@ -479,6 +479,23 @@ class HealthManager:
                 )
             except Exception:
                 pass
+            if engine == "hrx_loom":
+                # Loom v0.3.0 reports cached tokens in completion usage, not /metrics. Aggregate only
+                # provider-reported prompt usage so this ratio never mixes estimated gateway counts.
+                try:
+                    wid = worker_record["worker_id"]
+                    model = str(worker_record.get("public_model_id") or worker_record.get("model_id") or "")
+                    prompt_total = self.metrics.inference_prompt_tokens_total.get_partial(
+                        worker_id=wid, model=model, source="provider")
+                    cached_total = self.metrics.inference_prompt_tokens_cached_total.get_partial(
+                        worker_id=wid, model=model)
+                    stats["provider_prompt_tokens_total"] = prompt_total
+                    stats["prompt_tokens_cached_total"] = cached_total
+                    if prompt_total > 0:
+                        stats["prefix_cache_hit_ratio"] = min(1.0, cached_total / prompt_total)
+                        stats["prefix_cache_hit_ratio_source"] = "provider_usage"
+                except Exception:
+                    pass
         if stats is not None:
             stats["observed_at"] = time.time()
             with self._lock:

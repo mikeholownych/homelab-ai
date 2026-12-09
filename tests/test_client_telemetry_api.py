@@ -458,6 +458,8 @@ def test_non_streaming_telemetry_provenance_and_filtering(tmp_path):
         assert rec["itl_provenance"] == "engine_reported_timings"
         assert rec["cached_prompt_tokens"] == 5
         assert rec["finish_reason"] == "stop"
+        assert runtime.metrics.inference_prompt_tokens_cached_total.get(
+            worker_id="worker1", model="engineering/worker1") == 5
         conn.close()
 
         # Query with metric filter: metric=ttft_seconds

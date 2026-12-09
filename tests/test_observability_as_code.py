@@ -37,7 +37,7 @@ HRX_LOOM_METRICS = {
     "loom_serve_model_admission_open", "loom_serve_model_completed_total",
     "loom_serve_model_rejected_total", "loom_serve_model_cancelled_total",
     "loom_serve_model_failed_total", "loom_serve_model_input_tokens_total",
-    "loom_serve_model_output_tokens_total",
+    "loom_serve_model_output_tokens_total", "loom_serve_model_observation",
 }
 # Declared in the gateway registry but never emitted today (unused paths): a panel on
 # these would be permanently empty, which looks like "no problem" instead of "no data".

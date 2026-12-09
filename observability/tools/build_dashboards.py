@@ -115,9 +115,9 @@ def inference() -> dict:
                  [(f"(aihost:engine_prompt_eval_tokens_per_second:rate5m{{{W}}}) or (sum by (worker_id) (0 * aihost_worker_info{{{W}}}))", "{{worker_id}}")], unit="short", no_data_text="No prompt evaluations in window")
     b.timeseries("Generated tokens / s (wall clock)", "Tokens the engine generated per wall-clock second, averaged over 5 minutes.",
                  [(f"(rate(aihost_engine_generation_tokens_total{{{W}}}[5m])) or (sum by (worker_id) (0 * aihost_worker_info{{{W}}}))", "{{worker_id}}")], unit="short", no_data_text="0 (idle)")
-    b.timeseries("Prefix-cache hit ratio (1 h window)", "Share of prompt tokens served from cache over the last hour alongside lifetime engine ratio.",
-                 [(f"(aihost:engine_prefix_cache_hit_ratio:rate1h{{{W}}}) or (sum by (worker_id) (0 * aihost_worker_info{{{W}}}))", "{{worker_id}} (1h window)"),
-                  (f"aihost_engine_prefix_cache_hit_ratio{{{W}}}", "{{worker_id}} (lifetime)")], unit="percentunit", min_=0, max_=1, no_data_text="0% (idle)")
+    b.timeseries("Prefix-cache hit ratio (1 h window)", "Provider usage cache hit rate uses cached_tokens over provider-reported prompt tokens. Other engines use their published counters.",
+                 [(f'((sum by (worker_id) (rate(aihost_inference_prompt_tokens_cached_total{{{W}}}[1h]))) / (sum by (worker_id) (rate(aihost_inference_prompt_tokens_total{{{W},source="provider"}}[1h])) > 0)) or aihost:engine_prefix_cache_hit_ratio:rate1h{{{W}}}', "{{worker_id}} (provider usage / 1h)"),
+                  (f"aihost_engine_prefix_cache_hit_ratio{{{W}}}", "{{worker_id}} (engine or gateway epoch)")], unit="percentunit", min_=0, max_=1, no_data_text="0% (idle)")
 
     b.row("Latency and Outcomes")
     b.timeseries("Request duration p50 / p95 by pool", "Time the gateway spent on the worker call, including engine-side queueing. Measurement window: 5 minutes.",
@@ -137,6 +137,11 @@ def inference() -> dict:
                  [(f"aihost_engine_kv_cache_usage_ratio{{{W}}}", "{{worker_id}}")], unit="percentunit", min_=0, max_=1)
     b.timeseries("In-flight tokens", "Tokens decoded / prompt tokens evaluated so far by requests still running.",
                  [(f"aihost_engine_generation_tokens_in_flight{{{W}}}", "decoded {{worker_id}}"), (f"aihost_engine_prompt_tokens_in_flight{{{W}}}", "prompt {{worker_id}}")])
+    b.timeseries("HRX Loom elastic pool", "HRX Loom elastic-pool token residency and configured pool capacity. This is not KV-cache utilization.",
+                 [('loom_serve_model_observation{instance="ai-ms-s1-max-01",field="pool_resident"}', "resident tokens"),
+                  ('loom_serve_model_observation{instance="ai-ms-s1-max-01",field="pool_capacity"}', "pool capacity tokens")])
+    b.timeseries("HRX Loom prefix endpoints", "Captured intermediate prefix endpoints in HRX Loom. Endpoint count is not a cache-hit count.",
+                 [('loom_serve_model_observation{instance="ai-ms-s1-max-01",field="prefix_cache_endpoints"}', "captured endpoints")])
     b.timeseries("Requests outstanding vs configured concurrency", "Requests the gateway has on a worker versus its max concurrency; the excess waits inside the engine.",
                  [(f"(aihost_worker_inflight{{{W}}}) or (sum by (worker_id) (0 * aihost_worker_info{{{W}}}))", "in flight {{worker_id}}"),
                   (f"(aihost_worker_max_concurrency{{{W}}}) or (sum by (worker_id) (0 * aihost_worker_info{{{W}}}))", "max {{worker_id}}")], no_data_text="0 (idle)")

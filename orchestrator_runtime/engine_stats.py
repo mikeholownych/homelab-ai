@@ -150,6 +150,40 @@ def parse_histogram(text: str, base: str, label_filters: dict[str, str] | None =
     }
 
 
+def _loom_observations(text: str) -> dict[str, float]:
+    """Read Loom's labeled pool observations without treating them as vLLM KV metrics."""
+    fields = {
+        "pool_resident": "pool_resident_tokens",
+        "pool_capacity": "pool_capacity_tokens",
+        "prefix_cache_endpoints": "prefix_cache_endpoints",
+    }
+    totals: dict[str, float] = {}
+    for line in text.splitlines():
+        if not line or line.startswith("#"):
+            continue
+        match = _HIST_SAMPLE.match(line.strip())
+        if not match or match.group(1) != "loom_serve_model_observation":
+            continue
+        field = re.search(r'(?:^|,)\s*field="([^"]+)"(?:,|$)', match.group(2) or "")
+        unit = re.search(r'(?:^|,)\s*unit="([^"]+)"(?:,|$)', match.group(2) or "")
+        name = fields.get(field.group(1)) if field else None
+        if name is None:
+            continue
+        expected_unit = "prefixes" if name == "prefix_cache_endpoints" else "tokens"
+        if unit and unit.group(1) != expected_unit:
+            continue
+        try:
+            value = float(match.group(3))
+        except ValueError:
+            continue
+        if value >= 0 and value not in (float("inf"), float("-inf")):
+            totals[name] = totals.get(name, 0.0) + value
+    resident, capacity = totals.get("pool_resident_tokens"), totals.get("pool_capacity_tokens")
+    if resident is not None and capacity is not None and capacity > 0:
+        totals["pool_usage_ratio"] = min(1.0, resident / capacity)
+    return totals
+
+
 def _distribution_to_histogram(dist: dict[str, Any]) -> dict[str, Any]:
     """Convert MetricsRegistry histogram output to the parse_histogram shape.
 
@@ -263,6 +297,8 @@ def extract(engine: str, metrics_text: str, slots: Any = None) -> dict[str, Any]
     stats: dict[str, Any] = {}
     for neutral, candidates in mapping.items():
         stats[neutral] = next((series[c] for c in candidates if c in series), None)
+    if engine == "hrx_loom":
+        stats.update(_loom_observations(metrics_text))
     queries, hits = stats.get("prefix_cache_queries_total"), stats.get("prefix_cache_hits_total")
     stats["prefix_cache_hit_ratio"] = (hits / queries) if queries and hits is not None else None
     stats.pop("prefix_cache_queries_total", None)

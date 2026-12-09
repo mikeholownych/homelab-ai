@@ -469,16 +469,25 @@ pub fn samples_from_gateway_health(body: &serde_json::Value, worker: &str) -> Re
     push("vllm:num_requests_running", num("requests_running"));
     push("vllm:num_requests_waiting", num("requests_waiting"));
     push("vllm:kv_cache_usage_perc", num("kv_cache_usage"));
+    // Loom's elastic pool is not a vLLM KV allocator; keep it as separately named telemetry.
+    push("loom:pool_resident_tokens", num("pool_resident_tokens"));
+    push("loom:pool_capacity_tokens", num("pool_capacity_tokens"));
+    push("loom:pool_usage_ratio", num("pool_usage_ratio"));
+    push("loom:prefix_cache_endpoints", num("prefix_cache_endpoints"));
     push("vllm:generation_tokens_total", num("generation_tokens_live").or_else(|| num("generation_tokens_total")));
     let processed = num("prompt_tokens_live").or_else(|| num("prompt_tokens_total"));
-    match (processed, num("prompt_tokens_cached_total")) {
-        (Some(p), Some(c)) => {
-            push("vllm:prompt_tokens_total", Some(p + c));
+    let cache_counts = num("provider_prompt_tokens_total")
+        .zip(num("prompt_tokens_cached_total"))
+        .or_else(|| processed.zip(num("prompt_tokens_cached_total")));
+    match cache_counts {
+        Some((p, c)) => {
+            let provider_total = num("provider_prompt_tokens_total");
+            push("vllm:prompt_tokens_total", Some(provider_total.unwrap_or(p + c)));
             push("vllm:prompt_tokens_cached_total", Some(c));
-            push("vllm:prefix_cache_queries_total", Some(p + c));
+            push("vllm:prefix_cache_queries_total", Some(provider_total.unwrap_or(p + c)));
             push("vllm:prefix_cache_hits_total", Some(c));
         }
-        (p, _) => push("vllm:prompt_tokens_total", p),
+        _ => push("vllm:prompt_tokens_total", processed),
     }
     push("vllm:request_success_total", num("requests_completed_total"));
     drop(push);
@@ -723,6 +732,30 @@ mod gateway_tests {
         assert_eq!((snap.running, snap.waiting, snap.kv_cache_usage), (1.0, 2.0, 0.25));
         assert_eq!((snap.prompt_tokens, snap.generation_tokens), (5000.0, 900.0));
         assert_eq!(snap.model.as_deref(), Some("Qwen3-Coder-Q4"));
+    }
+
+    #[test]
+    fn loom_pool_and_prefix_state_are_distinct_from_kv_and_prefix_hits() {
+        let body = health(r#"{"status":"healthy","healthy":true,"model_id":"Qwen/Qwen4-35B-A3B","engine":"hrx_loom","engine_stats":{
+            "requests_running":0,"pool_resident_tokens":400,"pool_capacity_tokens":2894800,
+            "pool_usage_ratio":0.000138,"prefix_cache_endpoints":3,"kv_cache_usage":null,"prefix_cache_hit_ratio":null}}"#);
+        let samples = samples_from_gateway_health(&body, "w-llama").expect("samples");
+        assert!(samples.iter().any(|s| s.name == "loom:pool_resident_tokens" && s.value == 400.0));
+        assert!(samples.iter().any(|s| s.name == "loom:pool_capacity_tokens" && s.value == 2894800.0));
+        assert!(samples.iter().any(|s| s.name == "loom:prefix_cache_endpoints" && s.value == 3.0));
+        assert!(!samples.iter().any(|s| s.name == "vllm:kv_cache_usage_perc"));
+        assert!(!samples.iter().any(|s| s.name == "vllm:prefix_cache_hits_total"));
+    }
+
+    #[test]
+    fn loom_cached_usage_counts_feed_prefix_hit_rate_without_timings_payloads() {
+        let body = health(r#"{"status":"healthy","healthy":true,"engine_stats":{
+            "prompt_tokens_total":800,"provider_prompt_tokens_total":1000,
+            "prompt_tokens_cached_total":250,"prefix_cache_hit_ratio":0.25}}"#);
+        let snap = Snapshot::extract(&samples_from_gateway_health(&body, "w-llama").unwrap());
+        assert!(snap.has.prefix);
+        assert_eq!((snap.prefix_hits, snap.prefix_queries), (250.0, 1000.0));
+        assert_eq!(snap.cached_ratio(), Some(0.25));
     }
 
     #[test]

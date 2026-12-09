@@ -366,6 +366,11 @@ class MetricsRegistry:
             "(exact); source=estimated is the gateway's fallback when the engine reported no usage.",
             ("worker_id", "model", "source"),
         )
+        self.inference_prompt_tokens_cached_total = self._register_counter(
+            "aihost_inference_prompt_tokens_cached_total",
+            "Prompt tokens reported as cached in completed provider usage details.",
+            ("worker_id", "model"),
+        )
         self.inference_completion_tokens_total = self._register_counter(
             "aihost_inference_completion_tokens_total",
             "Completion tokens across completed inference requests, including tool-call arguments. "
@@ -405,13 +410,13 @@ class MetricsRegistry:
             "Fraction (0..1) of the engine's context/KV capacity held by active or retained sequences.", engine_labels)
         self.engine_prefix_cache_hit_ratio = self._register_gauge(
             "aihost_engine_prefix_cache_hit_ratio",
-            "Lifetime fraction (0..1) of prompt tokens served from cache rather than recomputed.", engine_labels)
+            "Engine lifetime or gateway-observed provider-usage fraction (0..1) of prompt tokens served from cache.", engine_labels)
         self.engine_generation_tokens_in_flight = self._register_gauge(
             "aihost_engine_generation_tokens_in_flight", "Tokens decoded so far by requests still running.", engine_labels)
         self.engine_prompt_tokens_in_flight = self._register_gauge(
             "aihost_engine_prompt_tokens_in_flight", "Prompt tokens evaluated so far by requests still running.", engine_labels)
         self.engine_prompt_tokens_total = self._register_mirrored_counter(
-            "aihost_engine_prompt_tokens_total", "Prompt tokens the engine evaluated (excludes cached), as the engine counts them.", engine_labels)
+            "aihost_engine_prompt_tokens_total", "Prompt-token counter reported by the engine; semantics vary by engine.", engine_labels)
         self.engine_prompt_tokens_cached_total = self._register_mirrored_counter(
             "aihost_engine_prompt_tokens_cached_total", "Prompt tokens the engine reused from cache.", engine_labels)
         self.engine_generation_tokens_total = self._register_mirrored_counter(
