@@ -108,8 +108,16 @@ fn run(terminal: &mut ui::Tui, app: &mut app::App) -> Result<()> {
 fn once(defs: Vec<config::InstanceDef>) -> Result<()> {
     println!(
         "{:<18} {:<10} {:<30} {:<26} {:>5} {:>6} {:>7} {:>12} {:>12} {:>18}",
-        "instance", "source", "endpoint", "model", "run", "wait", "kv", "prompt tok",
-        "output tok", "ttft p50/p99"
+        "instance",
+        "source",
+        "endpoint",
+        "model",
+        "run",
+        "wait",
+        "cache/pool",
+        "prompt tok",
+        "output tok",
+        "ttft p50/p99"
     );
     println!("{}", "-".repeat(150));
 
@@ -130,7 +138,11 @@ fn once(defs: Vec<config::InstanceDef>) -> Result<()> {
                 let snap = metrics::Snapshot::extract(&samples);
                 let model = snap.model.clone().unwrap_or_else(|| "-".into());
                 let ttft = if snap.has.ttft {
-                    format!("{:>9}/{:<8}", util::fmt_secs(snap.ttft.p50), util::fmt_secs(snap.ttft.p99))
+                    format!(
+                        "{:>9}/{:<8}",
+                        util::fmt_secs(snap.ttft.p50),
+                        util::fmt_secs(snap.ttft.p99)
+                    )
                 } else {
                     format!("{:>18}", "n/a")
                 };
@@ -213,6 +225,11 @@ fn once(defs: Vec<config::InstanceDef>) -> Result<()> {
 fn format_kv_usage(snapshot: &metrics::Snapshot) -> String {
     if snapshot.has.kv {
         format!("{:.1}%", snapshot.kv_cache_usage * 100.0)
+    } else if snapshot.has.loom_pool {
+        format!(
+            "pool {:.0}/{:.0}",
+            snapshot.pool_resident_tokens, snapshot.pool_capacity_tokens
+        )
     } else {
         "n/a".to_string()
     }
@@ -231,5 +248,13 @@ mod tests {
         let measured_zero =
             Snapshot::extract(&crate::promparse::parse("vllm:kv_cache_usage_perc 0\n"));
         assert_eq!(format_kv_usage(&measured_zero), "0.0%");
+    }
+
+    #[test]
+    fn one_shot_shows_loom_pool_instead_of_unreported_kv_usage() {
+        let loom = Snapshot::extract(&crate::promparse::parse(
+            "loom:pool_resident_tokens 400\nloom:pool_capacity_tokens 2894800\n",
+        ));
+        assert_eq!(format_kv_usage(&loom), "pool 400/2894800");
     }
 }
