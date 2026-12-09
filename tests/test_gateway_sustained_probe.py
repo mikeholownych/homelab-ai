@@ -186,6 +186,12 @@ def test_sustained_sample_include_rechecks_completion_for_every_child_task() -> 
     assert include_args["apply"]["when"] == "not (gateway_sustained_probe_done | default(false) | bool)"
 
 
+def test_sustained_observer_pause_leaves_room_for_sample_collection_under_ten_seconds() -> None:
+    tasks = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_sample.yml").read_text(encoding="utf-8"))
+    pause = next(task for task in tasks if task.get("name") == "Wait briefly between samples while the probe is active")
+    assert pause["ansible.builtin.pause"]["seconds"] == 2
+
+
 def test_sustained_temperature_abort_matches_benchmark_default() -> None:
     play = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_probe.yml").read_text(encoding="utf-8"))[0]
     benchmark_defaults = yaml.safe_load((REPO_ROOT / "roles/benchmarking/defaults/main.yml").read_text(encoding="utf-8"))

@@ -104,9 +104,11 @@
       {{ (gateway_sustained_poll.finished | default(false) | bool) or
          (gateway_sustained_live_summary_stat.stat.exists | default(false) | bool) }}
 
-- name: Wait ten seconds between samples while the probe is active
+- name: Wait briefly between samples while the probe is active
   ansible.builtin.pause:
-    seconds: 10
+    # Sampling work itself takes about 5-6 seconds on these hosts. Keep the
+    # interval below the ten-second qualification requirement after that work.
+    seconds: 2
   when:
     - not (gateway_sustained_probe_done | bool)
     - gateway_sustained_sample_index < 210
