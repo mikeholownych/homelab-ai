@@ -19,6 +19,10 @@
       ai-ms-s1-max-01: 4
     # Keep the live probe aligned with the benchmark runner's configured abort.
     gateway_sustained_abort_temperature_c: 90
+    # The sampler's worst-case 10-second cadence must cover the 30m10s client
+    # deadline plus its stale-observer timeout, even when each host sample is slow.
+    gateway_sustained_heartbeat_timeout_seconds: 35
+    gateway_sustained_sample_iterations: 240
     gateway_sustained_run_id: "{{ sustained_run_id | default('') }}"
     gateway_sustained_output_dir: "{{ playbook_dir }}/../evidence/gateway-breakpoint/{{ gateway_sustained_run_id }}"
     gateway_sustained_output: "{{ gateway_sustained_output_dir }}/{{ inventory_hostname }}-sustain.jsonl"
@@ -141,7 +145,7 @@
           - --observer-heartbeat-file
           - "{{ gateway_sustained_heartbeat_file }}"
           - --observer-heartbeat-timeout-seconds
-          - "35"
+          - "{{ gateway_sustained_heartbeat_timeout_seconds | string }}"
           - --concurrency
           - "{{ gateway_sustained_concurrency[inventory_hostname] | string }}"
           - --max-tokens
@@ -160,7 +164,7 @@
         file: gateway_sustained_sample.yml
         apply:
           when: not (gateway_sustained_probe_done | default(false) | bool)
-      loop: "{{ range(0, 211) | list }}"
+      loop: "{{ range(0, gateway_sustained_sample_iterations) | list }}"
       loop_control:
         loop_var: gateway_sustained_sample_index
         label: "sample {{ gateway_sustained_sample_index }}"

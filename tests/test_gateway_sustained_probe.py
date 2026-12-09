@@ -26,6 +26,17 @@ def test_sustained_probe_envelope_is_bounded_and_meets_qualification_duration() 
         probe.validate_envelope(4, 513)
 
 
+def test_sustained_sampler_covers_client_deadline_and_observer_timeout() -> None:
+    play = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_probe.yml").read_text(encoding="utf-8"))[0]
+    variables = play["vars"]
+    sample_iterations = variables["gateway_sustained_sample_iterations"]
+    heartbeat_timeout = variables["gateway_sustained_heartbeat_timeout_seconds"]
+    sample_loop = next(task for task in play["tasks"] if task.get("loop") is not None)
+
+    assert sample_loop["loop"] == "{{ range(0, gateway_sustained_sample_iterations) | list }}"
+    assert sample_iterations * 10 >= probe.DURATION_SECONDS + heartbeat_timeout
+
+
 def test_loom_sustained_profile_matches_pinned_model_rows_and_gateway_worker():
     play = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_probe.yml").read_text(encoding="utf-8"))[0]
     vars = play["vars"]
