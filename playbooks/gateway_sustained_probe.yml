@@ -164,6 +164,7 @@
         file: gateway_sustained_sample.yml
         apply:
           when: not (gateway_sustained_probe_done | default(false) | bool)
+      when: not (gateway_sustained_probe_done | default(false) | bool)
       loop: "{{ range(0, gateway_sustained_sample_iterations) | list }}"
       loop_control:
         loop_var: gateway_sustained_sample_index

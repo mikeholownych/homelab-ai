@@ -191,7 +191,7 @@ def test_sustained_sample_include_rechecks_completion_for_every_child_task() -> 
     play = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_probe.yml").read_text(encoding="utf-8"))[0]
     include = next(task for task in play["tasks"] if "ansible.builtin.include_tasks" in task)
 
-    assert "when" not in include
+    assert include["when"] == "not (gateway_sustained_probe_done | default(false) | bool)"
     include_args = include["ansible.builtin.include_tasks"]
     assert include_args["file"] == "gateway_sustained_sample.yml"
     assert include_args["apply"]["when"] == "not (gateway_sustained_probe_done | default(false) | bool)"
