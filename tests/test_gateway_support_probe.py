@@ -34,6 +34,30 @@ def test_json_object_probe_checks_returned_json_shape_without_persisting_content
     assert "ready" not in json.dumps(record)
 
 
+def test_vision_probe_checks_synthetic_image_result_without_persisting_content(monkeypatch, tmp_path) -> None:
+    captured = {}
+    output = tmp_path / "vision.json"
+    monkeypatch.setattr(sys, "argv", ["gateway_support_probe.py", "--base", "https://gateway.example:8443",
+        "--ca", "ca.pem", "--feature", "vision", "--run-id", "VisionProbe1", "--model", "engineering/qwen4-loom",
+        "--max-tokens", "128", "--output", str(output)])
+    monkeypatch.setattr(sys, "stdin", io.StringIO('{"qualification":"synthetic-test-token"}'))
+
+    def send(_base, _ca, _token, body, _path, _traceparent):
+        captured.update(body)
+        return {"status": 200, "request_id": "req-vision", "seconds": 0.1,
+                "route": "worker=ms-s1-hrx-loom-qwen4;fallback=false",
+                "body": {"choices": [{"index": 0, "message": {"content": "RED"}, "finish_reason": "stop"}]}}
+
+    monkeypatch.setattr(probe, "send", send)
+    result = probe.main()
+    record = json.loads(output.read_text(encoding="utf-8"))
+    parts = captured["messages"][0]["content"]
+    assert result == 0 and record["passed"]
+    assert parts[1]["image_url"]["url"].startswith("data:image/png;base64,")
+    assert record["result"]["semantic_image_result"] == "red"
+    assert "RED" not in json.dumps(record)
+
+
 def test_parallel_tools_probe_inspects_both_inert_calls_but_records_no_arguments(monkeypatch, tmp_path) -> None:
     calls = [{"id": "call-a", "type": "function", "function": {"name": "inert_alpha",
               "arguments": '{"label":"safe-alpha"}'}},

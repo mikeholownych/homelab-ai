@@ -3,20 +3,36 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import re
 import ssl
+import struct
 import sys
 import time
 import urllib.error
 import urllib.request
+import zlib
 from datetime import datetime, timezone
 from pathlib import Path
 
 
 def digest(value: object) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def solid_png_data_url(width: int = 64, height: int = 64, rgb: tuple[int, int, int] = (255, 0, 0)) -> str:
+    def chunk(name: bytes, data: bytes) -> bytes:
+        payload = name + data
+        return struct.pack(">I", len(data)) + payload + struct.pack(">I", zlib.crc32(payload) & 0xFFFFFFFF)
+
+    row = b"\x00" + bytes(rgb) * width
+    png = (b"\x89PNG\r\n\x1a\n"
+           + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+           + chunk(b"IDAT", zlib.compress(row * height, 9))
+           + chunk(b"IEND", b""))
+    return "data:image/png;base64," + base64.b64encode(png).decode("ascii")
 
 
 def send(base: str, ca: str, token: str | None, body: dict | None, path: str, traceparent: str | None = None):
@@ -62,7 +78,7 @@ def main() -> int:
     parser.add_argument("--max-tokens", type=int, default=256)
     parser.add_argument("--feature", choices=("auth", "n-two", "strict-tool", "strict-json", "tool", "structured",
                                                "json-object", "parallel-tools", "options", "reasoning-none",
-                                               "image-reject", "default-route", "max-completion", "top-p",
+                                               "image-reject", "vision", "default-route", "max-completion", "top-p",
                                                "penalties", "stop", "seed"), required=True)
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--output", required=True, type=Path)
@@ -167,6 +183,11 @@ def main() -> int:
                             {"type": "image_url", "image_url": {"url":
                              "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aN8AAAAASUVORK5CYII="}},
                          ]}]})
+        elif args.feature == "vision":
+            body.update({"messages": [{"role": "user", "content": [
+                            {"type": "text", "text": "This synthetic image is a single solid color. Reply with exactly RED if red, otherwise BLUE."},
+                            {"type": "image_url", "image_url": {"url": solid_png_data_url()}},
+                         ]}]})
         response = send(args.base, args.ca, token, body, "/v1/chat/completions", traceparent)
         response_body = response.pop("body", {})
         passed = False
@@ -253,6 +274,16 @@ def main() -> int:
             shape = {"support_result": "pre_dispatch_rejection" if passed else "not_rejected",
                      "error_code": error.get("code"), "execution_status": error.get("execution_status"),
                      "retryable": error.get("retryable")}
+        elif args.feature == "vision":
+            content = message.get("content") or ""
+            valid = re.fullmatch(r"\s*RED[.!]?\s*", content, flags=re.IGNORECASE) is not None
+            passed = (response.get("status") == 200 and valid and choice.get("index") == 0
+                      and choice.get("finish_reason") == "stop" and response.get("route") is not None)
+            shape = {"semantic_image_result": "red" if valid else ("empty" if not content else "other"),
+                     "finish_reason": choice.get("finish_reason"), "route": response.get("route"),
+                     "content_chars": len(content),
+                     "content_sha256": hashlib.sha256(content.encode()).hexdigest() if content else None,
+                     "private_reasoning_present": any(k in message for k in ("reasoning", "reasoning_content", "analysis"))}
         elif args.feature == "default-route":
             content = message.get("content") or ""
             valid = bool(content) and choice.get("finish_reason") in ("stop", "length")

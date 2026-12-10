@@ -20,7 +20,7 @@
       ansible.builtin.assert:
         that:
           - inventory_hostname in gateway_support_probe_models
-          - gateway_support_probe_feature in ['auth', 'n-two', 'strict-tool', 'strict-json', 'tool', 'structured', 'json-object', 'parallel-tools', 'options', 'reasoning-none', 'image-reject', 'default-route', 'max-completion', 'top-p', 'penalties', 'stop', 'seed']
+          - gateway_support_probe_feature in ['auth', 'n-two', 'strict-tool', 'strict-json', 'tool', 'structured', 'json-object', 'parallel-tools', 'options', 'reasoning-none', 'image-reject', 'vision', 'default-route', 'max-completion', 'top-p', 'penalties', 'stop', 'seed']
           - gateway_support_probe_max_tokens | int >= 16
           - gateway_support_probe_max_tokens | int <= 512
           - gateway_support_probe_run_id is match('^[A-Za-z0-9]{8,64}$')

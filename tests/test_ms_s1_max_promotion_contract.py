@@ -104,7 +104,7 @@ def test_ms_s1_gateway_exposes_only_the_exclusive_qwen4_loom_route():
     assert loom["pool"] == "loom" and loom["engine"] == "hrx_loom"
     assert loom["model_id"] == "Qwen/Qwen4-35B-A3B"
     # Single-tool proposal and JSON-object shape passed direct Loom probes; gateway evidence is pinned below.
-    assert loom["capabilities"] == ["navigation", "reasoning", "structured_output", "tool_call_proposal"]
+    assert loom["capabilities"] == ["navigation", "reasoning", "structured_output", "tool_call_proposal", "vision"]
     assert loom["context_limit"] == 32768 and loom["max_concurrency"] == 4
     assert loom["resource_envelope"]["text_rows"] == 4
     assert loom["status"] == "provisional"
@@ -126,6 +126,9 @@ def test_ms_s1_gateway_exposes_only_the_exclusive_qwen4_loom_route():
     assert loom_capability_evidence["structured_output"] == {
         "result": "pass", "evidence_id": "qwen4-loom-direct-json-object-schema-20261210T172623Z-172848Z",
         "date": "2026-12-10"
+    }
+    assert loom_capability_evidence["vision"] == {
+        "result": "pass", "evidence_id": "qwen4-loom-direct-vision-red-20261210T174054Z", "date": "2026-12-10"
     }
     assert loom_capability_evidence["reasoning"]["result"] == "pass"
     assert loom_capability_evidence["reasoning_controllable"]["result"] == "pass"

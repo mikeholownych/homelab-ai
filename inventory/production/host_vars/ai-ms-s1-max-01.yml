@@ -225,12 +225,13 @@ orchestrator_gateway_routes:
     reasoning: {mode: "off", answer_allowance: 8192}
 orchestrator_gateway_model_aliases:
   engineering/qwen4-loom: {pool: loom, reasoning: {mode: "off", answer_allowance: 8192}}
-# Qwen4's pinned Loom package passed one direct inert tool-call serialization probe and one JSON-object schema probe.
+# Qwen4's pinned Loom package passed direct inert tool-call, JSON/schema and synthetic image classification probes.
 # The gateway conformance path is still separately verified after controller reconciliation.
 orchestrator_gateway_capability_evidence:
   "sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928":
     tools: {result: pass, evidence_id: qwen4-loom-direct-tool-single-20261210T172525Z, date: "2026-12-10"}
     structured_output: {result: pass, evidence_id: qwen4-loom-direct-json-object-schema-20261210T172623Z-172848Z, date: "2026-12-10"}
+    vision: {result: pass, evidence_id: qwen4-loom-direct-vision-red-20261210T174054Z, date: "2026-12-10"}
     reasoning: {result: pass, evidence_id: hrx-qwen4-reasoning-live-20261208T1322Z, date: "2026-12-08"}
     reasoning_controllable: {result: pass, evidence_id: qwen4-loom-ms1-direct-revalidation-20261210T094837Z, date: "2026-12-10"}
   "sha256:0b21525e972670ed59e1812e170b27c26355381f0656ecc4e25617ece7dac58b":
@@ -337,7 +338,7 @@ orchestrator_gateway_workers:
     gpu_assignment: ["integrated-gpu-0"]
     # Navigation is required by the completion dispatcher. Reasoning control is verified against this exact model
     # artifact and causes the gateway to send chat_template_kwargs.enable_thinking=false for this off-only route.
-    capabilities: [navigation, reasoning, structured_output, tool_call_proposal]
+    capabilities: [navigation, reasoning, structured_output, tool_call_proposal, vision]
     context_limit: 32768
     # Qwen4's locked model card declares four text execution rows; qualification will measure this limit live.
     max_concurrency: 4
