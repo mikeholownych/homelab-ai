@@ -69,9 +69,6 @@ def test_sustained_sampler_covers_client_deadline_and_observer_timeout() -> None
     variables = play["vars"]
     sample_iterations = variables["gateway_sustained_sample_iterations"]
     heartbeat_timeout = variables["gateway_sustained_heartbeat_timeout_seconds"]
-    assert not any(task.get("loop") is not None for task in play["tasks"]), (
-        "the sample include must not expand the full iteration limit after early completion"
-    )
     initialize = next(task for task in play["tasks"] if task["name"] == "Initialize the bounded resource sampler")
     assert initialize["ansible.builtin.set_fact"] == {
         "gateway_sustained_sample_index": 0,
@@ -266,21 +263,18 @@ def test_sustained_sampling_loop_stops_when_terminal_summary_exists() -> None:
     assert "gateway_sustained_poll.finished" in expression
 
 
-def test_sustained_sample_recursively_rechecks_completion_and_iteration_bound() -> None:
+def test_sustained_sampler_uses_a_bounded_non_recursive_sample_loop() -> None:
     play = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_probe.yml").read_text(encoding="utf-8"))[0]
     include = next(task for task in play["tasks"] if task.get("name") == "Sample target resources until load exits or the iteration limit is reached")
     assert include["ansible.builtin.include_tasks"] == "gateway_sustained_sample.yml"
-    assert "when" not in include
+    assert include["loop"] == "{{ range(gateway_sustained_sample_iterations | int) | list }}"
+    assert include["loop_control"]["loop_var"] == "gateway_sustained_sample_iteration"
+    assert include["when"] == "not (gateway_sustained_probe_done | bool)"
 
     sample = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_sample.yml").read_text(encoding="utf-8"))
     advance = next(task for task in sample if task.get("name") == "Advance the bounded sample index while the probe is active")
     assert advance["when"] == "not (gateway_sustained_probe_done | bool)"
-    recurse = next(task for task in sample if task.get("name") == "Continue sampling only while the probe and iteration bound allow it")
-    assert recurse["ansible.builtin.include_tasks"] == "gateway_sustained_sample.yml"
-    assert recurse["when"] == [
-        "not (gateway_sustained_probe_done | bool)",
-        "gateway_sustained_sample_index | int < gateway_sustained_sample_iterations | int",
-    ]
+    assert not any(task.get("ansible.builtin.include_tasks") == "gateway_sustained_sample.yml" for task in sample)
 
 
 def test_sustained_observer_pause_leaves_room_for_sample_collection_under_ten_seconds() -> None:

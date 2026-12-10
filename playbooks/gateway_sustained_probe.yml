@@ -169,6 +169,11 @@
 
     - name: Sample target resources until load exits or the iteration limit is reached
       ansible.builtin.include_tasks: gateway_sustained_sample.yml
+      loop: "{{ range(gateway_sustained_sample_iterations | int) | list }}"
+      loop_control:
+        loop_var: gateway_sustained_sample_iteration
+        label: "sample {{ gateway_sustained_sample_iteration }}"
+      when: not (gateway_sustained_probe_done | bool)
 
     - name: Collect final sustained-load process result
       ansible.builtin.async_status:
