@@ -11,6 +11,7 @@
     gateway_breakpoint_worker_counts:
       ai-5820-01: 2
       ai-ms-s1-max-01: 1
+    gateway_breakpoint_recovery_smoke_max_tokens: 128
     gateway_breakpoint_run_id: "{{ breakpoint_run_id | default('') }}"
     gateway_breakpoint_level: "{{ breakpoint_level | default(0) | int }}"
     gateway_breakpoint_stop_reason: "{{ breakpoint_stop_reason | default('request_failure') }}"
@@ -90,6 +91,8 @@
           - "{{ playbook_dir }}/../evidence/{{ inventory_hostname }}/gateway-ca.crt"
           - --run-id
           - "{{ gateway_breakpoint_run_id }}Recovery"
+          - --max-tokens
+          - "{{ gateway_breakpoint_recovery_smoke_max_tokens | string }}"
           - --output
           - "{{ gateway_breakpoint_output_dir }}/{{ inventory_hostname }}-recovery-smoke.json"
         stdin: "{{ {'token': gateway_breakpoint_recovery_token.content | b64decode | trim} | to_json }}"
@@ -123,7 +126,18 @@
       ansible.builtin.assert:
         that:
           - (gateway_breakpoint_recovery.stdout | from_json).recovered
+        fail_msg: "Gateway did not return three stable ready and idle samples within 10 minutes."
+
+    - name: Require the bounded post-recovery synthetic smoke to pass
+      ansible.builtin.assert:
+        that:
           - gateway_breakpoint_recovery_smoke.rc | default(1) == 0
+        fail_msg: "Gateway recovered, but its post-recovery plain/stream smoke failed. Review the sanitized smoke evidence."
+      when: (gateway_breakpoint_recovery.stdout | from_json).recovered | default(false)
+
+    - name: Require the verified release and idle post-smoke state before continuing
+      ansible.builtin.assert:
+        that:
           - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.ready | default(false)
           - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.release_id == orchestrator_gateway_release_id
           - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.workers | int == gateway_breakpoint_worker_counts[inventory_hostname]
@@ -131,4 +145,5 @@
           - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.queued | default(-1) == 0
           - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).release.artifact_verification_passed
           - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).recovery_timer == 'active'
-        fail_msg: "Gateway did not recover within 10 minutes; stop and do not test another host."
+        fail_msg: "Post-smoke health, release identity, worker count, or recovery timer verification failed."
+      when: (gateway_breakpoint_recovery.stdout | from_json).recovered | default(false)

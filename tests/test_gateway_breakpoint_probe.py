@@ -40,6 +40,22 @@ def test_breakpoint_recovery_maps_current_models_and_active_worker_counts() -> N
         assert recovery_vars["gateway_breakpoint_models"][host] == breakpoint["gateway_breakpoint_models"][host]
 
 
+def test_breakpoint_recovery_smoke_has_a_bounded_nontruncating_cap_and_precise_gates() -> None:
+    import yaml
+
+    recovery = yaml.safe_load((REPO_ROOT / "playbooks/gateway_breakpoint_recovery.yml").read_text())[0]
+    assert recovery["vars"]["gateway_breakpoint_recovery_smoke_max_tokens"] == 128
+    smoke = next(task for task in recovery["tasks"]
+                 if task.get("name") == "Send a low-rate known-good smoke after recovery")
+    argv = smoke["ansible.builtin.command"]["argv"]
+    max_tokens_index = argv.index("--max-tokens")
+    assert argv[max_tokens_index + 1] == "{{ gateway_breakpoint_recovery_smoke_max_tokens | string }}"
+    names = [task.get("name") for task in recovery["tasks"]]
+    assert "Require three stable ready and idle samples before continuing" in names
+    assert "Require the bounded post-recovery synthetic smoke to pass" in names
+    assert "Require the verified release and idle post-smoke state before continuing" in names
+
+
 def test_breakpoint_probe_passes_through_the_requested_token_cap(monkeypatch, tmp_path, capsys) -> None:
     import io
     import json
