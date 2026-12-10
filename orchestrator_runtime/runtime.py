@@ -349,6 +349,7 @@ class OpenAIProviderAdapter:
     endpoint: str
     auth_token: str
     model_id: str | None = None
+    gateway_peer: bool = False
     # The gateway can abort a call mid-generation by closing the worker connection (R1); engines stop generating
     # when the client connection closes.
     supports_cancel = True
@@ -409,6 +410,21 @@ class OpenAIProviderAdapter:
         provider_request = dict(request)
         # `cache` is a gateway extension that controls response-cache eligibility; providers must never receive it.
         provider_request.pop("cache", None)
+        if self.gateway_peer:
+            # The child gateway accepts public contract fields, not the provider-specific reasoning controls
+            # produced by this gateway's planning step. Translate the effective toggle back to the shared API.
+            template_kwargs = provider_request.pop("chat_template_kwargs", None)
+            provider_request.pop("thinking_budget_tokens", None)
+            provider_request.pop("reasoning_budget_tokens", None)
+            if isinstance(template_kwargs, dict):
+                unsupported = set(template_kwargs) - {"enable_thinking"}
+                if unsupported:
+                    raise ProviderError("gateway peer cannot translate provider-specific template controls")
+                if "enable_thinking" in template_kwargs:
+                    enabled = template_kwargs["enable_thinking"]
+                    if not isinstance(enabled, bool):
+                        raise ProviderError("gateway peer reasoning control must be boolean")
+                    provider_request["reasoning_effort"] = "high" if enabled else "none"
         if self.model_id is not None:
             provider_request["model"] = self.model_id
         streaming = bool(request.get("stream"))

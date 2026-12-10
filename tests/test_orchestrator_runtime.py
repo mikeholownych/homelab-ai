@@ -293,6 +293,33 @@ def test_provider_adapter_captures_safe_response_metadata(monkeypatch):
     }
 
 
+@pytest.mark.parametrize(("enabled", "expected_effort"), [(False, "none"), (True, "high")])
+def test_gateway_peer_provider_translates_reasoning_and_removes_internal_fields(monkeypatch, enabled, expected_effort):
+    captured = {}
+
+    def send(self, path, payload, headers, timeout, cancel):
+        captured["path"] = path
+        captured["body"] = json.loads(payload)
+        return 200, json.dumps({"choices": [{"index": 0, "finish_reason": "stop",
+                                              "message": {"content": "READY"}}]}).encode()
+
+    monkeypatch.setattr(OpenAIProviderAdapter, "_send", send)
+    adapter = OpenAIProviderAdapter("https://peer", "peer-token", "engineering/qwen4-loom", gateway_peer=True)
+    adapter.complete({
+        "messages": [{"role": "user", "content": "Return READY."}],
+        "chat_template_kwargs": {"enable_thinking": enabled},
+        "thinking_budget_tokens": 512,
+        "reasoning_budget_tokens": 512,
+        "max_tokens": 64,
+    }, timeout=1)
+
+    assert captured["path"] == "/v1/chat/completions"
+    assert captured["body"]["reasoning_effort"] == expected_effort
+    assert captured["body"]["model"] == "engineering/qwen4-loom"
+    assert captured["body"]["max_tokens"] == 64
+    assert not {"chat_template_kwargs", "thinking_budget_tokens", "reasoning_budget_tokens"} & captured["body"].keys()
+
+
 def test_scheduler_runs_dependency_gated_graph_in_order():
     graph = TaskGraph("task-2")
     graph.add("inspect", capabilities={"navigation"})

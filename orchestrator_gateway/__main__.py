@@ -183,7 +183,10 @@ def main() -> None:
     registry = CapabilityRegistry(workers)
     metrics = MetricsRegistry()
     adapters = {
-        worker.worker_id: OpenAIProviderAdapter(worker.endpoint or "", worker.auth_token or "", worker.model_id)
+        worker.worker_id: OpenAIProviderAdapter(
+            worker.endpoint or "", worker.auth_token or "", worker.model_id,
+            gateway_peer=bool(worker.remote_gateway_worker_id),
+        )
         for worker in workers
     }
     scheduling_mode = os.environ.get("ORCHESTRATOR_SCHEDULING_MODE", "CONFIGURATION_B_PLUS")
