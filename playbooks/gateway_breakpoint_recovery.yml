@@ -9,7 +9,7 @@
       ai-5820-01: engineering/lead
       ai-ms-s1-max-01: engineering/qwen4-loom
     gateway_breakpoint_worker_counts:
-      ai-5820-01: 2
+      ai-5820-01: 3
       ai-ms-s1-max-01: 1
     gateway_breakpoint_recovery_smoke_max_tokens: 128
     gateway_breakpoint_run_id: "{{ breakpoint_run_id | default('') }}"

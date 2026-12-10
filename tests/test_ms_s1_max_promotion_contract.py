@@ -141,15 +141,15 @@ def test_ms_s1_gateway_does_not_replace_the_5820_controller_trust():
     assert hv["orchestrator_gateway_tls_pki_dir"] != intel["orchestrator_gateway_tls_pki_dir"]
 
 
-def test_5820_keeps_ms1_peer_inactive_until_credential_handoff():
-    """The parent trusts the peer CA but does not activate the route before credential sync."""
+def test_5820_routes_to_the_remote_ms_s1_loom_worker_and_keeps_hip_stopped():
+    """The parent routes through MS1's TLS gateway; the retired HIP worker stays stopped."""
     hv = load("inventory/production/host_vars/ai-5820-01.yml")
     aliases = hv["orchestrator_gateway_model_aliases"]
     assert "engineering/interactive-rocm" not in aliases
     assert aliases["engineering/lead"]["pool"] == "lead"
     assert aliases["engineering/deep"]["pool"] == "deep"
     assert aliases["engineering/lead-reasoning"]["pool"] == "lead"
-    assert "engineering/qwen4-loom" not in aliases
+    assert aliases["engineering/qwen4-loom"]["pool"] == "loom"
 
     routes = {route["id"]: route for route in hv["orchestrator_gateway_routes"]}
     ids = [route["id"] for route in hv["orchestrator_gateway_routes"]]
@@ -160,14 +160,18 @@ def test_5820_keeps_ms1_peer_inactive_until_credential_handoff():
     workers = {w["worker_id"]: w for w in hv["orchestrator_gateway_workers"]}
     assert set(workers) == {
         "b0-live-vllm-worker1", "b0-live-strata-deep-worker",
-        "ms-s1-hip-qwen38-27b",
+        "ms-s1-hip-qwen38-27b", "ms-s1-hrx-loom-qwen4-peer",
     }
     assert workers["b0-live-vllm-worker1"]["pool"] == "lead"
     assert workers["b0-live-vllm-worker1"]["endpoint"] == "http://127.0.0.1:8000"
     assert workers["b0-live-strata-deep-worker"]["pool"] == "deep"
     assert workers["b0-live-strata-deep-worker"]["endpoint"] == "http://127.0.0.1:8001"
-    assert hv["orchestrator_gateway_tls_peer_ca_files"][0]["dest"] == "/usr/local/share/ca-certificates/aihost-ms-s1-gateway-ca.crt"
-    assert hv["orchestrator_gateway_production_worker_count"] == 2
+    peer = workers["ms-s1-hrx-loom-qwen4-peer"]
+    assert peer["pool"] == "loom" and peer["engine"] == "hrx_loom"
+    assert peer["endpoint"] == "https://10.0.8.6:8443"
+    assert peer["remote_gateway_worker_id"] == "ms-s1-hrx-loom-qwen4"
+    assert "port" not in peer
+    assert hv["orchestrator_gateway_production_worker_count"] == 3
     assert workers["ms-s1-hip-qwen38-27b"]["state"] == "stopped"
 
 

@@ -160,7 +160,7 @@ llama_cpp_vulkan_workers:
     args: ["-ngl", "99", "-fa", "on", "--jinja", "-np", "1", "--metrics",
            "--spec-type", "draft-mtp", "--spec-draft-n-max", "2"]
 
-# Temporary, exclusive Qwen4/AMD Loom evaluation profile. Restore the two production workers after the bounded run.
+# Production HRX Loom/Qwen4 profile. The integrated GPU is exclusively owned by Loom; prior GPU workers remain stopped for rollback.
 hrx_loom_managed: true
 hrx_loom_enabled: true
 hrx_loom_exclusive: true
@@ -231,7 +231,7 @@ orchestrator_gateway_model_aliases:
 orchestrator_gateway_capability_evidence:
   "sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928":
     reasoning: {result: pass, evidence_id: hrx-qwen4-reasoning-live-20261208T1322Z, date: "2026-12-08"}
-    reasoning_controllable: {result: pass, evidence_id: hrx-qwen4-thinking-control-live-20261208T1322Z, date: "2026-12-08"}
+    reasoning_controllable: {result: pass, evidence_id: qwen4-loom-ms1-direct-revalidation-20261210T094837Z, date: "2026-12-10"}
   "sha256:0b21525e972670ed59e1812e170b27c26355381f0656ecc4e25617ece7dac58b":
     tools: {result: pass, evidence_id: moe-quality-20261205, date: "2026-12-05"}
     structured_output: {result: pass, evidence_id: moe-quality-20261205, date: "2026-12-05"}
@@ -342,10 +342,10 @@ orchestrator_gateway_workers:
     max_concurrency: 4
     resource_envelope: {source: model-card-and-inventory, text_rows: 4, memory_limit_bytes: 83000000000}
     evidence_ids: [qwen4-loom-ms1-model-card-20261208, hrx-loom-qwen4-ms1-direct-smoke-20261208,
-                   qwen4-loom-ms1-direct-probe-20261209T073926Z]
+                   qwen4-loom-ms1-direct-probe-20261209T073926Z, qwen4-loom-ms1-direct-revalidation-20261210T094837Z]
     registry_version: 1
-    measured_at: "2026-12-09T07:39:26+00:00"
-    valid_until: "2026-12-10T07:39:26+00:00"
+    measured_at: "2026-12-10T09:48:37+00:00"
+    valid_until: "2026-12-11T09:48:37+00:00"
     status: provisional
     endpoint: http://127.0.0.1:18080
 
