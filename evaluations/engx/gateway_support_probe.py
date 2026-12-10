@@ -153,7 +153,7 @@ def main() -> int:
                          "tools": tools, "tool_choice": "required", "parallel_tool_calls": True})
         elif args.feature == "options":
             body.update({"messages": [{"role": "user", "content":
-                            "Return only READY. Do not emit the stop marker __AIHOST_STOP__."}],
+                            "Reply with exactly READY."}],
                          "max_tokens": None, "max_completion_tokens": min(args.max_tokens, 64),
                          "top_p": 0.9, "presence_penalty": 0, "frequency_penalty": 0,
                          "stop": ["__AIHOST_STOP__"], "seed": 17})

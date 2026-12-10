@@ -4,6 +4,7 @@ import io
 import json
 import sys
 from pathlib import Path
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "evaluations/engx"))
@@ -72,11 +73,12 @@ def test_parallel_tools_probe_inspects_both_inert_calls_but_records_no_arguments
     assert "safe-alpha" not in json.dumps(record)
 
 
-def test_stop_probe_does_not_mention_the_stop_sentinel_in_its_prompt(monkeypatch, tmp_path) -> None:
+@pytest.mark.parametrize("feature", ["stop", "options"])
+def test_stop_probes_do_not_mention_the_stop_sentinel_in_their_prompt(monkeypatch, tmp_path, feature: str) -> None:
     captured = {}
-    output = tmp_path / "stop.json"
+    output = tmp_path / f"{feature}.json"
     monkeypatch.setattr(sys, "argv", ["gateway_support_probe.py", "--base", "https://gateway.example:8443",
-        "--ca", "ca.pem", "--feature", "stop", "--run-id", "Probe1234", "--model", "engineering/lead",
+        "--ca", "ca.pem", "--feature", feature, "--run-id", "Probe1234", "--model", "engineering/lead",
         "--output", str(output)])
     monkeypatch.setattr(sys, "stdin", io.StringIO('{"qualification":"synthetic-test-token"}'))
     response = {"status": 200, "request_id": "req-stop", "seconds": 0.1,
