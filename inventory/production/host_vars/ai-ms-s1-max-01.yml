@@ -261,7 +261,8 @@ orchestrator_gateway_clients:
     scopes: [qualification]
     default_priority: batch
     max_priority: batch
-    quota: {requests_per_minute: 60}
+    # Temporary one-host load qualification override; restore 60 after the MS-S1 capacity run.
+    quota: {requests_per_minute: 120}
   - client_id: t5820-gateway-peer
     scopes: [workload, monitoring]
     quota: {requests_per_minute: 300}
