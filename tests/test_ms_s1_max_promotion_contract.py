@@ -103,8 +103,8 @@ def test_ms_s1_gateway_exposes_only_the_exclusive_qwen4_loom_route():
     assert loom["endpoint"] == "http://127.0.0.1:18080"
     assert loom["pool"] == "loom" and loom["engine"] == "hrx_loom"
     assert loom["model_id"] == "Qwen/Qwen4-35B-A3B"
-    # Navigation is required by the completion dispatcher; Qwen4 reasoning is separately live-evidenced.
-    assert loom["capabilities"] == ["navigation", "reasoning"]
+    # Single-tool proposal and JSON-object shape passed direct Loom probes; gateway evidence is pinned below.
+    assert loom["capabilities"] == ["navigation", "reasoning", "structured_output", "tool_call_proposal"]
     assert loom["context_limit"] == 32768 and loom["max_concurrency"] == 4
     assert loom["resource_envelope"]["text_rows"] == 4
     assert loom["status"] == "provisional"
@@ -120,6 +120,13 @@ def test_ms_s1_gateway_exposes_only_the_exclusive_qwen4_loom_route():
     }
     assert loom["artifact_digest"] in capability_evidence
     loom_capability_evidence = capability_evidence[loom["artifact_digest"]]
+    assert loom_capability_evidence["tools"] == {
+        "result": "pass", "evidence_id": "qwen4-loom-direct-tool-single-20261210T172525Z", "date": "2026-12-10"
+    }
+    assert loom_capability_evidence["structured_output"] == {
+        "result": "pass", "evidence_id": "qwen4-loom-direct-json-object-schema-20261210T172623Z-172848Z",
+        "date": "2026-12-10"
+    }
     assert loom_capability_evidence["reasoning"]["result"] == "pass"
     assert loom_capability_evidence["reasoning_controllable"]["result"] == "pass"
 
