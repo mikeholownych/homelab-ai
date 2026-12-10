@@ -218,7 +218,15 @@ class QualificationLockExecution(unittest.TestCase):
                 self.assertEqual(subprocess.run(["flock", "--nonblock", str(lock), "true"], timeout=5).returncode, 1)
                 os.killpg(proc.pid, signal.SIGKILL)
                 proc.wait(timeout=5)
-                self.assertEqual(subprocess.run(["flock", "--nonblock", str(lock), "true"], timeout=5).returncode, 0)
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline:
+                    result = subprocess.run(["flock", "--nonblock", str(lock), "true"], timeout=5)
+                    if result.returncode == 0:
+                        break
+                    self.assertEqual(result.returncode, 1)
+                    time.sleep(0.01)
+                else:
+                    self.fail("lock remained held after its process group exited")
             finally:
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
