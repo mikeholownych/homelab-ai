@@ -22,7 +22,10 @@
     # The sampler's worst-case 10-second cadence must cover the 30m10s client
     # deadline plus its stale-observer timeout, even when each host sample is slow.
     gateway_sustained_heartbeat_timeout_seconds: 35
-    gateway_sustained_sample_iterations: 240
+    # Keep observing beyond the client deadline even when Ansible completes each
+    # sample faster than the nominal 10-second pause. The 240-sample cap stopped
+    # the observer before the final client deadline on MS-S1.
+    gateway_sustained_sample_iterations: 360
     gateway_sustained_run_id: "{{ sustained_run_id | default('') }}"
     gateway_sustained_output_dir: "{{ playbook_dir }}/../evidence/gateway-breakpoint/{{ gateway_sustained_run_id }}"
     gateway_sustained_output: "{{ gateway_sustained_output_dir }}/{{ inventory_hostname }}-sustain.jsonl"

@@ -77,6 +77,7 @@ def test_sustained_sampler_covers_client_deadline_and_observer_timeout() -> None
         "gateway_sustained_sample_index": 0,
         "gateway_sustained_probe_done": False,
     }
+    assert sample_iterations >= 360
     assert sample_iterations * 10 >= probe.DURATION_SECONDS + heartbeat_timeout
 
 
