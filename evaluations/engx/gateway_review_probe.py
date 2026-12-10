@@ -32,6 +32,7 @@ def request(base: str, ca: str, token: str, model: str, run_id: str, stream: boo
         ],
         "temperature": 0,
         "max_tokens": max_tokens,
+        "n": 1,
         "cache": False,
         "stream": stream,
     }

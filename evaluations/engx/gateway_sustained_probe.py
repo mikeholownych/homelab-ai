@@ -83,7 +83,7 @@ def request_once(base: str, context: ssl.SSLContext, token: str, model: str, req
                  max_tokens: int = MAX_TOKENS) -> dict[str, Any]:
     messages = profile["messages"]
     encoded = json.dumps({"model": model, "messages": messages, "temperature": 0,
-                          "max_tokens": max_tokens, "cache": False, "stream": stream,
+                          "max_tokens": max_tokens, "n": 1, "cache": False, "stream": stream,
                           **({"stream_options": {"include_usage": True}} if stream else {})},
                          separators=(",", ":")).encode()
     content_bytes = messages[-1]["content"].encode()
