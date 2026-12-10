@@ -31,9 +31,14 @@ def test_sustained_sampler_covers_client_deadline_and_observer_timeout() -> None
     variables = play["vars"]
     sample_iterations = variables["gateway_sustained_sample_iterations"]
     heartbeat_timeout = variables["gateway_sustained_heartbeat_timeout_seconds"]
-    sample_loop = next(task for task in play["tasks"] if task.get("loop") is not None)
-
-    assert sample_loop["loop"] == "{{ range(0, gateway_sustained_sample_iterations) | list }}"
+    assert not any(task.get("loop") is not None for task in play["tasks"]), (
+        "the sample include must not expand the full iteration limit after early completion"
+    )
+    initialize = next(task for task in play["tasks"] if task["name"] == "Initialize the bounded resource sampler")
+    assert initialize["ansible.builtin.set_fact"] == {
+        "gateway_sustained_sample_index": 0,
+        "gateway_sustained_probe_done": False,
+    }
     assert sample_iterations * 10 >= probe.DURATION_SECONDS + heartbeat_timeout
 
 
@@ -83,6 +88,41 @@ def test_sustained_probe_requires_expected_worker_without_fallback() -> None:
     assert not probe.route_matches_expected(route, "worker-b")
     assert not probe.route_matches_expected(route.replace("fallback=false", "fallback=true"), "worker-a")
     assert not probe.route_matches_expected(None, "worker-a")
+
+
+def test_sustained_probe_records_safe_http_error_certainty_without_error_message(monkeypatch) -> None:
+    import io
+    import json
+    from email.message import Message
+    from urllib.error import HTTPError
+
+    headers = Message()
+    headers["X-Request-ID"] = "gw-response-123"
+    body = json.dumps({"error": {
+        "message": "private upstream detail",
+        "type": "blocked",
+        "code": "provider_timeout",
+        "execution_status": "unknown",
+        "retryable": True,
+    }}).encode()
+    error = HTTPError("https://127.0.0.1:8443/v1/chat/completions", 503, "Unavailable", headers, io.BytesIO(body))
+
+    def fail_request(*_args, **_kwargs):
+        raise error
+
+    monkeypatch.setattr(probe.urllib.request, "urlopen", fail_request)
+    row = probe.request_once(
+        "https://127.0.0.1:8443", None, "unused-test-token", "engineering/lead",
+        "gw-request-123", probe.profiles()[0], False, "worker-a",
+    )
+
+    assert row["status"] == 503
+    assert row["error_type"] == "blocked"
+    assert row["failure_class"] == "provider_timeout"
+    assert row["execution_status"] == "unknown"
+    assert row["retryable"] is True
+    assert row["response_request_id"] == "gw-response-123"
+    assert "private upstream detail" not in json.dumps(row)
 
 
 def test_observer_stop_reason_is_read_without_losing_the_first_failure_reason(tmp_path) -> None:
@@ -187,14 +227,21 @@ def test_sustained_sampling_loop_stops_when_terminal_summary_exists() -> None:
     assert "gateway_sustained_poll.finished" in expression
 
 
-def test_sustained_sample_include_rechecks_completion_for_every_child_task() -> None:
+def test_sustained_sample_recursively_rechecks_completion_and_iteration_bound() -> None:
     play = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_probe.yml").read_text(encoding="utf-8"))[0]
-    include = next(task for task in play["tasks"] if "ansible.builtin.include_tasks" in task)
+    include = next(task for task in play["tasks"] if task.get("name") == "Sample target resources until load exits or the iteration limit is reached")
+    assert include["ansible.builtin.include_tasks"] == "gateway_sustained_sample.yml"
+    assert "when" not in include
 
-    assert include["when"] == "not (gateway_sustained_probe_done | default(false) | bool)"
-    include_args = include["ansible.builtin.include_tasks"]
-    assert include_args["file"] == "gateway_sustained_sample.yml"
-    assert include_args["apply"]["when"] == "not (gateway_sustained_probe_done | default(false) | bool)"
+    sample = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_sample.yml").read_text(encoding="utf-8"))
+    advance = next(task for task in sample if task.get("name") == "Advance the bounded sample index while the probe is active")
+    assert advance["when"] == "not (gateway_sustained_probe_done | bool)"
+    recurse = next(task for task in sample if task.get("name") == "Continue sampling only while the probe and iteration bound allow it")
+    assert recurse["ansible.builtin.include_tasks"] == "gateway_sustained_sample.yml"
+    assert recurse["when"] == [
+        "not (gateway_sustained_probe_done | bool)",
+        "gateway_sustained_sample_index | int < gateway_sustained_sample_iterations | int",
+    ]
 
 
 def test_sustained_observer_pause_leaves_room_for_sample_collection_under_ten_seconds() -> None:

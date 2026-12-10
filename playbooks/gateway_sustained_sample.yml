@@ -112,3 +112,14 @@
   when:
     - not (gateway_sustained_probe_done | bool)
     - gateway_sustained_sample_index < 210
+
+- name: Advance the bounded sample index while the probe is active
+  ansible.builtin.set_fact:
+    gateway_sustained_sample_index: "{{ gateway_sustained_sample_index | int + 1 }}"
+  when: not (gateway_sustained_probe_done | bool)
+
+- name: Continue sampling only while the probe and iteration bound allow it
+  ansible.builtin.include_tasks: gateway_sustained_sample.yml
+  when:
+    - not (gateway_sustained_probe_done | bool)
+    - gateway_sustained_sample_index | int < gateway_sustained_sample_iterations | int

@@ -172,11 +172,21 @@ def request_once(base: str, context: ssl.SSLContext, token: str, model: str, req
                                 and choice.get("finish_reason") in {"stop", "length"}
                                 and bool(content) and not message.get("tool_calls"))
     except urllib.error.HTTPError as error:
-        row["status"] = error.code
+        row.update(status=error.code,
+                   response_request_id=error.headers.get("X-Request-ID") if error.headers else None,
+                   route=error.headers.get("X-AIHost-Route") if error.headers else None)
         try:
             payload = json.loads(error.read())
-            row["failure_class"] = (payload.get("error") or {}).get("type") or "http_error"
         except (ValueError, OSError):
+            payload = None
+        details = payload.get("error") if isinstance(payload, dict) else None
+        if isinstance(details, dict):
+            # Keep safe classification metadata; never persist the provider/gateway error message.
+            row["error_type"] = details.get("type")
+            row["failure_class"] = details.get("code") or details.get("type") or "http_error"
+            row["execution_status"] = details.get("execution_status")
+            row["retryable"] = details.get("retryable")
+        else:
             row["failure_class"] = "http_error"
     except Exception as error:
         row["failure_class"] = type(error).__name__
