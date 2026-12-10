@@ -536,17 +536,32 @@
     - not ansible_check_mode
     - orchestrator_gateway_existing_manifest.content is defined
 
-- name: Install gateway source release
-  ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../{{ item }}/"
-    dest: "{{ orchestrator_gateway_release_dir }}/{{ item }}/"
+- name: Create gateway source directories from the artifact manifest
+  ansible.builtin.file:
+    path: "{{ orchestrator_gateway_release_dir }}/{{ item }}"
+    state: directory
     owner: root
     group: "{{ orchestrator_gateway_group }}"
     mode: "0750"
-  loop:
-    - orchestrator_gateway
-    - orchestrator_runtime
-    - orchestrator_contract
+  loop: >-
+    {{ (orchestrator_gateway_expected_manifest.stdout | from_json).keys()
+       | select('match', '^(orchestrator_gateway|orchestrator_runtime|orchestrator_contract)/')
+       | map('dirname') | unique | list }}
+  when: orchestrator_gateway_enabled | bool
+
+- name: Install only gateway source files declared by the artifact manifest
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../{{ item }}"
+    dest: "{{ orchestrator_gateway_release_dir }}/{{ item }}"
+    owner: root
+    group: "{{ orchestrator_gateway_group }}"
+    mode: "0750"
+  loop: >-
+    {{ (orchestrator_gateway_expected_manifest.stdout | from_json).keys()
+       | select('match', '^(orchestrator_gateway|orchestrator_runtime|orchestrator_contract)/')
+       | list }}
+  loop_control:
+    label: "{{ item }}"
   when: orchestrator_gateway_enabled | bool
   notify: Restart gateway service
 

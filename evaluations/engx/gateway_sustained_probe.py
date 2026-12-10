@@ -22,10 +22,9 @@ from typing import Any
 
 # Leave a small margin because the deadline is established before the summary's duration clock starts.
 DURATION_SECONDS = 1810
-# Keep a bounded request margin above the rate needed to fill the full timed phase.
-# The 1810-second deadline, not this cap, is the sustained duration limit.
-MAX_REQUESTS = 1520
-RATE_PER_MINUTE = 50
+# A closed-loop client keeps the configured number of requests in flight.
+# The request cap remains a second bound in addition to the fixed-duration deadline.
+MAX_REQUESTS = 7600
 MAX_TOKENS = 128
 CONCURRENCY = 8
 
@@ -205,10 +204,12 @@ def run(base: str, ca: str, token: str, model: str, expected_worker: str,
     validate_envelope(concurrency, max_tokens)
     context = ssl.create_default_context(cafile=ca)
     deadline = time.monotonic() + DURATION_SECONDS
-    next_slot = time.monotonic()
     lock = threading.Lock()
+    start_barrier = threading.Barrier(concurrency)
     stop = threading.Event()
     sequence = 0
+    in_flight = 0
+    peak_in_flight = 0
     records: list[dict[str, Any]] = []
     profileset = profiles()
     output.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -220,22 +221,25 @@ def run(base: str, ca: str, token: str, model: str, expected_worker: str,
     os.close(output_fd)
 
     def worker(worker_id: int) -> None:
-        nonlocal sequence, next_slot
+        nonlocal sequence, in_flight, peak_in_flight
+        try:
+            start_barrier.wait(timeout=30)
+        except threading.BrokenBarrierError:
+            stop.set()
+            return
         while not stop.is_set() and time.monotonic() < deadline:
             if control_stop_reason(stop_file, observer_heartbeat_file,
                                    observer_heartbeat_timeout_seconds) is not None:
                 stop.set()
                 return
             with lock:
-                if sequence >= MAX_REQUESTS:
+                if stop.is_set() or sequence >= MAX_REQUESTS:
                     stop.set()
                     return
-                scheduled = max(time.monotonic(), next_slot)
-                next_slot = scheduled + 60 / RATE_PER_MINUTE
                 item = sequence
                 sequence += 1
-            if stop.wait(max(0, scheduled - time.monotonic())) or time.monotonic() >= deadline:
-                return
+                in_flight += 1
+                peak_in_flight = max(peak_in_flight, in_flight)
             profile = profileset[item % len(profileset)]
             stream = item % 2 == 1
             row = request_once(base, context, token, model, f"gw-soak-{run_id}-{item:04d}",
@@ -243,12 +247,13 @@ def run(base: str, ca: str, token: str, model: str, expected_worker: str,
             row["sequence"] = item
             row["worker_thread"] = worker_id
             with lock:
+                in_flight -= 1
                 records.append(row)
                 with output.open("a", encoding="utf-8") as file:
                     file.write(json.dumps(row, sort_keys=True) + "\n")
                     file.flush()
-            if not row["passed"]:
-                stop.set()
+                if not row["passed"]:
+                    stop.set()
 
     started_at = datetime.now(timezone.utc)
     with concurrent.futures.ThreadPoolExecutor(max_workers=concurrency) as pool:
@@ -274,7 +279,8 @@ def run(base: str, ca: str, token: str, model: str, expected_worker: str,
                "started_at": started_at.isoformat(), "finished_at": finished_at.isoformat(),
                "planned_duration_seconds": DURATION_SECONDS,
                "observed_duration_seconds": observed_duration,
-               "concurrency": concurrency, "rate_limit_per_minute": RATE_PER_MINUTE,
+               "concurrency": concurrency, "peak_in_flight": peak_in_flight,
+               "load_model": "closed_loop_fixed_concurrency",
                "request_cap": MAX_REQUESTS, "max_tokens": max_tokens,
                "requests": len(records), "statuses": statuses, "passed": passed,
                "stop_reason": external_stop_reason,

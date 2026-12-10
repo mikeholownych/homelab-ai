@@ -39,3 +39,17 @@ def test_release_id_names_a_commit_or_exact_content_addressed_artifact(host, pre
         diff = git("diff", "--quiet", sha, "--", *GATEWAY_CODE)
         assert diff.returncode == 0, (
             f"gateway code differs from {release_id}; use a commit or content-addressed identity for the exact artifact")
+
+
+def test_gateway_source_install_copies_only_files_in_the_hashed_manifest():
+    tasks = yaml.safe_load((ROOT / "roles/orchestrator_gateway/tasks/main.yml").read_text(encoding="utf-8"))
+    directory_task = next(task for task in tasks if task["name"] == "Create gateway source directories from the artifact manifest")
+    source_task = next(task for task in tasks if task["name"] == "Install only gateway source files declared by the artifact manifest")
+
+    assert "orchestrator_gateway_expected_manifest.stdout | from_json" in directory_task["loop"]
+    assert "map('dirname')" in directory_task["loop"]
+    assert source_task["ansible.builtin.copy"]["src"] == "{{ playbook_dir }}/../{{ item }}"
+    assert source_task["ansible.builtin.copy"]["dest"] == "{{ orchestrator_gateway_release_dir }}/{{ item }}"
+    assert "orchestrator_gateway_expected_manifest.stdout | from_json" in source_task["loop"]
+    assert "__pycache__" not in source_task["loop"]
+    assert "*.pyc" not in source_task["loop"]

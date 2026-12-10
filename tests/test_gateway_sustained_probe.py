@@ -15,8 +15,7 @@ import gateway_sustained_probe as probe  # noqa: E402
 def test_sustained_probe_envelope_is_bounded_and_meets_qualification_duration() -> None:
     assert probe.DURATION_SECONDS == 30 * 60 + 10
     assert probe.CONCURRENCY == 8
-    assert probe.RATE_PER_MINUTE == 50
-    assert probe.MAX_REQUESTS > probe.RATE_PER_MINUTE * probe.DURATION_SECONDS / 60
+    assert probe.MAX_REQUESTS == 7600
     assert probe.MAX_TOKENS == 128
     probe.validate_envelope(4, 128)
     import pytest
@@ -24,6 +23,45 @@ def test_sustained_probe_envelope_is_bounded_and_meets_qualification_duration() 
         probe.validate_envelope(0, 128)
     with pytest.raises(ValueError, match="max_tokens"):
         probe.validate_envelope(4, 513)
+
+
+def test_sustained_probe_uses_closed_loop_target_concurrency_and_reports_peak(tmp_path, monkeypatch) -> None:
+    import time
+
+    monkeypatch.setattr(probe, "DURATION_SECONDS", 2)
+    monkeypatch.setattr(probe, "MAX_REQUESTS", 32)
+    monkeypatch.setattr(probe.ssl, "create_default_context", lambda **_kwargs: object())
+
+    def fake_request_once(_base, _context, _token, _model, _request_id, _profile, stream,
+                          _expected_worker, _max_tokens):
+        time.sleep(0.02)
+        return {
+            "status": 200,
+            "route_valid": True,
+            "finish_reason": "stop",
+            "elapsed_seconds": 0.02,
+            "ttft_seconds": 0.01,
+            "stream": stream,
+            "prompt_tokens": 1,
+            "completion_tokens": 2,
+            "truncated": False,
+            "valid": True,
+            "passed": True,
+            "failure_class": None,
+        }
+
+    monkeypatch.setattr(probe, "request_once", fake_request_once)
+    summary = probe.run(
+        "https://127.0.0.1:8443", "unused-ca", "unused-token", "engineering/test",
+        "worker-test", "ConcurrencyTest123", tmp_path / "requests.jsonl",
+        concurrency=4, max_tokens=128,
+    )
+
+    assert summary["load_model"] == "closed_loop_fixed_concurrency"
+    assert summary["concurrency"] == 4
+    assert summary["peak_in_flight"] == 4
+    assert summary["requests"] == 32
+    assert summary["request_cap"] == 32
 
 
 def test_sustained_sampler_covers_client_deadline_and_observer_timeout() -> None:
