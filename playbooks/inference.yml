@@ -7,6 +7,20 @@
   gather_facts: true
   become: true
   pre_tasks:
+    - name: Apply declared inference API firewall allowlist before gateway activation
+      community.general.ufw:
+        rule: allow
+        port: "{{ item.0.port }}"
+        proto: tcp
+        src: "{{ item.1 }}"
+        comment: Managed inference API access
+      loop: "{{ security_inference_api_port_cidrs | subelements('cidrs') }}"
+      when:
+        - security_manage_runtime | default(true) | bool
+        - security_firewall_enabled | default(false) | bool
+        - security_inference_api_firewall_enabled | default(false) | bool
+      tags: [inference, security, firewall]
+
     # A live R4 candidate is owned by playbooks/candidate.yml. This play would drop it from the gateway (or, with the
     # llama role, stop it mid-qualification) without saying so; refuse and name the command that keeps or ends it.
     - name: Read service states

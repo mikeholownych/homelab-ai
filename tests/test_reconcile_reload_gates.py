@@ -78,6 +78,7 @@ def test_workers_reload_once_before_start_sequence_and_keep_drain():
 def test_inference_reconcile_allows_gateway_role_to_install_locked_dependencies():
     play = yaml.safe_load((ROOT / "playbooks/inference.yml").read_text())[0]
     pre_task_names = [item["name"] for item in play["pre_tasks"]]
+    pre_tasks = play["pre_tasks"]
     gateway_tasks = tasks("orchestrator_gateway")
     dependency_task = next(item for item in gateway_tasks if item["name"] == "Install gateway ASGI dependencies into virtual environment")
     assert "Inspect the pinned gateway release virtualenv" not in pre_task_names
@@ -86,3 +87,10 @@ def test_inference_reconcile_allows_gateway_role_to_install_locked_dependencies(
     assert dependency_task["ansible.builtin.pip"]["requirements"] == "{{ orchestrator_gateway_requirements_path }}"
     assert dependency_task["ansible.builtin.pip"]["virtualenv"] == "{{ orchestrator_gateway_venv_dir }}"
     assert play["roles"]
+    firewall_task = next(
+        item for item in pre_tasks
+        if item.get("name") == "Apply declared inference API firewall allowlist before gateway activation"
+    )
+    assert firewall_task["community.general.ufw"]["port"] == "{{ item.0.port }}"
+    assert firewall_task["community.general.ufw"]["src"] == "{{ item.1 }}"
+    assert firewall_task["loop"] == "{{ security_inference_api_port_cidrs | subelements('cidrs') }}"
