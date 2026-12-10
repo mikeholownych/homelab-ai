@@ -72,6 +72,32 @@ def test_parallel_tools_probe_inspects_both_inert_calls_but_records_no_arguments
     assert "safe-alpha" not in json.dumps(record)
 
 
+def test_stop_probe_does_not_mention_the_stop_sentinel_in_its_prompt(monkeypatch, tmp_path) -> None:
+    captured = {}
+    output = tmp_path / "stop.json"
+    monkeypatch.setattr(sys, "argv", ["gateway_support_probe.py", "--base", "https://gateway.example:8443",
+        "--ca", "ca.pem", "--feature", "stop", "--run-id", "Probe1234", "--model", "engineering/lead",
+        "--output", str(output)])
+    monkeypatch.setattr(sys, "stdin", io.StringIO('{"qualification":"synthetic-test-token"}'))
+    response = {"status": 200, "request_id": "req-stop", "seconds": 0.1,
+                "route": "worker=w1;fallback=false",
+                "body": {"choices": [{"index": 0, "message": {"content": "READY"},
+                "finish_reason": "stop"}], "usage": {"prompt_tokens": 8, "completion_tokens": 1}}}
+    def send(_base, _ca, _token, body, _path, _traceparent):
+        captured.update(body)
+        return response
+
+    monkeypatch.setattr(probe, "send", send)
+    result = probe.main()
+    record = json.loads(output.read_text(encoding="utf-8"))
+    prompt = captured["messages"][0]["content"]
+    assert result == 0 and record["passed"]
+    assert captured["stop"] == ["__AIHOST_STOP__"]
+    assert prompt == "Reply with exactly READY."
+    assert "__AIHOST_STOP__" not in prompt
+    assert "READY" not in json.dumps(record)
+
+
 def test_parallel_tool_capability_rejection_is_only_passed_when_pre_dispatch(monkeypatch, tmp_path) -> None:
     response = {"status": 422, "request_id": "req3", "seconds": 0.1,
                 "body": {"error": {"code": "capability_unsupported", "execution_status": "not_dispatched",

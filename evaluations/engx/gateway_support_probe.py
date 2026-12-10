@@ -170,7 +170,7 @@ def main() -> int:
                          "messages": [{"role": "user", "content": "Reply with exactly READY."}]})
         elif args.feature == "stop":
             body["stop"] = ["__AIHOST_STOP__"]
-            body["messages"] = [{"role": "user", "content": "Reply with exactly READY and do not emit __AIHOST_STOP__."}]
+            body["messages"] = [{"role": "user", "content": "Reply with exactly READY."}]
         elif args.feature == "seed":
             body["seed"] = 17
             body["messages"] = [{"role": "user", "content": "Reply with exactly READY."}]
