@@ -23,6 +23,7 @@ orchestrator_gateway_tls_ca_fetch_dest: ""
 orchestrator_gateway_tls_server_fetch_dest: ""
 orchestrator_gateway_tls_rotate_server: false
 orchestrator_gateway_tls_controller_trust_paths: []
+orchestrator_gateway_tls_peer_ca_files: []
 orchestrator_gateway_tls_controller_trust_store_enabled: true
 orchestrator_gateway_release_dir: /var/lib/aihost/releases/t5820-gateway-f5bdd51
 orchestrator_gateway_release_id: t5820-gateway-f5bdd51

@@ -317,6 +317,9 @@ orchestrator_gateway_tls_server_fetch_dest: "{{ playbook_dir }}/../evidence/ai-5
 orchestrator_gateway_tls_controller_trust_paths:
   - /home/mike/.config/nexus/t5820-gateway-ca.crt
   - /home/mike/.config/opencode/t5820-gateway-ca.crt
+orchestrator_gateway_tls_peer_ca_files:
+  - src: "{{ inventory_dir }}/../../evidence/ai-ms-s1-max-01/gateway-ca.crt"
+    dest: /usr/local/share/ca-certificates/aihost-ms-s1-gateway-ca.crt
 inference_policy_reserved_port_ranges:
   - "8000-8009"
   - "8020-8029"
@@ -324,13 +327,13 @@ inference_policy_remote_gateway_port: 8443
 inference_policy_gateway_client_cidrs: [10.0.8.95/32, 10.0.8.6/32]
 inference_policy_enabled: true
 inference_origin_retire_onhost_tools: true
-orchestrator_gateway_release_id: t5820-gateway-sha256-9b38edb63482c13981e466ae40ef6aa1ed617eb34ec5e063fc22cff69e5d0fdf
-orchestrator_gateway_release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-9b38edb63482c13981e466ae40ef6aa1ed617eb34ec5e063fc22cff69e5d0fdf
-# Four lead slots plus one deep slot, with a 32-request queue in each of the two active pools.
+orchestrator_gateway_release_id: t5820-gateway-sha256-e1c0a9f42a8ab11fc6b2587100050a9e533f08c1c8dac917eafd79fa5a9deed4
+orchestrator_gateway_release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-e1c0a9f42a8ab11fc6b2587100050a9e533f08c1c8dac917eafd79fa5a9deed4
+# Four lead slots, one deep slot, and four Loom slots, with 32 queued requests in each active pool.
 orchestrator_gateway_http_dispatch_limit: 69
 orchestrator_gateway_http_client_dispatch_limit: 69
 orchestrator_gateway_queue_max: 32
-# Two local Intel SYCL workers. The remote MS-S1 HIP worker is stopped while MS-S1 exclusively qualifies HRX Loom.
+# Two local Intel SYCL workers. The older HIP worker remains stopped for rollback.
 orchestrator_gateway_production_worker_count: 2
 orchestrator_gateway_otlp_endpoint: "http://10.0.8.2:4318/v1/traces"
 orchestrator_gateway_otlp_service_name: "aihost-gateway"

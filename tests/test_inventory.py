@@ -309,7 +309,7 @@ class InventoryContractTests(unittest.TestCase):
         self.assertTrue(host_vars["inference_policy_enabled"])
         self.assertNotIn("inference_policy_worker_ports", host_vars)
         # Local Intel workers (loopback, covered by the nft owner-match policy). The retired MS-S1 HIP worker remains
-        # in inventory for rollback but is excluded from active routing while MS-S1 uses HRX Loom exclusively.
+        # in inventory for rollback while MS-S1 is independently qualified.
         local_workers = [w for w in host_vars["orchestrator_gateway_workers"] if w["endpoint"].startswith("http://127.0.0.1:")]
         remote_workers = [w for w in host_vars["orchestrator_gateway_workers"] if w not in local_workers and w.get("state") != "stopped"]
         self.assertEqual([8000, 8001], [worker["port"] for worker in local_workers])
@@ -317,6 +317,8 @@ class InventoryContractTests(unittest.TestCase):
         self.assertEqual("stopped", next(w["state"] for w in host_vars["orchestrator_gateway_workers"]
                                           if w["worker_id"] == "ms-s1-hip-qwen38-27b"))
         self.assertEqual(["10.0.8.95/32", "10.0.8.6/32"], host_vars["inference_policy_gateway_client_cidrs"])
+        self.assertEqual("/usr/local/share/ca-certificates/aihost-ms-s1-gateway-ca.crt",
+                         host_vars["orchestrator_gateway_tls_peer_ca_files"][0]["dest"])
         self.assertEqual(
             host_vars["inference_policy_gateway_client_cidrs"],
             host_vars["orchestrator_gateway_remote_client_cidrs"],

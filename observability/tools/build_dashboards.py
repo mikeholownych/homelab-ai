@@ -142,6 +142,14 @@ def inference() -> dict:
                   ('loom_serve_model_observation{instance="ai-ms-s1-max-01",field="pool_capacity"}', "pool capacity tokens")])
     b.timeseries("HRX Loom prefix endpoints", "Captured intermediate prefix endpoints in HRX Loom. Endpoint count is not a cache-hit count.",
                  [('loom_serve_model_observation{instance="ai-ms-s1-max-01",field="prefix_cache_endpoints"}', "captured endpoints")])
+    b.timeseries("HRX Loom gateway peer pool", "Per-worker pool residency relayed by the gateway peer health contract. This is not KV-cache utilization.",
+                 [(f'aihost_engine_pool_resident_tokens{{{W},engine="hrx_loom"}}', "resident tokens {{worker_id}}"),
+                  (f'aihost_engine_pool_capacity_tokens{{{W},engine="hrx_loom"}}', "pool capacity {{worker_id}}")])
+    b.timeseries("HRX Loom gateway peer pool utilization", "Resident tokens divided by the peer-reported elastic pool capacity; this is not a fixed KV-cache percentage.",
+                 [(f'aihost_engine_pool_usage_ratio{{{W},engine="hrx_loom"}}', "pool utilization {{worker_id}}")],
+                 unit="percentunit", min_=0, max_=1)
+    b.timeseries("HRX Loom gateway peer prefix endpoints", "Captured prefix-cache endpoints relayed by the gateway peer. Endpoint count is not a cache-hit count.",
+                 [(f'aihost_engine_prefix_cache_endpoints{{{W},engine="hrx_loom"}}', "captured endpoints {{worker_id}}")])
     b.timeseries("Requests outstanding vs configured concurrency", "Requests the gateway has on a worker versus its max concurrency; the excess waits inside the engine.",
                  [(f"(aihost_worker_inflight{{{W}}}) or (sum by (worker_id) (0 * aihost_worker_info{{{W}}}))", "in flight {{worker_id}}"),
                   (f"(aihost_worker_max_concurrency{{{W}}}) or (sum by (worker_id) (0 * aihost_worker_info{{{W}}}))", "max {{worker_id}}")], no_data_text="0 (idle)")

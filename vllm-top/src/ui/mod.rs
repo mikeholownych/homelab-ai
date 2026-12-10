@@ -493,6 +493,20 @@ struct LoomPoolDisplay {
     prefix_endpoints: f64,
 }
 
+/// The gateway can identify the engine before it has published pool samples.
+/// Keep the panel labeled for Loom during that interval instead of implying
+/// the engine has a KV-cache metric that it does not expose.
+fn has_loom_engine(app: &App) -> bool {
+    app.snapshot().is_some_and(|snapshot| snapshot.has.loom_pool)
+        || app.orchestrator.as_ref().is_some_and(|snapshot| {
+            snapshot
+                .health
+                .workers
+                .values()
+                .any(|worker| worker.engine.as_deref() == Some("hrx_loom"))
+        })
+}
+
 /// Loom pool stats may arrive through the gateway health snapshot before the
 /// per-instance metrics snapshot. Use the observed engine stats so the main
 /// cache panel does not report KV as unavailable while the orchestrator panel
@@ -553,7 +567,7 @@ fn draw_overview(frame: &mut Frame, app: &App, area: Rect) {
     spans.extend(kpi("WAIT", format!("{:.0}", d.waiting), WARN));
     spans.extend(kpi("GEN", format!("{}/s", util::fmt_si(d.gen_tps)), GOOD));
     spans.extend(kpi("PROMPT", format!("{}/s", util::fmt_si(d.prompt_tps)), GRAPH_2));
-    let loom_pool_only = !snap.is_some_and(|s| s.has.kv) && loom_pool_display(app).is_some();
+    let loom_pool_only = !snap.is_some_and(|s| s.has.kv) && has_loom_engine(app);
     if d.has.kv {
         spans.extend(kpi("KV", util::fmt_pct(d.kv), gauge_color(d.kv)));
     } else if !loom_pool_only {
@@ -657,8 +671,8 @@ fn draw_throughput_series(
 fn draw_kv(frame: &mut Frame, app: &App, area: Rect) {
     let d = app.derived();
     let snap = app.snapshot();
-    let loom_pool = loom_pool_display(app).filter(|_| !snap.is_some_and(|s| s.has.kv));
-    let loom_pool_only = loom_pool.is_some();
+    let loom_pool_only = has_loom_engine(app) && !snap.is_some_and(|s| s.has.kv);
+    let loom_pool = loom_pool_display(app).filter(|_| loom_pool_only);
     let block = panel(if loom_pool_only { " Loom pool " } else { " kv cache " });
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -672,8 +686,13 @@ fn draw_kv(frame: &mut Frame, app: &App, area: Rect) {
 
     let pool_residency = loom_pool.map(|pool| pool.usage_ratio).unwrap_or(0.0);
     frame.render_widget(
-        Paragraph::new(if loom_pool_only {
+        Paragraph::new(if loom_pool.is_some() {
             gradient_meter("pool resident", pool_residency, rows[0].width)
+        } else if loom_pool_only {
+            Line::from(Span::styled(
+                "pool residency awaiting telemetry",
+                Style::default().fg(DIM),
+            ))
         } else if d.has.kv {
             gradient_meter("kv cache", d.kv, rows[0].width)
         } else {
@@ -682,8 +701,7 @@ fn draw_kv(frame: &mut Frame, app: &App, area: Rect) {
         rows[0],
     );
     frame.render_widget(
-        Paragraph::new(if loom_pool_only {
-            let pool = loom_pool.expect("Loom pool observations");
+        Paragraph::new(if let Some(pool) = loom_pool {
             Line::from(vec![
                 Span::styled("pool tokens ", Style::default().fg(DIM)),
                 Span::styled(
@@ -694,6 +712,11 @@ fn draw_kv(frame: &mut Frame, app: &App, area: Rect) {
                     Style::default().fg(ratatui::style::Color::White),
                 ),
             ])
+        } else if loom_pool_only {
+            Line::from(Span::styled(
+                "prefix endpoints awaiting telemetry",
+                Style::default().fg(DIM),
+            ))
         } else if d.has.prefix {
             gradient_meter("prefix hit", d.prefix_hit_rate.unwrap_or(0.0), rows[1].width)
         } else {
@@ -3222,6 +3245,37 @@ mod tests {
         assert!(cache_panel.contains("pool tokens 400/2894800"), "Loom pool counts missing:\n{cache_panel}");
         assert!(!text.contains("kv cache n/a (not reported by this engine)"), "stale KV placeholder remains:\n{text}");
         assert!(!text.contains("KV n/a"), "stale KV KPI remains:\n{text}");
+    }
+
+    #[test]
+    fn loom_engine_identity_suppresses_kv_placeholder_before_pool_telemetry_arrives() {
+        use crate::orchestrator::EngineStats;
+        let mut app = single_instance_app();
+        app.runtimes[0].snapshot = None;
+        app.runtimes[0].derived.has = Default::default();
+        app.agg.snapshot = None;
+        app.agg.derived.has = Default::default();
+        let mut snap = sample_orchestrator_snapshot();
+        let worker = snap.health.workers.get_mut("b0-live-tp1-worker1").expect("worker");
+        worker.engine = Some("hrx_loom".into());
+        worker.engine_stats = Some(EngineStats::default());
+        app.orchestrator = Some(snap);
+
+        let text = render_text(&app, 240, 67).expect("renders");
+        let cache_panel = panel_content(&text, " Loom pool ");
+        assert!(
+            cache_panel.contains("pool residency awaiting telemetry"),
+            "Loom panel should retain engine identity:\n{cache_panel}"
+        );
+        assert!(
+            cache_panel.contains("prefix endpoints awaiting telemetry"),
+            "Loom telemetry state should be explicit:\n{cache_panel}"
+        );
+        assert!(
+            !text.contains("kv cache n/a (not reported by this engine)"),
+            "unsupported KV placeholder remains:\n{text}"
+        );
+        assert!(!text.contains("KV n/a"), "unsupported KV KPI remains:\n{text}");
     }
 
     #[test]

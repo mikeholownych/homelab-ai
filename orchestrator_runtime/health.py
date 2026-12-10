@@ -19,6 +19,7 @@ from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 
 from . import engine_stats
+from .engines import GatewayPeerAdapter
 from .watchdog import StallTracker
 
 # Engine stats older than this are not published (they would look current but be stale).
@@ -37,6 +38,10 @@ _ENGINE_METRICS = {
     "generation_tokens_total": "engine_generation_tokens_total",
     "prompt_seconds_total": "engine_prompt_seconds_total",
     "generation_seconds_total": "engine_generation_seconds_total",
+    "pool_resident_tokens": "engine_pool_resident_tokens",
+    "pool_capacity_tokens": "engine_pool_capacity_tokens",
+    "pool_usage_ratio": "engine_pool_usage_ratio",
+    "prefix_cache_endpoints": "engine_prefix_cache_endpoints",
 }
 
 if TYPE_CHECKING:
@@ -169,7 +174,11 @@ class HealthManager:
                 err_type = "timeout" if ("timeout" in error.lower() or "timed out" in error.lower()) else "connection_error"
                 self.metrics.provider_errors_total.inc(worker_id=worker_id, error_type=err_type)
 
-        if not healthy and consecutive >= self.auto_recovery_threshold:
+        worker = next((w for w in self.registry.snapshot() if w["worker_id"] == worker_id), None)
+        # A peer gateway owns its recovery. Never pass a remote worker id to this host's local
+        # recovery command; it could target an unrelated unit.
+        remote_gateway_peer = bool(worker and worker.get("remote_gateway_worker_id"))
+        if not healthy and not remote_gateway_peer and consecutive >= self.auto_recovery_threshold:
             last_rec = self._last_recovery_time.get(worker_id, 0.0)
             if now - last_rec >= self.auto_recovery_cooldown:
                 self._last_recovery_time[worker_id] = now
@@ -406,6 +415,27 @@ class HealthManager:
         auth_token = worker_record.get("auth_token")
 
         if endpoint and (endpoint.startswith("http://") or endpoint.startswith("https://")):
+            remote_worker_id = worker_record.get("remote_gateway_worker_id")
+            if remote_worker_id:
+                peer = GatewayPeerAdapter(
+                    endpoint, auth_token or "", remote_worker_id,
+                    expected_model_id=worker_record.get("remote_model_id"),
+                    expected_artifact_digest=worker_record.get("artifact_digest"),
+                    expected_runtime_image_digest=worker_record.get("runtime_image_digest"),
+                    expected_revision=worker_record.get("revision"),
+                )
+                t0 = time.monotonic()
+                remote_worker, error = peer.inspect()
+                elapsed = time.monotonic() - t0
+                if error or remote_worker is None:
+                    self.record_worker_observation(worker_id, healthy=False, duration=elapsed,
+                                                   error=error or "remote_gateway_worker_unavailable")
+                    return False
+                self.record_worker_observation(worker_id, healthy=True, duration=elapsed)
+                peer_headers = {"Authorization": f"Bearer {auth_token}"} if auth_token else {}
+                self._collect_engine_stats(worker_record, endpoint, peer_headers, remote_worker=remote_worker)
+                return True
+
             url = endpoint.rstrip("/") + "/v1/models"
             headers = {}
             if auth_token:
@@ -438,7 +468,8 @@ class HealthManager:
             self.record_worker_observation(worker_id, healthy=is_healthy, duration=0.0)
             return is_healthy
 
-    def _collect_engine_stats(self, worker_record: dict[str, Any], endpoint: str, headers: dict[str, str]) -> None:
+    def _collect_engine_stats(self, worker_record: dict[str, Any], endpoint: str, headers: dict[str, str], *,
+                              remote_worker: dict[str, Any] | None = None) -> None:
         """Best-effort read of the engine's own metrics, re-published in a neutral shape.
 
         Never affects health: a failure here only leaves the previous stats in place until they age
@@ -447,22 +478,39 @@ class HealthManager:
         engine = worker_record.get("engine", "unknown")
         if engine in ("unknown", "", None):
             return
-        # Strata exposes its Prometheus text at /metrics/prometheus; /metrics is its JSON monitor view.
-        metrics_path = worker_record.get("metrics_path") or ("/metrics/prometheus" if engine == "strata" else "/metrics")
         try:
-            req = urllib.request.Request(endpoint.rstrip("/") + metrics_path, headers=headers, method="GET")
-            with urllib.request.urlopen(req, timeout=3.0) as resp:
-                body = resp.read(4_000_000).decode("utf-8", errors="replace")
-            slots = None
-            if engine in ("llama.cpp", "strata"):
-                # Live per-request progress (KV occupancy, in-flight tokens); optional and never fatal.
-                try:
-                    slots_req = urllib.request.Request(endpoint.rstrip("/") + "/slots", headers=headers, method="GET")
-                    with urllib.request.urlopen(slots_req, timeout=2.0) as slots_resp:
-                        slots = json.loads(slots_resp.read(4_000_000).decode("utf-8", errors="replace"))
-                except Exception:
-                    slots = None
-            stats = engine_stats.extract(engine, body, slots)
+            if worker_record.get("remote_gateway_worker_id"):
+                peer = GatewayPeerAdapter(
+                    endpoint, worker_record.get("auth_token") or "", worker_record["remote_gateway_worker_id"],
+                    expected_model_id=worker_record.get("remote_model_id"),
+                    expected_artifact_digest=worker_record.get("artifact_digest"),
+                    expected_runtime_image_digest=worker_record.get("runtime_image_digest"),
+                    expected_revision=worker_record.get("revision"),
+                )
+                if remote_worker is None:
+                    remote_worker, error = peer.inspect()
+                    if error or remote_worker is None:
+                        self._engine_unreachable(worker_record, RuntimeError(error or "remote_gateway_unavailable"))
+                        return
+                stats = peer.engine_stats(remote_worker)
+                if stats is None:
+                    return
+            else:
+                # Strata exposes its Prometheus text at /metrics/prometheus; /metrics is its JSON monitor view.
+                metrics_path = worker_record.get("metrics_path") or ("/metrics/prometheus" if engine == "strata" else "/metrics")
+                req = urllib.request.Request(endpoint.rstrip("/") + metrics_path, headers=headers, method="GET")
+                with urllib.request.urlopen(req, timeout=3.0) as resp:
+                    body = resp.read(4_000_000).decode("utf-8", errors="replace")
+                slots = None
+                if engine in ("llama.cpp", "strata"):
+                    # Live per-request progress (KV occupancy, in-flight tokens); optional and never fatal.
+                    try:
+                        slots_req = urllib.request.Request(endpoint.rstrip("/") + "/slots", headers=headers, method="GET")
+                        with urllib.request.urlopen(slots_req, timeout=2.0) as slots_resp:
+                            slots = json.loads(slots_resp.read(4_000_000).decode("utf-8", errors="replace"))
+                    except Exception:
+                        slots = None
+                stats = engine_stats.extract(engine, body, slots)
         except Exception as exc:
             self._engine_unreachable(worker_record, exc)
             return

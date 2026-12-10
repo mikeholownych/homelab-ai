@@ -200,11 +200,11 @@ orchestrator_gateway_tls_server_fetch_dest: "{{ playbook_dir }}/../evidence/ai-m
 # there would replace it. Clients trust this CA through the published evidence/ai-ms-s1-max-01/gateway-ca.crt.
 orchestrator_gateway_tls_controller_trust_store_enabled: false
 # Same controller (10.0.8.95) as the 5820 gateway; the matching ufw rule is security_inference_api_port_cidrs below.
-orchestrator_gateway_remote_client_cidrs: [10.0.8.95/32]
+orchestrator_gateway_remote_client_cidrs: [10.0.8.95/32, 10.0.8.5/32]
 # Release id names the commit whose gateway code ships here (tests/test_gateway_release_identity.py); the artifact is
 # identical to the one deployed on ai-5820-01.
-orchestrator_gateway_release_id: ms-s1-gateway-sha256-9b38edb63482c13981e466ae40ef6aa1ed617eb34ec5e063fc22cff69e5d0fdf
-orchestrator_gateway_release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-9b38edb63482c13981e466ae40ef6aa1ed617eb34ec5e063fc22cff69e5d0fdf
+orchestrator_gateway_release_id: ms-s1-gateway-sha256-e1c0a9f42a8ab11fc6b2587100050a9e533f08c1c8dac917eafd79fa5a9deed4
+orchestrator_gateway_release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-e1c0a9f42a8ab11fc6b2587100050a9e533f08c1c8dac917eafd79fa5a9deed4
 # Same existing Homelab-AI Tempo OTLP receiver as the 5820 gateway; verified reachable from MS-S1.
 orchestrator_gateway_otlp_endpoint: "http://10.0.8.2:4318/v1/traces"
 orchestrator_gateway_otlp_service_name: "aihost-gateway"
@@ -260,6 +260,9 @@ orchestrator_gateway_clients:
     default_priority: batch
     max_priority: batch
     quota: {requests_per_minute: 60}
+  - client_id: t5820-gateway-peer
+    scopes: [workload, monitoring]
+    quota: {requests_per_minute: 300}
   - {client_id: ansible-admin, scopes: [admin, monitoring]}
 orchestrator_gateway_workers:
   - worker_id: ms-s1-hip-qwen38-27b
@@ -385,7 +388,7 @@ security_inference_api_firewall_enabled: true
 security_inference_api_cidrs: ["10.0.8.5/32"]
 security_inference_api_ports: [8101]
 security_inference_api_port_cidrs:
-  - {port: 8443, cidrs: ["10.0.8.95/32"]}
+  - {port: 8443, cidrs: ["10.0.8.95/32", "10.0.8.5/32"]}
   # node_exporter: the grafana host (Alloy scraper) only.
   - {port: 9100, cidrs: ["10.0.8.2/32"]}
 

@@ -374,6 +374,22 @@
     - not ansible_check_mode
   tags: [gateway_tls]
 
+- name: Install explicitly trusted peer gateway CA files on this host
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ orchestrator_gateway_tls_peer_ca_files }}"
+  loop_control:
+    label: "{{ item.dest }}"
+  notify: Update peer gateway CA trust store
+  when:
+    - orchestrator_gateway_enabled | bool
+    - orchestrator_gateway_tls_peer_ca_files | length > 0
+  tags: [gateway_tls]
+
 - name: Install public gateway CA at configured controller client trust paths
   ansible.builtin.copy:
     src: "{{ orchestrator_gateway_tls_ca_cert }}"

@@ -8,10 +8,12 @@ A failed observation is reported as None (unknown), never as a fabricated value;
 from __future__ import annotations
 
 import json
+import math
 import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Any
 
 # Request fields that change the rendered prompt (and therefore the token count). Sampling parameters do not.
@@ -184,10 +186,122 @@ class VllmAdapter(EngineAdapter):
         return _int(counted.get("count")) if isinstance(counted, dict) else None
 
 
+class GatewayPeerAdapter(EngineAdapter):
+    """Observe one worker through a remote Homelab-AI gateway's authenticated health API.
+
+    The peer remains an OpenAI-compatible provider for generation. This adapter is only for
+    health, exact child identity, capacity, and engine telemetry; it never sends inference.
+    """
+
+    def __init__(self, endpoint: str, token: str, worker_id: str, *, expected_model_id: str | None = None,
+                 expected_artifact_digest: str | None = None, expected_runtime_image_digest: str | None = None,
+                 expected_revision: str | None = None, timeout: float = 3.0) -> None:
+        super().__init__(endpoint, token, timeout)
+        self.worker_id = worker_id
+        self.expected_model_id = expected_model_id
+        self.expected_artifact_digest = expected_artifact_digest
+        self.expected_runtime_image_digest = expected_runtime_image_digest
+        self.expected_revision = expected_revision
+
+    def inspect(self) -> tuple[dict[str, Any] | None, str | None]:
+        try:
+            payload = self._get("/health?strict=true")
+        except Exception as exc:
+            return None, f"remote_gateway_unreachable:{type(exc).__name__}"
+        if not isinstance(payload, dict) or payload.get("ready") is not True or payload.get("status") != "healthy":
+            return None, "remote_gateway_not_ready"
+        workers = payload.get("workers")
+        worker = workers.get(self.worker_id) if isinstance(workers, dict) else None
+        if not isinstance(worker, dict):
+            return None, "remote_gateway_worker_missing"
+        if worker.get("healthy") is not True or worker.get("status") != "healthy":
+            return None, "remote_gateway_worker_unhealthy"
+        if worker.get("engine") != "hrx_loom":
+            return None, "remote_gateway_engine_mismatch"
+        if worker.get("qualification_status") not in {"measured", "provisional"}:
+            return None, "remote_gateway_qualification_inactive"
+        valid_until = worker.get("valid_until")
+        try:
+            expiry = datetime.fromisoformat(str(valid_until).replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            return None, "remote_gateway_qualification_expiry_unknown"
+        if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
+            return None, "remote_gateway_qualification_expired"
+        if self.expected_model_id and worker.get("model_id") != self.expected_model_id:
+            return None, "remote_gateway_model_mismatch"
+        if self.expected_artifact_digest and worker.get("artifact_digest") != self.expected_artifact_digest:
+            return None, "remote_gateway_artifact_mismatch"
+        if self.expected_runtime_image_digest and worker.get("runtime_image_digest") != self.expected_runtime_image_digest:
+            return None, "remote_gateway_runtime_mismatch"
+        if self.expected_revision and worker.get("revision") != self.expected_revision:
+            return None, "remote_gateway_revision_mismatch"
+        return worker, None
+
+    def observe(self) -> EngineObservation | None:
+        worker, error = self.inspect()
+        if error or worker is None:
+            return None
+        capacity = worker.get("capacity")
+        if not isinstance(capacity, dict):
+            return None
+        context = _int(capacity.get("ctx_per_slot"))
+        slots = _int(capacity.get("slots_total") or capacity.get("concurrency_limit"))
+        if context is None or slots is None:
+            return None
+        capabilities = worker.get("capabilities")
+        declared = {
+            str(name): bool(value.get("available"))
+            for name, value in capabilities.items()
+            if isinstance(capabilities, dict) and isinstance(value, dict)
+        } if isinstance(capabilities, dict) else {}
+        return EngineObservation(
+            engine="hrx_loom",
+            engine_version=capacity.get("engine_version"),
+            model_path=None,
+            model_alias=capacity.get("model_alias") or worker.get("model_id"),
+            quantization=capacity.get("quantization"),
+            ctx_per_slot=context,
+            slots_total=slots,
+            declared=declared,
+            observed_at=time.time(),
+        )
+
+    @staticmethod
+    def engine_stats(worker: dict[str, Any]) -> dict[str, Any] | None:
+        """Copy only the selected worker's neutral stats; never forward arbitrary health payload fields."""
+        source = worker.get("engine_stats")
+        if not isinstance(source, dict):
+            return None
+        numeric = {
+            "requests_running", "requests_waiting", "requests_completed_total", "prompt_tokens_total",
+            "provider_prompt_tokens_total", "prompt_tokens_cached_total", "generation_tokens_total",
+            "pool_resident_tokens", "pool_capacity_tokens", "pool_usage_ratio", "prefix_cache_endpoints",
+            "prefix_cache_hit_ratio", "prompt_tokens_in_flight", "generation_tokens_in_flight",
+            "prompt_seconds_total", "generation_seconds_total",
+        }
+        result = {key: value for key, value in source.items()
+                  if key in numeric and isinstance(value, (int, float)) and not isinstance(value, bool)
+                  and math.isfinite(float(value))}
+        latency = source.get("latency")
+        if isinstance(latency, dict):
+            result["latency"] = {name: value for name, value in latency.items()
+                                 if name in {"ttft", "e2e"} and isinstance(value, dict)}
+        return result or None
+
+
 _ADAPTERS: dict[str, type[EngineAdapter]] = {"llama.cpp": LlamaCppAdapter, "vllm": VllmAdapter, "strata": StrataAdapter}
 
 
-def adapter_for(engine: str, endpoint: str | None, token: str | None) -> EngineAdapter | None:
+def adapter_for(engine: str, endpoint: str | None, token: str | None, *,
+                remote_gateway_worker_id: str | None = None, remote_model_id: str | None = None,
+                 remote_artifact_digest: str | None = None, remote_runtime_image_digest: str | None = None,
+                 remote_revision: str | None = None) -> EngineAdapter | None:
+    if remote_gateway_worker_id and endpoint:
+        return GatewayPeerAdapter(endpoint, token or "", remote_gateway_worker_id,
+                                  expected_model_id=remote_model_id,
+                                  expected_artifact_digest=remote_artifact_digest,
+                                  expected_runtime_image_digest=remote_runtime_image_digest,
+                                  expected_revision=remote_revision)
     cls = _ADAPTERS.get(engine)
     if cls is None or not endpoint:
         return None

@@ -22,3 +22,10 @@
   changed_when: true
   delegate_to: localhost
   become: true
+
+- name: Update peer gateway CA trust store
+  ansible.builtin.command:
+    argv:
+      - update-ca-certificates
+  changed_when: true
+  when: not ansible_check_mode

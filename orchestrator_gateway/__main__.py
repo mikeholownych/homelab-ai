@@ -84,6 +84,8 @@ def worker_records() -> list[WorkerRecord]:
                     reasoning_budget=spec.get("reasoning_budget"),
                     role=spec.get("role", "production"),
                     hardware_class=spec.get("hardware_class", "unspecified"),
+                    remote_gateway_worker_id=spec.get("remote_gateway_worker_id"),
+                    remote_model_id=spec.get("remote_model_id"),
                 )
             )
         return records

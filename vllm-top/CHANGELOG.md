@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2
+
+**Fixed** — When the gateway identifies HRX Loom before its pool samples arrive, the cache panel now
+shows a Loom-specific awaiting-telemetry state instead of the unsupported KV-cache `n/a` placeholder.
+
 ## 1.1.1
 
 **Fixed** — Discovery no longer probes other engines' fingerprint endpoints against a server it has

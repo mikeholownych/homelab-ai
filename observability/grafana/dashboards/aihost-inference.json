@@ -1169,6 +1169,175 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
+      "description": "Per-worker pool residency relayed by the gateway peer health contract. This is not KV-cache utilization.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 60
+      },
+      "id": 24,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "aihost_engine_pool_resident_tokens{worker_id=~\"$worker\",engine=\"hrx_loom\"}",
+          "legendFormat": "resident tokens {{worker_id}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "aihost_engine_pool_capacity_tokens{worker_id=~\"$worker\",engine=\"hrx_loom\"}",
+          "legendFormat": "pool capacity {{worker_id}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "HRX Loom gateway peer pool",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Resident tokens divided by the peer-reported elastic pool capacity; this is not a fixed KV-cache percentage.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "max": 1,
+          "min": 0,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 68
+      },
+      "id": 25,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "aihost_engine_pool_usage_ratio{worker_id=~\"$worker\",engine=\"hrx_loom\"}",
+          "legendFormat": "pool utilization {{worker_id}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "HRX Loom gateway peer pool utilization",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Captured prefix-cache endpoints relayed by the gateway peer. Endpoint count is not a cache-hit count.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 8,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 68
+      },
+      "id": 26,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "aihost_engine_prefix_cache_endpoints{worker_id=~\"$worker\",engine=\"hrx_loom\"}",
+          "legendFormat": "captured endpoints {{worker_id}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "HRX Loom gateway peer prefix endpoints",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "description": "Requests the gateway has on a worker versus its max concurrency; the excess waits inside the engine.",
       "fieldConfig": {
         "defaults": {
@@ -1188,10 +1357,10 @@
       "gridPos": {
         "h": 8,
         "w": 12,
-        "x": 12,
-        "y": 60
+        "x": 0,
+        "y": 76
       },
-      "id": 24,
+      "id": 27,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1234,9 +1403,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 68
+        "y": 84
       },
-      "id": 25,
+      "id": 28,
       "panels": [],
       "title": "Routing, Policy and Authentication",
       "type": "row"
@@ -1266,9 +1435,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 69
+        "y": 85
       },
-      "id": 26,
+      "id": 29,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1319,9 +1488,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 69
+        "y": 85
       },
-      "id": 27,
+      "id": 30,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1372,9 +1541,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 77
+        "y": 93
       },
-      "id": 28,
+      "id": 31,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1425,9 +1594,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 77
+        "y": 93
       },
-      "id": 29,
+      "id": 32,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1478,9 +1647,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 85
+        "y": 101
       },
-      "id": 30,
+      "id": 33,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1544,9 +1713,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 85
+        "y": 101
       },
-      "id": 31,
+      "id": 34,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1597,9 +1766,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 93
+        "y": 109
       },
-      "id": 32,
+      "id": 35,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1661,9 +1830,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 93
+        "y": 109
       },
-      "id": 33,
+      "id": 36,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1714,9 +1883,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 101
+        "y": 117
       },
-      "id": 34,
+      "id": 37,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1767,9 +1936,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 101
+        "y": 117
       },
-      "id": 35,
+      "id": 38,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1801,9 +1970,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 109
+        "y": 125
       },
-      "id": 36,
+      "id": 39,
       "panels": [],
       "title": "NVMe MoE Expert Streaming",
       "type": "row"
@@ -1835,9 +2004,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 110
+        "y": 126
       },
-      "id": 37,
+      "id": 40,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1888,9 +2057,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 110
+        "y": 126
       },
-      "id": 38,
+      "id": 41,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -1952,9 +2121,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 118
+        "y": 134
       },
-      "id": 39,
+      "id": 42,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -2005,9 +2174,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 118
+        "y": 134
       },
-      "id": 40,
+      "id": 43,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -2060,9 +2229,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 126
+        "y": 142
       },
-      "id": 41,
+      "id": 44,
       "options": {
         "legend": {
           "displayMode": "list",
@@ -2094,9 +2263,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 134
+        "y": 150
       },
-      "id": 42,
+      "id": 45,
       "panels": [],
       "title": "Production Lifecycle",
       "type": "row"
@@ -2130,9 +2299,9 @@
         "h": 4,
         "w": 6,
         "x": 0,
-        "y": 135
+        "y": 151
       },
-      "id": 43,
+      "id": 46,
       "options": {
         "colorMode": "value",
         "reduceOptions": {
@@ -2189,9 +2358,9 @@
         "h": 4,
         "w": 6,
         "x": 6,
-        "y": 135
+        "y": 151
       },
-      "id": 44,
+      "id": 47,
       "options": {
         "colorMode": "value",
         "reduceOptions": {
@@ -2247,9 +2416,9 @@
         "h": 4,
         "w": 6,
         "x": 12,
-        "y": 135
+        "y": 151
       },
-      "id": 45,
+      "id": 48,
       "options": {
         "colorMode": "value",
         "reduceOptions": {
@@ -2306,9 +2475,9 @@
         "h": 4,
         "w": 6,
         "x": 18,
-        "y": 135
+        "y": 151
       },
-      "id": 46,
+      "id": 49,
       "options": {
         "colorMode": "value",
         "reduceOptions": {

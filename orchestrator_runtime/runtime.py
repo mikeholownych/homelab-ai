@@ -140,6 +140,10 @@ class WorkerRecord:
     role: str = "production"
     # Hardware class the profile was qualified on (CAIS execution-profile identity, docs/design/07); never inferred.
     hardware_class: str = "unspecified"
+    # A gateway peer is a real remote worker behind another authenticated gateway. Its health and
+    # capacity are observed through that gateway; generation still uses the OpenAI provider adapter.
+    remote_gateway_worker_id: str | None = None
+    remote_model_id: str | None = None
 
     def __post_init__(self) -> None:
         if self.revision in {"", "main", "latest"}:
@@ -148,6 +152,8 @@ class WorkerRecord:
             raise ValueError("worker capability records require evidence")
         if self.role not in ("production", "candidate"):
             raise ValueError("worker role must be production or candidate")
+        if self.remote_gateway_worker_id and (not self.remote_model_id or not self.artifact_digest.startswith("sha256:")):
+            raise ValueError("gateway peers require an exact remote model id and sha256 artifact digest")
 
     @property
     def identity_hash(self) -> str:
@@ -160,6 +166,8 @@ class WorkerRecord:
             "runtime_image_digest": self.runtime_image_digest,
             "topology": self.topology,
             "gpu_assignment": self.gpu_assignment,
+            "remote_gateway_worker_id": self.remote_gateway_worker_id,
+            "remote_model_id": self.remote_model_id,
         })
 
     def eligible(self, required: frozenset[str], context_tokens: int, concurrency: int) -> bool:
@@ -819,7 +827,15 @@ class OrchestratorRuntime:
         if engines is None:
             engines = {}
             for record in self.registry.snapshot():
-                adapter = adapter_for(record.get("engine", "unknown"), record.get("endpoint"), record.get("auth_token"))
+                adapter = adapter_for(
+                    record.get("engine", "unknown"), record.get("endpoint"), record.get("auth_token"),
+                    remote_gateway_worker_id=record.get("remote_gateway_worker_id"),
+                    remote_model_id=record.get("remote_model_id"),
+                    remote_artifact_digest=record.get("artifact_digest") if record.get("remote_gateway_worker_id") else None,
+                    remote_runtime_image_digest=record.get("runtime_image_digest")
+                    if record.get("remote_gateway_worker_id") else None,
+                    remote_revision=record.get("revision") if record.get("remote_gateway_worker_id") else None,
+                )
                 if adapter is not None:
                     engines[record["worker_id"]] = adapter
         self.capacity = CapacityTracker(self.registry.snapshot, engines, evidence=self.evidence, metrics=self.metrics,
@@ -976,6 +992,11 @@ class OrchestratorRuntime:
             "registered": True,
             "endpoint": record.endpoint if record else None,
             "role": record.role if record else None,
+            "artifact_digest": record.artifact_digest if record else None,
+            "runtime_image_digest": record.runtime_image_digest if record else None,
+            "revision": record.revision if record else None,
+            "qualification_status": record.status if record else None,
+            "valid_until": record.valid_until if record else None,
             "reasoning_budget": record.reasoning_budget if record else None,
             "capacity": None if state is None else {
                 **state.as_dict(), "inflight": self.admission.inflight(worker_id),

@@ -408,6 +408,18 @@ class MetricsRegistry:
         self.engine_kv_cache_usage_ratio = self._register_gauge(
             "aihost_engine_kv_cache_usage_ratio",
             "Fraction (0..1) of the engine's context/KV capacity held by active or retained sequences.", engine_labels)
+        self.engine_pool_resident_tokens = self._register_gauge(
+            "aihost_engine_pool_resident_tokens",
+            "Resident tokens in an elastic engine pool; this is not KV-cache utilization.", engine_labels)
+        self.engine_pool_capacity_tokens = self._register_gauge(
+            "aihost_engine_pool_capacity_tokens",
+            "Configured token capacity of an elastic engine pool; this is not KV-cache capacity.", engine_labels)
+        self.engine_pool_usage_ratio = self._register_gauge(
+            "aihost_engine_pool_usage_ratio",
+            "Fraction (0..1) of an elastic engine pool resident-token capacity in use.", engine_labels)
+        self.engine_prefix_cache_endpoints = self._register_gauge(
+            "aihost_engine_prefix_cache_endpoints",
+            "Number of captured engine prefix-cache endpoints.", engine_labels)
         self.engine_prefix_cache_hit_ratio = self._register_gauge(
             "aihost_engine_prefix_cache_hit_ratio",
             "Engine lifetime or gateway-observed provider-usage fraction (0..1) of prompt tokens served from cache.", engine_labels)

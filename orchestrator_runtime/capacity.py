@@ -118,8 +118,9 @@ class CapacityTracker:
                 mismatch["context_limit"] = {"inventory": int(record["context_limit"]), "observed": state.ctx_per_slot}
             if int(record["max_concurrency"]) != state.slots_total:
                 mismatch["max_concurrency"] = {"inventory": int(record["max_concurrency"]), "observed": state.slots_total}
-            if state.model_alias and record.get("model_id") and state.model_alias != record["model_id"]:
-                mismatch["model_identity"] = {"inventory": record["model_id"], "observed": state.model_alias}
+            expected_model_id = record.get("remote_model_id") or record.get("model_id")
+            if state.model_alias and expected_model_id and state.model_alias != expected_model_id:
+                mismatch["model_identity"] = {"inventory": expected_model_id, "observed": state.model_alias}
         with self._lock:
             before = self._mismatch.get(worker_id)
             self._mismatch[worker_id] = mismatch

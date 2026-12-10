@@ -6,7 +6,11 @@
         (
           inference_policy_worker_ports
           + (llama_cpp_container_workers | default({}) | dict2items | map(attribute='value.port') | list)
-          + (orchestrator_gateway_workers | default([]) | map(attribute='port') | list)
+          + (
+            orchestrator_gateway_workers | default([])
+            | selectattr('port', 'defined')
+            | map(attribute='port') | list
+          )
         ) | map('int') | unique | sort
       }}
     inference_policy_candidate_ports: >-
@@ -17,6 +21,7 @@
             orchestrator_gateway_workers | default([])
             | selectattr('role', 'defined')
             | selectattr('role', 'equalto', 'candidate')
+            | selectattr('port', 'defined')
             | map(attribute='port') | list
           )
         ) | map('int') | unique | sort
