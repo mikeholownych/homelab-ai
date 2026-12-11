@@ -182,9 +182,9 @@ orchestrator_gateway_engine: asgi
 orchestrator_gateway_venv_enabled: true
 # Temporary exclusive Qwen4 evaluation route: the one localhost Loom worker owns the iGPU.
 orchestrator_gateway_production_worker_count: 1
-# Four Loom execution rows plus a 32-request queue for its single active pool.
-orchestrator_gateway_http_dispatch_limit: 36
-orchestrator_gateway_http_client_dispatch_limit: 36
+# Loom accepts 64 concurrent HTTP connections; keep a separate 32-request gateway wait queue.
+orchestrator_gateway_http_dispatch_limit: 96
+orchestrator_gateway_http_client_dispatch_limit: 96
 orchestrator_gateway_queue_max: 32
 orchestrator_gateway_remote_host: 10.0.8.6
 orchestrator_gateway_remote_port: 8443
@@ -340,10 +340,11 @@ orchestrator_gateway_workers:
     # Navigation is required by the completion dispatcher. Reasoning control is verified against this exact model
     # artifact and causes the gateway to send chat_template_kwargs.enable_thinking=false for this off-only route.
     capabilities: [navigation, reasoning, structured_output, tool_call_proposal, vision]
-    context_limit: 32768
-    # Qwen4's locked model card declares four text execution rows; qualification will measure this limit live.
-    max_concurrency: 4
-    resource_envelope: {source: model-card-and-inventory, text_rows: 4, memory_limit_bytes: 83000000000}
+    # The running Loom model card advertises context_length=1,048,576. Its elastic pool enforces physical memory.
+    context_limit: 1048576
+    # Loom rows=4 is an initial allocation hint; max_sessions is unset and concurrency grows within memory/connection limits.
+    max_concurrency: 64
+    resource_envelope: {source: loom-card-and-live-status, initial_rows: 4, http_connection_limit: 64, memory_limit_bytes: 83000000000}
     evidence_ids: [qwen4-loom-ms1-model-card-20261208, hrx-loom-qwen4-ms1-direct-smoke-20261208,
                    qwen4-loom-ms1-direct-probe-20261209T073926Z, qwen4-loom-ms1-direct-revalidation-20261210T094837Z]
     registry_version: 1

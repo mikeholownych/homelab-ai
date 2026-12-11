@@ -23,7 +23,9 @@ def test_ms1_breakpoint_route_uses_the_locked_loom_model_profile() -> None:
                   if item["worker_id"] == "ms-s1-hrx-loom-qwen4")
     assert play["vars"]["gateway_breakpoint_models"]["ai-ms-s1-max-01"] == "engineering/qwen4-loom"
     assert play["vars"]["gateway_breakpoint_expected_workers"]["ai-ms-s1-max-01"] == worker["worker_id"]
-    assert worker["max_concurrency"] == worker["resource_envelope"]["text_rows"] == 4
+    assert worker["context_limit"] == 1_048_576
+    assert worker["max_concurrency"] == worker["resource_envelope"]["http_connection_limit"] == 64
+    assert worker["resource_envelope"]["initial_rows"] == 4
 
 
 def test_breakpoint_recovery_maps_current_models_and_active_worker_counts() -> None:

@@ -88,7 +88,9 @@ def test_loom_sustained_profile_matches_pinned_model_rows_and_gateway_worker():
     assert vars["gateway_sustained_models"]["ai-ms-s1-max-01"] == "engineering/qwen4-loom"
     assert vars["gateway_sustained_expected_workers"]["ai-ms-s1-max-01"] == worker["worker_id"]
     assert vars["gateway_sustained_worker_counts"]["ai-ms-s1-max-01"] == 1
-    assert worker["max_concurrency"] == worker["resource_envelope"]["text_rows"] == 4
+    assert worker["context_limit"] == 1_048_576
+    assert worker["max_concurrency"] == worker["resource_envelope"]["http_connection_limit"] == 64
+    assert worker["resource_envelope"]["initial_rows"] == 4
 
 
 def test_sustained_expected_worker_counts_match_active_inventory_workers():
