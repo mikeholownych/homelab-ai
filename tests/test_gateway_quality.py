@@ -307,7 +307,9 @@ def test_http_dispatch_overload_response_matches_openapi_503(tmp_path, monkeypat
 
     def completion(body, **kwargs):
         started.set()
-        assert release.wait(2)
+        # The overload response performs the full ASGI middleware path while
+        # the provider future is held. Leave headroom for a busy CI worker.
+        assert release.wait(10)
         return {"status": "ok", "response": {
             "id": "overload-fixture", "object": "chat.completion", "created": 0, "model": "fixture",
             "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"},

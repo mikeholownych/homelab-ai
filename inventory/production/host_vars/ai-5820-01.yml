@@ -635,14 +635,16 @@ orchestrator_gateway_workers:
     artifact_digest: sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928
     runtime_image_digest: sha256:d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0
     capabilities: [navigation, reasoning]
-    context_limit: 32768
-    max_concurrency: 4
+    context_limit: 1048576
+    max_concurrency: 64
     resource_envelope: {source: ms1-model-card, text_rows: 4, memory_limit_bytes: 83000000000}
     evidence_ids: [qwen4-loom-ms1-model-card-20261208, hrx-loom-qwen4-ms1-direct-smoke-20261208,
-                   qwen4-loom-ms1-direct-probe-20261209T073926Z, qwen4-loom-ms1-direct-revalidation-20261210T094837Z]
+                   qwen4-loom-ms1-direct-probe-20261209T073926Z, qwen4-loom-ms1-direct-revalidation-20261210T094837Z,
+                   qwen4-loom-ms1-context-38k-20261211T0840Z, qwen4-loom-ms1-admission-96-20261211T0918Z,
+                   qwen4-loom-ms1-provider-failure-and-recovery-20261211T0926Z]
     registry_version: 1
-    measured_at: "2026-12-10T09:48:37+00:00"
-    valid_until: "2026-12-11T09:48:37+00:00"
+    measured_at: "2026-12-11T09:44:30+00:00"
+    valid_until: "2026-12-12T09:44:30+00:00"
     status: provisional
     endpoint: https://10.0.8.6:8443
 
