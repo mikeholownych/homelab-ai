@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodically check HRX Loom HTTP liveness
+
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec={{ hrx_loom_watchdog_interval_seconds }}s
+AccuracySec=5s
+Unit={{ hrx_loom_watchdog_service }}
+
+[Install]
+WantedBy=timers.target

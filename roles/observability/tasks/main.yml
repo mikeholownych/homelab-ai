@@ -450,6 +450,53 @@
   notify: Reload observability services
   tags: [observability]
 
+- name: Allocate temporary rendered vmalert rules for promtool validation
+  ansible.builtin.tempfile:
+    state: file
+    suffix: .vmalert-rules.yml
+  register: observability_promtool_rules_tmp
+  delegate_to: localhost
+  run_once: true
+  check_mode: false
+  tags: [observability]
+
+- name: Render and validate vmalert rules with guaranteed temporary-file cleanup
+  block:
+    - name: Render vmalert rules for promtool validation
+      ansible.builtin.template:
+        src: vmalert-recording-rules.yml.j2
+        dest: "{{ observability_promtool_rules_tmp.path }}"
+        mode: "0600"
+      register: observability_promtool_rules_render
+      delegate_to: localhost
+      run_once: true
+      check_mode: false
+
+    - name: Validate rendered vmalert rules with promtool
+      ansible.builtin.command:
+        argv:
+          - promtool
+          - check
+          - rules
+          - "{{ observability_promtool_rules_tmp.path }}"
+      register: observability_promtool_rules_check
+      changed_when: false
+      delegate_to: localhost
+      run_once: true
+      check_mode: false
+  always:
+    - name: Remove temporary rendered vmalert rules
+      ansible.builtin.file:
+        path: "{{ observability_promtool_rules_tmp.path }}"
+        state: absent
+      delegate_to: localhost
+      run_once: true
+      check_mode: false
+      when:
+        - observability_promtool_rules_tmp is defined
+        - observability_promtool_rules_tmp.path is defined
+  tags: [observability]
+
 - name: Install vmalert recording rules
   ansible.builtin.template:
     src: vmalert-recording-rules.yml.j2

@@ -4,7 +4,7 @@ After=network-online.target user-runtime-dir@{{ host_runtime_uid | default(999) 
 Requires=user-runtime-dir@{{ host_runtime_uid | default(999) }}.service
 Wants=network-online.target
 StartLimitIntervalSec=300s
-StartLimitBurst=3
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -15,7 +15,7 @@ WorkingDirectory={{ hrx_loom_model_dir }}
 Environment=HOME={{ hrx_loom_home }}
 Environment=XDG_CACHE_HOME={{ hrx_loom_root }}/cache
 ExecStart={{ hrx_loom_venv }}/bin/loom-serve --model={{ hrx_loom_model_dir }} --device={{ hrx_loom_device }} --listen={{ hrx_loom_listen }} --memory_bytes={{ hrx_loom_memory_bytes }}
-Restart=on-failure
+Restart=always
 RestartSec=10s
 TimeoutStartSec=900
 TimeoutStopSec=90

@@ -100,6 +100,36 @@ groups:
           summary: "HRX Loom metrics scrape failed on {{ $labels.instance }}"
           description: "The local Loom textfile bridge is running but has not collected a valid metrics payload for at least one minute."
 
+      - alert: HRXLoomMetricsDownWithGPUAllocation
+        expr: >-
+          (aihost_hrx_loom_metrics_scrape_success{instance="ai-ms-s1-max-01"} == 0)
+          and on (instance)
+          ((aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"} or vector(0)) > 0)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "HRX Loom metrics are down while GPU memory remains allocated"
+          description: "The Loom metrics endpoint has failed for over two minutes while the Strix Halo reports GPU/GTT allocation."
+
+      - alert: HRXLoomGatewayCircuitBreakerOpen
+        expr: aihost_circuit_breaker_state{target_type="worker",target_id="ms-s1-hrx-loom-qwen4"} == 1
+        for: 0s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Qwen4 Loom gateway circuit breaker is open"
+          description: "The gateway circuit breaker for ms-s1-hrx-loom-qwen4 is open; its configured trip threshold is five consecutive failures."
+
+      - alert: StrixHaloGTTNearSaturation
+        expr: aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"} > 0.94
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Strix Halo GTT allocation exceeds 94%"
+          description: "GPU/GTT allocation on {{ $labels.instance }} has remained above 94% for five minutes."
+
       - alert: HRXLoomMetricsScrapeStale
         expr: time() - aihost_hrx_loom_metrics_scrape_timestamp_seconds{instance="ai-ms-s1-max-01"} > 180
         for: 1m

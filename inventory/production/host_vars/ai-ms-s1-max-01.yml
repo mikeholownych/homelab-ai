@@ -165,6 +165,7 @@ hrx_loom_managed: true
 hrx_loom_enabled: true
 hrx_loom_exclusive: true
 hrx_loom_listen: 127.0.0.1:18080
+hrx_loom_memory_bytes: 60129542144 # 56 GiB; leaves about 5.3 GiB free on the 61.3 GiB GTT device.
 
 # capability-mix bolt-ons (not yet enabled; no unit, worker record, alias or firewall rule exists for them):
 # r-ocr: GLM-OCR llama.cpp multimodal, on demand, 127.0.0.1:8021 (research/capability-mix/r-ocr-lab.md)
@@ -344,7 +345,7 @@ orchestrator_gateway_workers:
     context_limit: 1048576
     # Loom rows=4 is an initial allocation hint; max_sessions is unset and concurrency grows within memory/connection limits.
     max_concurrency: 64
-    resource_envelope: {source: loom-card-and-live-status, initial_rows: 4, http_connection_limit: 64, memory_limit_bytes: 83000000000}
+    resource_envelope: {source: loom-card-and-live-status, initial_rows: 4, http_connection_limit: 64, memory_limit_bytes: 60129542144}
     evidence_ids: [qwen4-loom-ms1-model-card-20261208, hrx-loom-qwen4-ms1-direct-smoke-20261208,
                    qwen4-loom-ms1-direct-probe-20261209T073926Z, qwen4-loom-ms1-direct-revalidation-20261210T094837Z,
                    qwen4-loom-ms1-context-38k-20261211T0840Z, qwen4-loom-ms1-admission-96-20261211T0918Z,

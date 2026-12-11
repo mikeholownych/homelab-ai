@@ -1,0 +1,12 @@
+[Unit]
+Description=Probe HRX Loom health and restart wedged workers
+After={{ hrx_loom_service }}
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/aihost-hrx-loom-watchdog.py
+Environment=AIHOST_HRX_LOOM_FAILURES={{ hrx_loom_watchdog_failures }}
+Environment=AIHOST_HRX_LOOM_GRACE_SECONDS={{ hrx_loom_watchdog_grace_seconds }}
+Environment=AIHOST_HRX_LOOM_HEALTH_URL=http://{{ hrx_loom_listen }}/health
+Environment=AIHOST_HRX_LOOM_SERVICE={{ hrx_loom_service }}
+User=root
