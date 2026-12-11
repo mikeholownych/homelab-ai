@@ -11,7 +11,7 @@
     gateway_breakpoint_worker_counts:
       ai-5820-01: 3
       ai-ms-s1-max-01: 1
-    gateway_breakpoint_recovery_levels: [1, 2, 4, 8, 16, 32, 36, 37, 64]
+    gateway_breakpoint_recovery_levels: [1, 2, 4, 8, 16, 32, 36, 37, 64, 96]
     gateway_breakpoint_recovery_smoke_max_tokens: 128
     gateway_breakpoint_run_id: "{{ breakpoint_run_id | default('') }}"
     gateway_breakpoint_level: "{{ breakpoint_level | default(0) | int }}"
