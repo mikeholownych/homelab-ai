@@ -311,12 +311,14 @@ def test_gateway_peer_provider_translates_reasoning_and_removes_internal_fields(
         "thinking_budget_tokens": 512,
         "reasoning_budget_tokens": 512,
         "max_tokens": 64,
+        "max_completion_tokens": 64,
     }, timeout=1)
 
     assert captured["path"] == "/v1/chat/completions"
     assert captured["body"]["reasoning_effort"] == expected_effort
     assert captured["body"]["model"] == "engineering/qwen4-loom"
     assert captured["body"]["max_tokens"] == 64
+    assert "max_completion_tokens" not in captured["body"]
     assert not {"chat_template_kwargs", "thinking_budget_tokens", "reasoning_budget_tokens"} & captured["body"].keys()
 
 
@@ -333,6 +335,42 @@ def test_scheduler_runs_dependency_gated_graph_in_order():
 
     assert seen == ["inspect", "review"]
     assert all(node.state == "accepted" for node in graph.nodes())
+
+
+def test_gateway_peer_drops_unsupported_chat_template_kwargs(monkeypatch):
+    captured = {}
+
+    def send(self, path, payload, headers, timeout, cancel):
+        captured["body"] = json.loads(payload)
+        return 200, json.dumps({"choices": [{"index": 0, "finish_reason": "stop",
+                                              "message": {"content": "READY"}}]}).encode()
+
+    monkeypatch.setattr(OpenAIProviderAdapter, "_send", send)
+    adapter = OpenAIProviderAdapter("https://peer", "peer-token", "engineering/qwen4-loom", gateway_peer=True)
+    adapter.complete({
+        "messages": [{"role": "user", "content": "Return READY."}],
+        "chat_template_kwargs": {"enable_thinking": True, "custom_chat_template": "unsupported"},
+    }, timeout=1)
+
+    assert captured["body"]["reasoning_effort"] == "high"
+    assert "chat_template_kwargs" not in captured["body"]
+
+
+def test_local_provider_preserves_chat_template_kwargs(monkeypatch):
+    captured = {}
+
+    def send(self, path, payload, headers, timeout, cancel):
+        captured["body"] = json.loads(payload)
+        return 200, json.dumps({"choices": [{"index": 0, "finish_reason": "stop",
+                                              "message": {"content": "READY"}}]}).encode()
+
+    monkeypatch.setattr(OpenAIProviderAdapter, "_send", send)
+    adapter = OpenAIProviderAdapter("http://worker", "worker-token")
+    kwargs = {"custom_chat_template": "local-control"}
+    adapter.complete({"messages": [{"role": "user", "content": "Return READY."}],
+                      "chat_template_kwargs": kwargs}, timeout=1)
+
+    assert captured["body"]["chat_template_kwargs"] == kwargs
 
 
 def test_external_validation_and_tool_authority_are_separate(tmp_path):

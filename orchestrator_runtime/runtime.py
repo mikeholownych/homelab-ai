@@ -413,13 +413,13 @@ class OpenAIProviderAdapter:
         if self.gateway_peer:
             # The child gateway accepts public contract fields, not the provider-specific reasoning controls
             # produced by this gateway's planning step. Translate the effective toggle back to the shared API.
+            # Planning may add max_tokens while retaining the public max_completion_tokens alias. The child
+            # validates the public contract and rejects requests containing both names, so send one canonical limit.
+            provider_request.pop("max_completion_tokens", None)
             template_kwargs = provider_request.pop("chat_template_kwargs", None)
             provider_request.pop("thinking_budget_tokens", None)
             provider_request.pop("reasoning_budget_tokens", None)
             if isinstance(template_kwargs, dict):
-                unsupported = set(template_kwargs) - {"enable_thinking"}
-                if unsupported:
-                    raise ProviderError("gateway peer cannot translate provider-specific template controls")
                 if "enable_thinking" in template_kwargs:
                     enabled = template_kwargs["enable_thinking"]
                     if not isinstance(enabled, bool):
