@@ -10,7 +10,7 @@ import gateway_breakpoint_probe as probe  # noqa: E402
 
 
 def test_breakpoint_probe_supports_the_documented_bounded_levels() -> None:
-    assert probe.BREAKPOINT_LEVELS == (1, 2, 4, 8, 16, 32, 36, 37)
+    assert probe.BREAKPOINT_LEVELS == (1, 2, 4, 8, 16, 32, 36, 37, 64)
     assert set(probe.WORKLOAD_PROMPTS) == {"short", "long-output"}
 
 
