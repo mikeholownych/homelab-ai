@@ -41,6 +41,80 @@
           -e candidate_state=absent, before converging serving with this play.
       tags: [inference, runtime, llama, orchestrator, security, inference_policy]
 
+    # Explicit escape hatch for a wedged exclusive Loom worker and gateway.
+    # This is deliberately limited to the single managed MS-S1 profile; all
+    # service transitions remain Ansible-owned and the normal role readiness
+    # gates run after the services are brought back.
+    - name: Require the guarded MS-S1 recovery profile
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'ai-ms-s1-max-01'
+          - hrx_loom_managed | default(false) | bool
+          - hrx_loom_enabled | default(false) | bool
+          - hrx_loom_exclusive | default(false) | bool
+          - hrx_loom_service == 'aihost-hrx-loom.service'
+          - hrx_loom_watchdog_timer == 'aihost-hrx-loom-watchdog.timer'
+        fail_msg: >-
+          hrx_loom_recovery_mode is restricted to the managed exclusive Loom
+          profile on ai-ms-s1-max-01.
+      when: hrx_loom_recovery_mode | default(false) | bool
+      tags: [inference, runtime, hrx_loom]
+
+    - name: Stop the gateway before recovering a wedged exclusive Loom worker
+      ansible.builtin.systemd_service:
+        name: aihost-orchestrator-gateway.service
+        state: stopped
+      when:
+        - hrx_loom_recovery_mode | default(false) | bool
+        - not ansible_check_mode
+      tags: [inference, runtime, hrx_loom]
+
+    - name: Stop the Loom watchdog timer during worker recovery
+      ansible.builtin.systemd_service:
+        name: "{{ hrx_loom_watchdog_timer }}"
+        state: stopped
+      when:
+        - hrx_loom_recovery_mode | default(false) | bool
+        - not ansible_check_mode
+      tags: [inference, runtime, hrx_loom]
+
+    - name: Stop the wedged Loom worker through systemd
+      ansible.builtin.systemd_service:
+        name: "{{ hrx_loom_service }}"
+        state: stopped
+      when:
+        - hrx_loom_recovery_mode | default(false) | bool
+        - not ansible_check_mode
+      tags: [inference, runtime, hrx_loom]
+
+    - name: Verify recovery released the gateway and Loom listeners
+      ansible.builtin.wait_for:
+        host: "{{ item.host }}"
+        port: "{{ item.port }}"
+        state: stopped
+        timeout: 30
+      loop:
+        - {host: "{{ orchestrator_gateway_bind_host | default('127.0.0.1') }}", port: "{{ orchestrator_gateway_port | default(8010) }}"}
+        - {host: "{{ hrx_loom_listen.split(':')[0] }}", port: "{{ hrx_loom_listen.split(':')[1] | int }}"}
+      when:
+        - hrx_loom_recovery_mode | default(false) | bool
+        - not ansible_check_mode
+      tags: [inference, runtime, hrx_loom]
+
+    - name: Verify recovery released the integrated GPU allocation
+      ansible.builtin.command:
+        argv: [cat, /sys/class/drm/card1/device/mem_info_gtt_used]
+      register: hrx_loom_recovery_gtt_used
+      changed_when: false
+      check_mode: false
+      until: hrx_loom_recovery_gtt_used.stdout | int < 8000000000
+      retries: 30
+      delay: 2
+      when:
+        - hrx_loom_recovery_mode | default(false) | bool
+        - not ansible_check_mode
+      tags: [inference, runtime, hrx_loom]
+
     - name: Prove the gateway and integrated GPU are quiescent before exclusive Loom takeover
       ansible.builtin.script:
         cmd: >-
@@ -56,6 +130,7 @@
         - hrx_loom_managed | default(false) | bool
         - hrx_loom_enabled | default(false) | bool
         - hrx_loom_exclusive | default(false) | bool
+        - not (hrx_loom_recovery_mode | default(false) | bool)
         - not ansible_check_mode
       tags: [inference, runtime, hrx_loom]
 
@@ -67,6 +142,7 @@
         - hrx_loom_managed | default(false) | bool
         - hrx_loom_enabled | default(false) | bool
         - hrx_loom_exclusive | default(false) | bool
+        - not (hrx_loom_recovery_mode | default(false) | bool)
         - not ansible_check_mode
       tags: [inference, runtime, hrx_loom]
 
