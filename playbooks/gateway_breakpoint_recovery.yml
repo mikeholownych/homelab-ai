@@ -11,6 +11,7 @@
     gateway_breakpoint_worker_counts:
       ai-5820-01: 3
       ai-ms-s1-max-01: 1
+    gateway_breakpoint_recovery_levels: [1, 2, 4, 8, 16, 32, 36, 37, 64]
     gateway_breakpoint_recovery_smoke_max_tokens: 128
     gateway_breakpoint_run_id: "{{ breakpoint_run_id | default('') }}"
     gateway_breakpoint_level: "{{ breakpoint_level | default(0) | int }}"
@@ -24,7 +25,7 @@
       ansible.builtin.assert:
         that:
           - gateway_breakpoint_run_id is match('^[A-Za-z0-9]{8,64}$')
-          - gateway_breakpoint_level in [1, 2, 4, 8, 16, 32, 36, 37]
+          - gateway_breakpoint_level in gateway_breakpoint_recovery_levels
           - gateway_breakpoint_stop_reason in ['request_failure', 'readiness', 'queue_not_drained', 'resource_threshold', 'kernel_oom', 'successful_ramp', 'other']
           - not gateway_breakpoint_probe.passed or gateway_breakpoint_stop_reason != 'request_failure'
           - gateway_breakpoint_probe.host == orchestrator_gateway_remote_host

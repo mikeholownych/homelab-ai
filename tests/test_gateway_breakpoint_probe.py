@@ -32,6 +32,7 @@ def test_breakpoint_recovery_maps_current_models_and_active_worker_counts() -> N
     recovery = yaml.safe_load((REPO_ROOT / "playbooks/gateway_breakpoint_recovery.yml").read_text())[0]
     recovery_vars = recovery["vars"]
     breakpoint = yaml.safe_load((REPO_ROOT / "playbooks/gateway_breakpoint_probe.yml").read_text())[0]["vars"]
+    assert recovery_vars["gateway_breakpoint_recovery_levels"] == list(probe.BREAKPOINT_LEVELS)
     for host in ("ai-5820-01", "ai-ms-s1-max-01"):
         inventory = yaml.safe_load((REPO_ROOT / f"inventory/production/host_vars/{host}.yml").read_text())
         active_workers = [w for w in inventory["orchestrator_gateway_workers"]
