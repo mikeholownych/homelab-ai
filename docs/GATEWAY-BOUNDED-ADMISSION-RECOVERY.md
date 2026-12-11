@@ -62,6 +62,14 @@ journal data is latched for manual attention and disarms automatic retries. Orig
 retained for diagnosis; it is not silently replaced by a new transaction. A committed receipt is
 written before pending cleanup so interruption during cleanup cannot undo an accepted release.
 
+If a recovery reached `failed` after restoring files but readiness became available later, the
+current helper may close that journal without another restart only when every live activation file
+exactly matches its saved baseline, systemd reports the gateway active, and strict health reports
+the saved previous release. It may accept a target only when the staged file hashes, changed service
+invocation, and strict target release pass the normal target gate. If neither complete identity
+check passes, the journal remains in manual attention and reconciliation stops before a new
+activation begins. Health alone never clears a journal.
+
 The recovery service uses the existing `aihost-alert@` hook on actual failure. Isolated drills omit
 that hook; no external notification delivery is claimed by those tests.
 
@@ -90,9 +98,11 @@ sudo journalctl -u aihost-gateway-activation-recovery.service -n 30 --no-pager
 ```
 
 `idle` means no pending activation. The root-only `last.json` receipt records acceptance or recovery.
-For `manual_attention`, inspect the private journal and service logs before taking action. Do not
-remove the journal merely to bypass the guard. Retained prior releases plus their original pinned
-snapshot remain the manual rollback path after a transaction has already committed. Automatic
+For `manual_attention`, inspect the private journal and service logs before taking action. Reconciliation
+rechecks it after installing the current recovery helper; it proceeds only if the helper verifies and
+records an exact restored baseline or accepted target. Otherwise it stops before a new activation.
+Do not remove the journal merely to bypass the guard. Retained prior releases plus their original
+pinned snapshot remain the manual rollback path after a transaction has already committed. Automatic
 recovery is not a substitute for tested host backup, reboot procedures or external alert delivery.
 
 ## Distribution unit compatibility

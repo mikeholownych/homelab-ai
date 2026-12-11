@@ -765,6 +765,32 @@
     group: root
     mode: "0755"
 
+- name: Resolve a failed activation only after verified restoration
+  ansible.builtin.command:
+    argv:
+      - "{{ orchestrator_gateway_activation_helper_path }}"
+      - recover
+      - --state
+      - "{{ orchestrator_gateway_activation_state_dir }}"
+  register: orchestrator_gateway_failed_activation_recovery
+  changed_when: >-
+    (orchestrator_gateway_failed_activation_recovery.stdout | from_json).status
+    in ['accepted', 'restored']
+  when:
+    - not ansible_check_mode
+    - (orchestrator_gateway_existing_activation_recovery.stdout | default('{}') | from_json).status | default('') == 'manual_attention'
+
+- name: Stop deployment when failed activation recovery remains unverified
+  ansible.builtin.assert:
+    that:
+      - (orchestrator_gateway_failed_activation_recovery.stdout | default('{"status":"manual_attention"}') | from_json).status != 'manual_attention'
+    fail_msg: >-
+      The existing activation still requires manual attention. Its previous or target files and
+      strict readiness could not be verified; no new activation will begin.
+  when:
+    - not ansible_check_mode
+    - (orchestrator_gateway_existing_activation_recovery.stdout | default('{}') | from_json).status | default('') == 'manual_attention'
+
 - name: Install activation recovery units
   ansible.builtin.template:
     src: "{{ item.src }}"

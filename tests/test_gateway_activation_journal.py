@@ -143,9 +143,39 @@ def test_failed_recovery_is_latched_and_does_not_restart_forever(tmp_path):
     f.invocation = 'new'; f.release = 'new'; f.fail_restart = True
     assert f.journal.recover(force=True)['status'] == 'manual_attention'
     assert not (f.journal.pending / 'armed').exists()
-    before = list(f.calls)
+    before_restarts = sum(c[0] == 'restart' for c in f.calls)
     f.journal.recover()
-    assert f.calls == before
+    assert sum(c[0] == 'restart' for c in f.calls) == before_restarts
+
+
+def test_failed_recovery_closes_as_restored_when_exact_baseline_is_live_and_ready(tmp_path):
+    f = Fixture(tmp_path)
+    f.begin(); f.write_target(); f.journal.arm()
+    f.invocation = 'new'; f.release = 'new'; f.fail_restart = True
+    assert f.journal.recover(force=True)['status'] == 'manual_attention'
+    f.assert_restored()
+
+    # The failed start has since recovered without changing the journalled baseline.
+    f.fail_restart = False; f.state = 'active'; f.release = 'old'
+    before_restarts = sum(c[0] == 'restart' for c in f.calls)
+    assert f.journal.recover()['status'] == 'restored'
+    f.assert_restored()
+    assert not f.journal.pending.exists()
+    assert json.loads((f.journal.root / 'last.json').read_text())['status'] == 'restored'
+    assert sum(c[0] == 'restart' for c in f.calls) == before_restarts
+
+
+def test_failed_recovery_does_not_close_when_live_files_differ_from_baseline(tmp_path):
+    f = Fixture(tmp_path)
+    f.begin(); f.write_target(); f.journal.arm()
+    f.invocation = 'new'; f.release = 'new'; f.fail_restart = True
+    assert f.journal.recover(force=True)['status'] == 'manual_attention'
+    f.state = 'active'; f.release = 'old'
+    f.paths[1].write_text('ORCHESTRATOR_RELEASE_ID=unexpected\n')
+    before = [p.read_bytes() for p in f.paths]
+    assert f.journal.recover()['status'] == 'manual_attention'
+    assert [p.read_bytes() for p in f.paths] == before
+    assert f.journal.pending.exists()
 
 
 def test_unreadable_journal_is_latched_without_writing_activation_files(tmp_path):
@@ -176,6 +206,8 @@ def test_role_journals_before_mutation_arms_before_start_and_commits_after_healt
     tasks = yaml.safe_load((ROOT / 'roles/orchestrator_gateway/tasks/main.yml').read_text())
     names = [t['name'] for t in tasks]
     assert names.index('Recover any earlier interrupted gateway activation before deploying') < names.index('Read prior gateway activation files for rollback')
+    assert names.index('Install durable gateway activation recovery') < names.index('Resolve a failed activation only after verified restoration') < names.index('Install activation recovery units')
+    assert names.index('Stop deployment when failed activation recovery remains unverified') < names.index('Activate and verify the staged gateway with rollback')
     block = next(t['block'] for t in tasks if t['name'] == 'Activate and verify the staged gateway with rollback')
     names = [t['name'] for t in block]
     assert names.index('Journal the previous gateway before changing activation files') < names.index('Render gateway non-secret environment')

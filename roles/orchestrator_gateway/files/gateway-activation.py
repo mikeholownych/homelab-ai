@@ -197,6 +197,24 @@ class Activation:
         except OSError:
             return False
 
+    def baseline_files_intact(self, value):
+        try:
+            entries = value['files']
+            if len(entries) != 3 or len({entry['path'] for entry in entries}) != 3:
+                return False
+            for entry in entries:
+                path = Path(entry['path'])
+                if path.is_symlink():
+                    return False
+                if entry['exists']:
+                    if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != entry['sha256']:
+                        return False
+                elif path.exists():
+                    return False
+            return True
+        except (KeyError, OSError, TypeError, ValueError):
+            return False
+
     def target_ready(self, value):
         invocation = self.control('show', value['unit'], '-p', 'InvocationID', '--value')
         return bool(invocation and invocation != value.get('armed_invocation', value['previous_invocation'])
@@ -245,6 +263,21 @@ class Activation:
                 sync_dir(self.root)
                 return receipt
         if value['phase'] == 'failed':
+            # A previous recovery attempt may have restored the exact baseline but failed its
+            # readiness check transiently. A corrupt baseline remains manual attention even if
+            # the target looks healthy. Close only when the baseline snapshot is intact and either
+            # the target gate or the previous-release readiness gate succeeds.
+            if not self.baseline_files_intact(value):
+                return {'status': 'manual_attention', 'id': value['id']}
+            try:
+                if self.target_ready(value):
+                    return self.finish(value, 'accepted')
+                if (value.get('previous_release')
+                        and self.control('show', value['unit'], '-p', 'ActiveState', '--value') == 'active'
+                        and self.ready(value, value['previous_release'])):
+                    return self.finish(value, 'restored')
+            except Exception:
+                pass
             return {'status': 'manual_attention', 'id': value['id']}
         try:
             if value['phase'] in ('prepared', 'activating'):
