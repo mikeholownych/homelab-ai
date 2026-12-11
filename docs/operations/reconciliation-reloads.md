@@ -63,9 +63,13 @@ For a reviewed, pushed commit that changes gateway code/inventory but does not c
 
 4. Verify the controller snapshot HEAD equals the new commit, its worktree is clean, and both systemd unit descriptions
    name that snapshot. Confirm both timers remain active.
-5. Start the established primary reconciliation service and wait for its recorded completion and host acceptance.
-   Verify release/configuration hashes and health before starting the MS-S1 service. After MS-S1 completes, verify it
-   independently. Do not run a separate rollout against a snapshot that still names older desired state.
+5. Reconcile hosts one at a time in dependency order. Start with any host whose health or qualification is consumed
+   by another host, and wait for its recorded completion and strict-health acceptance before reconciling its consumer.
+   In the current Qwen4 peer topology, reconcile MS-S1 first: T5820 strict health validates the remote MS-S1 worker's
+   current qualification, so deploying T5820 against an expired MS-S1 qualification makes readiness fail and
+   activation recovery cannot restore strict readiness. Then reconcile T5820 and verify its peer capacity, release,
+   configuration hashes and health. Do not run a separate rollout against a snapshot that still names older desired
+   state.
 
 The tag names deliberately scope the optional skips to the two tool-preparation tasks; the repository checkout,
 systemd units, timers, watchdog, and gateway reconciliation remain managed by the role.

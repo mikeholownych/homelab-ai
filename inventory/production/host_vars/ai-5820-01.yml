@@ -329,9 +329,9 @@ inference_policy_enabled: true
 inference_origin_retire_onhost_tools: true
 orchestrator_gateway_release_id: t5820-gateway-sha256-770bdbf460a582bfcdabcc6709fbabbda4c5dd75ff71e2f0f83ca023cfe560db
 orchestrator_gateway_release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-770bdbf460a582bfcdabcc6709fbabbda4c5dd75ff71e2f0f83ca023cfe560db
-# Four lead slots, one deep slot, and four Loom slots, with 32 queued requests in each active pool.
-orchestrator_gateway_http_dispatch_limit: 105
-orchestrator_gateway_http_client_dispatch_limit: 105
+# Four lead slots, one deep slot, and 64 Loom peer slots, with 32 queued requests in each active pool.
+orchestrator_gateway_http_dispatch_limit: 165
+orchestrator_gateway_http_client_dispatch_limit: 165
 orchestrator_gateway_queue_max: 32
 # Two local Intel SYCL workers and the remote MS-S1 HRX Loom worker. The older HIP worker remains stopped for rollback.
 orchestrator_gateway_production_worker_count: 3
