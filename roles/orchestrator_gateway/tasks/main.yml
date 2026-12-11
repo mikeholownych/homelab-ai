@@ -62,6 +62,9 @@
       - "{{ orchestrator_gateway_activation_state_dir }}"
   register: orchestrator_gateway_existing_activation_recovery
   changed_when: false
+  failed_when: >-
+    (orchestrator_gateway_existing_activation_recovery.stdout | default('{}') | from_json).status | default('') != 'manual_attention'
+    and orchestrator_gateway_existing_activation_recovery.rc != 0
   until: >-
     (orchestrator_gateway_existing_activation_recovery.stdout | from_json).status
     in ['idle', 'accepted', 'restored', 'stopped_first_install', 'manual_attention']
@@ -776,6 +779,9 @@
   changed_when: >-
     (orchestrator_gateway_failed_activation_recovery.stdout | from_json).status
     in ['accepted', 'restored']
+  failed_when: >-
+    (orchestrator_gateway_failed_activation_recovery.stdout | default('{}') | from_json).status | default('') != 'manual_attention'
+    and orchestrator_gateway_failed_activation_recovery.rc != 0
   when:
     - not ansible_check_mode
     - (orchestrator_gateway_existing_activation_recovery.stdout | default('{}') | from_json).status | default('') == 'manual_attention'

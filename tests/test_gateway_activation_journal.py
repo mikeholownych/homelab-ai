@@ -208,6 +208,7 @@ def test_role_journals_before_mutation_arms_before_start_and_commits_after_healt
     assert names.index('Recover any earlier interrupted gateway activation before deploying') < names.index('Read prior gateway activation files for rollback')
     assert names.index('Install durable gateway activation recovery') < names.index('Resolve a failed activation only after verified restoration') < names.index('Install activation recovery units')
     assert names.index('Stop deployment when failed activation recovery remains unverified') < names.index('Activate and verify the staged gateway with rollback')
+    assert 'failed_when' in next(t for t in tasks if t['name'] == 'Recover any earlier interrupted gateway activation before deploying')
     block = next(t['block'] for t in tasks if t['name'] == 'Activate and verify the staged gateway with rollback')
     names = [t['name'] for t in block]
     assert names.index('Journal the previous gateway before changing activation files') < names.index('Render gateway non-secret environment')
