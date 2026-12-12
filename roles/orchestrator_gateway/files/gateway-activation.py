@@ -25,6 +25,8 @@ import urllib.parse
 import urllib.request
 import uuid
 
+RECOVERY_GRACE_SECONDS = 60
+
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args):
@@ -176,6 +178,7 @@ class Activation:
             raise ValueError('only a prepared activation can be armed')
         value.update(phase='activating', deadline=self.clock() + value['activation_timeout'],
                      launch_deadline=self.clock() + value['prepared_timeout'],
+                     armed_at=self.clock(),
                      armed_invocation=self.control('show', value['unit'], '-p', 'InvocationID', '--value'),
                      target_files={entry['path']: hashlib.sha256(Path(entry['path']).read_bytes()).hexdigest()
                                    for entry in value['files']})
@@ -262,6 +265,10 @@ class Activation:
                 shutil.rmtree(self.pending)
                 sync_dir(self.root)
                 return receipt
+        if not force and value['phase'] in ('prepared', 'activating'):
+            pending_since = value.get('armed_at', value.get('created_at'))
+            if pending_since is None or self.clock() - pending_since < RECOVERY_GRACE_SECONDS:
+                return {'status': 'waiting', 'id': value['id']}
         if value['phase'] == 'failed':
             # A previous recovery attempt may have restored the exact baseline but failed its
             # readiness check transiently. A corrupt baseline remains manual attention even if

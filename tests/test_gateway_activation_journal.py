@@ -58,6 +58,8 @@ def test_prepared_controller_loss_restores_files_without_restarting_old_process(
     f.begin(); f.write_target()
     assert f.journal.recover()['status'] == 'waiting'
     f.now += 6
+    assert f.journal.recover()['status'] == 'waiting'
+    f.now += 54
     assert f.journal.recover()['status'] == 'restored'
     f.assert_restored()
     assert sum(c[0] == 'daemon-reload' for c in f.calls) == 1
@@ -69,6 +71,8 @@ def test_failed_new_start_recovers_previous_identity(tmp_path):
     f = Fixture(tmp_path)
     f.begin(); f.write_target(); f.journal.arm()
     f.invocation = 'failed-new'; f.state = 'failed'
+    assert f.journal.recover()['status'] == 'waiting'
+    f.now += 60
     assert f.journal.recover()['status'] == 'restored'
     f.assert_restored()
     assert f.release == 'old'
@@ -93,6 +97,8 @@ def test_healthy_target_after_controller_loss_is_adopted_and_commit_is_idempoten
     f = Fixture(tmp_path)
     tx = f.begin(); f.write_target(); f.journal.arm()
     f.invocation = 'new'; f.release = 'new'
+    assert f.journal.recover()['status'] == 'waiting'
+    f.now += 60
     assert f.journal.recover()['status'] == 'accepted'
     assert f.journal.commit(tx['id'])['status'] == 'accepted'
     assert not any(c[0] in ('daemon-reload', 'restart') for c in f.calls)
@@ -111,6 +117,8 @@ def test_unlaunched_armed_deployment_rolls_back_after_short_launch_timeout(tmp_p
     f = Fixture(tmp_path)
     f.begin(); f.write_target(); f.journal.arm()
     f.now += 6
+    assert f.journal.recover()['status'] == 'waiting'
+    f.now += 54
     assert f.journal.recover()['status'] == 'restored'
     f.assert_restored()
 
@@ -120,6 +128,8 @@ def test_changed_target_files_cannot_be_adopted(tmp_path):
     f.begin(); f.write_target(); f.journal.arm()
     f.invocation = 'new'; f.release = 'new'
     f.paths[0].write_text('unexpected drift')
+    assert f.journal.recover()['status'] == 'waiting'
+    f.now += 60
     assert f.journal.recover()['status'] == 'restored'
     f.assert_restored()
 
@@ -220,6 +230,8 @@ def test_prepared_environment_only_loss_needs_no_daemon_reload(tmp_path):
     f = Fixture(tmp_path)
     f.begin(); f.paths[1].write_text('ORCHESTRATOR_RELEASE_ID=new\n')
     f.now += 6
+    assert f.journal.recover()['status'] == 'waiting'
+    f.now += 54
     assert f.journal.recover()['status'] == 'restored'
     f.assert_restored()
     assert not any(c[0] in ('daemon-reload', 'restart') for c in f.calls)
