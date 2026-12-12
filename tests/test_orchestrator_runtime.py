@@ -186,6 +186,47 @@ def test_runtime_rejects_unrepresentable_finish_empty_completion_and_malformed_t
     assert "response" not in result
 
 
+def test_thinking_stream_forwards_reasoning_before_tool_arguments(monkeypatch):
+    import threading
+    from unittest.mock import Mock
+
+    first = threading.Event()
+    chunks = []
+    history = [{"role": "assistant", "content": "previous", "reasoning_content": "old"}]
+
+    def events():
+        for delta in [
+            {"reasoning_content": "planning", "reasoning": "private"},
+            {"tool_calls": [{"index": 0, "id": "a", "function": {"name": "read", "arguments": '{"id":'}}]},
+            {"tool_calls": [{"index": 0, "function": {"arguments": "1}"}}]},
+        ]:
+            yield b"data: " + json.dumps({"choices": [{"index": 0, "delta": delta}]}).encode() + b"\n"
+            yield b"\n"
+            assert first.wait(1)
+        yield b"data: [DONE]\n"
+        yield b"\n"
+        yield b""
+
+    connection = Mock()
+    response = connection.getresponse.return_value
+    response.status = 200
+    response.readline.side_effect = events()
+    monkeypatch.setattr("http.client.HTTPConnection", lambda *args, **kwargs: connection)
+
+    def receive(chunk):
+        chunks.append(chunk["choices"][0]["delta"])
+        first.set()
+
+    result = OpenAIProviderAdapter("http://localhost", "fake").complete(
+        {"messages": history, "stream": True, "chat_template_kwargs": {"enable_thinking": True}},
+        timeout=3, on_stream_start=lambda: None, on_stream_chunk=receive,
+    )
+    assert chunks[0] == {"reasoning_content": "planning"}
+    assert "".join(c["tool_calls"][0]["function"]["arguments"] for c in chunks[1:]) == '{"id":1}'
+    assert result["tool_calls"][0]["function"] == {"name": "read", "arguments": '{"id":1}'}
+    assert result["content"] == "" and history[0]["reasoning_content"] == "old"
+
+
 def test_runtime_does_not_expose_provider_private_reasoning(tmp_path):
     class Adapter:
         def complete(self, request, timeout):

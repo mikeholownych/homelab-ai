@@ -58,9 +58,12 @@ def reasoning_of(value: dict[str, Any]) -> str:
     return text if isinstance(text, str) else ""
 
 
-def normalize_reasoning_delta(delta: dict[str, Any]) -> dict[str, Any]:
-    """Remove backend-private reasoning before a delta enters the public stream."""
-    return {key: value for key, value in delta.items() if key not in {"reasoning", "reasoning_content"}}
+def normalize_reasoning_delta(delta: dict[str, Any], *, thinking: bool = False) -> dict[str, Any]:
+    """Stream explicit reasoning_content only under the effective thinking policy."""
+    public = {key: value for key, value in delta.items() if key not in {"reasoning", "reasoning_content"}}
+    if thinking and isinstance(delta.get("reasoning_content"), str):
+        public["reasoning_content"] = delta["reasoning_content"]
+    return public
 # Qualification state found at dispatch time -> the CAIS failure the client receives.
 _CAIS_LAPSED = {"revoked": "qualification_revoked", "suspended": "qualification_suspended",
                 "expired": "qualification_expired", "context_unsupported": "context_unsupported"}
@@ -535,6 +538,8 @@ class OpenAIProviderAdapter:
             tool_calls: dict[int, dict[str, Any]] = {}
             finish_reason: str | None = None
             usage: dict[str, Any] | None = None
+            template = provider_request.get("chat_template_kwargs")
+            thinking = isinstance(template, dict) and template.get("enable_thinking") is True
             saw_done = False
             while True:
                 if cancel is not None and cancel.is_set():
@@ -587,7 +592,7 @@ class OpenAIProviderAdapter:
                 # A normalized frame: the gateway owns its response id/model and sends its own final frame.
                 if choices:
                     on_chunk({"choices": [{"index": choices[0].get("index", 0),
-                                            "delta": normalize_reasoning_delta(choices[0].get("delta") or {}),
+                                            "delta": normalize_reasoning_delta(choices[0].get("delta") or {}, thinking=thinking),
                                             "finish_reason": None}]})
             if not saw_done and finish_reason is None:
                 # The connection ended with neither a finish chunk nor [DONE]: the worker died or was killed mid-generation.
@@ -2140,11 +2145,14 @@ class OrchestratorRuntime:
                         if self.guardrails.action != "none" and self.guardrails.detect_secrets:
                             for choice in chunk.get("choices") or []:
                                 delta = choice.get("delta") or {}
-                                content = delta.get("content")
-                                if isinstance(content, str):
+                                for field in ("content", "reasoning_content"):
+                                    content = delta.get(field)
+                                    if not isinstance(content, str):
+                                        continue
                                     for name, pattern in SECRET_PATTERNS + self.guardrails.custom_patterns:
                                         if pattern.search(content):
-                                            delta["content"] = pattern.sub(self.guardrails.redaction_mask, content)
+                                            content = pattern.sub(self.guardrails.redaction_mask, content)
+                                            delta[field] = content
                                             self.metrics.guardrail_violations_total.inc(
                                                 direction="egress",
                                                 action="redact",
