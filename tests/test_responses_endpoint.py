@@ -1,0 +1,126 @@
+"""Exercise the public Responses route without a network or inference worker."""
+import json
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+from starlette.testclient import TestClient
+
+from orchestrator_gateway.asgi import create_asgi_gateway
+from orchestrator_runtime.clients import Client, ClientRegistry, token_digest
+
+URL = "/v1/responses"
+MODEL = "engineering/qwen4-loom"
+AUTH = {"Authorization": "Bearer fixture"}
+CALL = {"id": "call_1", "type": "function", "function": {"name": "lookup", "arguments": "{}"}}
+
+
+@pytest.fixture
+def gateway():
+    clients = ClientRegistry([Client("test", token_digest("fixture"), frozenset({"workload"})),
+                              Client("ops", token_digest("monitor"), frozenset({"monitoring"}))])
+
+    def complete(body, **kwargs):
+        if body.get("stream"):
+            kwargs["on_stream_start"]({"id": "chatcmpl-test", "model": MODEL, "worker_id": "peer"})
+            for delta in [{"reasoning_content": "plan"}, {"content": "ok"},
+                          {"tool_calls": [dict(CALL, index=0, function={"name": "lookup", "arguments": "{"})]},
+                          {"tool_calls": [{"index": 0, "function": {"arguments": "}"}}]}]:
+                kwargs["on_stream_chunk"]({"choices": [{"delta": delta}]})
+        message = {"content": "ok", "reasoning_content": "plan", "tool_calls": [CALL]}
+        return {"status": "ok", "response": {"model": MODEL, "choices": [{"message": message,
+                "finish_reason": "tool_calls"}], "usage": {"prompt_tokens": 5, "completion_tokens": 3}}}
+
+    runtime = SimpleNamespace(metrics=Mock(), complete=Mock(side_effect=complete))
+    with TestClient(create_asgi_gateway(runtime, clients=clients)) as client:
+        yield client, runtime.complete
+
+
+def test_response_and_history(gateway):
+    client, complete = gateway
+    request = {"model": MODEL, "instructions": "help", "input": "start", "max_output_tokens": 32,
+               "reasoning": {"effort": "medium"}, "tools": [{"type": "function", "name": "lookup",
+               "parameters": {"type": "object"}}], "tool_choice": {"type": "function", "name": "lookup"}}
+    r = client.post(URL, headers=AUTH, json=request)
+    assert r.status_code == 200
+    data = r.json()
+    assert data["id"].startswith("resp_") and data["object"] == "response"
+    assert data["status"] == "completed" and data["model"] == MODEL
+    assert data["usage"] == {"input_tokens": 5, "output_tokens": 3, "total_tokens": 8}
+    reasoning, message, call = data["output"]
+    assert reasoning["summary"][0]["text"] == "plan"
+    assert message["content"][0]["text"] == "ok"
+    assert call["call_id"] == "call_1" and call["arguments"] == "{}"
+    body = complete.call_args.args[0]
+    assert body["messages"] == [{"role": "system", "content": "help"}, {"role": "user", "content": "start"}]
+    assert body["max_tokens"] == 32 and body["reasoning_effort"] == "medium"
+    assert body["tools"][0]["function"]["name"] == body["tool_choice"]["function"]["name"] == "lookup"
+    request["input"] = [{"role": "user", "content": [{"type": "input_text", "text": "start"}]},
+                        *data["output"], {"type": "function_call_output", "call_id": "call_1", "output": "42"}]
+    assert client.post(URL, headers=AUTH, json=request).status_code == 200
+    history = complete.call_args.args[0]["messages"]
+    assert history[-2]["tool_calls"] == [CALL]
+    assert history[-1] == {"role": "tool", "tool_call_id": "call_1", "content": "42"}
+
+
+def test_stream(gateway):
+    client, _ = gateway
+    r = client.post(URL, headers=AUTH, json={"model": MODEL, "input": "go", "stream": True, "store": False})
+    assert r.status_code == 200
+    events = [json.loads(line[6:]) for line in r.text.splitlines() if line.startswith("data: ")]
+    types = [e["type"] for e in events]
+    assert types[0] == "response.created" and types[-1] == "response.completed"
+    assert [e["sequence_number"] for e in events] == list(range(len(events)))
+    assert types.count("response.output_item.added") == types.count("response.output_item.done") == 3
+    assert "response.reasoning_summary_text.delta" in types and "response.output_text.delta" in types
+    assert "".join(e["delta"] for e in events if e["type"] == "response.function_call_arguments.delta") == "{}"
+    result = events[-1]["response"]
+    assert result["id"] == events[0]["response"]["id"] and result["usage"]["total_tokens"] == 8
+    assert result["output"] == [e["item"] for e in events if e["type"] == "response.output_item.done"]
+
+
+@pytest.mark.parametrize("headers,status", [({}, 401), ({"Authorization": "Bearer monitor"}, 403)])
+def test_auth(gateway, headers, status):
+    client, complete = gateway
+    for path in (URL, "/v1/chat/completions"):
+        assert client.post(path, headers=headers, json={}).status_code == status
+    complete.assert_not_called()
+
+
+@pytest.mark.parametrize("extra", [{"input": []}, {"input": [None]}, {"max_output_tokens": -1},
+                                   {"previous_response_id": "resp_old"}, {"chat_template_kwargs": {}}])
+def test_invalid_request_never_dispatched(gateway, extra):
+    client, complete = gateway
+    r = client.post(URL, headers=AUTH, json={"model": MODEL, "input": "start", **extra})
+    assert r.status_code in (400, 422)
+    complete.assert_not_called()
+
+
+def test_nonstream_reasoning_uses_policy_filtered_deltas(gateway):
+    client, complete = gateway
+
+    def filtered(body, **kwargs):
+        if body.get("stream"):
+            kwargs["on_stream_start"]({"id": "chatcmpl-test"})
+            kwargs["on_stream_chunk"]({"choices": [{"delta": {"reasoning_content": "visible"}}]})
+        # The runtime final chat message intentionally omits reasoning_content.
+        return {"status": "ok", "response": {"choices": [{"message": {"content": "answer"}}]}}
+
+    complete.side_effect = filtered
+    r = client.post(URL, headers=AUTH, json={"model": MODEL, "input": "go", "reasoning": {"effort": "low"}})
+    assert r.json()["output"][0]["summary"][0]["text"] == "visible"
+
+
+@pytest.mark.parametrize("status,terminal", [("error", "failed"), ("ok", "incomplete")])
+def test_stream_not_completed_on_failure_or_length(gateway, status, terminal):
+    client, complete = gateway
+
+    def partial(body, **kwargs):
+        kwargs["on_stream_start"]({"id": "chatcmpl-test"})
+        kwargs["on_stream_chunk"]({"choices": [{"delta": {"content": "partial"}}]})
+        return {"status": status, "response": {"choices": [{"finish_reason": "length"}]}}
+
+    complete.side_effect = partial
+    r = client.post(URL, headers=AUTH, json={"model": MODEL, "input": "go", "stream": True})
+    assert f"event: response.{terminal}" in r.text
+    assert "response.completed" not in r.text

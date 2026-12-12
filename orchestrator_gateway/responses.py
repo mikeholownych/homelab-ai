@@ -1,0 +1,247 @@
+"""Stateless Responses API translation at the ASGI chat boundary."""
+from __future__ import annotations
+
+import json
+import time
+from typing import Any, Iterator
+from uuid import uuid4
+
+from .chat_contract import ChatContractError
+
+Object = dict[str, Any]
+
+
+def _invalid(message: str) -> ChatContractError:
+    return ChatContractError(400, "invalid_request", message)
+
+
+def _unsupported(message: str) -> ChatContractError:
+    return ChatContractError(422, "unsupported_feature", message)
+
+
+def _text(item: Object, key: str) -> str:
+    value = item.get(key)
+    if not isinstance(value, str):
+        raise _invalid(f"{key} must be a string")
+    return value
+
+
+def _content(value: Any) -> str | list[Object]:
+    if isinstance(value, str):
+        return value
+    if not isinstance(value, list):
+        raise _invalid("expected text or a content array")
+    parts = []
+    for part in value:
+        if not isinstance(part, dict):
+            raise _invalid("invalid content part")
+        if part.get("type") in ("input_text", "output_text"):
+            parts.append({"type": "text", "text": _text(part, "text")})
+        elif part.get("type") == "input_image":
+            parts.append(part)
+        else:
+            raise _unsupported("unsupported Responses content part")
+    return parts
+
+
+def _messages(body: Object) -> list[Object]:
+    messages: list[Object] = []
+    if body.get("instructions") is not None:
+        messages.append({"role": "system", "content": _text(body, "instructions")})
+    items = body.get("input")
+    if isinstance(items, str):
+        items = [{"role": "user", "content": items}]
+    if not isinstance(items, list) or not items:
+        raise _invalid("input must be text or a non-empty array")
+    start = len(messages)
+    for item in items:
+        if not isinstance(item, dict):
+            raise _invalid("input items must be objects")
+        kind = item.get("type", "message")
+        if kind == "message":
+            role = _text(item, "role")
+            if role not in ("user", "assistant", "developer", "system"):
+                raise _invalid("unsupported message role")
+            messages.append({"role": role, "content": _content(item.get("content"))})
+        elif kind == "function_call":
+            if not messages or messages[-1]["role"] != "assistant":
+                messages.append({"role": "assistant", "content": None})
+            messages[-1].setdefault("tool_calls", []).append({
+                "id": _text(item, "call_id"), "type": "function",
+                "function": {"name": _text(item, "name"), "arguments": _text(item, "arguments")},
+            })
+        elif kind == "function_call_output":
+            messages.append({"role": "tool", "tool_call_id": _text(item, "call_id"),
+                             "content": _content(item.get("output"))})
+        elif kind == "reasoning":
+            # Only replay public summaries as assistant history, never as call arguments.
+            summary = item.get("summary", [])
+            if not isinstance(summary, list) or any(not isinstance(p, dict) or
+                                                    p.get("type") != "summary_text" for p in summary):
+                raise _invalid("invalid reasoning summary")
+            if summary:
+                messages.append({"role": "assistant", "content": "\n".join(_text(p, "text") for p in summary)})
+        else:
+            raise _unsupported("unsupported Responses input item")
+    if len(messages) == start:
+        raise _invalid("input contains no usable messages")
+    return messages
+
+
+def to_chat(body: Object) -> Object:
+    """Translate before normal chat validation, policy evaluation and dispatch."""
+    direct = {"model", "temperature", "top_p", "stream", "parallel_tool_calls"}
+    allowed = direct | {"instructions", "input", "tools", "tool_choice", "max_output_tokens",
+                        "reasoning", "store", "include", "metadata", "prompt_cache_key", "text",
+                        "client_metadata", "service_tier", "safety_identifier", "stream_options"}
+    if set(body) - allowed or body.get("store", False) is not False:
+        raise _unsupported("only stateless Responses requests with supported fields are accepted")
+    if not _text(body, "model").strip():
+        raise _invalid("model is required")
+    chat = {k: body[k] for k in direct if k in body}
+    chat["messages"] = _messages(body)
+    if "max_output_tokens" in body:
+        chat["max_tokens"] = body["max_output_tokens"]
+    if body.get("reasoning") is not None:
+        reasoning = body["reasoning"]
+        if not isinstance(reasoning, dict):
+            raise _invalid("reasoning must be an object")
+        if reasoning.get("effort") is not None:
+            chat["reasoning_effort"] = reasoning["effort"]
+    if "tools" in body:
+        if not isinstance(body["tools"], list):
+            raise _invalid("tools must be an array")
+        chat["tools"] = []
+        for tool in body["tools"]:
+            if not isinstance(tool, dict) or tool.get("type") != "function":
+                raise _unsupported("only function tools are supported")
+            chat["tools"].append({"type": "function", "function": {k: v for k, v in tool.items() if k != "type"}})
+    choice = body.get("tool_choice")
+    if isinstance(choice, dict):
+        if choice.get("type") != "function":
+            raise _unsupported("unsupported tool choice")
+        choice = {"type": "function", "function": {"name": _text(choice, "name")}}
+    if choice is not None and (chat.get("tools") or choice != "auto"):
+        chat["tool_choice"] = choice
+    if not chat.get("tools"):
+        chat.pop("parallel_tool_calls", None)
+    text = body.get("text") or {}
+    if not isinstance(text, dict):
+        raise _invalid("text must be an object")
+    fmt = text.get("format")
+    if isinstance(fmt, dict) and fmt.get("type") == "json_schema":
+        fmt = {"type": "json_schema", "json_schema": {k: v for k, v in fmt.items() if k != "type"}}
+    if fmt is not None:
+        chat["response_format"] = fmt
+    if chat.get("stream"):
+        chat["stream_options"] = {"include_usage": True}
+    return chat
+
+
+class Response:
+    """Own one response ID and stable output indices across interleaved deltas."""
+
+    def __init__(self, model: str):
+        self.items: list[Object] = []
+        self.indices: dict[str | int, int] = {}
+        self.sequence = 0
+        self.data: Object = {"id": "resp_" + uuid4().hex, "object": "response",
+                             "created_at": int(time.time()), "status": "in_progress",
+                             "error": None, "incomplete_details": None, "model": model,
+                             "output": self.items, "usage": None}
+
+    def event(self, kind: str, **fields: Any) -> bytes:
+        name = "response." + kind
+        payload = {"type": name, "sequence_number": self.sequence, **fields}
+        self.sequence += 1
+        return f"event: {name}\ndata: {json.dumps(payload, separators=(',', ':'))}\n\n".encode()
+
+    def _add(self, key: str | int, prefix: str, **fields: Any) -> bytes:
+        index = len(self.items)
+        self.indices[key] = index
+        item = {"id": prefix + uuid4().hex, "status": "in_progress", **fields}
+        self.items.append(item)
+        return self.event("output_item.added", output_index=index, item=item)
+
+    def delta(self, delta: Object) -> Iterator[bytes]:
+        for key in ("reasoning_content", "content"):
+            fragment = delta.get(key)
+            if not fragment:
+                continue
+            reasoning = key == "reasoning_content"
+            if key not in self.indices:
+                if reasoning:
+                    yield self._add(key, "rs_", type="reasoning", summary=[])
+                else:
+                    yield self._add(key, "msg_", type="message", role="assistant", content=[])
+            index = self.indices[key]
+            item = self.items[index]
+            parts = item["summary" if reasoning else "content"]
+            ref = {"item_id": item["id"], "output_index": index,
+                   "summary_index" if reasoning else "content_index": 0}
+            if not parts:
+                parts.append({"type": "summary_text", "text": ""} if reasoning else
+                             {"type": "output_text", "text": "", "annotations": []})
+                yield self.event("reasoning_summary_part.added" if reasoning else "content_part.added",
+                                 **ref, part=parts[0])
+            parts[0]["text"] += fragment
+            yield self.event("reasoning_summary_text.delta" if reasoning else "output_text.delta",
+                             **ref, delta=fragment)
+        for pos, call in enumerate(delta.get("tool_calls") or []):
+            key = call.get("index", pos)
+            fn = call.get("function") or {}
+            if key not in self.indices:
+                yield self._add(key, "fc_", type="function_call", call_id=call.get("id") or "call_" + uuid4().hex,
+                                name=fn.get("name") or "", arguments="")
+            elif fn.get("name"):
+                self.items[self.indices[key]]["name"] += fn["name"]
+            index = self.indices[key]
+            item = self.items[index]
+            if call.get("id"):
+                item["call_id"] = call["id"]
+            if fn.get("arguments"):
+                item["arguments"] += fn["arguments"]
+                yield self.event("function_call_arguments.delta", item_id=item["id"], output_index=index,
+                                 delta=fn["arguments"])
+
+    def finish(self, chat: Object) -> Iterator[bytes]:
+        choice = chat["choices"][0]
+        reason = choice.get("finish_reason")
+        status = "incomplete" if reason in ("length", "content_filter") else "completed"
+        if status == "incomplete":
+            self.data["incomplete_details"] = {"reason": "max_output_tokens" if reason == "length" else reason}
+        for index, item in enumerate(self.items):
+            item["status"] = status
+            ref = {"item_id": item["id"], "output_index": index}
+            if item["type"] == "function_call":
+                yield self.event("function_call_arguments.done", **ref, arguments=item["arguments"], name=item["name"])
+            else:
+                reasoning = item["type"] == "reasoning"
+                part = item["summary" if reasoning else "content"][0]
+                ref["summary_index" if reasoning else "content_index"] = 0
+                yield self.event("reasoning_summary_text.done" if reasoning else "output_text.done",
+                                 **ref, text=part["text"])
+                yield self.event("reasoning_summary_part.done" if reasoning else "content_part.done", **ref, part=part)
+            yield self.event("output_item.done", output_index=index, item=item)
+        usage = chat.get("usage")
+        if usage:
+            prompt, generated = usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0)
+            self.data["usage"] = {"input_tokens": prompt, "output_tokens": generated,
+                                  "total_tokens": usage.get("total_tokens", prompt + generated)}
+        self.data["status"] = status
+        yield self.event(status, response=self.data)
+
+    def failed(self, error: Object) -> bytes:
+        self.data.update(status="failed", error=error)
+        return self.event("failed", response=self.data)
+
+    def render(self, chat: Object, summary: str) -> Object:
+        # Use the same item assembly for a single complete assistant message.
+        message = dict(chat["choices"][0]["message"])
+        if summary:
+            message["reasoning_content"] = summary
+        for _ in self.delta(message):
+            pass
+        for _ in self.finish(chat):
+            pass
+        return self.data

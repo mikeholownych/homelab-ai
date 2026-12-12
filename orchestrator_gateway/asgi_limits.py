@@ -97,6 +97,7 @@ class GatewayMetricsMiddleware:
         path = scope.get("path", "")
         known = {"/health": "health", "/metrics": "metrics", "/v1/models": "v1_models",
                  "/v1/routes": "v1_routes", "/v1/tokenize": "v1_tokenize",
+                 "/v1/responses": "v1_responses",
                  "/v1/chat/completions": "v1_chat_completions", "/v1/outcomes": "v1_outcomes",
                  "/v1/outcomes/summary": "v1_outcomes_summary"}
         route = known.get(path, "admin" if path.startswith(("/admin", "/v1/admin")) else "unsupported")

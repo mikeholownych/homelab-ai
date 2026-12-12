@@ -30,6 +30,7 @@ from orchestrator_runtime.clients import Client, ClientRegistry, token_digest
 from orchestrator_runtime.tracing import TraceContext
 from .asgi_limits import BoundedExecutor, ExecutionBusy, IngressError, read_object, watch_disconnect, GatewayMetricsMiddleware
 from .server import MONITORING_ROUTES, _is_local, _route_headers, cais_admin_call, host_addresses
+from . import responses
 from .chat_contract import (ChatContractError, execution_status_for, resolve_reasoning_profile,
                             retryable_for, validate_chat_request)
 
@@ -281,14 +282,16 @@ def create_asgi_gateway(
         return JSONResponse(status_code=status_code, content=counted, headers={"X-Request-ID": req_id})
 
     async def handle_chat_completions(request: Request) -> Response:
+        is_responses = request.url.path == "/v1/responses"
+        route_name = "v1_responses" if is_responses else "v1_chat_completions"
         t0 = time.monotonic()
         req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
         client_host = request.client.host if request.client else "127.0.0.1"
-        if is_origin_refused(request, "v1_chat_completions"):
-            return refuse_origin_response(req_id, "v1_chat_completions", client_host)
+        if is_origin_refused(request, route_name):
+            return refuse_origin_response(req_id, route_name, client_host)
         client = get_client(request)
         if client is None:
-            return unauthorized_response(req_id, "v1_chat_completions")
+            return unauthorized_response(req_id, route_name)
         if not client.scopes & {"workload", "qualification"}:
             return forbidden_response(req_id, "workload or qualification scope required")
 
@@ -300,6 +303,8 @@ def create_asgi_gateway(
             return ingress_response(error)
 
         try:
+            if is_responses:
+                body = responses.to_chat(body)
             validate_chat_request(body)
         except ChatContractError as error:
             return JSONResponse(status_code=error.status, headers={"X-Request-ID": req_id}, content={"error": {
@@ -332,6 +337,7 @@ def create_asgi_gateway(
         except ChatContractError as error:
             return JSONResponse(status_code=error.status, headers={"X-Request-ID": req_id}, content={"error": {
                 "message": error.message, "type": "invalid_request_error", "code": error.code}})
+        adapter = responses.Response(body["model"]) if is_responses else None
         is_streaming = bool(body.get("stream"))
 
         # Cancellation is propagated while queued, before response headers and during generation.
@@ -433,9 +439,16 @@ def create_asgi_gateway(
 
             async def sse_generator() -> AsyncGenerator[bytes, None]:
                 try:
+                    if adapter:
+                        yield adapter.event("created", response=adapter.data)
                     while not future.done() or not stream_queue.empty():
                         try:
                             item = await asyncio.wait_for(stream_queue.get(), timeout=0.05)
+                            if adapter:
+                                for choice in item["choices"]:
+                                    for event in adapter.delta(choice.get("delta") or {}):
+                                        yield event
+                                continue
                             yield f"data: {json.dumps(item, separators=(',', ':'))}\n\n".encode("utf-8")
                         except asyncio.TimeoutError:
                             continue
@@ -443,6 +456,10 @@ def create_asgi_gateway(
                     res = await future
                     if res.get("status") == "ok":
                         response = res.get("response", {})
+                        if adapter:
+                            for event in adapter.finish(response):
+                                yield event
+                            return
                         choice = (response.get("choices") or [{}])[0]
                         finish = {
                             "id": stream_state.get("meta", {}).get("id", "chatcmpl-" + req_id[:24]),
@@ -466,6 +483,9 @@ def create_asgi_gateway(
                                 output_started=bool(stream_state.get("output_started"))),
                             "retryable": retryable_for(status, res),
                         }}
+                        if adapter:
+                            yield adapter.failed(err_payload["error"])
+                            return
                         yield f"event: error\ndata: {json.dumps(err_payload, separators=(',', ':'))}\n\n".encode("utf-8")
                 finally:
                     sync_cancel.set()
@@ -514,7 +534,20 @@ def create_asgi_gateway(
             }
             return StreamingResponse(sse_generator(), media_type="text/event-stream", headers=hdrs)
 
-        # Non-streaming execution
+        # Final chat messages omit reasoning. For explicit reasoning requests,
+        # collect only policy-filtered deltas in the same dispatch.
+        callbacks = {}
+        summaries: list[str] = []
+        if adapter and reasoning_profile not in (None, "off"):
+            def collect_summary(chunk: dict[str, Any]) -> None:
+                for choice in chunk.get("choices", []):
+                    text = (choice.get("delta") or {}).get("reasoning_content")
+                    if text:
+                        summaries.append(text)
+
+            body.update(stream=True, stream_options={"include_usage": True})
+            callbacks = {"on_stream_start": lambda meta: None, "on_stream_chunk": collect_summary}
+
         sync_cancel = threading.Event()
         try:
             future = runtime.http_dispatch.submit_for(
@@ -533,6 +566,7 @@ def create_asgi_gateway(
             cache_headers=dict(request.headers),
             trace_context=trace_context,
             cais_requirement=cais_requirement,
+            **callbacks,
             )
         except ExecutionBusy:
             return busy_response()
@@ -568,7 +602,8 @@ def create_asgi_gateway(
                     err_dict[k] = result[k]
             return JSONResponse(status_code=status_code, content={"error": err_dict}, headers=headers)
 
-        return JSONResponse(status_code=200, content=result["response"], headers=headers)
+        response = result["response"]
+        return JSONResponse(status_code=200, content=adapter.render(response, "".join(summaries)) if adapter else response, headers=headers)
 
     async def handle_admin_workers(request: Request) -> Response:
         req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
@@ -867,6 +902,7 @@ def create_asgi_gateway(
         Route("/v1/admin/cais/qualifications/{qualification_id}/{action}", handle_cais_suspend, methods=["POST"]),
         Route("/v1/routes", handle_routes, methods=["GET"]),
         Route("/v1/tokenize", handle_tokenize, methods=["POST"]),
+        Route("/v1/responses", handle_chat_completions, methods=["POST"]),
         Route("/v1/chat/completions", handle_chat_completions, methods=["POST"]),
         Route("/v1/admin/reload", handle_admin_reload, methods=["POST"]),
         Route("/v1/admin/status", handle_admin_status, methods=["GET"]),
