@@ -27,8 +27,9 @@ def execution_status_for(status: str, failure_class: str | None = None, *, outpu
 
 
 def retryable_for(status: str, result: dict[str, Any]) -> bool:
-    """Only mark bounded admission rejection retryable when the server supplies Retry-After."""
-    return status == "limited" and result.get("retry_after") is not None
+    """Only retry bounded admission or maintenance refusals with a server-provided delay."""
+    maintenance = status == "unavailable" and result.get("failure_class") == "pool_maintenance"
+    return (status == "limited" or maintenance) and result.get("retry_after") is not None
 
 
 _TOP_LEVEL = {

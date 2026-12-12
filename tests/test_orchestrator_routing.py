@@ -216,3 +216,48 @@ def test_asgi_pool_unavailable_is_503_when_executor_finishes_before_response(mon
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "pool_unavailable"
     assert response.json()["error"]["execution_status"] == "not_dispatched"
+
+
+@pytest.mark.parametrize("alias", ["engineering/minicpm5", "engineering/deep"])
+@pytest.mark.parametrize("stream", [False, True])
+def test_pinned_pool_maintenance_is_retryable_without_model_substitution(tmp_path, alias, stream):
+    runtime, _ = _runtime(tmp_path)
+    runtime.router = Router.from_config(RULES, {alias: "aux"})
+    assert runtime.drain("aux1")["inflight"] == 0
+    with TestClient(create_asgi_gateway(runtime, "tok")) as client:
+        response = client.post("/v1/chat/completions", json=_req(model=alias, stream=stream),
+                               headers={"Authorization": "Bearer tok"})
+    assert response.status_code == 503
+    error = response.json()["error"]
+    assert error["code"] == "pool_maintenance"
+    assert response.headers["Retry-After"] == "30"
+    assert error["execution_status"] == "not_dispatched"
+    assert error["retryable"] is True
+    runtime.undrain("aux1")
+    assert runtime.complete(_req(model=alias))["route"]["worker_id"] == "aux1"
+
+
+def test_unhealthy_pinned_worker_is_not_maintenance(tmp_path):
+    runtime, _ = _runtime(tmp_path, aux_healthy=False)
+    result = runtime.complete(_req(model="engineering/aux"))
+    assert result["failure_class"] == "pool_unavailable"
+    assert "retry_after" not in result
+
+
+def test_partial_drain_preserves_pinned_pool(tmp_path):
+    workers = [worker(name) for name in ("first", "second")]
+    for record in workers:
+        object.__setattr__(record, "pool", "aux")
+    runtime = OrchestratorRuntime(CapabilityRegistry(workers),
+                                  {w.worker_id: InMemoryAdapter("ok") for w in workers},
+                                  EvidenceStore(tmp_path / "partial.jsonl"), router=Router.from_config(RULES, ALIASES))
+    runtime.drain("first")
+    assert runtime.complete(_req(model="engineering/aux"))["route"]["worker_id"] == "second"
+
+
+def test_drained_pool_does_not_change_automatic_fallback(tmp_path):
+    runtime, _ = _runtime(tmp_path)
+    runtime.drain("aux1")
+    result = runtime.complete(_req(), task_class="subagent")
+    assert result["route"]["worker_id"] == "lead1"
+    assert result["route"]["fallback_used"] is True

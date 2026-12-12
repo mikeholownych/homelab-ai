@@ -72,6 +72,9 @@ started_at, bytes_sent_to_client}`, plus the per-pool admission queue.
   - Ansible worker restarts/swaps call drain, wait for inflight == 0 (bounded, default 900 s), restart, wait healthy, then undrain.
     The call goes from the controller over the remote admin listener (Design 05).
   - Drain state is persisted in the gateway state file so it survives a gateway restart (R12).
+  - For a pinned workload alias, a nonempty pool with every serving worker explicitly R5-drained returns HTTP 503
+    (`pool_maintenance`, `Retry-After: 30`, `not_dispatched`). Never substitute another model. Partial drains, ordinary
+    outages and automatic routes retain their usual selection behavior. Undrain restores eligibility.
 - **Review:** removes the "stop the worker mid-request" failure mode seen in the evaluation. Accepted.
 
 ## R6 Per-client identity, quotas and budgets

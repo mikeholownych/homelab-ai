@@ -180,6 +180,11 @@ class RouteDecision:
     scope: str = "workload"
     strategy: str = "first_match"
     complexity: ComplexityReport | None = None
+    pinned_alias: bool = False
+
+    def in_maintenance(self, members: set[str], drained: set[str]) -> bool:
+        """R5 maintenance requires an explicit drain of every serving pool member."""
+        return self.pinned_alias and self.scope == "workload" and bool(members) and members <= drained
 
     @property
     def pools(self) -> tuple[str, ...]:
@@ -395,7 +400,8 @@ class Router:
         # A model name that is an alias for a pool is an explicit client choice and bypasses the table.
         if model is not None and model in self.alias_specs:
             spec = self.alias_specs[model]
-            return RouteDecision(f"alias:{model}", spec.pool, (), f"model alias '{model}'", spec.policy, scope=spec.scope)
+            return RouteDecision(f"alias:{model}", spec.pool, (), f"model alias '{model}'", spec.policy,
+                                 scope=spec.scope, pinned_alias=True)
 
         # 1. Compute complexity report if request or score is available
         complexity: ComplexityReport | None = None

@@ -1846,10 +1846,20 @@ class OrchestratorRuntime:
                     "http_status": 422, "missing_capabilities": sorted(missing),
                     "message": f"no reachable worker provides: {', '.join(sorted(missing))}"}
         if decision is not None:
+            maintenance = False
+            if decision.pinned_alias:
+                members = {w["worker_id"] for w in self.registry.snapshot()
+                           if w["pool"] == decision.pool and w["role"] != "candidate" and w["status"] != "stopped"}
+                maintenance = decision.in_maintenance(members, set(self.admission.drained()))
+            failure = "pool_maintenance" if maintenance else "pool_unavailable"
             self.metrics.scheduler_dispatch_decisions_total.inc(worker_id="none", decision="rejected_pool_unavailable")
             self.metrics.inference_completions_total.inc(worker_id="none", outcome="failed", failure_class="pool_unavailable")
-            self.evidence.append("routing_rejected", request_id=request_id, client_id=client_id, failure_class="pool_unavailable",
+            self.evidence.append("routing_rejected", request_id=request_id, client_id=client_id, failure_class=failure,
                                  route_rule=decision.rule_id, route_pools=list(decision.pools))
+            if maintenance:
+                return {"status": "unavailable", "failure_class": failure, "request_id": request_id,
+                        "http_status": 503, "retry_after": 30, "route": route,
+                        "message": "The requested model is drained for maintenance."}
             return {"status": "blocked", "failure_class": "pool_unavailable", "request_id": request_id,
                     "message": f"No healthy worker is available in pool(s) {list(decision.pools)} (rule '{decision.rule_id}').",
                     "route": {"rule_id": decision.rule_id, "pool": decision.pool, "fallback_used": False, "reason": decision.reason}}
