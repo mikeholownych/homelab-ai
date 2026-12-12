@@ -274,13 +274,30 @@
         - not ansible_check_mode
       tags: [inference, runtime, hrx_loom]
 
+    - name: Read qualification credential for gateway parity probes
+      ansible.builtin.slurp:
+        src: /etc/local-ai/orchestrator/clients/qualification.token
+      become: true
+      no_log: true
+      register: hrx_loom_gateway_qualification_token
+      when:
+        - hrx_loom_enabled | default(false) | bool
+        - hrx_loom_managed | default(false) | bool
+        - not ansible_check_mode
+      tags: [inference, runtime, hrx_loom]
+
     - name: Verify Qwen4 model and public alias are listed by the gateway
       ansible.builtin.uri:
-        url: "http://127.0.0.1:{{ orchestrator_gateway_port | default(8010) }}/v1/models"
+        url: "https://{{ orchestrator_gateway_remote_host }}:{{ orchestrator_gateway_remote_port | default(8443) }}/v1/models"
+        headers:
+          Authorization: "Bearer {{ hrx_loom_gateway_qualification_token.content | b64decode | trim }}"
+        ca_path: "{{ playbook_dir }}/../evidence/{{ inventory_hostname }}/gateway-ca.crt"
         status_code: 200
         return_content: true
         timeout: 15
       register: hrx_loom_gateway_models
+      delegate_to: localhost
+      become: false
       when:
         - hrx_loom_enabled | default(false) | bool
         - hrx_loom_managed | default(false) | bool
@@ -300,7 +317,10 @@
 
     - name: Run bounded Qwen4 gateway completion parity probe
       ansible.builtin.uri:
-        url: "http://127.0.0.1:{{ orchestrator_gateway_port | default(8010) }}/v1/chat/completions"
+        url: "https://{{ orchestrator_gateway_remote_host }}:{{ orchestrator_gateway_remote_port | default(8443) }}/v1/chat/completions"
+        headers:
+          Authorization: "Bearer {{ hrx_loom_gateway_qualification_token.content | b64decode | trim }}"
+        ca_path: "{{ playbook_dir }}/../evidence/{{ inventory_hostname }}/gateway-ca.crt"
         method: POST
         body_format: json
         body:
@@ -314,6 +334,8 @@
         return_content: true
         timeout: 120
       register: hrx_loom_synthetic_completion
+      delegate_to: localhost
+      become: false
       when:
         - hrx_loom_enabled | default(false) | bool
         - hrx_loom_managed | default(false) | bool
