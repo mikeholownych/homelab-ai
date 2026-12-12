@@ -1,6 +1,8 @@
 [Unit]
 Description=Check local GPU workers and perform one fenced R5 swap per host
-After=aihost-reconcile.service aihost-reconcile-ai-ms-s1-max-01.service
+{% for host in aihost_watchdog_hosts | sort %}
+After=aihost-reconcile{{ '' if host == reconcile_controller_target else '-' ~ host }}.service
+{% endfor %}
 
 [Service]
 Type=oneshot
@@ -9,10 +11,11 @@ Environment=PATH={{ reconcile_controller_snapshot_dir }}/.venv/bin:/usr/local/bi
 UMask=0077
 TimeoutStartSec=900
 TimeoutStopSec=15
-{% for host in ['ai-5820-01', 'ai-ms-s1-max-01'] %}
+{% for host in aihost_watchdog_hosts | sort %}
 ExecCondition={{ reconcile_controller_snapshot_dir }}/.venv/bin/python {{ reconcile_controller_snapshot_dir }}/roles/reconcile_controller/files/lease_condition.py {{ host }}
 {% endfor %}
-ExecStart=/usr/bin/flock -n --close -E 75 {{ reconcile_controller_lock_dir }}/ansible-snapshot.lock \
-  /usr/bin/flock -n --close -E 75 {{ reconcile_controller_lock_dir }}/ai-ms-s1-max-01/ansible-snapshot.lock \
-  {{ reconcile_controller_snapshot_dir }}/.venv/bin/ansible-playbook playbooks/recover.yml -e deploy_mode=scheduled
+{% for host in aihost_watchdog_hosts | sort %}
+{{ 'ExecStart=' if loop.first else '  ' }}/usr/bin/flock -n --close -E 75 {{ reconcile_controller_lock_dir }}{{ '' if host == reconcile_controller_target else '/' ~ host }}/ansible-snapshot.lock \
+{% endfor %}
+  {{ reconcile_controller_snapshot_dir }}/.venv/bin/ansible-playbook playbooks/recover.yml --limit {{ aihost_watchdog_hosts | sort | join(',') }} -e deploy_mode=scheduled
 SuccessExitStatus=75

@@ -1,9 +1,10 @@
 ---
 - name: Ensure secondary watchdog lock directory exists before first reconciliation
   ansible.builtin.file:
-    path: "{{ reconcile_controller_lock_dir }}/ai-ms-s1-max-01"
+    path: "{{ reconcile_controller_lock_dir }}/{{ item }}"
     state: directory
     mode: "0700"
+  loop: "{{ aihost_watchdog_hosts | reject('equalto', reconcile_controller_target) | list }}"
 
 - name: Install bounded watchdog service and timer
   ansible.builtin.template:

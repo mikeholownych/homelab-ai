@@ -1,4 +1,6 @@
 ---
+aihost_watchdog_hosts: "{{ groups['inference'] | sort }}"
+
 secret_paths:
   shared: secret/local-ai/shared
   automation: secret/local-ai/automation

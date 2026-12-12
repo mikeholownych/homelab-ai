@@ -2,6 +2,14 @@
 - name: Require an explicit snapshot commit
   ansible.builtin.assert:
     that:
+      - aihost_watchdog_hosts is sequence and aihost_watchdog_hosts is not string
+      - aihost_watchdog_hosts is not mapping
+      - aihost_watchdog_hosts | length > 0
+      - aihost_watchdog_hosts | unique | length == aihost_watchdog_hosts | length
+      - aihost_watchdog_hosts | difference(groups['inference']) | length == 0
+      - >-
+        aihost_watchdog_hosts
+        | difference([reconcile_controller_target] + reconcile_controller_extra_targets) | length == 0
       - reconcile_controller_snapshot_ref is match('^[0-9a-f]{40}$')
       - reconcile_controller_gateway_backup_keep | int >= 2
       - reconcile_controller_gateway_backup_keep | int <= 30
@@ -91,6 +99,7 @@
   tags: [reconcile, controller_vllm_top_build]
 
 - name: Install the reconciliation units
+  when: reconcile_controller_target in aihost_watchdog_hosts
   ansible.builtin.template:
     src: "{{ item }}.j2"
     dest: "{{ reconcile_controller_unit_dir }}/{{ item }}"
@@ -100,6 +109,7 @@
   tags: [reconcile]
 
 - name: Establish the reconciliation timer state
+  when: reconcile_controller_target in aihost_watchdog_hosts
   ansible.builtin.systemd_service:
     name: aihost-reconcile.timer
     scope: user
@@ -136,6 +146,7 @@
     reconcile_controller_unit_candidate_recovery: false
   loop: >-
     {{ reconcile_controller_extra_targets
+       | select('in', aihost_watchdog_hosts)
        | product(['aihost-reconcile.service', 'aihost-reconcile.timer']) | list }}
   loop_control:
     label: "{{ item.0 }}/{{ item.1 }}"
@@ -149,18 +160,21 @@
     daemon_reload: "{{ reconcile_controller_extra_units.changed }}"
     enabled: "{{ reconcile_controller_timer_enabled | bool }}"
     state: "{{ 'started' if reconcile_controller_timer_enabled | bool else 'stopped' }}"
-  loop: "{{ reconcile_controller_extra_targets }}"
+  loop: "{{ reconcile_controller_extra_targets | select('in', aihost_watchdog_hosts) | list }}"
   tags: [reconcile]
 
 - name: Create the private gateway backup directory
+  when:
+    - reconcile_controller_target in aihost_watchdog_hosts
+    - reconcile_controller_gateway_backup_enabled | bool
   ansible.builtin.file:
     path: "{{ reconcile_controller_gateway_backup_root }}"
     state: directory
     mode: "0700"
-  when: reconcile_controller_gateway_backup_enabled | bool
   tags: [reconcile, gateway_backup]
 
 - name: Install the gateway backup units
+  when: reconcile_controller_target in aihost_watchdog_hosts
   ansible.builtin.template:
     src: "{{ item }}.j2"
     dest: "{{ reconcile_controller_unit_dir }}/{{ item }}"
@@ -170,6 +184,7 @@
   tags: [reconcile, gateway_backup]
 
 - name: Establish the gateway backup timer state
+  when: reconcile_controller_target in aihost_watchdog_hosts
   ansible.builtin.systemd_service:
     name: aihost-gateway-backup.timer
     scope: user
@@ -179,6 +194,7 @@
   tags: [reconcile, gateway_backup]
 
 - name: Validate the worker busy-watchdog settings
+  when: reconcile_controller_target in aihost_watchdog_hosts
   ansible.builtin.assert:
     that:
       - reconcile_controller_watchdog_units | length > 0
@@ -189,6 +205,7 @@
   tags: [reconcile, worker_watchdog]
 
 - name: Install the worker busy-watchdog unit
+  when: reconcile_controller_target in aihost_watchdog_hosts
   ansible.builtin.template:
     src: aihost-worker-watchdog.service.j2
     dest: "{{ reconcile_controller_unit_dir }}/aihost-worker-watchdog.service"
@@ -197,6 +214,7 @@
   tags: [reconcile, worker_watchdog]
 
 - name: Establish the worker busy-watchdog service state
+  when: reconcile_controller_target in aihost_watchdog_hosts
   ansible.builtin.systemd_service:
     name: aihost-worker-watchdog.service
     scope: user

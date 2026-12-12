@@ -5,7 +5,11 @@
 reconcile_controller_snapshot_ref: ""
 reconcile_controller_source_repo: "{{ playbook_dir }}/.."
 reconcile_controller_root: "{{ ansible_facts.env.HOME }}/.local/share/aihost/reconcile"
-reconcile_controller_snapshot_dir: "{{ reconcile_controller_root }}/snapshot"
+# Never move a shared checkout underneath excluded reconciliation services.
+reconcile_controller_snapshot_dir: >-
+  {{ reconcile_controller_root }}/snapshot{{ '-' ~ (aihost_watchdog_hosts | sort | join('-'))
+  if aihost_watchdog_hosts | sort !=
+  ([reconcile_controller_target] + reconcile_controller_extra_targets) | sort else '' }}
 reconcile_controller_evidence_dir: "{{ reconcile_controller_root }}/evidence"
 reconcile_controller_lock_dir: "{{ reconcile_controller_root }}/lock"
 reconcile_controller_candidate_state_dir: "{{ reconcile_controller_root }}/candidate"

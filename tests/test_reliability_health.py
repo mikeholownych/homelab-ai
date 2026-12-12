@@ -1,6 +1,7 @@
 """Offline gateway and service contracts for the controller watchdog."""
 from pathlib import Path
 
+import jinja2
 import pytest
 import yaml
 
@@ -15,7 +16,7 @@ def watchdog():
 
 
 def test_units_and_roles_are_fenced():
-    service = (ROLE / "templates/aihost-watchdog.service.j2").read_text()
+    service = render_watchdog(["ai-5820-01", "ai-ms-s1-max-01"])
     assert "playbooks/recover.yml" in service and service.count("flock -n") == 2
     assert "lease_condition.py" in service and "TimeoutStartSec=" in service
     assert "OnUnitInactiveSec=" in (ROLE / "templates/aihost-watchdog.timer.j2").read_text()
@@ -178,8 +179,43 @@ def test_loom_does_not_query_gateway_before_activation():
 
 
 def test_controller_locks_end_with_tick_and_reconciliation_has_outer_deadline():
-    service = (ROLE / "templates/aihost-watchdog.service.j2").read_text()
+    service = render_watchdog(["ai-5820-01", "ai-ms-s1-max-01"])
     assert service.count("flock -n --close") == 2
     reconcile = (ROLE.parent / "reconcile_controller/templates/aihost-reconcile.service.j2").read_text()
     assert "TimeoutStartSec=2400" in reconcile
     assert "TimeoutStopSec=15" in reconcile
+
+
+def render_watchdog(hosts):
+    template = (ROLE / "templates/aihost-watchdog.service.j2").read_text()
+    return jinja2.Template(template, undefined=jinja2.StrictUndefined, trim_blocks=True).render(
+        aihost_watchdog_hosts=hosts, reconcile_controller_target="ai-5820-01",
+        reconcile_controller_snapshot_dir="/snapshot", reconcile_controller_lock_dir="/locks",
+    )
+
+
+def test_ms_s1_canary_isolates_conditions_locks_ordering_and_recovery():
+    host = "ai-ms-s1-max-01"
+    service = render_watchdog([host])
+    assert "ai-5820-01" not in service
+    assert "After=aihost-reconcile-ai-ms-s1-max-01.service\n" in service
+    assert service.count("ExecCondition=") == service.count("flock -n") == 1
+    assert f"lease_condition.py {host}\n" in service
+    assert f"/locks/{host}/ansible-snapshot.lock" in service
+    assert f"--limit {host}" in service
+    assert "--limit ai-5820-01,ai-ms-s1-max-01" in render_watchdog(["ai-5820-01", host])
+
+
+def test_canary_skips_primary_units_and_uses_an_independent_checkout():
+    tasks = yaml.safe_load((ROLE.parent / "reconcile_controller/tasks/main.yml").read_text())
+    for task in tasks:
+        if task["name"] in ("Install the reconciliation units", "Establish the reconciliation timer state") or (
+            "gateway_backup" in task.get("tags", []) or "worker_watchdog" in task.get("tags", [])
+        ):
+            assert "reconcile_controller_target in aihost_watchdog_hosts" in task["when"]
+    defaults = yaml.safe_load((ROLE.parent / "reconcile_controller/defaults/main.yml").read_text())
+    path = jinja2.Template(defaults["reconcile_controller_snapshot_dir"]).render(
+        reconcile_controller_root="/controller", aihost_watchdog_hosts=["ai-ms-s1-max-01"],
+        reconcile_controller_target="ai-5820-01", reconcile_controller_extra_targets=["ai-ms-s1-max-01"],
+    )
+    assert path == "/controller/snapshot-ai-ms-s1-max-01"
