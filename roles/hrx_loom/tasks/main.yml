@@ -295,3 +295,73 @@
         timeout: 10
       register: hrx_loom_direct_metrics
       when: not ansible_check_mode
+
+    - name: Verify strict local gateway health and scheduler state
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ orchestrator_gateway_port | default(8010) }}/health?strict=true"
+        status_code: 200
+        return_content: true
+        timeout: 15
+      register: hrx_loom_gateway_health
+      when: not ansible_check_mode
+
+    - name: Require the Qwen4 worker to be healthy and schedulable
+      ansible.builtin.assert:
+        that:
+          - hrx_loom_gateway_health.json.ready | default(false) | bool
+          - hrx_loom_gateway_health.json.workers[hrx_loom_worker_id].healthy | default(false) | bool
+          - hrx_loom_gateway_health.json.workers[hrx_loom_worker_id].consecutive_failures | default(-1) | int == 0
+          - hrx_loom_gateway_health.json.scheduler.available_workers | default(0) | int == 1
+          - hrx_loom_gateway_health.json.scheduler.total_workers | default(0) | int == 1
+          - hrx_loom_gateway_health.json.workers[hrx_loom_worker_id].circuit_breaker | default('open') == 'closed'
+        fail_msg: "Gateway health, Qwen4 scheduling, or circuit breaker verification failed."
+      when: not ansible_check_mode
+
+    - name: Verify Qwen4 model and public alias are listed by the gateway
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ orchestrator_gateway_port | default(8010) }}/v1/models"
+        status_code: 200
+        return_content: true
+        timeout: 15
+      register: hrx_loom_gateway_models
+      when: not ansible_check_mode
+
+    - name: Assert Qwen4 model and alias identity
+      ansible.builtin.assert:
+        that:
+          - hrx_loom_model_id in (hrx_loom_gateway_models.json.data | map(attribute='id') | list)
+          - hrx_loom_public_model_id in (hrx_loom_gateway_models.json.data | map(attribute='id') | list)
+      when: not ansible_check_mode
+
+    - name: Run bounded Qwen4 gateway completion parity probe
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ orchestrator_gateway_port | default(8010) }}/v1/chat/completions"
+        method: POST
+        body_format: json
+        body:
+          model: "alias:{{ hrx_loom_public_model_id }}"
+          messages:
+            - role: user
+              content: "Reply with the single word READY."
+          max_completion_tokens: 1
+          stream: false
+        status_code: 200
+        return_content: true
+        timeout: 120
+      register: hrx_loom_synthetic_completion
+      until:
+        - hrx_loom_synthetic_completion.status | default(0) == 200
+        - hrx_loom_synthetic_completion.json.usage.completion_tokens | default(0) | int > 0
+      retries: 20
+      delay: 30
+      when: not ansible_check_mode
+
+    - name: Require a non-empty synthetic completion with generated tokens
+      ansible.builtin.assert:
+        that:
+          - hrx_loom_synthetic_completion.json.choices | length > 0
+          - hrx_loom_synthetic_completion.json.choices[0].message.content | default('') | trim | length > 0
+          - hrx_loom_synthetic_completion.json.usage.completion_tokens | default(0) | int > 0
+          - (hrx_loom_synthetic_completion.json.usage.completion_tokens | default(0) | int) / (hrx_loom_synthetic_completion.elapsed | default(0.0) | float) > 0
+        fail_msg: "The bounded Qwen4 synthetic completion did not generate a non-empty response."
+      when: not ansible_check_mode
