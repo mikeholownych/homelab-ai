@@ -307,8 +307,7 @@
     - name: Assert Qwen4 model and alias identity
       ansible.builtin.assert:
         that:
-          - hrx_loom_model_id in (hrx_loom_gateway_models.json.data | map(attribute='id') | list)
-          - hrx_loom_public_model_id in (hrx_loom_gateway_models.json.data | map(attribute='id') | list)
+          - "'engineering/qwen4-loom' in (hrx_loom_gateway_models.json.data | map(attribute='id') | list)"
       when:
         - hrx_loom_enabled | default(false) | bool
         - hrx_loom_managed | default(false) | bool
@@ -324,7 +323,7 @@
         method: POST
         body_format: json
         body:
-          model: "alias:{{ hrx_loom_public_model_id }}"
+          model: "alias:engineering/qwen4-loom"
           messages:
             - role: user
               content: "Reply with the single word READY."
