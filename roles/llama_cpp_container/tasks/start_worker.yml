@@ -23,6 +23,7 @@
   no_log: true
   when:
     - llama_cpp_container_drain_via_gateway | bool
+    - llama_item.value.drain_via_gateway | default(true) | bool
     - orchestrator_gateway_remote_host | default('') | length > 0
 
 - name: "Drain through the gateway: {{ llama_item.key }}"
@@ -42,6 +43,7 @@
   no_log: true
   when:
     - llama_cpp_container_admin_token.content is defined
+    - llama_item.value.drain_via_gateway | default(true) | bool
     - llama_cpp_container_unit_changed | bool or llama_cpp_container_target_state == 'stopped'
 
 
@@ -67,6 +69,7 @@
       Set -e llama_cpp_container_force_restart=true to override.
   when:
     - llama_cpp_container_admin_token.content is defined
+    - llama_item.value.drain_via_gateway | default(true) | bool
     - llama_cpp_container_unit_changed | bool or llama_cpp_container_target_state == 'stopped'
 
 - name: "Wait for in-flight work to finish on {{ llama_item.key }}"
@@ -83,7 +86,9 @@
   retries: "{{ (llama_cpp_container_drain_timeout_seconds | int / 10) | int }}"
   delay: 10
   no_log: true
-  when: llama_cpp_container_drained | bool
+  when:
+    - llama_cpp_container_drained | bool
+    - llama_item.value.drain_via_gateway | default(true) | bool
 
 # Save the conversation state of a drained, idle worker before a planned restart
 # (best effort: a failure only means a cold start).
@@ -139,9 +144,11 @@
   # Ansible does not need to create temporary module files readable by an unprivileged become_user.
   no_log: true
   until: llama_cpp_container_health.rc == 0
-  retries: 90
+  retries: "{{ llama_item.value.health_check_retries | default(90) | int }}"
   delay: 10
-  when: llama_cpp_container_target_state != 'stopped'
+  when:
+    - llama_cpp_container_target_state != 'stopped'
+    - llama_item.value.health_check | default(true) | bool
 
 - name: "Read the gateway's drain state for {{ llama_item.key }}"
   ansible.builtin.uri:

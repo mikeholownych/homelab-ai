@@ -1,5 +1,5 @@
 [Unit]
-Description=Strata SYCL worker (Qwen3.8-Flash-Next IQ1_M, GPU 1)
+Description={{ strata_worker_instance.description | default('Strata SYCL worker (Qwen3.8-Flash-Next IQ1_M, GPU 1)') }}
 After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=300s
@@ -9,20 +9,20 @@ StartLimitBurst=3
 Type=simple
 User=root
 Group=root
-WorkingDirectory={{ strata_worker_data_dir }}
+WorkingDirectory={{ strata_worker_instance.data_dir }}
 Environment=HOME=/root
 Environment=XDG_RUNTIME_DIR=/run/user/0
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
-ExecStart={{ strata_worker_cli }} serve --profile {{ strata_worker_config }} --host {{ strata_worker_host }} --port {{ strata_worker_port }}
+ExecStart={{ strata_worker_instance.cli }} serve --profile {{ strata_worker_instance.config }} --host {{ strata_worker_instance.host }} --port {{ strata_worker_instance.port }}
 Restart=on-failure
 RestartSec=30s
-TimeoutStartSec={{ strata_worker_start_timeout }}
+TimeoutStartSec={{ strata_worker_instance.start_timeout | default(900) }}
 TimeoutStopSec=180s
 KillMode=control-group
 LimitNOFILE=65536
 LimitMEMLOCK=infinity
-StandardOutput=append:{{ strata_worker_log_dir }}/worker.log
-StandardError=append:{{ strata_worker_log_dir }}/worker-error.log
+StandardOutput=append:{{ strata_worker_instance.log_dir }}/worker.log
+StandardError=append:{{ strata_worker_instance.log_dir }}/worker-error.log
 
 [Install]
 WantedBy=multi-user.target

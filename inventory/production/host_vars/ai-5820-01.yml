@@ -172,77 +172,99 @@ vllm_xpu_workers:
 
 # GPU 1 runs llama.cpp (SYCL) instead of a second vLLM worker: measured 4x faster decode on
 # the same model (76-79 vs ~18 tok/s) with warm prompt-cache reuse; vLLM has been retired on this host.
-llama_cpp_container_enabled: false
-llama_cpp_container_digest: sha256:2f4940610095fe48aabff3db7f87feb4f553081302b1a5a8744a589eb123b451
+llama_cpp_container_enabled: true
+llama_cpp_container_image: ghcr.io/ggml-org/llama.cpp
+llama_cpp_container_digest: sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68
 # Retired vLLM worker2 config plus the manual dual-worker experiment configs; all embed API keys.
 llama_cpp_container_retired_paths:
   - /etc/local-ai/vllm/worker2
   - /etc/local-ai/t5820-dual-worker
   - /etc/local-ai/t5820-dual-worker-attempt2
 llama_cpp_container_workers:
-  worker2:
-    worker_id: b0-live-llama-deep-worker2
-    service_name: aihost-llama-worker2.service
-    container_name: llama-sycl-worker2
-    gpu: 1
-    port: 8001
-    config_dir: /etc/local-ai/llama/worker2
-    # SYCL research image (llama.cpp HEAD a956a852, pre-#31540 IGC/NEO pins), XMX-ESIMD off: see
-    # research/sycl-optimization/integration-recommendations.md. Rollback = remove image_ref and env.
-    image_ref: localhost/sycl-research/llama@sha256:6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9
-    env: {GGML_SYCL_ENABLE_XMX_ESIMD: 0}
-    model_file: flashnext-gsq-coder/IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00001-of-00002.gguf
-    served_name: Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M
+  worker1:
+    worker_id: b0-live-minicpm5-gpu0
+    service_name: aihost-llama-gpu0.service
+    container_name: llama-minicpm5-gpu0
+    gpu: 0
+    oneapi_device_selector: level_zero:0
+    port: 8002
+    config_dir: /etc/local-ai/llama/minicpm5-gpu0
+    model_file: minicpm5-15b-a2.5b-q8_0/MiniCPM5-15B-A2.5B-Q8_0.gguf
+    served_name: MiniCPM5-15B-A2.5B-Q8_0
     context: 65536
-    args: ["-ngl", "99", "--jinja", "-np", "1", "-fa", "on", "-b", "4096", "-ub", "2048", "--metrics",
-           "--lazy-mode", "on", "--cache-ram", "8192"]
+    cpuset_cpus: "0,1,4,5"
+    image_ref: ghcr.io/ggml-org/llama.cpp@sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68
     reasoning_budget: 4096
-    cpuset_cpus: "2,3,6,7"
+    args: ["-ngl", "99", "--jinja", "-fa", "on", "-b", "4096", "-ub", "2048", "--metrics",
+           "--lazy-mode", "on", "--cache-ram", "8192", "--device", "SYCL0", "--parallel", "4"]
+# GPU 1 has no llama.cpp worker definition; aihost-strata-worker.service owns port 8001.
 
 # Measured engine cutover (2026-12-05 bake-off, research/capability-mix/evidence/20261205T055900Z):
 # GPU 0 runs vLLM XPU with RedHat INT4 + MTP-3. The gateway maps vLLM's `reasoning` field to
 # `reasoning_content` (commit eb77dbb), so the reasoning-on lead route keeps its contract.
-inference_service_enabled: true
-inference_service_workers:
-  - name: aihost-vllm-worker1.service
-    worker_id: b0-live-vllm-worker1
-    description: vLLM XPU INT4 worker (Qwen3.8-27B) on GPU 0
-    container_name: vllm-xpu-worker1
-    image: "docker.io/vllm/vllm-openai-xpu:v0.34.0@sha256:a49fe492ef736568d4ace5ca047a6e973fdf93de18e86b20cf22a77c65f286f2"  # yamllint disable-line rule:line-length
-    backend: intel
-    gpu: "0"
-    host: 127.0.0.1
-    port: 8000
-    api_key_source: /etc/local-ai/llama/worker1/worker-api-key
-    api_key_env: VLLM_API_KEY
-    env_file: /etc/local-ai/engines/vllm-worker1.env
-    env:
-      VLLM_WORKER_MULTIPROC_METHOD: spawn
-    mounts:
-      - {src: /var/lib/local-ai/models/hf/qwen3.8-27b-int4, dst: /models, mode: ":ro"}
-    command:
-      - "/models"
-      - "--served-model-name"
-      - "Qwen3.8-27B-INT4"
-      - "--host"
-      - "127.0.0.1"
-      - "--port"
-      - "8000"
-      - "--max-model-len"
-      - "65536"
-      - "--max-num-seqs"
-      - "64"
-      - "--gpu-memory-utilization"
-      - "0.92"
-      - "--enable-auto-tool-choice"
-      - "--tool-call-parser"
-      - "qwen3_coder"
-      - "--reasoning-parser"
-      - "qwen3"
-      - "--speculative-config"
-      - '{"method":"qwen3_5_mtp","num_speculative_tokens":3}'
-      - "--api-key"
-      - "${VLLM_API_KEY}"
+inference_service_enabled: false
+# Retired GPU 0 rollback definition (Qwen3.8-27B INT4 vLLM). Keep vars for rollback.
+# inference_service_enabled: true
+# inference_service_workers:
+  # Retired GPU 0 rollback definition (Qwen3.8-27B INT4 vLLM). Keep vars for rollback.
+  # - name: aihost-vllm-worker1.service
+  #   worker_id: b0-live-vllm-worker1
+  #   description: vLLM XPU INT4 worker (Qwen3.8-27B) on GPU 0
+  #   container_name: vllm-xpu-worker1
+  #   image: "docker.io/vllm/vllm-openai-xpu:v0.34.0@sha256:a49fe492ef736568d4ace5ca047a6e973fdf93de18e86b20cf22a77c65f286f2"
+  #   backend: intel
+  #   gpu: "0"
+  #   host: 127.0.0.1
+  #   port: 8000
+  #   api_key_source: /etc/local-ai/llama/worker1/worker-api-key
+  #   api_key_env: VLLM_API_KEY
+  #   env_file: /etc/local-ai/engines/vllm-worker1.env
+  #   env: {VLLM_WORKER_MULTIPROC_METHOD: spawn}
+  #   mounts: [{src: /var/lib/local-ai/models/hf/qwen3.8-27b-int4, dst: /models, mode: ":ro"}]
+  #   command: ["/models", "--served-model-name", "Qwen3.8-27B-INT4", "--host", "127.0.0.1", "--port", "8000",
+  #             "--max-model-len", "65536", "--max-num-seqs", "64", "--gpu-memory-utilization", "0.92",
+  #             "--enable-auto-tool-choice", "--tool-call-parser", "qwen3_coder", "--reasoning-parser", "qwen3",
+  #             "--speculative-config", '{"method":"qwen3_5_mtp","num_speculative_tokens":3}', "--api-key", "${VLLM_API_KEY}"]
+
+#   - name: aihost-vllm-worker1.service
+#     worker_id: b0-live-vllm-worker1
+#     description: vLLM XPU INT4 worker (Qwen3.8-27B) on GPU 0
+#     container_name: vllm-xpu-worker1
+#     image: "docker.io/vllm/vllm-openai-xpu:v0.34.0@sha256:a49fe492ef736568d4ace5ca047a6e973fdf93de18e86b20cf22a77c65f286f2"  # yamllint disable-line rule:line-length
+#     backend: intel
+#     gpu: "0"
+#     host: 127.0.0.1
+#     port: 8000
+#     api_key_source: /etc/local-ai/llama/worker1/worker-api-key
+#     api_key_env: VLLM_API_KEY
+#     env_file: /etc/local-ai/engines/vllm-worker1.env
+#     env:
+#       VLLM_WORKER_MULTIPROC_METHOD: spawn
+#     mounts:
+#       - {src: /var/lib/local-ai/models/hf/qwen3.8-27b-int4, dst: /models, mode: ":ro"}
+#     command:
+#       - "/models"
+#       - "--served-model-name"
+#       - "Qwen3.8-27B-INT4"
+#       - "--host"
+#       - "127.0.0.1"
+#       - "--port"
+#       - "8000"
+#       - "--max-model-len"
+#       - "65536"
+#       - "--max-num-seqs"
+#       - "64"
+#       - "--gpu-memory-utilization"
+#       - "0.92"
+#       - "--enable-auto-tool-choice"
+#       - "--tool-call-parser"
+#       - "qwen3_coder"
+#       - "--reasoning-parser"
+#       - "qwen3"
+#       - "--speculative-config"
+#       - '{"method":"qwen3_5_mtp","num_speculative_tokens":3}'
+#       - "--api-key"
+#       - "${VLLM_API_KEY}"
 inference_service_retired_units: [aihost-llama-worker1.service]
 inference_service_retired_unit_files: [/etc/systemd/system/aihost-llama-worker1.service]
 
@@ -259,15 +281,43 @@ inference_origin_retired_services:
 # pack built from the deployed IQ1_M. At 45k: 1,887 tok/s prefill / 37.7 decode vs 315 / 14.2
 # on llama.cpp; 11/11 quality. Strata serves a llama-server-shaped API, so the gateway's
 # llama.cpp adapter (/props, /slots, /metrics/prometheus) and reasoning_content contract apply.
-strata_worker_enabled: true
+strata_worker_enabled: false
 strata_worker_cli: /opt/strata/bin/strata
 strata_worker_cli_sha256: bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915
 strata_worker_config: /etc/strata/iq1_m-64k.json
+strata_worker_service_name: aihost-strata-worker.service
+strata_worker_config_source: ai-5820-01-iq1_m-64k.json
 strata_worker_data_dir: /var/lib/local-ai/strata-data
 strata_worker_log_dir: /var/log/local-ai/strata
 strata_worker_host: 127.0.0.1
 strata_worker_port: 8001
 strata_worker_start_timeout: 900
+# Each Strata instance owns its config, unit, log directory, and port. GPU 1 retains its existing profile.
+strata_workers:
+  - cli: /opt/strata/bin/strata
+    cli_sha256: bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915
+    config: /etc/strata/iq1_m-64k.json
+    config_source: ai-5820-01-iq1_m-64k.json
+    data_dir: /var/lib/local-ai/strata-data
+    log_dir: /var/log/local-ai/strata
+    service_name: aihost-strata-worker.service
+    description: Strata SYCL worker (Qwen3.8-Flash-Next IQ1_M, GPU 1)
+    host: 127.0.0.1
+    port: 8001
+    start_timeout: 900
+  - cli: /opt/strata/bin/strata
+    cli_sha256: bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915
+    config: /etc/strata/qwen4-35b-a3b-q4_k_m-64k.json
+    config_source: ai-5820-01-qwen4-q4_k_m-64k.json
+    data_dir: /var/lib/local-ai/strata-data
+    log_dir: /var/log/local-ai/strata-gpu0
+    service_name: aihost-strata-worker-gpu0.service
+    description: Strata SYCL worker (Qwen4-35B-A3B Q4_K_M, GPU 0)
+    host: 127.0.0.1
+    port: 8002
+    start_timeout: 900
+    retired_units: [aihost-vllm-worker1.service]
+    retired_unit_files: [/etc/systemd/system/aihost-vllm-worker1.service]
 strata_worker_retired_units: [aihost-llama-worker2.service]
 strata_worker_retired_unit_files: [/etc/systemd/system/aihost-llama-worker2.service]
 
@@ -327,14 +377,14 @@ inference_policy_remote_gateway_port: 8443
 inference_policy_gateway_client_cidrs: [10.0.8.95/32, 10.0.8.6/32]
 inference_policy_enabled: true
 inference_origin_retire_onhost_tools: true
-orchestrator_gateway_release_id: t5820-gateway-sha256-770bdbf460a582bfcdabcc6709fbabbda4c5dd75ff71e2f0f83ca023cfe560db
-orchestrator_gateway_release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-770bdbf460a582bfcdabcc6709fbabbda4c5dd75ff71e2f0f83ca023cfe560db
+orchestrator_gateway_release_id: t5820-gateway-sha256-ded529731c7aed2485309a1a0c5645a04f3554ffb5fecf1c8fb309131a16d733
+orchestrator_gateway_release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-ded529731c7aed2485309a1a0c5645a04f3554ffb5fecf1c8fb309131a16d733
 # Four lead slots, one deep slot, and 64 Loom peer slots, with 32 queued requests in each active pool.
 orchestrator_gateway_http_dispatch_limit: 165
 orchestrator_gateway_http_client_dispatch_limit: 165
 orchestrator_gateway_http_connection_limit: 165
 orchestrator_gateway_queue_max: 32
-# Two local Intel SYCL workers and the remote MS-S1 HRX Loom worker. The older HIP worker remains stopped for rollback.
+# Two local inference workers and the remote MS-S1 HRX Loom worker.
 orchestrator_gateway_production_worker_count: 3
 orchestrator_gateway_otlp_endpoint: "http://10.0.8.2:4318/v1/traces"
 orchestrator_gateway_otlp_service_name: "aihost-gateway"
@@ -447,14 +497,14 @@ orchestrator_gateway_capability_evidence:
       result: pass
       evidence_id: qualify-contract-qwen36-reasoning-on-pinned-2026-10-09
       date: "2026-10-09"
-# Model routing. Pools: lead = Qwen3.8-27B (Track L cutover; was Qwen3.6-35B-A3B), deep = Flash-Next (best validated
-# accuracy in the bounded engineering benchmark at the selected budgets). Aliases bypass the rules.
+# Model routing. MiniCPM5 has an explicit GPU 0 alias; lead uses MS-S1 Loom and deep uses GPU 1 Strata.
+# Aliases bypass the rules.
 # Every route carries a finite output policy (Design 02 L2/L3): requests without max_tokens are bounded by it.
 # R3: a client's retry (X-AIHost-Attempt >= 2) or a request after a reported failure escalates to deep.
 orchestrator_gateway_routes:
   - id: interactive-model
     match: {model: [engineering/interactive]}
-    pool: lead
+    pool: loom
     fallback: [deep]
     fallback_on_saturation: true
     max_queue_wait_ms: 100
@@ -463,7 +513,7 @@ orchestrator_gateway_routes:
   # Pinned aliases still bypass the table; existing workload output allowances are unchanged.
   - id: interactive-fast
     match: {task_class: [interactive-fast]}
-    pool: lead
+    pool: loom
     fallback: [deep]
     fallback_on_saturation: true
     max_queue_wait_ms: 100
@@ -471,47 +521,54 @@ orchestrator_gateway_routes:
   - id: escalate-retry
     match: {attempt_gte: 2}
     pool: deep
-    fallback: [lead]
+    fallback: [loom]
     reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}
   - id: escalate-after-failure
     match: {previous_outcome: [fail]}
     pool: deep
-    fallback: [lead]
+    fallback: [loom]
     reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}
   - id: deep-tasks
     match: {task_class: [review, escalate, architecture, debug-hard]}
     pool: deep
-    fallback: [lead]
+    fallback: [loom]
     reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}
   - id: engineering-auto
     match: {model: [engineering/auto]}
-    pool: lead
+    pool: loom
     fallback: [deep]
     strategy: quality_first
     fallback_on_saturation: true
     reasoning: {mode: "off", answer_allowance: 8192}
+  - id: minicpm5
+    match: {model: [engineering/minicpm5]}
+    pool: minicpm5
+    fallback: []
+    reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}
   - id: default
     match: {}
-    pool: lead
+    pool: loom
     fallback: [deep]
     reasoning: {mode: "off", answer_allowance: 8192}
 orchestrator_gateway_model_aliases:
   # Track L cutover: must equal the reasoning policy the CAIS grant q-coding.routine-412a2b3ad304-85f81041 was earned
   # under (mode on, budget 4096, answer_allowance 8192; evaluations/cais/profiles/lead-qwen38.json), or the grant will
   # not match the live profile identity. Rollback to Qwen3.6 lead: mode off, answer_allowance 8192.
-  engineering/lead: {pool: lead, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
+  engineering/lead: {pool: loom, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
   engineering/deep: {pool: deep, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
+  engineering/minicpm5: {pool: minicpm5, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
   # Explicit production route to MS-S1's single-GPU HRX Loom/Qwen4 worker; auto routing remains benchmark-governed.
   engineering/qwen4-loom: {pool: loom, reasoning: {mode: "off", answer_allowance: 8192}}
   # Operator decision 2026-10-11 (V5): lead reasoning stays off by default; 8192 (the Q-BUDGET choice) is opt-in for
   # demanding tasks through this alias. The observed gain was 6.7 points at 2-3x time per task.
   # Track L cutover: the Qwen3.8 lead worker is capped at reasoning_budget 4096, so a request for 8192 here is clamped
   # to 4096 by the worker cap (reasoning.py); engineering/lead now already reasons at the granted 4096.
-  engineering/lead-reasoning: {pool: lead, reasoning: {mode: "on", budget: 8192, answer_allowance: 8192}}
+  engineering/lead-reasoning: {pool: loom, reasoning: {mode: "on", budget: 8192, answer_allowance: 8192}}
 # Relative pool quality for the quality_first strategy (engineering/auto); matches QualityModel defaults.
 orchestrator_gateway_pool_quality_weights:
-  lead: 2.0
+  loom: 2.0
   deep: 3.0
+  minicpm5: 2.0
 # R6 per-client identity. Existing tokens are kept (legacy_token_file) so current clients keep working.
 # Every client token below is a Vault record (roles/vault_platform_credentials); rotate through Vault.
 orchestrator_gateway_vault_managed_clients: [nexus, opencode, operator, qualification, ansible-admin]
@@ -535,7 +592,9 @@ orchestrator_gateway_clients:
     quota: {requests_per_minute: 60}
   - {client_id: ansible-admin, scopes: [admin, monitoring]}
 orchestrator_gateway_workers:
+  # Retained for rollback only: former GPU 0 Qwen3.8-27B INT4 vLLM worker.
   - worker_id: b0-live-vllm-worker1
+    state: stopped
     credential_name: worker-lead-token
     credential_source: /etc/local-ai/llama/worker1/worker-api-key
     token_file: worker-lead-token
@@ -642,12 +701,39 @@ orchestrator_gateway_workers:
     evidence_ids: [qwen4-loom-ms1-model-card-20261208, hrx-loom-qwen4-ms1-direct-smoke-20261208,
                    qwen4-loom-ms1-direct-probe-20261209T073926Z, qwen4-loom-ms1-direct-revalidation-20261210T094837Z,
                    qwen4-loom-ms1-context-38k-20261211T0840Z, qwen4-loom-ms1-admission-96-20261211T0918Z,
-                   qwen4-loom-ms1-provider-failure-and-recovery-20261211T0926Z]
+                   qwen4-loom-ms1-provider-failure-and-recovery-20261211T0926Z,
+                   qwen4-loom-ms1-peer-remote-20261212T145635Z]
     registry_version: 1
-    measured_at: "2026-12-11T09:44:30+00:00"
-    valid_until: "2026-12-12T09:44:30+00:00"
+    measured_at: "2026-12-12T14:56:35+00:00"
+    valid_until: "2026-12-13T14:56:35+00:00"
     status: provisional
     endpoint: https://10.0.8.6:8443
+  - worker_id: b0-live-minicpm5-gpu0
+    credential_name: worker-minicpm5-gpu0-token
+    credential_source: /etc/local-ai/llama/minicpm5-gpu0/worker-api-key
+    token_file: worker-minicpm5-gpu0-token
+    pool: minicpm5
+    engine: llama.cpp
+    reasoning_budget: 4096
+    port: 8002
+    public_model_id: engineering/minicpm5
+    model_id: MiniCPM5-15B-A2.5B-Q8_0
+    revision: hf-9f0e57b2c67d789c4d746ea10090653fa37886c9
+    artifact_digest: sha256:ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03
+    runtime_image_digest: sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68
+    topology: llama-cpp-sycl
+    hardware_class: intel-arc-pro-b65-32g
+    gpu_assignment: ["0"]
+    capabilities: [navigation, coding, structured_output, tool_call_proposal, review]
+    context_limit: 65536
+    max_concurrency: 4
+    resource_envelope: {expected_vram_gib: 21, vram_limit_gib: 24}
+    evidence_ids: [w1211-04-gpu0-config-20261212T151231Z]
+    registry_version: 1
+    measured_at: "2026-12-12T15:12:31+00:00"
+    valid_until: "2026-12-13T15:12:31+00:00"
+    status: provisional
+    endpoint: http://127.0.0.1:8002
 
 # R4 qualification profiles. Revisions below are content-addressed from the host-verified GGUF SHA-256
 # (Flash-Next's manifest covers both shards). Candidate runs borrow one GPU and are reachable only through a

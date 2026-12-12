@@ -16,3 +16,5 @@ strata_worker_port: 8001
 strata_worker_start_timeout: 900
 strata_worker_retired_units: []
 strata_worker_retired_unit_files: []
+# Optional independent workers. An empty list preserves the legacy scalar profile.
+strata_workers: []

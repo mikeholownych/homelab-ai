@@ -322,6 +322,51 @@ def test_gateway_peer_provider_translates_reasoning_and_removes_internal_fields(
     assert not {"chat_template_kwargs", "thinking_budget_tokens", "reasoning_budget_tokens"} & captured["body"].keys()
 
 
+def test_gateway_peer_preserves_reasoning_separately_from_multiturn_tool_arguments(monkeypatch):
+    captured = {}
+    tool_arguments = '{"path":"README.md"}'
+    reasoning = "I should inspect the requested file before summarizing it."
+    messages = [
+        {"role": "user", "content": "Read README.md and summarize it."},
+        {
+            "role": "assistant",
+            "reasoning_content": reasoning,
+            "content": "",
+            "tool_calls": [{
+                "id": "call-read-1",
+                "type": "function",
+                "function": {"name": "read_file", "arguments": tool_arguments},
+            }],
+        },
+        {"role": "tool", "tool_call_id": "call-read-1", "content": "Project overview."},
+        {"role": "user", "content": "Give me the summary."},
+    ]
+
+    def send(self, path, payload, headers, timeout, cancel):
+        captured["path"] = path
+        captured["body"] = json.loads(payload)
+        return 200, json.dumps({"choices": [{"index": 0, "finish_reason": "stop",
+                                              "message": {"content": "The README describes the project."}}]}).encode()
+
+    monkeypatch.setattr(OpenAIProviderAdapter, "_send", send)
+    adapter = OpenAIProviderAdapter("https://peer", "peer-token", "engineering/minicpm5", gateway_peer=True)
+    adapter.complete({
+        "messages": messages,
+        "chat_template_kwargs": {"enable_thinking": True},
+        "thinking_budget_tokens": 512,
+        "reasoning_budget_tokens": 512,
+    }, timeout=1)
+
+    forwarded = captured["body"]["messages"]
+    assert captured["path"] == "/v1/chat/completions"
+    assert forwarded == messages
+    forwarded_call = forwarded[1]["tool_calls"][0]["function"]
+    assert forwarded[1]["reasoning_content"] == reasoning
+    assert forwarded_call["arguments"] == tool_arguments
+    assert reasoning not in forwarded_call["arguments"]
+    assert captured["body"]["reasoning_effort"] == "high"
+
+
 def test_scheduler_runs_dependency_gated_graph_in_order():
     graph = TaskGraph("task-2")
     graph.add("inspect", capabilities={"navigation"})

@@ -82,3 +82,35 @@ def test_sycl_toolchain_absence_fails_closed_before_building():
     build_pos = tasks.find("Compile llama.cpp SYCL binaries")
     assert -1 < probe_pos < fail_pos < build_pos
     assert "unresolved vendor support decision" in tasks
+
+
+def test_t5820_minicpm5_is_gpu0_only_and_routed_explicitly():
+    host = load_yaml("inventory/production/host_vars/ai-5820-01.yml")
+    assert host["llama_cpp_container_enabled"] is True
+    workers = host["llama_cpp_container_workers"]
+    assert set(workers) == {"worker1"}
+    worker = workers["worker1"]
+    assert worker["service_name"] == "aihost-llama-gpu0.service"
+    assert worker["gpu"] == 0 and worker["port"] == 8002
+    assert worker["oneapi_device_selector"] == "level_zero:0"
+    assert worker["model_file"] == "minicpm5-15b-a2.5b-q8_0/MiniCPM5-15B-A2.5B-Q8_0.gguf"
+    assert worker["context"] == 65536
+    assert "--device" in worker["args"] and "--parallel" in worker["args"]
+    assert worker["args"][worker["args"].index("--parallel") + 1] == "4"
+    assert host["llama_cpp_container_image"] == "ghcr.io/ggml-org/llama.cpp"
+    assert host["llama_cpp_container_digest"] == "sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68"
+    assert worker["image_ref"] == (
+        f"{host['llama_cpp_container_image']}@{host['llama_cpp_container_digest']}"
+    )
+
+    aliases = host["orchestrator_gateway_model_aliases"]
+    assert aliases["engineering/minicpm5"]["pool"] == "minicpm5"
+    route = next(route for route in host["orchestrator_gateway_routes"] if route["id"] == "minicpm5")
+    assert route["pool"] == "minicpm5"
+    gateway_worker = next(
+        entry for entry in host["orchestrator_gateway_workers"] if entry["worker_id"] == worker["worker_id"]
+    )
+    assert gateway_worker["endpoint"] == "http://127.0.0.1:8002"
+    assert gateway_worker["gpu_assignment"] == ["0"]
+    assert gateway_worker["runtime_image_digest"] == host["llama_cpp_container_digest"]
+    assert all(entry.get("port") != 8001 for entry in workers.values())
