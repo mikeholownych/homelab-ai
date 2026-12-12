@@ -191,12 +191,12 @@ llama_cpp_container_workers:
     config_dir: /etc/local-ai/llama/minicpm5-gpu0
     model_file: minicpm5-15b-a2.5b-q8_0/MiniCPM5-15B-A2.5B-Q8_0.gguf
     served_name: MiniCPM5-15B-A2.5B-Q8_0
-    context: 65536
+    context: 131072
     cpuset_cpus: "0,1,4,5"
     image_ref: ghcr.io/ggml-org/llama.cpp@sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68
     reasoning_budget: 4096
     args: ["-ngl", "99", "--jinja", "-fa", "on", "-b", "4096", "-ub", "2048", "--metrics",
-           "--lazy-mode", "on", "--cache-ram", "8192", "--device", "SYCL0", "--parallel", "4"]
+           "--lazy-mode", "on", "--cache-ram", "8192", "--device", "SYCL0", "--parallel", "2"]
 # GPU 1 has no llama.cpp worker definition; aihost-strata-worker.service owns port 8001.
 
 # Measured engine cutover (2026-12-05 bake-off, research/capability-mix/evidence/20261205T055900Z):
@@ -726,7 +726,7 @@ orchestrator_gateway_workers:
     gpu_assignment: ["0"]
     capabilities: [navigation, coding, structured_output, tool_call_proposal, review]
     context_limit: 65536
-    max_concurrency: 4
+    max_concurrency: 2
     resource_envelope: {expected_vram_gib: 21, vram_limit_gib: 24}
     evidence_ids: [w1211-04-gpu0-config-20261212T151231Z]
     registry_version: 1

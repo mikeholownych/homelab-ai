@@ -352,10 +352,11 @@ orchestrator_gateway_workers:
                    qwen4-loom-ms1-context-38k-20261211T0840Z, qwen4-loom-ms1-admission-96-20261211T0918Z,
                    qwen4-loom-ms1-provider-failure-and-recovery-20261211T0926Z,
                    qwen4-loom-ms1-recovery-smoke-20261211T094347Z,
-                   qwen4-loom-ms1-direct-revalidation-20261212T144243Z]
+                   qwen4-loom-ms1-direct-revalidation-20261212T144243Z,
+                   qwen4-loom-ms1-peer-remote-20261212T145635Z]
     registry_version: 1
-    measured_at: "2026-12-12T14:42:43+00:00"
-    valid_until: "2026-12-13T14:42:43+00:00"
+    measured_at: "2026-12-12T14:56:35+00:00"
+    valid_until: "2026-12-13T14:56:35+00:00"
     status: provisional
     endpoint: http://127.0.0.1:18080
 
