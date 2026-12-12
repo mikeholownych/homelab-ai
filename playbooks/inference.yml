@@ -329,10 +329,16 @@
               content: "Reply with the single word READY."
           max_completion_tokens: 16
           stream: false
-        status_code: 200
+        status_code: [200, 503]
         return_content: true
         timeout: 120
       register: hrx_loom_synthetic_completion
+      retries: 5
+      delay: 20
+      until:
+        - hrx_loom_synthetic_completion.status | default(0) == 200
+        - hrx_loom_synthetic_completion.json.usage.completion_tokens | default(0) | int > 0
+        - (hrx_loom_synthetic_completion.json.usage.completion_tokens | default(0) | int) / (hrx_loom_synthetic_completion.elapsed | default(0.0) | float) > 0
       delegate_to: localhost
       become: false
       when:
