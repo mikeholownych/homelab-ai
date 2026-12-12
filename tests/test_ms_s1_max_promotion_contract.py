@@ -157,22 +157,25 @@ def test_5820_routes_to_the_remote_ms_s1_loom_worker_and_keeps_hip_stopped():
     hv = load("inventory/production/host_vars/ai-5820-01.yml")
     aliases = hv["orchestrator_gateway_model_aliases"]
     assert "engineering/interactive-rocm" not in aliases
-    assert aliases["engineering/lead"]["pool"] == "lead"
+    assert aliases["engineering/lead"]["pool"] == "loom"
     assert aliases["engineering/deep"]["pool"] == "deep"
-    assert aliases["engineering/lead-reasoning"]["pool"] == "lead"
+    assert aliases["engineering/lead-reasoning"]["pool"] == "loom"
     assert aliases["engineering/qwen4-loom"]["pool"] == "loom"
 
     routes = {route["id"]: route for route in hv["orchestrator_gateway_routes"]}
     ids = [route["id"] for route in hv["orchestrator_gateway_routes"]]
     assert "interactive-rocm" not in routes
-    assert routes["default"]["pool"] == "lead"
+    assert routes["default"]["pool"] == "loom"
     assert routes["engineering-auto"]["fallback"] == ["deep"]
 
     workers = {w["worker_id"]: w for w in hv["orchestrator_gateway_workers"]}
     assert set(workers) == {
-        "b0-live-vllm-worker1", "b0-live-strata-deep-worker",
+        "b0-live-vllm-worker1", "b0-live-strata-deep-worker", "b0-live-minicpm5-gpu0",
         "ms-s1-hip-qwen38-27b", "ms-s1-hrx-loom-qwen4-peer",
     }
+    assert workers["b0-live-minicpm5-gpu0"]["pool"] == "minicpm5"
+    assert workers["b0-live-minicpm5-gpu0"]["endpoint"] == "http://127.0.0.1:8002"
+    assert workers["b0-live-vllm-worker1"]["state"] == "stopped"
     assert workers["b0-live-vllm-worker1"]["pool"] == "lead"
     assert workers["b0-live-vllm-worker1"]["endpoint"] == "http://127.0.0.1:8000"
     assert workers["b0-live-strata-deep-worker"]["pool"] == "deep"
@@ -204,7 +207,7 @@ def test_5820_engineering_auto_quality_first_across_peers():
     auto = routes["engineering-auto"]
     assert auto["match"] == {"model": ["engineering/auto"]}
     assert auto["strategy"] == "quality_first"
-    assert auto["pool"] == "lead"
+    assert auto["pool"] == "loom"
     assert set(auto["fallback"]) == {"deep"}
     assert auto.get("fallback_on_saturation") is True
     ids = [r["id"] for r in hv["orchestrator_gateway_routes"]]
@@ -215,7 +218,7 @@ def test_5820_engineering_auto_quality_first_across_peers():
         assert name in aliases
     assert "engineering/interactive-rocm" not in aliases
     assert hv["orchestrator_gateway_pool_quality_weights"] == {
-        "lead": 2.0, "deep": 3.0,
+        "loom": 2.0, "deep": 3.0, "minicpm5": 2.0,
     }
 
 
