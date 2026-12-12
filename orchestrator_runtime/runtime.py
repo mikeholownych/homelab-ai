@@ -174,7 +174,7 @@ class WorkerRecord:
         })
 
     def eligible(self, required: frozenset[str], context_tokens: int, concurrency: int) -> bool:
-        if self.status not in {"measured", "provisional"} or not self.healthy:
+        if self.status not in {"measured", "provisional", "qualified"} or not self.healthy:
             return False
         if datetime.fromisoformat(self.valid_until.replace("Z", "+00:00")) <= datetime.now(timezone.utc):
             return False

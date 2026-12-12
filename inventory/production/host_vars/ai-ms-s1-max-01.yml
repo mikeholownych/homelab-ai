@@ -205,8 +205,8 @@ orchestrator_gateway_tls_controller_trust_store_enabled: false
 orchestrator_gateway_remote_client_cidrs: [10.0.8.95/32, 10.0.8.5/32]
 # Release id names the commit whose gateway code ships here (tests/test_gateway_release_identity.py); the artifact is
 # identical to the one deployed on ai-5820-01.
-orchestrator_gateway_release_id: ms-s1-gateway-sha256-06aea38dbd880902c6cd252e90536ba47d76142f6c74fb4a193a9262502c152b
-orchestrator_gateway_release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-06aea38dbd880902c6cd252e90536ba47d76142f6c74fb4a193a9262502c152b
+orchestrator_gateway_release_id: ms-s1-gateway-sha256-1ccc879ab3f47a915dce58ae2e711b10f0c093dd3d2c8b04c633e33eae7eff96
+orchestrator_gateway_release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-1ccc879ab3f47a915dce58ae2e711b10f0c093dd3d2c8b04c633e33eae7eff96
 # Same existing Homelab-AI Tempo OTLP receiver as the 5820 gateway; verified reachable from MS-S1.
 orchestrator_gateway_otlp_endpoint: "http://10.0.8.2:4318/v1/traces"
 orchestrator_gateway_otlp_service_name: "aihost-gateway"
@@ -353,11 +353,12 @@ orchestrator_gateway_workers:
                    qwen4-loom-ms1-provider-failure-and-recovery-20261211T0926Z,
                    qwen4-loom-ms1-recovery-smoke-20261211T094347Z,
                    qwen4-loom-ms1-direct-revalidation-20261212T144243Z,
-                   qwen4-loom-ms1-peer-remote-20261212T145635Z]
+                   qwen4-loom-ms1-peer-remote-20261212T145635Z,
+                   20261211T-gate4-qwen4, benchmark-20261212-three-models]
     registry_version: 1
     measured_at: "2026-12-12T14:56:35+00:00"
-    valid_until: "2026-12-13T14:56:35+00:00"
-    status: provisional
+    valid_until: "2026-12-31T00:00:00+00:00"
+    status: qualified
     endpoint: http://127.0.0.1:18080
 
 # Phase 3e: monitoring + reconcile, matching the 5820 peer subset (single-host AMD peer, no Intel scrapes).

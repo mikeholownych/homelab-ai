@@ -377,8 +377,8 @@ inference_policy_remote_gateway_port: 8443
 inference_policy_gateway_client_cidrs: [10.0.8.95/32, 10.0.8.6/32]
 inference_policy_enabled: true
 inference_origin_retire_onhost_tools: true
-orchestrator_gateway_release_id: t5820-gateway-sha256-06aea38dbd880902c6cd252e90536ba47d76142f6c74fb4a193a9262502c152b
-orchestrator_gateway_release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-06aea38dbd880902c6cd252e90536ba47d76142f6c74fb4a193a9262502c152b
+orchestrator_gateway_release_id: t5820-gateway-sha256-1ccc879ab3f47a915dce58ae2e711b10f0c093dd3d2c8b04c633e33eae7eff96
+orchestrator_gateway_release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-1ccc879ab3f47a915dce58ae2e711b10f0c093dd3d2c8b04c633e33eae7eff96
 # Four lead slots, one deep slot, and 64 Loom peer slots, with 32 queued requests in each active pool.
 orchestrator_gateway_http_dispatch_limit: 165
 orchestrator_gateway_http_client_dispatch_limit: 165
@@ -702,11 +702,12 @@ orchestrator_gateway_workers:
                    qwen4-loom-ms1-direct-probe-20261209T073926Z, qwen4-loom-ms1-direct-revalidation-20261210T094837Z,
                    qwen4-loom-ms1-context-38k-20261211T0840Z, qwen4-loom-ms1-admission-96-20261211T0918Z,
                    qwen4-loom-ms1-provider-failure-and-recovery-20261211T0926Z,
-                   qwen4-loom-ms1-peer-remote-20261212T145635Z]
+                   qwen4-loom-ms1-peer-remote-20261212T145635Z,
+                   20261211T-gate4-qwen4, benchmark-20261212-three-models]
     registry_version: 1
     measured_at: "2026-12-12T14:56:35+00:00"
-    valid_until: "2026-12-13T14:56:35+00:00"
-    status: provisional
+    valid_until: "2026-12-31T00:00:00+00:00"
+    status: qualified
     endpoint: https://10.0.8.6:8443
   - worker_id: b0-live-minicpm5-gpu0
     credential_name: worker-minicpm5-gpu0-token

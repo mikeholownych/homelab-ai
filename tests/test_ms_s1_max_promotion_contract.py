@@ -108,7 +108,7 @@ def test_ms_s1_gateway_exposes_only_the_exclusive_qwen4_loom_route():
     assert loom["context_limit"] == 1_048_576 and loom["max_concurrency"] == 64
     assert loom["resource_envelope"]["initial_rows"] == 4
     assert loom["resource_envelope"]["http_connection_limit"] == 64
-    assert loom["status"] == "provisional"
+    assert loom["status"] == "qualified"
     probe = load("playbooks/gateway_support_probe.yml")[0]
     assert probe["vars"]["gateway_support_probe_models"][HOST] == ["engineering/qwen4-loom"]
     assert loom["artifact_digest"].startswith("sha256:")

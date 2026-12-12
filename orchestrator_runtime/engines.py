@@ -218,7 +218,7 @@ class GatewayPeerAdapter(EngineAdapter):
             return None, "remote_gateway_worker_unhealthy"
         if worker.get("engine") != "hrx_loom":
             return None, "remote_gateway_engine_mismatch"
-        if worker.get("qualification_status") not in {"measured", "provisional"}:
+        if worker.get("qualification_status") not in {"measured", "provisional", "qualified"}:
             return None, "remote_gateway_qualification_inactive"
         valid_until = worker.get("valid_until")
         try:

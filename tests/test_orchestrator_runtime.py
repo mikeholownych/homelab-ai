@@ -40,6 +40,34 @@ def worker(worker_id: str, *, capabilities=("navigation",), status="measured"):
     )
 
 
+def test_qualified_loom_peer_survives_one_day_but_respects_expiry(monkeypatch):
+    from dataclasses import replace
+    from orchestrator_runtime.engines import GatewayPeerAdapter
+
+    now = datetime.now(timezone.utc)
+    record = replace(
+        worker("loom", status="qualified"),
+        measured_at=(now - timedelta(days=2)).isoformat(),
+        valid_until=(now + timedelta(days=7)).isoformat(),
+    )
+    child = {
+        "status": "healthy", "healthy": True, "engine": "hrx_loom",
+        "qualification_status": record.status, "valid_until": record.valid_until,
+        "model_id": record.model_id, "artifact_digest": record.artifact_digest,
+        "capacity": {"ctx_per_slot": 65536, "slots_total": 4},
+    }
+    peer = GatewayPeerAdapter("https://example.invalid", "", "loom",
+                              expected_model_id=record.model_id, expected_artifact_digest=record.artifact_digest)
+    monkeypatch.setattr(peer, "_get", lambda path: {
+        "ready": True, "status": "healthy", "workers": {"loom": child},
+    })
+    assert record.eligible(frozenset({"navigation"}), 100, 1)
+    assert peer.observe() is not None
+    child["valid_until"] = (now - timedelta(hours=1)).isoformat()
+    assert not replace(record, valid_until=child["valid_until"]).eligible(frozenset(), 100, 1)
+    assert peer.inspect() == (None, "remote_gateway_qualification_expired")
+
+
 def test_registry_routes_only_current_validated_workers():
     registry = CapabilityRegistry()
     registry.register(worker("stale", status="expired"))
