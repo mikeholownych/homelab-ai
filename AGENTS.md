@@ -2,16 +2,26 @@
 
 ## Strict Execution & Token Guardrails (HIGHEST PRIORITY)
 1. **Hard ban on full-suite runs by default**: NEVER run `make test`, `make quality`, or unbounded `.venv/bin/pytest` (container baseline harnesses take >15 minutes). Run ONLY the single targeted test file (`.venv/bin/pytest tests/unit/test_<name>.py -q --tb=short`) unless the user explicitly writes `run full suite` or `run make quality`.
-2. **One bounded step per turn**: Never run multi-hour qualification ramps or wait/poll in a loop for `systemd` reconciliation timers (`flock`) to settle. Check host/service state once; if reconciliation is active, report it and STOP immediately.
-3. **Never compete with scheduled reconciliation**: Do not trigger ad-hoc deployments while a scheduled reconciliation timer is active unless explicitly instructed.
-4. **Zero status recaps**: Do not restate prior cluster history, context limits, or previous turn summaries. Output only:
+2. **One bounded step per turn**: Never run multi-hour qualification ramps, 30-minute sampling playbooks, or wait/poll in a loop for `systemd` reconciliation timers (`flock`) or large downloads to finish. Check state once; if an external timer or transfer is active, report it and STOP immediately.
+3. **Never compete with scheduled reconciliation**: Check `systemctl is-active aihost-reconcile.service` before deploying. Do not halt solely because `ansible-snapshot.lock` exists on disk or because `Strata` holds its normal runtime engine lock on GPU 1.
+4. **Bounded probes only**: Live qualification probes must be single-request or fixed small-batch checks (<= 8 requests). Never run open-ended concurrency breakpoint ramps unless explicitly instructed with exact concurrency levels.
+5. **Zero status recaps**: Do not restate prior cluster history, context limits, or previous turn summaries. Output only:
    - Changed files + diff summary
    - Exact verification command run + pass/fail result
    - Single immediate next action
-5. **Untracked artifacts**: Leave pre-existing untracked evidence reports and JSON bundles untouched unless instructed to clean them.
+6. **Untracked artifacts & worktrees**: Leave pre-existing untracked evidence reports, lockfiles, and plan docs untouched. When working in an isolated `git worktree`, sync required untracked TLS/CA artifacts (such as `evidence/*/gateway-ca.crt`) from the primary checkout without staging `evidence/`.
+
+## Cluster Topology & Endpoint Rules
+- **Host Addressing**: Connect to `ai-5820-01` via `10.0.8.5` (or `ansible_host` from `inventory/production/hosts.yml`).
+- **Gateway Ports & Auth**:
+  - `ai-5820-01` gateway listens on `127.0.0.1:8010` (local HTTP) and `10.0.8.5:8443` (remote HTTPS)—never probe port `8088`. Pass the monitoring/operator bearer token from `/etc/local-ai/orchestrator/clients/` when querying `/health` or `/v1/models`, and never print or log secret values.
+  - `ai-ms-s1-max-01` rejects inference requests on `127.0.0.1:8010` (`local_origin_forbidden`); remote inference/attestation probes must originate from an allowed remote client IP over `:8443` using `t5820-gateway-peer.token` and `gateway-ca.crt`.
+- **T5820 Dual-B65 Split**:
+  - **GPU 0 (`127.0.0.1:8002`)**: `llama.cpp` SYCL (`TP=1`, `MiniCPM5-15B-A2.5B Q8_0`, `--ctx-size 131072 --parallel 2`). Do not pass unverified flags like `--no-mmap`.
+  - **GPU 1 (`127.0.0.1:8001`)**: `aihost-strata-worker.service` (`Strata`, `TP=1`). Keep GPU 1 `llama` workers disabled so port `8001` never collides with Strata.
 
 ## Commands
-- **Targeted Tests (Default)**: `.venv/bin/pytest tests/unit/ -q --tb=short` or `.venv/bin/pytest tests/unit/<file>.py -q --tb=short`
+- **Targeted Tests (Default)**: `.venv/bin/pytest tests/unit/ -q --tb=short` or `.venv/bin/pytest tests/<file>.py -q --tb=short`
 - **Observability Tests**: `.venv/bin/pytest tests/test_observability_as_code.py -q` and `promtool check rules` / `promtool test rules`
 - **Dashboard Sync**: `python3 observability/tools/build_dashboards.py`
 - **Lint & Syntax**: `make lint` (`yamllint .` / `ansible-lint .`) and `make syntax`
@@ -22,8 +32,9 @@
 - **Zero/Idle Fallbacks**: Inference, worker, and gateway telemetry are sparse when idle. All PromQL queries must provide fallbacks (e.g., `or vector(0)`, `or (0 * sum by (...) (aihost_worker_info))`, or `label_replace(...)`).
 
 ## Deployment & Verification Guardrails
-- **Service Verification**: After deploying or restarting services (`aihost-orchestrator-gateway`, `grafana`, `vllm`), run a single non-blocking check via `systemctl status <service>` and `journalctl -u <service> -n 50 --no-pager`. Never attach to user `pts/*` sessions.
-- **Inventory & Release Bumps**: When deploying gateway updates, verify release identifiers in `inventory/production/hosts.yml` (or host vars) match the deployed artifacts.
+- **Tag-Scoped Deploys**: Prefer `--limit <host> --tags <role>` (e.g., `--tags orchestrator` or `--tags llama,orchestrator`) over host-wide runs when updating single components.
+- **Service Verification**: After deploying or restarting services (`aihost-orchestrator-gateway`, `grafana`, `vllm`, `llama`, `strata`), run a single non-blocking check via `systemctl status <service>` and `journalctl -u <service> -n 50 --no-pager`. Never attach to user `pts/*` sessions.
+- **Inventory & Release Bumps**: When deploying gateway updates, verify release identifiers in `inventory/production/hosts.yml` (and `host_vars/*`) match the deployed artifacts.
 
 ## Code Conventions
 - Maintain documentation integrity and keep existing comments.
