@@ -69,6 +69,22 @@
         - not ansible_check_mode
       tags: [inference, runtime, hrx_loom]
 
+    - name: Check whether the Loom watchdog timer is installed
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - show
+          - -p
+          - LoadState
+          - --value
+          - "{{ hrx_loom_watchdog_timer }}"
+      register: hrx_loom_watchdog_timer_load_state
+      changed_when: false
+      when:
+        - hrx_loom_recovery_mode | default(false) | bool
+        - not ansible_check_mode
+      tags: [inference, runtime, hrx_loom]
+
     - name: Stop the Loom watchdog timer during worker recovery
       ansible.builtin.systemd_service:
         name: "{{ hrx_loom_watchdog_timer }}"
@@ -76,6 +92,7 @@
       when:
         - hrx_loom_recovery_mode | default(false) | bool
         - not ansible_check_mode
+        - hrx_loom_watchdog_timer_load_state.stdout | default('not-found') == 'loaded'
       tags: [inference, runtime, hrx_loom]
 
     - name: Stop the wedged Loom worker through systemd
