@@ -60,7 +60,7 @@ def test_cleanup_is_successful_when_container_already_disappeared(tmp_path: Path
 def test_cleanup_is_wired_to_systemd_stop_and_uses_cgroup_kill() -> None:
     template = (REPO_ROOT / "roles/vllm_xpu/templates/vllm.service.j2").read_text()
 
-    assert "KillMode=control-group" in template
+    assert "KillMode=mixed" in template
     assert "SendSIGKILL=yes" in template
     assert "ExecStopPost=" in template
     assert "vllm-xpu-cleanup" in template

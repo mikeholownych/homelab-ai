@@ -224,22 +224,11 @@ fi
     serve --config /cfg/vllm-config.yaml --tensor-parallel-size "$TENSOR_PARALLEL_SIZE" "$@" &
 CONTAINER_PID="$!"
 CONTAINER_STATUS=0
-while :; do
-    if wait "$CONTAINER_PID"; then
-        CONTAINER_STATUS=0
-        # A SIGCHLD trap may make wait return the readiness child's status.
-        # Only finish when the container process itself has disappeared.
-        if kill -0 "$CONTAINER_PID" 2>/dev/null; then
-            continue
-        fi
-        break
-    fi
-    CONTAINER_STATUS="$?"
-    # SIGCHLD from the readiness observer can interrupt wait(2). Retry while
-    # the container is still alive so observer completion cannot stop serving.
-    if kill -0 "$CONTAINER_PID" 2>/dev/null; then
-        continue
-    fi
-    break
-done
+# The readiness observer can interrupt wait once. Preserve the actual exit code.
+wait "$CONTAINER_PID" || CONTAINER_STATUS=$?
+if kill -0 "$CONTAINER_PID" 2>/dev/null; then
+    trap - CHLD
+    CONTAINER_STATUS=0
+    wait "$CONTAINER_PID" || CONTAINER_STATUS=$?
+fi
 exit "$CONTAINER_STATUS"

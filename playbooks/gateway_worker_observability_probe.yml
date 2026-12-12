@@ -15,7 +15,9 @@
           - target_worker.endpoint == 'http://127.0.0.1:8112'
           - target_worker.credential_source == '/etc/local-ai/llama-vulkan/qwen36_35b_mtp/worker-api-key'
           - not lookup('ansible.builtin.fileglob', evidence_path)
-        fail_msg: "The worker identity, endpoint, credential source, or evidence target differs from the reviewed host configuration."
+        fail_msg: >-
+          The worker identity, endpoint, credential source, or evidence target differs
+          from the reviewed host configuration.
 
     - name: Read the existing worker credential without exposing it
       ansible.builtin.slurp:
@@ -24,6 +26,8 @@
       no_log: true
 
     - name: Probe metrics endpoint using the configured worker credential
+      retries: 2
+      delay: 2
       ansible.builtin.uri:
         url: "{{ target_worker.endpoint }}/metrics"
         method: GET
@@ -38,6 +42,8 @@
       changed_when: false
 
     - name: Probe slots endpoint using the configured worker credential
+      retries: 2
+      delay: 2
       ansible.builtin.uri:
         url: "{{ target_worker.endpoint }}/slots"
         method: GET

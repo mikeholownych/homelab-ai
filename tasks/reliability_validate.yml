@@ -1,0 +1,27 @@
+---
+- name: Require generated output for each production worker
+  when:
+    - inventory_hostname in ['ai-5820-01', 'ai-ms-s1-max-01']
+    - not ansible_check_mode
+  block:
+    - name: Load remote inference credential
+      ansible.builtin.import_tasks: ../roles/inference_health/tasks/credential.yml
+
+    - name: Verify uncached bounded generation through authenticated TLS
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/../roles/inference_health/files/watchdog.py"
+          - validate
+        stdin: >-
+          {{ {'host': inventory_hostname, 'ca': orchestrator_gateway_tls_ca_cert,
+              'workload': inference_health_workload.content | b64decode} | to_json }}
+      delegate_to: localhost
+      become: false
+      timeout: 135
+      no_log: true
+      changed_when: false
+
+    - name: Record successful same-run gate
+      ansible.builtin.set_fact:
+        reliability_validation_passed: true

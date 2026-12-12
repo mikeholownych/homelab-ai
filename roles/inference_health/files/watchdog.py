@@ -1,0 +1,201 @@
+"""Single controller tick. Credentials arrive on stdin, never in argv or state."""
+from __future__ import annotations
+
+import http.client
+import json
+import re
+import ssl
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+# Only local workers may be restarted. Never act on a gateway peer.
+HOSTS = {
+    "ai-5820-01": ("10.0.8.5", {
+        "b0-live-minicpm5-gpu0": ("aihost-llama-gpu0.service", 0, "engineering/minicpm5"),
+        "b0-live-strata-deep-worker": ("aihost-strata-worker.service", 1, "engineering/deep"),
+    }),
+    "ai-ms-s1-max-01": ("10.0.8.6", {
+        "ms-s1-hrx-loom-qwen4": ("aihost-hrx-loom.service", 0, "engineering/qwen4-loom"),
+    }),
+}
+
+
+def generated(body: dict[str, Any]) -> bool:
+    try:
+        tokens = body["usage"]["completion_tokens"]
+        if type(tokens) is not int or tokens <= 0:
+            return False
+        choice, = body["choices"]
+        message = choice["message"]
+        if choice["finish_reason"] == "stop":
+            return isinstance(message["content"], str) and bool(message["content"].strip())
+        calls = message["tool_calls"]
+        return choice["finish_reason"] == "tool_calls" and bool(calls) and all(
+            call["type"] == "function" and call["id"] and call["function"]["name"]
+            and isinstance(json.loads(call["function"]["arguments"]), dict)
+            for call in calls
+        )
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def gauge(text: str, name: str, label: str) -> float:
+    matches = re.findall(rf"^{name}\{{[^}}]*\b{re.escape(label)}[^}}]*\}}\s+([0-9.eE+-]+)$", text, re.M)
+    return float(matches[0]) if len(matches) == 1 else 0
+
+
+def pressure(text: str, gpu: int) -> bool:
+    label = f'gpu="{gpu}"'
+    total = gauge(text, "aihost_gpu_vram_total_bytes", label)
+    used = gauge(text, "aihost_gpu_vram_used_bytes", label)
+    return total > 0 and 0.98 * total <= used <= total
+
+
+def fault(worker: dict, stalled: float, vram: bool, unavailable: bool) -> bool:
+    drain = worker.get("drain", {})
+    if drain.get("state") != "active" or drain.get("inflight") != 0:
+        return False
+    if worker.get("status") == "unhealthy":
+        return worker.get("consecutive_failures", 0) >= 3
+    return worker.get("status") == "healthy" and (stalled >= 120 or (vram and unavailable))
+
+
+def confirm(state: dict, failed: bool, now: float) -> bool:
+    """Two recent observations, at most three interventions per hour."""
+    age = now - state.get("sample", 0)
+    state["sample"] = now if failed else 0
+    if failed and 30 <= age <= 300 and now - state.get("restart", 0) >= 1200:
+        state.update(sample=0, restart=now)
+        return True
+    return False
+
+
+def require_idle(result: dict) -> None:
+    if result.get("status") != "drained" or result.get("inflight") != 0:
+        raise ValueError("drain did not prove idle")
+
+
+def save(path: Path, state: dict) -> None:
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state))
+    tmp.replace(path)
+
+
+class Gateway:
+    def __init__(self, config: dict):
+        self.host, self.workers = HOSTS[config["host"]]
+        self.context = ssl.create_default_context(cafile=config["ca"])
+        self.config = config
+
+    def request(self, path: str, body: dict | None = None) -> tuple[int, Any]:
+        workload = path == "/v1/chat/completions"
+        credential = self.config["workload" if workload else "admin"].strip()
+        conn = http.client.HTTPSConnection(self.host, 8443, context=self.context, timeout=60 if workload else 8)
+        try:
+            conn.request("POST" if body is not None else "GET", path,
+                         None if body is None else json.dumps(body),
+                         {"Authorization": f"Bearer {credential}", "Content-Type": "application/json"})
+            result = conn.getresponse()
+            data = result.read(4_194_304).decode()
+            if result.status != 200 and not (result.status == 503 and (workload or path == "/health")):
+                raise ValueError("gateway request failed")
+            return result.status, data if path == "/metrics" else json.loads(data)
+        finally:
+            conn.close()
+
+    def probe(self, worker: str) -> tuple[int, dict]:
+        return self.request("/v1/chat/completions", {
+            "model": self.workers[worker][2], "cache": False, "max_tokens": 256,
+            "messages": [{"role": "user", "content": "Return just the word READY."}],
+        })
+
+    def validate(self) -> None:
+        for worker in self.workers:
+            status, result = self.probe(worker)
+            if status != 200 or result.get("model") != self.workers[worker][2] or not generated(result):
+                raise ValueError("missing generation")
+
+    def inspect(self, state_path: Path) -> dict:
+        health = self.request("/health")[1]["workers"]
+        metrics = self.request("/metrics")[1]
+        state = json.loads(state_path.read_text()) if state_path.exists() else {}
+        for worker, (unit, gpu, _) in self.workers.items():
+            view = health.get(worker, {})
+            # A slow cold start may outlast the readiness retries. Only resume
+            # a drain recorded after systemd confirmed a successful restart.
+            pending = state.get(worker, {}).get("pending")
+            if pending:
+                drain = view.get("drain", {})
+                if drain.get("state") == "drained" and drain.get("since") == pending["since"]:
+                    if view.get("status") == "healthy":
+                        self.readmit(pending)
+                    else:
+                        continue
+                del state[worker]["pending"]
+                continue
+            if view.get("status") not in ("healthy", "unhealthy") or view.get("drain", {}).get("state") != "active":
+                continue
+            stalled = gauge(metrics, "aihost_engine_stalled_seconds", f'worker_id="{worker}"')
+            vram = pressure(self.config["gpu"], gpu)
+            unavailable = False
+            if vram and view["drain"].get("inflight") == 0 and view["status"] == "healthy":
+                status, body = self.probe(worker)
+                unavailable = status == 503 and body.get("error", {}).get("code") == "pool_unavailable"
+            if confirm(state.setdefault(worker, {}), fault(view, stalled, vram, unavailable), time.time()):
+                selected = {"worker": worker, "unit": unit, "before": view["last_check_timestamp"]}
+                break
+        else:
+            selected = {}
+        save(state_path, state)
+        if selected:
+            result = self.request(f"/admin/workers/{worker}/drain", {})[1]
+            require_idle(result)
+            proof = self.request("/health")[1]["workers"][worker]
+            drain = proof["drain"]
+            require_idle({"status": drain["state"], "inflight": drain["inflight"]})
+            if not drain.get("since"):
+                raise ValueError("missing drain timestamp")
+            selected.update(since=drain["since"], before=proof["last_check_timestamp"])
+        return selected
+
+    def readmit(self, selected: dict) -> None:
+        worker = selected["worker"]
+        view = self.request("/health")[1]["workers"][worker]
+        drain = view["drain"]
+        if drain["since"] != selected["since"]:
+            raise ValueError("drain ownership changed")
+        if view["status"] != "healthy" or view["last_check_timestamp"] == selected["before"]:
+            raise ValueError("await fresh health")
+        require_idle({"status": drain["state"], "inflight": drain["inflight"]})
+        if self.request(f"/admin/workers/{worker}/undrain", {})[1]["status"] != "active":
+            raise ValueError("readmission failed")
+
+
+def main() -> None:
+    config = json.load(sys.stdin)
+    gateway = Gateway(config)
+    if sys.argv[1] == "validate":
+        gateway.validate()
+        return
+    directory = Path.home() / ".local/state/aihost-watchdog"
+    directory.mkdir(parents=True, mode=0o700, exist_ok=True)
+    path = directory / (config["host"] + ".json")
+    if sys.argv[1] == "inspect":
+        print(json.dumps(gateway.inspect(path)))
+    elif sys.argv[1] == "readmit":
+        selected = config["selected"]
+        state = json.loads(path.read_text())
+        record = state[selected["worker"]]
+        record["pending"] = selected
+        save(path, state)
+        gateway.readmit(selected)
+        del record["pending"]
+        save(path, state)
+    else:
+        raise ValueError("unknown action")
+
+
+if __name__ == "__main__":
+    main()

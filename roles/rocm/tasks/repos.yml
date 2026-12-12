@@ -34,6 +34,8 @@
       check_mode: false
 
     - name: Download ROCm ASCII-armored signing key
+      async: "{{ 0 if ansible_check_mode else 1800 }}"
+      poll: 10
       ansible.builtin.get_url:
         url: "{{ rocm_signing_key_url }}"
         dest: "{{ rocm_key_workdir.path }}/rocm.gpg.key"

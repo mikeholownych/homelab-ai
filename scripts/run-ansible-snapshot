@@ -2,7 +2,6 @@
 set -euo pipefail
 umask 0027
 
-readonly LOCK_CONTENTION_EXIT=73
 readonly ARGUMENT_EXIT=64
 readonly DIRTY_TREE_EXIT=65
 readonly FINALIZATION_FAILURE_EXIT=66
@@ -38,9 +37,7 @@ playbook_name=""
 inventory_resolved=""
 playbook_resolved=""
 ansible_config=""
-lock_helper_pid=""
-lock_helper_status_file=""
-lock_helper_release_file=""
+original_args=("$@")
 
 utc_timestamp() {
   python3 -I -c 'from datetime import datetime, timezone; print(datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))'
@@ -70,113 +67,60 @@ parent_path() {
   python3 -I -c 'import sys; from pathlib import Path; print(Path(sys.argv[1]).resolve().parent)' "$1"
 }
 
-cleanup_lock_helper() {
-  if [[ -n "$lock_helper_release_file" ]]; then
-    : >"$lock_helper_release_file"
-  fi
-  if [[ -n "$lock_helper_pid" ]]; then
-    wait "$lock_helper_pid" 2>/dev/null || true
-    lock_helper_pid=""
-  fi
-  if [[ -n "$lock_helper_status_file" ]]; then
-    rm -f "$lock_helper_status_file"
-    lock_helper_status_file=""
-  fi
-  if [[ -n "$lock_helper_release_file" ]]; then
-    rm -f "$lock_helper_release_file"
-    lock_helper_release_file=""
-  fi
-}
-
+# Carry a locked descriptor through the CLI and EXIT trap. No helper can
+# outlive an interrupted run. Revalidate descriptor identity after exec so
+# a forged environment marker cannot bypass acquisition.
 acquire_lock_file() {
-  lock_helper_status_file="$(mktemp "$lock_root/.lock-status.XXXXXX")"
-  lock_helper_release_file="$lock_root/.lock-release.$$.$RANDOM"
-  rm -f "$lock_helper_release_file"
-
-  python3 -I - "$lock_path" "$lock_helper_status_file" "$lock_helper_release_file" <<'PY' &
-import errno
+  if [[ -n "${AIHOST_SNAPSHOT_LOCK_FD:-}" ]]; then
+    python3 -I - "$lock_path" "$AIHOST_SNAPSHOT_LOCK_FD" <<'PY' || exit "$ARGUMENT_EXIT"
 import fcntl
 import os
 import stat
 import sys
-import time
 
-
-path = sys.argv[1]
-status_file = sys.argv[2]
-release_file = sys.argv[3]
-flags = os.O_RDWR | os.O_CREAT
-if hasattr(os, "O_NOFOLLOW"):
-    flags |= os.O_NOFOLLOW
-
-def write_status(value: str) -> None:
-    with open(status_file, "w", encoding="utf-8") as handle:
-        handle.write(value)
-
-try:
-    fd = os.open(path, flags, 0o640)
-except OSError as exc:
-    if exc.errno in {errno.ELOOP, errno.ENOTDIR, errno.ENOENT}:
-        write_status("LOCK_INVALID")
-        raise SystemExit(0)
-    write_status("LOCK_ERROR")
-    raise SystemExit(0)
-
-try:
-    mode = os.fstat(fd).st_mode
-    if not stat.S_ISREG(mode):
-        write_status("LOCK_INVALID")
-        raise SystemExit(0)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        write_status("LOCK_CONTENDED")
-        raise SystemExit(0)
-    write_status("LOCK_OK")
-    while not os.path.exists(release_file):
-        time.sleep(0.05)
-finally:
-    os.close(fd)
+fd = int(sys.argv[2])
+info = os.fstat(fd)
+if not stat.S_ISREG(info.st_mode) or not os.path.samestat(info, os.lstat(sys.argv[1])):
+    raise SystemExit("snapshot lock identity mismatch")
+fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
 PY
-  lock_helper_pid=$!
-
-  local lock_status=""
-  local attempts=0
-  while [[ ! -s "$lock_helper_status_file" && "$attempts" -lt 200 ]]; do
-    attempts=$((attempts + 1))
-    sleep 0.05
-  done
-  if [[ -s "$lock_helper_status_file" ]]; then
-    lock_status="$(cat "$lock_helper_status_file")"
+    snapshot_lock_fd="$AIHOST_SNAPSHOT_LOCK_FD"
+    unset AIHOST_SNAPSHOT_LOCK_FD
+    return
   fi
-  case "$lock_status" in
-    LOCK_OK)
-      chmod 0640 "$lock_path"
-      ;;
-    LOCK_CONTENDED)
-      cleanup_lock_helper
-      echo "lock contention" >&2
-      exit "$LOCK_CONTENTION_EXIT"
-      ;;
-    LOCK_INVALID)
-      cleanup_lock_helper
-      echo "lock file must be a regular non-symlink file" >&2
-      exit "$ARGUMENT_EXIT"
-      ;;
-    *)
-      cleanup_lock_helper
-      echo "failed to acquire lock file" >&2
-      exit "$ARGUMENT_EXIT"
-      ;;
-  esac
+  exec python3 -I /dev/fd/3 "$lock_path" "$BASH" "$0" "${original_args[@]}" 3<<'PY'
+import fcntl
+import os
+import stat
+import sys
+
+path, bash, *args = sys.argv[1:]
+try:
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o640)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        raise OSError("regular lock file required")
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    os.fchmod(fd, 0o640)
+except BlockingIOError:
+    print("lock contention", file=sys.stderr)
+    raise SystemExit(73)
+except OSError:
+    print("lock file must be a regular non-symlink file", file=sys.stderr)
+    raise SystemExit(64)
+os.set_inheritable(fd, True)
+os.environ["AIHOST_SNAPSHOT_LOCK_FD"] = str(fd)
+os.execv(bash, [bash, *args])
+PY
 }
 
-run_ansible_playbook() {
+run_ansible_playbook() (
+  # Keep ownership in the wrapper only. SSH may detach a multiplexing master.
+  exec {snapshot_lock_fd}>&-
   ANSIBLE_CONFIG="$ansible_config" \
   ANSIBLE_DISPLAY_ARGS_TO_STDOUT=False \
   ANSIBLE_NOCOLOR=True \
-  ansible-playbook "$@"
-}
+  timeout --kill-after=15s 1800s ansible-playbook "$@"
+)
 
 # shellcheck disable=SC2317
 finalize_on_exit() {
@@ -184,7 +128,6 @@ finalize_on_exit() {
   trap - EXIT
 
   if [[ "$run_dir_created" != "true" ]]; then
-    cleanup_lock_helper
     exit "$shell_exit"
   fi
 
@@ -287,7 +230,6 @@ PY
     final_exit="$FINALIZATION_FAILURE_EXIT"
   fi
 
-  cleanup_lock_helper
   exit "$final_exit"
 }
 
@@ -389,8 +331,6 @@ for schema_file in manifest.schema.json validation.schema.json benchmark.schema.
   fi
 done
 
-cd -- "$repo_root"
-
 readonly ALLOWLISTED_PLAYBOOKS=("site.yml" "drift-check.yml" "patch.yml" "validate.yml" "benchmark.yml" "facts-export.yml" "reboot-verify.yml" "reconcile.yml")
 playbook_name="$(basename "$playbook_arg")"
 if [[ "$playbook_arg" != "$playbook_name" ]]; then
@@ -439,6 +379,7 @@ if [[ -L "$lock_root_arg" ]] || [[ -L "$lock_root" ]]; then
 fi
 install -d -m 0750 "$lock_root"
 acquire_lock_file
+cd -- "$repo_root"
 trap finalize_on_exit EXIT
 
 # Check under ownership as well as in the scheduled recovery preflight: a

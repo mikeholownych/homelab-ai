@@ -1,0 +1,13 @@
+---
+- name: Include vault_preflight role before secret-dependent services
+  ansible.builtin.include_role:
+    name: vault_integration
+    apply:
+      tags: [site, foundation, vault, converge]
+  vars:
+    vault_integration_operation: preflight
+  when: vault_integration_enabled | default(false) | bool
+  tags:
+    - site
+    - foundation
+    - vault

@@ -1,0 +1,81 @@
+---
+# systemd reads these as root before dropping privileges. Keep renderer access
+# separate from the Grafana admin and encryption keys.
+- name: Verify Vault provenance and single-line environment values
+  ansible.builtin.assert:
+    that:
+      - item.value is string
+      - item.value is match('^[^\x00-\x1f\x7f]+\Z')
+      - ansible_check_mode or item.value == vault_integration_secret[item.field]
+    quiet: true
+  loop:
+    - field: "{{ observability_grafana_vault_admin_password_field }}"
+      value: "{{ observability_grafana_admin_password }}"
+    - field: "{{ observability_grafana_vault_secret_key_field }}"
+      value: "{{ observability_grafana_secret_key }}"
+    - field: "{{ observability_grafana_vault_renderer_token_field }}"
+      value: "{{ observability_grafana_image_renderer_token }}"
+  no_log: true
+
+- name: Create private runtime environment directory
+  ansible.builtin.file:
+    path: /run/aihost-observability
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+    follow: false
+
+- name: Refuse persistent storage before injecting Vault credentials
+  ansible.builtin.command:
+    argv: [findmnt, --noheadings, --output, FSTYPE, --target, /run/aihost-observability]
+  register: vault_secrets_mount
+  changed_when: false
+  failed_when: vault_secrets_mount.rc != 0 or vault_secrets_mount.stdout | trim != 'tmpfs'
+  when: not ansible_check_mode
+
+- name: Install isolated environment files without logging values
+  ansible.builtin.template:
+    src: "{{ role_path }}/../observability/templates/grafana-{{ item }}.env.j2"
+    dest: "/run/aihost-observability/{{ item }}.env"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: [admin, renderer]
+  diff: false
+  no_log: true
+  notify: Reload observability services
+
+# Keep the matched pair in one authenticated envelope. Only the encrypted
+# archive can reach persistent storage, even when provisioning is interrupted.
+- name: Seal a changed credential pair for autonomous recovery after reboot
+  ansible.builtin.shell: |
+    set -euo pipefail
+    umask 077
+    target=/etc/aihost-grafana.cred
+    if test -f "$target" &&
+      systemd-creds decrypt --name=grafana.tar "$target" - | tar --compare -f - admin.env renderer.env >/dev/null; then
+      exit 0
+    fi
+    stage=$(mktemp /etc/.aihost-grafana.XXXXXXXX)
+    trap 'rm -f "$stage"' EXIT
+    tar -cf - admin.env renderer.env | systemd-creds encrypt --name=grafana.tar --with-key=host - - > "$stage"
+    systemd-creds decrypt --name=grafana.tar "$stage" - | tar --compare -f - admin.env renderer.env
+    mv -f "$stage" "$target"
+    echo sealed
+  args:
+    executable: /bin/bash
+    chdir: /run/aihost-observability
+  timeout: 20
+  register: vault_secrets_seal
+  changed_when: "'sealed' in vault_secrets_seal.stdout_lines"
+  when: not ansible_check_mode
+  no_log: true
+  diff: false
+
+- name: Remove legacy persistent Grafana credentials after migration
+  ansible.builtin.file:
+    path: "{{ observability_config_dir }}/grafana/admin.env"
+    state: absent
+  diff: false
+  no_log: true

@@ -1,0 +1,132 @@
+---
+- name: Refuse partial promotion before reserving the host or changing pins
+  ansible.builtin.assert:
+    that:
+      - deploy_mode | default('manual') == 'manual'
+      - "'converge' in ansible_run_tags"
+      - "'validate' in ansible_run_tags"
+      - ansible_skip_tags | length == 0
+    fail_msg: Use site.yml --tags fence,converge,validate,promote without exclusions.
+  when: "'promote' in ansible_run_tags"
+
+- name: Refuse to start serving changes if ownership or pins changed during host preparation
+  ansible.builtin.script:
+    cmd: >-
+      {{ playbook_dir }}/../roles/reconcile_controller/files/deployment_fence.py
+      {{ inventory_hostname }} verify --owner {{ reliability_lease_owner | quote }}
+      --pins {{ reliability_effective_pins | to_json | b64encode }}
+    executable: /usr/bin/python3
+  changed_when: false
+  no_log: true
+  when:
+    - not ansible_check_mode
+    - deploy_mode | default('manual') == 'manual'
+    - reliability_fenced | default(false) | bool
+
+- name: Establish one deployment owner and resolve worker pins before convergence
+  when:
+    - inventory_hostname in ['ai-5820-01', 'ai-ms-s1-max-01']
+    - not ansible_check_mode
+    - not (reliability_fenced | default(false) | bool)
+  vars:
+    fence_mode: "{{ deploy_mode | default('manual') }}"
+    fence_script: "{{ playbook_dir }}/../roles/reconcile_controller/files/deployment_fence.py"
+  block:
+    - name: Require a known deployment mode
+      ansible.builtin.assert:
+        that:
+          - reliability_pins | default({}) | pins_match_routes(orchestrator_gateway_workers | default([]))
+          - fence_mode in ['manual', 'scheduled']
+          - fence_mode == 'manual' or not (reliability_pins | default({}))
+
+    - name: Bound remote transfers by this writer lifetime before taking ownership
+      ansible.builtin.set_fact:
+        reliability_transfer_deadline: >-
+          {{ now(fmt='%s') | int +
+             (reliability_lease_ttl | default(1800) | int if fence_mode == 'manual' else 1650) }}
+
+    - name: Reserve target before inspecting the controller to close concurrent start races
+      ansible.builtin.script:
+        cmd: >-
+          {{ fence_script }} {{ inventory_hostname }} reserve
+          --ttl {{ reliability_lease_ttl | default(1800) | int }}
+        executable: /usr/bin/python3
+      register: fence_reservation
+      no_log: true
+      when: fence_mode == 'manual'
+
+    # A later import can overwrite a register with a skipped result. Facts survive across plays.
+    - name: Retain the owner only in memory for this deployment
+      ansible.builtin.set_fact:
+        reliability_lease_owner: "{{ fence_reservation.stdout | from_json }}"
+      no_log: true
+      when: fence_mode == 'manual'
+
+    - name: Fail fast if reconciliation or recovery was already running
+      ansible.builtin.command:
+        argv: [systemctl, --user, show, --property=ActiveState, --value, "{{ item }}"]
+      delegate_to: localhost
+      become: false
+      timeout: 10
+      register: fence_service
+      changed_when: false
+      failed_when: fence_service.rc != 0 or fence_service.stdout not in ['inactive', 'failed']
+      loop:
+        - >-
+          {{ 'aihost-reconcile.service' if inventory_hostname == 'ai-5820-01'
+             else 'aihost-reconcile-ai-ms-s1-max-01.service' }}
+        - aihost-watchdog.service
+      when: fence_mode == 'manual'
+
+    - name: Stage a provisional worker pin set under the current owner
+      ansible.builtin.script:
+        cmd: >-
+          {{ fence_script }} {{ inventory_hostname }} manual --owner {{ reliability_lease_owner | quote }}
+          --pins {{ reliability_pins | default({}) | to_json | b64encode }}
+        executable: /usr/bin/python3
+      register: fence_manual
+      no_log: true
+      changed_when: reliability_pins | default({}) | length > 0
+      when: fence_mode == 'manual'
+
+    - name: Recheck target lease and merge provisional pins on scheduled convergence
+      ansible.builtin.script:
+        cmd: "{{ fence_script }} {{ inventory_hostname }} scheduled"
+        executable: /usr/bin/python3
+      register: fence_scheduled
+      changed_when: false
+      when: fence_mode == 'scheduled'
+
+    - name: Preserve the effective candidate for promotion
+      ansible.builtin.set_fact:
+        reliability_effective_pins: >-
+          {{ (fence_manual.stdout if fence_mode == 'manual' else fence_scheduled.stdout) | from_json }}
+
+    - name: Refuse to misattribute a pinned runtime to a different gateway identity
+      ansible.builtin.assert:
+        that: reliability_effective_pins | pins_match_routes(orchestrator_gateway_workers | default([]))
+
+    - name: Overlay allowlisted pins on the inventory
+      ansible.builtin.set_fact:
+        "{{ item.key }}": "{{ item.value }}"
+      loop: "{{ reliability_effective_pins | dict2items }}"
+
+    - name: Reject higher precedence variables shadowing selected pins
+      ansible.builtin.assert:
+        that: lookup('ansible.builtin.vars', item.key) == item.value
+      loop: "{{ reliability_effective_pins | dict2items }}"
+
+    # The production SYCL worker has an explicit image_ref which wins over the role digest.
+    - name: Keep GPU zero worker image aligned with the selected container digest
+      ansible.builtin.set_fact:
+        llama_cpp_container_workers: >-
+          {{ llama_cpp_container_workers | combine(
+             {'worker1': {'image_ref': llama_cpp_container_image ~ '@' ~ llama_cpp_container_digest}},
+             recursive=true) }}
+      when:
+        - "'llama_cpp_container_digest' in reliability_effective_pins"
+        - llama_cpp_container_workers.worker1 is defined
+
+    - name: Record the fence for imported plays in this run only
+      ansible.builtin.set_fact:
+        reliability_fenced: true

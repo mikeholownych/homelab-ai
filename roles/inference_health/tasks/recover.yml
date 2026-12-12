@@ -1,0 +1,66 @@
+---
+- name: Read workload identity for targeted pool checks
+  ansible.builtin.import_tasks: credential.yml
+
+- name: Load the remote admin credential
+  ansible.builtin.slurp:
+    src: "{{ orchestrator_gateway_clients_dir | default('/etc/local-ai/orchestrator/clients') }}/ansible-admin.token"
+  become: true
+  no_log: true
+  register: inference_health_admin
+
+- name: Check freshness before attributing idle memory pressure
+  ansible.builtin.stat:
+    path: "{{ monitoring_metrics_textfile_dir | default('/var/lib/local-ai/metrics') }}/gpu.prom"
+    get_checksum: false
+  register: inference_health_snapshot
+
+- name: Read the GPU exporter snapshot if available
+  ansible.builtin.slurp:
+    src: "{{ monitoring_metrics_textfile_dir | default('/var/lib/local-ai/metrics') }}/gpu.prom"
+  register: inference_health_gpu
+  no_log: true
+  when:
+    - inference_health_snapshot.stat.isreg | default(false)
+    - 0 <= now(utc=true, fmt='%s') | int - inference_health_snapshot.stat.mtime <= 120
+
+- name: Inspect health and drain at most one confirmed idle fault
+  ansible.builtin.command:
+    argv: ["{{ ansible_playbook_python }}", "{{ role_path }}/files/watchdog.py", inspect]
+    stdin: >-
+      {{ {'host': inventory_hostname, 'ca': orchestrator_gateway_tls_ca_cert,
+          'workload': inference_health_workload.content | b64decode,
+          'admin': inference_health_admin.content | b64decode,
+          'gpu': inference_health_gpu.content | default('') | b64decode} | to_json }}
+  delegate_to: localhost
+  become: false
+  timeout: 165
+  no_log: true
+  register: inference_health_inspect
+  changed_when: (inference_health_inspect.stdout | from_json) | length > 0
+
+- name: Restart only after the gateway attests zero in flight
+  ansible.builtin.systemd_service:
+    name: "{{ (inference_health_inspect.stdout | from_json).unit }}"
+    state: restarted
+  become: true
+  timeout: 300
+  when: (inference_health_inspect.stdout | from_json).unit is defined
+
+- name: Readmit only after fresh healthy telemetry while drained
+  ansible.builtin.command:
+    argv: ["{{ ansible_playbook_python }}", "{{ role_path }}/files/watchdog.py", readmit]
+    stdin: >-
+      {{ {'host': inventory_hostname, 'ca': orchestrator_gateway_tls_ca_cert,
+          'admin': inference_health_admin.content | b64decode,
+          'selected': inference_health_inspect.stdout | from_json} | to_json }}
+  delegate_to: localhost
+  become: false
+  no_log: true
+  timeout: 22
+  register: inference_health_ready
+  until: inference_health_ready.rc == 0
+  retries: 7
+  delay: 15
+  changed_when: true
+  when: (inference_health_inspect.stdout | from_json).unit is defined

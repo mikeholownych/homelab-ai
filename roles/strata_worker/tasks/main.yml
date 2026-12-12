@@ -3,16 +3,18 @@
   ansible.builtin.include_tasks:
     file: instance.yml
     apply:
-      tags:
-        - strata_worker
-  loop: "{{ strata_workers }}"
+      tags: [converge, inference, strata, runtime, site, strata_worker]
+  loop: "{{ strata_worker_instances }}"
   loop_control:
     loop_var: strata_worker_instance
     label: "{{ strata_worker_instance.service_name }}"
-  when: strata_workers | length > 0
+  when: strata_worker_instances | length > 0
 
 - name: Configure the legacy Strata worker
-  ansible.builtin.include_tasks: instance.yml
+  ansible.builtin.include_tasks:
+    file: instance.yml
+    apply:
+      tags: [converge, inference, strata, runtime, site]
   vars:
     strata_worker_instance:
       cli: "{{ strata_worker_cli }}"
@@ -27,4 +29,4 @@
       start_timeout: "{{ strata_worker_start_timeout }}"
       retired_units: "{{ strata_worker_retired_units }}"
       retired_unit_files: "{{ strata_worker_retired_unit_files }}"
-  when: strata_workers | length == 0 and strata_worker_enabled | bool
+  when: strata_worker_instances | length == 0 and strata_worker_enabled | bool

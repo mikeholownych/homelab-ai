@@ -19,19 +19,7 @@ exec /var/lib/local-ai/inferssd-eval/releases/261122.341-4cb86d291ae7/venv/bin/i
 WRAP
 chmod 755 "$ROOT/bin/inferssd"
 
-# Stop leftovers from prior eval runs only
-if [[ -f "$RUN/serve.pid" ]]; then
-  old=$(cat "$RUN/serve.pid" || true)
-  if [[ -n "${old:-}" ]] && kill -0 "$old" 2>/dev/null; then
-    kill "$old" 2>/dev/null || true
-    sleep 2
-    kill -9 "$old" 2>/dev/null || true
-  fi
-fi
-# Also stop any process listening on our eval port
-fuser -k "${PORT}/tcp" 2>/dev/null || true
-sleep 1
-
+"$ROOT/bin/inferssd_stop_eval.sh" "$PORT"
 {
   echo "ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   awk '/^(MemTotal|MemAvailable|SwapTotal|SwapFree|Cached|Buffers|Committed_AS):/{print}' /proc/meminfo

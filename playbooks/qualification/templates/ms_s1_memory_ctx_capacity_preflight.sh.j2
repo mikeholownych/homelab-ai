@@ -1,0 +1,24 @@
+set -eu
+{
+  echo "=== PREFLIGHT $(date -u +%Y-%m-%dT%H:%M:%SZ) ==="
+  systemctl is-active llama-hip-qwen3-8-27b.service
+  systemctl is-active aihost-orchestrator-gateway.service || true
+  ss -lntp | awk 'NR==1 || /:(8101|8190|8010)\b/'
+  echo "--- mem ---"
+  awk '/^(MemAvailable|SwapFree|SwapTotal):/ {print}' /proc/meminfo
+  echo "--- gtt ---"
+  for f in /sys/class/drm/card*/device/mem_info_gtt_total /sys/class/drm/card*/device/mem_info_gtt_used /sys/class/drm/card*/device/mem_info_vram_total; do
+    [ -r "$f" ] && echo "$f=$(cat "$f")"
+  done
+  echo "--- model ---"
+  ls -la "{{ memqual_model_host_path }}"
+  test -f "{{ memqual_model_host_path }}"
+  # Refuse if test port already bound
+  if ss -lntp | awk '{print $4}' | grep -E ':({{ memqual_test_port }})$' >/dev/null; then
+    echo "PORT_IN_USE {{ memqual_test_port }}"
+    exit 20
+  fi
+  # Active request heuristic: slots busy via /props not available without key here; check load
+  echo "--- load ---"
+  uptime
+} | tee "{{ memqual_remote_tmp }}/preflight.txt"

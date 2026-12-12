@@ -25,6 +25,8 @@
   tags: [reconcile]
 
 - name: Check out the pinned snapshot
+  async: "{{ 0 if ansible_check_mode else 1800 }}"
+  poll: 10
   ansible.builtin.git:
     repo: "{{ reconcile_controller_source_repo }}"
     dest: "{{ reconcile_controller_snapshot_dir }}"

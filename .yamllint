@@ -4,6 +4,8 @@ extends: default
 ignore: |
   .git/
   .venv/
+  .venv-gateway-test/
+  evidence/gateway-breakpoint/
   .worktrees/
   .claude/
   .ansible/

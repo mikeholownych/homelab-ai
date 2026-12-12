@@ -255,7 +255,7 @@
       changed_when: >-
         vault_platform_credentials_result.rc == 0 and
         (vault_platform_credentials_result.stdout | from_json).changed | bool
-      no_log: false
+      no_log: true
   rescue:
     - name: Retry idempotent T5820 convergence after a lost or failed result
       when: vault_platform_credentials_remote_attempted | default(false) | bool
@@ -270,7 +270,7 @@
           changed_when: >-
             vault_platform_credentials_retry.rc == 0 and
             (vault_platform_credentials_retry.stdout | from_json).changed | bool
-          no_log: false
+          no_log: true
       rescue:
         - name: Restore the previous OpenCode file when T5820 reconciliation fails
           ansible.builtin.command:

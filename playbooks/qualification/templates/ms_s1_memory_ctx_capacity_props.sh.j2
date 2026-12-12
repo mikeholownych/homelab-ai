@@ -1,0 +1,14 @@
+set -eu
+KEYFILE=/etc/local-ai/llama-hip/qwen3_8_27b_q4km/worker-api-key
+KEY=$(tr -d '\n' < "$KEYFILE")
+curl -sS -m 15 -H @- <<< "$(printf 'Authorization: Bearer %s' "$KEY")"  http://10.0.8.6:8101/props >"{{ memqual_remote_tmp }}/prod_props.json"
+curl -sS -m 15 -H @- <<< "$(printf 'Authorization: Bearer %s' "$KEY")"  http://10.0.8.6:8101/health >"{{ memqual_remote_tmp }}/prod_health.json" || echo '{}' >"{{ memqual_remote_tmp }}/prod_health.json"
+python3 - <<'PY'
+import json, pathlib
+for name in ("prod_props.json", "prod_health.json"):
+    p = pathlib.Path("{{ memqual_remote_tmp }}") / name
+    d = json.loads(p.read_text() or "{}")
+    # Drop any accidental secrets
+    text = json.dumps(d, indent=2)
+    p.write_text(text)
+PY

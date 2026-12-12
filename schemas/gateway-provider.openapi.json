@@ -8,6 +8,34 @@
   "servers": [{"url": "https://{gateway}:8443", "variables": {"gateway": {"default": "gateway.local"}}}],
   "security": [{"BearerAuth": []}],
   "paths": {
+    "/v1/responses": {
+      "post": {
+        "operationId": "createResponse",
+        "summary": "Generate a stateless response through the chat gateway",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+          "type": "object", "required": ["input"],
+          "properties": {
+            "model": {"type": "string"}, "instructions": {"type": "string"},
+            "input": {"oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "object"}}]},
+            "stream": {"type": "boolean"}, "max_output_tokens": {"type": "integer", "minimum": 1}
+          }
+        }}}},
+        "responses": {
+          "200": {"description": "Generated response or response events", "content": {
+            "application/json": {"schema": {"type": "object"}},
+            "text/event-stream": {"schema": {"type": "string"}}
+          }},
+          "400": {"$ref": "#/components/responses/InvalidRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "422": {"$ref": "#/components/responses/Unsupported"},
+          "429": {"$ref": "#/components/responses/Overloaded"},
+          "502": {"$ref": "#/components/responses/InvalidProviderResponse"},
+          "503": {"$ref": "#/components/responses/Unavailable"},
+          "504": {"$ref": "#/components/responses/Deadline"}
+        }
+      }
+    },
     "/v1/chat/completions": {
       "post": {
         "operationId": "createChatCompletion",

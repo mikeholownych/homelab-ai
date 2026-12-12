@@ -140,6 +140,8 @@
     - llama_cpp_sycl_icx_probe.rc != 0
 
 - name: Clone pinned llama.cpp source at the declared commit
+  async: "{{ 0 if ansible_check_mode else 1800 }}"
+  poll: 10
   ansible.builtin.git:
     repo: "{{ llama_cpp_sycl_git_repo }}"
     dest: "{{ llama_cpp_sycl_build_dir }}"
@@ -150,6 +152,8 @@
   tags: [inference, runtime, llama_cpp]
 
 - name: Configure llama.cpp with the pinned SYCL flags
+  async: "{{ 0 if ansible_check_mode else 1800 }}"
+  poll: 10
   ansible.builtin.command:
     argv: "{{ ['cmake', '-B', llama_cpp_sycl_build_dir ~ '/build-sycl', '-S', llama_cpp_sycl_build_dir]
               + llama_cpp_sycl_cmake_args }}"
@@ -161,6 +165,8 @@
   tags: [inference, runtime, llama_cpp]
 
 - name: Compile llama.cpp SYCL binaries
+  async: "{{ 0 if ansible_check_mode else 1800 }}"
+  poll: 10
   ansible.builtin.command:
     argv:
       - cmake

@@ -1,0 +1,8 @@
+---
+- name: Apply orchestrator_gateway role
+  ansible.builtin.import_role:
+    name: orchestrator_gateway
+  when:
+    - capabilities.inference | default(false) | bool
+    - orchestrator_gateway_enabled | default(false) | bool
+  tags: [inference, runtime, orchestrator]

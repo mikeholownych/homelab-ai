@@ -1,0 +1,157 @@
+set -eu
+cd /var/lib/aihost-runtime
+export XDG_RUNTIME_DIR=/run/user/{{ memqual_runtime_uid }}
+export HOME=/var/lib/aihost-runtime
+RUNTIME="sudo -u {{ memqual_runtime_user }} --preserve-env=XDG_RUNTIME_DIR,HOME"
+IMG="{{ memqual_image }}"
+NAME="{{ memqual_test_name }}"
+PORT="{{ memqual_test_port }}"
+MODEL="{{ memqual_model_container_path }}"
+ALIAS="{{ memqual_model_alias }}"
+EXTRA="{{ memqual_extra_args }}"
+OUTDIR="{{ memqual_remote_tmp }}/ladder"
+mkdir -p "$OUTDIR"
+SUMMARY="$OUTDIR/summary.jsonl"
+: > "$SUMMARY"
+
+sample_mem() {
+  local tag="$1"
+  {
+    echo "tag=$tag ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    awk '/^(MemAvailable|SwapFree):/ {print}' /proc/meminfo
+    for f in /sys/class/drm/card*/device/mem_info_gtt_used; do [ -r "$f" ] && echo "gtt_used=$(cat "$f")"; done
+    for f in /sys/class/drm/card*/device/mem_info_gtt_total; do [ -r "$f" ] && echo "gtt_total=$(cat "$f")"; done
+  } >> "$OUTDIR/mem_samples.txt"
+}
+
+stop_test() {
+  $RUNTIME podman rm -f "$NAME" >/dev/null 2>&1 || true
+}
+
+start_test() {
+  local ctx="$1"
+  local log="$OUTDIR/start-${ctx}.log"
+  stop_test
+  sample_mem "pre_start_${ctx}"
+  # shellcheck disable=SC2086
+  $RUNTIME podman run -d --rm --name "$NAME" \
+    --network host --security-opt no-new-privileges \
+    --device /dev/kfd --device /dev/dri --group-add keep-groups \
+    -v /var/lib/local-ai/models:/models:ro \
+    "$IMG" \
+    -m "$MODEL" -c "$ctx" \
+    --host 127.0.0.1 --port "$PORT" \
+    --alias "$ALIAS" \
+    $EXTRA >"$OUTDIR/cid-${ctx}.txt" 2>"$log" || {
+      echo "start_failed ctx=$ctx" | tee -a "$log"
+      return 1
+    }
+  # Wait for health
+  local started=$SECONDS
+  if timeout 180 curl --retry 90 --retry-connrefused --retry-all-errors --retry-delay 2 \
+      -sf -m 3 "http://127.0.0.1:${PORT}/health" >/dev/null; then
+    echo "ready_s=$((SECONDS-started))" | tee "$OUTDIR/ready-${ctx}.txt"
+    sample_mem "ready_${ctx}"
+    curl -sS -m 10 "http://127.0.0.1:${PORT}/props" >"$OUTDIR/props-${ctx}.json" || true
+    return 0
+  fi
+  sample_mem "exited_${ctx}"
+  echo "health_timeout ctx=$ctx" | tee -a "$log"
+  $RUNTIME podman logs "$NAME" >"$OUTDIR/logs-${ctx}.txt" 2>&1 || true
+  return 1
+}
+
+abort_pressure() {
+  local avail swapfree
+  avail=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+  swapfree=$(awk '/^SwapFree:/ {print $2}' /proc/meminfo)
+  swaptotal=$(awk '/^SwapTotal:/ {print $2}' /proc/meminfo)
+  # Stop if MemAvailable < 8 GiB or swap used > 512 MiB
+  if [ "$avail" -lt $((8*1024*1024)) ]; then
+    echo "ABORT low_mem_available_kb=$avail"
+    return 0
+  fi
+  used_swap=$((swaptotal - swapfree))
+  if [ "$used_swap" -gt $((512*1024)) ]; then
+    echo "ABORT swap_used_kb=$used_swap"
+    return 0
+  fi
+  return 1
+}
+
+for CTX in {{ memqual_ctx_ladder | join(' ') }}; do
+  echo "=== CTX $CTX ===" | tee -a "$OUTDIR/run.txt"
+  if abort_pressure; then
+    echo "{\"ctx\":$CTX,\"result\":\"aborted_pressure\"}" >> "$SUMMARY"
+    break
+  fi
+  if ! start_test "$CTX"; then
+    echo "{\"ctx\":$CTX,\"result\":\"startup_fail\"}" >> "$SUMMARY"
+    stop_test
+    # Do not continue to larger sizes after startup failure
+    break
+  fi
+  # Confirm advertised n_ctx
+  NCTX=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print((d.get("default_generation_settings") or {}).get("n_ctx"))' "$OUTDIR/props-${CTX}.json" 2>/dev/null || echo null)
+  echo "advertised_n_ctx=$NCTX" | tee -a "$OUTDIR/run.txt"
+  if [ "$NCTX" != "$CTX" ] && [ "$NCTX" != "null" ]; then
+    echo "{\"ctx\":$CTX,\"result\":\"n_ctx_mismatch\",\"advertised\":$NCTX}" >> "$SUMMARY"
+    stop_test
+    break
+  fi
+  # Fill ~92% of context, reserve room for output
+  TARGET=$CTX
+  RESERVE=256
+  PROBE_OUT="$OUTDIR/probe-${CTX}.json"
+  sample_mem "pre_probe_${CTX}"
+  set +e
+  python3 "{{ memqual_remote_tmp }}/bin/ctx_fill_probe.py" \
+    --base "http://127.0.0.1:${PORT}" \
+    --target-tokens "$TARGET" \
+    --reserve-out "$RESERVE" \
+    --model "$ALIAS" \
+    --timeout 3600 \
+    --out "$PROBE_OUT" >"$OUTDIR/probe-${CTX}.stdout" 2>"$OUTDIR/probe-${CTX}.stderr"
+  PRC=$?
+  set -e
+  sample_mem "post_probe_${CTX}"
+  $RUNTIME podman logs "$NAME" >"$OUTDIR/logs-${CTX}.txt" 2>&1 || true
+  python3 - <<PY >> "$SUMMARY"
+import json
+ctx=$CTX
+try:
+  d=json.load(open("$PROBE_OUT"))
+except Exception as e:
+  print(json.dumps({"ctx":ctx,"result":"probe_unreadable","error":str(e)}))
+  raise SystemExit
+integrity=d.get("integrity") or {}
+ok = (d.get("http_status")==200 and d.get("near_target") and all(integrity.get(k) for k in ("start_ok","mid_ok","end_ok")))
+print(json.dumps({
+  "ctx": ctx,
+  "result": "pass" if ok else "fail",
+  "http_status": d.get("http_status"),
+  "prompt_tokens": d.get("prompt_tokens"),
+  "near_target": d.get("near_target"),
+  "integrity": integrity,
+  "elapsed_s": d.get("elapsed_s"),
+  "timings": d.get("timings"),
+  "fill_ratio": d.get("fill_ratio"),
+  "props_n_ctx": d.get("props_n_ctx"),
+  "probe_rc": $PRC,
+}))
+PY
+  # Stop between sizes; if fail, stop ladder
+  stop_test
+  sample_mem "stopped_${CTX}"
+  if abort_pressure; then
+    echo "{\"ctx\":$CTX,\"result\":\"aborted_pressure_after\"}" >> "$SUMMARY"
+    break
+  fi
+  # Continue only if last result was pass
+  LAST=$(tail -n1 "$SUMMARY")
+  echo "$LAST" | grep -q '"result": "pass"' || break
+done
+
+stop_test
+sample_mem final
+echo done

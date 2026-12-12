@@ -1,0 +1,9 @@
+set -eu
+{
+  date -u +%Y-%m-%dT%H:%M:%SZ
+  awk '/^(MemAvailable|SwapFree|SwapTotal|MemTotal):/ {print}' /proc/meminfo
+  for f in /sys/class/drm/card*/device/mem_info_gtt_used /sys/class/drm/card*/device/mem_info_gtt_total /sys/class/drm/card*/device/mem_info_vram_used; do
+    [ -r "$f" ] && echo "$f=$(cat "$f")"
+  done
+  amd-smi metric --mem-usage 2>/dev/null | head -40 || true
+} > "{{ memqual_remote_tmp }}/mem_before.txt"

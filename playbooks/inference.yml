@@ -7,6 +7,10 @@
   gather_facts: true
   become: true
   pre_tasks:
+    - name: Fence manual deployments and resolve scheduled pins
+      ansible.builtin.import_tasks: ../tasks/reliability_fence.yml
+      tags: [always, fence]
+
     - name: Apply declared inference API firewall allowlist before gateway activation
       community.general.ufw:
         rule: allow
@@ -105,13 +109,16 @@
       tags: [inference, runtime, hrx_loom]
 
     - name: Verify recovery released the gateway and Loom listeners
+      retries: 2
+      delay: 2
       ansible.builtin.wait_for:
         host: "{{ item.host }}"
         port: "{{ item.port }}"
         state: stopped
         timeout: 30
       loop:
-        - {host: "{{ orchestrator_gateway_bind_host | default('127.0.0.1') }}", port: "{{ orchestrator_gateway_port | default(8010) }}"}
+        - host: "{{ orchestrator_gateway_bind_host | default('127.0.0.1') }}"
+          port: "{{ orchestrator_gateway_port | default(8010) }}"
         - {host: "{{ hrx_loom_listen.split(':')[0] }}", port: "{{ hrx_loom_listen.split(':')[1] | int }}"}
       when:
         - hrx_loom_recovery_mode | default(false) | bool
@@ -178,47 +185,8 @@
     - role: xpu_smi_log_filter
       when: capabilities.gpu | default(false) | bool
       tags: [inference, logging, xpu_log]
-    - role: llama_cpp_container
-      when:
-        - capabilities.gpu | default(false) | bool
-        - capabilities.inference | default(false) | bool
-        - llama_cpp_container_enabled | default(false) | bool
-      tags: [inference, runtime, llama]
-    - role: strata_worker
-      when:
-        - capabilities.gpu | default(false) | bool
-        - capabilities.inference | default(false) | bool
-        - strata_worker_enabled | default(false) | bool
-      tags: [inference, runtime, strata]
-    - role: inference_service
-      when:
-        - capabilities.gpu | default(false) | bool
-        - capabilities.inference | default(false) | bool
-        - inference_service_enabled | default(false) | bool
-        - not (hrx_loom_exclusive | default(false) | bool)
-      tags: [inference, runtime, engines]
-    - role: llama_cpp_vulkan
-      when:
-        - capabilities.gpu | default(false) | bool
-        - capabilities.inference | default(false) | bool
-        - llama_cpp_vulkan_enabled | default(false) | bool
-        - not (hrx_loom_exclusive | default(false) | bool)
-      tags: [inference, runtime, llama_cpp_vulkan]
-    - role: llama_cpp_hip
-      when:
-        - capabilities.gpu | default(false) | bool
-        - capabilities.inference | default(false) | bool
-        - llama_cpp_hip_enabled | default(false) | bool
-        - not (hrx_loom_exclusive | default(false) | bool)
-      tags: [inference, runtime, llama_cpp_hip]
-    - role: hrx_loom
-      when: hrx_loom_managed | default(false) | bool
-      tags: [inference, runtime, hrx_loom]
-    - role: orchestrator_gateway
-      when:
-        - capabilities.inference | default(false) | bool
-        - orchestrator_gateway_enabled | default(false) | bool
-      tags: [inference, runtime, orchestrator]
+    - role: inference_worker
+    - role: gateway
     - role: vllm_top_console
       when: capabilities.gpu | default(false) | bool
       tags: [inference, monitoring, console]
@@ -227,8 +195,7 @@
       tags: [inference, tooling, pytest]
     # Scheduled lifecycle timers. Declared here (all disabled in host_vars) so a timer that cannot run
     # safely is reproducibly off instead of silently failing and alerting.
-    - role: scheduled_ansible
-      tags: [inference, operations, scheduled_ansible]
+    - role: reconciler
     - role: node_exporter
       when: node_exporter_enabled | default(false) | bool
       tags: [inference, monitoring, node_exporter]
@@ -245,18 +212,65 @@
       ansible.builtin.meta: flush_handlers
       tags: [inference, runtime, orchestrator]
 
-    - name: Verify strict local gateway health and scheduler state for exclusive Loom
-      ansible.builtin.uri:
-        url: "http://127.0.0.1:{{ orchestrator_gateway_port | default(8010) }}/health?strict=true"
-        status_code: 200
-        return_content: true
-        timeout: 15
-      register: hrx_loom_gateway_health
+    - name: Verify orchestrator gateway service is active
+      ansible.builtin.systemd_service:
+        name: aihost-orchestrator-gateway.service
+      register: _inference_gateway_service_status
       when:
+        - orchestrator_gateway_enabled | default(false) | bool
+        - not ansible_check_mode
+      failed_when: _inference_gateway_service_status.status.ActiveState | default('') != 'active'
+      tags: [inference, runtime, orchestrator]
+
+    - name: Load the gateway monitoring identity
+      ansible.builtin.import_tasks: ../roles/inference_health/tasks/credential.yml
+      when:
+        - orchestrator_gateway_enabled | default(false) | bool
+        - not ansible_check_mode
+      tags: [inference, runtime, orchestrator, hrx_loom, validate]
+
+    - name: Verify gateway responds to authenticated health check
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ orchestrator_gateway_port | default(8010) }}/health"
+        headers:
+          Authorization: "Bearer {{ inference_health_workload.content | b64decode | trim }}"
+        status_code: 200
+        timeout: 5
+        follow_redirects: none
+        use_proxy: false
+      no_log: true
+      register: _inference_gateway_health
+      until: _inference_gateway_health.status | default(0) == 200
+      retries: 5
+      delay: 2
+      when:
+        - orchestrator_gateway_enabled | default(false) | bool
+        - not (hrx_loom_enabled | default(false) | bool)
+        - not ansible_check_mode
+      tags: [inference, runtime, orchestrator, validate]
+
+    - name: Verify strict remote gateway health for exclusive Loom
+      ansible.builtin.uri:
+        url: "https://{{ orchestrator_gateway_remote_host }}:8443/health?strict=true"
+        headers:
+          Authorization: "Bearer {{ inference_health_workload.content | b64decode | trim }}"
+        ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+        follow_redirects: none
+        use_proxy: false
+        status_code: 200
+        timeout: 15
+      no_log: true
+      register: hrx_loom_gateway_health
+      until: hrx_loom_gateway_health.status | default(0) == 200
+      retries: 3
+      delay: 5
+      delegate_to: localhost
+      become: false
+      when: &loom_gate
         - hrx_loom_enabled | default(false) | bool
         - hrx_loom_managed | default(false) | bool
         - not ansible_check_mode
-      tags: [inference, runtime, hrx_loom]
+      tags: &loom_gate_tags [inference, runtime, hrx_loom, orchestrator, validate]
 
     - name: Require the Qwen4 worker to be healthy and schedulable
       ansible.builtin.assert:
@@ -268,135 +282,34 @@
           - hrx_loom_gateway_health.json.scheduler.total_workers | default(0) | int == 1
           - hrx_loom_gateway_health.json.workers[hrx_loom_worker_id].circuit_breaker | default('open') == 'closed'
         fail_msg: "Gateway health, Qwen4 scheduling, or circuit breaker verification failed."
-      when:
-        - hrx_loom_enabled | default(false) | bool
-        - hrx_loom_managed | default(false) | bool
-        - not ansible_check_mode
-      tags: [inference, runtime, hrx_loom]
+      when: *loom_gate
+      tags: *loom_gate_tags
 
-    - name: Read qualification credential for gateway parity probes
-      ansible.builtin.slurp:
-        src: /etc/local-ai/orchestrator/clients/qualification.token
-      become: true
-      no_log: true
-      register: hrx_loom_gateway_qualification_token
-      when:
-        - hrx_loom_enabled | default(false) | bool
-        - hrx_loom_managed | default(false) | bool
-        - not ansible_check_mode
-      tags: [inference, runtime, hrx_loom]
-
-    - name: Verify Qwen4 model and public alias are listed by the gateway
+    - name: Verify Qwen4 public alias through remote TLS
       ansible.builtin.uri:
-        url: "https://{{ orchestrator_gateway_remote_host }}:{{ orchestrator_gateway_remote_port | default(8443) }}/v1/models"
+        url: "https://{{ orchestrator_gateway_remote_host }}:8443/v1/models"
         headers:
-          Authorization: "Bearer {{ hrx_loom_gateway_qualification_token.content | b64decode | trim }}"
-        ca_path: "{{ playbook_dir }}/../evidence/{{ inventory_hostname }}/gateway-ca.crt"
+          Authorization: "Bearer {{ inference_health_workload.content | b64decode | trim }}"
+        ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+        follow_redirects: none
+        use_proxy: false
         status_code: 200
-        return_content: true
         timeout: 15
-      register: hrx_loom_gateway_models
-      delegate_to: localhost
-      become: false
-      when:
-        - hrx_loom_enabled | default(false) | bool
-        - hrx_loom_managed | default(false) | bool
-        - not ansible_check_mode
-      tags: [inference, runtime, hrx_loom]
-
-    - name: Assert Qwen4 model and alias identity
-      ansible.builtin.assert:
-        that:
-          - "'engineering/qwen4-loom' in (hrx_loom_gateway_models.json.data | map(attribute='id') | list)"
-      when:
-        - hrx_loom_enabled | default(false) | bool
-        - hrx_loom_managed | default(false) | bool
-        - not ansible_check_mode
-      tags: [inference, runtime, hrx_loom]
-
-    - name: Run bounded Qwen4 gateway completion parity probe
-      ansible.builtin.uri:
-        url: "https://{{ orchestrator_gateway_remote_host }}:{{ orchestrator_gateway_remote_port | default(8443) }}/v1/chat/completions"
-        headers:
-          Authorization: "Bearer {{ hrx_loom_gateway_qualification_token.content | b64decode | trim }}"
-        ca_path: "{{ playbook_dir }}/../evidence/{{ inventory_hostname }}/gateway-ca.crt"
-        method: POST
-        body_format: json
-        body:
-          model: "alias:engineering/qwen4-loom"
-          messages:
-            - role: user
-              content: "Reply with the single word READY."
-          max_completion_tokens: 16
-          stream: false
-        status_code: [200, 503]
-        return_content: true
-        timeout: 120
-      register: hrx_loom_synthetic_completion
-      retries: 5
-      delay: 20
-      until:
-        - hrx_loom_synthetic_completion.status | default(0) == 200
-        - hrx_loom_synthetic_completion.json.usage.completion_tokens | default(0) | int > 0
-        - (hrx_loom_synthetic_completion.json.usage.completion_tokens | default(0) | int) > 0
-      delegate_to: localhost
-      become: false
-      when:
-        - hrx_loom_enabled | default(false) | bool
-        - hrx_loom_managed | default(false) | bool
-        - not ansible_check_mode
-      tags: [inference, runtime, hrx_loom]
-
-    - name: Require a non-empty synthetic completion with generated tokens
-      ansible.builtin.assert:
-        that:
-          - hrx_loom_synthetic_completion.json.choices | length > 0
-          - hrx_loom_synthetic_completion.json.choices[0].message.content | default('') | trim | length > 0
-          - hrx_loom_synthetic_completion.json.usage.completion_tokens | default(0) | int > 0
-          - hrx_loom_synthetic_completion.json.usage.completion_tokens | default(0) | int > 0
-        fail_msg: "The bounded Qwen4 synthetic completion did not generate a non-empty response."
-      when:
-        - hrx_loom_enabled | default(false) | bool
-        - hrx_loom_managed | default(false) | bool
-        - not ansible_check_mode
-      tags: [inference, runtime, hrx_loom]
-
-    - name: Verify orchestrator gateway service is active
-      ansible.builtin.systemd_service:
-        name: aihost-orchestrator-gateway.service
-      register: _inference_gateway_service_status
-      when:
-        - orchestrator_gateway_enabled | default(false) | bool
-        - not ansible_check_mode
-      failed_when: _inference_gateway_service_status.status.ActiveState | default('') != 'active'
-      tags: [inference, runtime, orchestrator]
-
-    - name: Read admin token for gateway health verification
-      ansible.builtin.slurp:
-        src: >-
-          {{ orchestrator_gateway_clients_dir | default('/etc/local-ai/orchestrator/clients') }}/{{
-             llama_cpp_container_admin_client | default('qualification') }}.token
-      register: _inference_admin_token
-      failed_when: false
       no_log: true
-      when:
-        - orchestrator_gateway_enabled | default(false) | bool
-        - not ansible_check_mode
-      tags: [inference, runtime, orchestrator]
+      register: hrx_loom_gateway_models
+      until: >-
+        'engineering/qwen4-loom' in (hrx_loom_gateway_models.json.data | default([]) | map(attribute='id') | list)
+      retries: 2
+      delay: 3
+      delegate_to: localhost
+      become: false
+      when: *loom_gate
+      tags: *loom_gate_tags
 
-    - name: Verify gateway responds to authenticated health check
-      ansible.builtin.uri:
-        url: "http://127.0.0.1:{{ orchestrator_gateway_port | default(8010) }}/health"
-        headers:
-          Authorization: "Bearer {{ _inference_admin_token.content | b64decode | trim }}"
-        status_code: [200]
-        timeout: 5
-      register: _inference_gateway_health
-      until: _inference_gateway_health.status == 200
-      retries: 30
-      delay: 2
+    - name: Validate exclusive Loom generation on scoped or scheduled convergence
+      ansible.builtin.import_tasks: ../tasks/reliability_validate.yml
       when:
-        - orchestrator_gateway_enabled | default(false) | bool
-        - not ansible_check_mode
-        - _inference_admin_token.content is defined
-      tags: [inference, runtime, orchestrator]
+        - hrx_loom_managed | default(false) | bool
+        - hrx_loom_enabled | default(false) | bool
+        - not (reliability_site_run | default(false) | bool)
+      tags: [inference, runtime, hrx_loom]

@@ -10,3 +10,7 @@
   roles:
     - role: reconcile_controller
       tags: [reconcile]
+      vars:
+        reconcile_controller_watchdog_enabled: false
+    - role: inference_health
+      tags: [reconcile, worker_watchdog]

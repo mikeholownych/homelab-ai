@@ -8,6 +8,8 @@
     mode: "0755"
 
 - name: Download Intel graphics ASCII-armored signing key
+  async: "{{ 0 if ansible_check_mode else 1800 }}"
+  poll: 10
   ansible.builtin.get_url:
     url: "{{ intel_gpu_omix_signing_key_url }}"
     dest: /tmp/intel-graphics.key

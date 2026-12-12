@@ -35,6 +35,8 @@
   tags: [gpu, runtime]
 
 - name: Download deadsnakes PPA signing key on Ubuntu 26.04
+  async: "{{ 0 if ansible_check_mode else 1800 }}"
+  poll: 10
   ansible.builtin.get_url:
     url: "{{ pytorch_xpu_deadsnakes_key_url }}"
     dest: /tmp/deadsnakes.key
@@ -125,6 +127,8 @@
   tags: [gpu, runtime]
 
 - name: Install complete immutable PyTorch XPU dependency lock with hashes
+  async: "{{ 0 if ansible_check_mode else 1800 }}"
+  poll: 10
   ansible.builtin.pip:
     requirements: "{{ pytorch_xpu_lock_path }}"
     virtualenv: "{{ pytorch_xpu_venv }}"

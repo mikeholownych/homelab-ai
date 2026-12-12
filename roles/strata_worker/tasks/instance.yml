@@ -5,6 +5,26 @@
       - strata_worker_instance.cli | length > 0
       - strata_worker_instance.config | length > 0
     fail_msg: A Strata worker needs the CLI path and the run config path.
+- name: Enforce the exclusive GPU one Strata profile and route
+  vars:
+    strata_worker_profile: >-
+      {{ lookup('ansible.builtin.file', role_path ~ '/files/' ~ strata_worker_instance.config_source) | from_json }}
+    strata_worker_routes: >-
+      {{ orchestrator_gateway_workers | selectattr('worker_id', 'equalto', 'b0-live-strata-deep-worker') | list }}
+  ansible.builtin.assert:
+    that:
+      - strata_worker_instance.port == 8001
+      - strata_worker_instance.service_name == 'aihost-strata-worker.service'
+      - strata_worker_instance.config_source == 'ai-5820-01-iq1_m-64k.json'
+      - strata_worker_instance.cli_sha256 == strata_worker_cli_sha256
+      - strata_worker_profile.gpu == 1
+      - strata_worker_profile.args[strata_worker_profile.args.index('--max-context') + 1] == '65536'
+      - strata_worker_routes | length == 1
+      - strata_worker_routes[0].gpu_assignment == ['1']
+      - strata_worker_routes[0].max_concurrency == 1
+      - strata_worker_routes[0].context_limit == 65536
+  when: inventory_hostname == 'ai-5820-01'
+
 - name: Require the Strata CLI
   ansible.builtin.stat:
     path: "{{ strata_worker_instance.cli }}"
@@ -92,13 +112,17 @@
     state: started
     enabled: true
 
-- name: Check the Strata API once
+- name: Check the Strata API after bounded startup
   ansible.builtin.shell: |
     set -eu
     if id aihost-gateway >/dev/null 2>&1; then RUN="runuser -u aihost-gateway --"; else RUN=""; fi
     $RUN curl -sf -m 5 "http://{{ strata_worker_instance.host }}:{{ strata_worker_instance.port }}/v1/models" >/dev/null
   args:
     executable: /bin/bash
-  timeout: "{{ strata_worker_instance.start_timeout | default(900) }}"
+  timeout: 8
+  register: strata_worker_ready
+  until: strata_worker_ready.rc == 0
+  retries: 7
+  delay: 10
   changed_when: false
   no_log: true

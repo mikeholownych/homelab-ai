@@ -7,6 +7,8 @@ StartLimitIntervalSec=300s
 StartLimitBurst=3
 
 [Service]
+OOMScoreAdjust=300
+MemoryMax=80%
 SuccessExitStatus=143
 Type=simple
 User={{ llama_cpp_vulkan_user }}
@@ -34,12 +36,12 @@ ExecStart=/usr/bin/podman run --rm --name {{ llama_worker.container_name }} \
   --api-key-file /cfg/api-key \
 {% endif %}
   {{ (llama_worker.args | default(llama_cpp_vulkan_default_args)) | join(' ') }}
-ExecStop=/usr/bin/podman stop -t 20 {{ llama_worker.container_name }}
+ExecStop=/usr/bin/podman stop -t 10 {{ llama_worker.container_name }}
 Restart=on-failure
 RestartSec=10s
 TimeoutStartSec=900s
-TimeoutStopSec=60s
-KillMode=control-group
+TimeoutStopSec=15
+KillMode=mixed
 LimitNOFILE=65536
 LimitMEMLOCK=infinity
 Delegate=yes

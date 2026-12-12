@@ -64,6 +64,7 @@ class EvidenceRoleTests(unittest.TestCase):
             "---\n"
             "- hosts: localhost\n"
             "  gather_facts: false\n"
+            "  become: false\n"
             "  roles:\n"
             "    - role: evidence\n"
             "      vars:\n"

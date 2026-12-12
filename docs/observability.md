@@ -91,6 +91,16 @@ no credential is committed and none is derived from another. The role fails clos
 (assert) if any of the three is missing, empty or equal to another. The AppRole used
 for the run needs `read` on `secret/data/local-ai/observability/*` (see `docs/vault.md`).
 
+Grafana and the renderer use separate root-only files in verified tmpfs
+(`/run/aihost-observability/`). Only the renderer token is shared.
+On migration rotate the renderer token in Vault because older units embedded it.
+The role seals the pair with the machine-specific systemd host key for reboot.
+The dependent `aihost-observability-secrets.service` restores the authenticated
+archive from `/etc/aihost-grafana.cred` into tmpfs before either service starts.
+Loss of the host key or archive requires a fresh Vault-backed converge.
+Host-key encryption does not protect against root access or theft of both the
+key and ciphertext. Keep both out of portable backups.
+
 **Rotating `secret_key` is destructive.** Grafana encrypts datasource credentials,
 stored secrets and sessions with it. After the value changes, everything Grafana
 encrypted under the old key can no longer be decrypted. Operator steps:

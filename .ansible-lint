@@ -2,8 +2,11 @@
 exclude_paths:
   - .git/
   - .venv/
+  - .venv-gateway-test/
   - .worktrees/
   - .claude/
   - docs/
   - evidence/
   - tests/fixtures/
+kinds:
+  - tasks: '**/playbooks/gateway_sustained_sample.yml'

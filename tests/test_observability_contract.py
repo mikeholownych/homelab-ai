@@ -216,7 +216,8 @@ class ObservabilityRoleContractTests(unittest.TestCase):
             TEMPLATES_DIR / "aihost-observability-grafana-image-renderer.service.j2"
         ).read_text(encoding="utf-8")
         self.assertIn("observability_grafana_image_renderer_http_port", unit)
-        self.assertIn("observability_grafana_image_renderer_token", unit)
+        self.assertNotIn("observability_grafana_image_renderer_token", unit)
+        self.assertIn("EnvironmentFile=/run/aihost-observability/renderer.env", unit)
         self.assertIn("CHROME_BIN", unit)
         self.assertIn("PUPPETEER_EXECUTABLE_PATH", unit)
         self.assertIn("server", unit)

@@ -17,7 +17,7 @@ Group={{ orchestrator_gateway_group }}
 WorkingDirectory={{ orchestrator_gateway_release_dir }}
 EnvironmentFile={{ orchestrator_gateway_env_file }}
 Environment=PYTHONPATH={{ orchestrator_gateway_release_dir }}
-Environment=ORCHESTRATOR_CLIENT_TOKEN_FILE={{ orchestrator_gateway_client_token_file }}
+Environment=ORCHESTRATOR_CLIENT_TOKEN_FILE=%d/client-token
 {% if orchestrator_gateway_client_token_extra_file %}
 Environment=ORCHESTRATOR_CLIENT_TOKEN_EXTRA_FILE=%d/opencode-client-token
 {% endif %}

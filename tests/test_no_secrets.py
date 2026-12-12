@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import ast
+import os
 import re
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -45,10 +47,11 @@ PRODUCTION_FILES = (
 CREDENTIAL_SCAN_ROOTS = (
     "orchestrator_gateway",
     "orchestrator_runtime",
+    "orchestrator_contract",
     "tools",
     "observability",
 )
-CREDENTIAL_SCAN_SUFFIXES = {".py", ".yaml", ".yml", ".j2"}
+CREDENTIAL_SCAN_SUFFIXES = {".py", ".yaml", ".yml", ".j2", ".env", ".service"}
 # "token" must not match LLM vocabulary (tokens, tokenize, tokenizer).
 CREDENTIAL_NAME_PATTERN = re.compile(r"(password|passwd|secret|token(?!s|ize|izer)|api_?key)", re.IGNORECASE)
 # Names ending like this hold a reference to a secret (file, Vault path or field), not the secret.
@@ -793,12 +796,17 @@ def _python_literal_credential_violations(content: str) -> list[str]:
     return hits
 
 
+ENV_CREDENTIAL_LINE_PATTERN = re.compile(
+    r'^\s*(?:Environment=["\x27]?|export\s+)?(?P<key>[A-Z_][A-Z0-9_]*)=(?P<value>.+)$'
+)
+
+
 def _yaml_literal_credential_violations(content: str) -> list[str]:
     hits: list[str] = []
     for lineno, line in enumerate(content.splitlines(), start=1):
         if line.lstrip().startswith("#"):
             continue
-        match = YAML_CREDENTIAL_LINE_PATTERN.match(line)
+        match = YAML_CREDENTIAL_LINE_PATTERN.match(line) or ENV_CREDENTIAL_LINE_PATTERN.match(line)
         key = match.group("key") if match else ""
         if not match or not CREDENTIAL_NAME_PATTERN.search(key) or CREDENTIAL_REFERENCE_NAME_SUFFIX.search(key):
             continue
@@ -811,7 +819,7 @@ def find_literal_credentials(content: str, source_name: str) -> list[str]:
     """Literal values assigned to password/secret/token/api_key-style names (YAML and Python)."""
     if source_name.endswith(".py"):
         return _python_literal_credential_violations(content)
-    if source_name.endswith((".yml", ".yaml", ".j2")):
+    if source_name.endswith((".yml", ".yaml", ".j2", ".env", ".service")):
         return _yaml_literal_credential_violations(content)
     return []
 
@@ -1256,5 +1264,116 @@ class LiteralCredentialTests(unittest.TestCase):
         self.assertTrue({"tools", "observability"} & scanned)
 
 
+class RuntimeCredentialTests(unittest.TestCase):
+    def test_environment_assignments_in_templates_are_scanned_without_echoing_values(self) -> None:
+        for line in ["Environment=AUTH_TOKEN=hunter2hunter2", "GF_SECURITY_ADMIN_PASSWORD=hunter2hunter2"]:
+            self.assertEqual(["line 1: " + line.split("=")[-2]], find_literal_credentials(line, "example.env.j2"))
+        self.assertEqual([], find_literal_credentials("AUTH_TOKEN={{ renderer_token }}", "example.env.j2"))
+
+    def test_grafana_secrets_require_verified_tmpfs_and_private_writes(self) -> None:
+        tasks = yaml.safe_load((REPO_ROOT / "roles/vault_secrets/tasks/main.yml").read_text())
+        writes = [task for task in tasks if "ansible.builtin.template" in task]
+        self.assertEqual(len(writes), 1)
+        self.assertIn("tmpfs", str(tasks[:tasks.index(writes[0])]))
+        write = writes[0]
+        self.assertIs(write["no_log"], True)
+        self.assertIs(write["diff"], False)
+        config = write["ansible.builtin.template"]
+        self.assertTrue(config["dest"].startswith("/run/aihost-observability/"))
+        self.assertEqual(("root", "0600"), (config["owner"], config["mode"]))
+        templates = REPO_ROOT / "roles/observability/templates"
+        for suffix, filename in (("", "admin.env"), ("-image-renderer", "renderer.env")):
+            unit = (templates / f"aihost-observability-grafana{suffix}.service.j2").read_text()
+            self.assertIn(f"EnvironmentFile=/run/aihost-observability/{filename}", unit)
+            self.assertNotRegex(unit, r"(?i)Environment=.*(password|token|secret)=")
+        renderer = (templates / "grafana-renderer.env.j2").read_text()
+        self.assertIn("AUTH_TOKEN=", renderer)
+        self.assertNotRegex(renderer, "admin_password|secret_key")
+
+    def test_reboot_requires_host_encrypted_environment_restoration(self) -> None:
+        templates = REPO_ROOT / "roles/observability/templates"
+        unit_name = "aihost-observability-secrets.service"
+        for suffix in ("", "-image-renderer"):
+            unit = (templates / f"aihost-observability-grafana{suffix}.service.j2").read_text()
+            self.assertIn(f"Requires={unit_name}", unit)
+            self.assertIn(f"After={unit_name}", unit)
+        restore = (templates / f"{unit_name}.j2").read_text()
+        self.assertIn("LoadCredentialEncrypted=grafana.tar:", restore)
+        self.assertIn("TimeoutStartSec=15", restore)
+        self.assertIn("tmpfs", restore)
+        self.assertIn("UMask=0077", restore)
+
+    def test_envelope_is_idempotent_and_failed_rotation_preserves_previous_pair(self) -> None:
+        tasks = yaml.safe_load((REPO_ROOT / "roles/vault_secrets/tasks/main.yml").read_text())
+        command = next(t["ansible.builtin.shell"] for t in tasks if "ansible.builtin.shell" in t)
+        with tempfile.TemporaryDirectory() as tmp:
+            # Substitute the host-key provider, never create a system key or touch system paths.
+            root = Path(tmp)
+            command = command.replace("/etc/", f"{root}/")
+            helper = root / "systemd-creds"
+            helper.write_text(
+                '#!/bin/bash\nif [ "$1" = decrypt ]; then base64 -d "$3"; '
+                'elif [ "$FAIL_SEAL" = 1 ]; then exit 1; else base64; fi\n'
+            )
+            helper.chmod(0o700)
+            for name in ("admin.env", "renderer.env"):
+                (root / name).write_text("fixture")
+
+            def seal(fail: bool = False) -> subprocess.CompletedProcess[str]:
+                return subprocess.run(
+                    ["bash", "-c", command], timeout=5, cwd=root, capture_output=True, text=True,
+                    env={"PATH": tmp + os.pathsep + os.defpath, "FAIL_SEAL": str(int(fail))},
+                )
+
+            envelope = root / "aihost-grafana.cred"
+            self.assertEqual("sealed", seal().stdout.strip())
+            original = envelope.read_bytes()
+            self.assertEqual("", seal().stdout)
+            (root / "renderer.env").write_text("changed fixture")
+            self.assertNotEqual(0, seal(fail=True).returncode)
+            self.assertEqual(original, envelope.read_bytes())
+            self.assertEqual("sealed", seal().stdout.strip())
+            self.assertNotEqual(original, envelope.read_bytes())
+
+    def test_vault_helper_output_is_private_including_retry_and_rollback(self) -> None:
+        path = REPO_ROOT / "roles/vault_platform_credentials/tasks/main.yml"
+
+        def commands(tasks):
+            for task in tasks:
+                if "ansible.builtin.command" in task:
+                    yield task
+                for branch in ("block", "rescue", "always"):
+                    yield from commands(task.get(branch, []))
+
+        helpers = list(commands(yaml.safe_load(path.read_text())))
+        self.assertGreaterEqual(len(helpers), 2)
+        self.assertEqual([], [task["name"] for task in helpers if task.get("no_log") is not True])
+
+    def test_gateway_reads_systemd_credential_instead_of_persistent_file(self) -> None:
+        unit = (REPO_ROOT / "roles/orchestrator_gateway/templates/orchestrator-gateway.service.j2").read_text()
+        self.assertIn("Environment=ORCHESTRATOR_CLIENT_TOKEN_FILE=%d/client-token", unit)
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_readiness_never_exposes_bearer_in_curl_arguments():
+    source = (Path(__file__).resolve().parents[1] / "roles/vllm_xpu/files/vllm-readiness-probe.sh").read_text()
+    assert '-H "Authorization:' not in source
+    assert "curl -H @-" in source
+
+
+def test_vault_clients_cannot_silently_fall_back_to_local_generation():
+    import yaml
+
+    source = Path(__file__).resolve().parents[1] / "roles/orchestrator_gateway/tasks/main.yml"
+    tasks = yaml.safe_load(source.read_text())
+    legacy = next(t["block"] for t in tasks if t["name"] == "Preserve or generate gateway client credential")
+    for group, register in [(legacy, "_orchestrator_gateway_existing_client_token"),
+                            (tasks, "_orchestrator_gateway_client_tokens")]:
+        index = next(i for i, task in enumerate(group) if task.get("register") == register)
+        guard = group[index + 1]
+        assert guard["no_log"] is True and "ansible.builtin.assert" in guard
+        assert "orchestrator_gateway_vault_managed_clients" in str(guard["when"])
+        assert "b64decode | trim | length > 0" in str(guard["ansible.builtin.assert"])

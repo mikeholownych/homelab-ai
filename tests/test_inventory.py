@@ -312,7 +312,8 @@ class InventoryContractTests(unittest.TestCase):
         # in inventory for rollback while the active Loom peer is reached through the gateway TLS endpoint.
         local_workers = [w for w in host_vars["orchestrator_gateway_workers"] if w["endpoint"].startswith("http://127.0.0.1:")]
         remote_workers = [w for w in host_vars["orchestrator_gateway_workers"] if w not in local_workers and w.get("state") != "stopped"]
-        self.assertEqual([8000, 8001], [worker["port"] for worker in local_workers])
+        self.assertEqual([8001, 8002], [w["port"] for w in local_workers if w.get("state") != "stopped"])
+        self.assertEqual([8000], [w["port"] for w in local_workers if w.get("state") == "stopped"])
         self.assertEqual(["ms-s1-hrx-loom-qwen4-peer"], [worker["worker_id"] for worker in remote_workers])
         self.assertTrue(remote_workers[0]["endpoint"].startswith("https://10.0.8.6:8443"))
         self.assertNotIn("port", remote_workers[0])
@@ -344,7 +345,9 @@ class InventoryContractTests(unittest.TestCase):
         origin_defaults = load_yaml(REPO_ROOT / "roles/inference_origin/defaults/main.yml")
         origin_tasks = (REPO_ROOT / "roles/inference_origin/tasks/main.yml").read_text()
         self.assertTrue(host_vars["inference_origin_retire_onhost_tools"])
-        active_units = {worker["name"] for worker in host_vars["inference_service_workers"]}
+        active_units = {worker["name"] for worker in host_vars.get("inference_service_workers", [])}
+        active_units.update(w["service_name"] for w in host_vars["llama_cpp_container_workers"].values())
+        active_units.add(host_vars["strata_worker_service_name"])
         retired_units = set(host_vars.get("inference_origin_retired_units", origin_defaults["inference_origin_retired_units"]))
         retired_services = set(host_vars.get("inference_origin_retired_services", origin_defaults["inference_origin_retired_services"]))
         self.assertFalse(active_units & retired_units, "on-host retirement must not delete a declared worker unit")

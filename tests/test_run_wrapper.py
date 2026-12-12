@@ -70,6 +70,9 @@ def build_fake_tools(bin_dir: Path, log_path: Path) -> None:
             validation_fixture = Path({str(VALIDATION_FIXTURE)!r})
             argv = sys.argv[1:]
             log_path.write_text(log_path.read_text(encoding="utf-8") + "ansible-playbook " + " ".join(argv) + "\\n" if log_path.exists() else "ansible-playbook " + " ".join(argv) + "\\n", encoding="utf-8")
+            # A detached SSH multiplexer must never inherit ownership of the snapshot.
+            if any(os.path.realpath(fd).endswith("/ansible.lock") for fd in Path("/proc/self/fd").iterdir()):
+                sys.exit(93)
             run_dir = Path(os.environ["LOCAL_AI_EVIDENCE_RUN_DIR"])
             playbook = Path(argv[-1]).name
             if playbook == "validate.yml" and os.environ.get("FAKE_WRITE_VALIDATION") == "1":
@@ -1141,3 +1144,17 @@ class RunWrapperTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_wrapper_owns_lock_without_sleep_or_orphan_helper():
+    source = WRAPPER_PATH.read_text()
+    assert "time.sleep(" not in source and "sleep 0." not in source
+    assert "lock_helper_pid" not in source
+    assert "os.O_NOFOLLOW" in source
+    assert "fcntl.LOCK_NB" in source
+    assert "timeout --kill-after=" in source
+
+
+def test_reexecution_resolves_relative_arguments_before_changing_directory():
+    source = WRAPPER_PATH.read_text()
+    assert source.index("\nacquire_lock_file\n") < source.index('cd -- "$repo_root"')

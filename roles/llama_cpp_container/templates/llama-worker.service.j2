@@ -7,6 +7,8 @@ StartLimitIntervalSec=300s
 StartLimitBurst=3
 
 [Service]
+OOMScoreAdjust=300
+MemoryMax={{ llama_worker.memory_max | default('80%', true) }}
 SuccessExitStatus=143
 Type=simple
 User={{ llama_cpp_container_user }}
@@ -42,12 +44,12 @@ ExecStart=/usr/bin/podman run --rm --name {{ llama_worker.container_name }} \
   --reasoning-budget {{ llama_worker.reasoning_budget | int }} --reasoning-budget-message "{{ llama_cpp_container_reasoning_budget_message }}" \
 {% endif %}
   {{ (llama_worker.args | default(llama_cpp_container_default_args)) | join(' ') }}
-ExecStop=/usr/bin/podman stop -t 20 {{ llama_worker.container_name }}
+ExecStop=/usr/bin/podman stop -t 10 {{ llama_worker.container_name }}
 Restart=on-failure
 RestartSec=10s
 TimeoutStartSec=900s
-TimeoutStopSec=60s
-KillMode=control-group
+TimeoutStopSec=15
+KillMode=mixed
 LimitNOFILE=65536
 LimitMEMLOCK=infinity
 {% if llama_worker.cpuset_cpus is defined and llama_worker.cpuset_cpus %}
@@ -57,9 +59,6 @@ CPUAffinity={{ llama_worker.cpuset_cpus | replace(',', ' ') }}
 MemoryAccounting=yes
 {% if llama_worker.memory_high is defined and llama_worker.memory_high %}
 MemoryHigh={{ llama_worker.memory_high }}
-{% endif %}
-{% if llama_worker.memory_max is defined and llama_worker.memory_max %}
-MemoryMax={{ llama_worker.memory_max }}
 {% endif %}
 MemorySwapMax={{ llama_worker.memory_swap_max | default('0') }}
 {% endif %}

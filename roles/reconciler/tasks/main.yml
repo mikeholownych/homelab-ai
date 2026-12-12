@@ -1,0 +1,5 @@
+---
+- name: Apply scheduled_ansible role
+  ansible.builtin.import_role:
+    name: scheduled_ansible
+  tags: [inference, operations, scheduled_ansible]

@@ -1,0 +1,10 @@
+[Unit]
+Description=Run a bounded recovery tick between deployments
+
+[Timer]
+OnStartupSec=180
+OnUnitInactiveSec=120
+AccuracySec=10
+
+[Install]
+WantedBy=timers.target

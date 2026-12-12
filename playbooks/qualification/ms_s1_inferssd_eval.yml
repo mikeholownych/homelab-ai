@@ -25,7 +25,6 @@
     - name: Allocate report stamp
       ansible.builtin.set_fact:
         inferssd_stamp: "{{ lookup('pipe', 'date -u +%Y%m%dT%H%M%SZ') }}"
-      run_once: true
 
     - name: Derive report path
       ansible.builtin.set_fact:
@@ -38,7 +37,6 @@
         mode: "0755"
       become: false
       delegate_to: localhost
-      run_once: true
 
     - name: Write LATEST_STAMP
       ansible.builtin.copy:
@@ -74,8 +72,9 @@
       delegate_to: localhost
 
     - name: Preflight disk budget (>=20% free after ~67 GiB model)
+      changed_when: false
       ansible.builtin.shell: |
-        set -eu
+        set -euo pipefail
         python3 - <<'PY'
         import shutil, json, pathlib
         total, used, free = shutil.disk_usage("/var/lib/local-ai")
@@ -133,15 +132,18 @@
         mode: "0644"
 
     - name: Verify tarball checksum
+      changed_when: false
       ansible.builtin.shell: |
-        set -eu
-        echo "85daa5b4259040ba1aec97e87ea4d4ed076673343c5e7233b648c7813a26a1cd  {{ inferssd_release }}/source.tar.gz" | sha256sum -c -
+        set -euo pipefail
+        echo "85daa5b4259040ba1aec97e87ea4d4ed076673343c5e7233b648c7813a26a1cd  {{ inferssd_release }}/source.tar.gz" \
+          | sha256sum -c -
       args:
         executable: /bin/bash
 
     - name: Extract pinned source (git archive has no top-level directory)
+      changed_when: true
       ansible.builtin.shell: |
-        set -eu
+        set -euo pipefail
         mkdir -p "{{ inferssd_src }}"
         if [ ! -f "{{ inferssd_src }}/CMakePresets.json" ]; then
           tar -xzf "{{ inferssd_release }}/source.tar.gz" -C "{{ inferssd_src }}"
@@ -149,19 +151,20 @@
         test -f "{{ inferssd_src }}/CMakePresets.json"
         echo "{{ inferssd_sha }}" > "{{ inferssd_release }}/PIN_SHA"
         echo "{{ inferssd_tag }}" > "{{ inferssd_release }}/PIN_TAG"
-        ls "{{ inferssd_src }}" | head
+        ls "{{ inferssd_src }}" | sed -n '1,10p'
       args:
         executable: /bin/bash
 
     - name: Create Python venv and install framework + build tools
+      changed_when: true
       ansible.builtin.shell: |
-        set -eu
+        set -euo pipefail
         cd "{{ inferssd_release }}"
         python3 -m venv venv
         ./venv/bin/python -m pip install --upgrade pip
         ./venv/bin/python -m pip install 'cmake>=3.24,<5' ninja '{{ inferssd_src }}/framework[hf]'
         ./venv/bin/inferssd --help >/dev/null
-        ./venv/bin/cmake --version | head -1
+        ./venv/bin/cmake --version | sed -n '1p'
         ./venv/bin/ninja --version
       args:
         executable: /bin/bash
@@ -178,8 +181,9 @@
       delegate_to: localhost
 
     - name: Configure and build linux-rocm for gfx1151
+      changed_when: true
       ansible.builtin.shell: |
-        set -eu
+        set -euo pipefail
         cd "{{ inferssd_src }}"
         export PATH="{{ inferssd_release }}/venv/bin:$PATH"
         export HIPCXX="$(hipconfig -l)/clang++"
@@ -189,7 +193,8 @@
         echo "GPU_TARGETS=$GPU_TARGETS"
         hipconfig --version || true
         # Configure
-        cmake --preset linux-rocm -DGPU_TARGETS=gfx1151 -DAMDGPU_TARGETS=gfx1151 2>&1 | tee "{{ inferssd_release }}/cmake-configure.log"
+        cmake --preset linux-rocm -DGPU_TARGETS=gfx1151 -DAMDGPU_TARGETS=gfx1151 2>&1 \
+          | tee "{{ inferssd_release }}/cmake-configure.log"
         # Build
         cmake --build build-linux-rocm --parallel {{ inferssd_jobs }} \
           --target inferssd-server inferssd-cpuprobe inferssd-ssdprobe inferssd-memprobe \
@@ -242,8 +247,9 @@
         fail_msg: "InferSSD ROCm build failed; see 03-cmake-*.log"
 
     - name: Download Flash Next UD-IQ1_S (preserve >=20% free)
+      changed_when: true
       ansible.builtin.shell: |
-        set -eu
+        set -euo pipefail
         export PATH="{{ inferssd_release }}/venv/bin:$PATH"
         export HF_HUB_ENABLE_HF_TRANSFER=0
         # Disk check again immediately before download

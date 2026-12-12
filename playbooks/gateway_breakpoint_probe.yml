@@ -27,13 +27,21 @@
           - gateway_breakpoint_run_id is match('^[A-Za-z0-9]{8,64}$')
           - gateway_breakpoint_profile in ['production', 'expanded']
           - gateway_breakpoint_workload in ['short', 'long-output']
-          - (gateway_breakpoint_profile == 'production' and gateway_breakpoint_level in [1, 2, 4, 8, 16]) or (gateway_breakpoint_profile == 'expanded' and gateway_breakpoint_level in [16, 32, 36, 37, 64, 96])
-          - gateway_breakpoint_profile != 'expanded' or gateway_breakpoint_level <= orchestrator_gateway_http_dispatch_limit | int or gateway_breakpoint_level in [(orchestrator_gateway_http_dispatch_limit | int) + 1, 64]
-          - gateway_breakpoint_profile != 'expanded' or gateway_breakpoint_level <= orchestrator_gateway_http_client_dispatch_limit | int or gateway_breakpoint_level in [(orchestrator_gateway_http_client_dispatch_limit | int) + 1, 64]
-          - gateway_breakpoint_profile != 'expanded' or (orchestrator_gateway_clients | selectattr('client_id', 'equalto', 'qualification') | map(attribute='quota.requests_per_minute') | first | int) >= gateway_breakpoint_level
+          - (gateway_breakpoint_profile == 'production' and gateway_breakpoint_level in [1, 2, 4, 8, 16]) or
+            (gateway_breakpoint_profile == 'expanded' and gateway_breakpoint_level in [16, 32, 36, 37, 64, 96])
+          - gateway_breakpoint_profile != 'expanded' or gateway_breakpoint_level <=
+            orchestrator_gateway_http_dispatch_limit | int or gateway_breakpoint_level in
+            [(orchestrator_gateway_http_dispatch_limit | int) + 1, 64]
+          - gateway_breakpoint_profile != 'expanded' or gateway_breakpoint_level <=
+            orchestrator_gateway_http_client_dispatch_limit | int or gateway_breakpoint_level in
+            [(orchestrator_gateway_http_client_dispatch_limit | int) + 1, 64]
+          - gateway_breakpoint_profile != 'expanded' or (orchestrator_gateway_clients | selectattr('client_id',
+            'equalto', 'qualification') | map(attribute='quota.requests_per_minute') | first | int) >=
+            gateway_breakpoint_level
           - orchestrator_gateway_remote_host is defined
           - orchestrator_gateway_remote_port | int == 8443
-          - not lookup('ansible.builtin.fileglob', gateway_breakpoint_output_dir ~ '/' ~ inventory_hostname ~ '-' ~ gateway_breakpoint_level ~ '.json')
+          - not lookup('ansible.builtin.fileglob', gateway_breakpoint_output_dir ~ '/' ~ inventory_hostname ~ '-' ~
+            gateway_breakpoint_level ~ '.json')
         fail_msg: "Unknown host, run id, level, endpoint, or existing evidence; refusing the load batch."
 
     - name: Read the existing scoped qualification credential
@@ -97,7 +105,8 @@
     - name: Load the just-written sanitized batch metadata
       ansible.builtin.set_fact:
         gateway_breakpoint_probe_record: >-
-          {{ lookup('ansible.builtin.file', gateway_breakpoint_output_dir ~ '/' ~ inventory_hostname ~ '-' ~ gateway_breakpoint_level ~ '.json') | from_json }}
+          {{ lookup('ansible.builtin.file', gateway_breakpoint_output_dir ~ '/' ~ inventory_hostname ~ '-' ~
+          gateway_breakpoint_level ~ '.json') | from_json }}
       no_log: true
 
     - name: Capture live health, gateway cgroup, host memory, recovery timer, and OOM counter after this level
@@ -112,8 +121,10 @@
 
     - name: Persist the host resource observation for this level
       ansible.builtin.copy:
-        content: "{{ {'probe': gateway_breakpoint_probe_record, 'host_state': gateway_breakpoint_host_state.stdout | from_json} | to_nice_json }}\n"
-        dest: "{{ gateway_breakpoint_output_dir }}/{{ inventory_hostname }}-{{ gateway_breakpoint_level }}-host-state.json"
+        content: "{{ {'probe': gateway_breakpoint_probe_record, 'host_state': gateway_breakpoint_host_state.stdout |
+          from_json} | to_nice_json }}\n"
+        dest: "{{ gateway_breakpoint_output_dir }}/{{ inventory_hostname }}-{{ gateway_breakpoint_level
+          }}-host-state.json"
         mode: "0600"
       delegate_to: localhost
       become: false

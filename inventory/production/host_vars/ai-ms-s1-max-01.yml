@@ -160,7 +160,8 @@ llama_cpp_vulkan_workers:
     args: ["-ngl", "99", "-fa", "on", "--jinja", "-np", "1", "--metrics",
            "--spec-type", "draft-mtp", "--spec-draft-n-max", "2"]
 
-# Production HRX Loom/Qwen4 profile. The integrated GPU is exclusively owned by Loom; prior GPU workers remain stopped for rollback.
+# Production HRX Loom/Qwen4 profile. The integrated GPU is exclusively owned by Loom; prior GPU workers remain
+# stopped for rollback.
 hrx_loom_managed: true
 hrx_loom_enabled: true
 hrx_loom_exclusive: true
@@ -206,7 +207,8 @@ orchestrator_gateway_remote_client_cidrs: [10.0.8.95/32, 10.0.8.5/32]
 # Release id names the commit whose gateway code ships here (tests/test_gateway_release_identity.py); the artifact is
 # identical to the one deployed on ai-5820-01.
 orchestrator_gateway_release_id: ms-s1-gateway-sha256-cc0eaa45c01308cd64d2ece9eb9ca1c916f9012d468f9a7b400e802246e9f7d9
-orchestrator_gateway_release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-cc0eaa45c01308cd64d2ece9eb9ca1c916f9012d468f9a7b400e802246e9f7d9
+orchestrator_gateway_release_dir: >-
+  /var/lib/aihost/releases/ms-s1-gateway-sha256-cc0eaa45c01308cd64d2ece9eb9ca1c916f9012d468f9a7b400e802246e9f7d9
 # Same existing Homelab-AI Tempo OTLP receiver as the 5820 gateway; verified reachable from MS-S1.
 orchestrator_gateway_otlp_endpoint: "http://10.0.8.2:4318/v1/traces"
 orchestrator_gateway_otlp_service_name: "aihost-gateway"
@@ -232,10 +234,16 @@ orchestrator_gateway_model_aliases:
 orchestrator_gateway_capability_evidence:
   "sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928":
     tools: {result: pass, evidence_id: qwen4-loom-direct-tool-single-20261210T172525Z, date: "2026-12-10"}
-    structured_output: {result: pass, evidence_id: qwen4-loom-direct-json-object-schema-20261210T172623Z-172848Z, date: "2026-12-10"}
+    structured_output:
+      result: pass
+      evidence_id: qwen4-loom-direct-json-object-schema-20261210T172623Z-172848Z
+      date: "2026-12-10"
     vision: {result: pass, evidence_id: qwen4-loom-direct-vision-red-20261210T174054Z, date: "2026-12-10"}
     reasoning: {result: pass, evidence_id: hrx-qwen4-reasoning-live-20261208T1322Z, date: "2026-12-08"}
-    reasoning_controllable: {result: pass, evidence_id: qwen4-loom-ms1-direct-revalidation-20261210T094837Z, date: "2026-12-10"}
+    reasoning_controllable:
+      result: pass
+      evidence_id: qwen4-loom-ms1-direct-revalidation-20261210T094837Z
+      date: "2026-12-10"
   "sha256:0b21525e972670ed59e1812e170b27c26355381f0656ecc4e25617ece7dac58b":
     tools: {result: pass, evidence_id: moe-quality-20261205, date: "2026-12-05"}
     structured_output: {result: pass, evidence_id: moe-quality-20261205, date: "2026-12-05"}
@@ -332,7 +340,8 @@ orchestrator_gateway_workers:
     port: 18080
     public_model_id: engineering/qwen4-loom
     model_id: Qwen/Qwen4-35B-A3B
-    revision: card-807a999fec6b69c119c64e624366cd482c56dcb0-checkpoint-900d704785a9c33062361bf7d773655f99d30fe6-model-06c1bf24df22f0045948928730f4ac8169a81f30
+    revision: "card-807a999fec6b69c119c64e624366cd482c56dcb0-checkpoint-900d704785a9c33062361bf7d773655f99d30fe6-\
+      model-06c1bf24df22f0045948928730f4ac8169a81f30"
     artifact_digest: sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928
     # Fingerprint of the installed locked Python runtime, not a container image.
     runtime_image_digest: sha256:d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0
@@ -344,9 +353,14 @@ orchestrator_gateway_workers:
     capabilities: [navigation, reasoning, structured_output, tool_call_proposal, vision]
     # The running Loom model card advertises context_length=1,048,576. Its elastic pool enforces physical memory.
     context_limit: 1048576
-    # Loom rows=4 is an initial allocation hint; max_sessions is unset and concurrency grows within memory/connection limits.
+    # Loom rows=4 is an initial allocation hint; max_sessions is unset and concurrency grows within
+    # memory/connection limits.
     max_concurrency: 64
-    resource_envelope: {source: loom-card-and-live-status, initial_rows: 4, http_connection_limit: 64, memory_limit_bytes: 60129542144}
+    resource_envelope:
+      source: loom-card-and-live-status
+      initial_rows: 4
+      http_connection_limit: 64
+      memory_limit_bytes: 60129542144
     evidence_ids: [qwen4-loom-ms1-model-card-20261208, hrx-loom-qwen4-ms1-direct-smoke-20261208,
                    qwen4-loom-ms1-direct-probe-20261209T073926Z, qwen4-loom-ms1-direct-revalidation-20261210T094837Z,
                    qwen4-loom-ms1-context-38k-20261211T0840Z, qwen4-loom-ms1-admission-96-20261211T0918Z,

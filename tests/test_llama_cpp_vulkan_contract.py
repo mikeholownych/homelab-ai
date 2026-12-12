@@ -126,10 +126,11 @@ def test_role_guards_against_silent_llvmpipe_fallback():
 
 
 def test_site_wires_vulkan_role_behind_enable_flag_and_tag():
-    play = yaml.safe_load((ROOT / "playbooks/site.yml").read_text())[1]
+    assert "import_playbook: inference.yml" in (ROOT / "playbooks/site.yml").read_text()
+    play = yaml.safe_load((ROOT / "roles/inference_worker/tasks/main.yml").read_text())
     tasks = [
-        t for t in play["tasks"]
-        if (t.get("ansible.builtin.include_role") or {}).get("name") == "llama_cpp_vulkan"
+        t for t in play
+        if (t.get("ansible.builtin.import_role") or {}).get("name") == "llama_cpp_vulkan"
     ]
     assert len(tasks) == 1
     task = tasks[0]

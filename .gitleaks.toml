@@ -34,3 +34,17 @@ regexes = [
   '''_sha256["']?\s*[:=]\s*["']?[0-9a-f]{64}''',
   '''fingerprint["']?\s*[:=]\s*["']?[0-9A-F]{40}''',
 ]
+
+[[allowlists]]
+description = "Completion metadata following token counts in qualification reports"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^docs/(reviews|superpowers/specs)/[^/]+\.md$''']
+regexes = ['''^finish_reason=(stop|length)$''']
+
+[[allowlists]]
+description = "Public worker identifier and synthetic JWT signing fixture in gateway tests"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^tests/test_gateway_(auth_hardening|peer_adapter)\.py$''']
+regexes = ['''^ms-s1-hrx-loom-qwen4$''', '''^test-jwt-secret-that-is-long-enough-123456$''']

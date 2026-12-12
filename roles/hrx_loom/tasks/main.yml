@@ -1,4 +1,36 @@
 ---
+- name: Enforce the qualified device, slot and context envelope before activation
+  ansible.builtin.assert:
+    that: inventory_hostname | valid_worker_limits(vars)
+    fail_msg: Worker or gateway route exceeds the qualified host profile.
+  when:
+    - inventory_hostname == "ai-ms-s1-max-01"
+    - hrx_loom_enabled | bool
+
+- name: Detect legacy watchdog units
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/{{ item }}"
+  loop: ["{{ hrx_loom_watchdog_timer }}", "{{ hrx_loom_watchdog_service }}"]
+  register: hrx_loom_legacy
+
+- name: Stop the legacy watchdog before controller-managed recovery
+  ansible.builtin.systemd_service:
+    name: "{{ item.item }}"
+    state: stopped
+    enabled: "{{ false if item.item == hrx_loom_watchdog_timer else omit }}"
+  loop: "{{ hrx_loom_legacy.results }}"
+  when: item.stat.exists
+
+- name: Remove the Loom watchdog units and probe
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "/etc/systemd/system/{{ hrx_loom_watchdog_service }}"
+    - "/etc/systemd/system/{{ hrx_loom_watchdog_timer }}"
+    - /usr/local/libexec/aihost-hrx-loom-watchdog.py
+  notify: Reload systemd for HRX Loom
+
 - name: Stop Loom and remove its unit when returning to the production engines
   when: not (hrx_loom_enabled | bool)
   block:
@@ -9,26 +41,10 @@
         enabled: false
       failed_when: false
 
-    - name: Stop and disable the Loom watchdog timer if it exists
-      ansible.builtin.systemd_service:
-        name: "{{ hrx_loom_watchdog_timer }}"
-        state: stopped
-        enabled: false
-      failed_when: false
-
     - name: Remove the Loom unit file
       ansible.builtin.file:
         path: "/etc/systemd/system/{{ hrx_loom_service }}"
         state: absent
-
-    - name: Remove the Loom watchdog units and probe
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: absent
-      loop:
-        - "/etc/systemd/system/{{ hrx_loom_watchdog_service }}"
-        - "/etc/systemd/system/{{ hrx_loom_watchdog_timer }}"
-        - /usr/local/libexec/aihost-hrx-loom-watchdog.py
 
     - name: Reload systemd after removing Loom
       ansible.builtin.systemd_service:
@@ -72,6 +88,8 @@
       check_mode: false
 
     - name: Require the configured Loom listen port to be free before starting the GPU owner
+      retries: 2
+      delay: 2
       ansible.builtin.wait_for:
         host: "{{ hrx_loom_listen.split(':')[0] }}"
         port: "{{ hrx_loom_listen.split(':')[1] | int }}"
@@ -116,6 +134,10 @@
       when: not ansible_check_mode
 
     - name: Download the exact HRX Loom 0.3.0 wheel
+      async: >-
+        {{ 0 if ansible_check_mode else now(fmt='%s')
+           | transfer_budget(reliability_transfer_deadline | default(none)) }}
+      poll: 10
       ansible.builtin.get_url:
         url: "{{ hrx_loom_wheel_url }}"
         dest: "{{ hrx_loom_root }}/wheels/hrx_loom-0.3.0-py3-none-manylinux_2_39_x86_64.whl"
@@ -141,6 +163,10 @@
       when: not ansible_check_mode
 
     - name: Install hash-locked Loom and Hugging Face fetch dependencies
+      async: >-
+        {{ 0 if ansible_check_mode else now(fmt='%s')
+           | transfer_budget(reliability_transfer_deadline | default(none)) }}
+      poll: 10
       ansible.builtin.command:
         argv:
           - "{{ hrx_loom_venv }}/bin/python"
@@ -167,13 +193,14 @@
           - --preset=chat
           - "--output={{ hrx_loom_model_dir }}"
           - --no-input
+      become: true
       become_user: "{{ hrx_loom_user }}"
       environment:
         HOME: "{{ hrx_loom_home }}"
         HF_HOME: "{{ hrx_loom_hf_home }}"
         HF_HUB_CACHE: "{{ hrx_loom_hub_cache }}"
         HUGGINGFACE_HUB_CACHE: "{{ hrx_loom_hub_cache }}"
-      async: 21600
+      async: "{{ now(fmt='%s') | transfer_budget(reliability_transfer_deadline | default(none)) }}"
       poll: 15
       register: hrx_loom_fetch
       changed_when: hrx_loom_fetch.rc == 0
@@ -220,28 +247,6 @@
         - Restart HRX Loom after unit changes
       when: not ansible_check_mode
 
-    - name: Install the Loom HTTP liveness watchdog probe
-      ansible.builtin.copy:
-        src: hrx-loom-watchdog.py
-        dest: /usr/local/libexec/aihost-hrx-loom-watchdog.py
-        owner: root
-        group: root
-        mode: "0755"
-      when: not ansible_check_mode
-
-    - name: Install the Loom watchdog service and timer
-      ansible.builtin.template:
-        src: "{{ item.src }}"
-        dest: "/etc/systemd/system/{{ item.dest }}"
-        owner: root
-        group: root
-        mode: "0644"
-      loop:
-        - {src: hrx-loom-watchdog.service.j2, dest: "{{ hrx_loom_watchdog_service }}"}
-        - {src: hrx-loom-watchdog.timer.j2, dest: "{{ hrx_loom_watchdog_timer }}"}
-      notify: Reload systemd for HRX Loom
-      when: not ansible_check_mode
-
     - name: Load the Loom service definition
       ansible.builtin.meta: flush_handlers
       when: not ansible_check_mode
@@ -249,13 +254,6 @@
     - name: Start Loom with the full integrated GPU available
       ansible.builtin.systemd_service:
         name: "{{ hrx_loom_service }}"
-        state: started
-        enabled: true
-      when: not ansible_check_mode
-
-    - name: Enable the Loom HTTP liveness watchdog timer
-      ansible.builtin.systemd_service:
-        name: "{{ hrx_loom_watchdog_timer }}"
         state: started
         enabled: true
       when: not ansible_check_mode
@@ -288,31 +286,12 @@
       when: not ansible_check_mode
 
     - name: Verify direct Loom metrics endpoint
+      retries: 2
+      delay: 2
       ansible.builtin.uri:
         url: "http://{{ hrx_loom_listen }}/metrics"
         status_code: 200
         return_content: true
         timeout: 10
       register: hrx_loom_direct_metrics
-      when: not ansible_check_mode
-
-    - name: Verify strict local gateway health and scheduler state
-      ansible.builtin.uri:
-        url: "http://127.0.0.1:{{ orchestrator_gateway_port | default(8010) }}/health?strict=true"
-        status_code: 200
-        return_content: true
-        timeout: 15
-      register: hrx_loom_gateway_health
-      when: not ansible_check_mode
-
-    - name: Require the Qwen4 worker to be healthy and schedulable
-      ansible.builtin.assert:
-        that:
-          - hrx_loom_gateway_health.json.ready | default(false) | bool
-          - hrx_loom_gateway_health.json.workers[hrx_loom_worker_id].healthy | default(false) | bool
-          - hrx_loom_gateway_health.json.workers[hrx_loom_worker_id].consecutive_failures | default(-1) | int == 0
-          - hrx_loom_gateway_health.json.scheduler.available_workers | default(0) | int == 1
-          - hrx_loom_gateway_health.json.scheduler.total_workers | default(0) | int == 1
-          - hrx_loom_gateway_health.json.workers[hrx_loom_worker_id].circuit_breaker | default('open') == 'closed'
-        fail_msg: "Gateway health, Qwen4 scheduling, or circuit breaker verification failed."
       when: not ansible_check_mode

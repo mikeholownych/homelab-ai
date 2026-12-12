@@ -9,7 +9,7 @@
 # It is deliberately NOT part of systemd supervision: it only grounds truth
 # for monitoring/dependent services. An expensive probe can therefore never
 # cause a restart loop. It shares the unit's control group, so systemd kills
-# it (KillMode=control-group) when the activation ends.
+# it (KillMode=mixed) when the activation ends.
 set -eu
 
 READINESS_RECORD="${READINESS_RECORD:-/var/lib/aihost/evidence/vllm_readiness.json}"
@@ -21,6 +21,7 @@ ENDPOINT="http://$HOST:$PORT"
 SYSTEMD_UNIT="${VLLM_SYSTEMD_UNIT:-vllm.service}"
 EXPECTED_MODEL="${VLLM_XPU_EXPECTED_MODEL:-}"
 API_KEY="${VLLM_API_KEY:-}"
+unset VLLM_API_KEY
 TENSOR_PARALLEL_SIZE="${TENSOR_PARALLEL_SIZE:-1}"
 POLL_SECS="${VLLM_READINESS_POLL_SECS:-10}"
 TIMEOUT_SECS="${VLLM_READINESS_TIMEOUT_SECS:-1200}"
@@ -35,7 +36,7 @@ invocation_id=""
 read_invocation_id() {
     candidate=""
     if command -v systemctl >/dev/null 2>&1; then
-        candidate="$(systemctl show "$SYSTEMD_UNIT" -p InvocationID --value 2>/dev/null || true)"
+        candidate="$(timeout 5 systemctl show "$SYSTEMD_UNIT" -p InvocationID --value 2>/dev/null || true)"
     fi
     case "$candidate" in
         ''|*[!0123456789abcdefABCDEF]*) candidate="" ;;
@@ -88,21 +89,20 @@ startup_duration_seconds() {
     printf '%s' "$((now_epoch - start_epoch))"
 }
 
-http_code() {
-    url="$1"
+probe_get() {
     if [ -n "$API_KEY" ]; then
-        curl -s -o /dev/null -w '%{http_code}' --max-time 5 -H "Authorization: Bearer $API_KEY" "$url" 2>/dev/null || printf '000'
+        printf 'Authorization: Bearer %s\n' "$API_KEY" | curl -H @- -s --max-time 5 "$@"
     else
-        curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$url" 2>/dev/null || printf '000'
+        curl -s --max-time 5 "$@"
     fi
 }
 
+http_code() {
+    probe_get -o /dev/null -w '%{http_code}' "$1" 2>/dev/null || printf '000'
+}
+
 models_json() {
-    if [ -n "$API_KEY" ]; then
-        curl -s --max-time 5 -H "Authorization: Bearer $API_KEY" "$ENDPOINT/v1/models" 2>/dev/null || true
-    else
-        curl -s --max-time 5 "$ENDPOINT/v1/models" 2>/dev/null || true
-    fi
+    probe_get "$ENDPOINT/v1/models" 2>/dev/null || true
 }
 
 first_model_id() {
@@ -131,7 +131,9 @@ model_at="null"
 observed=""
 ready=false
 
-while [ "$(date -u +%s)" -lt "$deadline" ]; do
+[ "$POLL_SECS" -gt 0 ] || POLL_SECS=1
+for attempt in $(seq 1 "$(( (TIMEOUT_SECS + POLL_SECS - 1) / POLL_SECS ))"); do
+    [ "$(date -u +%s)" -lt "$deadline" ] || break
     code="$(http_code "$ENDPOINT/health")"
     if [ "$code" = "200" ]; then
         if [ "$health_at" = "null" ]; then
@@ -145,7 +147,10 @@ while [ "$(date -u +%s)" -lt "$deadline" ]; do
             break
         fi
     fi
-    sleep "$POLL_SECS"
+    remaining=$((deadline - $(date -u +%s)))
+    [ "$remaining" -gt 0 ] || break
+    [ "$remaining" -ge "$POLL_SECS" ] || POLL_SECS="$remaining"
+    python3 -c 'import sys, time; time.sleep(int(sys.argv[1]))' "$POLL_SECS"
 done
 
 if [ "$ready" = "true" ]; then

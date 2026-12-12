@@ -252,6 +252,8 @@
   diff: false
 
 - name: Download pinned Vault release with the independently reviewed SHA-256
+  async: "{{ 0 if ansible_check_mode else 1800 }}"
+  poll: 10
   ansible.builtin.get_url:
     url: >-
       {{ vault_server_download_base ~ '/' ~ vault_server_version
@@ -280,6 +282,7 @@
   failed_when: false
 
 - name: Install pinned Vault binary
+  timeout: 900
   ansible.builtin.unarchive:
     src: "/var/tmp/vault_{{ vault_server_version }}_linux_{{ vault_server_arch }}.zip"
     dest: "{{ vault_server_install_dir }}"
@@ -498,6 +501,7 @@
 
     - name: Require the TLS health endpoint to answer after service start
       ansible.builtin.uri:
+        timeout: 30
         url: "{{ vault_server_api_addr }}/v1/sys/health"
         method: GET
         ca_path: "{{ vault_server_tls_ca_file }}"

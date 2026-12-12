@@ -6,7 +6,7 @@
     # include_role tags apply to the include only; without apply the Vault read is skipped under --tags observability
     # (the documented grafana converge) and the role then fails closed on an empty password.
     apply:
-      tags: [observability, telemetry, vault]
+      tags: [observability, telemetry, vault, converge]
   vars:
     vault_integration_operation: read
     vault_integration_secret_ref: "{{ observability_grafana_vault_secret_path }}"
@@ -16,9 +16,9 @@
       - "{{ observability_grafana_vault_renderer_token_field }}"
   when:
     - observability_install_enabled | bool
-    - observability_grafana_admin_password is none
+    - not ansible_check_mode or observability_grafana_admin_password is none
   no_log: true
-  tags: [observability, telemetry, vault]
+  tags: [observability, telemetry, vault, converge]
 
 - name: Publish Grafana secrets retrieved from Vault for environment rendering
   ansible.builtin.set_fact:
@@ -33,9 +33,10 @@
     - vault_integration_secret is defined
     - vault_integration_secret is not none
   no_log: true
-  tags: [observability, telemetry, vault]
+  tags: [observability, telemetry, vault, converge]
 
 - name: Validate observability inputs
+  no_log: true
   ansible.builtin.assert:
     that:
       - observability_install_enabled is boolean
@@ -171,6 +172,8 @@
   tags: [observability]
 
 - name: Download pinned Grafana Alloy archive
+  async: "{{ 0 if ansible_check_mode else 1800 }}"
+  poll: 10
   ansible.builtin.get_url:
     url: "{{ observability_alloy_archive_url }}"
     dest: "{{ observability_install_root }}/bin/alloy-{{ observability_alloy_version }}.zip"
@@ -184,6 +187,8 @@
   tags: [observability]
 
 - name: Download pinned VictoriaMetrics archive
+  async: "{{ 0 if ansible_check_mode else 1800 }}"
+  poll: 10
   ansible.builtin.get_url:
     url: "{{ observability_vm_archive_url }}"
     dest: "{{ observability_install_root }}/bin/victoria-metrics-{{ observability_vm_version }}.tar.gz"
@@ -197,6 +202,8 @@
   tags: [observability]
 
 - name: Download pinned vmutils archive (vmalert)
+  async: "{{ 0 if ansible_check_mode else 1800 }}"
+  poll: 10
   ansible.builtin.get_url:
     url: "{{ observability_vmutils_archive_url }}"
     dest: "{{ observability_install_root }}/bin/vmutils-{{ observability_vm_version }}.tar.gz"
@@ -210,6 +217,8 @@
   tags: [observability]
 
 - name: Download pinned Grafana archive
+  async: "{{ 0 if ansible_check_mode else 1800 }}"
+  poll: 10
   ansible.builtin.get_url:
     url: "{{ observability_grafana_archive_url }}"
     dest: "{{ observability_install_root }}/bin/grafana-{{ observability_grafana_version }}.tar.gz"
@@ -223,6 +232,8 @@
   tags: [observability]
 
 - name: Download pinned Grafana Image Renderer archive
+  async: "{{ 0 if ansible_check_mode else 1800 }}"
+  poll: 10
   ansible.builtin.get_url:
     url: "{{ observability_grafana_image_renderer_archive_url }}"
     dest: "{{ observability_grafana_image_renderer_archive }}"
@@ -237,6 +248,8 @@
   tags: [observability]
 
 - name: Download pinned Loki archive
+  async: "{{ 0 if ansible_check_mode else 1800 }}"
+  poll: 10
   ansible.builtin.get_url:
     url: "{{ observability_loki_archive_url }}"
     dest: "{{ observability_install_root }}/bin/loki-{{ observability_loki_version }}.zip"
@@ -250,6 +263,8 @@
   tags: [observability]
 
 - name: Download pinned Tempo archive
+  async: "{{ 0 if ansible_check_mode else 1800 }}"
+  poll: 10
   ansible.builtin.get_url:
     url: "{{ observability_tempo_archive_url }}"
     dest: "{{ observability_install_root }}/bin/tempo-{{ observability_tempo_version }}.tar.gz"
@@ -263,6 +278,7 @@
   tags: [observability]
 
 - name: Extract Grafana Alloy binary
+  timeout: 900
   ansible.builtin.unarchive:
     src: "{{ observability_install_root }}/bin/alloy-{{ observability_alloy_version }}.zip"
     dest: "{{ observability_install_root }}/bin"
@@ -290,6 +306,7 @@
   tags: [observability]
 
 - name: Extract VictoriaMetrics binary
+  timeout: 900
   ansible.builtin.unarchive:
     src: "{{ observability_install_root }}/bin/victoria-metrics-{{ observability_vm_version }}.tar.gz"
     dest: "{{ observability_install_root }}/bin"
@@ -303,6 +320,7 @@
   tags: [observability]
 
 - name: Extract vmutils tarball for vmalert
+  timeout: 900
   ansible.builtin.unarchive:
     src: "{{ observability_install_root }}/bin/vmutils-{{ observability_vm_version }}.tar.gz"
     dest: "{{ observability_install_root }}/bin"
@@ -316,6 +334,7 @@
   tags: [observability]
 
 - name: Extract Grafana bundle
+  timeout: 900
   ansible.builtin.unarchive:
     src: "{{ observability_install_root }}/bin/grafana-{{ observability_grafana_version }}.tar.gz"
     dest: "{{ observability_install_root }}"
@@ -329,6 +348,7 @@
   tags: [observability]
 
 - name: Extract Grafana Image Renderer bundle
+  timeout: 900
   ansible.builtin.unarchive:
     src: "{{ observability_grafana_image_renderer_archive }}"
     dest: "{{ observability_grafana_image_renderer_dir }}"
@@ -371,6 +391,7 @@
   tags: [observability]
 
 - name: Extract Loki binary
+  timeout: 900
   ansible.builtin.unarchive:
     src: "{{ observability_install_root }}/bin/loki-{{ observability_loki_version }}.zip"
     dest: "{{ observability_install_root }}/bin"
@@ -398,6 +419,7 @@
   tags: [observability]
 
 - name: Extract Tempo binary
+  timeout: 900
   ansible.builtin.unarchive:
     src: "{{ observability_install_root }}/bin/tempo-{{ observability_tempo_version }}.tar.gz"
     dest: "{{ observability_install_root }}/bin"
@@ -461,6 +483,7 @@
   tags: [observability]
 
 - name: Render and validate vmalert rules with guaranteed temporary-file cleanup
+  tags: [observability]
   block:
     - name: Render vmalert rules for promtool validation
       ansible.builtin.template:
@@ -495,7 +518,6 @@
       when:
         - observability_promtool_rules_tmp is defined
         - observability_promtool_rules_tmp.path is defined
-  tags: [observability]
 
 - name: Install vmalert recording rules
   ansible.builtin.template:
@@ -580,18 +602,15 @@
   notify: Reload observability services
   tags: [observability]
 
-- name: Install Grafana admin credentials file
-  ansible.builtin.template:
-    src: grafana-admin.env.j2
-    dest: "{{ observability_config_dir }}/grafana/admin.env"
-    owner: root
-    group: root
-    mode: "0600"
+- name: Inject commissioned Grafana credentials into private runtime storage
+  ansible.builtin.include_role:
+    name: vault_secrets
+    apply:
+      tags: [observability, converge]
   when:
     - observability_install_enabled | bool
     - observability_stack_status == 'commissioned'
-  notify: Reload observability services
-  tags: [observability]
+  tags: [observability, converge]
 
 - name: Install observability systemd units
   ansible.builtin.template:
@@ -606,11 +625,15 @@
     - aihost-observability-loki.service.j2
     - aihost-observability-tempo.service.j2
     - aihost-observability-alloy.service.j2
+    - aihost-observability-secrets.service.j2
     - aihost-observability-grafana-image-renderer.service.j2
     - aihost-observability-grafana.service.j2
   when:
     - observability_install_enabled | bool
     - observability_stack_status == 'commissioned'
+  # An old renderer unit may contain the prior token. Never print its diff.
+  diff: false
+  no_log: true
   register: observability_units_installed
   tags: [observability]
 

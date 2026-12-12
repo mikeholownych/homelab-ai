@@ -1,0 +1,49 @@
+---
+- name: Apply llama_cpp_container role
+  ansible.builtin.import_role:
+    name: llama_cpp_container
+  when:
+    - capabilities.gpu | default(false) | bool
+    - capabilities.inference | default(false) | bool
+    - llama_cpp_container_enabled | default(false) | bool
+  tags: [inference, runtime, llama]
+- name: Apply strata_worker role
+  ansible.builtin.import_role:
+    name: strata_worker
+  when:
+    - capabilities.gpu | default(false) | bool
+    - capabilities.inference | default(false) | bool
+    - strata_worker_enabled | default(false) | bool
+  tags: [inference, runtime, strata]
+- name: Apply inference_service role
+  ansible.builtin.import_role:
+    name: inference_service
+  when:
+    - capabilities.gpu | default(false) | bool
+    - capabilities.inference | default(false) | bool
+    - inference_service_enabled | default(false) | bool
+    - not (hrx_loom_exclusive | default(false) | bool)
+  tags: [inference, runtime, engines]
+- name: Apply llama_cpp_vulkan role
+  ansible.builtin.import_role:
+    name: llama_cpp_vulkan
+  when:
+    - capabilities.gpu | default(false) | bool
+    - capabilities.inference | default(false) | bool
+    - llama_cpp_vulkan_enabled | default(false) | bool
+    - not (hrx_loom_exclusive | default(false) | bool)
+  tags: [inference, runtime, llama_cpp_vulkan]
+- name: Apply llama_cpp_hip role
+  ansible.builtin.import_role:
+    name: llama_cpp_hip
+  when:
+    - capabilities.gpu | default(false) | bool
+    - capabilities.inference | default(false) | bool
+    - llama_cpp_hip_enabled | default(false) | bool
+    - not (hrx_loom_exclusive | default(false) | bool)
+  tags: [inference, runtime, llama_cpp_hip]
+- name: Apply hrx_loom role
+  ansible.builtin.import_role:
+    name: hrx_loom
+  when: hrx_loom_managed | default(false) | bool
+  tags: [inference, runtime, hrx_loom]

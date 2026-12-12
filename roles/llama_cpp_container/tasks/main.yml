@@ -1,4 +1,12 @@
 ---
+- name: Enforce the qualified device, slot and context envelope before activation
+  ansible.builtin.assert:
+    that: inventory_hostname | valid_worker_limits(vars)
+    fail_msg: Worker or gateway route exceeds the qualified host profile.
+  when:
+    - inventory_hostname == "ai-5820-01"
+    - llama_cpp_container_enabled | bool
+
 - name: Validate llama.cpp container inputs
   ansible.builtin.assert:
     that:
@@ -73,7 +81,7 @@
            podman, pull, "{{ llama_cpp_container_image }}@{{ llama_cpp_container_digest }}"]
   args:
     chdir: "{{ llama_cpp_container_home }}"
-  async: 3600
+  async: "{{ now(fmt='%s') | transfer_budget(reliability_transfer_deadline | default(none)) }}"
   poll: 30
   changed_when: true
   when:

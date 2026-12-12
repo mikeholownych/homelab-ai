@@ -1,0 +1,23 @@
+set -eu
+{
+  date -u +%Y-%m-%dT%H:%M:%SZ
+  awk '/^(MemAvailable|SwapFree|SwapTotal|MemTotal):/ {print}' /proc/meminfo
+  for f in /sys/class/drm/card*/device/mem_info_gtt_used /sys/class/drm/card*/device/mem_info_gtt_total; do
+    [ -r "$f" ] && echo "$f=$(cat "$f")"
+  done
+  echo "prod_service=$(systemctl is-active llama-hip-qwen3-8-27b.service)"
+  echo "gateway=$(systemctl is-active aihost-orchestrator-gateway.service || true)"
+  KEY=$(tr -d '\n' < /etc/local-ai/llama-hip/qwen3_8_27b_q4km/worker-api-key)
+  code=$(curl -s -o /dev/null -w '%{http_code}' -m 10 -H @- <<< "$(printf 'Authorization: Bearer %s' "$KEY")"  http://10.0.8.6:8101/health || echo fail)
+  echo "prod_health_http=$code"
+  # Ensure test container gone
+  cd /var/lib/aihost-runtime
+  if sudo -u {{ memqual_runtime_user }} \
+       XDG_RUNTIME_DIR=/run/user/{{ memqual_runtime_uid }} \
+       HOME=/var/lib/aihost-runtime \
+       podman ps -a 2>/dev/null | grep -q '{{ memqual_test_name }}'; then
+    echo TEST_STILL_PRESENT
+  else
+    echo test_cleaned
+  fi
+} | tee "{{ memqual_remote_tmp }}/postflight.txt"

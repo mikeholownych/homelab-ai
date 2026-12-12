@@ -1,4 +1,6 @@
 [Unit]
+Requires=aihost-observability-secrets.service
+After=aihost-observability-secrets.service
 Description=Grafana dashboards (aihost observability)
 {% if observability_grafana_image_renderer_enabled | bool %}
 After=aihost-observability-victoriametrics.service aihost-observability-grafana-image-renderer.service
@@ -9,7 +11,7 @@ After=aihost-observability-victoriametrics.service
 
 [Service]
 Type=simple
-EnvironmentFile={{ observability_config_dir }}/grafana/admin.env
+EnvironmentFile=/run/aihost-observability/admin.env
 ExecStart={{ observability_install_root }}/grafana-{{ observability_grafana_version }}/bin/grafana server \
   --homepath={{ observability_install_root }}/grafana-{{ observability_grafana_version }} \
   cfg:default.server.http_addr={{ observability_server_bind_address }} \

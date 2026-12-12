@@ -1,6 +1,16 @@
 ---
+- name: Acquire ownership before changing baseline or serving state
+  hosts: inference
+  gather_facts: false
+  become: true
+  pre_tasks:
+    - name: Fence manual deployments and resolve scheduled pins
+      ansible.builtin.import_tasks: ../tasks/reliability_fence.yml
+      tags: [always, fence]
+
 - name: Import baseline playbook
   import_playbook: baseline.yml
+  tags: [converge]
 
 - name: Converge optional host services
   hosts: "ai_hosts:observability"
@@ -8,21 +18,21 @@
   tags:
     - site
     - foundation
+    - converge
   tasks:
     - name: Include vault_preflight role before secret-dependent services
       ansible.builtin.include_role:
-        name: vault_integration
-      vars:
-        vault_integration_operation: preflight
-      when: vault_integration_enabled | default(false) | bool
-      tags:
-        - site
-        - foundation
-        - vault
+        name: vault_secrets
+        apply:
+          tags: [converge]
+        tasks_from: preflight
+      tags: [site, foundation, vault]
 
     - name: Include Intel GPU role for GPU-capable nodes
       ansible.builtin.include_role:
         name: intel_gpu
+        apply:
+          tags: [converge]
       when:
         - capabilities.gpu | default(false) | bool
         - not (rocm_install_enabled | default(false) | bool)
@@ -31,12 +41,16 @@
     - name: Include ROCm role for AMD GPU lab/production nodes
       ansible.builtin.include_role:
         name: rocm
+        apply:
+          tags: [converge]
       when: rocm_install_enabled | default(false) | bool
       tags: [site, gpu, hardware, runtime, rocm]
 
     - name: Include optional container runtime for GPU-capable nodes
       ansible.builtin.include_role:
         name: container_runtime
+        apply:
+          tags: [converge]
       when:
         - capabilities.gpu | default(false) | bool
         - container_runtime_enabled | default(false) | bool
@@ -45,43 +59,31 @@
     - name: Include model registry role when models are managed
       ansible.builtin.include_role:
         name: model_registry
+        apply:
+          tags: [converge]
       when: features.model_registry | default(false) | bool
       tags: [site, models]
 
     - name: Include OS tuning role for tuning-managed nodes
       ansible.builtin.include_role:
         name: os_tuning
+        apply:
+          tags: [converge]
       when: features.os_tuning | default(false) | bool
       tags: [site, tuning, baseline]
 
-    - name: Enforce aggressive host compute performance posture
+    - name: Apply host compute performance settings
+      ansible.builtin.include_role:
+        name: host_prep
+        apply:
+          tags: [converge]
       tags: [site, tuning, performance]
-      when:
-        - capabilities.inference | default(false) | bool
-        - not (features.os_tuning | default(false) | bool)
-        - not ansible_check_mode
-      block:
-        - name: Install cpufrequtils for CPU frequency scaling management
-          ansible.builtin.apt:
-            name: cpufrequtils
-            state: present
-
-        - name: Enforce performance scaling governor across all CPU cores
-          ansible.builtin.command:
-            cmd: cpufreq-set -r -g performance
-          changed_when: false
-
-        - name: Force Transparent Hugepages to always at runtime
-          ansible.builtin.command:
-            argv:
-              - /bin/sh
-              - -ec
-              - "printf '%s\n' always > /sys/kernel/mm/transparent_hugepage/enabled"
-          changed_when: false
 
     - name: Include PyTorch XPU role for inference-capable GPU nodes
       ansible.builtin.include_role:
         name: pytorch_xpu
+        apply:
+          tags: [converge]
       when:
         - capabilities.gpu | default(false) | bool
         - capabilities.inference | default(false) | bool
@@ -90,6 +92,8 @@
     - name: Include vLLM XPU role for primary inference nodes
       ansible.builtin.include_role:
         name: vllm_xpu
+        apply:
+          tags: [converge]
       when:
         - capabilities.gpu | default(false) | bool
         - capabilities.inference | default(false) | bool
@@ -98,66 +102,11 @@
           or (vllm_xpu_service_enabled | default(false) | bool)
       tags: [site, gpu, runtime, inference, vllm]
 
-    - name: Include llama.cpp container role for containerized inference nodes
-      ansible.builtin.include_role:
-        name: llama_cpp_container
-      when:
-        - capabilities.gpu | default(false) | bool
-        - capabilities.inference | default(false) | bool
-        - llama_cpp_container_enabled | default(false) | bool
-      tags: [site, gpu, runtime, inference, llama_cpp, llama]
-
-    - name: Include llama.cpp HIP role for ROCm containerized inference nodes
-      ansible.builtin.include_role:
-        name: llama_cpp_hip
-        apply:
-          tags: [site, gpu, runtime, inference, llama_cpp_hip]
-      when:
-        - capabilities.gpu | default(false) | bool
-        - capabilities.inference | default(false) | bool
-        - llama_cpp_hip_enabled | default(false) | bool
-      tags: [site, gpu, runtime, inference, llama_cpp_hip]
-
-    - name: Include llama.cpp Vulkan role for RADV containerized inference nodes
-      ansible.builtin.include_role:
-        name: llama_cpp_vulkan
-        apply:
-          tags: [site, gpu, runtime, inference, llama_cpp_vulkan]
-      when:
-        - capabilities.gpu | default(false) | bool
-        - capabilities.inference | default(false) | bool
-        - llama_cpp_vulkan_enabled | default(false) | bool
-      tags: [site, gpu, runtime, inference, llama_cpp_vulkan]
-
-    - name: Include the Strata host-process worker (measured deep engine)
-      ansible.builtin.include_role:
-        name: strata_worker
-      when:
-        - capabilities.gpu | default(false) | bool
-        - capabilities.inference | default(false) | bool
-        - strata_worker_enabled | default(false) | bool
-      tags: [site, gpu, runtime, inference, strata]
-
-    - name: Include generic inference service containers (measured engines)
-      ansible.builtin.include_role:
-        name: inference_service
-      when:
-        - capabilities.gpu | default(false) | bool
-        - capabilities.inference | default(false) | bool
-        - inference_service_enabled | default(false) | bool
-      tags: [site, gpu, runtime, inference, engines]
-
-    - name: Include authenticated orchestrator gateway for declared platforms
-      ansible.builtin.include_role:
-        name: orchestrator_gateway
-      when:
-        - capabilities.inference | default(false) | bool
-        - orchestrator_gateway_enabled | default(false) | bool
-      tags: [site, runtime, inference, orchestrator]
-
     - name: Include llama.cpp SYCL role for fallback inference nodes
       ansible.builtin.include_role:
         name: llama_cpp_sycl
+        apply:
+          tags: [converge]
       when:
         - capabilities.gpu | default(false) | bool
         - capabilities.inference | default(false) | bool
@@ -169,7 +118,11 @@
     - name: Include monitoring role when the feature is enabled
       ansible.builtin.include_role:
         name: monitoring
-      when: features.monitoring | default(false) | bool
+        apply:
+          tags: [converge]
+      when:
+        - inventory_hostname not in groups.get('inference', [])
+        - features.monitoring | default(false) | bool
       tags:
         - site
         - foundation
@@ -181,11 +134,14 @@
         name: node_exporter
         apply:
           tags:
+            - converge
             - site
             - foundation
             - monitoring
             - node_exporter
-      when: node_exporter_enabled | default(false) | bool
+      when:
+        - inventory_hostname not in groups.get('inference', [])
+        - node_exporter_enabled | default(false) | bool
       tags:
         - site
         - foundation
@@ -195,6 +151,8 @@
     - name: Include observability role when the feature is enabled
       ansible.builtin.include_role:
         name: observability
+        apply:
+          tags: [converge]
       when: >-
         (features.observability | default(false) | bool)
         or (observability_install_enabled | default(false) | bool)
@@ -205,8 +163,12 @@
 
     - name: Include scheduled reconciliation role when the feature is enabled
       ansible.builtin.include_role:
-        name: scheduled_ansible
-      when: features.scheduled_reconciliation | default(false) | bool
+        name: reconciler
+        apply:
+          tags: [converge]
+      when:
+        - inventory_hostname not in groups.get('inference', [])
+        - features.scheduled_reconciliation | default(false) | bool
       tags:
         - site
         - foundation
@@ -214,6 +176,8 @@
     - name: Include benchmark orchestration role when the capability is enabled
       ansible.builtin.include_role:
         name: benchmarking
+        apply:
+          tags: [converge]
       when: capabilities.benchmarking | default(false) | bool
       tags:
         - site
@@ -222,6 +186,8 @@
     - name: Include CMDB export role when the feature is enabled
       ansible.builtin.include_role:
         name: cmdb_export
+        apply:
+          tags: [converge]
       when: features.cmdb_export | default(false) | bool
       tags:
         - site
@@ -230,7 +196,34 @@
     - name: Include ITSM hooks role when the feature is enabled
       ansible.builtin.include_role:
         name: itsm_hooks
+        apply:
+          tags: [converge]
       when: features.itsm_integration | default(false) | bool
       tags:
         - site
         - foundation
+
+- name: Use the same serving roles and takeover checks as scheduled reconciliation
+  import_playbook: inference.yml
+  vars:
+    reliability_site_run: true
+  tags: [converge, site]
+
+- name: Prove generation before committing provisional pins
+  hosts: ai-5820-01:ai-ms-s1-max-01
+  gather_facts: false
+  become: true
+  pre_tasks:
+    - name: Record completion of the preceding convergence plays for this host
+      ansible.builtin.set_fact:
+        reliability_converged: true
+      when: not ansible_check_mode
+      tags: [converge]
+  tasks:
+    - name: Validate authenticated generation
+      ansible.builtin.import_tasks: ../tasks/reliability_validate.yml
+      tags: [validate]
+
+    - name: Promote only after convergence and validation in this invocation
+      ansible.builtin.import_tasks: ../tasks/reliability_promote.yml
+      tags: [never, promote]

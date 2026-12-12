@@ -63,6 +63,8 @@
   tags: [models]
 
 - name: Download pinned artifacts with checksum enforcement
+  async: "{{ 0 if ansible_check_mode else 1800 }}"
+  poll: 10
   ansible.builtin.get_url:
     url: >-
       {{ model_registry_hf_endpoint }}/{{ model_entry.value.repo_id }}

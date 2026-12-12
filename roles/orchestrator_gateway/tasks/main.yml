@@ -19,15 +19,19 @@
       - orchestrator_gateway_local_listener_mode == "local"
       - >-
         (orchestrator_gateway_workers | rejectattr('auth_mode', 'defined') | list | length)
-        + (orchestrator_gateway_workers | selectattr('auth_mode', 'defined') | selectattr('auth_mode', 'equalto', 'bearer') | list | length)
-        + (orchestrator_gateway_workers | selectattr('auth_mode', 'defined') | selectattr('auth_mode', 'equalto', 'none') | list | length)
+        + (orchestrator_gateway_workers | selectattr('auth_mode', 'defined')
+        | selectattr('auth_mode', 'equalto', 'bearer') | list | length)
+        + (orchestrator_gateway_workers | selectattr('auth_mode', 'defined')
+        | selectattr('auth_mode', 'equalto', 'none') | list | length)
         == orchestrator_gateway_workers | length
       - >-
-        (orchestrator_gateway_workers | selectattr('auth_mode', 'defined') | selectattr('auth_mode', 'equalto', 'none') | list | length)
+        (orchestrator_gateway_workers | selectattr('auth_mode', 'defined')
+        | selectattr('auth_mode', 'equalto', 'none') | list | length)
         + (orchestrator_gateway_workers | selectattr('credential_name', 'defined') | list | length)
         == orchestrator_gateway_workers | length
       - >-
-        (orchestrator_gateway_workers | selectattr('auth_mode', 'defined') | selectattr('auth_mode', 'equalto', 'none') | list | length)
+        (orchestrator_gateway_workers | selectattr('auth_mode', 'defined')
+        | selectattr('auth_mode', 'equalto', 'none') | list | length)
         + (orchestrator_gateway_workers | selectattr('credential_source', 'defined') | list | length)
         == orchestrator_gateway_workers | length
       - >-
@@ -63,7 +67,8 @@
   register: orchestrator_gateway_existing_activation_recovery
   changed_when: false
   failed_when: >-
-    (orchestrator_gateway_existing_activation_recovery.stdout | default('{}') | from_json).status | default('') != 'manual_attention'
+    (orchestrator_gateway_existing_activation_recovery.stdout | default('{}')
+    | from_json).status | default('') != 'manual_attention'
     and orchestrator_gateway_existing_activation_recovery.rc != 0
   until: >-
     (orchestrator_gateway_existing_activation_recovery.stdout | from_json).status
@@ -419,6 +424,13 @@
       failed_when: false
       no_log: true
 
+    - name: Require the Vault-provisioned legacy Nexus credential before any local generation
+      ansible.builtin.assert:
+        that:
+          - _orchestrator_gateway_existing_client_token.content | default('') | b64decode | trim | length > 0
+      when: "'nexus' in orchestrator_gateway_vault_managed_clients"
+      no_log: true
+
     - name: Set gateway client credential from protected file or generate one
       ansible.builtin.set_fact:
         orchestrator_gateway_client_token: >-
@@ -429,6 +441,7 @@
       no_log: true
 
 - name: Install gateway client credential
+  diff: false
   ansible.builtin.copy:
     content: "{{ orchestrator_gateway_client_token }}\n"
     dest: "{{ orchestrator_gateway_client_token_file }}"
@@ -618,6 +631,8 @@
     mode: "0640"
 
 - name: Install gateway ASGI dependencies into virtual environment
+  async: "{{ 0 if ansible_check_mode else 1800 }}"
+  poll: 10
   ansible.builtin.pip:
     requirements: "{{ orchestrator_gateway_requirements_path }}"
     extra_args: "--require-hashes --only-binary=:all:"
@@ -681,6 +696,16 @@
   when:
     - orchestrator_gateway_enabled | bool
 
+- name: Refuse missing or blank Vault-managed credentials before updating the registry
+  ansible.builtin.assert:
+    that:
+      - item.content | default('') | b64decode | trim | length > 0
+  loop: "{{ _orchestrator_gateway_client_tokens.results | default([]) }}"
+  no_log: true
+  when:
+    - orchestrator_gateway_enabled | bool
+    - item.item.client_id in orchestrator_gateway_vault_managed_clients
+
 - name: Keep existing client tokens and generate missing ones
   ansible.builtin.set_fact:
     _orchestrator_gateway_tokens: >-
@@ -697,6 +722,7 @@
     - orchestrator_gateway_enabled | bool
 
 - name: Install root-only client token files for delivery to clients
+  diff: false
   ansible.builtin.copy:
     content: "{{ _orchestrator_gateway_tokens[item.client_id] }}\n"
     dest: "{{ orchestrator_gateway_clients_dir }}/{{ item.client_id }}.token"
@@ -712,6 +738,8 @@
     - not ansible_check_mode
 
 - name: Render the client registry (token digests only)
+  diff: false
+  no_log: true
   ansible.builtin.copy:
     content: >
       {{ orchestrator_gateway_clients | aihost_client_registry(_orchestrator_gateway_tokens) | to_nice_json }}
@@ -780,22 +808,29 @@
     (orchestrator_gateway_failed_activation_recovery.stdout | from_json).status
     in ['accepted', 'restored']
   failed_when: >-
-    (orchestrator_gateway_failed_activation_recovery.stdout | default('{}') | from_json).status | default('') != 'manual_attention'
+    (orchestrator_gateway_failed_activation_recovery.stdout | default('{}')
+    | from_json).status | default('') != 'manual_attention'
     and orchestrator_gateway_failed_activation_recovery.rc != 0
   when:
     - not ansible_check_mode
-    - (orchestrator_gateway_existing_activation_recovery.stdout | default('{}') | from_json).status | default('') == 'manual_attention'
+    - >-
+      (orchestrator_gateway_existing_activation_recovery.stdout | default('{}')
+      | from_json).status | default('') == 'manual_attention'
 
 - name: Stop deployment when failed activation recovery remains unverified
   ansible.builtin.assert:
     that:
-      - (orchestrator_gateway_failed_activation_recovery.stdout | default('{"status":"manual_attention"}') | from_json).status != 'manual_attention'
+      - >-
+        (orchestrator_gateway_failed_activation_recovery.stdout | default('{"status":"manual_attention"}')
+        | from_json).status != 'manual_attention'
     fail_msg: >-
       The existing activation still requires manual attention. Its previous or target files and
       strict readiness could not be verified; no new activation will begin.
   when:
     - not ansible_check_mode
-    - (orchestrator_gateway_existing_activation_recovery.stdout | default('{}') | from_json).status | default('') == 'manual_attention'
+    - >-
+      (orchestrator_gateway_existing_activation_recovery.stdout | default('{}')
+      | from_json).status | default('') == 'manual_attention'
 
 - name: Install activation recovery units
   ansible.builtin.template:
@@ -921,6 +956,7 @@
 
     - name: Verify the activated gateway identity and readiness
       ansible.builtin.uri:
+        timeout: 30
         url: "http://{{ orchestrator_gateway_host }}:{{ orchestrator_gateway_port }}/health?strict=true"
         return_content: true
       register: orchestrator_gateway_activation_health
@@ -1025,6 +1061,7 @@
 
     - name: Verify the restored gateway is ready
       ansible.builtin.uri:
+        timeout: 30
         url: "http://{{ orchestrator_gateway_host }}:{{ orchestrator_gateway_port }}/health?strict=true"
       register: orchestrator_gateway_rollback_health
       until: orchestrator_gateway_rollback_health.status == 200

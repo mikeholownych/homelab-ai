@@ -92,7 +92,8 @@
         that:
           - (gateway_sustained_baseline_result.stdout | from_json).health.ready
           - (gateway_sustained_baseline_result.stdout | from_json).health.release_id == orchestrator_gateway_release_id
-          - (gateway_sustained_baseline_result.stdout | from_json).health.workers | int == gateway_sustained_worker_counts[inventory_hostname]
+          - (gateway_sustained_baseline_result.stdout | from_json).health.workers | int ==
+            gateway_sustained_worker_counts[inventory_hostname]
           - (gateway_sustained_baseline_result.stdout | from_json).health.active | int == 0
           - (gateway_sustained_baseline_result.stdout | from_json).health.queued | int == 0
           - (gateway_sustained_baseline_result.stdout | from_json).release.artifact_verification_passed
@@ -196,10 +197,11 @@
 
     - name: Load summary metadata or record an interrupted probe
       ansible.builtin.set_fact:
-        gateway_sustained_summary: >-
-          {{ (lookup('ansible.builtin.file', gateway_sustained_summary_output) | from_json)
-             if gateway_sustained_summary_stat.stat.exists else
-             {'passed': false, 'failure_class': 'summary_missing', 'finished_at': lookup('pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ'), 'requests': 0} }}
+        gateway_sustained_summary:
+          "{{ (lookup('ansible.builtin.file', gateway_sustained_summary_output) | from_json)\
+          \n   if gateway_sustained_summary_stat.stat.exists else\
+          \n   {'passed': false, 'failure_class': 'summary_missing', 'finished_at': lookup('pipe', 'date -u
+            +%Y-%m-%dT%H:%M:%SZ'), 'requests': 0} }}"
       no_log: true
 
     - name: Capture final host and gateway state before recovery observation
@@ -261,12 +263,13 @@
 
     - name: Persist sustained summary, final state, and recovery samples
       ansible.builtin.copy:
-        content: >-
-          {{ {'summary': gateway_sustained_summary,
-              'final_state': gateway_sustained_final_state.stdout | from_json,
-              'recovery': gateway_sustained_recovery.stdout | from_json,
-              'recovery_smoke': (gateway_sustained_recovery_smoke.stdout | default('{}') | from_json),
-              'post_smoke_state': (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json)} | to_nice_json }}
+        content:
+          "{{ {'summary': gateway_sustained_summary,\
+          \n    'final_state': gateway_sustained_final_state.stdout | from_json,\
+          \n    'recovery': gateway_sustained_recovery.stdout | from_json,\
+          \n    'recovery_smoke': (gateway_sustained_recovery_smoke.stdout | default('{}') | from_json),\
+          \n    'post_smoke_state': (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json)} |
+            to_nice_json }}"
         dest: "{{ gateway_sustained_output_dir }}/{{ inventory_hostname }}-sustain-recovery.json"
         mode: "0600"
       delegate_to: localhost
@@ -279,8 +282,10 @@
           - (gateway_sustained_recovery.stdout | from_json).recovered
           - gateway_sustained_recovery_smoke.rc | default(1) == 0
           - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).health.ready | default(false)
-          - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).health.release_id == orchestrator_gateway_release_id
-          - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).health.workers | int == gateway_sustained_worker_counts[inventory_hostname]
+          - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).health.release_id ==
+            orchestrator_gateway_release_id
+          - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).health.workers | int ==
+            gateway_sustained_worker_counts[inventory_hostname]
           - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).health.active | default(-1) == 0
           - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).health.queued | default(-1) == 0
           - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).release.artifact_verification_passed

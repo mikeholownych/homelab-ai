@@ -1,0 +1,22 @@
+---
+- name: Require explicit promotion of a candidate validated in this manual deployment
+  ansible.builtin.assert:
+    that:
+      - "'promote' in ansible_run_tags"
+      - deploy_mode | default('manual') == 'manual'
+      - reliability_fenced | default(false) | bool
+      - reliability_converged | default(false) | bool
+      - reliability_validation_passed | default(false) | bool
+      - reliability_lease_owner is defined
+      - reliability_effective_pins | length > 0
+  when: not ansible_check_mode
+
+- name: Promote the unchanged candidate while this run still owns the lease
+  ansible.builtin.script:
+    cmd: >-
+      {{ playbook_dir }}/../roles/reconcile_controller/files/deployment_fence.py
+      {{ inventory_hostname }} promote --owner {{ reliability_lease_owner | quote }}
+      --pins {{ reliability_effective_pins | to_json | b64encode }}
+    executable: /usr/bin/python3
+  no_log: true
+  when: not ansible_check_mode

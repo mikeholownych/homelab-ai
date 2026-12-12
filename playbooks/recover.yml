@@ -1,0 +1,15 @@
+---
+- name: Recover one confirmed fault per inference host
+  hosts: ai-5820-01:ai-ms-s1-max-01
+  gather_facts: false
+  vars:
+    deploy_mode: manual
+  pre_tasks:
+    - name: Serialize with manual and scheduled convergence
+      ansible.builtin.import_tasks: ../tasks/reliability_fence.yml
+  tasks:
+    - name: Run one recovery tick
+      ansible.builtin.include_role:
+        name: inference_health
+        tasks_from: recover
+      when: not ansible_check_mode

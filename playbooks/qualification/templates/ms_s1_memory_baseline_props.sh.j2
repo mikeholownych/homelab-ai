@@ -1,0 +1,20 @@
+set -eu
+KEYFILE=/etc/local-ai/llama-hip/qwen3_8_27b_q4km/worker-api-key
+OUT="{{ memqual_remote_tmp }}/props.json"
+if [ -r "$KEYFILE" ]; then
+  KEY=$(tr -d '\n' < "$KEYFILE")
+  curl -sS -m 10 -H @- <<< "$(printf 'Authorization: Bearer %s' "$KEY")"  http://127.0.0.1:8101/props >"$OUT" || echo '{}' >"$OUT"
+  curl -sS -m 10 -H @- <<< "$(printf 'Authorization: Bearer %s' "$KEY")"  http://127.0.0.1:8101/health >"{{ memqual_remote_tmp }}/health.json" || echo '{}' >"{{ memqual_remote_tmp }}/health.json"
+else
+  echo '{"error":"worker key missing"}' >"$OUT"
+  echo '{}' >"{{ memqual_remote_tmp }}/health.json"
+fi
+# Sanitize accidental key echoes (none expected in props)
+python3 - <<'PY'
+import json,re,pathlib
+for name in ["props.json","health.json"]:
+  p=pathlib.Path("{{ memqual_remote_tmp }}")/name
+  text=p.read_text()
+  text=re.sub(r'(?i)(api[_-]?key["\']?\s*[:=]\s*["\']?)[^"\',\s]+', r'\1<REDACTED>', text)
+  p.write_text(text)
+PY

@@ -27,6 +27,8 @@
     - orchestrator_gateway_remote_host | default('') | length > 0
 
 - name: "Drain through the gateway: {{ llama_item.key }}"
+  retries: 0
+  delay: 2
   ansible.builtin.uri:
     url: "{{ llama_cpp_container_admin_base }}/{{ llama_item.value.worker_id }}/drain"
     method: POST
@@ -74,6 +76,7 @@
 
 - name: "Wait for in-flight work to finish on {{ llama_item.key }}"
   ansible.builtin.uri:
+    timeout: 30
     url: "{{ llama_cpp_container_admin_base }}"
     headers:
       Authorization: "Bearer {{ llama_cpp_container_admin_token.content | b64decode | trim }}"
@@ -93,6 +96,8 @@
 # Save the conversation state of a drained, idle worker before a planned restart
 # (best effort: a failure only means a cold start).
 - name: "Save slot state before the planned restart of {{ llama_item.key }}"
+  retries: 0
+  delay: 2
   ansible.builtin.uri:
     url: "{{ llama_cpp_container_admin_base }}/{{ llama_item.value.worker_id }}/slot/save"
     method: POST
@@ -151,7 +156,10 @@
     - llama_item.value.health_check | default(true) | bool
 
 - name: "Read the gateway's drain state for {{ llama_item.key }}"
+  retries: 2
+  delay: 2
   ansible.builtin.uri:
+    timeout: 30
     url: "{{ llama_cpp_container_admin_base }}"
     headers:
       Authorization: "Bearer {{ llama_cpp_container_admin_token.content | b64decode | trim }}"
@@ -170,6 +178,8 @@
 # The file name carries a model/image/context fingerprint: a restart that changed any of them finds nothing
 # and starts cold. Best effort.
 - name: "Restore slot state after the planned restart of {{ llama_item.key }}"
+  retries: 0
+  delay: 2
   ansible.builtin.uri:
     url: "{{ llama_cpp_container_admin_base }}/{{ llama_item.value.worker_id }}/slot/restore"
     method: POST
@@ -194,7 +204,10 @@
 # Undrain whenever the gateway still holds this worker drained (this run drained it, or a candidate previously
 # borrowed its GPU), so a returning worker never stays out of rotation.
 - name: "Return to service: {{ llama_item.key }}"
+  retries: 0
+  delay: 2
   ansible.builtin.uri:
+    timeout: 30
     url: "{{ llama_cpp_container_admin_base }}/{{ llama_item.value.worker_id }}/undrain"
     method: POST
     headers:

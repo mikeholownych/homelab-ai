@@ -102,6 +102,8 @@ def run_probe_playbook(
                 "-e",
                 "ansible_connection=local",
                 "-e",
+                "ansible_become=false",
+                "-e",
                 "ansible_python_interpreter=/usr/bin/python3",
             ],
             cwd=REPO_ROOT,
@@ -185,6 +187,8 @@ def run_secret_ref_validations(cases: list[tuple[str, bool]]) -> dict[str, bool]
                 str(playbook_path),
                 "-e",
                 "ansible_connection=local",
+                "-e",
+                "ansible_become=false",
                 "-e",
                 "ansible_python_interpreter=/usr/bin/python3",
             ],
@@ -319,8 +323,8 @@ class VaultContractTests(unittest.TestCase):
         ]
         site_vault = [
             task
-            for task in site_tasks[1].get("tasks", [])
-            if task.get("ansible.builtin.include_role", {}).get("name") == "vault_integration"
+            for task in site_tasks[2].get("tasks", [])
+            if task.get("ansible.builtin.include_role", {}).get("name") == "vault_secrets"
         ]
         self.assertEqual(1, len(bootstrap_vault))
         self.assertEqual(1, len(site_vault))

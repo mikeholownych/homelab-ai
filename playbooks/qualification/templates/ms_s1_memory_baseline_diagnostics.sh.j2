@@ -1,0 +1,104 @@
+set -eu
+OUT="{{ memqual_remote_tmp }}/baseline.txt"
+{
+  echo "=== TIMESTAMP_UTC ==="
+  date -u +%Y-%m-%dT%H:%M:%SZ
+  echo "=== HOSTNAME ==="
+  hostnamectl --static || hostname
+  echo "=== OS ==="
+  cat /etc/os-release
+  echo "=== KERNEL ==="
+  uname -a
+  echo "=== UPTIME ==="
+  uptime
+  echo "=== BIOS_FIRMWARE ==="
+  (dmidecode -t bios 2>/dev/null || true) | sed -n '1,40p'
+  echo "=== CPU ==="
+  lscpu | sed -n '1,40p'
+  echo "=== MEMORY_FREE ==="
+  free -h
+  echo "=== MEMINFO_KEY ==="
+  awk '/^(MemTotal|MemFree|MemAvailable|Buffers|Cached|SwapTotal|SwapFree|Committed_AS|CommitLimit):/ {print}' /proc/meminfo
+  echo "=== STORAGE ==="
+  df -hT / /var/lib/local-ai 2>/dev/null || df -hT /
+  lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL
+  echo "=== TTM_PAGES_LIMIT ==="
+  if [ -r /sys/module/ttm/parameters/pages_limit ]; then
+    PAGES=$(cat /sys/module/ttm/parameters/pages_limit)
+    echo "pages_limit=$PAGES"
+    python3 -c "pages=int('$PAGES'); b=pages*4096; print(f'bytes={b}'); print(f'GiB={b/1024**3:.3f}'); print(f'GB={b/1000**3:.3f}')"
+  else
+    echo "pages_limit=UNAVAILABLE"
+  fi
+  for p in page_pool_size pages_used; do
+    f=/sys/module/ttm/parameters/$p
+    [ -r "$f" ] && echo "ttm.$p=$(cat "$f")" || true
+  done
+  echo "=== AMDGPU_MODULE ==="
+  modinfo amdgpu 2>/dev/null | awk '/^(filename|version|srcversion|vermagic):/ {print}' || true
+  echo "=== ROCM_VERSION ==="
+  (cat /opt/rocm/.info/version 2>/dev/null || true)
+  (dpkg -l 'rocm*' 'amdgpu*' 'amd-smi*' 2>/dev/null | awk '/^ii/ {print $2,$3}' | head -80) || true
+  echo "=== ROCINFO_SUMMARY ==="
+  (rocminfo 2>/dev/null | awk '
+    /Agent |Name:|Marketing Name:|Device Type:|Device Type:|Max Waves|Wavefront Size|Chip ID|Cache|Pool Info|Size:|Flags:|Segment:/ {print}
+  ' | head -200) || echo "rocminfo unavailable"
+  echo "=== AMD_SMI_HELP ==="
+  (amd-smi --help 2>&1 || true) | head -120
+  echo "=== AMD_SMI_LIST_HELP ==="
+  (amd-smi list --help 2>&1 || true) | head -80
+  echo "=== AMD_SMI_STATIC_HELP ==="
+  (amd-smi static --help 2>&1 || true) | head -120
+  echo "=== AMD_SMI_METRIC_HELP ==="
+  (amd-smi metric --help 2>&1 || true) | head -120
+  echo "=== AMD_SMI_MONITOR_HELP ==="
+  (amd-smi monitor --help 2>&1 || true) | head -80
+  echo "=== AMD_SMI_SAFE_STATIC ==="
+  (amd-smi static 2>&1 || true) | head -200
+  echo "=== AMD_SMI_SAFE_METRIC ==="
+  (amd-smi metric 2>&1 || true) | head -200
+  echo "=== ROCM_SMI_SHOWMEMINFO ==="
+  (rocm-smi --showmeminfo all 2>&1 || true) | head -120
+  echo "=== ROCM_SMI_SHOWTEMPPOWER ==="
+  (rocm-smi --showtemp --showpower --showuse 2>&1 || true) | head -80
+  echo "=== DRM_CARD0 ==="
+  for f in /sys/class/drm/card0/device/{vendor,device,revision,mem_info_vram_total,mem_info_vram_used,mem_info_gtt_total,mem_info_gtt_used,mem_info_vis_vram_total,mem_info_vis_vram_used,gpu_busy_percent,current_link_speed,current_link_width}; do
+    [ -r "$f" ] && echo "$f=$(cat "$f")" || true
+  done
+  echo "=== SERVICES_INFERENCE ==="
+  systemctl list-units --type=service --all 'llama*' 'aihost*' 'vllm*' 'orchestrator*' 'comfy*' 2>/dev/null | cat
+  echo "=== LISTEN_PORTS ==="
+  ss -lntp | awk 'NR==1 || /:(8101|8010|8443|8190|8191|8192|9100|8188|8021)\b/'
+  echo "=== CONTAINERS ==="
+  # rootful + runtime user rootless (escape podman Go templates from Jinja)
+  podman ps -a --format 'table {{ "{{.Names}}" }}\t{{ "{{.Status}}" }}\t{{ "{{.Ports}}" }}\t{{ "{{.Image}}" }}' 2>/dev/null || true
+  if id aihost-runtime >/dev/null 2>&1; then
+    echo "--- aihost-runtime rootless ---"
+    sudo -u aihost-runtime XDG_RUNTIME_DIR=/run/user/$(id -u aihost-runtime) \
+      podman ps -a --format 'table {{ "{{.Names}}" }}\t{{ "{{.Status}}" }}\t{{ "{{.Ports}}" }}\t{{ "{{.Image}}" }}' 2>/dev/null || true
+  fi
+  echo "=== PROCESSES_INFERENCE ==="
+  ps -eo pid,user,rss,vsz,pcpu,pmem,comm --sort=-rss | awk 'NR==1 || /llama|vllm|sglang|orchestrator|podman|comfy/ {print}' | head -80
+  echo "=== CGROUP_LIMITS_LLAMA ==="
+  for u in $(systemctl list-units --type=service --all 'llama-hip*' --no-legend | awk '{print $1}'); do
+    echo "-- $u --"
+    systemctl show "$u" -p FragmentPath -p ActiveState -p SubState -p MainPID -p MemoryCurrent -p MemoryMax -p MemoryHigh  2>/dev/null || true
+  done
+  echo "=== GATEWAY_UNIT ==="
+  systemctl show aihost-orchestrator-gateway.service -p ActiveState -p SubState -p MainPID -p FragmentPath 2>/dev/null || true
+  systemctl is-active aihost-orchestrator-gateway.service 2>/dev/null || true
+  echo "=== MODEL_TREE ==="
+  if [ -d /var/lib/local-ai/models ]; then
+    find /var/lib/local-ai/models -type f \( -name '*.gguf' -o -name '*.safetensors' -o -name 'config.json' \) -printf '%s\t%p\n' 2>/dev/null | sort -k2 | head -200
+    du -sh /var/lib/local-ai/models/* 2>/dev/null | sort -h | tail -40
+  fi
+  echo "=== DISK_LOCAL_AI ==="
+  df -h /var/lib/local-ai
+  echo "=== PRODUCTION_HEALTH_LOOPBACK ==="
+  # Do not print API keys; only status codes.
+  code=$(curl -s -o /dev/null -w '%{http_code}' -m 5 http://127.0.0.1:8101/health || echo fail)
+  echo "llama_8101_health_http=$code"
+  codeg=$(curl -s -o /dev/null -w '%{http_code}' -m 5 http://127.0.0.1:8010/health || echo fail)
+  echo "gateway_8010_health_http=$codeg"
+} >"$OUT" 2>&1
+echo "$OUT"

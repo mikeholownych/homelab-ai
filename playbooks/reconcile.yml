@@ -5,6 +5,8 @@
 # while a candidate holds a GPU) stops before the stamp, and the validator reports the stamp as stale.
 - name: Converge the inference serving stack to the deployed snapshot
   import_playbook: inference.yml
+  vars:
+    deploy_mode: scheduled
 
 - name: Record a successful reconciliation on the inference host
   hosts: inference

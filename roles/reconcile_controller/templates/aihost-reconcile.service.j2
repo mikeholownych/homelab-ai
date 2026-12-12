@@ -4,9 +4,12 @@ After=network-online.target
 
 [Service]
 Type=oneshot
+TimeoutStartSec=2400
+TimeoutStopSec=15
 WorkingDirectory={{ reconcile_controller_snapshot_dir }}
 Environment=PATH={{ reconcile_controller_snapshot_dir }}/.venv/bin:/usr/local/bin:/usr/bin:/bin
 Environment=AIHOST_CANDIDATE_STATE_ROOT={{ reconcile_controller_candidate_state_dir }}
+ExecCondition={{ reconcile_controller_snapshot_dir }}/.venv/bin/python {{ reconcile_controller_snapshot_dir }}/roles/reconcile_controller/files/lease_condition.py {{ reconcile_controller_target }}
 {% if reconcile_controller_unit_candidate_recovery | bool %}
 # An interrupted transaction is restored and independently verified before normal reconciliation.
 ExecStartPre={{ reconcile_controller_snapshot_dir }}/.venv/bin/python {{ reconcile_controller_snapshot_dir }}/evaluations/engx/candidate_recovery.py recover-if-present \

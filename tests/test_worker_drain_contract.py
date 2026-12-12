@@ -25,4 +25,7 @@ def test_not_found_means_not_routed_and_is_the_only_drain_exemption():
 
 def test_drain_reads_the_response_body_and_waits_only_after_a_real_drain():
     assert task("Drain through the gateway")["ansible.builtin.uri"]["return_content"] is True
-    assert task("Wait for in-flight work to finish")["when"] == "llama_cpp_container_drained | bool"
+    assert task("Wait for in-flight work to finish")["when"] == [
+        "llama_cpp_container_drained | bool",
+        "llama_item.value.drain_via_gateway | default(true) | bool",
+    ]

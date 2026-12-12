@@ -37,55 +37,42 @@ sample() {
       fi
     fi
     # child processes
-    pgrep -P "$PID" -a 2>/dev/null || true
-    ps -o pid,ppid,rss,vsz,pcpu,pmem,cmd --ppid "$PID" 2>/dev/null || true
+    pgrep -P "$PID" -l 2>/dev/null || true
+    ps -o pid,ppid,rss,vsz,pcpu,pmem,comm --ppid "$PID" 2>/dev/null || true
     # iostat-ish for model path device
     if command -v iostat >/dev/null; then
       iostat -dxm 1 1 2>/dev/null | tail -20 || true
     fi
     # amd-smi if present
     if command -v amd-smi >/dev/null; then
-      amd-smi metric --usage --mem-usage 2>/dev/null | head -80 || true
+      timeout 5 amd-smi metric --usage --mem-usage 2>/dev/null | head -80 || true
     fi
   } > "$out"
   echo "sampled $out"
 }
 
-# background sampler while waiting
-(
-  i=0
-  while kill -0 "$PID" 2>/dev/null; do
-    sample "t$(printf '%04d' $i)"
-    i=$((i+1))
-    sleep 10
-  done
-) &
-SAMPLER=$!
-
+# One foreground deadline owns both sampling and readiness. A failed probe
+# cannot leave a sampler running after the caller exits.
+[[ $MAX_WAIT =~ ^[1-9][0-9]{0,3}$ ]] && (( MAX_WAIT <= 900 )) || exit 64
 deadline=$((SECONDS + MAX_WAIT))
 ok=0
-while (( SECONDS < deadline )); do
+for ((i=0; SECONDS < deadline && i < MAX_WAIT; i++)); do
   if ! kill -0 "$PID" 2>/dev/null; then
     echo "PROCESS_DIED"
     tail -100 "$RUN/serve.stderr" || true
-    kill "$SAMPLER" 2>/dev/null || true
     exit 2
   fi
-  if curl -fsS --max-time 2 "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
+  sample "t$(printf '%04d' "$i")"
+  if curl -fsS --max-time 2 "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1 ||
+     curl -fsS --max-time 2 "http://127.0.0.1:${PORT}/v1/models" >/dev/null 2>&1; then
     ok=1
     break
   fi
-  # also try /v1/models
-  if curl -fsS --max-time 2 "http://127.0.0.1:${PORT}/v1/models" >/dev/null 2>&1; then
-    ok=1
-    break
-  fi
-  sleep 5
+  remaining=$((deadline - SECONDS))
+  (( remaining > 0 )) || break
+  timeout "$((remaining < 10 ? remaining : 10))" tail --pid="$PID" -f /dev/null || test "$?" -eq 124
 done
-
 sample "ready_or_timeout"
-kill "$SAMPLER" 2>/dev/null || true
-wait "$SAMPLER" 2>/dev/null || true
 
 echo "HEALTH_OK=$ok"
 curl -sS --max-time 5 "http://127.0.0.1:${PORT}/health" | head -c 2000 || true

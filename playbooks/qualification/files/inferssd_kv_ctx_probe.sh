@@ -47,17 +47,8 @@ for line in log.splitlines():
     break
 print(json.dumps(entry))
 PY
-  # stop this probe instance before next
-  if [[ -f $ROOT/runs/flashnext-ud-iq1s-ctx${ctx}/serve.pid ]]; then
-    kill "$(cat $ROOT/runs/flashnext-ud-iq1s-ctx${ctx}/serve.pid)" 2>/dev/null || true
-  fi
-  for s in /run/systemd/transient/inferssd-*.scope; do
-    [[ -e "$s" ]] || continue
-    systemctl stop "$(basename "$s")" 2>/dev/null || true
-  done
-  pgrep -af 'inferssd-eval/.*/inferssd-server' | while read -r pid rest; do kill "$pid" 2>/dev/null || true; done
-  fuser -k "${port}/tcp" 2>/dev/null || true
-  sleep 3
+  "$ROOT/bin/inferssd_stop_eval.sh" "$port"
+
 }
 
 # Use dedicated port 8193 for probes to avoid clobbering active 8192 long fill if still up

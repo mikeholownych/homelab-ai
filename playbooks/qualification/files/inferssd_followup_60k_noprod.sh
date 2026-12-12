@@ -12,16 +12,12 @@ PROD=llama-hip-qwen3-8-27b.service
 
 restore_prod() {
   echo "RESTORE_PROD $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  systemctl start "$PROD" || true
-  # wait up to 3 minutes for listen
-  for i in $(seq 1 36); do
-    if ss -ltn | grep -q ':8101 '; then
-      echo "PROD_LISTEN_OK"
-      systemctl is-active "$PROD" || true
-      return 0
-    fi
-    sleep 5
-  done
+  timeout 180 systemctl start "$PROD" || return 1
+  if timeout 180 curl -sS --retry 36 --retry-connrefused --retry-delay 5 \
+      --max-time 5 http://127.0.0.1:8101/health >/dev/null; then
+    echo "PROD_LISTEN_OK"
+    return 0
+  fi
   echo "PROD_LISTEN_TIMEOUT"
   systemctl status "$PROD" --no-pager -l | head -40 || true
   return 1
@@ -42,8 +38,7 @@ trap 'restore_prod' EXIT
 } > "$RUN/before.txt"
 
 echo "STOP_PROD"
-systemctl stop "$PROD"
-sleep 5
+timeout 30 systemctl stop "$PROD"
 ss -ltn | grep ':8101 ' && echo "WARN_8101_STILL_UP" || echo "8101_free"
 
 # Sample free GTT with prod down

@@ -6,6 +6,8 @@ StartLimitIntervalSec=300s
 StartLimitBurst=3
 
 [Service]
+OOMScoreAdjust=300
+MemoryMax=80%
 SuccessExitStatus=143
 Type=simple
 User={{ vllm_xpu_user }}
@@ -24,8 +26,8 @@ Restart=on-failure
 RestartSec=10s
 RestartPreventExitStatus=78
 TimeoutStartSec=1200s
-TimeoutStopSec=60s
-KillMode=control-group
+TimeoutStopSec=15
+KillMode=mixed
 SendSIGKILL=yes
 ExecStopPost=/usr/local/bin/vllm-xpu-cleanup
 LimitNOFILE=65536
