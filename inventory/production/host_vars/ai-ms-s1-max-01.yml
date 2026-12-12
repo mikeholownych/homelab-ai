@@ -204,8 +204,8 @@ orchestrator_gateway_tls_controller_trust_store_enabled: false
 orchestrator_gateway_remote_client_cidrs: [10.0.8.95/32, 10.0.8.5/32]
 # Release id names the commit whose gateway code ships here (tests/test_gateway_release_identity.py); the artifact is
 # identical to the one deployed on ai-5820-01.
-orchestrator_gateway_release_id: ms-s1-gateway-sha256-770bdbf460a582bfcdabcc6709fbabbda4c5dd75ff71e2f0f83ca023cfe560db
-orchestrator_gateway_release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-770bdbf460a582bfcdabcc6709fbabbda4c5dd75ff71e2f0f83ca023cfe560db
+orchestrator_gateway_release_id: ms-s1-gateway-sha256-ded529731c7aed2485309a1a0c5645a04f3554ffb5fecf1c8fb309131a16d733
+orchestrator_gateway_release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-ded529731c7aed2485309a1a0c5645a04f3554ffb5fecf1c8fb309131a16d733
 # Same existing Homelab-AI Tempo OTLP receiver as the 5820 gateway; verified reachable from MS-S1.
 orchestrator_gateway_otlp_endpoint: "http://10.0.8.2:4318/v1/traces"
 orchestrator_gateway_otlp_service_name: "aihost-gateway"
