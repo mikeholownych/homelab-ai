@@ -338,7 +338,7 @@
       until:
         - hrx_loom_synthetic_completion.status | default(0) == 200
         - hrx_loom_synthetic_completion.json.usage.completion_tokens | default(0) | int > 0
-        - (hrx_loom_synthetic_completion.json.usage.completion_tokens | default(0) | int) / (hrx_loom_synthetic_completion.elapsed | default(0.0) | float) > 0
+        - (hrx_loom_synthetic_completion.json.usage.completion_tokens | default(0) | int) > 0
       delegate_to: localhost
       become: false
       when:
@@ -353,7 +353,7 @@
           - hrx_loom_synthetic_completion.json.choices | length > 0
           - hrx_loom_synthetic_completion.json.choices[0].message.content | default('') | trim | length > 0
           - hrx_loom_synthetic_completion.json.usage.completion_tokens | default(0) | int > 0
-          - (hrx_loom_synthetic_completion.json.usage.completion_tokens | default(0) | int) / (hrx_loom_synthetic_completion.elapsed | default(0.0) | float) > 0
+          - hrx_loom_synthetic_completion.json.usage.completion_tokens | default(0) | int > 0
         fail_msg: "The bounded Qwen4 synthetic completion did not generate a non-empty response."
       when:
         - hrx_loom_enabled | default(false) | bool
