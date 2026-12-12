@@ -164,6 +164,7 @@ llama_cpp_vulkan_workers:
 hrx_loom_managed: true
 hrx_loom_enabled: true
 hrx_loom_exclusive: true
+hrx_loom_worker_id: ms-s1-hrx-loom-qwen4
 hrx_loom_listen: 127.0.0.1:18080
 hrx_loom_memory_bytes: 60129542144 # 56 GiB; leaves about 5.3 GiB free on the 61.3 GiB GTT device.
 
