@@ -228,3 +228,20 @@ def test_superseded_engine_only_tolerates_missing_unit():
     ]:
         assert failed(item=unit, **{task["register"]: {"failed": True, "msg": message}}) == expected
     assert not failed(item=unit, **{task["register"]: {"failed": False}})
+
+
+def test_reconcile_lock_condition_skips_only_live_contention(tmp_path):
+    import fcntl
+
+    lock = tmp_path / "ansible-snapshot.lock"
+    assert lease_condition.lock_condition(lock) == 0
+    with lock.open("a") as writer:
+        fcntl.flock(writer, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        assert lease_condition.lock_condition(lock) == 1
+    assert lease_condition.lock_condition(lock) == 0
+    link = tmp_path / "link"
+    link.symlink_to(lock)
+    assert lease_condition.lock_condition(link) == 255
+    assert lease_condition.lock_condition(tmp_path) == 255
+    unit = (ROLE / "templates/aihost-reconcile.service.j2").read_text()
+    assert unit.index("lease_condition.py --lock {{ reconcile_controller_unit_lock_dir }}/ansible-snapshot.lock") < unit.index("ExecStartPre=")

@@ -1,5 +1,8 @@
-"""Controller user-unit condition. Only a verified lease may skip without error."""
+"""Controller user-unit condition. Skip leased hosts and busy controller locks."""
+import fcntl
 import json
+import os
+import stat
 import subprocess
 import sys
 import tempfile
@@ -29,7 +32,30 @@ def condition(host: str) -> int:
         return 255
 
 
+def lock_condition(path: Path) -> int:
+    """Advisory preflight only. Recovery and reconciliation still lock independently."""
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o640)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                return 255
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return 1
+        finally:
+            os.close(fd)
+    except OSError:
+        return 255
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--lock"]:
+        status = lock_condition(Path(sys.argv[2])) if len(sys.argv) == 3 else 255
+        if status:
+            print("controller lock busy" if status == 1 else "invalid controller lock", file=sys.stderr)
+        sys.exit(status)
     result = condition(sys.argv[1])
     if result == 1:
         print("lease-skip")
