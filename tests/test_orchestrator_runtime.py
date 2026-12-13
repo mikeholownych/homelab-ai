@@ -751,3 +751,28 @@ def test_auto_inventory_passes_deployment_schema():
         "routes": config["orchestrator_gateway_routes"],
         "model_aliases": config["orchestrator_gateway_model_aliases"],
     })
+
+
+def test_auto_provider_rejection_reports_selected_worker(auto_runtime):
+    from orchestrator_runtime import ProviderError
+
+    auto_runtime.adapters["minicpm5"] = _CapturingAdapter(ProviderError("bad input", status=400, body="bad input"))
+    result = auto_runtime.complete({"model": "engineering/auto", "messages": [{"role": "user", "content": "code"}]})
+    assert result["status"] == "rejected"
+    assert result["headers"]["X-AIHost-Routed-Model"] == "engineering/minicpm5"
+    assert result["headers"]["X-AIHost-Route-Reason"] == "interactive"
+
+
+def test_auto_qualified_minicpm_and_reasoning_peer():
+    from pathlib import Path
+    import yaml
+    from orchestrator_runtime.routing import Router
+
+    hosts = Path(__file__).resolve().parents[1] / "inventory/production/host_vars"
+    parent = yaml.safe_load((hosts / "ai-5820-01.yml").read_text())
+    child = yaml.safe_load((hosts / "ai-ms-s1-max-01.yml").read_text())
+    mini = next(w for w in parent["orchestrator_gateway_workers"] if w["pool"] == "minicpm5")
+    assert mini["status"] == "qualified" and mini["valid_until"] == "2026-12-31T00:00:00+00:00"
+    router = Router.from_config(child["orchestrator_gateway_routes"], child["orchestrator_gateway_model_aliases"])
+    policy = router.decide(model="engineering/qwen4-loom", task_class=None, has_tools=False, prompt_tokens=52000).policy
+    assert policy.mode == "on" and policy.budget == 4096

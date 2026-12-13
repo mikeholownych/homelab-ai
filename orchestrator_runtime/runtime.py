@@ -1870,6 +1870,12 @@ class OrchestratorRuntime:
                                      clamped_fields, deadline, decision, request, stream_start, on_stream_chunk,
                                      ticket=ticket, stream_timing=stream_timing, trace_context=trace_context,
                                      t0_ns=t0_ns)
+            if auto:
+                # A provider can reject a request before sending any stream metadata.
+                outcome.setdefault("headers", {}).update({
+                    "X-AIHost-Routed-Model": worker.public_model_id,
+                    "X-AIHost-Route-Reason": route_now["auto_reason"],
+                })
             if outcome.get("status") == "retry" and not retried:
                 retried = True
                 excluded.add(worker.worker_id)

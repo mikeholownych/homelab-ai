@@ -148,3 +148,22 @@ def test_auto_route_headers(gateway, path, stream):
     assert response.status_code == 200
     assert response.headers["X-AIHost-Routed-Model"] == "engineering/deep"
     assert response.headers["X-AIHost-Route-Reason"] == "high_effort"
+
+
+@pytest.mark.parametrize("path", [URL, "/v1/chat/completions"])
+@pytest.mark.parametrize("stream", [False, True])
+def test_auto_error_headers(gateway, path, stream):
+    client, complete = gateway
+    complete.side_effect = None
+    complete.return_value = {"status": "rejected", "http_status": 400, "failure_class": "invalid_request",
+                             "headers": {"X-AIHost-Routed-Model": MODEL, "X-AIHost-Route-Reason": "long_context"}}
+    body = {"model": "engineering/auto", "stream": stream}
+    body.update({"input": "go"} if path == URL else {"messages": [{"role": "user", "content": "go"}]})
+    response = client.post(path, headers=AUTH, json=body)
+    assert response.status_code == 400
+    assert response.headers["X-AIHost-Routed-Model"] == MODEL
+    assert response.headers["X-AIHost-Route-Reason"] == "long_context"
+    response = client.post(path, headers=AUTH, json={**body, "stream": "invalid"})
+    assert response.status_code == 400
+    assert response.headers["X-AIHost-Routed-Model"] == "none"
+    assert response.headers["X-AIHost-Route-Reason"] == "not_dispatched"

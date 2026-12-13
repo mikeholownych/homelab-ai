@@ -282,6 +282,13 @@ def create_asgi_gateway(
         return JSONResponse(status_code=status_code, content=counted, headers={"X-Request-ID": req_id})
 
     async def handle_chat_completions(request: Request) -> Response:
+        response = await dispatch_chat(request)
+        if getattr(request.state, "auto_route", False):
+            response.headers.setdefault("X-AIHost-Routed-Model", "none")
+            response.headers.setdefault("X-AIHost-Route-Reason", "not_dispatched")
+        return response
+
+    async def dispatch_chat(request: Request) -> Response:
         is_responses = request.url.path == "/v1/responses"
         route_name = "v1_responses" if is_responses else "v1_chat_completions"
         t0 = time.monotonic()
@@ -299,6 +306,7 @@ def create_asgi_gateway(
 
         try:
             body = await parse_body(request)
+            request.state.auto_route = body.get("model") == "engineering/auto"
         except IngressError as error:
             return ingress_response(error)
 
@@ -518,7 +526,8 @@ def create_asgi_gateway(
                         if k in res:
                             err_dict[k] = res[k]
                     watcher.cancel()
-                    error_headers = {"X-Request-ID": req_id, **trace_context.to_headers()}
+                    error_headers = {"X-Request-ID": req_id, **trace_context.to_headers(),
+                                     **_route_headers(res.get("route")), **(res.get("headers") or {})}
                     if res.get("retry_after") is not None:
                         error_headers["Retry-After"] = str(int(res["retry_after"]))
                     return JSONResponse(status_code=status_code, content={"error": err_dict}, headers=error_headers)
