@@ -4,7 +4,8 @@
   gather_facts: false
   vars:
     state: "{{ deployment.stdout | from_json }}"
-    members: "{{ gateway.json.workers | r5_members | map('extract', gateway.json.workers) | list }}"
+    worker_names: "{{ gateway.json | r5_members }}"
+    members: "{{ worker_names | map('extract', gateway.json.workers | default({})) | list }}"
     verify_pins: "{{ require_promotion | default(false) | bool }}"
   tasks:
     - name: Read deployment metadata without exposing lease ownership
@@ -61,12 +62,12 @@
       ansible.builtin.debug:
         msg:
           http: "{{ gateway.status }}"
-          release: "{{ gateway.json.release_id }}"
+          release: "{{ gateway.json.release_id | default('unavailable') }}"
           lease_seconds: "{{ state.lease_seconds }}"
           override: "{{ state.override }}"
           golden_keys: "{{ state.golden.keys() | list | sort }}"
           golden_sha256: "{{ state.golden | to_json(sort_keys=true) | hash('sha256') }}"
-          workers: "{{ gateway.json.workers | r5_members }}"
+          workers: "{{ worker_names if gateway.json.workers is defined else 'unavailable' }}"
           health: "{{ members | map(attribute='status') | list }}"
           admission: "{{ members | map(attribute='drain.state') | list }}"
 
@@ -74,7 +75,7 @@
       ansible.builtin.assert:
         that:
           - gateway.status == 200
-          - members | length > 0
+          - (not verify_pins and gateway.json.workers is undefined) or members | length > 0
           - members | rejectattr('status', 'equalto', 'healthy') | length == 0
           - members | rejectattr('drain.state', 'equalto', 'active') | length == 0
           - not verify_pins or gateway.json.release_id == orchestrator_gateway_release_id

@@ -5,7 +5,10 @@ from typing import Any
 
 
 def r5_members(view: dict[str, Any]) -> list[str]:
-    return [name for name, worker in view["workers"].items() if worker["status"] != "stopped"]
+    workers = view.get("workers")
+    if not isinstance(workers, dict):
+        return []
+    return [name for name, worker in workers.items() if worker["status"] != "stopped"]
 
 
 def _zero(value: Any) -> bool:

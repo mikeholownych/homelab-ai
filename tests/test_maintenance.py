@@ -45,3 +45,46 @@ def test_deploy_checks_promotion_after_site():
     assert script.index("playbooks/site.yml") < script.index("playbooks/status.yml")
     assert "require_promotion=true" in script
     assert "if approval.exists()" in script
+
+
+def test_r5_members_requires_complete_gateway_view():
+    from filter_plugins.r5 import r5_idle, r5_members
+
+    assert r5_members({}) == []
+    assert r5_members({"workers": None}) == []
+    assert r5_members({"workers": {"a": {"status": "healthy"}, "b": {"status": "stopped"}}}) == ["a"]
+    assert not r5_idle({"scheduler": {"active_work": 0, "queued_work": 0}}, ["a"], True)
+
+
+def test_status_renders_with_and_without_membership(tmp_path):
+    import json
+    import subprocess
+
+    import yaml
+
+    play = yaml.safe_load((ROOT / "playbooks/status.yml").read_text())[0]
+    play["hosts"] = "localhost"
+    play["tasks"] = play["tasks"][-2:]
+    play["vars"]["deployment"] = {"stdout": json.dumps({"golden": {}, "lease_seconds": 0, "override": False})}
+    fixture = tmp_path / "status.yml"
+    worker = {"status": "healthy", "drain": {"state": "active"}}
+    for payload, promote, success in [
+        ({"release_id": "test", "workers": {"worker-a": worker}}, False, True),
+        ({"status": "ok"}, False, True),
+        ({"release_id": "test"}, True, False),
+        ({"workers": {}}, False, False),
+    ]:
+        play["vars"].update(gateway={"status": 200, "json": payload}, require_promotion=promote,
+                            orchestrator_gateway_release_id="test", reliability_pins={})
+        fixture.write_text(yaml.safe_dump([play]))
+        result = subprocess.run(
+            [ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", "-c", "local", fixture],
+            cwd=ROOT, text=True, capture_output=True, timeout=30,
+        )
+        assert (result.returncode == 0) == success, result.stdout
+        if not success:
+            assert "members | length > 0" in " ".join(result.stdout.split())
+        elif "workers" in payload:
+            assert "worker-a" in result.stdout
+        else:
+            assert "unavailable" in result.stdout
