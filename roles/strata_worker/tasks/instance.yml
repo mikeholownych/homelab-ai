@@ -125,6 +125,10 @@
     name: "{{ item }}"
     state: stopped
     enabled: false
+  register: strata_worker_retirement
+  failed_when: >-
+    strata_worker_retirement.failed | default(false) and
+    strata_worker_retirement.msg | default('') != ('Could not find the requested service ' ~ item ~ ': host')
   loop: "{{ strata_worker_retiring }}"
   timeout: 45
 

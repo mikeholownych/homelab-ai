@@ -76,13 +76,16 @@ class Deployment:
                 identity = hashlib.sha256(operator.encode()).hexdigest() if operator else ""
                 if lease:
                     original = owner and secrets.compare_digest(owner, lease["owner"])
-                    retry = renew and identity and secrets.compare_digest(identity, lease.get("operator", ""))
+                    retry = (
+                        not owner and renew and identity
+                        and secrets.compare_digest(identity, lease.get("operator", ""))
+                    )
                     if not (original or retry):
                         raise ValueError("Manual deployment in progress")
                 token = secrets.token_hex(16)
                 write(self.lease, {
                     "owner": token,
-                    "operator": lease.get("operator", identity),
+                    "operator": lease.get("operator") or identity,
                     "expires": max(now + ttl, lease.get("expires", 0)),
                 })
                 return token

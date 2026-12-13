@@ -200,3 +200,31 @@ esac""",
     assert (tmp_path / "calls").read_text().splitlines() == [
         "--user stop aihost-reconcile.timer", "play", "--user start aihost-reconcile.timer",
     ]
+
+
+def test_original_owner_can_bind_retry_key_without_accepting_another_owner(state):
+    original = state.run("reserve", now=100, ttl=60)
+    key = "c" * 64
+    state.run("reserve", now=110, owner=original, operator=key, ttl=120)
+    assert state.run("check", now=200) == "skip"
+    with pytest.raises(ValueError, match="in progress"):
+        state.run("reserve", now=201, owner="different", operator=key, renew=True)
+    state.run("reserve", now=202, operator=key, renew=True, ttl=120)
+    assert state.run("check", now=321) == "skip"
+
+
+def test_superseded_engine_only_tolerates_missing_unit():
+    from jinja2 import Environment
+
+    tasks = yaml.safe_load((ROOT / "roles/strata_worker/tasks/instance.yml").read_text())
+    task = next(t for t in tasks if t["name"] == "Stop and disable the superseded engine")
+    failed = Environment().compile_expression(task["failed_when"])
+    unit = "aihost-llama-worker2.service"
+    for message, expected in [
+        (f"Could not find the requested service {unit}: host", False),
+        ("Could not find the requested service other.service: host", True),
+        ("Failed to stop unit: Access denied", True),
+        ("", True),
+    ]:
+        assert failed(item=unit, **{task["register"]: {"failed": True, "msg": message}}) == expected
+    assert not failed(item=unit, **{task["register"]: {"failed": False}})
