@@ -3,6 +3,7 @@
 import argparse
 import base64
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -56,7 +57,8 @@ class Deployment:
             raise ValueError("Invalid worker pins")
         return pins
 
-    def run(self, operation: str, *, now: int, ttl: int = 1800, owner: str = "", pins: dict | None = None) -> str | dict:
+    def run(self, operation: str, *, now: int, ttl: int = 1800, owner: str = "",
+            operator: str = "", renew: bool = False, pins: dict | None = None) -> str | dict:
         self.lease.parent.mkdir(mode=0o755, exist_ok=True)
         with (self.lease.parent / "manual-deploy.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -66,13 +68,23 @@ class Deployment:
                 lease = {}
             if operation == "check":
                 return "skip" if lease else "allow"
-            if operation in ("reserve", "scheduled") and lease:
+            if operation == "scheduled" and lease:
                 raise ValueError("Manual deployment in progress")
             if operation == "reserve":
                 if not 60 <= ttl <= 7200:
                     raise ValueError("TTL outside 60..7200 seconds")
+                identity = hashlib.sha256(operator.encode()).hexdigest() if operator else ""
+                if lease:
+                    original = owner and secrets.compare_digest(owner, lease["owner"])
+                    retry = renew and identity and secrets.compare_digest(identity, lease.get("operator", ""))
+                    if not (original or retry):
+                        raise ValueError("Manual deployment in progress")
                 token = secrets.token_hex(16)
-                write(self.lease, {"owner": token, "expires": now + ttl})
+                write(self.lease, {
+                    "owner": token,
+                    "operator": lease.get("operator", identity),
+                    "expires": max(now + ttl, lease.get("expires", 0)),
+                })
                 return token
             if operation != "scheduled" and (not owner or owner != lease.get("owner")):
                 raise ValueError("Deployment lease lost")
@@ -97,6 +109,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("host", choices=SCHEMA)
     parser.add_argument("operation", choices=("reserve", "check", "scheduled", "manual", "verify", "promote"))
+    parser.add_argument("--renew", action="store_true")
     parser.add_argument("--ttl", type=int, default=1800)
     parser.add_argument("--owner", default="")
     parser.add_argument("--pins", default="e30=")
@@ -104,5 +117,6 @@ if __name__ == "__main__":
     state = Deployment(Path("/run/aihost"), Path("/etc/aihost"), args.host)
     print(json.dumps(state.run(
         args.operation, now=int(time.time()), ttl=args.ttl, owner=args.owner,
+        operator=os.environ.get("AIHOST_OPERATOR_KEY", ""), renew=args.renew,
         pins=json.loads(base64.b64decode(args.pins, validate=True)),
     )))

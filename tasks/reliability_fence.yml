@@ -49,8 +49,14 @@
       ansible.builtin.script:
         cmd: >-
           {{ fence_script }} {{ inventory_hostname }} reserve
+          {{ '--renew' if reliability_lease_renew | default(false) | bool else '' }}
           --ttl {{ reliability_lease_ttl | default(1800) | int }}
         executable: /usr/bin/python3
+      environment:
+        AIHOST_OPERATOR_KEY: >-
+          {{ lookup('ansible.builtin.password',
+                    playbook_dir ~ '/../.ansible/operator-' ~ lookup('ansible.builtin.pipe', 'id -u')
+                    ~ '-' ~ inventory_hostname ~ '.key', length=64, chars=['ascii_letters', 'digits']) }}
       register: fence_reservation
       no_log: true
       when: fence_mode == 'manual'

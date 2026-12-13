@@ -79,3 +79,8 @@ idempotency: bootstrap-tools
 	$(DOCKER_HARNESS_TIMEOUT) $(VENV_PYTHON) $(BASELINE_CONTAINER_HARNESS) --release resolute --mode idempotency --timeout 900
 
 quality: lint test syntax check idempotency tuning-idempotency
+
+.PHONY: deploy
+deploy: export HOST := $(value HOST)
+deploy:
+	@scripts/deploy-host.sh "$$HOST"

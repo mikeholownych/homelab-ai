@@ -11,6 +11,21 @@
       - reliability_effective_pins | length > 0
   when: not ansible_check_mode
 
+- name: Require the scheduled reconcile condition to skip under the active lease
+  ansible.builtin.command:
+    chdir: "{{ playbook_dir }}/.."
+    argv:
+      - .venv/bin/python
+      - roles/reconcile_controller/files/lease_condition.py
+      - "{{ inventory_hostname }}"
+  delegate_to: localhost
+  become: false
+  timeout: 55
+  changed_when: false
+  register: reconcile_probe
+  failed_when: reconcile_probe.rc != 1 or reconcile_probe.stdout != 'lease-skip'
+  when: not ansible_check_mode
+
 - name: Promote the unchanged candidate while this run still owns the lease
   ansible.builtin.script:
     cmd: >-

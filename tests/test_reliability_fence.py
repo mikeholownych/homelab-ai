@@ -130,3 +130,73 @@ def test_pins_require_matching_active_gateway_identity(host):
     source = (ROOT / "tasks/reliability_fence.yml").read_text()
     assert source.index("pins_match_routes") < source.index("manual --owner")
     assert "reliability_effective_pins | pins_match_routes" in source
+
+
+def test_retry_rotates_writer_and_preserves_candidate(state):
+    owner = state.run("reserve", now=100, ttl=60, operator="a" * 64)
+    state.run("manual", now=101, owner=owner, pins=PIN)
+    before = state.lease.read_bytes()
+    for operator in ("", "b" * 64):
+        with pytest.raises(ValueError, match="in progress"):
+            state.run("reserve", now=130, operator=operator, renew=True)
+        assert state.lease.read_bytes() == before
+    with pytest.raises(ValueError):
+        state.run("reserve", now=130, operator="a" * 64)
+    retry = state.run("reserve", now=130, ttl=120, operator="a" * 64, renew=True)
+    assert retry != owner
+    assert state.run("check", now=249) == "skip"
+    with pytest.raises(ValueError):
+        state.run("promote", now=150, owner=owner, pins=PIN)
+    assert state.run("promote", now=150, owner=retry, pins=PIN) == PIN
+
+
+def test_legacy_lease_requires_original_token(state):
+    token = state.run("reserve", now=100, ttl=60)
+    with pytest.raises(ValueError):
+        state.run("reserve", now=101, operator="a" * 64, renew=True)
+    assert state.run("reserve", now=102, owner=token) != token
+
+
+def test_deploy_checks_condition_between_validation_and_promotion():
+    deploy = (ROOT / "scripts/deploy-host.sh").read_text()
+    assert "trap restore EXIT" in deploy and "flock -n" in deploy
+    assert "fence,converge,validate,promote" in deploy
+    assert "reliability_lease_renew=true" in deploy
+    tasks = (ROOT / "tasks/reliability_promote.yml").read_text()
+    assert tasks.index("reliability_validation_passed") < tasks.index("lease_condition.py") < tasks.index("promote --owner")
+    assert "reconcile_probe.rc != 1" in tasks
+
+
+@pytest.mark.parametrize("rc", [0, 2])
+def test_deploy_restores_only_active_target_units(tmp_path, rc):
+    import os
+    import subprocess
+
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    wrapper = scripts / "deploy-host.sh"
+    wrapper.write_bytes((ROOT / "scripts/deploy-host.sh").read_bytes())
+    tools = tmp_path / ".venv/bin"
+    tools.mkdir(parents=True)
+    for name, body in {
+        "git": "exit 0",
+        "python": "echo '{}'",
+        "ansible-playbook": f"echo play >> calls; exit {rc}",
+        "systemctl": """
+case "$*" in
+    is-active*) exit 4 ;;
+    *ExecStart*) echo ai-ms-s1-max-01 ;;
+    *show*aihost-reconcile.timer) echo active ;;
+    *show*) echo inactive ;;
+    *) echo "$*" >> calls ;;
+esac""",
+    }.items():
+        tool = tools / name
+        tool.write_text("#!/bin/sh\n" + body + "\n")
+        tool.chmod(0o700)
+    result = subprocess.run(["bash", str(wrapper), HOST], timeout=10,
+                            env=dict(os.environ, PATH=f"{tools}:/usr/bin:/bin"))
+    assert result.returncode == rc
+    assert (tmp_path / "calls").read_text().splitlines() == [
+        "--user stop aihost-reconcile.timer", "play", "--user start aihost-reconcile.timer",
+    ]

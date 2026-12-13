@@ -30,4 +30,7 @@ def condition(host: str) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(condition(sys.argv[1]))
+    result = condition(sys.argv[1])
+    if result == 1:
+        print("lease-skip")
+    sys.exit(result)
