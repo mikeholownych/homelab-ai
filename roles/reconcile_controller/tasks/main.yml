@@ -140,7 +140,7 @@
       item.1 | regex_replace('^aihost-reconcile', 'aihost-reconcile-' ~ item.0) }}
     mode: "0644"
   vars:
-    reconcile_controller_target: "{{ item.0 }}"
+    reconcile_controller_unit_target: "{{ item.0 }}"
     reconcile_controller_schedule: "{{ reconcile_controller_extra_schedule }}"
     reconcile_controller_unit_lock_dir: "{{ reconcile_controller_lock_dir }}/{{ item.0 }}"
     reconcile_controller_unit_candidate_recovery: false

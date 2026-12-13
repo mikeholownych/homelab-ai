@@ -1,5 +1,6 @@
+{% set target = reconcile_controller_unit_target | default(reconcile_controller_target) -%}
 [Unit]
-Description=aihost scheduled reconciliation of {{ reconcile_controller_target }} (controller, snapshot {{ reconcile_controller_snapshot_ref[:12] }})
+Description=aihost scheduled reconciliation of {{ target }} (controller, snapshot {{ reconcile_controller_snapshot_ref[:12] }})
 After=network-online.target
 
 [Service]
@@ -9,7 +10,7 @@ TimeoutStopSec=15
 WorkingDirectory={{ reconcile_controller_snapshot_dir }}
 Environment=PATH={{ reconcile_controller_snapshot_dir }}/.venv/bin:/usr/local/bin:/usr/bin:/bin
 Environment=AIHOST_CANDIDATE_STATE_ROOT={{ reconcile_controller_candidate_state_dir }}
-ExecCondition={{ reconcile_controller_snapshot_dir }}/.venv/bin/python {{ reconcile_controller_snapshot_dir }}/roles/reconcile_controller/files/lease_condition.py {{ reconcile_controller_target }}
+ExecCondition={{ reconcile_controller_snapshot_dir }}/.venv/bin/python {{ reconcile_controller_snapshot_dir }}/roles/reconcile_controller/files/lease_condition.py {{ target }}
 ExecCondition={{ reconcile_controller_snapshot_dir }}/.venv/bin/python {{ reconcile_controller_snapshot_dir }}/roles/reconcile_controller/files/lease_condition.py --lock {{ reconcile_controller_unit_lock_dir }}/ansible-snapshot.lock
 {% if reconcile_controller_unit_candidate_recovery | bool %}
 # An interrupted transaction is restored and independently verified before normal reconciliation.
@@ -23,7 +24,7 @@ ExecStart={{ reconcile_controller_snapshot_dir }}/scripts/run-ansible-snapshot \
   --repo-root {{ reconcile_controller_snapshot_dir }} \
   --schema-root {{ reconcile_controller_snapshot_dir }}/schemas \
   --inventory inventory/production/hosts.yml \
-  --target {{ reconcile_controller_target }} \
+  --target {{ target }} \
   --playbook reconcile.yml \
   --lock-root {{ reconcile_controller_unit_lock_dir }} \
   --evidence-root {{ reconcile_controller_evidence_dir }}

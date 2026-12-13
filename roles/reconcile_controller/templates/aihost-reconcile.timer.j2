@@ -1,5 +1,6 @@
+{% set target = reconcile_controller_unit_target | default(reconcile_controller_target) -%}
 [Unit]
-Description=aihost scheduled reconciliation of {{ reconcile_controller_target }}
+Description=aihost scheduled reconciliation of {{ target }}
 
 [Timer]
 OnCalendar={{ reconcile_controller_schedule }}

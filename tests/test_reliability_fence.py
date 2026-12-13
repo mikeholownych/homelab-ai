@@ -70,7 +70,7 @@ def test_condition_exit_codes_and_wiring(monkeypatch):
         monkeypatch.setattr(lease_condition, "probe", lambda host: result)
         assert lease_condition.condition(HOST) == code
     unit = (ROLE / "templates/aihost-reconcile.service.j2").read_text()
-    assert "ExecCondition=" in unit and "lease_condition.py {{ reconcile_controller_target }}" in unit
+    assert "ExecCondition=" in unit and "lease_condition.py {{ target }}" in unit
     assert yaml.safe_load((ROOT / "playbooks/reconcile.yml").read_text())[0]["vars"]["deploy_mode"] == "scheduled"
     tasks = (ROOT / "tasks/reliability_fence.yml").read_text()
     assert tasks.index("reserve") < tasks.index("systemctl") < tasks.index("manual --owner")

@@ -607,6 +607,7 @@
       - venv
       - "{{ orchestrator_gateway_venv_dir }}"
     creates: "{{ orchestrator_gateway_venv_dir }}/bin/python3"
+  register: orchestrator_gateway_venv_creation
   when:
     - orchestrator_gateway_enabled | bool
     - orchestrator_gateway_venv_enabled | bool
@@ -617,7 +618,8 @@
     owner: root
     group: "{{ orchestrator_gateway_group }}"
     state: directory
-    recurse: true
+    mode: "0755"
+    follow: false
   when:
     - orchestrator_gateway_enabled | bool
     - orchestrator_gateway_venv_enabled | bool
@@ -630,6 +632,39 @@
     group: "{{ orchestrator_gateway_group }}"
     mode: "0640"
 
+# pip reports changed unconditionally for requirements files in check mode.
+# Compare the desired controller lock even when its remote copy is pending.
+- name: Compare installed gateway distributions with pinned versions
+  ansible.builtin.command:
+    argv:
+      - "{{ orchestrator_gateway_venv_dir }}/bin/python3"
+      - -I
+      - -B
+      - -c
+      - |
+        from importlib.metadata import PackageNotFoundError, version
+        import sys
+
+        for line in sys.stdin:
+            entry = line.partition("#")[0].strip()
+            if not entry:
+                continue
+            name, expected = entry.split()[0].split("==")
+            try:
+                if version(name) != expected:
+                    sys.exit(3)
+            except PackageNotFoundError:
+                sys.exit(3)
+    stdin: "{{ lookup('ansible.builtin.file', role_path ~ '/files/gateway-requirements.lock') }}"
+  register: orchestrator_gateway_lock_check
+  check_mode: false
+  changed_when: false
+  failed_when: orchestrator_gateway_lock_check.rc not in [0, 3]
+  when:
+    - orchestrator_gateway_enabled | bool
+    - orchestrator_gateway_venv_enabled | bool
+    - not orchestrator_gateway_venv_creation.changed
+
 - name: Install gateway ASGI dependencies into virtual environment
   async: "{{ 0 if ansible_check_mode else 1800 }}"
   poll: 10
@@ -641,6 +676,7 @@
   when:
     - orchestrator_gateway_enabled | bool
     - orchestrator_gateway_venv_enabled | bool
+    - orchestrator_gateway_venv_creation.changed or orchestrator_gateway_lock_check.rc == 3
   notify: Restart gateway service
 
 - name: Create private gateway evidence directory

@@ -128,3 +128,40 @@ def test_gateway_restart_reloads_only_inside_verified_r5_handoff():
     assert readmit["ansible.builtin.uri"]["url"].endswith("/undrain")
     assert readmit["loop"] == "{{ r5_targets }}"
     assert finish["ansible.builtin.set_fact"]["orchestrator_gateway_r5_prepared"] is False
+
+
+def test_extra_unit_uses_fleet_snapshot_and_host_specific_fence():
+    defaults = tasks("reconcile_controller", "defaults")
+    extra = next(t for t in tasks("reconcile_controller") if t["name"].startswith("Install the reconciliation units of"))
+    peer = "ai-ms-s1-max-01"
+    values = dict(defaults, reconcile_controller_root="/controller", aihost_watchdog_hosts=["ai-5820-01", peer],
+                  reconcile_controller_snapshot_ref="a" * 40)
+    for key, value in extra["vars"].items():
+        values[key] = ENV.from_string(value).render(**values, item=[peer]) if isinstance(value, str) else value
+    values["reconcile_controller_snapshot_dir"] = ENV.from_string(defaults["reconcile_controller_snapshot_dir"]).render(**values)
+    service = ROOT / "roles/reconcile_controller/templates/aihost-reconcile.service.j2"
+    rendered = ENV.from_string(service.read_text()).render(**values)
+    assert "WorkingDirectory=/controller/snapshot\n" in rendered
+    assert f"lease_condition.py {peer}" in rendered and f"--target {peer}" in rendered
+
+
+def test_gateway_venv_detects_real_lock_drift_only():
+    import subprocess
+    import sys
+    from importlib.metadata import version
+
+    gateway = tasks("orchestrator_gateway")
+    permissions = next(t for t in gateway if t["name"].startswith("Set permissions on gateway virtual"))
+    assert not permissions["ansible.builtin.file"].get("recurse")
+    probe = next(t for t in gateway if t.get("register") == "orchestrator_gateway_lock_check")
+    assert probe["check_mode"] is False and probe["changed_when"] is False
+    command = probe["ansible.builtin.command"]
+    assert "gateway-requirements.lock" in command["stdin"]
+    for pin, expected in [(f"pytest=={version('pytest')}", 0), ("pytest==0", 3), ("absent-fixture==1", 3)]:
+        result = subprocess.run([sys.executable, *command["argv"][1:]], timeout=5, text=True,
+                                input=f"# lock\n{pin} --hash=sha256:{'0' * 64}\n")
+        assert result.returncode == expected
+    install = next(t for t in gateway if t.get("ansible.builtin.pip", {}).get("requirements"))
+    assert "orchestrator_gateway_lock_check.rc" in str(install["when"])
+    assert "--require-hashes" in install["ansible.builtin.pip"]["extra_args"]
+    assert install["notify"] == "Restart gateway service"
