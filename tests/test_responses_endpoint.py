@@ -124,3 +124,27 @@ def test_stream_not_completed_on_failure_or_length(gateway, status, terminal):
     r = client.post(URL, headers=AUTH, json={"model": MODEL, "input": "go", "stream": True})
     assert f"event: response.{terminal}" in r.text
     assert "response.completed" not in r.text
+
+
+@pytest.mark.parametrize("path", [URL, "/v1/chat/completions"])
+@pytest.mark.parametrize("stream", [True, False])
+def test_auto_route_headers(gateway, path, stream):
+    client, complete = gateway
+    def dispatch(body, **kwargs):
+        assert kwargs["reasoning_profile"] == "max"
+        headers = {"X-AIHost-Routed-Model": "engineering/deep", "X-AIHost-Route-Reason": "high_effort"}
+        if body.get("stream"):
+            kwargs["on_stream_start"]({"id": "chatcmpl-test", "model": "engineering/deep", "headers": headers})
+            kwargs["on_stream_chunk"]({"choices": [{"index": 0, "delta": {"content": "ok"}}]})
+        return {"status": "ok", "headers": headers, "response": {"model": "engineering/deep",
+                "choices": [{"message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}]}}
+    complete.side_effect = dispatch
+    body = {"model": "engineering/auto", "stream": stream}
+    if path == URL:
+        body.update(input="plan", reasoning={"effort": "xhigh"})
+    else:
+        body.update(messages=[{"role": "user", "content": "plan"}], reasoning_effort="xhigh")
+    response = client.post(path, headers=AUTH, json=body)
+    assert response.status_code == 200
+    assert response.headers["X-AIHost-Routed-Model"] == "engineering/deep"
+    assert response.headers["X-AIHost-Route-Reason"] == "high_effort"

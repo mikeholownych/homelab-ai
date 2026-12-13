@@ -22,7 +22,7 @@ from .smart_router import (
 )
 
 MATCH_KEYS = {
-    "model", "task_class", "has_tools", "min_prompt_tokens", "max_prompt_tokens",
+    "model", "reasoning_effort", "task_class", "has_tools", "min_prompt_tokens", "max_prompt_tokens",
     "attempt_gte", "previous_outcome", "min_complexity", "max_complexity", "complexity_tier",
 }
 RULE_KEYS = {
@@ -53,6 +53,7 @@ class RouteRule:
     pool: str
     fallback: tuple[str, ...] = ()
     models: frozenset[str] | None = None
+    efforts: frozenset[str] | None = None
     task_classes: frozenset[str] | None = None
     has_tools: bool | None = None
     min_prompt_tokens: int | None = None
@@ -75,8 +76,8 @@ class RouteRule:
         return (
             self.models, self.task_classes, self.has_tools, self.min_prompt_tokens, self.max_prompt_tokens,
             self.attempt_gte, self.previous_outcomes, self.min_complexity, self.max_complexity,
-            self.complexity_tiers
-        ) == (None,) * 10
+            self.complexity_tiers, self.efforts
+        ) == (None,) * 11
 
     def matches(
         self,
@@ -85,11 +86,14 @@ class RouteRule:
         task_class: str | None,
         has_tools: bool,
         prompt_tokens: int,
+        reasoning_effort: str | None = None,
         attempt: int = 1,
         previous_outcome: str | None = None,
         complexity_score: float | None = None,
         complexity_tier: str | None = None,
     ) -> bool:
+        if self.efforts is not None and reasoning_effort not in self.efforts:
+            return False
         if self.models is not None and model not in self.models:
             return False
         if self.task_classes is not None and task_class not in self.task_classes:
@@ -119,6 +123,8 @@ class RouteRule:
         match: dict[str, Any] = {}
         if self.models is not None:
             match["model"] = sorted(self.models)
+        if self.efforts is not None:
+            match["reasoning_effort"] = sorted(self.efforts)
         if self.task_classes is not None:
             match["task_class"] = sorted(self.task_classes)
         if self.has_tools is not None:
@@ -358,6 +364,7 @@ class Router:
                 raise RouteConfigError(f"rule '{rule_id}': min_prompt_tokens exceeds max_prompt_tokens")
             rules.append(RouteRule(
                 rule_id=rule_id, pool=pool, fallback=tuple(fallback),
+                efforts=_strings(match["reasoning_effort"], "reasoning_effort", rule_id) if "reasoning_effort" in match else None,
                 models=_strings(match["model"], "model", rule_id) if "model" in match else None,
                 task_classes=_strings(match["task_class"], "task_class", rule_id) if "task_class" in match else None,
                 has_tools=has_tools, min_prompt_tokens=lo, max_prompt_tokens=hi,
@@ -387,6 +394,7 @@ class Router:
         task_class: str | None,
         has_tools: bool,
         prompt_tokens: int,
+        reasoning_effort: str | None = None,
         attempt: int = 1,
         previous_outcome: str | None = None,
         request: dict[str, Any] | None = None,
@@ -417,6 +425,7 @@ class Router:
         for rule in self.rules:
             if rule.matches(
                 model=model,
+                reasoning_effort=reasoning_effort or (request or {}).get("reasoning_effort"),
                 task_class=task_class,
                 has_tools=has_tools,
                 prompt_tokens=prompt_tokens,

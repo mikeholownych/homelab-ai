@@ -77,8 +77,8 @@ def _hash(value: Any) -> str:
     return hashlib.sha256(_canonical(value).encode()).hexdigest()
 
 
-def _completion_headers(plan: Any, worker: Any) -> dict[str, str]:
-    return {
+def _completion_headers(plan: Any, worker: Any, route: dict[str, Any]) -> dict[str, str]:
+    headers = {
         "X-AIHost-Context-Limit": str(plan.context_length),
         "X-AIHost-Prompt-Tokens": str(plan.prompt_tokens) if plan.token_source == "exact" else f"~{plan.prompt_tokens}",
         "X-AIHost-Prompt-Tokens-Source": plan.token_source,
@@ -87,6 +87,10 @@ def _completion_headers(plan: Any, worker: Any) -> dict[str, str]:
         "X-AIHost-Limits-Version": plan.limits_version,
         "X-AIHost-Served-Model": worker.model_id,
     }
+    if "auto_reason" in route:
+        headers["X-AIHost-Routed-Model"] = worker.public_model_id
+        headers["X-AIHost-Route-Reason"] = route["auto_reason"]
+    return headers
 
 
 def _affinity_key(request: dict[str, Any], explicit: str | None) -> str | None:
@@ -96,7 +100,12 @@ def _affinity_key(request: dict[str, Any], explicit: str | None) -> str | None:
     messages = request.get("messages")
     if not isinstance(messages, list) or not messages:
         return None
-    head = [(m.get("role"), str(m.get("content", ""))[:2000]) for m in messages[:2] if isinstance(m, dict)]
+    head = []
+    for message in messages:
+        if isinstance(message, dict) and message.get("role") in ("system", "user"):
+            head.append((message["role"], message.get("content")))
+            if message["role"] == "user":
+                break
     return "prefix:" + _hash([request.get("model"), head])
 
 
@@ -427,7 +436,8 @@ class OpenAIProviderAdapter:
                     enabled = template_kwargs["enable_thinking"]
                     if not isinstance(enabled, bool):
                         raise ProviderError("gateway peer reasoning control must be boolean")
-                    provider_request["reasoning_effort"] = "high" if enabled else "none"
+                    effort = provider_request.get("reasoning_effort")
+                    provider_request["reasoning_effort"] = (effort if effort in ("low", "medium") else "high") if enabled else "none"
         if self.model_id is not None:
             provider_request["model"] = self.model_id
         streaming = bool(request.get("stream"))
@@ -1165,8 +1175,7 @@ class OrchestratorRuntime:
 
     # ================================================================== client-facing views
     def alias_view(self, client: Client | None = None) -> list[dict[str, Any]]:
-        """/v1/models: per alias the limits and capabilities the gateway can guarantee (intersection / minimum over
-        every worker the alias can reach). Candidate aliases are shown only to qualification-scoped clients."""
+        """Describe reachable workers and common capabilities, including the auto long-context ceiling."""
         scopes = client.scopes if client else frozenset({"workload"})
         entries: dict[str, list[str]] = {}
         if self.router is not None:
@@ -1177,7 +1186,10 @@ class OrchestratorRuntime:
             for rule in self.router.rules:
                 if rule.models:
                     for model in rule.models:
-                        entries.setdefault(model, [rule.pool, *rule.fallback])
+                        if model == "engineering/auto" and model not in self.router.alias_specs:
+                            entries.setdefault(model, []).extend([rule.pool, *rule.fallback])
+                        else:
+                            entries.setdefault(model, [rule.pool, *rule.fallback])
         for model in self.registry.public_models():
             if model not in entries:
                 pools = [] if self.router is None else None
@@ -1194,6 +1206,13 @@ class OrchestratorRuntime:
         states = [self.capacity.state(w["worker_id"]) for w in workers]
         known = [s for s in states if s is not None]
         context = min((s.ctx_per_slot for s in known), default=0)
+        # A dedicated long-context rule guarantees large requests cannot land on smaller pools.
+        if name == "engineering/auto" and self.router and name not in self.router.alias_specs:
+            ceiling = max((s.ctx_per_slot for s in known), default=0)
+            long_route = self.router.decide(model=name, task_class=None, has_tools=False, prompt_tokens=ceiling)
+            if len(long_route.pools) == 1:
+                context = min((s.ctx_per_slot for w, s in zip(workers, states)
+                               if s and w["pool"] == long_route.pool), default=0)
         # The policy a plain request for this model gets: an alias's own policy, else the rule table's decision for a
         # first attempt with no task class (what the client receives unless it sends routing signals). Reporting a
         # blank "default" here once told clients engineering/b0 reasoned while the default rule turned it off.
@@ -1265,6 +1284,22 @@ class OrchestratorRuntime:
                 result[pool] = {"active": active, "capacity": capacity}
         return result
 
+    def _auto_order(self, pools: list[str], key: str, rule: str) -> tuple[list[str], str]:
+        """Use warm slots within the same intent. Admission still owns the final reservation."""
+        reason = {"engineering-auto": "interactive", "engineering-auto-deep": "high_effort",
+                  "engineering-auto-prefill": "prefill", "engineering-auto-long": "long_context"}[rule]
+        warm_id = self._worker_prefix_affinity.get(key)
+        warm = self.registry.record(warm_id) if warm_id else None
+        load = self._pool_load_snapshot()
+        busy = {pool for pool, state in load.items() if state["capacity"]
+                and state["active"] >= state["capacity"]}
+        if warm and warm.pool in pools and warm.pool not in busy and warm.worker_id not in self.admission.drained():
+            pools = [warm.pool, *(p for p in pools if p != warm.pool)]
+            reason = "prefix_affinity"
+        if pools and pools[0] in busy and any(p not in busy for p in pools):
+            reason = "slot_spillover"
+        return sorted(pools, key=busy.__contains__), reason
+
     def _eligible(self, pool: str | None, required: frozenset[str], public_model: str | None,
                   needs: frozenset[str], include_candidates: bool, missing: set[str],
                   pinned_worker_id: str | None = None) -> list[WorkerRecord]:
@@ -1297,6 +1332,10 @@ class OrchestratorRuntime:
         applied = reasoning_policy.apply(request, policy, worker_cap=worker.reasoning_budget,
                                          worker_reasons=worker_reasons, profile=profile)
         forwarded = applied.request
+        if worker.remote_gateway_worker_id and applied.thinking:
+            # Preserve the normalized client effort across the public gateway boundary.
+            forwarded["reasoning_effort"] = {"low": "low", "standard": "medium", "max": "high"}.get(
+                profile, request.get("reasoning_effort", "high"))
         for key in ("request_id",):
             forwarded.pop(key, None)
         engine = self.capacity.engines.get(worker.worker_id)
@@ -1549,6 +1588,9 @@ class OrchestratorRuntime:
                     "X-AIHost-Cache": "HIT",
                     "X-Request-ID": request_id,
                 }
+                if public_model == "engineering/auto":
+                    headers["X-AIHost-Routed-Model"] = cached_resp["model"]
+                    headers["X-AIHost-Route-Reason"] = "cache_hit"
                 if trace_context is not None:
                     headers.update(trace_context.to_headers())
                 self.evidence.append(
@@ -1621,6 +1663,7 @@ class OrchestratorRuntime:
         elif self.router is not None:
             decision = self.router.decide(model=public_model, task_class=task_class, has_tools=bool(request.get("tools")),
                                           prompt_tokens=estimate, attempt=attempt,
+                                          reasoning_effort="high" if reasoning_profile == "max" else None,
                                           previous_outcome=self.previous_outcome(previous_request, client_id),
                                           request=request, pool_load=self._pool_load_snapshot())
             if getattr(decision, "complexity", None) is not None:
@@ -1638,6 +1681,9 @@ class OrchestratorRuntime:
                             "trace_context": trace_context}
                 include_candidates = True
             policy = decision.policy
+            # Keep auto opt-in for thinking. Plain requests must still work on non-reasoning peers.
+            if decision.rule_id.startswith("engineering-auto") and not explicit_reasoning:
+                reasoning_profile = "off"
             pools = list(decision.pools)
             reason_code = ("least_busy_load_unavailable" if decision.strategy == "least_busy"
                            and "load_unavailable" in decision.reason else
@@ -1673,6 +1719,10 @@ class OrchestratorRuntime:
             return {"status": "rejected", "failure_class": "invalid_reasoning_profile", "request_id": request_id,
                     "http_status": 400, "message": f"unknown reasoning profile {reasoning_profile!r}"}
 
+        auto = decision is not None and decision.rule_id.startswith("engineering-auto")
+        if auto:
+            affinity_key = _hash([client_id, decision.rule_id, affinity_key])
+            pools, route["auto_reason"] = self._auto_order(pools, affinity_key, decision.rule_id)
         missing: set[str] = set()
         context_reject: _ContextReject | None = None
         any_candidate = False
@@ -1702,10 +1752,34 @@ class OrchestratorRuntime:
                 ordered = self.registry.prefer(ordered_all, affinity_key, public_model if pool is None else pool)
             plan = self._plan(request, ordered[0], self._cais_route_policy(cais_by_worker, ordered[0], policy),
                               reasoning_profile)
+            # Tokenization happens after routing. A compact prompt can cross the long-context
+            # threshold. Only narrow the authorized fallback list, never add a new pool here.
+            if (auto and decision.rule_id == "engineering-auto" and plan.token_source == "exact"
+                    and plan.prompt_tokens > estimate):
+                sized = self.router.decide(model=public_model, task_class=task_class,
+                                           has_tools=bool(request.get("tools")), prompt_tokens=plan.prompt_tokens,
+                                           request=request, attempt=attempt)
+                if sized.rule_id in ("engineering-auto-long", "engineering-auto-prefill"):
+                    pools = [p for p in sized.pools if p in pools[index:]]
+                    route["auto_reason"] = "long_context" if len(sized.pools) == 1 else "prefill"
+                    index = 0
+                    decision, policy = sized, sized.policy
+                    route.update(rule_id=sized.rule_id, pool=sized.pool, reason=sized.reason)
+                    continue
             if isinstance(plan, _ContextReject):
                 context_reject = plan  # fit-checked fallback: a later pool may have a larger window
                 index += 1
                 continue
+            if auto:
+                requested = request.get("max_completion_tokens") or request.get("max_tokens") or plan.max_completion
+                size = max(estimate, plan.prompt_tokens)
+                if 11 * (size + requested) > 10 * plan.context_length:
+                    available = max(0, plan.context_length * 10 // 11 - size)
+                    context_reject = _ContextReject(size, plan.token_source, plan.context_length, requested,
+                                                    available, plan.worker.worker_id, plan.limits_version)
+                    route["auto_reason"] = "context_fit"
+                    index += 1
+                    continue
             # Workers that can take this exact sized request: same served model (same tokenizer, so the count holds)
             # and a window at least as large. Anything else is re-planned only if it ends up being granted.
             planned_state = self.capacity.state(plan.worker.worker_id)
@@ -1781,6 +1855,10 @@ class OrchestratorRuntime:
                     return {"status": "limited", "failure_class": "pool_quota_exceeded", "request_id": request_id, "http_status": 429,
                             "retry_after": error.retry_after, "message": str(error), "trace_context": trace_context}
             route_now = {**route, "pool": target_pool, "fallback_used": index > 0 and not route.get("canary")}
+            if auto:
+                route_now["fallback_used"] = target_pool != decision.pool
+                if index and route_now["auto_reason"] != "context_fit":
+                    route_now["auto_reason"] = "eligible_fallback"
             stream_start = on_stream_start
             if cais_eval is not None and on_stream_start is not None:
                 # Streamed headers leave before generation ends, so the qualification identity travels with them.
@@ -2093,6 +2171,7 @@ class OrchestratorRuntime:
         self.evidence.append(
             "worker_selected", request_id=request_id, client_id=client_id, worker_id=worker.worker_id,
             worker_identity=worker.identity_hash, route_rule=route["rule_id"], route_pool=route["pool"],
+            route_reason=route.get("auto_reason", route.get("reason_code")),
             route_fallback=route["fallback_used"], priority=priority, prompt_tokens=plan.prompt_tokens,
             prompt_tokens_source=plan.token_source, max_completion=plan.max_completion, context_length=plan.context_length,
             limits_version=plan.limits_version, thinking=plan.thinking, reasoning_budget=plan.reasoning_budget,
@@ -2138,7 +2217,7 @@ class OrchestratorRuntime:
 
                 def start_stream(*args: Any, **kwargs: Any) -> None:
                     if on_stream_start is not None:
-                        stream_headers = _completion_headers(plan, worker)
+                        stream_headers = _completion_headers(plan, worker, route)
                         stream_headers["X-AIHost-Cache"] = "BYPASS"
                         if trace_context is not None:
                             stream_headers.update(trace_context.to_headers())
@@ -2563,7 +2642,7 @@ class OrchestratorRuntime:
                 ))
             except Exception:
                 pass  # Telemetry failure must never disrupt completion response
-        headers = _completion_headers(plan, worker)
+        headers = _completion_headers(plan, worker, route)
         headers["X-AIHost-Termination"] = termination + (";reasoning_budget_exhausted" if exhausted else "")
         if clamped:
             headers["X-AIHost-Clamped"] = ",".join(clamped)

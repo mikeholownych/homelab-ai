@@ -52,7 +52,7 @@ def _unsupported(message: str) -> ChatContractError:
 
 def resolve_reasoning_profile(body_effort: Any = None, effort_header: str | None = None,
                               profile_header: str | None = None) -> str | None:
-    aliases = {"none": "off", "medium": "standard", "high": "max"}
+    aliases = {"none": "off", "medium": "standard", "high": "max", "xhigh": "max"}
 
     def normalize(value: Any) -> str | None:
         if value is None:
@@ -115,8 +115,8 @@ def validate_chat_request(body: dict[str, Any]) -> None:
                                and all(isinstance(value, str) for value in body["stop"])):
         raise _invalid("stop must be a string or an array of at most four strings")
     if "reasoning_effort" in body:
-        if not isinstance(body["reasoning_effort"], str) or body["reasoning_effort"] not in {"none", "low", "medium", "high"}:
-            raise _invalid("reasoning_effort must be none, low, medium, or high")
+        if not isinstance(body["reasoning_effort"], str) or body["reasoning_effort"] not in {"none", "low", "medium", "high", "xhigh"}:
+            raise _invalid("reasoning_effort must be none, low, medium, high, or xhigh")
     if "parallel_tool_calls" in body and not isinstance(body["parallel_tool_calls"], bool):
         raise _invalid("parallel_tool_calls must be a boolean")
     if body.get("parallel_tool_calls") and not body.get("tools"):

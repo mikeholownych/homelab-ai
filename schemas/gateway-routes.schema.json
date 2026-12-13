@@ -62,6 +62,11 @@
                 {"type": "array", "items": {"type": "string"}}
               ]
             },
+            "reasoning_effort": {
+              "type": "array",
+              "minItems": 1,
+              "items": {"enum": ["none", "low", "medium", "high", "xhigh"]}
+            },
             "task_class": {
               "oneOf": [
                 {"type": "string"},

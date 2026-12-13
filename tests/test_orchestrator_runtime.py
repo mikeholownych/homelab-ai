@@ -362,8 +362,10 @@ def test_provider_adapter_captures_safe_response_metadata(monkeypatch):
     }
 
 
-@pytest.mark.parametrize(("enabled", "expected_effort"), [(False, "none"), (True, "high")])
-def test_gateway_peer_provider_translates_reasoning_and_removes_internal_fields(monkeypatch, enabled, expected_effort):
+@pytest.mark.parametrize(("enabled", "effort", "expected_effort"), [
+    (False, None, "none"), (True, None, "high"), (True, "low", "low"), (True, "medium", "medium"),
+])
+def test_gateway_peer_provider_translates_reasoning_and_removes_internal_fields(monkeypatch, enabled, effort, expected_effort):
     captured = {}
 
     def send(self, path, payload, headers, timeout, cancel):
@@ -376,6 +378,7 @@ def test_gateway_peer_provider_translates_reasoning_and_removes_internal_fields(
     adapter = OpenAIProviderAdapter("https://peer", "peer-token", "engineering/qwen4-loom", gateway_peer=True)
     adapter.complete({
         "messages": [{"role": "user", "content": "Return READY."}],
+        **({"reasoning_effort": effort} if effort else {}),
         "chat_template_kwargs": {"enable_thinking": enabled},
         "thinking_budget_tokens": 512,
         "reasoning_budget_tokens": 512,
@@ -631,3 +634,120 @@ def test_affinity_follows_the_conversation_prefix_not_the_latest_turn(tmp_path):
     assert _affinity_key(first, None) == _affinity_key(later, None)
     assert _affinity_key(first, None) != _affinity_key(other, None)
     assert _affinity_key(first, "abc") == "session:abc"
+
+
+@pytest.fixture
+def auto_router():
+    from pathlib import Path
+    import yaml
+    from orchestrator_runtime.routing import Router
+
+    inventory = Path(__file__).resolve().parents[1] / "inventory/production/host_vars/ai-5820-01.yml"
+    config = yaml.safe_load(inventory.read_text())
+    return Router.from_config(config["orchestrator_gateway_routes"], config["orchestrator_gateway_model_aliases"])
+
+
+@pytest.mark.parametrize("tokens,effort,pools", [
+    (16001, "medium", ("loom", "minicpm5", "deep")),
+    (48000, "high", ("deep", "loom")),
+    (16000, "medium", ("minicpm5", "loom", "deep")),
+    (100, "low", ("minicpm5", "loom", "deep")),
+    (48001, "high", ("loom",)),
+    (51000, "low", ("loom",)),
+    (100, "high", ("deep", "loom")),
+    (100, "xhigh", ("deep", "loom")),
+])
+def test_auto_routing(auto_router, tokens, effort, pools):
+    decision = auto_router.decide(model="engineering/auto", task_class=None, has_tools=True,
+                                  prompt_tokens=tokens, request={"reasoning_effort": effort})
+    assert decision.policy.mode == "on" and decision.policy.budget == 4096
+    assert tuple(decision.pools) == pools
+    if len(pools) > 1:
+        assert decision.fallback_on_saturation
+
+
+@pytest.fixture
+def auto_runtime(auto_router, tmp_path):
+    from dataclasses import replace
+
+    records = [replace(worker(pool, status="qualified", capabilities=("navigation", "reasoning", "tools")),
+                       pool=pool, reasoning_budget=4096, context_limit=1048576 if pool == "loom" else 65536)
+               for pool in ("minicpm5", "deep", "loom")]
+    runtime = OrchestratorRuntime(CapabilityRegistry(records),
+                                  {w.pool: InMemoryAdapter("ok") for w in records},
+                                  EvidenceStore(tmp_path / "events.jsonl"), router=auto_router)
+    return runtime
+
+
+def test_auto_dispatch_and_limits(auto_runtime):
+    runtime = auto_runtime
+    views = {item["id"]: item for item in runtime.alias_view()}
+    assert views["engineering/auto"]["context_length"] == 1048576
+    assert views["engineering/minicpm5"]["context_length"] == 65536
+    assert len(views["engineering/auto"]["serving"]) == 3
+    request = {"model": "engineering/auto", "messages": [{"role": "user", "content": "code"}]}
+    assert runtime.complete(request, reasoning_profile="max")["route"]["worker_id"] == "deep"
+    assert runtime.complete(request, reasoning_profile="low")["route"]["worker_id"] == "minicpm5"
+    runtime.admission.drain("minicpm5")
+    assert runtime.complete(request, reasoning_profile="low")["route"]["worker_id"] == "loom"
+    runtime.admission.undrain("minicpm5")
+    for _ in range(2):
+        ticket = runtime.admission.new_ticket("minicpm5", max_wait_seconds=0.1)
+        runtime.admission.acquire(ticket, lambda: ["minicpm5"])
+    assert runtime.complete(request, reasoning_profile="low")["route"]["worker_id"] == "loom"
+    for _ in range(2):
+        runtime.admission.release("minicpm5", ok=True)
+    request["messages"][0]["content"] = "abcd " * 51000
+    assert runtime.complete(request, reasoning_profile="low")["route"]["worker_id"] == "loom"
+    # Compact text can exceed the token threshold even when the character estimate is small.
+    from unittest.mock import Mock
+    runtime.capacity.engines["minicpm5"] = Mock(count_prompt=Mock(return_value=51000))
+    request["messages"][0]["content"] = " a" * 51000
+    assert runtime.complete(request, reasoning_profile="low")["route"]["worker_id"] == "loom"
+
+
+def test_auto_spillover_sticks_without_queueing(auto_runtime, monkeypatch):
+    runtime = auto_runtime
+    req = {"model": "engineering/auto", "messages": [{"role": "user", "content": "code"}],
+           "tools": [{"type": "function", "function": {"name": "lookup"}}]}
+    assert runtime.complete(req, reasoning_profile="low")["headers"]["X-AIHost-Routed-Model"] == "engineering/minicpm5"
+    for _ in range(2):
+        runtime.admission.acquire(runtime.admission.new_ticket("minicpm5", max_wait_seconds=.1), lambda: ["minicpm5"])
+    original = runtime.admission.new_ticket
+    def ticket(pool, **kwargs):
+        assert pool != "minicpm5"
+        return original(pool, **kwargs)
+    monkeypatch.setattr(runtime.admission, "new_ticket", ticket)
+    result = runtime.complete(req, reasoning_profile="low")
+    assert result["headers"]["X-AIHost-Route-Reason"] == "slot_spillover"
+    for _ in range(2):
+        runtime.admission.release("minicpm5", ok=True)
+    req["messages"].append({"role": "tool", "content": "ok", "tool_call_id": "call1"})
+    result = runtime.complete(req, reasoning_profile="low")
+    assert result["route"]["pool"] == "loom"
+    assert result["headers"]["X-AIHost-Route-Reason"] == "prefix_affinity"
+
+
+def test_auto_buffer_and_deep_fallback(auto_runtime):
+    req = {"model": "engineering/auto", "messages": [{"role": "user", "content": "code"}],
+           "max_completion_tokens": 60000}
+    assert auto_runtime.complete(req)["route"]["pool"] == "loom"
+    req["max_completion_tokens"] = 960000
+    assert auto_runtime.complete(req)["failure_class"] == "context_length_exceeded"
+    auto_runtime.admission.drain("deep")
+    req["max_completion_tokens"] = 256
+    assert auto_runtime.complete(req, reasoning_profile="max")["route"]["pool"] == "loom"
+
+
+def test_auto_inventory_passes_deployment_schema():
+    from pathlib import Path
+    import jsonschema
+    import yaml
+
+    root = Path(__file__).resolve().parents[1]
+    config = yaml.safe_load((root / "inventory/production/host_vars/ai-5820-01.yml").read_text())
+    schema = json.loads((root / "schemas/gateway-routes.schema.json").read_text())
+    jsonschema.Draft202012Validator(schema).validate({
+        "routes": config["orchestrator_gateway_routes"],
+        "model_aliases": config["orchestrator_gateway_model_aliases"],
+    })
