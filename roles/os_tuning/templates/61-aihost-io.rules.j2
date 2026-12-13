@@ -9,8 +9,9 @@ ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="nvme*n*", \
 ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="nvme*n*", \
   ATTR{queue/read_ahead_kb}="{{ io.read_ahead_kb }}"
 {% endif %}
-{% if (io.nr_requests | default(none)) is not none %}
+{% if io.scheduler != "none" and (io.nr_requests | default(none)) is not none %}
 ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="nvme*n*", \
+  ATTR{queue/scheduler}=="*[[]*[]]*", ATTR{queue/scheduler}!="*[[]none[]]*", \
   ATTR{queue/nr_requests}="{{ io.nr_requests }}"
 {% endif %}
 {% if (io.rq_affinity | default(none)) is not none %}

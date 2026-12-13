@@ -86,25 +86,32 @@
   tags: [tuning, io]
 
 - name: Apply runtime NVMe queue depth (nr_requests) on drifted devices
-  ansible.builtin.command:
-    argv:
-      - /bin/sh
-      - -ec
-      - "printf '%s\\n' \"$1\" > \"$2\""
-      - nvme-nr-requests-apply
-      - "{{ tuning_io.nr_requests }}"
-      - "/sys/block/{{ item }}/queue/nr_requests"
+  ansible.builtin.script:
+    cmd: "set_nr_requests.py {{ item | quote }} {{ tuning_io.nr_requests | int }}"
+    executable: /usr/bin/python3
+  timeout: 10
+  register: os_tuning_depth
   loop: "{{ os_tuning_io_drifted_nr_requests | default([]) }}"
   loop_control:
     label: "{{ item }}={{ tuning_io.nr_requests }}"
-  changed_when: true
+  changed_when: (os_tuning_depth.stdout | default('') | trim) == 'updated'
   when:
     - os_tuning_apply_mutations | bool
     - not ansible_check_mode
+    - tuning_io.scheduler != 'none'
     - (tuning_io.nr_requests | default(none)) is not none
     - (os_tuning_io_drifted_nr_requests | default([])) | length > 0
   vars:
     tuning_io: "{{ os_tuning_config.os_tuning.io }}"
+  tags: [tuning, io]
+
+- name: Report unsupported NVMe queue depth without masking other I/O errors
+  ansible.builtin.debug:
+    msg: "{{ item.item }} {{ item.stdout | trim }}"
+  loop: "{{ os_tuning_depth.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: (item.stdout | default('') | trim).startswith('skipped:')
   tags: [tuning, io]
 
 - name: Apply runtime NVMe completion affinity (rq_affinity) on drifted devices

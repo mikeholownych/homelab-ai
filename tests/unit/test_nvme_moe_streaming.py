@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import errno
+import runpy
 import struct
 from pathlib import Path
 
 import jinja2
 import pytest
+import yaml
 
 from orchestrator_runtime.metrics import MetricsRegistry
 from orchestrator_runtime.nvme_moe.gguf_index import (
@@ -542,14 +545,15 @@ class TestBenchmarkHarnessAndAnsibleTemplates:
         assert "MemoryMax=52G" in rendered
         assert "MemorySwapMax=0" in rendered
 
-    def test_udev_io_rules_template_renders_nvme_queue_tuning(self) -> None:
+    @pytest.mark.parametrize("scheduler", ["none", "mq-deadline", None])
+    def test_udev_io_rules_template_renders_nvme_queue_tuning(self, scheduler) -> None:
         tpl_path = REPO_ROOT / "roles/os_tuning/templates/61-aihost-io.rules.j2"
         env = jinja2.Environment(undefined=jinja2.StrictUndefined, keep_trailing_newline=True)
         rendered = env.from_string(tpl_path.read_text(encoding="utf-8")).render(
             os_tuning_config={
                 "os_tuning": {
                     "io": {
-                        "scheduler": "none",
+                        "scheduler": scheduler,
                         "read_ahead_kb": 16,
                         "nr_requests": 1024,
                         "rq_affinity": 2,
@@ -558,8 +562,49 @@ class TestBenchmarkHarnessAndAnsibleTemplates:
                 }
             }
         )
-        assert 'ATTR{queue/scheduler}="none"' in rendered
+        if scheduler:
+            assert f'ATTR{{queue/scheduler}}="{scheduler}"' in rendered
         assert 'ATTR{queue/read_ahead_kb}="16"' in rendered
-        assert 'ATTR{queue/nr_requests}="1024"' in rendered
+        assert ('ATTR{queue/nr_requests}="1024"' in rendered) == (scheduler != "none")
+        if scheduler != "none":
+            assert 'ATTR{queue/scheduler}!="*[[]none[]]*"' in rendered
         assert 'ATTR{queue/rq_affinity}="2"' in rendered
         assert 'ATTR{queue/add_random}="0"' in rendered
+
+
+def test_nr_requests_runtime_uses_guarded_writer():
+    tasks = yaml.safe_load((REPO_ROOT / "roles/os_tuning/tasks/apply_io.yml").read_text())
+    task = next(t for t in tasks if "queue depth" in t["name"])
+    assert "set_nr_requests.py" in task["ansible.builtin.script"]["cmd"]
+    assert "not ansible_check_mode" in task["when"]
+    assert "updated" in task["changed_when"]
+    assert "failed_when" not in task
+
+
+@pytest.fixture
+def queue_writer(tmp_path):
+    (tmp_path / "scheduler").write_text("none [mq-deadline]")
+    (tmp_path / "nr_requests").write_text("1023")
+    return runpy.run_path(str(REPO_ROOT / "roles/os_tuning/files/set_nr_requests.py"))["apply_depth"]
+
+
+def test_nr_requests_tracks_active_scheduler_and_drift(queue_writer, tmp_path):
+    (tmp_path / "scheduler").write_text("[none] mq-deadline")
+    assert queue_writer(tmp_path, 1024) == "skipped: none"
+    assert (tmp_path / "nr_requests").read_text() == "1023"
+    (tmp_path / "scheduler").write_text("none [mq-deadline]")
+    assert queue_writer(tmp_path, 1024) == "updated"
+    assert queue_writer(tmp_path, 1024) == "unchanged"
+
+
+@pytest.mark.parametrize("code", [errno.EINVAL, errno.EIO, errno.EOPNOTSUPP, errno.EACCES, errno.EROFS])
+def test_nr_requests_handles_only_unsupported_writes(queue_writer, tmp_path, monkeypatch, code):
+    def reject(*args, **kwargs):
+        raise OSError(code, "simulated sysfs failure")
+
+    monkeypatch.setattr(Path, "write_text", reject)
+    if code in (errno.EACCES, errno.EROFS):
+        with pytest.raises(OSError):
+            queue_writer(tmp_path, 1024)
+    else:
+        assert queue_writer(tmp_path, 1024).startswith("skipped: unsupported")
