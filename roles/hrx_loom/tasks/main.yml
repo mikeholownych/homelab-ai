@@ -7,29 +7,32 @@
     - inventory_hostname == "ai-ms-s1-max-01"
     - hrx_loom_enabled | bool
 
-- name: Detect legacy watchdog units
-  ansible.builtin.stat:
-    path: "/etc/systemd/system/{{ item }}"
-  loop: ["{{ hrx_loom_watchdog_timer }}", "{{ hrx_loom_watchdog_service }}"]
-  register: hrx_loom_legacy
+- name: Retire local recovery when Loom is disabled
+  when: not (hrx_loom_enabled | bool)
+  block:
+    - name: Detect legacy watchdog units
+      ansible.builtin.stat:
+        path: "/etc/systemd/system/{{ item }}"
+      loop: ["{{ hrx_loom_watchdog_timer }}", "{{ hrx_loom_watchdog_service }}"]
+      register: hrx_loom_legacy
 
-- name: Stop the legacy watchdog before controller-managed recovery
-  ansible.builtin.systemd_service:
-    name: "{{ item.item }}"
-    state: stopped
-    enabled: "{{ false if item.item == hrx_loom_watchdog_timer else omit }}"
-  loop: "{{ hrx_loom_legacy.results }}"
-  when: item.stat.exists
+    - name: Stop the legacy watchdog before controller-managed recovery
+      ansible.builtin.systemd_service:
+        name: "{{ item.item }}"
+        state: stopped
+        enabled: "{{ false if item.item == hrx_loom_watchdog_timer else omit }}"
+      loop: "{{ hrx_loom_legacy.results }}"
+      when: item.stat.exists
 
-- name: Remove the Loom watchdog units and probe
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop:
-    - "/etc/systemd/system/{{ hrx_loom_watchdog_service }}"
-    - "/etc/systemd/system/{{ hrx_loom_watchdog_timer }}"
-    - /usr/local/libexec/aihost-hrx-loom-watchdog.py
-  notify: Reload systemd for HRX Loom
+    - name: Remove the Loom watchdog units and probe
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "/etc/systemd/system/{{ hrx_loom_watchdog_service }}"
+        - "/etc/systemd/system/{{ hrx_loom_watchdog_timer }}"
+        - /usr/local/libexec/aihost-hrx-loom-watchdog.py
+      notify: Reload systemd for HRX Loom
 
 - name: Stop Loom and remove its unit when returning to the production engines
   when: not (hrx_loom_enabled | bool)
@@ -295,3 +298,8 @@
         timeout: 10
       register: hrx_loom_direct_metrics
       when: not ansible_check_mode
+
+- name: Manage the Loom fault watchdog
+  ansible.builtin.import_tasks: watchdog.yml
+  when: hrx_loom_enabled | bool
+  tags: [hrx_loom_watchdog]

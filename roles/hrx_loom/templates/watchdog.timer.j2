@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Loom for driver and gateway failures
+
+[Timer]
+OnActiveSec=30s
+OnUnitActiveSec=30s
+AccuracySec=1s
+Unit={{ hrx_loom_watchdog_service }}
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,29 @@
+---
+- name: Ensure local executable directory exists
+  ansible.builtin.file:
+    path: /usr/local/libexec
+    state: directory
+    mode: "0755"
+
+- name: Install the Loom fault detector
+  ansible.builtin.copy:
+    src: loom_watchdog.py
+    dest: /usr/local/libexec/aihost-hrx-loom-watchdog.py
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install Loom watchdog units
+  ansible.builtin.template:
+    src: "watchdog.{{ item.split('.')[-1] }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop: ["{{ hrx_loom_watchdog_service }}", "{{ hrx_loom_watchdog_timer }}"]
+  register: hrx_loom_watchdog_units
+
+- name: Schedule local Loom fault detection
+  ansible.builtin.systemd_service:
+    name: "{{ hrx_loom_watchdog_timer }}"
+    daemon_reload: "{{ hrx_loom_watchdog_units.changed }}"
+    enabled: true
+    state: started

@@ -682,7 +682,9 @@ def auto_runtime(auto_router, tmp_path):
 def test_auto_dispatch_and_limits(auto_runtime):
     runtime = auto_runtime
     views = {item["id"]: item for item in runtime.alias_view()}
-    assert views["engineering/auto"]["context_length"] == 1048576
+    assert views["engineering/auto"]["context_length"] == 131072
+    assert views["engineering/auto"]["max_model_len"] == 131072
+    assert views["engineering/qwen4-loom"]["context_length"] == 1048576
     assert views["engineering/minicpm5"]["context_length"] == 65536
     assert len(views["engineering/auto"]["serving"]) == 3
     request = {"model": "engineering/auto", "messages": [{"role": "user", "content": "code"}]}
@@ -697,10 +699,11 @@ def test_auto_dispatch_and_limits(auto_runtime):
     assert runtime.complete(request, reasoning_profile="low")["route"]["worker_id"] == "loom"
     for _ in range(2):
         runtime.admission.release("minicpm5", ok=True)
+    from unittest.mock import Mock
+    runtime.capacity.engines["loom"] = Mock(count_prompt=Mock(return_value=51000))
     request["messages"][0]["content"] = "abcd " * 51000
     assert runtime.complete(request, reasoning_profile="low")["route"]["worker_id"] == "loom"
     # Compact text can exceed the token threshold even when the character estimate is small.
-    from unittest.mock import Mock
     runtime.capacity.engines["minicpm5"] = Mock(count_prompt=Mock(return_value=51000))
     request["messages"][0]["content"] = " a" * 51000
     assert runtime.complete(request, reasoning_profile="low")["route"]["worker_id"] == "loom"
@@ -776,3 +779,18 @@ def test_auto_qualified_minicpm_and_reasoning_peer():
     router = Router.from_config(child["orchestrator_gateway_routes"], child["orchestrator_gateway_model_aliases"])
     policy = router.decide(model="engineering/qwen4-loom", task_class=None, has_tools=False, prompt_tokens=52000).policy
     assert policy.mode == "on" and policy.budget == 4096
+
+
+def test_auto_rejects_dense_uncounted_prefill(auto_runtime):
+    req = {"model": "engineering/auto", "messages": [{"role": "user", "content": "123 " * 52000}]}
+    assert auto_runtime.complete(req)["failure_class"] == "context_length_exceeded"
+    req["model"] = "engineering/qwen4-loom"
+    assert auto_runtime.complete(req)["route"]["pool"] == "loom"
+
+
+def test_auto_caps_exact_prompt_plus_output(auto_runtime):
+    from unittest.mock import Mock
+    auto_runtime.capacity.engines["loom"] = Mock(count_prompt=Mock(return_value=130000))
+    req = {"model": "engineering/auto", "messages": [{"role": "user", "content": "a " * 80000}],
+           "max_tokens": 2048}
+    assert auto_runtime.complete(req)["failure_class"] == "context_length_exceeded"

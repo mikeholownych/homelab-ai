@@ -69,6 +69,9 @@ _CAIS_LAPSED = {"revoked": "qualification_revoked", "suspended": "qualification_
                 "expired": "qualification_expired", "context_unsupported": "context_unsupported"}
 
 
+AUTO_CONTEXT_LIMIT = min(131072, int(os.getenv("ORCHESTRATOR_AUTO_CONTEXT_LIMIT", "131072")))
+
+
 def _canonical(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
@@ -1213,6 +1216,8 @@ class OrchestratorRuntime:
             if len(long_route.pools) == 1:
                 context = min((s.ctx_per_slot for w, s in zip(workers, states)
                                if s and w["pool"] == long_route.pool), default=0)
+        if name == "engineering/auto":
+            context = min(context, AUTO_CONTEXT_LIMIT)
         # The policy a plain request for this model gets: an alias's own policy, else the rule table's decision for a
         # first attempt with no task class (what the client receives unless it sends routing signals). Reporting a
         # blank "default" here once told clients engineering/b0 reasoned while the default rule turned it off.
@@ -1345,6 +1350,12 @@ class OrchestratorRuntime:
         self.metrics.prompt_token_counts_total.inc(source=source)
         state = self.capacity.state(worker.worker_id)
         context = state.ctx_per_slot if state is not None else worker.context_limit
+        if request.get("model") == "engineering/auto":
+            context = min(context, AUTO_CONTEXT_LIMIT)
+            # Dense numeric prompts can tokenize at one token per byte. Without a
+            # tokenizer, bound the serialized prompt before dispatch to a large peer.
+            if counted is None and context == AUTO_CONTEXT_LIMIT:
+                prompt_tokens = len(json.dumps(forwarded, ensure_ascii=False).encode())
         limits_version = state.limits_version if state is not None else "unknown"
         available = context - prompt_tokens - SAFETY_MARGIN_TOKENS
         asked = [v for k in ("max_tokens", "max_completion_tokens")

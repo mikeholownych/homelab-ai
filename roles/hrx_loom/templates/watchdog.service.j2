@@ -1,0 +1,14 @@
+[Unit]
+Description=Recover a faulted Loom invocation
+After={{ hrx_loom_service }}
+
+[Service]
+Type=oneshot
+TimeoutStartSec=20s
+RuntimeDirectory=aihost-loom-watchdog
+RuntimeDirectoryPreserve=yes
+RuntimeDirectoryMode=0700
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ExecStart=/usr/bin/python3 /usr/local/libexec/aihost-hrx-loom-watchdog.py {{ hrx_loom_service }} {{ hrx_loom_worker_id }}
