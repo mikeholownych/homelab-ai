@@ -239,7 +239,6 @@ def test_prepared_environment_only_loss_needs_no_daemon_reload(tmp_path):
 
 def test_real_ansible_template_comparison_recognizes_an_unchanged_activation(tmp_path):
     import base64
-    import copy
     import shutil
     import subprocess
     import sys
@@ -251,16 +250,33 @@ def test_real_ansible_template_comparison_recognizes_an_unchanged_activation(tmp
     shutil.copyfile(source_role / 'defaults/main.yml', role / 'defaults/main.yml')
     shutil.copyfile(source_role / 'files/gateway-readiness.py', role / 'files/gateway-readiness.py')
     all_tasks = yaml.safe_load((source_role / 'tasks/main.yml').read_text())
-    block = next(t['block'] for t in all_tasks if t['name'] == 'Activate and verify the staged gateway with rollback')
-    compare = copy.deepcopy(block[0]);compare['no_log'] = False
+    names = [t['name'] for t in all_tasks]
+    compare = names.index('Determine whether activation files need to change')
+    prepare = names.index('Decide whether an existing gateway needs a pre-journal drain')
+    drain = names.index('Drain before the activation journal launch deadline begins')
+    assert compare < prepare < drain < names.index('Activate and verify the staged gateway with rollback')
+    assert all_tasks[drain]['ansible.builtin.include_tasks']['file'] == '../../../tasks/r5_drain.yml'
+    assert all_tasks[drain]['when'] == 'orchestrator_gateway_r5_prepared | bool'
+    assert all_tasks[drain]['vars']['r5_gateway'] is True
+    decisions = [all_tasks[compare], all_tasks[prepare]]
     expected = {'results': [
         {'content': "{{ lookup('ansible.builtin.template', 'orchestrator-gateway.service.j2') | b64encode }}"},
         {'content': "{{ lookup('ansible.builtin.template', 'gateway.env.j2') | b64encode }}"},
         {'content': "{{ lookup('ansible.builtin.file', role_path ~ '/files/gateway-readiness.py') | b64encode }}"},
     ]}
-    tasks = [compare, {'ansible.builtin.assert': {'that': ['orchestrator_gateway_activation_required | bool']}},
-             {'ansible.builtin.set_fact': {'orchestrator_gateway_previous_activation': expected}}, compare,
-             {'ansible.builtin.assert': {'that': ['not (orchestrator_gateway_activation_required | bool)']}}]
+    tasks = [
+        *decisions,
+        {'ansible.builtin.assert': {'that': [
+            'orchestrator_gateway_activation_required | bool',
+            'orchestrator_gateway_r5_prepared | bool',
+        ]}},
+        {'ansible.builtin.set_fact': {'orchestrator_gateway_previous_activation': expected}},
+        *decisions,
+        {'ansible.builtin.assert': {'that': [
+            'not (orchestrator_gateway_activation_required | bool)',
+            'not (orchestrator_gateway_r5_prepared | bool)',
+        ]}},
+    ]
     (role / 'tasks/main.yml').write_text(yaml.safe_dump(tasks))
     variables = yaml.safe_load((ROOT / 'inventory/production/host_vars/ai-5820-01.yml').read_text())
     variables['orchestrator_gateway_previous_activation'] = {'results': [{'content': base64.b64encode(b'old').decode()} for _ in range(3)]}

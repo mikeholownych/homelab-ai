@@ -43,8 +43,10 @@ PRODUCTION_FILES = (
 )
 
 # Extra roots scanned ONLY for hardcoded credentials (the other banned-content rules
-# stay scoped to PRODUCTION_SCAN_ROOTS). phase*/ directories are added dynamically.
+# stay scoped to PRODUCTION_SCAN_ROOTS).
 CREDENTIAL_SCAN_ROOTS = (
+    "tasks",
+    "filter_plugins",
     "orchestrator_gateway",
     "orchestrator_runtime",
     "orchestrator_contract",
@@ -826,7 +828,6 @@ def find_literal_credentials(content: str, source_name: str) -> list[str]:
 
 def iter_credential_scan_files() -> list[Path]:
     roots = set(PRODUCTION_SCAN_ROOTS) | set(CREDENTIAL_SCAN_ROOTS)
-    roots |= {p.name for p in REPO_ROOT.glob("phase[0-9]*") if p.is_dir()}
     files: list[Path] = []
     for root_name in sorted(roots):
         root_path = REPO_ROOT / root_name
@@ -1257,11 +1258,11 @@ class LiteralCredentialTests(unittest.TestCase):
             violations.extend(f"{relative_path}: {hit}" for hit in find_literal_credentials(content, relative_path))
         self.assertEqual([], violations, "Literal credentials found (use env vars, Vault, or REPLACE_ME): " + "; ".join(violations))
 
-    def test_credential_scan_covers_phase_gateway_runtime_tools_and_observability(self) -> None:
+    def test_credential_scan_covers_active_code(self) -> None:
         scanned = {path.relative_to(REPO_ROOT).parts[0] for path in iter_credential_scan_files()}
         self.assertTrue({"orchestrator_gateway", "orchestrator_runtime"} <= scanned)
-        self.assertTrue(any(name.startswith("phase") for name in scanned))
-        self.assertTrue({"tools", "observability"} & scanned)
+        self.assertTrue({"tasks", "roles", "filter_plugins", "playbooks", "scripts"} <= scanned)
+        self.assertTrue({"tools", "observability"} <= scanned)
 
 
 class RuntimeCredentialTests(unittest.TestCase):

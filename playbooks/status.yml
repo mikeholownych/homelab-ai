@@ -1,0 +1,82 @@
+---
+- name: Inspect fleet admission and deployment state
+  hosts: ai-5820-01:ai-ms-s1-max-01
+  gather_facts: false
+  vars:
+    state: "{{ deployment.stdout | from_json }}"
+    members: "{{ gateway.json.workers | r5_members | map('extract', gateway.json.workers) | list }}"
+    verify_pins: "{{ require_promotion | default(false) | bool }}"
+  tasks:
+    - name: Read deployment metadata without exposing lease ownership
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -c
+          - |
+            import json, time
+            from pathlib import Path
+            root = Path('/etc/aihost')
+            def read(path):
+                try:
+                    return json.loads(path.read_text())
+                except FileNotFoundError:
+                    return {}
+            lease = read(Path('/run/aihost/manual-deploy.json'))
+            print(json.dumps(dict(
+                lease_seconds=max(0, lease.get('expires', 0) - int(time.time())),
+                golden=read(root / 'pins.golden.yml'),
+                override=(root / 'pins.override.yml').exists())))
+      become: true
+      changed_when: false
+      timeout: 15
+      register: deployment
+      no_log: true
+
+    - name: Read scoped health credential
+      ansible.builtin.slurp:
+        src: >-
+          {{ orchestrator_gateway_clients_dir | default('/etc/local-ai/orchestrator/clients') }}/ansible-admin.token
+      register: health_key
+      become: true
+      no_log: true
+
+    - name: Inspect remote TLS gateway
+      ansible.builtin.uri:
+        url: >-
+          https://{{ orchestrator_gateway_remote_host }}:{{ orchestrator_gateway_remote_port | default(8443) }}/health
+        headers:
+          Authorization: "Bearer {{ health_key.content | b64decode | trim }}"
+        ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+        timeout: 5
+        use_proxy: false
+        follow_redirects: none
+        status_code: [200, 503]
+      retries: 0
+      delay: 1
+      delegate_to: localhost
+      register: gateway
+      no_log: true
+
+    - name: Summarize live gateway and golden pin identity
+      ansible.builtin.debug:
+        msg:
+          http: "{{ gateway.status }}"
+          release: "{{ gateway.json.release_id }}"
+          lease_seconds: "{{ state.lease_seconds }}"
+          override: "{{ state.override }}"
+          golden_keys: "{{ state.golden.keys() | list | sort }}"
+          golden_sha256: "{{ state.golden | to_json(sort_keys=true) | hash('sha256') }}"
+          workers: "{{ gateway.json.workers | r5_members }}"
+          health: "{{ members | map(attribute='status') | list }}"
+          admission: "{{ members | map(attribute='drain.state') | list }}"
+
+    - name: Require healthy serving workers and verify promotion when requested
+      ansible.builtin.assert:
+        that:
+          - gateway.status == 200
+          - members | length > 0
+          - members | rejectattr('status', 'equalto', 'healthy') | length == 0
+          - members | rejectattr('drain.state', 'equalto', 'active') | length == 0
+          - not verify_pins or gateway.json.release_id == orchestrator_gateway_release_id
+          - not verify_pins or (state.lease_seconds == 0 and not state.override)
+          - not verify_pins or state.golden == reliability_pins

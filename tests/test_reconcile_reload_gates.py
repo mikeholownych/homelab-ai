@@ -32,7 +32,7 @@ CASES = [
     ("inference_policy", "Establish inference policy before any worker starts", "tasks", "main.yml", ["inference_policy_unit"]),
     ("inference_policy", "Reload inference policy", "handlers", "main.yml", ["inference_policy_unit"]),
     ("orchestrator_gateway", "Establish persistent gateway state", "tasks", "main.yml", ["orchestrator_gateway_unit", "orchestrator_gateway_removed_dropins"]),
-    ("orchestrator_gateway", "Restart gateway service", "handlers", "main.yml", ["orchestrator_gateway_unit", "orchestrator_gateway_removed_dropins"]),
+    ("orchestrator_gateway", "Reload gateway systemd unit", "handlers", "main.yml", ["orchestrator_gateway_unit", "orchestrator_gateway_removed_dropins"]),
     ("vllm_top_console", "Enable the console service", "tasks", "main.yml", ["vllm_top_console_unit"]),
     ("vllm_top_console", "Restart vllm-top console", "handlers", "main.yml", ["vllm_top_console_unit"]),
     ("monitoring", "Establish textfile metrics timer state", "tasks", "main.yml", ["monitoring_metrics_units"]),
@@ -94,3 +94,37 @@ def test_inference_reconcile_allows_gateway_role_to_install_locked_dependencies(
     assert firewall_task["community.general.ufw"]["port"] == "{{ item.0.port }}"
     assert firewall_task["community.general.ufw"]["src"] == "{{ item.1 }}"
     assert firewall_task["loop"] == "{{ security_inference_api_port_cidrs | subelements('cidrs') }}"
+
+def test_gateway_restart_reloads_only_inside_verified_r5_handoff():
+    role = "orchestrator_gateway"
+    handler = task(role, "Restart gateway service", "handlers")
+    assert handler["ansible.builtin.include_tasks"] == "{{ role_path }}/tasks/restart.yml"
+    assert handler["when"] == [
+        "not ansible_check_mode",
+        "orchestrator_gateway_previous_activation.results[0].content is defined",
+    ]
+    drain, persisted, ownership, idle, restart, restore, finish = tasks(role, file="restart.yml")
+    assert drain["ansible.builtin.include_tasks"] == "../../../tasks/r5_drain.yml"
+    assert drain["when"] == "not orchestrator_gateway_r5_prepared | default(false) | bool"
+    assert drain["vars"]["r5_gateway"] is restore["vars"]["r5_gateway"] is True
+    assert persisted["ansible.builtin.slurp"]["src"].endswith("/gateway-state.json")
+    assert persisted["register"] == "orchestrator_gateway_r5_state"
+    assert "(orchestrator_gateway_r5_state.content | b64decode | from_json).drained == r5_owned" in (
+        ownership["ansible.builtin.assert"]["that"]
+    )
+    assert idle["ansible.builtin.uri"]["url"].endswith("/health")
+    assert 0 < idle["ansible.builtin.uri"]["timeout"] <= 5
+    assert 0 < idle["retries"] <= 2 and 0 < idle["delay"] <= 2
+    for check in ("status == 200", "r5_idle(r5_targets, true)", "drain.since", "== r5_owned"):
+        assert check in idle["until"]
+    assert restart["ansible.builtin.systemd_service"] == {
+        "name": "aihost-orchestrator-gateway.service", "daemon_reload": True, "state": "restarted",
+    }
+    assert 0 < restart["timeout"] <= 1450
+    assert restore["ansible.builtin.include_tasks"] == "../../../tasks/r5_restore.yml"
+    fresh, readmit = yaml.safe_load((ROOT / "tasks/r5_restore.yml").read_text())
+    assert "r5_ready(r5_owned, r5_before)" in fresh["until"]
+    assert "release_id == orchestrator_gateway_release_id" in fresh["until"]
+    assert readmit["ansible.builtin.uri"]["url"].endswith("/undrain")
+    assert readmit["loop"] == "{{ r5_targets }}"
+    assert finish["ansible.builtin.set_fact"]["orchestrator_gateway_r5_prepared"] is False

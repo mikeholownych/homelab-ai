@@ -6,9 +6,6 @@ PIP := $(VENV_PYTHON) -m pip
 ANSIBLE_PLAYBOOK := $(VENV_DIR)/bin/ansible-playbook
 ANSIBLE_LINT := $(VENV_DIR)/bin/ansible-lint
 ANSIBLE_GALAXY := $(VENV_DIR)/bin/ansible-galaxy
-# Sealed phase baselines (evidence manifests checksum their sources) derive synthetic outcomes from built-in str
-# hash(), which Python randomizes per process, and some match plain pytest text from a subprocess. A fixed seed and no
-# forced colour (an inherited FORCE_COLOR adds ANSI codes) make the verdict independent of the caller's environment.
 PYTEST := PYTHONHASHSEED=0 PY_COLORS=0 $(VENV_DIR)/bin/pytest
 YAMLLINT := $(VENV_DIR)/bin/yamllint
 # Harness budget (--timeout 900: a cold image build plus four convergence runs, measured 444 s with a cached image)
@@ -39,7 +36,7 @@ PLAYBOOKS := \
 	playbooks/vault-post-init.yml \
 	playbooks/vault-server.yml
 
-.PHONY: bootstrap-tools lint syntax test test-phases check tuning-smoke idempotency quality
+.PHONY: bootstrap-tools lint syntax test check tuning-smoke idempotency quality
 
 bootstrap-tools:
 	$(PYTHON_BIN) -m venv $(VENV_DIR)
@@ -55,11 +52,6 @@ syntax: bootstrap-tools
 
 test: bootstrap-tools
 	$(PYTEST) -q
-	$(MAKE) test-phases
-
-# One phase per process, each with its own phaseN/src ... phase0/src import path (see scripts/run-phase-tests.sh).
-test-phases: bootstrap-tools
-	PHASE_TEST_PYTHON=$(VENV_DIR)/bin/python scripts/run-phase-tests.sh
 
 check: bootstrap-tools
 	@echo "Running localhost-safe Ubuntu 24.04 contract check mode; this validates baseline and observability wiring and does not assert host convergence."
@@ -84,3 +76,34 @@ quality: lint test syntax check idempotency tuning-idempotency
 deploy: export HOST := $(value HOST)
 deploy:
 	@scripts/deploy-host.sh "$$HOST"
+
+# Read-only controller and fleet summary.
+.PHONY: status recover verify
+status:
+	@systemctl --user show -p Id -p UnitFileState -p ActiveState -p Result aihost-reconcile.timer \
+		aihost-reconcile-ai-ms-s1-max-01.timer aihost-watchdog.timer aihost-watchdog.service
+	@timeout 120s $(ANSIBLE_PLAYBOOK) playbooks/status.yml
+
+# Run one watchdog tick under the same host lock as the scheduled writer.
+recover: export HOST := $(value HOST)
+recover:
+	@set -eu; root="$$HOME/.local/share/aihost/reconcile/lock"; \
+	case "$$HOST" in ai-5820-01) ;; ai-ms-s1-max-01) root="$$root/$$HOST" ;; \
+	*) echo 'Specify a production HOST' >&2; exit 2 ;; esac; \
+	flock -n "$$root/ansible-snapshot.lock" timeout --kill-after=15s 900s \
+		$(ANSIBLE_PLAYBOOK) playbooks/recover.yml --limit "$$HOST" -e deploy_mode=scheduled
+
+# Offline gates only. Use the provisioned virtualenv without package downloads.
+verify:
+	@set -e; for playbook in $(PLAYBOOKS) playbooks/recover.yml playbooks/reconcile-controller.yml \
+		playbooks/reconcile.yml playbooks/status.yml; do $(ANSIBLE_PLAYBOOK) --syntax-check "$$playbook"; done
+	$(ANSIBLE_LINT) .
+	$(YAMLLINT) .
+	gitleaks git --staged --redact --no-banner
+	@set -eu; mkdir -p .ansible; scan=$$(mktemp -d .ansible/scan.XXXXXXXX); \
+	trap 'rm -rf "$$scan"' EXIT; git ls-files -z > "$$scan.list"; \
+	tar -cf "$$scan.tar" --null -T "$$scan.list"; tar -xf "$$scan.tar" -C "$$scan"; \
+	rm -f "$$scan.tar" "$$scan.list"; (cd "$$scan" && gitleaks dir . --config .gitleaks.toml --redact --no-banner)
+	$(PYTEST) tests -q --tb=short
+	git diff --check
+	git diff --cached --check

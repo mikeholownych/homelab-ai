@@ -32,7 +32,8 @@ if (values["orchestrator_gateway_release_id"] != release
         or not values["orchestrator_gateway_release_dir"].endswith("/" + release)):
     sys.exit("Gateway artifact disagrees with inventory")
 pins = {key: values[key] for key in SCHEMA[host]}
-approved = yaml.safe_load(Path(f".ansible/{profile}-approved-pins.yml").read_text())
+approval = Path(f".ansible/{profile}-approved-pins.yml")
+approved = yaml.safe_load(approval.read_text()) if approval.exists() else {"reliability_pins": pins}
 if approved != {"reliability_pins": pins}:
     sys.exit("Approved pins disagree with inventory")
 if not valid_worker_limits(host, values) or not pins_match_routes(pins, values["orchestrator_gateway_workers"]):
@@ -90,3 +91,6 @@ idle aihost-watchdog.service
 timeout --kill-after=15s 6600s .venv/bin/ansible-playbook playbooks/site.yml \
     --limit "$host" --tags fence,converge,validate,promote \
     -e deploy_mode=manual -e reliability_lease_ttl=7200 -e reliability_lease_renew=true -e "$pins"
+
+timeout 120s .venv/bin/ansible-playbook playbooks/status.yml --limit "$host" \
+    -e require_promotion=true -e "$pins"

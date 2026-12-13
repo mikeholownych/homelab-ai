@@ -39,7 +39,11 @@ regexes = [
 description = "Completion metadata following token counts in qualification reports"
 condition = "AND"
 targetRules = ["generic-api-key"]
-paths = ['''^docs/(reviews|superpowers/specs)/[^/]+\.md$''']
+paths = [
+  '''^docs/reviews/2026-12-09T1219Z-gateway-admission-concurrency-followup\.md$''',
+  '''^docs/reviews/2026-12-10T0325Z-gateway-support-qualification-followup\.md$''',
+  '''^docs/superpowers/specs/2026-12-06-google-gateway-claims-spec\.md$''',
+]
 regexes = ['''^finish_reason=(stop|length)$''']
 
 [[allowlists]]

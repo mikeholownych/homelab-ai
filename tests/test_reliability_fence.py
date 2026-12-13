@@ -198,7 +198,8 @@ esac""",
                             env=dict(os.environ, PATH=f"{tools}:/usr/bin:/bin"))
     assert result.returncode == rc
     assert (tmp_path / "calls").read_text().splitlines() == [
-        "--user stop aihost-reconcile.timer", "play", "--user start aihost-reconcile.timer",
+        "--user stop aihost-reconcile.timer", "play", *(["play"] if rc == 0 else []),
+        "--user start aihost-reconcile.timer",
     ]
 
 
