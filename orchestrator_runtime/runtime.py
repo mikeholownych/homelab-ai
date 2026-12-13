@@ -952,9 +952,11 @@ class OrchestratorRuntime:
             state = json.loads(self.state_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return
-        for worker_id in state.get("drained", {}):
+        for worker_id, since in state.get("drained", {}).items():
             if self.registry.record(worker_id) is not None:
-                self.admission.drain(worker_id)
+                # Keep the R5 ownership stamp across a gateway process replacement.
+                stamp = since if type(since) in (int, float) and since > 0 else None
+                self.admission.drain(worker_id, since=stamp)
 
     def save_state(self) -> None:
         if self.state_path:

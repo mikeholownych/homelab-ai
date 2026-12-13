@@ -71,6 +71,7 @@
     owner: root
     group: root
     mode: "0600"
+  register: strata_worker_config_install
 
 - name: Install the expert profile
   ansible.builtin.copy:
@@ -79,6 +80,7 @@
     owner: root
     group: root
     mode: "0644"
+  register: strata_worker_profile_install
 
 - name: Install the Strata worker unit
   ansible.builtin.template:
@@ -87,14 +89,44 @@
     owner: root
     group: root
     mode: "0644"
+  register: strata_worker_unit_install
+
+- name: Inspect installed units before a Strata swap
+  ansible.builtin.service_facts:
+
+- name: Decide whether Strata needs a live transition
+  ansible.builtin.set_fact:
+    strata_worker_changed: >-
+      {{ strata_worker_config_install.changed or strata_worker_profile_install.changed
+         or strata_worker_unit_install.changed }}
+    strata_worker_retiring: >-
+      {{ strata_worker_instance.retired_units | default([]) | intersect(ansible_facts.services.keys() | list) }}
+
+- name: Protect live Strata changes and superseded engines
+  ansible.builtin.set_fact:
+    strata_worker_r5_required: >-
+      {{ not ansible_check_mode and inventory_hostname == 'ai-5820-01'
+         and ('aihost-orchestrator-gateway.service' in ansible_facts.services
+              or strata_worker_instance.service_name in ansible_facts.services or strata_worker_retiring | length > 0)
+         and (strata_worker_changed or strata_worker_retiring | length > 0
+              or ansible_facts.services.get(strata_worker_instance.service_name, {}).get('state') != 'running') }}
+
+- name: Fence Strata before retiring or restarting a worker
+  ansible.builtin.include_tasks:
+    file: ../../../tasks/r5_drain.yml
+    apply:
+      tags: [always]
+  vars:
+    r5_gateway: false
+  when: strata_worker_r5_required | bool
 
 - name: Stop and disable the superseded engine
   ansible.builtin.systemd:
     name: "{{ item }}"
     state: stopped
     enabled: false
-  loop: "{{ strata_worker_instance.retired_units | default([]) }}"
-  failed_when: false
+  loop: "{{ strata_worker_retiring }}"
+  timeout: 45
 
 - name: Remove superseded unit files
   ansible.builtin.file:
@@ -109,8 +141,9 @@
 - name: Start the Strata worker
   ansible.builtin.systemd:
     name: "{{ strata_worker_instance.service_name }}"
-    state: started
+    state: "{{ 'restarted' if strata_worker_changed else 'started' }}"
     enabled: true
+  timeout: "{{ strata_worker_instance.start_timeout | int + 45 }}"
 
 - name: Check the Strata API after bounded startup
   ansible.builtin.shell: |
@@ -126,3 +159,12 @@
   delay: 10
   changed_when: false
   no_log: true
+
+- name: Readmit Strata only after API and gateway health checks
+  ansible.builtin.include_tasks:
+    file: ../../../tasks/r5_restore.yml
+    apply:
+      tags: [always]
+  vars:
+    r5_gateway: false
+  when: strata_worker_r5_required | bool

@@ -98,9 +98,9 @@ class AdmissionController:
             self.metrics.worker_concurrency_limit.set(slot.limit, worker_id=worker_id)
 
     # ------------------------------------------------------------------ drain (R5)
-    def drain(self, worker_id: str) -> None:
+    def drain(self, worker_id: str, *, since: float | None = None) -> None:
         with self._cond:
-            self._drained.setdefault(worker_id, time.time())
+            self._drained.setdefault(worker_id, time.time() if since is None else since)
             self._cond.notify_all()
 
     def undrain(self, worker_id: str) -> None:

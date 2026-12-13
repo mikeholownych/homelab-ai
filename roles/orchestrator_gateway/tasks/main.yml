@@ -851,20 +851,36 @@
     enabled: true
     state: started
 
+- name: Determine whether activation files need to change
+  ansible.builtin.set_fact:
+    orchestrator_gateway_activation_required: >-
+      {{ ((orchestrator_gateway_previous_activation.results[0].content | default('') | b64decode | trim)
+           != (lookup('ansible.builtin.template', 'orchestrator-gateway.service.j2') | trim))
+         or ((orchestrator_gateway_previous_activation.results[1].content | default('') | b64decode | trim)
+             != (lookup('ansible.builtin.template', 'gateway.env.j2') | trim))
+         or ((orchestrator_gateway_previous_activation.results[2].content | default('') | b64decode | trim)
+             != (lookup('ansible.builtin.file', role_path ~ '/files/gateway-readiness.py') | trim)) }}
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Decide whether an existing gateway needs a pre-journal drain
+  ansible.builtin.set_fact:
+    orchestrator_gateway_r5_prepared: >-
+      {{ not ansible_check_mode and orchestrator_gateway_enabled | bool
+         and orchestrator_gateway_activation_required | default(false) | bool
+         and orchestrator_gateway_previous_activation.results[0].content is defined }}
+
+- name: Drain before the activation journal launch deadline begins
+  ansible.builtin.include_tasks:
+    file: ../../../tasks/r5_drain.yml
+    apply:
+      tags: [always]
+  vars:
+    r5_gateway: true
+  when: orchestrator_gateway_r5_prepared | bool
+
 - name: Activate and verify the staged gateway with rollback
   block:
-    - name: Determine whether activation files need to change
-      ansible.builtin.set_fact:
-        orchestrator_gateway_activation_required: >-
-          {{ ((orchestrator_gateway_previous_activation.results[0].content | default('') | b64decode | trim)
-               != (lookup('ansible.builtin.template', 'orchestrator-gateway.service.j2') | trim))
-             or ((orchestrator_gateway_previous_activation.results[1].content | default('') | b64decode | trim)
-                 != (lookup('ansible.builtin.template', 'gateway.env.j2') | trim))
-             or ((orchestrator_gateway_previous_activation.results[2].content | default('') | b64decode | trim)
-                 != (lookup('ansible.builtin.file', role_path ~ '/files/gateway-readiness.py') | trim)) }}
-      no_log: true
-      when: not ansible_check_mode
-
     - name: Journal the previous gateway before changing activation files
       ansible.builtin.command:
         argv:

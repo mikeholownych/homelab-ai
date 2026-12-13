@@ -7,13 +7,10 @@
          or (orchestrator_gateway_removed_dropins.changed | default(false) | bool) }}
 
 - name: Restart gateway service
-  ansible.builtin.systemd_service:
-    name: aihost-orchestrator-gateway.service
-    daemon_reload: >-
-      {{ (orchestrator_gateway_unit.changed | default(false) | bool)
-         or (orchestrator_gateway_removed_dropins.changed | default(false) | bool) }}
-    state: restarted
-  when: not ansible_check_mode
+  ansible.builtin.include_tasks: "{{ role_path }}/tasks/restart.yml"
+  when:
+    - not ansible_check_mode
+    - orchestrator_gateway_previous_activation.results[0].content is defined
 
 - name: Update controller CA trust store
   ansible.builtin.command:

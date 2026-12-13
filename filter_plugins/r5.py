@@ -1,0 +1,51 @@
+"""Fail closed on incomplete R5 telemetry, including boolean or string counts."""
+
+from datetime import datetime
+from typing import Any
+
+
+def r5_members(view: dict[str, Any]) -> list[str]:
+    return [name for name, worker in view["workers"].items() if worker["status"] != "stopped"]
+
+
+def _zero(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value == 0
+
+
+def r5_idle(view: dict, targets: list[str], gateway: bool) -> bool:
+    if not targets:
+        return False
+    if gateway:
+        scheduler = view.get("scheduler", {})
+        if not all(_zero(scheduler.get(key)) for key in ("active_work", "queued_work")):
+            return False
+        if set(r5_members(view)) != set(targets):
+            return False
+    for name in targets:
+        drain = view.get("workers", {}).get(name, {}).get("drain", {})
+        if drain.get("state") != "drained" or not _zero(drain.get("inflight")):
+            return False
+        stamp = drain.get("since")
+        if isinstance(stamp, bool) or not isinstance(stamp, (int, float)) or not stamp > 0:
+            return False
+    return True
+
+
+def r5_ready(view: dict, owned: dict, before: dict) -> bool:
+    if not r5_idle(view, list(owned), False):
+        return False
+    for name, stamp in owned.items():
+        worker = view["workers"][name]
+        if worker["drain"]["since"] != stamp or worker.get("status") != "healthy":
+            return False
+        try:
+            if datetime.fromisoformat(worker["last_check_timestamp"]) <= datetime.fromisoformat(before[name]):
+                return False
+        except (KeyError, ValueError, TypeError):
+            return False
+    return True
+
+
+class FilterModule:
+    def filters(self) -> dict:
+        return {"r5_members": r5_members, "r5_idle": r5_idle, "r5_ready": r5_ready}

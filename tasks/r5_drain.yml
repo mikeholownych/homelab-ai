@@ -1,0 +1,79 @@
+---
+- name: Read the scoped R5 credential
+  ansible.builtin.slurp:
+    src: "{{ orchestrator_gateway_clients_dir | default('/etc/local-ai/orchestrator/clients') }}/ansible-admin.token"
+  register: r5_token
+  no_log: true
+
+- name: Set the remote R5 listener
+  ansible.builtin.set_fact:
+    r5_base: "https://{{ orchestrator_gateway_remote_host }}:{{ orchestrator_gateway_remote_port | default(8443) }}"
+
+- name: Discover deployed workers before changing admission
+  ansible.builtin.uri: &health
+    url: "{{ r5_base }}/health"
+    headers: &auth
+      Authorization: "Bearer {{ r5_token.content | b64decode | trim }}"
+    ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+    follow_redirects: none
+    use_proxy: false
+    timeout: 5
+    status_code: [200, 503]
+  register: r5_initial
+  delegate_to: localhost
+  become: false
+  retries: 2
+  delay: 2
+  no_log: true
+
+- name: Select the live gateway membership or the specific Strata binding
+  ansible.builtin.set_fact:
+    r5_targets: "{{ (r5_initial.json | r5_members) if r5_gateway else ['b0-live-strata-deep-worker'] }}"
+
+- name: Reject empty or already owned drains before any mutation
+  ansible.builtin.assert:
+    that:
+      - r5_targets | length > 0
+      - r5_targets | difference(r5_initial.json | r5_members) | length == 0
+      - >-
+        r5_targets | map('extract', r5_initial.json.workers)
+        | rejectattr('drain.state', 'equalto', 'active') | list | length == 0
+      - r5_targets | map('extract', r5_initial.json.workers) | rejectattr('last_check_timestamp') | list | length == 0
+
+- name: Close admission through the remote R5 admin API
+  ansible.builtin.uri:
+    headers: *auth
+    ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+    follow_redirects: none
+    use_proxy: false
+    timeout: 5
+    url: "{{ r5_base }}/admin/workers/{{ item | urlencode }}/drain"
+    method: POST
+    status_code: 200
+  loop: "{{ r5_targets }}"
+  register: r5_closed
+  failed_when: r5_closed.status != 200 or r5_closed.json.status != 'drained' or r5_closed.json.worker_id != item
+  delegate_to: localhost
+  become: false
+  retries: 0
+  delay: 2
+  no_log: true
+
+- name: Require every target drained and idle within the R5 budget
+  ansible.builtin.uri: *health
+  register: r5_proof
+  until: r5_proof.json | default({}) | r5_idle(r5_targets, r5_gateway)
+  retries: 55
+  delay: 10
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Retain only drain ownership and health timestamps
+  ansible.builtin.set_fact:
+    r5_owned: >-
+      {{ dict(r5_targets | zip(r5_targets | map('extract', r5_proof.json.workers)
+         | map(attribute='drain.since'))) }}
+    r5_before: >-
+      {{ dict(r5_targets | zip(r5_targets | map('extract', r5_proof.json.workers)
+         | map(attribute='last_check_timestamp'))) }}

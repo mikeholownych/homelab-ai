@@ -1,0 +1,38 @@
+---
+- name: Require fresh healthy telemetry with unchanged drain ownership
+  ansible.builtin.uri:
+    url: "{{ r5_base }}/health"
+    headers: &auth
+      Authorization: "Bearer {{ r5_token.content | b64decode | trim }}"
+    ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+    follow_redirects: none
+    use_proxy: false
+    timeout: 5
+    status_code: 200
+  register: r5_fresh
+  until: >-
+    r5_fresh.status == 200 and r5_fresh.json | r5_ready(r5_owned, r5_before)
+    and (not r5_gateway or r5_fresh.json.release_id == orchestrator_gateway_release_id)
+  retries: 24
+  delay: 5
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Readmit only the verified R5 targets
+  ansible.builtin.uri:
+    headers: *auth
+    ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+    follow_redirects: none
+    use_proxy: false
+    timeout: 5
+    url: "{{ r5_base }}/admin/workers/{{ item | urlencode }}/undrain"
+    method: POST
+  loop: "{{ r5_targets }}"
+  register: r5_open
+  failed_when: r5_open.status != 200 or r5_open.json.status != 'active' or r5_open.json.worker_id != item
+  retries: 0
+  delay: 2
+  delegate_to: localhost
+  become: false
+  no_log: true
