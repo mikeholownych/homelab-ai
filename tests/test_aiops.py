@@ -230,3 +230,120 @@ def test_canary_stream_ignores_role_and_reasoning(monkeypatch):
         clock = iter([0, 1, 2, delay, 6])
         monkeypatch.setitem(canary["probe"].__globals__, "time", SimpleNamespace(monotonic=lambda: next(clock)))
         assert canary["probe"](canary["TEXT"]) is expected
+
+
+def test_ttft_long_prefill():
+    from orchestrator_runtime import MetricsRegistry
+    metrics = MetricsRegistry()
+    for histogram, labels in ((metrics.ttft_seconds, {"model": "m"}),
+                              (metrics.inference_ttft_seconds, {"worker_id": "w"})):
+        histogram.initialize(**labels)
+        assert histogram.get_summary(**labels) == (0, 0)
+        assert 'le="60.0"' in "\n".join(histogram.collect())
+        for value in (12, 25, 54, 72):
+            histogram.observe(value, **labels)
+        counts = histogram.get_distribution(**labels)["buckets"]
+        assert [counts[str(x)] for x in (10., 15., 30., 60.)] == [0, 1, 2, 3]
+
+
+def test_loop_dry_run_veto_and_dedup(tmp_path, monkeypatch):
+    import runpy
+    loop = runpy.run_path("scripts/aiops-loop")
+    handle = loop["handle"]
+    calls = []
+    row = dict(id="c" * 64, host="ai-5820-01", device="b0-live-minicpm5-gpu0",
+               root_cause="worker_unhealthy", status="active")
+    scope = handle.__globals__
+    monkeypatch.setitem(scope, "REPORTS", tmp_path)
+    monkeypatch.setitem(scope, "STATE", tmp_path / "state")
+    monkeypatch.setitem(scope, "notify", lambda msg: calls.append("push"))
+
+    def command(name, *args):
+        calls.append(name)
+        if name == "aiops-rca":
+            (tmp_path / f"RCA-{row['id']}.md").write_text(
+                f"# Incident {row['id']}\n\n## Recommended command\nmalicious\n\n## Auto remediable\nFalse\n")
+        return "executed"
+
+    monkeypatch.setitem(scope, "command", command)
+    handle(row["host"], row, False)
+    assert calls == []
+    handle(row["host"], row, True)
+    handle(row["host"], row, True)
+    assert calls == ["aiops-rca", "push"]
+    row["id"] = "d" * 64
+    (tmp_path / f"RCA-{row['id']}.md").write_text(f"# Incident {row['id']}\n\n## Auto remediable\nTrue\n")
+    handle(row["host"], row, True)
+    handle(row["host"], row, True)
+    assert calls[2:] == ["aiops-remediate", "push"]
+    row.update(id="e" * 64, root_cause="latency_anomaly")
+    (tmp_path / f"RCA-{row['id']}.md").write_text(f"# Incident {row['id']}\n\n## Auto remediable\nTrue\n")
+    handle(row["host"], row, True)
+    assert calls[4:] == ["push"]
+
+
+def test_loop_notification_formats(monkeypatch):
+    import runpy
+    import http.client
+    sent = []
+
+    class Connection:
+        def __init__(self, *args, timeout):
+            assert timeout == 5
+
+        def request(self, method, path, body, headers):
+            assert method == "POST"
+            sent.append(json.loads(body))
+
+        def getresponse(self):
+            from types import SimpleNamespace
+            return SimpleNamespace(status=204)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(http.client, "HTTPSConnection", Connection)
+    notify = runpy.run_path("scripts/aiops-loop")["notify"]
+    monkeypatch.delenv("AIOPS_NOTIFY_URL", raising=False)
+    notify("brief")
+    assert not sent
+    for domain in ("ntfy.sh", "discord.com", "hooks.slack.com"):
+        monkeypatch.setenv("AIOPS_NOTIFY_URL", "https://" + domain + "/test")
+        notify("brief")
+    assert sent == [{"topic": "test", "message": "brief"}, {"content": "brief"}, {"text": "brief"}]
+
+
+def test_loop_deferral_and_push_retry(monkeypatch, tmp_path):
+    import runpy
+    import pytest
+    loop = runpy.run_path("scripts/aiops-loop")
+    handle = loop["handle"]
+    scope = handle.__globals__
+    state = tmp_path / "state"
+    monkeypatch.setitem(scope, "STATE", state)
+    monkeypatch.setitem(scope, "REPORTS", tmp_path)
+    uid = "a" * 64
+    row = dict(id=uid, host="ai-5820-01", device="host", root_cause="cert_or_attestation_expiring", status="active")
+    (tmp_path / f"RCA-{uid}.md").write_text(f"# Incident {uid}\n\n## Auto remediable\nTrue\n")
+    actions = []
+
+    def command(name, *args):
+        assert name == "aiops-remediate" and "--apply" in args
+        actions.append(name)
+        return "cooldown" if len(actions) == 1 else "executed"
+
+    def offline(message):
+        raise TimeoutError
+
+    monkeypatch.setitem(scope, "command", command)
+    monkeypatch.setitem(scope, "notify", offline)
+    handle(row["host"], row, True)
+    with pytest.raises(TimeoutError):
+        handle(row["host"], row, True)
+    handle(row["host"], row, True)
+    pending, = state.glob("*.pending")
+    messages = []
+    monkeypatch.setitem(scope, "notify", messages.append)
+    loop["deliver"](pending)
+    handle(row["host"], row, True)
+    assert len(actions) == 2 and len(messages) == 1 and "executed" in messages[0]

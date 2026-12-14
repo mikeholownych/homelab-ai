@@ -17,7 +17,7 @@
     src: "{{ playbook_dir | dirname }}/scripts/{{ item }}"
     dest: "{{ lookup('env', 'HOME') }}/.local/bin/{{ item }}"
     state: link
-  loop: [aihost-status, aiops-rca, aiops-remediate]
+  loop: [aihost-status, aiops-rca, aiops-remediate, aiops-loop]
 
 - name: Create operator-only audit directory
   become: true
@@ -45,5 +45,21 @@
     scope: user
     name: aihost-digest.timer
     daemon_reload: "{{ aiops_digest_units.changed }}"
+    enabled: true
+    state: started
+
+- name: Install autonomous incident triage user units
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ lookup('env', 'HOME') }}/.config/systemd/user/{{ item }}"
+    mode: "0644"
+  loop: [aihost-loop.service, aihost-loop.timer]
+  register: aiops_loop_units
+
+- name: Enable bounded incident triage
+  ansible.builtin.systemd_service:
+    scope: user
+    name: aihost-loop.timer
+    daemon_reload: "{{ aiops_loop_units.changed }}"
     enabled: true
     state: started

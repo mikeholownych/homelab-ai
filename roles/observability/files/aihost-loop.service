@@ -1,0 +1,11 @@
+[Unit]
+Description=Process active AI host incidents
+StartLimitIntervalSec=10min
+StartLimitBurst=5
+
+[Service]
+Type=oneshot
+UMask=0077
+NoNewPrivileges=true
+TimeoutStartSec=540
+ExecStart=%h/.local/bin/aiops-loop --apply

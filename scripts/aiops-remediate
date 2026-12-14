@@ -38,6 +38,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("--host", choices=ops["HOSTS"], default=rca["PRIMARY"])
     parser.add_argument("--incident-id")
+    parser.add_argument("--expected-action")
+    parser.add_argument("--expected-cause")
     flags = parser.add_mutually_exclusive_group()
     flags.add_argument("--dry-run", action="store_true")
     flags.add_argument("--apply", action="store_true")
@@ -52,6 +54,19 @@ def main() -> int:
             return 1
         failed = False
         for row in selected:
+            if args.expected_action or args.expected_cause:
+                action = policy["plan"](row)
+                if (not action or ":".join(action) != args.expected_action
+                        or row["root_cause"] != args.expected_cause):
+                    return 1
+                if action[1] == "restart":
+                    target, _, unit = action
+                    worker = next(w for (h, w), service in policy["WORKERS"].items()
+                                  if h == target and service == unit)
+                    current = rca["request"](target, "/health")["workers"][worker]
+                    if current.get("healthy") is not False or not current.get("consecutive_failures"):
+                        print(json.dumps({"outcome": "unconfirmed"}))
+                        return 1
             result = policy["remediate"](row, AUDIT, execute, health, apply=args.apply)
             print(json.dumps(result))
             failed |= result["outcome"] != ("executed" if args.apply else "dry_run")

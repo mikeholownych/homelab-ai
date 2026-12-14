@@ -175,7 +175,7 @@ def test_aiops_rules_match_deployment():
     group = next(g for g in yaml.safe_load(RULES.read_text())["groups"] if g["name"] == "aihost_aiops")
     assert {r["alert"] for r in group["rules"] if "alert" in r} == {
         "AIHostHighTTFTAnomaly", "AIHostFrequentFailover",
-        "AIHostGPUMemoryExhaustionPredicted", "AIHostGTTHeadroomPredicted"}
+        "AIHostGPUMemoryExhaustionPredicted", "AIHostGTTHeadroomPredicted", "AIHostRapidMemoryClimb"}
     assert RULES.read_text().split("  - name: aihost_aiops")[1].strip() in template
 
 
@@ -198,3 +198,10 @@ def test_forecasts_use_host_memory_pool():
         rule = next(r for r in group["rules"] if r.get("alert") == name)
         assert rule["labels"]["severity"] == "warning"
         assert all(part in rule["expr"] for part in ("predict_linear(", "21600", host, "or vector(0)"))
+
+
+def test_memory_climb_window():
+    group = next(g for g in yaml.safe_load(RULES.read_text())["groups"] if g["name"] == "aihost_aiops")
+    rule = next(r for r in group["rules"] if r.get("alert") == "AIHostRapidMemoryClimb")
+    assert "deriv(aihost:gpu_vram_usage_ratio:ratio[30m])" in rule["expr"]
+    assert "or vector(0)" in rule["expr"] and rule["labels"]["severity"] == "warning"

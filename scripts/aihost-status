@@ -75,7 +75,7 @@ def digest() -> int:
     for model in MODELS:
         print(f"  {model:25}", round(stats[model]) if model in stats else "no samples")
     print("p95 TTFT (histogram estimate)  ", f'{stats["ttft"]:.2f} s' if "ttft" in stats else "no samples")
-    if stats.get("ttft") == 10:
+    if stats.get("ttft") == 60:
         print("  Highest finite histogram bucket reached. Actual p95 may be higher.")
     for key in ("failovers", "clamps"):
         print(key.capitalize(), round(stats[key]) if key in stats else "no samples")

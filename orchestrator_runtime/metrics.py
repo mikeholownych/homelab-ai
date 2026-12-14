@@ -190,6 +190,12 @@ class Histogram:
         self._data: dict[tuple[str, ...], tuple[list[int], int, float]] = {}
         self._lock = threading.Lock()
 
+    def initialize(self, **labels: str) -> None:
+        """Expose idle buckets without observing a fictitious latency."""
+        key = tuple(str(labels.get(k, "")) for k in self.label_names)
+        with self._lock:
+            self._data.setdefault(key, ([0] * len(self.buckets), 0, 0.0))
+
     def observe(self, value: float, **labels: str) -> None:
         val = float(value)
         key = tuple(str(labels.get(k, "")) for k in self.label_names)
@@ -306,7 +312,8 @@ class MetricsRegistry:
         self.max_tokens_clamped_total = self._register_counter(
             "aihost_max_tokens_clamped_total", "Dispatches with a reduced completion token limit.")
         self.ttft_seconds = self._register_histogram(
-            "aihost_ttft_seconds", "First token latency or engine prompt time in seconds.", ("model",))
+            "aihost_ttft_seconds", "First token latency or engine prompt time in seconds.", ("model",),
+            Histogram.DEFAULT_BUCKETS + (15.0,))
         self.gateway_tls_not_after_seconds = self._register_gauge(
             "aihost_gateway_tls_not_after_seconds", "Gateway leaf certificate expiry in Unix seconds.")
         if cert := os.environ.get("ORCHESTRATOR_TLS_CERT"):
@@ -366,7 +373,7 @@ class MetricsRegistry:
             "aihost_inference_ttft_seconds",
             "Time to first token in seconds across streaming deltas and non-streaming prefill timings.",
             ("worker_id",),
-            (0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0),
+            (0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 15.0, 30.0, 60.0),
         )
         self.inference_inter_token_latency_seconds = self._register_histogram(
             "aihost_inference_inter_token_latency_seconds",

@@ -462,6 +462,10 @@ class OrchestratorRuntime:
             model = record.get("public_model_id") or record.get("model_id") or record.get("model")
             if wid:
                 self.circuit_breakers.worker_breaker(wid)
+                if isinstance(self.metrics, MetricsRegistry):
+                    self.metrics.inference_ttft_seconds.initialize(worker_id=wid)
+                    if model:
+                        self.metrics.ttft_seconds.initialize(model=model)
                 if hasattr(self.metrics, "streaming_slow_consumer_disconnects_total"):
                     try:
                         self.metrics.streaming_slow_consumer_disconnects_total.inc(0, worker_id=wid)

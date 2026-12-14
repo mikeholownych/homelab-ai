@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for AI host incidents every two minutes
+
+[Timer]
+OnActiveSec=2m
+OnUnitActiveSec=2m
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

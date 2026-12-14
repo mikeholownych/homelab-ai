@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""One bounded triage pass. Operator commands and model text never form an action."""
+import argparse
+import fcntl
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import sys
+import time
+from urllib.parse import urlsplit
+
+BIN = Path(__file__).resolve().parent
+cli = runpy.run_path(str(BIN / "aiops-remediate"))
+REPORTS = cli["ops"]["RCA_DIR"]
+STATE = Path.home() / ".local/state/aihost/loop"
+ERRORS = cli["rca"]["ERRORS"] + (AttributeError, RuntimeError)
+
+
+def notify(message: str) -> None:
+    endpoint = os.environ.get("AIOPS_NOTIFY_URL")
+    if not endpoint:
+        return
+    url = urlsplit(endpoint)
+    if url.scheme != "https" or not url.hostname or url.username or url.fragment:
+        raise ValueError("invalid notification configuration")
+    path = url.path + ("?" + url.query if url.query else "")
+    if url.hostname in ("discord.com", "discordapp.com") or url.hostname.endswith(".discord.com"):
+        body = {"content": message}
+    elif url.hostname in ("hooks.slack.com", "hooks.slack-gov.com"):
+        body = {"text": message}
+    else:
+        prefix, _, topic = url.path.rstrip("/").rpartition("/")
+        if not topic:
+            raise ValueError("missing topic")
+        body = {"topic": topic, "message": message}
+        path = prefix + "/" + ("?" + url.query if url.query else "")
+    conn = http.client.HTTPSConnection(url.hostname, url.port, timeout=5)
+    try:
+        conn.request("POST", path, json.dumps(body), {"Content-Type": "application/json"})
+        if not 200 <= conn.getresponse().status < 300:
+            raise RuntimeError("push rejected")
+    finally:
+        conn.close()
+
+
+def command(name: str, *args: str) -> str:
+    env = os.environ.copy()
+    env.pop("AIOPS_NOTIFY_URL", None)
+    result = subprocess.run([str(BIN / name), *args], env=env, capture_output=True,
+                            timeout=280 if name == "aiops-rca" else 205, text=True)
+    if name == "aiops-rca":
+        result.check_returncode()
+        return "generated"
+    return json.loads(result.stdout.splitlines()[-1])["outcome"]
+
+
+def deliver(pending: Path) -> None:
+    notify(pending.read_text())
+    pending.replace(pending.with_suffix(".done"))
+
+
+def handle(host: str, row: dict, apply: bool) -> None:
+    uid = row["id"]
+    if row["status"] != "active" or not re.fullmatch("[0-9a-f]{64}", uid):
+        return
+    report = REPORTS / f"RCA-{uid}.md"
+    pending = STATE / f"{host}-{uid}.pending"
+    if pending.with_suffix(".done").exists() or pending.exists():
+        return
+    if not apply:
+        print(host, uid[:12], "existing RCA" if report.exists() else "would generate RCA")
+        return
+    STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
+    args = ("--host", host, "--incident-id", uid)
+    if not report.exists():
+        command("aiops-rca", *args)
+    if report.is_symlink() or report.stat().st_size > 8192:
+        raise ValueError("invalid report")
+    text = report.read_text()
+    # Only the final typed field can veto a policy action. Never parse a suggested command.
+    approved = (text.startswith(f"# Incident {uid}\n") and text.count("## Auto remediable\n") == 1
+                and text.rstrip().endswith("\n## Auto remediable\nTrue"))
+    action = cli["policy"]["plan"](row)
+    outcome = "manual review"
+    if approved and action:
+        outcome = command("aiops-remediate", "--apply", *args, "--expected-action", ":".join(action),
+                          "--expected-cause", row["root_cause"])
+        if outcome in ("cooldown", "rate_limited"):
+            return
+    cause = row["root_cause"] if row["root_cause"] in cli["policy"]["CAUSES"] else "other"
+    message = f"AIHost {host} incident {uid[:12]} ({cause}): {outcome}"
+    pending.write_text(message)
+    deliver(pending)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    flags = parser.add_mutually_exclusive_group()
+    flags.add_argument("--apply", action="store_true")
+    flags.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    failed = False
+    if args.apply:
+        STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
+        lock = (STATE / "lock").open("a")
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        for pending in sorted(STATE.glob("*.pending"))[:4]:
+            try:
+                deliver(pending)
+            except ERRORS:
+                failed = True
+    candidates = []
+    for host in cli["ops"]["HOSTS"]:
+        try:
+            rows = cli["rca"]["request"](host, "/aiops/incidents")["incidents"]
+            active = [r for r in rows if r["status"] == "active"]
+            print(host, "HTTP 200", len(active), "active")
+            for row in active:
+                uid = row["id"]
+                if not re.fullmatch("[a-f0-9]{64}", uid):
+                    continue
+                key = STATE / f"{host}-{uid}"
+                if not key.with_suffix(".done").exists() and not key.with_suffix(".pending").exists():
+                    candidates.append((host, row))
+        except ERRORS:
+            print(host, "triage unavailable", file=sys.stderr)
+            failed = True
+    # Bound each activation to one RCA and one action. Rotate past deferred or failing incidents.
+    if candidates and args.apply:
+        index = int(time.time() // 120) % len(candidates)
+        candidates = [candidates[index]]
+    for host, row in candidates:
+        handle(host, row, args.apply)
+    return int(failed)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except ERRORS:
+        sys.exit("Triage unavailable")

@@ -285,3 +285,11 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: ai-ms-s1-max-01 GTT usage projected to reach 90% within six hours
+      - alert: AIHostRapidMemoryClimb
+        expr: |
+          ((deriv(aihost:gpu_vram_usage_ratio:ratio[30m]) or vector(0)) * 1800 > 0.10)
+          and count_over_time(aihost:gpu_vram_usage_ratio:ratio[30m]) >= 60
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: GPU VRAM or GTT usage rising by more than 10 percentage points per 30 minutes
