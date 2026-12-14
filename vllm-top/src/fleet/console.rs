@@ -268,7 +268,8 @@ impl View {
 fn format_lines(report: &Report, history: &History, view: &View, width: u16) -> Vec<Line<'static>> {
     let narrow = width < 100;
     let mut out = vec![Line::from(format!(
-        "vllm-top | CLUSTER • AIOps  {}ms {:6} {}",
+        "vllm-top v{} | CLUSTER • AIOps  {}ms {:6} {}",
+        env!("CARGO_PKG_VERSION"),
         view.ms,
         if view.frozen { "FROZEN" } else { "" },
         if view.replay { "REPLAY" } else { "" }
@@ -663,6 +664,9 @@ pub(super) fn interactive(cli: Arc<Cli>, mut frames: Frames) -> Result<()> {
                 }
                 Char('R' | 'f' | 'd' | 'u') if view.replay => {
                     modal = Modal::View("Offline replay — live logs and actions disabled".into(), 0)
+                }
+                Char('d' | 'u') if cli.fleet_file.is_some() => {
+                    modal = Modal::View("Read-only controller feed".into(), 0)
                 }
                 Char('d' | 'u') if view.frozen => {
                     modal = Modal::View("Resume live polling before performing actions".into(), 0)

@@ -43,10 +43,29 @@ non-interactive shells — scripts, `sh -c`, CI — that never source those file
 vllm-top --help
 ```
 
+## Managed fleet consoles
+
+On the two managed hosts, run `vllm-top` for the fleet or
+`vllm-top --once --json` for its latest snapshot. The controller polls
+both remote gateways over pinned HTTPS and uses its existing SSH access
+for GPU probes and atomic delivery to `~/.config/vllm-top/fleet.json`.
+The feed is read-only. Drain and remediation require a direct controller
+session. The refresh keys control local redraws. Collection pauses four
+seconds between rounds. After 15 seconds without an update the console
+clears the readings and shows STALE.
+
+After building the release, deploy from the repository root with
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml playbooks/vllm-top-fleet.yml --skip-tags console_cleanup`.
+The controller account needs lingering enabled, verified SSH host keys,
+noninteractive access as the console user, and both gateway CA files in
+`evidence/<host>/gateway-ca.crt`. Check the controller with
+`systemctl --user status vllm-top-publisher.service`. Use explicit
+`--config`, `--url` or `--replay` to bypass the managed feed.
+
 ## Usage
 
 ```sh
-# no flags: auto-discovers a local vLLM server (see "Auto-discovery" below)
+# without a managed feed, no flags auto-discover a local vLLM server (see "Auto-discovery" below)
 vllm-top
 
 # a specific server

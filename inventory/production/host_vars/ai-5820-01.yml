@@ -320,6 +320,7 @@ node_exporter_disabled_collectors: [xfs, thermal_zone]
 
 # TTY1 monitoring console (vllm-top, built from ~/Projects/vllm-top)
 vllm_top_console_enabled: true
+vllm_top_console_fleet: true
 
 orchestrator_gateway_enabled: true
 orchestrator_gateway_port: 8010

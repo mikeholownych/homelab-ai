@@ -1,0 +1,86 @@
+---
+# Run on the inventory controller after cargo build --release.
+- name: Install the read-only fleet publisher
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars:
+    home: "{{ lookup('env', 'HOME') }}"
+    base: "{{ home }}/.local/lib/aihost-vllm-top"
+    units: "{{ home }}/.config/systemd/user"
+  tasks:
+    - name: Create private publisher directory
+      ansible.builtin.file:
+        path: "{{ base }}"
+        state: directory
+        mode: "0700"
+    - name: Install controller binary
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../vllm-top/target/release/vllm-top"
+        dest: "{{ base }}/vllm-top"
+        mode: "0700"
+      register: publisher
+    - name: Install public gateway CA pins
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../evidence/{{ item }}/gateway-ca.crt"
+        dest: "{{ base }}/{{ item }}.crt"
+        mode: "0600"
+      loop: [ai-5820-01, ai-ms-s1-max-01]
+      register: pins
+    - name: Install user service
+      ansible.builtin.copy:
+        dest: "{{ units }}/vllm-top-publisher.service"
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Publish vllm-top telemetry to managed fleet consoles
+
+          [Service]
+          WorkingDirectory={{ base }}
+          ExecStart={{ base }}/vllm-top --cluster --publish --ca-cert {{ base }}/{host}.crt
+          Restart=on-failure
+          RestartSec=5
+          NoNewPrivileges=yes
+          UMask=0077
+
+          [Install]
+          WantedBy=default.target
+      register: unit
+    - name: Enable fleet updates
+      ansible.builtin.systemd_service:
+        scope: user
+        name: vllm-top-publisher.service
+        enabled: true
+        daemon_reload: "{{ unit.changed }}"
+        state: "{{ 'restarted' if publisher.changed or unit.changed or pins.changed else 'started' }}"
+      register: feed
+    - name: Allow the first bounded collection and delivery to complete
+      ansible.builtin.pause:
+        seconds: 5
+      when: feed.changed
+
+- name: Switch managed consoles only with a healthy feed
+  hosts: ai-5820-01:ai-ms-s1-max-01
+  gather_facts: false
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  tasks:
+    - name: Require idle reconciliation
+      ansible.builtin.shell: test "$(systemctl is-active aihost-reconcile.service)" = inactive
+      changed_when: false
+    - name: Require complete recent telemetry before switching
+      ansible.builtin.shell: |
+        python3 - <<'PY'
+        import json, os, time
+        with open("/home/{{ vllm_top_console_user | default('mike') }}/.config/vllm-top/fleet.json") as f:
+            assert time.time() - os.fstat(f.fileno()).st_mtime < 15
+            report = json.load(f)
+            assert len(report["workers"]) == 3 and len(report["gpus"]) >= 3 and not report["errors"]
+        PY
+      become: false
+      changed_when: false
+    - name: Install console
+      ansible.builtin.include_role:
+        name: vllm_top_console

@@ -16,6 +16,12 @@ pub struct Cli {
     /// Monitor both fleet gateways and their GPUs.
     #[arg(long, conflicts_with_all = ["demo", "api_key", "config"])]
     pub cluster: bool,
+    /// Read a live controller snapshot (read-only, expires after 15 seconds).
+    #[arg(long, conflicts_with_all = ["publish", "demo", "config", "urls", "api_key", "token_file", "ca_cert", "replay"])]
+    pub fleet_file: Option<std::path::PathBuf>,
+    /// Controller only. Continuously publish fleet telemetry to both consoles over SSH.
+    #[arg(long, requires = "cluster", conflicts_with_all = ["once", "replay", "record", "urls"])]
+    pub publish: bool,
     /// Play saved fleet JSON or JSONL frames offline.
     #[arg(long, conflicts_with_all = ["record","demo","urls","token_file","ca_cert","api_key","config"])]
     pub replay: Option<std::path::PathBuf>,

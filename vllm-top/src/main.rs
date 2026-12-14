@@ -23,8 +23,16 @@ fn main() -> Result<()> {
         libc::signal(libc::SIGPIPE, libc::SIG_DFL);
     }
 
-    let cli = cli::Cli::parse();
-    if cli.cluster || cli.replay.is_some() {
+    let mut cli = cli::Cli::parse();
+    if !cli.demo && !cli.publish && cli.urls.is_empty() && cli.config.is_none()
+        && cli.api_key.is_none() && cli.replay.is_none() && cli.ca_cert.is_none()
+        && cli.token_file.is_none() && cli.fleet_file.is_none()
+    {
+        cli.fleet_file = std::env::var_os("HOME")
+            .map(|home| std::path::PathBuf::from(home).join(".config/vllm-top/fleet.json"))
+            .filter(|path| path.is_file());
+    }
+    if cli.fleet_file.is_some() || cli.cluster || cli.replay.is_some() {
         return fleet::run(cli);
     }
     discover::set_ignored_ports(&cli.ignore_ports);

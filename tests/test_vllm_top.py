@@ -382,3 +382,18 @@ def test_slot_projection(monkeypatch, tmp_path, capsys):
         runpy.run_path(str(script))
     slots = json.loads(capsys.readouterr().out)[0]["slots"]
     assert slots == [{"id": 0, "capacity": 65536, "used_tokens": 32768, "fill_ratio": .5}]
+
+
+def test_managed_fleet_default_and_staleness(tmp_path):
+    path = tmp_path / ".config/vllm-top/fleet.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"workers": [{"id": MINI}]}))
+    env = dict(os.environ, HOME=str(tmp_path))
+    def run(*args):
+        return subprocess.check_output([BIN, *args], env=env, text=True, timeout=4)
+    assert "v1.2.0" in run("--once")
+    assert json.loads(run("--once", "--json"))["workers"][0]["id"] == MINI
+    os.utime(path, (1, 1))
+    stale = json.loads(run("--cluster", "--once", "--json"))
+    assert not stale["workers"] and "STALE" in stale["errors"][0]
+    assert "CLUSTER" not in run("--demo", "--url", "http://127.0.0.1:1")

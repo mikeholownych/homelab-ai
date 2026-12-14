@@ -30,6 +30,7 @@ pub(super) fn export(report: &Report) -> Result<String> {
 
 type Playback = Box<dyn Iterator<Item = serde_json::Result<Report>>>;
 pub(super) struct Frames {
+    modified: Option<std::time::SystemTime>,
     input: Option<Playback>,
     output: Option<fs::File>,
 }
@@ -46,6 +47,7 @@ impl Frames {
             None
         };
         Ok(Self {
+            modified: None,
             input,
             output: cli.record.as_deref().map(create).transpose()?,
         })
@@ -62,13 +64,46 @@ impl Frames {
             replay_history(&report, history);
             return Ok(Some(report));
         }
-        let mut report = poll(cli.clone());
-        update(&mut report, history);
+        let report = if let Some(path) = &cli.fleet_file {
+            match live_frame(path) {
+                Ok((modified, report)) => {
+                    if self.modified != Some(modified) {
+                        replay_history(&report, history);
+                        self.modified = Some(modified);
+                    }
+                    report
+                }
+                Err(_) => {
+                    history.clear();
+                    self.modified = None;
+                    Report {
+                        errors: vec!["STALE or unavailable controller feed".into()],
+                        ..Report::default()
+                    }
+                }
+            }
+        } else {
+            let mut report = poll(cli.clone());
+            update(&mut report, history);
+            report
+        };
         if let Some(file) = &mut self.output {
             write(file, &report)?;
         }
         Ok(Some(report))
     }
+}
+
+fn live_frame(path: &Path) -> Result<(std::time::SystemTime, Report)> {
+    let file = fs::File::open(path)?;
+    let modified = file.metadata()?.modified()?;
+    ensure!(modified.elapsed()? <= Duration::from_secs(15), "expired");
+    let report: Report = serde_json::from_reader(BufReader::new(file))?;
+    ensure!(
+        report.workers.iter().all(|w| w["id"].is_string()),
+        "invalid worker"
+    );
+    Ok((modified, report))
 }
 
 #[cfg(test)]

@@ -361,6 +361,59 @@ fn poll(cli: Arc<Cli>) -> Report {
     report
 }
 
+// Transfer only the public report schema. No gateway credentials or remote shell
+// arguments are derived from telemetry. Atomic rename keeps readers on whole frames.
+fn deliver(ip: &str, data: &[u8]) -> Result<()> {
+    use std::io::Write;
+    let script = r#"set -eu
+        umask 077
+        mkdir -p .config/vllm-top
+        cd .config/vllm-top
+        tmp=$(mktemp .fleet.XXXXXXXX)
+        trap 'rm -f "$tmp"' EXIT
+        cat > "$tmp"
+        mv -f "$tmp" fleet.json"#;
+    let mut child = Command::new("timeout")
+        .args([
+            "-k",
+            "1",
+            "3",
+            "ssh",
+            "-T",
+            "-oBatchMode=yes",
+            "-oStrictHostKeyChecking=yes",
+            "-oConnectTimeout=2",
+            ip,
+            script,
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let wrote = child.stdin.take().unwrap().write_all(data);
+    ensure!(child.wait()?.success(), "transfer failed");
+    Ok(wrote?)
+}
+
+fn publish(cli: Arc<Cli>, mut frames: Frames) -> Result<()> {
+    let mut history = History::new();
+    while let Some(report) = frames.next(&cli, &mut history)? {
+        let data = serde_json::to_vec(&report)?;
+        thread::scope(|scope| {
+            for (host, ip) in HOSTS {
+                let bytes = &data;
+                scope.spawn(move || {
+                    if deliver(ip, bytes).is_err() {
+                        eprintln!("{host} snapshot delivery failed");
+                    }
+                });
+            }
+        });
+        thread::sleep(Duration::from_secs(4));
+    }
+    Ok(())
+}
+
 pub fn run(cli: Cli) -> Result<()> {
     ensure!(
         cli.urls.is_empty()
@@ -372,6 +425,9 @@ pub fn run(cli: Cli) -> Result<()> {
     );
     let cli = Arc::new(cli);
     let mut frames = Frames::new(&cli)?;
+    if cli.publish {
+        return publish(cli, frames);
+    }
     if cli.once {
         let mut history = History::new();
         let report = frames

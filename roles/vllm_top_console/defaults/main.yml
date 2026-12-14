@@ -3,6 +3,7 @@
 # and installed root-owned, so the
 # console that runs on TTY1 cannot be modified by the account it runs as.
 vllm_top_console_enabled: false
+vllm_top_console_fleet: false
 vllm_top_console_binary_src: "{{ playbook_dir }}/../vllm-top/target/release/vllm-top"
 vllm_top_console_binary_dest: /usr/local/bin/vllm-top
 vllm_top_console_user: mike
@@ -18,7 +19,7 @@ vllm_top_console_loom_instance_enabled: false
 vllm_top_console_loom_url: "http://127.0.0.1:18080"
 vllm_top_console_service: vllm-top-console.service
 # Minimum acceptable version; the play fails rather than installing something older.
-vllm_top_console_min_version: "1.1.2"
+vllm_top_console_min_version: "1.2.0"
 # Listening ports discovery never probes. The gateway's remote TLS listener only accepts remote clients; a local
 # plain-HTTP probe of it would be counted as a refused local-origin request on every scan.
 vllm_top_console_ignore_ports:
