@@ -671,6 +671,7 @@ def auto_runtime(auto_router, tmp_path):
     from dataclasses import replace
 
     records = [replace(worker(pool, status="qualified", capabilities=("navigation", "reasoning", "tools")),
+                       public_model_id="engineering/qwen4-loom" if pool == "loom" else f"engineering/{pool}",
                        pool=pool, reasoning_budget=4096, context_limit=1048576 if pool == "loom" else 65536)
                for pool in ("minicpm5", "deep", "loom")]
     runtime = OrchestratorRuntime(CapabilityRegistry(records),
@@ -734,9 +735,10 @@ def test_auto_spillover_sticks_without_queueing(auto_runtime, monkeypatch):
 def test_auto_buffer_and_deep_fallback(auto_runtime):
     req = {"model": "engineering/auto", "messages": [{"role": "user", "content": "code"}],
            "max_completion_tokens": 60000}
-    assert auto_runtime.complete(req)["route"]["pool"] == "loom"
+    # An oversized reservation alone should neither force a spill nor reject a short turn.
+    assert auto_runtime.complete(req)["route"]["pool"] == "minicpm5"
     req["max_completion_tokens"] = 960000
-    assert auto_runtime.complete(req)["failure_class"] == "context_length_exceeded"
+    assert auto_runtime.complete(req)["route"]["pool"] == "minicpm5"
     auto_runtime.admission.drain("deep")
     req["max_completion_tokens"] = 256
     assert auto_runtime.complete(req, reasoning_profile="max")["route"]["pool"] == "loom"
@@ -794,3 +796,29 @@ def test_auto_caps_exact_prompt_plus_output(auto_runtime):
     req = {"model": "engineering/auto", "messages": [{"role": "user", "content": "a " * 80000}],
            "max_tokens": 2048}
     assert auto_runtime.complete(req)["failure_class"] == "context_length_exceeded"
+
+
+@pytest.mark.parametrize("field", ["max_tokens", "max_completion_tokens"])
+@pytest.mark.parametrize("prompt", [45445, 131072 * 10 // 11 - 1024, 131072 * 10 // 11 - 1023])
+def test_auto_clamps_reservation_before_dispatch(auto_runtime, field, prompt):
+    from unittest.mock import Mock
+
+    runtime = auto_runtime
+    runtime.capacity.engines["loom"] = Mock(count_prompt=Mock(return_value=prompt))
+    adapter = runtime.adapters["loom"]
+    adapter.complete = Mock(return_value={"content": "ok", "tool_calls": []})
+    request = {"model": "engineering/auto", field: 81920,
+               "messages": [{"role": "user", "content": " a" * prompt}]}
+    result = runtime.complete(request, reasoning_profile="off")
+    room = 131072 * 10 // 11 - prompt
+    if room < 1024:
+        assert result["failure_class"] == "context_length_exceeded"
+        assert result["details"]["min_completion"] == 1024
+        adapter.complete.assert_not_called()
+        return
+    assert result["headers"]["X-AIHost-Routed-Model"] == "engineering/qwen4-loom"
+    effective = int(result["headers"]["X-AIHost-Max-Completion"])
+    assert effective == min(room, 8192)
+    forwarded = adapter.complete.call_args.args[0]
+    assert forwarded[field] == forwarded["max_tokens"] == effective
+    assert request[field] == 81920

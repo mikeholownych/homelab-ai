@@ -41,6 +41,7 @@ from .tracing import OTLPTraceExporter, Span, TraceContext
 SAFETY_MARGIN_TOKENS = 16
 # Smallest completion worth dispatching; below this the request is rejected as context overflow instead.
 MIN_COMPLETION_TOKENS = 64
+AUTO_MIN_HEADROOM = 1024
 # Remembered requests for outcome reporting (R10) and escalation lookups (R3).
 _OUTCOME_INDEX_SIZE = 10_000
 
@@ -759,6 +760,7 @@ class _ContextReject:
     available: int
     worker_id: str
     limits_version: str
+    minimum: int
 
 
 class OrchestratorRuntime:
@@ -1350,19 +1352,25 @@ class OrchestratorRuntime:
         self.metrics.prompt_token_counts_total.inc(source=source)
         state = self.capacity.state(worker.worker_id)
         context = state.ctx_per_slot if state is not None else worker.context_limit
-        if request.get("model") == "engineering/auto":
+        auto = request.get("model") == "engineering/auto"
+        if auto:
             context = min(context, AUTO_CONTEXT_LIMIT)
             # Dense numeric prompts can tokenize at one token per byte. Without a
             # tokenizer, bound the serialized prompt before dispatch to a large peer.
             if counted is None and context == AUTO_CONTEXT_LIMIT:
                 prompt_tokens = len(json.dumps(forwarded, ensure_ascii=False).encode())
         limits_version = state.limits_version if state is not None else "unknown"
-        available = context - prompt_tokens - SAFETY_MARGIN_TOKENS
+        # Solve 1.1 * (prompt + completion) <= context before reserving output.
+        # A requested maximum is an upper bound, not a minimum allocation.
+        usable = context * 10 // 11 if auto else context - SAFETY_MARGIN_TOKENS
+        minimum = AUTO_MIN_HEADROOM if auto else MIN_COMPLETION_TOKENS
+        available = usable - prompt_tokens
         asked = [v for k in ("max_tokens", "max_completion_tokens")
                  if isinstance(v := request.get(k), int) and not isinstance(v, bool) and v > 0]
         requested = min(asked) if asked else None
-        if available < MIN_COMPLETION_TOKENS:
-            return _ContextReject(prompt_tokens, source, context, requested, max(0, available), worker.worker_id, limits_version)
+        if available < minimum:
+            return _ContextReject(prompt_tokens, source, context, requested, max(0, available),
+                                  worker.worker_id, limits_version, minimum)
         bound = min(applied.output_cap, available, requested or applied.output_cap)
         forwarded["max_tokens"] = bound
         if "max_completion_tokens" in forwarded:
@@ -1412,10 +1420,10 @@ class OrchestratorRuntime:
             "status": "rejected", "failure_class": "context_length_exceeded", "request_id": request_id, "http_status": 400,
             "message": (f"Prompt is {reject.prompt_tokens} tokens ({reject.token_source}); the model context limit is "
                         f"{reject.context_length}. {reject.available} tokens remain for the completion (minimum "
-                        f"{MIN_COMPLETION_TOKENS}). Reduce the conversation size."),
+                        f"{reject.minimum}). Reduce the conversation size."),
             "details": {"prompt_tokens": reject.prompt_tokens, "prompt_tokens_source": reject.token_source,
                         "context_length": reject.context_length, "requested_completion": reject.requested,
-                        "available_completion": reject.available, "min_completion": MIN_COMPLETION_TOKENS,
+                        "available_completion": reject.available, "min_completion": reject.minimum,
                         "worker_id": reject.worker_id, "limits_version": reject.limits_version},
         }
 
@@ -1779,18 +1787,10 @@ class OrchestratorRuntime:
                     continue
             if isinstance(plan, _ContextReject):
                 context_reject = plan  # fit-checked fallback: a later pool may have a larger window
+                if auto:
+                    route["auto_reason"] = "context_fit"
                 index += 1
                 continue
-            if auto:
-                requested = request.get("max_completion_tokens") or request.get("max_tokens") or plan.max_completion
-                size = max(estimate, plan.prompt_tokens)
-                if 11 * (size + requested) > 10 * plan.context_length:
-                    available = max(0, plan.context_length * 10 // 11 - size)
-                    context_reject = _ContextReject(size, plan.token_source, plan.context_length, requested,
-                                                    available, plan.worker.worker_id, plan.limits_version)
-                    route["auto_reason"] = "context_fit"
-                    index += 1
-                    continue
             # Workers that can take this exact sized request: same served model (same tokenizer, so the count holds)
             # and a window at least as large. Anything else is re-planned only if it ends up being granted.
             planned_state = self.capacity.state(plan.worker.worker_id)
