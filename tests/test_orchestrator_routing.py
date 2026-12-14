@@ -261,3 +261,22 @@ def test_drained_pool_does_not_change_automatic_fallback(tmp_path):
     result = runtime.complete(_req(), task_class="subagent")
     assert result["route"]["worker_id"] == "lead1"
     assert result["route"]["fallback_used"] is True
+
+
+@pytest.mark.parametrize("text", ["Traceback (most recent call last):", "panic: nil pointer", "git diff",
+                                  "@@ -1,2 +3,4 @@", "Find the architectural root cause", "review this stack trace"])
+def test_auto_intent_debug(text):
+    from orchestrator_runtime.routing import classify_intent
+    req = {"messages": [{"role": "user", "content": [{"type": "text", "text": text}]}]}
+    assert classify_intent(req) == "intent_debug_review"
+    assert classify_intent(dict(req, reasoning_effort="none")) is None
+    req["messages"].append({"role": "user", "content": "look up the port"})
+    assert classify_intent(req) == "intent_fast"
+
+
+def test_auto_intent_tool_and_json():
+    from orchestrator_runtime.routing import classify_intent
+    for role in ("tool", "function_call_output"):
+        assert classify_intent({"messages": [{"role": role, "content": "panic:"}]}) == "intent_fast"
+    assert classify_intent({"response_format": {"type": "json_schema"},
+                            "messages": [{"role": "user", "content": "x" * 5000}]}) == "intent_fast"

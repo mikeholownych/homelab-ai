@@ -100,6 +100,47 @@ def _completion_headers(plan: Any, worker: Any, route: dict[str, Any]) -> dict[s
     return headers
 
 
+class _SessionTiers:
+    """Track the highest successful auto tier per client and conversation prefix."""
+
+    ranks = {"minicpm5": 0, "deep": 1, "loom": 2}
+
+    def __init__(self) -> None:
+        self._entries: OrderedDict[str, tuple[str, float]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def get(self, key: str, *, now: float | None = None) -> str | None:
+        with self._lock:
+            now = time.monotonic() if now is None else now
+            item = self._entries.get(key)
+            if item and item[1] > now:
+                return item[0]
+            self._entries.pop(key, None)
+            return None
+
+    def record(self, key: str, pool: str, *, now: float | None = None) -> None:
+        if pool not in self.ranks:
+            return
+        with self._lock:
+            now = time.monotonic() if now is None else now
+            prior = self._entries.pop(key, None)
+            if prior and prior[1] > now and self.ranks[prior[0]] > self.ranks[pool]:
+                pool = prior[0]
+            self._entries[key] = (pool, now + 1800)
+            if len(self._entries) > 512:
+                self._entries.popitem(last=False)
+
+
+def _session_key(messages: list[dict[str, Any]], client_id: str) -> str | None:
+    system = []
+    for message in messages:
+        if message.get("role") in ("system", "developer"):
+            system.append(message.get("content"))
+        elif message.get("role") == "user":
+            return _hash((client_id, system, message.get("content")))
+    return None
+
+
 def _affinity_key(request: dict[str, Any], explicit: str | None) -> str | None:
     """Stable per-conversation key: an explicit session id, else the leading system/user messages."""
     if explicit:
@@ -931,6 +972,7 @@ class OrchestratorRuntime:
         self.telemetry = RequestTelemetryBuffer(max_size=10_000)
         self.telemetry_service = TelemetryService(self, self.telemetry)
         self.metrics.evidence_chain_valid.set(1.0 if getattr(self.evidence, "chain_valid", True) else 0.0)
+        self._sessions = _SessionTiers()
         self._worker_prefix_affinity: OrderedDict[str, str] = OrderedDict()
         setattr(self.registry, "_prefix_affinity", self._worker_prefix_affinity)
         if self.health is not None:
@@ -1335,21 +1377,27 @@ class OrchestratorRuntime:
                 result[pool] = {"active": active, "capacity": capacity}
         return result
 
-    def _auto_order(self, pools: list[str], key: str, rule: str) -> tuple[list[str], str]:
-        """Use warm slots within the same intent. Admission still owns the final reservation."""
+    def _auto_order(self, pools: list[str], decision: RouteDecision, sticky: str | None) -> tuple[list[str], str]:
+        """Apply the session floor only to authorized candidates. Admission owns the final reservation."""
+        rule = decision.rule_id
         reason = {"engineering-auto": "interactive", "engineering-auto-deep": "high_effort",
                   "engineering-auto-prefill": "prefill", "engineering-auto-long": "long_context"}[rule]
-        warm_id = self._worker_prefix_affinity.get(key)
-        warm = self.registry.record(warm_id) if warm_id else None
+        if decision.intent == "intent_debug_review":
+            reason = decision.intent
+        elif decision.intent == "intent_fast" and rule == "engineering-auto-prefill":
+            reason = decision.intent
+        if sticky in ("deep", "loom"):
+            pools = [p for p in pools if _SessionTiers.ranks.get(p, -1) >= _SessionTiers.ranks[sticky]]
+            if rule == "engineering-auto-long":
+                return [p for p in pools if p == "loom"], "session_sticky"
+            pools.sort(key=lambda p: p != sticky)
+            return pools, "session_sticky"
         load = self._pool_load_snapshot()
         busy = {pool for pool, state in load.items() if state["capacity"]
                 and state["active"] >= state["capacity"]}
         if rule == "engineering-auto-long":
-            # Local pools are fit-checked backups only, even on a prefix hit.
+            # Local pools are fit-checked backups only.
             return pools, reason
-        if warm and warm.pool in pools and warm.pool not in busy and warm.worker_id not in self.admission.drained():
-            pools = [warm.pool, *(p for p in pools if p != warm.pool)]
-            reason = "prefix_affinity"
         if pools and pools[0] in busy and any(p not in busy for p in pools):
             reason = "slot_spillover"
         return sorted(pools, key=busy.__contains__), reason
@@ -1648,6 +1696,8 @@ class OrchestratorRuntime:
         elif priority not in PRIORITIES:
             priority = "interactive"
 
+        session_key = _session_key(messages, client_id) if public_model == "engineering/auto" else None
+        sticky = self._sessions.get(session_key) if session_key else None
         # Deterministic Response Cache lookup
         cache_key = None
         # Never serve a qualified request from cache: the entry may predate a suspension or revocation.
@@ -1660,6 +1710,7 @@ class OrchestratorRuntime:
                 "model_id", "context_limit", "reasoning_budget", "pool",
             )} for w in self.registry.snapshot()]
             cache_key = self.cache.compute_key(request, public_model, reasoning_profile, scope={
+                "session_tier": sticky if sticky in ("deep", "loom") else None,
                 "runtime": self._cache_namespace, "client": client_id, "worker": worker_id,
                 "client_context_limit": client.max_context_tokens if client else None,
                 "client_allowed_pools": sorted(client.allowed_pools) if client and client.allowed_pools is not None else None,
@@ -1749,7 +1800,8 @@ class OrchestratorRuntime:
         elif self.router is not None:
             decision = self.router.decide(model=public_model, task_class=task_class, has_tools=bool(request.get("tools")),
                                           prompt_tokens=estimate, attempt=attempt,
-                                          reasoning_effort="high" if reasoning_profile == "max" else None,
+                                          reasoning_effort="high" if reasoning_profile == "max" else (
+                                              reasoning_profile if public_model == "engineering/auto" else None),
                                           previous_outcome=self.previous_outcome(previous_request, client_id),
                                           request=request, pool_load=self._pool_load_snapshot())
             if getattr(decision, "complexity", None) is not None:
@@ -1808,7 +1860,7 @@ class OrchestratorRuntime:
         auto = decision is not None and decision.rule_id.startswith("engineering-auto")
         if auto:
             affinity_key = _hash([client_id, decision.rule_id, affinity_key])
-            pools, route["auto_reason"] = self._auto_order(pools, affinity_key, decision.rule_id)
+            pools, route["auto_reason"] = self._auto_order(pools, decision, sticky)
         missing: set[str] = set()
         context_reject: _ContextReject | None = None
         any_candidate = False
@@ -1841,14 +1893,19 @@ class OrchestratorRuntime:
                               reasoning_profile)
             # Tokenization happens after routing. A compact prompt can cross the long-context
             # threshold. Only narrow the authorized fallback list, never add a new pool here.
-            if (auto and decision.rule_id == "engineering-auto" and plan.token_source == "exact"
-                    and plan.prompt_tokens > estimate):
+            if (auto and plan.token_source == "exact" and plan.prompt_tokens > estimate
+                    and decision.rule_id != "engineering-auto-long"
+                    and (plan.prompt_tokens > 48000 or (decision.rule_id == "engineering-auto"
+                         and not decision.intent and sticky not in ("deep", "loom")))):
                 sized = self.router.decide(model=public_model, task_class=task_class,
                                            has_tools=bool(request.get("tools")), prompt_tokens=plan.prompt_tokens,
                                            request=request, attempt=attempt)
                 if sized.rule_id in ("engineering-auto-long", "engineering-auto-prefill"):
                     pools = [p for p in sized.pools if p in pools[index:]]
-                    route["auto_reason"] = "long_context" if len(sized.pools) == 1 else "prefill"
+                    if sticky in ("deep", "loom"):
+                        pools = [p for p in pools if p == "loom"]
+                    elif route["auto_reason"] != "intent_debug_review":
+                        route["auto_reason"] = "long_context" if sized.rule_id == "engineering-auto-long" else "prefill"
                     index = 0
                     decision, policy = sized, sized.policy
                     route.update(rule_id=sized.rule_id, pool=sized.pool, reason=sized.reason)
@@ -1984,7 +2041,9 @@ class OrchestratorRuntime:
                 self._cais_annotate(outcome, cais_eval, cais_by_worker.get(worker.worker_id), worker, request_id,
                                     client_id)
             if outcome.get("status") == "ok":
-                if affinity_key and worker:
+                if auto and session_key:
+                    self._sessions.record(session_key, worker.pool)
+                elif affinity_key and worker:
                     self._worker_prefix_affinity[affinity_key] = worker.worker_id
                     if len(self._worker_prefix_affinity) > 1024:
                         self._worker_prefix_affinity.popitem(last=False)

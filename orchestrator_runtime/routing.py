@@ -6,6 +6,7 @@ Supports smart multi-factor optimization (EWMA latency, cost, load) and circuit 
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -20,6 +21,35 @@ from .smart_router import (
     preferred_pool_bands,
     quality_first_rank_key,
 )
+
+_DEBUG = re.compile(
+    r"\b(?:traceback|stack[ -]?trace|panic:|git diff\b|diff --git|root[ -]cause|architectur(?:e|al)\b|"
+    r"debug(?:ging)?\b|diff review|review (?:this |the )?(?:diff|patch))|@@ -|"
+    r"(?m:^[ \t]*at [\w.$]+\([^\n]*:\d+\))"
+)
+
+
+def classify_intent(request: dict[str, Any]) -> str | None:
+    """Bound text scanning even for very large patches and tool outputs."""
+    if request.get("reasoning_effort") is not None:
+        return None
+    messages = request.get("messages") or []
+    if messages and messages[-1].get("role") in ("tool", "function_call_output"):
+        return "intent_fast"
+    content = next((m.get("content") for m in reversed(messages) if m.get("role") == "user"), "")
+    if isinstance(content, list):
+        content = "\n".join(part["text"] for part in content
+                             if isinstance(part, dict) and isinstance(part.get("text"), str))
+    if isinstance(content, str):
+        sample = content if len(content) <= 8192 else content[:4096] + "\n" + content[-4096:]
+        if _DEBUG.search(sample.lower()):
+            return "intent_debug_review"
+        if 0 < len(content) <= 256:
+            return "intent_fast"
+    if (request.get("response_format") or {}).get("type") in ("json_schema", "json_object"):
+        return "intent_fast"
+    return None
+
 
 MATCH_KEYS = {
     "model", "reasoning_effort", "task_class", "has_tools", "min_prompt_tokens", "max_prompt_tokens",
@@ -187,6 +217,7 @@ class RouteDecision:
     strategy: str = "first_match"
     complexity: ComplexityReport | None = None
     pinned_alias: bool = False
+    intent: str | None = None
 
     def in_maintenance(self, members: set[str], drained: set[str]) -> bool:
         """R5 maintenance requires an explicit drain of every serving pool member."""
@@ -439,6 +470,18 @@ class Router:
                 reason = f"matched rule '{rule.rule_id}'"
                 policy = rule.policy
 
+                intent = None
+                if model == "engineering/auto" and rule.rule_id.startswith("engineering-auto") and not reasoning_effort:
+                    intent = classify_intent(request or {})
+                    if intent and prompt_tokens <= 48000:
+                        preferred = "deep" if intent == "intent_debug_review" else "minicpm5"
+                        if preferred in fallback_pools:
+                            fallback_pools.remove(preferred)
+                            fallback_pools.insert(0, target_pool)
+                            target_pool = preferred
+                        if intent == "intent_debug_review":
+                            fallback_pools = [p for p in fallback_pools if p != "minicpm5"]
+
                 # 2. Circuit Breaker Fast-Failover: if target pool is OPEN, immediately promote first healthy fallback
                 if self.circuit_breakers is not None and not self.circuit_breakers.is_pool_available(target_pool):
                     available_fallback = None
@@ -547,7 +590,7 @@ class Router:
                     canary=rule.canary,
                     shadow=rule.shadow,
                     strategy=rule.strategy,
-                    complexity=complexity,
+                    complexity=complexity, intent=intent,
                 )
 
         raise RouteConfigError("no route rule matched")  # unreachable: the last rule is unconditional

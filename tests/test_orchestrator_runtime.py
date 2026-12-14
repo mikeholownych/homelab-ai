@@ -690,10 +690,13 @@ def test_auto_dispatch_and_limits(auto_runtime):
     assert len(views["engineering/auto"]["serving"]) == 3
     request = {"model": "engineering/auto", "messages": [{"role": "user", "content": "code"}]}
     assert runtime.complete(request, reasoning_profile="max")["route"]["worker_id"] == "deep"
+    assert runtime.complete(request, reasoning_profile="low")["route"]["worker_id"] == "deep"
+    request["messages"][0]["content"] = "separate low-effort session"
     assert runtime.complete(request, reasoning_profile="low")["route"]["worker_id"] == "minicpm5"
     runtime.admission.drain("minicpm5")
     assert runtime.complete(request, reasoning_profile="low")["route"]["worker_id"] == "loom"
     runtime.admission.undrain("minicpm5")
+    request["messages"][0]["content"] = "another session"
     for _ in range(2):
         ticket = runtime.admission.new_ticket("minicpm5", max_wait_seconds=0.1)
         runtime.admission.acquire(ticket, lambda: ["minicpm5"])
@@ -729,7 +732,7 @@ def test_auto_spillover_sticks_without_queueing(auto_runtime, monkeypatch):
     req["messages"].append({"role": "tool", "content": "ok", "tool_call_id": "call1"})
     result = runtime.complete(req, reasoning_profile="low")
     assert result["route"]["pool"] == "loom"
-    assert result["headers"]["X-AIHost-Route-Reason"] == "prefix_affinity"
+    assert result["headers"]["X-AIHost-Route-Reason"] == "session_sticky"
 
 
 def test_auto_buffer_and_deep_fallback(auto_runtime):
@@ -984,3 +987,61 @@ def test_inflight_failover_respects_remote_prompt_size(auto_runtime):
         {"role": "user", "content": "abcd " * 14000}]})
     assert result["status"] == "blocked" and auto_runtime.adapters["loom"].calls == 1
     assert not auto_runtime.adapters["minicpm5"].calls and not auto_runtime.adapters["deep"].calls
+
+
+@pytest.mark.parametrize("text", ["Traceback (most recent call last): KeyError", "review git diff", "panic: crash"])
+def test_auto_intent_session(auto_runtime, text):
+    req = {"model": "engineering/auto", "messages": [{"role": "system", "content": "Help"},
+                                                       {"role": "user", "content": text}]}
+    first = auto_runtime.complete(req)["headers"]
+    assert first["X-AIHost-Routed-Model"] == "engineering/deep"
+    assert first["X-AIHost-Route-Reason"] == "intent_debug_review"
+    req["messages"].extend([{"role": "assistant", "content": "ok"}, {"role": "user", "content": "why?"}])
+    second = auto_runtime.complete(req)["headers"]
+    assert second["X-AIHost-Routed-Model"] == "engineering/deep"
+    assert second["X-AIHost-Route-Reason"] == "session_sticky"
+    req["messages"][0]["content"] = "Separate thread"
+    assert auto_runtime.complete(req)["route"]["pool"] == "minicpm5"
+
+
+def test_auto_intent_upgrade(auto_runtime):
+    from unittest.mock import Mock
+    req = {"model": "engineering/auto", "messages": [{"role": "user", "content": "git diff"}]}
+    assert auto_runtime.complete(req)["route"]["pool"] == "deep"
+    req["messages"].append({"role": "user", "content": "continue"})
+    auto_runtime.capacity.engines["deep"] = Mock(count_prompt=Mock(return_value=48001))
+    assert auto_runtime.complete(req)["route"]["pool"] == "loom"
+    req["messages"].append({"role": "user", "content": "ok?"})
+    last = auto_runtime.complete(req)
+    assert last["route"]["pool"] == "loom"
+    assert last["headers"]["X-AIHost-Route-Reason"] == "session_sticky"
+
+
+def test_auto_intent_fast(auto_runtime):
+    req = {"model": "engineering/auto", "messages": [{"role": "user", "content": "extract city"}],
+           "response_format": {"type": "json_object"}}
+    assert auto_runtime.complete(req)["route"]["pool"] == "minicpm5"
+    req["messages"].append({"role": "tool", "tool_call_id": "t1", "content": "Paris"})
+    assert auto_runtime.complete(req)["route"]["pool"] == "minicpm5"
+    explicit = {"model": "engineering/auto", "reasoning_effort": "none",
+                "messages": [{"role": "user", "content": "Traceback"}]}
+    assert auto_runtime.complete(explicit)["route"]["pool"] == "minicpm5"
+
+
+def test_auto_intent_cache_bounds():
+    from orchestrator_runtime.runtime import _SessionTiers
+    cache = _SessionTiers()
+    for i in range(513):
+        cache.record(str(i), "deep", now=1)
+    assert cache.get("0", now=2) is None
+    cache.record("512", "loom", now=2)
+    cache.record("512", "deep", now=3)
+    assert cache.get("512", now=1802) == "loom"
+    assert cache.get("512", now=1803) is None
+
+
+@pytest.mark.parametrize("tokens,expected", [(48000, "deep"), (48001, "loom")])
+def test_auto_intent_boundary(auto_router, tokens, expected):
+    result = auto_router.decide(model="engineering/auto", task_class=None, has_tools=False, prompt_tokens=tokens,
+                                request={"messages": [{"role": "user", "content": "Traceback"}]})
+    assert result.pool == expected and result.intent == "intent_debug_review"
