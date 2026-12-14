@@ -11,6 +11,64 @@ def read(path: Path) -> int:
     return int(path.read_text().strip())
 
 
+def limits(device: Path) -> dict:
+    def sensor(name: str, scale: int) -> float | None:
+        try:
+            return read(next(device.glob(f"hwmon/hwmon*/{name}"))) / scale
+        except (OSError, ValueError, StopIteration):
+            return None
+
+    # Xe sensor numbering is sparse. Select the sensor closest to its own limit.
+    values = {"power_cap_w": sensor("power1_cap", 1000000)}
+    hottest = None
+    for path in sorted(device.glob("hwmon/hwmon*/temp*_input")):
+        base = path.name.removesuffix("_input")
+        temp = sensor(path.name, 1000)
+        if temp is None:
+            continue
+        limit = sensor(base + "_max", 1000) or sensor(base + "_crit", 1000)
+        ratio = temp / limit if limit and limit > 0 else -1
+        if hottest is None or (ratio, temp) > hottest:
+            hottest = (ratio, temp)
+            values.update(temp_c=temp, temp_limit_c=limit)
+    return {k: v for k, v in values.items() if v is not None}
+
+
+def slot_counts() -> list[dict] | None:
+    # Keep credentials and request content on the worker. Do not follow redirects.
+    try:
+        path = Path("/etc/local-ai/llama/minicpm5-gpu0/worker-api-key")
+        try:
+            key = path.read_text().strip()
+        except PermissionError:
+            key = subprocess.check_output(["sudo", "-n", "cat", str(path)],
+                                          timeout=.25, text=True).strip()
+        if not key or any(c.isspace() for c in key):
+            return None
+        # Match the role's gateway-identity loopback probe. Pass the header on stdin.
+        response = subprocess.check_output(
+            ["sudo", "-n", "-u", "aihost-gateway", "--", "/usr/bin/curl", "-q",
+             "--noproxy", "*", "-fsS", "--max-time", "0.6", "--max-filesize", "4000000",
+             "-H", "@-", "http://127.0.0.1:8002/slots"],
+            input=("Authorization: Bearer " + key + "\n").encode(), timeout=.8,
+            stderr=subprocess.DEVNULL)
+        rows = []
+        for idx, slot in enumerate(json.loads(response)):
+            nxt = slot.get("next_token") or {}
+            if isinstance(nxt, list):
+                nxt = nxt[0]
+            capacity = int(slot["n_ctx"])
+            used = int(slot.get("n_prompt_tokens", 0)) + int(nxt.get("n_decoded", 0))
+            if capacity <= 0 or used < 0:
+                return None
+            rows.append(dict(id=int(slot.get("id", idx)), used_tokens=used,
+                             capacity=capacity, fill_ratio=used / capacity))
+        return rows
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError,
+            subprocess.SubprocessError):
+        return None
+
+
 def intel(index: int) -> dict:
     # Match by PCI address because DRM card numbering can change across boots.
     idle = Path("/sys/bus/pci/devices")
@@ -24,6 +82,7 @@ def intel(index: int) -> dict:
     elapsed = (time.monotonic() - start) * 1000
     if elapsed >= 50 and delta >= 0:
         stats["busy"] = max(0, min(100, 100 * (1 - delta / elapsed)))
+    stats.update(limits(idle / stats["pci_bdf"]))
     return stats
 
 
@@ -35,11 +94,15 @@ def amd() -> dict:
     return dict(used=read(device / "mem_info_gtt_used"),
                 total=read(device / "mem_info_gtt_total"),
                 busy=read(device / "gpu_busy_percent"),
-                watts=read(power) / 1e6 if power else None)
+                watts=read(power) / 1e6 if power else None, **limits(device))
 
 
 if sys.argv[1] == "amd":
     print(json.dumps([amd()]))
 else:
-    with concurrent.futures.ThreadPoolExecutor(2) as pool:
-        print(json.dumps(list(pool.map(intel, (0, 1)))))
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+        slots = pool.submit(slot_counts) if sys.argv[2:] == ["slots"] else None
+        cards = list(pool.map(intel, (0, 1)))
+        if slots:
+            cards[0]["slots"] = slots.result()
+        print(json.dumps(cards))

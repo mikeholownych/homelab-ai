@@ -1,6 +1,14 @@
 use crate::config::SourceKind;
 use clap::Parser;
 
+#[derive(clap::ValueEnum, Debug, Clone, Copy, Default, PartialEq)]
+pub enum Theme {
+    #[default]
+    Default,
+    HighContrast,
+    Mono,
+}
+
 /// btop-style terminal monitor for vLLM usage and performance.
 #[derive(Parser, Debug)]
 #[command(name = "vllm-top", version, about, long_about = None)]
@@ -8,6 +16,15 @@ pub struct Cli {
     /// Monitor both fleet gateways and their GPUs.
     #[arg(long, conflicts_with_all = ["demo", "api_key", "config"])]
     pub cluster: bool,
+    /// Play saved fleet JSON or JSONL frames offline.
+    #[arg(long, conflicts_with_all = ["record","demo","urls","token_file","ca_cert","api_key","config"])]
+    pub replay: Option<std::path::PathBuf>,
+    /// Write fleet snapshots to a new private JSONL file.
+    #[arg(long, requires = "cluster")]
+    pub record: Option<std::path::PathBuf>,
+    /// Fleet console palette.
+    #[arg(long, value_enum, default_value_t=Theme::Default)]
+    pub theme: Theme,
     /// Emit a machine-readable snapshot.
     #[arg(long, requires = "once", conflicts_with = "demo")]
     pub json: bool,

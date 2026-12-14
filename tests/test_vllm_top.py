@@ -36,7 +36,7 @@ def fleet(tmp_path, monkeypatch):
     ssh = tmp_path / "ssh"
     ssh.write_text("""#!/bin/sh
 case "$*" in
- *10.0.8.5*) echo '[{"memory":{"used_mib":{"tile_0":{"current":2048}}},"power":{"gpu_power_w":{"tile_0":{"current":41}}},"busy":35},{"memory":{"used_mib":{"tile_0":{"current":4096}}},"power":{"gpu_power_w":{"tile_0":{"current":50}}},"busy":20}]';;
+ *10.0.8.5*) echo '[{"memory":{"used_mib":{"tile_0":{"current":2048}}},"power":{"gpu_power_w":{"tile_0":{"current":41}}},"busy":35,"power_cap_w":42,"slots":[{"id":0,"used_tokens":32768,"capacity":65536},{"id":1,"used_tokens":0,"capacity":65536}]},{"memory":{"used_mib":{"tile_0":{"current":4096}}},"power":{"gpu_power_w":{"tile_0":{"current":50}}},"busy":20}]';;
  *) echo '[{"used":1073741824,"total":65868951552,"busy":0,"watts":18}]';;
 esac
 """)
@@ -85,7 +85,7 @@ esac
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.load_cert_chain(cert, key)
     args = [BIN, "--cluster", "--ca-cert", cert, "--token-file", token]
-    for workers in ({MINI: {"kv_cache_usage": .25}, DEEP: {"requests_running": 1},
+    for workers in ({MINI: {"kv_cache_usage": .25, "prompt_tokens_total": 75, "prompt_tokens_cached_total": 25}, DEEP: {"requests_running": 1},
                      LOOM + "-peer": {}},
                     {LOOM: {"pool_capacity_tokens": 100, "pool_resident_tokens": 42}}):
         server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -114,7 +114,11 @@ esac
 def test_cluster(fleet):
     _, run, _ = fleet
     data = run()
-    assert data == run()
+    repeat = run()
+    for snapshot in (data, repeat):
+        for host in snapshot["aiops"]:
+            assert host.pop("http_rtt_ms") >= 0
+    assert data == repeat
     assert data["errors"] == []
     mini, deep, loom = data["workers"]
     assert [w["id"] for w in data["workers"]] == [MINI, DEEP, LOOM]
@@ -202,6 +206,12 @@ def test_gpu_probe(monkeypatch, tmp_path, capsys):
         idle = sysfs(f"/sys/bus/pci/devices/bdf{i}/tile0/gt0/gtidle/idle_residency_ms")
         idle.parent.mkdir(parents=True)
         idle.write_text("100")
+        sensors = sysfs(f"/sys/bus/pci/devices/bdf{i}/hwmon/hwmon4")
+        sensors.mkdir(parents=True)
+        (sensors / "temp2_input").write_text("76000")
+        (sensors / "temp2_max").write_text("80000")
+        (sensors / "temp10_input").write_text("80000")
+        (sensors / "temp10_crit").write_text("100000")
 
     def stats(args, timeout):
         time.sleep(.07)
@@ -211,7 +221,9 @@ def test_gpu_probe(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(sys, "argv", [str(script), "intel"])
     monkeypatch.setattr("pathlib.Path", sysfs)
     runpy.run_path(str(script))
-    assert [g["busy"] for g in json.loads(capsys.readouterr().out)] == [100, 100]
+    cards = json.loads(capsys.readouterr().out)
+    assert [g["busy"] for g in cards] == [100, 100]
+    assert (cards[0]["temp_c"], cards[0]["temp_limit_c"]) == (76, 80)
     device = sysfs("/sys/class/drm/card1/device")
     (device / "hwmon/hwmon0").mkdir(parents=True)
     (device / "mem_info_gtt_total").write_text("65868951552")
@@ -271,3 +283,102 @@ def test_cluster_terminal_confirmation(fleet):
             proc.wait()
         os.close(slave)
         os.close(master)
+
+
+def test_record_and_offline_replay(fleet, tmp_path):
+    servers, run, _ = fleet
+    path = tmp_path / "record.jsonl"
+    frame = json.loads(subprocess.check_output(
+        [*run.args, "--once", "--json", "--record", path], timeout=4))
+    assert frame == json.loads(path.read_text())
+    assert path.stat().st_mode & 0o777 == 0o600
+    for server in servers:
+        server.shutdown()
+    for theme in ("default", "high-contrast", "mono"):
+        result = subprocess.check_output(
+            [BIN, "--replay", path, "--once", "--json", "--theme", theme], timeout=2)
+        assert json.loads(result) == frame
+    text = subprocess.check_output([BIN, "--replay", path, "--once"], text=True, timeout=2)
+    assert "Slot 0: 32,768 / 65,536 [50%]" in text
+    assert "Cache 25.0%" in text
+    assert "POWER" in text
+
+
+def test_offline_hotkeys_and_snapshot(tmp_path):
+    import pty
+    import re
+    import select
+    import termios
+
+    frame = {"workers": [{"id": "one", "name": "FIRST"}, {"id": "two", "name": "SECOND"}],
+             "gpus": [], "errors": [], "routing": [], "aiops": []}
+    recording = tmp_path / "offline.jsonl"
+    recording.write_text(json.dumps(frame) + "\n" + json.dumps(frame) + "\n")
+    master, slave = pty.openpty()
+    termios.tcsetwinsize(slave, (24, 88))
+
+    def read_until(pattern):
+        end = time.monotonic() + 3
+        buf = b""
+        while time.monotonic() < end:
+            if select.select([master], [], [], .1)[0]:
+                buf += os.read(master, 16384)
+                match = re.search(pattern, buf)
+                if match:
+                    return match.group()
+        pytest.fail("offline terminal output missing")
+
+    proc = subprocess.Popen([BIN, "--replay", recording, "--poll-ms", "10000", "--theme", "mono"],
+                            stdin=slave, stdout=slave, stderr=slave)
+    try:
+        read_until(b"SECOND")
+        os.write(master, b"2")
+        read_until("◆".encode())
+        os.write(master, b" ")
+        read_until(b"FROZEN")
+        os.write(master, b"s")
+        path = Path(read_until(rb"/tmp/vllm-top-snapshot-\d+\.json").decode())
+        try:
+            assert json.loads(path.read_text()) == frame
+            assert path.stat().st_mode & 0o777 == 0o600
+        finally:
+            path.unlink()
+        os.write(master, b"q")
+        assert proc.wait(timeout=3) == 0
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+        os.close(slave)
+        os.close(master)
+
+
+def test_slot_projection(monkeypatch, tmp_path, capsys):
+    import runpy
+    import sys
+
+    script = ROOT / "vllm-top/src/fleet_gpu.py"
+    monkeypatch.chdir(tmp_path)
+    for i in range(2):
+        path = tmp_path / f"sys/bus/pci/devices/gpu{i}/tile0/gt0/gtidle/idle_residency_ms"
+        path.parent.mkdir(parents=True)
+        path.write_text("10")
+    key = tmp_path / "etc/local-ai/llama/minicpm5-gpu0/worker-api-key"
+    key.parent.mkdir(parents=True)
+    key.write_text(secrets.token_hex())
+
+    def probe(args, **kwargs):
+        if args[0] == "xpu-smi":
+            return json.dumps({"pci_bdf": "gpu" + args[3]})
+        assert "aihost-gateway" in args and "@-" in args
+        assert key.read_text() not in " ".join(args)
+        return json.dumps([{"id": 0, "n_ctx": 65536, "n_prompt_tokens": 32760,
+                            "next_token": [{"n_decoded": 8}], "prompt": "excluded"}])
+
+    monkeypatch.setattr(subprocess, "check_output", probe)
+    monkeypatch.setattr(sys, "argv", [str(script), "intel", "slots"])
+    with monkeypatch.context() as patch:
+        patch.setattr("pathlib.Path", lambda path: tmp_path / str(path).lstrip("/"))
+        runpy.run_path(str(script))
+    slots = json.loads(capsys.readouterr().out)[0]["slots"]
+    assert slots == [{"id": 0, "capacity": 65536, "used_tokens": 32768, "fill_ratio": .5}]

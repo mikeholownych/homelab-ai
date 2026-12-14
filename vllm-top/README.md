@@ -404,9 +404,17 @@ Overrides change gateway URLs only.
 GPU reads need Python 3 and noninteractive SSH with known host keys for
 remote hosts. Intel readings use xpu-smi and GT0 idle counters. AMD readings
 use DRM GTT and hwmon. The 49 GiB comparison uses system-wide GTT usage,
-which includes other processes. The MiniCPM5 slot geometry and B65 memory
-sizes are configured constants. Occupancy and Loom pool counts come from
-the gateways. The T5820 peer copy of Loom is excluded.
+which includes other processes. The B65 memory size and expected MiniCPM5 geometry
+are configured constants. The gateways supply aggregate occupancy and
+Loom pool counts. The T5820 peer copy of Loom is excluded.
+
+For individual MiniCPM5 slots the host probe follows the deployment role's
+gateway-account convention. It needs noninteractive permission to read
+the worker credential and run curl as the gateway user. It reads loopback
+`/slots` on T5820 and returns only numeric slot IDs, capacities, used
+tokens and fill ratios. Unavailable slot telemetry appears as null.
+`cache_hit_ratio` divides cached tokens by total prompt tokens, including
+cache hits. Missing cache counters or a zero denominator yield null.
 
 ### Cluster controls and telemetry
 
@@ -434,3 +442,45 @@ counters and GPU draw below 50 W. Missing telemetry resets the detector.
   log and does not apply remediation. Custom gateway URLs disable preview.
 
 Only a lowercase y at the confirmation prompt authorizes an action.
+
+### Fleet display and playback
+
+Below 100 columns the console shows detailed cache and slot readings for
+the selected worker. Choose `--theme default`, `--theme high-contrast` or
+`--theme mono`. Text warnings remain visible in monochrome.
+
+| Key | Effect |
+| --- | --- |
+| 1–9 | Focus and pin a numbered worker. Press again or use 0 to clear. |
+| Space | Freeze the displayed frame and pause sampling. Press again to resume. |
+| + / - | Halve or double the refresh delay, within 200–60,000 ms. |
+| s | Save the full displayed snapshot to a new private `/tmp/vllm-top-snapshot-<ts>.json`. |
+| f | Toggle up to 50 recent local `/var/log/local-ai/failures/failure-*.json` traces. Only timestamps, HTTP status, recognized error categories and known worker IDs appear. |
+
+Age measures elapsed time since the first observed active poll for the
+worker. Overlapping requests share that interval. The footer shows the
+monitor's HTTPS round trip to each gateway's strict health endpoint,
+the earliest displayed worker qualification expiry on that host and the
+gateway TLS certificate expiry. Day counts round down. A warning appears
+within seven days of expiry.
+
+TTFT p95 at or above 2 seconds and active decode below 5 tokens/s receive
+an exclamation mark. THERMAL and POWER indicate readings at or above
+95% of a reported limit. They warn of proximity to limits. Actual hardware
+throttling is unconfirmed. A missing cap or reading yields a null warning.
+The temperature shown is from the sensor closest to its own limit.
+
+```sh
+vllm-top --cluster --once --json --record frame.json
+vllm-top --cluster --record session.jsonl
+vllm-top --replay session.jsonl --theme mono
+vllm-top --replay frame.json --once --json
+```
+
+Recordings use one complete JSON object per line in a new mode-0600 file.
+Existing files are never overwritten. Replay also accepts redirected
+one-shot JSON. It rebuilds charts from captured samples and preserves
+recorded ages, rates, countdowns and warnings. One-shot replay reads the
+first frame. Interactive replay stops advancing at the last frame.
+Replay disables live polls, log reads and operator actions. Frozen live
+frames also disable operator actions.

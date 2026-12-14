@@ -24,7 +24,7 @@ fn main() -> Result<()> {
     }
 
     let cli = cli::Cli::parse();
-    if cli.cluster {
+    if cli.cluster || cli.replay.is_some() {
         return fleet::run(cli);
     }
     discover::set_ignored_ports(&cli.ignore_ports);

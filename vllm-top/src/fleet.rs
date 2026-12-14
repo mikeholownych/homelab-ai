@@ -1,7 +1,9 @@
 mod console;
+mod frames;
 mod telemetry;
 use crate::{cli::Cli, config::InstanceDef, metrics::Snapshot, source};
 use anyhow::{ensure, Result};
+use frames::Frames;
 use reqwest::{blocking::Client, redirect::Policy, Certificate};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -18,7 +20,8 @@ const LIMIT: Duration = Duration::from_millis(1500);
 const HOSTS: [(&str, &str); 2] = [("ai-5820-01", "10.0.8.5"), ("ai-ms-s1-max-01", "10.0.8.6")];
 const GIB: u64 = 1 << 30;
 
-#[derive(Default, Serialize)]
+#[derive(Default, Serialize, serde::Deserialize)]
+#[serde(default)]
 struct Report {
     workers: Vec<Value>,
     gpus: Vec<Value>,
@@ -28,7 +31,8 @@ struct Report {
 }
 
 fn worker(host: &str, id: &str, s: Snapshot) -> Value {
-    json!({"host":host,"id":id,"model":s.model,"running":s.running,"waiting":s.waiting,
+    json!({"cache_hit_ratio":s.cached_ratio(),
+        "host":host,"id":id,"model":s.model,"running":s.running,"waiting":s.waiting,
         "kv_cache_usage":s.has.kv.then_some(s.kv_cache_usage),
         "pool_resident_tokens":s.has.loom_pool.then_some(s.pool_resident_tokens),
         "pool_capacity_tokens":s.has.loom_pool.then_some(s.pool_capacity_tokens),
@@ -150,6 +154,7 @@ fn gateway(i: usize, cli: &Cli) -> Result<Gateway> {
 
 impl Gateway {
     fn get(&self, path: &str) -> Result<Value> {
+        let start = Instant::now();
         let response = self
             .client
             .get(format!("{}{path}", self.url))
@@ -163,7 +168,11 @@ impl Gateway {
         if path == "/metrics" {
             return Ok(Value::String(response.text()?));
         }
-        let body: Value = response.json()?;
+        let mut body: Value = response.json()?;
+        ensure!(body.is_object(), "malformed gateway response");
+        if path.starts_with("/health") {
+            body["http_rtt_ms"] = json!(start.elapsed().as_millis());
+        }
         if path == "/aiops/incidents" {
             ensure!(body["incidents"].is_array(), "invalid incidents");
         }
@@ -172,7 +181,7 @@ impl Gateway {
 }
 
 fn gpu(i: usize) -> Result<Value> {
-    let kind = if i == 0 { "intel" } else { "amd" };
+    let kind = if i == 0 { "intel slots" } else { "amd" };
     let script = format!(
         "python3 - {kind} <<'PY'\n{}\nPY",
         include_str!("fleet_gpu.py")
@@ -203,6 +212,11 @@ fn gauges(i: usize, raw: Value) -> Result<Vec<Value>> {
             row["used_bytes"].is_number() && row["total_bytes"].is_number(),
             "missing memory"
         );
+        for key in ["temp_c", "temp_limit_c", "power_cap_w"] {
+            row[key] = g[key].clone();
+        }
+        row["thermal_warning"] = json!(near_limit(&row, "temp_c", "temp_limit_c"));
+        row["power_warning"] = json!(near_limit(&row, "power_w", "power_cap_w"));
         rows.push(row);
     }
     Ok(rows)
@@ -223,12 +237,17 @@ fn workers(i: usize, body: Value, report: &mut Report) {
             Ok(samples) if !samples.is_empty() => {
                 let mut row = worker(host, id, Snapshot::extract(&samples));
                 let detail = &body["workers"][id];
+                row["qualification_days"] =
+                    json!(detail["valid_until"].as_str().and_then(expiry_days));
                 row["public_model_id"] = detail["public_model_id"].clone();
                 row["drain"] = detail["drain"]["state"].clone();
                 let inflight = detail["drain"]["inflight"].as_f64().unwrap_or_default();
                 row["active_work"] =
                     json!(inflight.max(row["running"].as_f64().unwrap_or_default()));
                 let stats = &detail["engine_stats"];
+                if !stats["prompt_tokens_cached_total"].is_number() {
+                    row["cache_hit_ratio"] = Value::Null;
+                }
                 for key in ["prompt_tokens", "generation_tokens"] {
                     if !stats[format!("{key}_live")].is_number()
                         && !stats[format!("{key}_total")].is_number()
@@ -304,11 +323,17 @@ fn poll(cli: Arc<Cli>) -> Report {
         report
             .aiops
             .push(incident_state(host, health.as_ref(), incidents.as_ref()));
+        let state = report.aiops.last_mut().unwrap();
+        state["http_rtt_ms"] = health
+            .as_ref()
+            .map(|v| v["http_rtt_ms"].clone())
+            .unwrap_or_default();
         if let Some(body) = health {
             workers(i, body, &mut report);
         }
         if let Some(Value::String(text)) = text {
             let (routes, ttft) = metrics(host, &text);
+            report.aiops[i]["tls_days"] = routes["tls_days"].clone();
             report.routing.push(routes);
             for w in report.workers.iter_mut().filter(|w| w["host"] == host) {
                 w["ttft_p95_s"] = json!(w["public_model_id"]
@@ -318,6 +343,15 @@ fn poll(cli: Arc<Cli>) -> Report {
             }
         }
         if let Some(body) = cards {
+            if i == 0 {
+                if let Some(w) = report
+                    .workers
+                    .iter_mut()
+                    .find(|w| w["id"] == "b0-live-minicpm5-gpu0")
+                {
+                    w["slot_fill"] = body[0]["slots"].clone();
+                }
+            }
             match gauges(i, body) {
                 Ok(rows) => report.gpus.extend(rows),
                 Err(_) => report.errors.push(format!("{host} GPU incomplete")),
@@ -337,10 +371,12 @@ pub fn run(cli: Cli) -> Result<()> {
         "custom fleet URLs require two HTTPS URLs and explicit CA and token files"
     );
     let cli = Arc::new(cli);
+    let mut frames = Frames::new(&cli)?;
     if cli.once {
-        let mut report = poll(cli.clone());
         let mut history = History::new();
-        update(&mut report, &mut history);
+        let report = frames
+            .next(&cli, &mut history)?
+            .ok_or_else(|| anyhow::anyhow!("empty replay"))?;
         if cli.json {
             println!("{}", serde_json::to_string(&report)?);
         } else {
@@ -353,7 +389,7 @@ pub fn run(cli: Cli) -> Result<()> {
         let _ = crate::ui::restore();
         hook(info);
     }));
-    let result = console::interactive(cli);
+    let result = console::interactive(cli, frames);
     crate::ui::restore()?;
     result
 }

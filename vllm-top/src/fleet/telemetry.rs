@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, VecDeque};
 pub(super) fn metrics(host: &str, text: &str) -> (Value, BTreeMap<String, f64>) {
     let mut routes = BTreeMap::new();
     let mut bins = BTreeMap::<String, Vec<(f64, f64)>>::new();
+    let mut tls = None;
     let mut clamps = 0.;
     for sample in crate::promparse::parse(text) {
         let count = sample.value;
@@ -18,6 +19,9 @@ pub(super) fn metrics(host: &str, text: &str) -> (Value, BTreeMap<String, f64>) 
                         .entry((model.to_owned(), reason.to_owned()))
                         .or_insert(0.) += count;
                 }
+            }
+            "aihost_gateway_tls_not_after_seconds" if count > 0. => {
+                tls = Some(days_left(count as i64))
             }
             "aihost_max_tokens_clamped_total" => clamps += count,
             "aihost_ttft_seconds_bucket" => {
@@ -61,7 +65,7 @@ pub(super) fn metrics(host: &str, text: &str) -> (Value, BTreeMap<String, f64>) 
         })
         .collect();
     (
-        json!({"host":host,"selections":selections,"max_tokens_clamped_total":clamps}),
+        json!({"host":host,"selections":selections,"tls_days":tls,"max_tokens_clamped_total":clamps}),
         ttft,
     )
 }
@@ -87,6 +91,7 @@ type Series = VecDeque<Option<f64>>;
 pub(super) struct Trend {
     last: Option<(Instant, f64, f64)>,
     since: Option<Instant>,
+    active_since: Option<Instant>,
     pub(super) stalled: bool,
     pub(super) decode: Option<f64>,
     pub(super) rates: Series,
@@ -110,6 +115,11 @@ impl Trend {
                 let dt = now.duration_since(time).as_secs_f64();
                 (dt > 0. && prompt >= p && gen >= g).then(|| ((prompt - p) / dt, (gen - g) / dt))
             });
+        if active {
+            self.active_since.get_or_insert(now);
+        } else {
+            self.active_since = None;
+        }
         self.last = current;
         self.decode = delta.map(|(_, g)| g);
         // The initial active reading establishes the earliest possible start.
@@ -170,7 +180,53 @@ pub(super) fn update(report: &mut Report, history: &mut History) {
             power,
             w["ttft_p95_s"].as_f64(),
         );
+        w["age_s"] = json!(trend.active_since.map(|t| now.duration_since(t).as_secs()));
         w["stalled"] = json!(trend.stalled);
         w["decode_tok_s"] = json!(trend.decode);
+    }
+}
+
+pub(super) fn near_limit(g: &Value, key: &str, limit: &str) -> Option<bool> {
+    let cap = g[limit].as_f64().filter(|v| *v > 0.)?;
+    Some(g[key].as_f64()? >= cap * 0.95)
+}
+
+fn days_left(epoch: i64) -> i64 {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs() as i64;
+    (epoch - now).div_euclid(86400)
+}
+
+pub(super) fn expiry_days(text: &str) -> Option<i64> {
+    let value = text.parse::<toml::value::Datetime>().ok()?;
+    let (d, t) = (value.date?, value.time?);
+    let offset = match value.offset? {
+        toml::value::Offset::Z => 0,
+        toml::value::Offset::Custom { minutes } => i64::from(minutes) * 60,
+    };
+    // SAFETY: all-zero libc tm fields are valid, including null tm_zone.
+    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    tm.tm_year = i32::from(d.year) - 1900;
+    tm.tm_mon = i32::from(d.month) - 1;
+    tm.tm_mday = d.day.into();
+    tm.tm_hour = t.hour.into();
+    tm.tm_min = t.minute.into();
+    tm.tm_sec = t.second.into();
+    // SAFETY: timegm receives an initialized, exclusively held tm.
+    Some(days_left(unsafe { libc::timegm(&mut tm) } as i64 - offset))
+}
+
+pub(super) fn replay_history(report: &Report, history: &mut History) {
+    for w in &report.workers {
+        let Some(id) = w["id"].as_str() else { continue };
+        let h = history.entry(id.to_owned()).or_default();
+        for (ring, key) in [(&mut h.rates, "decode_tok_s"), (&mut h.ttft, "ttft_p95_s")] {
+            if ring.len() == 60 {
+                ring.pop_front();
+            }
+            ring.push_back(w[key].as_f64());
+        }
     }
 }
