@@ -1,15 +1,10 @@
 from __future__ import annotations
 
-import hashlib
-import http.client
 import json
 import os
-import queue
-import re
 import threading
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 import uuid
 from collections import OrderedDict
@@ -29,6 +24,14 @@ from .capabilities import intersect, requirements as capability_requirements
 from .capacity import CapacityTracker
 from .circuit_breaker import CircuitBreakerRegistry
 from . import failures
+from .tool_compression import compact_history
+# Preserve the original runtime import surface for adapters and callers.
+from .failover import ProviderError, can_failover
+from .session_affinity import _SessionTiers, _session_key, _affinity_key, _canonical, _hash
+from .stream_adapter import (InMemoryAdapter, OpenAIProviderAdapter, RequestCancelled,
+                             StreamCancellation, normalize_reasoning_delta, reasoning_of)
+from .token_budget import (_AUTO_PIECES, _auto_prompt_estimate, _conservative_prompt_estimate,
+                           _token_counts, _cached_prompt_tokens)
 from .clients import Client, ClientRegistry, QuotaExceeded, clamp_priority
 from .engines import LlamaCppAdapter, adapter_for, effective_expiry
 from .evidence import EvidenceStore, scrub
@@ -50,39 +53,12 @@ AUTO_PROMPT_LIMIT = 115000
 _OUTCOME_INDEX_SIZE = 10_000
 
 
-def reasoning_of(value: dict[str, Any]) -> str:
-    """The reasoning text from a worker message or delta.
-
-    llama.cpp uses ``reasoning_content``; vLLM 0.34 renamed the field to
-    ``reasoning`` (entrypoints/openai/chat_completion/protocol.py deliberately maps the
-    deprecated name). Accept both so a vLLM worker reaches the same downstream contract.
-    """
-    text = value.get("reasoning_content")
-    if not isinstance(text, str):
-        text = value.get("reasoning")
-    return text if isinstance(text, str) else ""
-
-
-def normalize_reasoning_delta(delta: dict[str, Any], *, thinking: bool = False) -> dict[str, Any]:
-    """Stream explicit reasoning_content only under the effective thinking policy."""
-    public = {key: value for key, value in delta.items() if key not in {"reasoning", "reasoning_content"}}
-    if thinking and isinstance(delta.get("reasoning_content"), str):
-        public["reasoning_content"] = delta["reasoning_content"]
-    return public
 # Qualification state found at dispatch time -> the CAIS failure the client receives.
 _CAIS_LAPSED = {"revoked": "qualification_revoked", "suspended": "qualification_suspended",
                 "expired": "qualification_expired", "context_unsupported": "context_unsupported"}
 
 
 AUTO_CONTEXT_LIMIT = min(131072, int(os.getenv("ORCHESTRATOR_AUTO_CONTEXT_LIMIT", "131072")))
-
-
-def _canonical(value: Any) -> str:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
-
-
-def _hash(value: Any) -> str:
-    return hashlib.sha256(_canonical(value).encode()).hexdigest()
 
 
 def _completion_headers(plan: Any, worker: Any, route: dict[str, Any]) -> dict[str, str]:
@@ -99,97 +75,6 @@ def _completion_headers(plan: Any, worker: Any, route: dict[str, Any]) -> dict[s
         headers["X-AIHost-Routed-Model"] = worker.public_model_id
         headers["X-AIHost-Route-Reason"] = route["auto_reason"]
     return headers
-
-
-class _SessionTiers:
-    """Track the highest successful auto tier per client and conversation prefix."""
-
-    ranks = {"minicpm5": 0, "deep": 1, "loom": 2}
-
-    def __init__(self) -> None:
-        self._entries: OrderedDict[str, tuple[str, float]] = OrderedDict()
-        self._lock = threading.Lock()
-
-    def get(self, key: str, *, now: float | None = None) -> str | None:
-        with self._lock:
-            now = time.monotonic() if now is None else now
-            item = self._entries.get(key)
-            if item and item[1] > now:
-                return item[0]
-            self._entries.pop(key, None)
-            return None
-
-    def record(self, key: str, pool: str, *, now: float | None = None) -> None:
-        if pool not in self.ranks:
-            return
-        with self._lock:
-            now = time.monotonic() if now is None else now
-            prior = self._entries.pop(key, None)
-            if prior and prior[1] > now and self.ranks[prior[0]] > self.ranks[pool]:
-                pool = prior[0]
-            self._entries[key] = (pool, now + 1800)
-            if len(self._entries) > 512:
-                self._entries.popitem(last=False)
-
-
-def _session_key(messages: list[dict[str, Any]], client_id: str | None = None) -> str | None:
-    system = []
-    for message in messages:
-        if message.get("role") in ("system", "developer"):
-            system.append(message.get("content"))
-        elif message.get("role") == "user":
-            prefix = (system, message.get("content"))
-            return _hash(prefix if client_id is None else (client_id, *prefix))
-    return None
-
-
-def _affinity_key(request: dict[str, Any], explicit: str | None) -> str | None:
-    """Stable per-conversation key: an explicit session id, else the leading system/user messages."""
-    if explicit:
-        return "session:" + explicit
-    messages = request.get("messages")
-    if not isinstance(messages, list) or not messages:
-        return None
-    head = []
-    for message in messages:
-        if isinstance(message, dict) and message.get("role") in ("system", "user"):
-            head.append((message["role"], message.get("content")))
-            if message["role"] == "user":
-                break
-    return "prefix:" + _hash([request.get("model"), head])
-
-
-# Approximate code tokenizer boundaries without a tokenizer RPC to the peer.
-_AUTO_PIECES = re.compile(r"[A-Z]?[a-z]+|[A-Z]+|[0-9]+| +|[^\x00-\x7f]+|[^a-zA-Z0-9 \x80-\U0010ffff]+")
-
-
-def _auto_prompt_estimate(relevant: dict[str, Any]) -> int:
-    """Count template inputs once. Keep dense digits and non-ASCII byte-expensive."""
-    text = json.dumps(relevant, ensure_ascii=False, separators=(",", ":")).replace("\\n", "\n")
-    pieces = 0
-    for match in _AUTO_PIECES.finditer(text):
-        part = match[0]
-        if part[0] == " ":
-            # Single spaces typically merge with the following word.
-            pieces += (len(part) + 6) // 8
-        elif not part.isascii():
-            pieces += len(part.encode())
-        elif part[0].isdigit():
-            pieces += len(part)
-        elif part[0].isalpha():
-            pieces += (len(part) + 5) // 6
-        else:
-            pieces += (len(part) + 1) // 2
-    # Allow for template framing, subword splits and unfamiliar identifiers.
-    return 16 + (6 * max(pieces, (len(text) + 3) // 4) + 4) // 5
-
-
-def _conservative_prompt_estimate(request: dict[str, Any]) -> int:
-    """Size the prompt and tool schema, excluding output reservations and transport fields."""
-    relevant = {k: request[k] for k in ("messages", "tools", "tool_choice", "response_format") if k in request}
-    if request.get("model") == "engineering/auto":
-        return _auto_prompt_estimate(relevant)
-    return -(-len(_canonical(relevant)) // 3)
 
 
 def _split_hit(key: str, percent: float) -> bool:
@@ -365,391 +250,6 @@ class CapabilityRegistry:
 
 class ProviderAdapter(Protocol):
     def complete(self, request: dict[str, Any], timeout: float) -> dict[str, Any]: ...
-
-
-def _token_counts(output: dict[str, Any], context_tokens: int) -> tuple[int, int, tuple[str, str]]:
-    """Prompt and completion token counts plus where each came from.
-
-    The engine's own ``usage`` is exact and wins. Only when it is missing do we estimate: the prompt from the
-    gateway's pre-flight count, the completion from the characters of the content *and* tool-call arguments
-    (a tool-call-only reply still generated tokens).
-    """
-    usage = output.get("usage") if isinstance(output.get("usage"), dict) else {}
-
-    def exact(key: str) -> int | None:
-        value = usage.get(key)
-        return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
-
-    prompt, completion = exact("prompt_tokens"), exact("completion_tokens")
-    if completion is None:
-        text = str(output.get("content", "") or "")
-        for call in output.get("tool_calls") or []:
-            function = call.get("function", {}) if isinstance(call, dict) else {}
-            text += str(function.get("name", "")) + str(function.get("arguments", ""))
-        completion_source, completion = "estimated", (max(1, len(text) // 4) if text else 0)
-    else:
-        completion_source = "provider"
-    if prompt is None:
-        return context_tokens, completion, ("estimated", completion_source)
-    return prompt, completion, ("provider", completion_source)
-
-
-def _cached_prompt_tokens(output: dict[str, Any]) -> int | None:
-    """Return the provider-reported cached prompt count, when present and valid."""
-    usage = output.get("usage")
-    details = usage.get("prompt_tokens_details") if isinstance(usage, dict) else None
-    value = details.get("cached_tokens") if isinstance(details, dict) else None
-    prompt = usage.get("prompt_tokens") if isinstance(usage, dict) else None
-    if (not isinstance(value, int) or isinstance(value, bool) or value < 0
-            or not isinstance(prompt, int) or isinstance(prompt, bool) or prompt < value):
-        return None
-    return value
-
-
-class ProviderError(RuntimeError):
-    """A worker call failed. ``pre_generation`` is True only when the worker provably produced nothing (the connection
-    was refused). Auto routing separately tracks whether any client output has been committed."""
-
-    def __init__(self, message: str, *, status: int | None = None, body: str = "", pre_generation: bool = False) -> None:
-        super().__init__(message)
-        self.status = status
-        self.body = body
-        self.pre_generation = pre_generation
-
-    def pool_unavailable(self) -> bool:
-        """Recognize Loom and child gateway error envelopes without matching arbitrary text."""
-        raw = self.body.strip() or str(self)
-        try:
-            payload = json.loads(raw)
-        except ValueError:
-            payload = raw
-        if isinstance(payload, dict):
-            payload = payload.get("error", payload)
-        if isinstance(payload, dict):
-            payload = payload.get("code") or payload.get("type") or payload.get("message")
-        return payload in ("pool_unavailable", "warming")
-
-
-class StreamCancellation(threading.Event):
-    """Interrupt a blocking header or SSE read as soon as the downstream disconnects."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self._lock = threading.Lock()
-        self._socket = None
-
-    def bind(self, sock: Any) -> None:
-        with self._lock:
-            self._socket = sock
-            if self.is_set():
-                self._interrupt()
-
-    def _interrupt(self) -> None:
-        if self._socket is not None:
-            try:
-                self._socket.shutdown(2)
-            except OSError:
-                pass
-
-    def set(self) -> None:
-        super().set()
-        with self._lock:
-            self._interrupt()
-
-
-class RequestCancelled(RuntimeError):
-    """The gateway closed the worker connection because the client left or the deadline passed (R1/R7)."""
-
-
-@dataclass
-class InMemoryAdapter:
-    content: str
-    calls: int = 0
-
-    def complete(self, request: dict[str, Any], timeout: float) -> dict[str, Any]:
-        self.calls += 1
-        return {"content": self.content, "tool_calls": []}
-
-
-@dataclass
-class OpenAIProviderAdapter:
-    endpoint: str
-    auth_token: str
-    model_id: str | None = None
-    gateway_peer: bool = False
-    # The gateway can abort a call mid-generation by closing the worker connection (R1); engines stop generating
-    # when the client connection closes.
-    supports_cancel = True
-    supports_streaming = True
-
-    def _send(self, path: str, payload: bytes, headers: dict[str, str], timeout: float,
-              cancel: threading.Event | None) -> tuple[int, bytes]:
-        parts = urllib.parse.urlsplit(self.endpoint.rstrip("/") + path)
-        connection_cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
-        connection = connection_cls(parts.hostname, parts.port, timeout=timeout)
-        outcome: dict[str, Any] = {}
-
-        def call() -> None:
-            try:
-                connection.request("POST", parts.path, body=payload, headers=headers)
-                response = connection.getresponse()
-                outcome["status"] = response.status
-                outcome["body"] = response.read()
-            except BaseException as error:  # noqa: BLE001 - re-raised in the caller thread below
-                outcome["error"] = error
-
-        worker = threading.Thread(target=call, daemon=True, name="worker-call")
-        worker.start()
-        deadline = time.monotonic() + timeout
-        try:
-            while worker.is_alive():
-                worker.join(0.2)
-                if not worker.is_alive():
-                    break
-                if cancel is not None and cancel.is_set():
-                    raise RequestCancelled()
-                if time.monotonic() >= deadline:
-                    raise TimeoutError("worker call exceeded its deadline")
-        except (RequestCancelled, TimeoutError):
-            # Closing the socket is what makes the engine stop generating and free its slot.
-            try:
-                if connection.sock is not None:
-                    connection.sock.shutdown(2)
-            except OSError:
-                pass
-            connection.close()
-            worker.join(2.0)
-            raise
-        connection.close()
-        error = outcome.get("error")
-        if isinstance(error, ConnectionRefusedError) and "status" not in outcome:
-            raise ProviderError(f"provider connection failed: {error}", pre_generation=True) from error
-        if isinstance(error, TimeoutError):
-            raise error
-        if error is not None:
-            raise ProviderError(f"provider request failed: {error}") from error
-        return outcome["status"], outcome["body"]
-
-    def complete(self, request: dict[str, Any], timeout: float, cancel: threading.Event | None = None,
-                 on_stream_start: Callable[[], None] | None = None,
-                 on_stream_chunk: Callable[[dict[str, Any]], None] | None = None,
-                 trace_context: Any = None) -> dict[str, Any]:
-        provider_request = dict(request)
-        # `cache` is a gateway extension that controls response-cache eligibility; providers must never receive it.
-        provider_request.pop("cache", None)
-        if self.gateway_peer:
-            # The child gateway accepts public contract fields, not the provider-specific reasoning controls
-            # produced by this gateway's planning step. Translate the effective toggle back to the shared API.
-            # Planning may add max_tokens while retaining the public max_completion_tokens alias. The child
-            # validates the public contract and rejects requests containing both names, so send one canonical limit.
-            provider_request.pop("max_completion_tokens", None)
-            template_kwargs = provider_request.pop("chat_template_kwargs", None)
-            provider_request.pop("thinking_budget_tokens", None)
-            provider_request.pop("reasoning_budget_tokens", None)
-            if isinstance(template_kwargs, dict):
-                if "enable_thinking" in template_kwargs:
-                    enabled = template_kwargs["enable_thinking"]
-                    if not isinstance(enabled, bool):
-                        raise ProviderError("gateway peer reasoning control must be boolean")
-                    effort = provider_request.get("reasoning_effort")
-                    provider_request["reasoning_effort"] = (effort if effort in ("low", "medium") else "high") if enabled else "none"
-        if self.model_id is not None:
-            provider_request["model"] = self.model_id
-        streaming = bool(request.get("stream"))
-        provider_request["stream"] = streaming
-        if streaming:
-            if on_stream_start is None or on_stream_chunk is None:
-                raise ProviderError("streaming requires gateway stream callbacks")
-            return self._complete_stream(provider_request, timeout, cancel, on_stream_start, on_stream_chunk, trace_context=trace_context)
-        provider_request.pop("stream_options", None)
-        payload = json.dumps(provider_request).encode()
-        headers = {"Content-Type": "application/json"}
-        if self.auth_token:
-            headers["Authorization"] = f"Bearer {self.auth_token}"
-        if trace_context is not None and hasattr(trace_context, "to_headers"):
-            headers.update(trace_context.to_headers())
-        status, raw = self._send("/v1/chat/completions", payload, headers, timeout, cancel)
-        if status >= 400:
-            body = raw.decode(errors="replace")[:512]
-            # An HTTP response proves the provider received the request; 503 does not prove it
-            # rejected the request before generation or side effects began.
-            raise ProviderError(f"provider HTTP {status}: {body}", status=status, body=body)
-        try:
-            body = json.loads(raw.decode())
-        except (ValueError, UnicodeDecodeError) as error:
-            raise ProviderError(f"provider request failed: {error}") from error
-        choices = body.get("choices")
-        if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
-            raise ProviderError("provider returned a choice count outside the gateway n=1 contract")
-        choice = choices[0]
-        if choice.get("index") != 0:
-            raise ProviderError("provider returned a missing or non-zero choice index for the gateway n=1 contract")
-        message = choice.get("message") or {}
-        content = message.get("content")
-        output = {
-            "content": content if isinstance(content, str) else "",
-            "tool_calls": message.get("tool_calls", []),
-            "provider_status": status,
-            "provider_finish_reason": choice.get("finish_reason"),
-        }
-        reasoning_text = reasoning_of(message)
-        if reasoning_text:
-            output["reasoning_content"] = reasoning_text
-        if isinstance(body.get("usage"), dict):
-            output["usage"] = body["usage"]
-        if isinstance(body.get("timings"), dict):
-            output["timings"] = body["timings"]
-        return output
-
-    def _complete_stream(self, provider_request: dict[str, Any], timeout: float,
-                         cancel: threading.Event | None, on_start: Callable[[], None],
-                         on_chunk: Callable[[dict[str, Any]], None],
-                         trace_context: Any = None) -> dict[str, Any]:
-        """Read real OpenAI-compatible SSE while forwarding deltas and retaining the full response for validation."""
-        parts = urllib.parse.urlsplit(self.endpoint.rstrip("/") + "/v1/chat/completions")
-        connection_cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
-        connection = connection_cls(parts.hostname, parts.port, timeout=timeout)
-        headers = {"Content-Type": "application/json"}
-        if self.auth_token:
-            headers["Authorization"] = f"Bearer {self.auth_token}"
-        if trace_context is not None and hasattr(trace_context, "to_headers"):
-            headers.update(trace_context.to_headers())
-        payload = json.dumps(provider_request).encode()
-        reader: threading.Thread | None = None
-        messages: queue.Queue[tuple[str, Any]] = queue.Queue()
-        deadline = time.monotonic() + timeout
-        upstream_socket = None
-        response = None
-        try:
-            try:
-                connection.request("POST", parts.path, body=payload, headers=headers)
-                upstream_socket = connection.sock
-                if isinstance(cancel, StreamCancellation):
-                    cancel.bind(upstream_socket)
-                response = connection.getresponse()
-            except ConnectionRefusedError as error:
-                # A refused connection is authoritative evidence no HTTP request was dispatched.
-                raise ProviderError(f"provider connection failed: {error}", pre_generation=True) from error
-            except ConnectionResetError as error:
-                # A reset can occur after request bytes reached the provider, so execution is unknown.
-                raise ProviderError(f"provider connection failed: {error}") from error
-            if response.status >= 400:
-                body = response.read(512).decode(errors="replace")
-                raise ProviderError(f"provider HTTP {response.status}: {body}", status=response.status,
-                                    body=body)
-            on_start()
-
-            def read_events() -> None:
-                data_lines: list[bytes] = []
-                try:
-                    while True:
-                        line = response.readline()
-                        if not line:
-                            if data_lines:
-                                messages.put(("data", b"\n".join(data_lines)))
-                            messages.put(("eof", None))
-                            return
-                        if line in (b"\n", b"\r\n"):
-                            if data_lines:
-                                messages.put(("data", b"\n".join(data_lines)))
-                                data_lines.clear()
-                        elif line.startswith(b"data:"):
-                            data_lines.append(line[5:].strip())
-                except BaseException as error:  # forwarded to the consumer thread
-                    messages.put(("error", error))
-
-            reader = threading.Thread(target=read_events, daemon=True, name="provider-sse-reader")
-            reader.start()
-            content: list[str] = []
-            reasoning: list[str] = []
-            tool_calls: dict[int, dict[str, Any]] = {}
-            finish_reason: str | None = None
-            usage: dict[str, Any] | None = None
-            template = provider_request.get("chat_template_kwargs")
-            thinking = isinstance(template, dict) and template.get("enable_thinking") is True
-            saw_done = False
-            while True:
-                if cancel is not None and cancel.is_set():
-                    raise RequestCancelled()
-                if time.monotonic() >= deadline:
-                    raise TimeoutError("streaming worker call exceeded its deadline")
-                try:
-                    kind, value = messages.get(timeout=0.1)
-                except queue.Empty:
-                    continue
-                if cancel is not None and cancel.is_set():
-                    raise RequestCancelled()
-                if kind == "error":
-                    raise ProviderError(f"provider stream failed: {type(value).__name__}") from value
-                if kind == "eof":
-                    break
-                raw = value.decode(errors="replace")
-                if raw == "[DONE]":
-                    saw_done = True
-                    break
-                try:
-                    event = json.loads(raw)
-                except ValueError as error:
-                    raise ProviderError("provider returned malformed SSE data") from error
-                if event.get("error"):
-                    raise ProviderError("provider SSE error", body=raw)
-                choices = event.get("choices") or []
-                if choices:
-                    if len(choices) != 1 or not isinstance(choices[0], dict):
-                        raise ProviderError("provider stream returned multiple choices for the gateway n=1 contract")
-                    choice = choices[0]
-                    if choice.get("index") != 0:
-                        raise ProviderError("provider stream returned a missing or non-zero choice index for the gateway n=1 contract")
-                    delta = choice.get("delta") or {}
-                    if isinstance(delta.get("content"), str):
-                        content.append(delta["content"])
-                    reasoning_text = reasoning_of(delta)
-                    if reasoning_text:
-                        reasoning.append(reasoning_text)
-                    for call in delta.get("tool_calls") or []:
-                        index = int(call.get("index", 0))
-                        current = tool_calls.setdefault(index, {"id": "", "type": "function", "function": {"name": "", "arguments": ""}})
-                        if call.get("id"):
-                            current["id"] = call["id"]
-                        function = call.get("function") or {}
-                        current["function"]["name"] += function.get("name", "")
-                        current["function"]["arguments"] += function.get("arguments", "")
-                    if choice.get("finish_reason") is not None:
-                        finish_reason = choice["finish_reason"]
-                if isinstance(event.get("usage"), dict):
-                    usage = event["usage"]
-                # A normalized frame: the gateway owns its response id/model and sends its own final frame.
-                if choices:
-                    on_chunk({"choices": [{"index": choices[0].get("index", 0),
-                                            "delta": normalize_reasoning_delta(choices[0].get("delta") or {}, thinking=thinking),
-                                            "finish_reason": None}]})
-            if not saw_done and finish_reason is None:
-                # The connection ended with neither a finish chunk nor [DONE]: the worker died or was killed mid-generation.
-                # Reporting that as a normal "stop" would hand the client a truncated answer as if it were complete.
-                raise ProviderError("provider stream ended before completion") from http.client.IncompleteRead(b"")
-            return {"content": "".join(content), "reasoning_content": "".join(reasoning),
-                    "tool_calls": [tool_calls[i] for i in sorted(tool_calls)], "provider_status": response.status,
-                    "provider_finish_reason": finish_reason, "usage": usage}
-        except (OSError, http.client.HTTPException, ProviderError) as error:
-            if cancel is not None and cancel.is_set():
-                raise RequestCancelled() from error
-            raise
-        finally:
-            if isinstance(cancel, StreamCancellation):
-                cancel.bind(None)
-            # Wake the reader before closing its buffered file, even on a callback exception.
-            if upstream_socket is not None and reader is not None and reader.is_alive():
-                try:
-                    upstream_socket.shutdown(2)
-                except OSError:
-                    pass
-            try:
-                if response is not None:
-                    response.close()
-            finally:
-                connection.close()
-            if reader is not None:
-                reader.join(1.0)
 
 
 @dataclass
@@ -1752,6 +1252,37 @@ class OrchestratorRuntime:
         elif priority not in PRIORITIES:
             priority = "interactive"
 
+        compress = next((v.lower() for k, v in (cache_headers or {}).items()
+                         if k.lower() == "x-aihost-compress-tool-outputs"), None)
+        automatic = public_model == "engineering/auto" and compress is None
+        if ((automatic or compress == "true") and not worker_id and cais_requirement is None
+                and not cancel.is_set() and self.router is not None and "engineering/fast" in self.router.alias_specs
+                and (client is None or (client.permits_model("engineering/fast") and client.permits_pool("minicpm5")))):
+            started = time.monotonic()
+            remaining = min(timeout, deadline_ms / 1000) if deadline_ms is not None else timeout
+
+            def summarize(helper: dict[str, Any]) -> dict[str, Any]:
+                budget = min(5.0, remaining / 3)
+                if budget < 0.1 or cancel.is_set():
+                    return {}
+                # Use normal guardrails, quotas and admission. Do not overwrite the parent trace.
+                token = failures.current.set(failures.FailureContext(failure.route) if failure else None)
+                try:
+                    return self.complete(helper, client=client, timeout=budget, deadline_ms=int(budget * 1000),
+                                         cancel=cancel, priority="batch", reasoning_profile="off")
+                finally:
+                    failures.current.reset(token)
+
+            updated = compact_history(messages, automatic=automatic, explicit=compress == "true", dispatch=summarize)
+            if updated is not messages:
+                messages = updated
+                request = {**request, "messages": messages}
+                estimate = _conservative_prompt_estimate(request)
+            elapsed = time.monotonic() - started
+            timeout = max(0.001, timeout - elapsed)
+            if deadline_ms is not None:
+                deadline_ms = max(0, deadline_ms - int(elapsed * 1000))
+
         session_key = _session_key(messages, client_id) if public_model == "engineering/auto" else None
         sticky = self._sessions.get(session_key) if session_key else None
         # Deterministic Response Cache lookup
@@ -2055,6 +1586,8 @@ class OrchestratorRuntime:
                 try:
                     self.registry_clients_admit(client, pool=target_pool)
                 except QuotaExceeded as error:
+                    self.admission.release(worker.worker_id, ok=True)
+                    self._forget(request_id)
                     self.metrics.admission_rejections_total.inc(code="pool_quota_exceeded", pool=target_pool)
                     self.evidence.append("admission_rejected", request_id=request_id, client_id=client_id, failure_class="pool_quota_exceeded",
                                          trace_id=trace_context.trace_id if trace_context else None, span_id=trace_context.span_id if trace_context else None)
@@ -2449,6 +1982,13 @@ class OrchestratorRuntime:
             except Exception:
                 pass
 
+            if deadline is not None:
+                # Queue time shares the same budget as generation, including helper passes.
+                timeout = min(timeout, deadline - time.monotonic())
+                if timeout <= 0:
+                    release(True)
+                    return self._cancelled(request_id, client_id, route["pool"], "deadline", queued=True)
+
             if original.get("stream"):
                 if not getattr(adapter, "supports_streaming", False) or on_stream_start is None or on_stream_chunk is None:
                     release(False)
@@ -2655,8 +2195,7 @@ class OrchestratorRuntime:
                     ))
                 except Exception:
                     pass
-            if not committed and auto_dispatch and (pool_unavailable or error.status in (502, 503, 504)
-                    or error.pre_generation or isinstance(error.__cause__, (OSError, http.client.HTTPException))):
+            if can_failover(error, auto=auto_dispatch, committed=committed):
                 return {"status": "blocked", "failure_class": "provider", "request_id": request_id,
                         "http_status": 503, "_failover": True}
             if error.pre_generation and not committed:
@@ -2672,7 +2211,7 @@ class OrchestratorRuntime:
             self.health.record_worker_observation(worker.worker_id, healthy=False, duration=call_duration, error=str(error))
             self.evidence.append("execution_failed", request_id=request_id, client_id=client_id, worker_id=worker.worker_id,
                                  failure_class="worker", error=type(error).__name__)
-            if auto_dispatch and not committed and isinstance(error, (OSError, http.client.HTTPException)):
+            if can_failover(error, auto=auto_dispatch, committed=committed):
                 return {"status": "blocked", "failure_class": "worker", "request_id": request_id,
                         "http_status": 503, "_failover": True}
             return {"status": "blocked", "failure_class": "worker", "request_id": request_id}

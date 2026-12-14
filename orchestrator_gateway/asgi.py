@@ -991,7 +991,7 @@ class AsgiServerWrapper:
             "limit_concurrency": int(os.environ.get("ORCHESTRATOR_HTTP_CONNECTION_LIMIT", "128")),
             # Idle HTTP reuse between turns, independent of in-flight SSE.
             "timeout_keep_alive": 75,
-            "timeout_graceful_shutdown": float(os.environ.get("ORCHESTRATOR_SHUTDOWN_GRACE_SECONDS", "600")),
+            "timeout_graceful_shutdown": float(os.environ.get("ORCHESTRATOR_SHUTDOWN_GRACE_SECONDS", "30")),
             "proxy_headers": False,
         }
         if ssl_keyfile and ssl_certfile:

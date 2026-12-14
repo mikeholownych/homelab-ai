@@ -1218,3 +1218,60 @@ def test_recovered_upstream_trace(auto_runtime, monkeypatch, tmp_path):
     data = json.loads(trace.read_text())
     assert data["status_code"] == 503 and data["estimated_tokens"] > 0
     assert data["routed_model"] == "engineering/minicpm5"
+
+
+@pytest.mark.parametrize("header,size,expected", [("TRUE", 2000, True), (None, 26000, True), (None, 2000, False)])
+def test_compress_stale_tools(auto_runtime, header, size, expected):
+    from unittest.mock import Mock
+    from copy import deepcopy
+    calls = []
+    def complete(request, timeout, **kwargs):
+        calls.append((request, timeout))
+        return {"content": '{"0":"found 3 files"}', "tool_calls": [], "finish_reason": "stop"}
+
+    for worker in auto_runtime.adapters:
+        auto_runtime.adapters[worker] = Mock(complete=complete)
+    messages = [{"role": "user", "content": "check files"},
+                {"role": "tool", "tool_call_id": "a", "content": "1" * size},
+                {"role": "tool", "tool_call_id": "b", "content": "recent A"},
+                {"role": "tool", "tool_call_id": "c", "content": "recent B"}]
+    original = deepcopy(messages)
+    result = auto_runtime.complete({"model": "engineering/auto", "messages": messages},
+                                   cache_headers={"x-aihost-compress-tool-outputs": header} if header else {})
+    assert result["status"] == "ok"
+    assert messages == original and len(calls) == 1 + int(expected)
+    final = calls[-1][0]["messages"]
+    assert final[-2:] == original[-2:] and final[1]["tool_call_id"] == "a"
+    if expected:
+        helper, timeout = calls[0]
+        assert timeout <= 5 and helper["max_tokens"] <= 512
+        assert helper["chat_template_kwargs"]["enable_thinking"] is False
+        assert "recent A" not in str(helper)
+        assert "found 3 files" in final[1]["content"] and len(final[1]["content"]) < size
+    else:
+        assert final == original
+
+
+def test_compression_fallback(auto_runtime):
+    from orchestrator_runtime import ProviderError
+    from unittest.mock import Mock
+    adapter = Mock(complete=Mock(side_effect=[ProviderError("down", status=400), {"content": "ok", "tool_calls": []}]))
+    auto_runtime.adapters["minicpm5"] = adapter
+    messages = [{"role": "tool", "content": "abc" * 500} for _ in range(3)]
+    result = auto_runtime.complete({"model": "engineering/auto", "messages": messages},
+                                   cache_headers={"X-AIHost-Compress-Tool-Outputs": "true"})
+    assert result["status"] == "ok"
+    assert adapter.complete.call_count == 2
+    assert adapter.complete.call_args.args[0]["messages"] == messages
+
+
+def test_helper_pool_rejection_releases_slot(auto_runtime):
+    from orchestrator_runtime.clients import Client, QuotaExceeded
+    from unittest.mock import Mock
+    client = Client("bounded", "", frozenset({"workload"}), pool_quotas={"minicpm5": {}})
+    auto_runtime.registry_clients_admit = Mock(side_effect=[None, QuotaExceeded("limited", 1)])
+    result = auto_runtime.complete({"model": "engineering/fast", "messages": [{"role": "user", "content": "hi"}]},
+                                   client=client, reasoning_profile="off")
+    assert result["status"] == "limited"
+    assert auto_runtime.admission.inflight("minicpm5") == 0
+    assert auto_runtime.inflight_count() == 0

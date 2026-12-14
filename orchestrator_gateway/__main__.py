@@ -280,7 +280,7 @@ def main() -> None:
             remote.socket = context.wrap_socket(remote.socket, server_side=True)
             servers.append(remote)
 
-    grace = float(os.environ.get("ORCHESTRATOR_SHUTDOWN_GRACE_SECONDS", "600"))
+    grace = float(os.environ.get("ORCHESTRATOR_SHUTDOWN_GRACE_SECONDS", "30"))
 
     def stop_sequence() -> None:  # R12
         runtime.begin_shutdown()

@@ -63,7 +63,7 @@ orchestrator_gateway_cais_source_dir: "{{ inventory_dir }}/cais"
 orchestrator_gateway_cais_dir: /var/lib/aihost/cais
 orchestrator_gateway_prompt_policy: hash
 # R12: graceful stop waits this long for in-flight work (sized to the longest bounded generation).
-orchestrator_gateway_shutdown_grace_seconds: 600
+orchestrator_gateway_shutdown_grace_seconds: 30
 # Must equal the worker --reasoning-budget-message (Design 02 telemetry detects exhaustion by it).
 orchestrator_gateway_reasoning_budget_message: >-
   Reasoning budget exhausted. Stop reasoning now and write the final answer in the required format.

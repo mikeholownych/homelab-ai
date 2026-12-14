@@ -112,3 +112,8 @@ verify:
 .PHONY: install-hooks
 install-hooks:
 	git config --local core.hooksPath .githooks
+
+.PHONY: canary-image
+canary-image: export CANARY_IMAGE := $(value IMAGE)
+canary-image:
+	@scripts/canary-worker-image "$$CANARY_IMAGE"
