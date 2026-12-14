@@ -35,6 +35,7 @@ from .chat_contract import (ChatContractError, execution_status_for, resolve_rea
                             retryable_for, validate_chat_request)
 
 _EXECUTOR_LOCK = threading.Lock()
+SSE_HEARTBEAT_SECONDS = 10.0
 
 _STATUS = {
     "rejected": 400,
@@ -449,9 +450,11 @@ def create_asgi_gateway(
                 try:
                     if adapter:
                         yield adapter.event("created", response=adapter.data)
+                    last_activity = time.monotonic()
                     while not future.done() or not stream_queue.empty():
                         try:
                             item = await asyncio.wait_for(stream_queue.get(), timeout=0.05)
+                            last_activity = time.monotonic()
                             if adapter:
                                 for choice in item["choices"]:
                                     for event in adapter.delta(choice.get("delta") or {}):
@@ -459,6 +462,13 @@ def create_asgi_gateway(
                                 continue
                             yield f"data: {json.dumps(item, separators=(',', ':'))}\n\n".encode("utf-8")
                         except asyncio.TimeoutError:
+                            # SSE comments keep quiet streams alive without producing
+                            # model deltas, changing TTFT or committing early errors.
+                            now = time.monotonic()
+                            if (now - last_activity >= SSE_HEARTBEAT_SECONDS
+                                    and not future.done() and not sync_cancel.is_set()):
+                                yield b": keep-alive\n\n"
+                                last_activity = now
                             continue
 
                     res = await future
@@ -953,6 +963,8 @@ class AsgiServerWrapper:
             "log_level": log_level,
             "access_log": False,
             "limit_concurrency": int(os.environ.get("ORCHESTRATOR_HTTP_CONNECTION_LIMIT", "128")),
+            # Idle HTTP reuse between turns, independent of in-flight SSE.
+            "timeout_keep_alive": 75,
             "timeout_graceful_shutdown": float(os.environ.get("ORCHESTRATOR_SHUTDOWN_GRACE_SECONDS", "600")),
             "proxy_headers": False,
         }

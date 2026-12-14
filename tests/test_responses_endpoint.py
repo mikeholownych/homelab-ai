@@ -167,3 +167,34 @@ def test_auto_error_headers(gateway, path, stream):
     assert response.status_code == 400
     assert response.headers["X-AIHost-Routed-Model"] == "none"
     assert response.headers["X-AIHost-Route-Reason"] == "not_dispatched"
+
+
+def test_gateway_reuse_window():
+    from orchestrator_gateway.asgi import AsgiServerWrapper
+
+    server = AsgiServerWrapper(Mock(), "127.0.0.1", 0)
+    assert server.config.timeout_keep_alive == 75
+
+
+@pytest.mark.parametrize("path", [URL, "/v1/chat/completions"])
+def test_quiet_prefill_sends_comments_before_first_delta(gateway, monkeypatch, path):
+    import threading
+    from orchestrator_gateway import asgi
+
+    client, complete = gateway
+    monkeypatch.setattr(asgi, "SSE_HEARTBEAT_SECONDS", 0.05, raising=False)
+
+    def delayed(body, **kwargs):
+        kwargs["on_stream_start"]({"id": "chatcmpl-test", "model": MODEL, "worker_id": "peer"})
+        threading.Event().wait(0.3)  # Bounded simulated prefill with no provider deltas.
+        kwargs["on_stream_chunk"]({"choices": [{"delta": {"content": "ok"}}]})
+        return {"status": "ok", "response": {"model": MODEL, "choices": [
+            {"message": {"content": "ok"}, "finish_reason": "stop"}]}}
+
+    complete.side_effect = delayed
+    fields = {"input": "go"} if path == URL else {"messages": [{"role": "user", "content": "go"}]}
+    response = client.post(path, headers=AUTH, json={"model": MODEL, "stream": True, **fields})
+    assert response.status_code == 200
+    before, heartbeat, after = response.text.partition(": keep-alive\n\n")
+    assert heartbeat and '"ok"' not in before and '"ok"' in after
+    assert "response.completed" in after if path == URL else after.endswith("data: [DONE]\n\n")
