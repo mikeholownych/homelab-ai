@@ -38,3 +38,26 @@
     daemon_reload: "{{ dual_gpu_limits.changed or dual_gpu_units.changed }}"
     enabled: true
     state: started
+
+- name: Install read-only device-specific VRAM diagnostic
+  ansible.builtin.copy:
+    src: vram_precheck.py
+    dest: /usr/local/libexec/aihost-vram-precheck
+    mode: "0755"
+
+- name: Schedule advisory VRAM checks at the next worker start
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.service }}.service.d/95-vram.conf"
+    mode: "0644"
+    content: |
+      [Service]
+      ExecStartPre=-+/usr/local/libexec/aihost-vram-precheck {{ item.gpu }}
+  loop:
+    - {service: aihost-llama-gpu0, gpu: 0}
+    - {service: aihost-strata-worker, gpu: 1}
+  register: gpu_prechecks
+
+- name: Reload prechecks without activating workers
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: gpu_prechecks.changed

@@ -1,4 +1,11 @@
 ---
+- name: Stage Strix Halo boot and memory settings
+  ansible.builtin.import_tasks: stage.yml
+  when:
+    - inventory_hostname == "ai-ms-s1-max-01"
+    - hrx_loom_enabled | bool
+  tags: [gpu_stage]
+
 - name: Enforce the qualified device, slot and context envelope before activation
   ansible.builtin.assert:
     that: inventory_hostname | valid_worker_limits(vars)

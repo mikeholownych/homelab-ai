@@ -29,7 +29,7 @@ from .capabilities import intersect, requirements as capability_requirements
 from .capacity import CapacityTracker
 from .circuit_breaker import CircuitBreakerRegistry
 from .clients import Client, ClientRegistry, QuotaExceeded, clamp_priority
-from .engines import LlamaCppAdapter, adapter_for
+from .engines import LlamaCppAdapter, adapter_for, effective_expiry
 from .evidence import EvidenceStore, scrub
 from .guardrails import GuardrailScanner, SECRET_PATTERNS
 from .health import HealthManager
@@ -259,7 +259,7 @@ class WorkerRecord:
     def eligible(self, required: frozenset[str], context_tokens: int, concurrency: int) -> bool:
         if self.status not in {"measured", "provisional", "qualified"} or not self.healthy:
             return False
-        if datetime.fromisoformat(self.valid_until.replace("Z", "+00:00")) <= datetime.now(timezone.utc):
+        if datetime.fromisoformat(effective_expiry(self).replace("Z", "+00:00")) <= datetime.now(timezone.utc):
             return False
         return (
             required <= self.capabilities
@@ -1157,7 +1157,7 @@ class OrchestratorRuntime:
             "runtime_image_digest": record.runtime_image_digest if record else None,
             "revision": record.revision if record else None,
             "qualification_status": record.status if record else None,
-            "valid_until": record.valid_until if record else None,
+            "valid_until": effective_expiry(record) if record else None,
             "reasoning_budget": record.reasoning_budget if record else None,
             "capacity": None if state is None else {
                 **state.as_dict(), "inflight": self.admission.inflight(worker_id),

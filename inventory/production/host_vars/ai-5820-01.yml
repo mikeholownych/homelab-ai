@@ -356,9 +356,9 @@ inference_policy_gateway_client_cidrs: [10.0.8.95/32, 10.0.8.6/32]
 inference_policy_enabled: true
 inference_origin_retire_onhost_tools: true
 orchestrator_gateway_auto_context_limit: 131072
-orchestrator_gateway_release_id: t5820-gateway-sha256-33cd5b5ca25d700f981f3050a617ec3e2dd2a2d8c8b583ad81061bd8c732e10d
+orchestrator_gateway_release_id: t5820-gateway-sha256-efaac432455807e973e7f2fa12359c47be06080c8f11387d4532b9299991fe7a
 orchestrator_gateway_release_dir: >-
-  /var/lib/aihost/releases/t5820-gateway-sha256-33cd5b5ca25d700f981f3050a617ec3e2dd2a2d8c8b583ad81061bd8c732e10d
+  /var/lib/aihost/releases/t5820-gateway-sha256-efaac432455807e973e7f2fa12359c47be06080c8f11387d4532b9299991fe7a
 # Two MiniCPM5 slots, one deep slot, and 64 Loom peer slots, with 32 queued requests in each active pool.
 orchestrator_gateway_http_dispatch_limit: 163
 orchestrator_gateway_http_client_dispatch_limit: 163
@@ -556,9 +556,12 @@ orchestrator_gateway_model_aliases:
   # not match the live profile identity. Rollback to Qwen3.6 lead: mode off, answer_allowance 8192.
   engineering/lead: {pool: loom, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
   engineering/deep: {pool: deep, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
+  engineering/reason: {pool: deep, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
   engineering/minicpm5: {pool: minicpm5, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
+  engineering/fast: {pool: minicpm5, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
   # Explicit production route to MS-S1's single-GPU HRX Loom/Qwen4 worker; auto routing remains benchmark-governed.
   engineering/qwen4-loom: {pool: loom, reasoning: {mode: "off", answer_allowance: 8192}}
+  engineering/long: {pool: loom, reasoning: {mode: "off", answer_allowance: 8192}}
   # Operator decision 2026-10-11 (V5): lead reasoning stays off by default; 8192 (the Q-BUDGET choice) is opt-in for
   # demanding tasks through this alias. The observed gain was 6.7 points at 2-3x time per task.
   # Track L cutover: the Qwen3.8 lead worker is capped at reasoning_budget 4096, so a request for 8192 here is clamped
@@ -698,7 +701,7 @@ orchestrator_gateway_workers:
     capabilities: [navigation, reasoning]
     context_limit: 1048576
     max_concurrency: 64
-    resource_envelope: {source: ms1-model-card, text_rows: 4, memory_limit_bytes: 60129542144}
+    resource_envelope: {source: ms1-model-card, text_rows: 4, memory_limit_bytes: 52613349376}
     evidence_ids: [qwen4-loom-ms1-model-card-20261208, hrx-loom-qwen4-ms1-direct-smoke-20261208,
                    qwen4-loom-ms1-direct-probe-20261209T073926Z, qwen4-loom-ms1-direct-revalidation-20261210T094837Z,
                    qwen4-loom-ms1-context-38k-20261211T0840Z, qwen4-loom-ms1-admission-96-20261211T0918Z,

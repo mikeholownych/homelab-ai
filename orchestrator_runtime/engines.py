@@ -17,10 +17,34 @@ import urllib.error
 import urllib.request
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 
 import httpx
+
+ATTESTATIONS = Path("/var/lib/aihost-attestations")
+
+
+def effective_expiry(worker: Any) -> str:
+    """Honor only a recent success for this qualified worker and artifact identity."""
+    original = worker.valid_until
+    if worker.status != "qualified" or Path(worker.worker_id).name != worker.worker_id:
+        return original
+    try:
+        record = json.loads((ATTESTATIONS / (worker.worker_id + ".json")).read_text())
+        if any(record[key] != getattr(worker, key) for key in (
+                "worker_id", "model_id", "revision", "artifact_digest", "runtime_image_digest", "endpoint")):
+            return original
+        checked = datetime.fromisoformat(record["checked_at"])
+        expiry = datetime.fromisoformat(record["valid_until"])
+        if (checked <= datetime.now(timezone.utc) and expiry == checked + timedelta(days=14)
+                and expiry > datetime.fromisoformat(original.replace("Z", "+00:00"))):
+            return record["valid_until"]
+    except (OSError, ValueError, KeyError, TypeError, OverflowError):
+        pass
+    return original
+
 
 # Request fields that change the rendered prompt (and therefore the token count). Sampling parameters do not.
 _TEMPLATE_FIELDS = ("messages", "tools", "tool_choice", "parallel_tool_calls", "chat_template_kwargs", "response_format")

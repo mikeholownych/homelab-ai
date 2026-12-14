@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly gateway route qualification renewal
+
+[Timer]
+OnCalendar=weekly
+Persistent=true
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

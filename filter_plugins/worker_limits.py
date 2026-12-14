@@ -7,6 +7,20 @@ def _within(value: Any, limit: int) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and 0 < value <= limit
 
 
+def conflicting_gpu_ports(values: dict[str, Any]) -> list[int]:
+    """Compare active llama ports with either instance-based or legacy Strata."""
+    if not values.get("llama_cpp_container_enabled") or not values.get("strata_worker_enabled"):
+        return []
+
+    def ports(workers):
+        return {int(w["port"]) for w in workers if w.get("enabled", True)
+                and w.get("state", "started") not in ("stopped", "absent")}
+
+    llama = values["llama_cpp_container_workers"].values()
+    strata = values.get("strata_worker_instances") or values.get("strata_workers")
+    return sorted(ports(llama) & ports(strata or [{"port": values.get("strata_worker_port", 8001)}]))
+
+
 def valid_worker_limits(host: str, values: dict[str, Any]) -> bool:
     if host == "ai-5820-01":
         workers = values["llama_cpp_container_workers"]
@@ -69,7 +83,7 @@ def valid_worker_limits(host: str, values: dict[str, Any]) -> bool:
         if (
             values["hrx_loom_device"] != "amdgpu://?completion_spin_ns=4294967295"
             or not values["hrx_loom_exclusive"]
-            or not _within(values["hrx_loom_memory_bytes"], 60129542144)
+            or not _within(values["hrx_loom_memory_bytes"], 52613349376)
         ):
             return False
         identity, gpu, slots, context = (
@@ -136,6 +150,7 @@ def transfer_budget(now: int, deadline: int | None) -> int:
 class FilterModule:
     def filters(self) -> dict:
         return {
+            "conflicting_gpu_ports": conflicting_gpu_ports,
             "transfer_budget": transfer_budget,
             "valid_worker_limits": valid_worker_limits,
             "pins_match_routes": pins_match_routes,

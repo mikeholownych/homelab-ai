@@ -14,7 +14,7 @@ hrx_loom_venv: /var/lib/local-ai/hrx-loom/venv
 hrx_loom_model_dir: /var/lib/local-ai/models/loom/Qwen4-35B-A3B
 hrx_loom_listen: 127.0.0.1:8080
 hrx_loom_device: "amdgpu://?completion_spin_ns=4294967295"
-hrx_loom_memory_bytes: 60129542144
+hrx_loom_memory_bytes: 52613349376
 hrx_loom_service: aihost-hrx-loom.service
 hrx_loom_watchdog_service: aihost-hrx-loom-watchdog.service
 hrx_loom_watchdog_timer: aihost-hrx-loom-watchdog.timer

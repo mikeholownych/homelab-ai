@@ -86,7 +86,8 @@ def test_ms_s1_gateway_exposes_only_the_exclusive_qwen4_loom_route():
     assert hv["orchestrator_gateway_tls_sans"] == ["IP:10.0.8.6", "DNS:ai-ms-s1-max-01"]
 
     aliases = hv["orchestrator_gateway_model_aliases"]
-    assert aliases == {"engineering/qwen4-loom": {"pool": "loom", "reasoning": {"mode": "off", "answer_allowance": 8192}}}
+    assert aliases == {"engineering/qwen4-loom": {
+        "pool": "loom", "reasoning": {"mode": "on", "budget": 4096, "answer_allowance": 8192}}}
 
     routes = hv["orchestrator_gateway_routes"]
     assert [route["id"] for route in routes] == ["qwen4-loom", "default"]
@@ -166,7 +167,7 @@ def test_5820_routes_to_the_remote_ms_s1_loom_worker_and_keeps_hip_stopped():
     ids = [route["id"] for route in hv["orchestrator_gateway_routes"]]
     assert "interactive-rocm" not in routes
     assert routes["default"]["pool"] == "loom"
-    assert routes["engineering-auto"]["fallback"] == ["deep"]
+    assert routes["engineering-auto"]["fallback"] == ["loom", "deep"]
 
     workers = {w["worker_id"]: w for w in hv["orchestrator_gateway_workers"]}
     assert set(workers) == {
@@ -201,14 +202,14 @@ def test_ms_s1_rocm_reasoning_control_is_verified_for_the_deployed_artifact():
     }
 
 
-def test_5820_engineering_auto_quality_first_across_peers():
+def test_5820_engineering_auto_fast_first_across_peers():
     hv = load("inventory/production/host_vars/ai-5820-01.yml")
     routes = {r["id"]: r for r in hv["orchestrator_gateway_routes"]}
     auto = routes["engineering-auto"]
     assert auto["match"] == {"model": ["engineering/auto"]}
-    assert auto["strategy"] == "quality_first"
-    assert auto["pool"] == "loom"
-    assert set(auto["fallback"]) == {"deep"}
+    assert auto["pool"] == "minicpm5"
+    assert auto["fallback"] == ["loom", "deep"]
+    assert auto["max_queue_wait_ms"] == 100
     assert auto.get("fallback_on_saturation") is True
     ids = [r["id"] for r in hv["orchestrator_gateway_routes"]]
     assert ids.index("engineering-auto") < ids.index("default")

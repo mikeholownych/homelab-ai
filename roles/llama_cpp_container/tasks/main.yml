@@ -1,4 +1,10 @@
 ---
+- name: Reject overlapping enabled llama.cpp and Strata ports before changing either worker
+  ansible.builtin.assert:
+    that: vars | conflicting_gpu_ports | length == 0
+    fail_msg: "Conflicting GPU worker ports {{ vars | conflicting_gpu_ports }}"
+  tags: [gpu_stage]
+
 - name: Enforce the qualified device, slot and context envelope before activation
   ansible.builtin.assert:
     that: inventory_hostname | valid_worker_limits(vars)

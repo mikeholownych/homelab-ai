@@ -1,0 +1,50 @@
+---
+- name: Select explicitly qualified production routes
+  ansible.builtin.set_fact:
+    canary_routes: "{{ canary_routes | default([]) + [item] }}"
+  loop: "{{ orchestrator_gateway_workers }}"
+  when:
+    - item.status | default('measured') == 'qualified'
+    - item.state | default('running') == 'running'
+    - item.role | default('production') == 'production'
+  no_log: true
+
+- name: Create a directory for the canary helper
+  ansible.builtin.file:
+    path: /usr/local/libexec
+    state: directory
+    mode: "0755"
+
+- name: Install the bounded canary
+  ansible.builtin.copy:
+    src: canary.py
+    dest: /usr/local/libexec/aihost-qualification-canary.py
+    mode: "0755"
+
+- name: Install route metadata without credential contents
+  ansible.builtin.copy:
+    content: "{{ canary_routes | to_nice_json }}"
+    dest: /etc/local-ai/orchestrator/canary.json
+    mode: "0600"
+  no_log: true
+
+- name: Install qualification service
+  ansible.builtin.template:
+    src: canary.service.j2
+    dest: /etc/systemd/system/aihost-qualification-canary.service
+    mode: "0644"
+  register: canary_service
+
+- name: Install weekly schedule
+  ansible.builtin.copy:
+    src: canary.timer
+    dest: /etc/systemd/system/aihost-qualification-canary.timer
+    mode: "0644"
+  register: canary_timer
+
+- name: Enable weekly attestation checks
+  ansible.builtin.systemd_service:
+    name: aihost-qualification-canary.timer
+    daemon_reload: "{{ canary_service.changed or canary_timer.changed }}"
+    enabled: true
+    state: started

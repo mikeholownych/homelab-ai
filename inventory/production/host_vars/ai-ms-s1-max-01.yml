@@ -167,7 +167,8 @@ hrx_loom_enabled: true
 hrx_loom_exclusive: true
 hrx_loom_worker_id: ms-s1-hrx-loom-qwen4
 hrx_loom_listen: 127.0.0.1:18080
-hrx_loom_memory_bytes: 60129542144 # 56 GiB; leaves about 5.3 GiB free on the 61.3 GiB GTT device.
+hrx_loom_memory_bytes: 52613349376 # 49 GiB leaves 12.3 GiB of the measured 61.3 GiB GTT.
+hrx_loom_lockup_timeout_ms: 60000
 
 # capability-mix bolt-ons (not yet enabled; no unit, worker record, alias or firewall rule exists for them):
 # r-ocr: GLM-OCR llama.cpp multimodal, on demand, 127.0.0.1:8021 (research/capability-mix/r-ocr-lab.md)
@@ -206,9 +207,9 @@ orchestrator_gateway_tls_controller_trust_store_enabled: false
 orchestrator_gateway_remote_client_cidrs: [10.0.8.95/32, 10.0.8.5/32]
 # Release id names the commit whose gateway code ships here (tests/test_gateway_release_identity.py); the artifact is
 # identical to the one deployed on ai-5820-01.
-orchestrator_gateway_release_id: ms-s1-gateway-sha256-33cd5b5ca25d700f981f3050a617ec3e2dd2a2d8c8b583ad81061bd8c732e10d
+orchestrator_gateway_release_id: ms-s1-gateway-sha256-efaac432455807e973e7f2fa12359c47be06080c8f11387d4532b9299991fe7a
 orchestrator_gateway_release_dir: >-
-  /var/lib/aihost/releases/ms-s1-gateway-sha256-33cd5b5ca25d700f981f3050a617ec3e2dd2a2d8c8b583ad81061bd8c732e10d
+  /var/lib/aihost/releases/ms-s1-gateway-sha256-efaac432455807e973e7f2fa12359c47be06080c8f11387d4532b9299991fe7a
 # Same existing Homelab-AI Tempo OTLP receiver as the 5820 gateway; verified reachable from MS-S1.
 orchestrator_gateway_otlp_endpoint: "http://10.0.8.2:4318/v1/traces"
 orchestrator_gateway_otlp_service_name: "aihost-gateway"
@@ -361,7 +362,7 @@ orchestrator_gateway_workers:
       source: loom-card-and-live-status
       initial_rows: 4
       http_connection_limit: 64
-      memory_limit_bytes: 60129542144
+      memory_limit_bytes: 52613349376
     evidence_ids: [qwen4-loom-ms1-model-card-20261208, hrx-loom-qwen4-ms1-direct-smoke-20261208,
                    qwen4-loom-ms1-direct-probe-20261209T073926Z, qwen4-loom-ms1-direct-revalidation-20261210T094837Z,
                    qwen4-loom-ms1-context-38k-20261211T0840Z, qwen4-loom-ms1-admission-96-20261211T0918Z,
