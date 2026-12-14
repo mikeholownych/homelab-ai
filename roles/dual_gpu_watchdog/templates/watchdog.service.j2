@@ -1,0 +1,14 @@
+[Unit]
+Description=Recover faulted T5820 GPU workers
+After=aihost-llama-gpu0.service aihost-strata-worker.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=29s
+RuntimeDirectory=aihost-dual-gpu-watchdog
+RuntimeDirectoryPreserve=yes
+RuntimeDirectoryMode=0700
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ExecStart=/usr/bin/python3 /usr/local/libexec/aihost-dual-gpu-watchdog.py --dual-gpu

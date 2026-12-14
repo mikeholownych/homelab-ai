@@ -1,11 +1,17 @@
 """One local fault check. Limit restart attempts, never healthy timer ticks."""
 import http.client
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
 import time
 
+DUAL_GPU = {
+    "aihost-llama-gpu0.service": "b0-live-minicpm5-gpu0",  # 127.0.0.1:8002
+    "aihost-strata-worker.service": "b0-live-strata-deep-worker",  # 127.0.0.1:8001
+}
+SYCL_FAULTS = ("CL_OUT_OF_RESOURCES", "ZE_RESULT_ERROR_DEVICE_LOST")
 HISTORY = Path("/run/aihost-loom-watchdog/history")
 
 
@@ -47,31 +53,45 @@ def invocation(unit: str) -> str:
     return fields.get("InvocationID", "") if fields.get("ActiveState") == "active" else ""
 
 
-def check(unit: str, worker: str) -> None:
+def check(unit: str, worker: str, *, history: Path | None = None,
+          faults: tuple[str, ...] = ("driver_failure", "DATA_LOSS(15)")) -> None:
     current = invocation(unit)
     if not current:
         return
     # Scope the overlapping journal windows to this process lifetime.
     journal = subprocess.run(["journalctl", "_SYSTEMD_UNIT=" + unit, "_SYSTEMD_INVOCATION_ID=" + current,
                               "--since", "45 seconds ago", "--no-pager", "-o", "cat",
-                              "--grep", r"driver_failure|DATA_LOSS\(15\)", "-n", "1"],
+                              "--grep", "|".join(map(re.escape, faults)), "-n", "1"],
                              capture_output=True, timeout=4)
     if journal.returncode not in (0, 1):
         raise RuntimeError("journal query failed")
-    driver_fault = journal.returncode == 0 and (b"driver_failure" in journal.stdout or b"DATA_LOSS(15)" in journal.stdout)
+    driver_fault = journal.returncode == 0 and any(f.encode() in journal.stdout for f in faults)
     if not driver_fault and not unhealthy(worker):
         return
     if invocation(unit) != current:
         return
-    if not reserve(HISTORY, time.monotonic()):
-        print("Loom recovery suppressed by restart limit")
+    if not reserve(history or HISTORY, time.monotonic()):
+        print(unit, "recovery suppressed by restart limit")
         return
-    print("Loom recovery requested", "driver fault" if driver_fault else "gateway failures")
+    print(unit, "recovery requested", "driver fault" if driver_fault else "gateway failures")
     subprocess.run(["systemctl", "--no-block", "try-restart", unit], timeout=3, check=True)
 
 
+def main(args: list[str]) -> int:
+    dual = args == ["--dual-gpu"]
+    targets = DUAL_GPU.items() if dual else [(args[0], args[1])]
+    result = 0
+    for unit, worker in targets:
+        try:
+            if dual:
+                check(unit, worker, history=Path("/run/aihost-dual-gpu-watchdog") / unit, faults=SYCL_FAULTS)
+            else:
+                check(unit, worker)
+        except Exception as exc:
+            print(unit, "watchdog check failed", type(exc).__name__, file=sys.stderr)
+            result = 1
+    return result
+
+
 if __name__ == "__main__":
-    try:
-        check(*sys.argv[1:])
-    except Exception as exc:
-        sys.exit("Loom watchdog check failed: " + type(exc).__name__)
+    sys.exit(main(sys.argv[1:]))

@@ -42,6 +42,7 @@ from .tracing import OTLPTraceExporter, Span, TraceContext
 SAFETY_MARGIN_TOKENS = 16
 # Smallest completion worth dispatching; below this the request is rejected as context overflow instead.
 MIN_COMPLETION_TOKENS = 64
+LOOM_WARMUP_SECONDS = 60
 AUTO_MIN_HEADROOM = 1024
 AUTO_PROMPT_LIMIT = 115000
 # Remembered requests for outcome reporting (R10) and escalation lookups (R3).
@@ -364,13 +365,26 @@ def _cached_prompt_tokens(output: dict[str, Any]) -> int | None:
 
 class ProviderError(RuntimeError):
     """A worker call failed. ``pre_generation`` is True only when the worker provably produced nothing (the connection
-    was refused, or it answered 503 before generating): only those failures may be retried elsewhere (R7)."""
+    was refused). Auto routing separately tracks whether any client output has been committed."""
 
     def __init__(self, message: str, *, status: int | None = None, body: str = "", pre_generation: bool = False) -> None:
         super().__init__(message)
         self.status = status
         self.body = body
         self.pre_generation = pre_generation
+
+    def pool_unavailable(self) -> bool:
+        """Recognize Loom and child gateway error envelopes without matching arbitrary text."""
+        raw = self.body.strip() or str(self)
+        try:
+            payload = json.loads(raw)
+        except ValueError:
+            payload = raw
+        if isinstance(payload, dict):
+            payload = payload.get("error", payload)
+        if isinstance(payload, dict):
+            payload = payload.get("code") or payload.get("type") or payload.get("message")
+        return payload in ("pool_unavailable", "warming")
 
 
 class RequestCancelled(RuntimeError):
@@ -605,6 +619,8 @@ class OpenAIProviderAdapter:
                     event = json.loads(raw)
                 except ValueError as error:
                     raise ProviderError("provider returned malformed SSE data") from error
+                if event.get("error"):
+                    raise ProviderError("provider SSE error", body=raw)
                 choices = event.get("choices") or []
                 if choices:
                     if len(choices) != 1 or not isinstance(choices[0], dict):
@@ -638,7 +654,7 @@ class OpenAIProviderAdapter:
             if not saw_done and finish_reason is None:
                 # The connection ended with neither a finish chunk nor [DONE]: the worker died or was killed mid-generation.
                 # Reporting that as a normal "stop" would hand the client a truncated answer as if it were complete.
-                raise ProviderError("provider stream ended before completion")
+                raise ProviderError("provider stream ended before completion") from http.client.IncompleteRead(b"")
             return {"content": "".join(content), "reasoning_content": "".join(reasoning),
                     "tool_calls": [tool_calls[i] for i in sorted(tool_calls)], "provider_status": response.status,
                     "provider_finish_reason": finish_reason, "usage": usage}
@@ -907,6 +923,7 @@ class OrchestratorRuntime:
         self.shutting_down = threading.Event()
         self._lock = threading.RLock()
         self._inflight: dict[str, dict[str, Any]] = {}
+        self._warming_since: dict[str, float] = {}
         self._inflight_lock = threading.Lock()
         self._outcome_index: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self._outcome_totals: dict[tuple[str, str, str], dict[str, int]] = {}
@@ -1238,11 +1255,11 @@ class OrchestratorRuntime:
         states = [self.capacity.state(w["worker_id"]) for w in workers]
         known = [s for s in states if s is not None]
         context = min((s.ctx_per_slot for s in known), default=0)
-        # A dedicated long-context rule guarantees large requests cannot land on smaller pools.
+        # Advertise the long-context primary. Each smaller fallback must pass its own fit check.
         if name == "engineering/auto" and self.router and name not in self.router.alias_specs:
             ceiling = max((s.ctx_per_slot for s in known), default=0)
             long_route = self.router.decide(model=name, task_class=None, has_tools=False, prompt_tokens=ceiling)
-            if len(long_route.pools) == 1:
+            if len(long_route.pools) == 1 or long_route.rule_id == "engineering-auto-long":
                 context = min((s.ctx_per_slot for w, s in zip(workers, states)
                                if s and w["pool"] == long_route.pool), default=0)
         if name == "engineering/auto":
@@ -1327,6 +1344,9 @@ class OrchestratorRuntime:
         load = self._pool_load_snapshot()
         busy = {pool for pool, state in load.items() if state["capacity"]
                 and state["active"] >= state["capacity"]}
+        if rule == "engineering-auto-long":
+            # Local pools are fit-checked backups only, even on a prefix hit.
+            return pools, reason
         if warm and warm.pool in pools and warm.pool not in busy and warm.worker_id not in self.admission.drained():
             pools = [warm.pool, *(p for p in pools if p != warm.pool)]
             reason = "prefix_affinity"
@@ -1794,6 +1814,7 @@ class OrchestratorRuntime:
         any_candidate = False
         excluded: set[str] = set()
         retried = False
+        retry_failure = None
         index = 0
         while index < len(pools):
             pool = pools[index]
@@ -1915,7 +1936,9 @@ class OrchestratorRuntime:
             route_now = {**route, "pool": target_pool, "fallback_used": index > 0 and not route.get("canary")}
             if auto:
                 route_now["fallback_used"] = target_pool != decision.pool
-                if index and route_now["auto_reason"] != "context_fit":
+                if retried:
+                    route_now["auto_reason"] = "inflight_failover"
+                elif index and route_now["auto_reason"] != "context_fit":
                     route_now["auto_reason"] = "eligible_fallback"
             stream_start = on_stream_start
             if cais_eval is not None and on_stream_start is not None:
@@ -1934,7 +1957,17 @@ class OrchestratorRuntime:
                     "X-AIHost-Routed-Model": worker.public_model_id,
                     "X-AIHost-Route-Reason": route_now["auto_reason"],
                 })
-            if outcome.get("status") == "retry" and not retried:
+            if outcome.pop("_failover", False) and auto and not retried and not cancel.is_set():
+                retry_failure = outcome
+                # A peer may have an exact count while local tokenizers only estimate.
+                if worker.pool == "loom" and plan.prompt_tokens > 65536:
+                    return outcome
+                if deadline is not None:
+                    timeout = min(timeout, deadline - time.monotonic())
+                    if timeout <= 0:
+                        return self._cancelled(request_id, client_id, pool, "deadline", queued=False)
+
+            if (retry_failure or outcome.get("status") == "retry") and not retried:
                 retried = True
                 excluded.add(worker.worker_id)
                 self.metrics.retries_total.inc(reason=outcome.get("failure_class", "pre_generation"))
@@ -1971,6 +2004,8 @@ class OrchestratorRuntime:
                     outcome["headers"]["X-AIHost-Cache"] = "MISS" if cache_key else "BYPASS"
             return outcome
 
+        if retry_failure:
+            return retry_failure
         if context_reject is not None:
             return self._reject_context(request_id, context_reject, client_id)
         if cais_eval is not None:
@@ -2252,6 +2287,8 @@ class OrchestratorRuntime:
         self.metrics.worker_max_concurrency.set(self.admission.limit(worker.worker_id) or worker.max_concurrency,
                                                 worker_id=worker.worker_id)
         released = False
+        auto_dispatch = "auto_reason" in route
+        committed = False
 
         def release(ok: bool, distress: bool = False, duration: float | None = None) -> None:
             nonlocal released
@@ -2316,15 +2353,41 @@ class OrchestratorRuntime:
                         raw_on_chunk(chunk)
                     stream_chunk_handler = sanitized_chunk
 
-                adapter_kwargs["on_stream_start"] = start_stream
-                adapter_kwargs["on_stream_chunk"] = stream_chunk_handler
+                # Defer HTTP headers and at most one role frame until output commits the route.
+                pending_role = None
+
+                def commit_stream(*args: Any, **kwargs: Any) -> None:
+                    nonlocal committed
+                    if not committed:
+                        committed = True
+                        start_stream()
+                        if pending_role is not None:
+                            stream_chunk_handler(pending_role)
+
+                def forward_chunk(chunk: dict[str, Any]) -> None:
+                    nonlocal pending_role
+                    if auto_dispatch and not committed:
+                        choices = chunk.get("choices") or []
+                        delta = (choices[0].get("delta") or {}) if choices else {}
+                        if not any(v for k, v in delta.items() if k != "role"):
+                            if delta.get("role"):
+                                pending_role = chunk
+                            return
+                    commit_stream()
+                    stream_chunk_handler(chunk)
+
+                adapter_kwargs["on_stream_start"] = (lambda *args, **kwargs: None) if auto_dispatch else commit_stream
+                adapter_kwargs["on_stream_chunk"] = forward_chunk
                 output = adapter.complete(plan.forwarded, timeout, **adapter_kwargs)
+                commit_stream()
             elif adapter_kwargs:
                 output = adapter.complete(plan.forwarded, timeout, **adapter_kwargs)
             else:
                 output = adapter.complete(plan.forwarded, timeout)
             call_duration = time.monotonic() - started
             if self.circuit_breakers is not None:
+                with self._inflight_lock:
+                    self._warming_since.pop(worker.worker_id, None)
                 self.circuit_breakers.record_success(worker.worker_id, pool_name=route.get("pool"))
             if self.router is not None and getattr(self.router, "latency_tracker", None) is not None:
                 self.router.latency_tracker.record(worker.worker_id, route.get("pool") or worker.pool, duration=call_duration)
@@ -2339,7 +2402,7 @@ class OrchestratorRuntime:
             call_duration = time.monotonic() - started
             # A request exhausting its time budget is not a worker liveness
             # observation. Keep bounded capacity backoff, but let independent
-            # health probes identify an unavailable worker. Never replay it.
+            # health probes identify an unavailable worker. Respect the original deadline on failover.
             release(False, distress=True)
             if hasattr(self, "telemetry"):
                 try:
@@ -2363,9 +2426,22 @@ class OrchestratorRuntime:
             self.metrics.inference_completions_total.inc(worker_id=worker.worker_id, outcome="timed_out", failure_class="timeout")
             self.evidence.append("execution_failed", request_id=request_id, client_id=client_id, worker_id=worker.worker_id,
                                  failure_class="timeout")
-            return {"status": "blocked", "failure_class": "timeout", "request_id": request_id}
+            return {"status": "blocked", "failure_class": "timeout", "request_id": request_id,
+                    "_failover": auto_dispatch and not committed and call_duration < timeout}
         except ProviderError as error:
             call_duration = time.monotonic() - started
+            pool_unavailable = error.pool_unavailable()
+            if worker.pool == "loom" and pool_unavailable and (error.status is None or error.status >= 500):
+                now = time.monotonic()
+                with self._inflight_lock:
+                    since = self._warming_since.setdefault(worker.worker_id, now)
+                if now - since < LOOM_WARMUP_SECONDS:
+                    release(False)
+                    self.metrics.inference_completions_total.inc(worker_id=worker.worker_id, outcome="failed",
+                                                               failure_class="warming")
+                    self.evidence.append("worker_warming", request_id=request_id, worker_id=worker.worker_id)
+                    return {"status": "blocked", "failure_class": "warming", "http_status": 503,
+                            "request_id": request_id, "_failover": auto_dispatch and not committed}
             malformed_history = error.status == 500 and "Failed to parse tool call arguments" in error.body
             if malformed_history or (error.status is not None and 400 <= error.status < 500 and error.status not in (401, 403, 408, 429)):
                 # The worker answered correctly; the request was invalid for it (e.g. context overflow, or an
@@ -2422,7 +2498,11 @@ class OrchestratorRuntime:
                     ))
                 except Exception:
                     pass
-            if error.pre_generation:
+            if not committed and auto_dispatch and (pool_unavailable or error.status in (502, 503, 504)
+                    or error.pre_generation or isinstance(error.__cause__, (OSError, http.client.HTTPException))):
+                return {"status": "blocked", "failure_class": "provider", "request_id": request_id,
+                        "http_status": 503, "_failover": True}
+            if error.pre_generation and not committed:
                 # Nothing was generated and nothing was sent to the client: a retry elsewhere is safe (R7).
                 return {"status": "retry", "failure_class": "pre_generation", "request_id": request_id}
             return {"status": "blocked", "failure_class": "provider", "request_id": request_id}
@@ -2435,6 +2515,9 @@ class OrchestratorRuntime:
             self.health.record_worker_observation(worker.worker_id, healthy=False, duration=call_duration, error=str(error))
             self.evidence.append("execution_failed", request_id=request_id, client_id=client_id, worker_id=worker.worker_id,
                                  failure_class="worker", error=type(error).__name__)
+            if auto_dispatch and not committed and isinstance(error, (OSError, http.client.HTTPException)):
+                return {"status": "blocked", "failure_class": "worker", "request_id": request_id,
+                        "http_status": 503, "_failover": True}
             return {"status": "blocked", "failure_class": "worker", "request_id": request_id}
         finally:
             if not released:

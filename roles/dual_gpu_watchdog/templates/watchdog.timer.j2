@@ -1,0 +1,11 @@
+[Unit]
+Description=Check MiniCPM5 and Strata for driver and gateway failures
+
+[Timer]
+OnActiveSec=30s
+OnUnitActiveSec=30s
+AccuracySec=1s
+Unit=aihost-dual-gpu-watchdog.service
+
+[Install]
+WantedBy=timers.target

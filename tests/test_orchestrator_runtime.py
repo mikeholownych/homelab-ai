@@ -652,8 +652,8 @@ def auto_router():
     (48000, "high", ("deep", "loom")),
     (16000, "medium", ("minicpm5", "loom", "deep")),
     (100, "low", ("minicpm5", "loom", "deep")),
-    (48001, "high", ("loom",)),
-    (51000, "low", ("loom",)),
+    (48001, "high", ("loom", "minicpm5", "deep")),
+    (51000, "low", ("loom", "minicpm5", "deep")),
     (100, "high", ("deep", "loom")),
     (100, "xhigh", ("deep", "loom")),
 ])
@@ -662,7 +662,7 @@ def test_auto_routing(auto_router, tokens, effort, pools):
                                   prompt_tokens=tokens, request={"reasoning_effort": effort})
     assert decision.policy.mode == "on" and decision.policy.budget == 4096
     assert tuple(decision.pools) == pools
-    if len(pools) > 1:
+    if tokens <= 48000:
         assert decision.fallback_on_saturation
 
 
@@ -896,3 +896,91 @@ def test_native_schema_and_json_object_pass_through(auto_runtime):
         sent = adapter.seen[0][0]
         assert sent["response_format"] == fmt
         assert sent["messages"] == messages
+
+
+class _FailoverAdapter:
+    supports_streaming = True
+
+    def __init__(self, error=None, partial=False):
+        self.error = error
+        self.partial = partial
+        self.calls = 0
+
+    def complete(self, request, timeout, **kwargs):
+        self.calls += 1
+        if request.get("stream"):
+            kwargs["on_stream_start"]()
+            chunk = kwargs["on_stream_chunk"]
+            chunk({"choices": [{"delta": {"role": "assistant"}}]})
+            if self.partial or not self.error:
+                chunk({"choices": [{"delta": {"reasoning_content" if self.partial else "content": "ok"}}]})
+        if self.error:
+            raise self.error
+        return {"content": "ok", "tool_calls": []}
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("failure", [502, 503, 504, "pool_unavailable", "reset"])
+def test_inflight_failover(auto_runtime, stream, failure):
+    from orchestrator_runtime import ProviderError
+    from unittest.mock import Mock
+    warm = failure == "pool_unavailable"
+    if warm:
+        for pool in auto_runtime.adapters:
+            auto_runtime.capacity.engines[pool] = Mock(count_prompt=Mock(return_value=51000))
+    first, second = ("loom", "minicpm5") if warm else ("minicpm5", "loom")
+    error = ConnectionResetError() if failure == "reset" else ProviderError(
+        "unavailable", status=503 if warm else failure, body='{"error":{"code":"pool_unavailable"}}' if warm else "")
+    auto_runtime.adapters[first] = _FailoverAdapter(error)
+    auto_runtime.adapters[second] = _FailoverAdapter()
+    starts, chunks = [], []
+    req = {"model": "engineering/auto", "messages": [{"role": "user", "content": "abcd " * (51000 if warm else 1)}],
+           "stream": stream}
+    result = auto_runtime.complete(req, on_stream_start=starts.append, on_stream_chunk=chunks.append)
+    assert result["status"] == "ok" and result["route"]["worker_id"] == second
+    assert result["headers"]["X-AIHost-Route-Reason"] == "inflight_failover"
+    if stream:
+        assert len(starts) == 1 and starts[0]["worker_id"] == second
+        assert starts[0]["headers"]["X-AIHost-Route-Reason"] == "inflight_failover"
+        assert len(chunks) == 2
+    breaker = auto_runtime.circuit_breakers.worker_breaker(first)
+    assert breaker.describe()["consecutive_failures"] == (0 if warm else 1)
+
+
+@pytest.mark.parametrize("partial", [True, False])
+def test_inflight_failover_stops_after_reasoning_or_second_attempt(auto_runtime, partial):
+    from orchestrator_runtime import ProviderError
+    for pool in auto_runtime.adapters:
+        auto_runtime.adapters[pool] = _FailoverAdapter(ProviderError("down", status=503), partial=True)
+    req = {"model": "engineering/auto", "messages": [{"role": "user", "content": "hi"}]}
+    chunks = []
+    if partial:
+        auto_runtime.complete(dict(req, stream=True), on_stream_start=lambda meta: None, on_stream_chunk=chunks.append)
+        assert len(chunks) == 2 and not auto_runtime.adapters["loom"].calls
+        return
+    assert auto_runtime.complete(req)["status"] == "blocked"
+    assert auto_runtime.adapters["loom"].calls == 1 and not auto_runtime.adapters["deep"].calls
+
+
+def test_loom_warmup_expires(auto_runtime):
+    from orchestrator_runtime import ProviderError
+    auto_runtime.adapters["loom"] = _FailoverAdapter(ProviderError("pool_unavailable", status=503, body="pool_unavailable"))
+    req = {"model": "engineering/qwen4-loom", "messages": [{"role": "user", "content": "hi"}]}
+    breaker = auto_runtime.circuit_breakers.worker_breaker("loom")
+    for _ in range(5):
+        assert auto_runtime.complete(req)["failure_class"] == "warming"
+    assert breaker.describe()["consecutive_failures"] == 0
+    auto_runtime._warming_since["loom"] -= 61
+    auto_runtime.complete(req)
+    assert breaker.describe()["consecutive_failures"] == 1
+
+
+def test_inflight_failover_respects_remote_prompt_size(auto_runtime):
+    from unittest.mock import Mock
+    from orchestrator_runtime import ProviderError
+    auto_runtime.capacity.engines["loom"] = Mock(count_prompt=Mock(return_value=65537))
+    auto_runtime.adapters["loom"] = _FailoverAdapter(ProviderError("down", status=503))
+    result = auto_runtime.complete({"model": "engineering/auto", "messages": [
+        {"role": "user", "content": "abcd " * 14000}]})
+    assert result["status"] == "blocked" and auto_runtime.adapters["loom"].calls == 1
+    assert not auto_runtime.adapters["minicpm5"].calls and not auto_runtime.adapters["deep"].calls

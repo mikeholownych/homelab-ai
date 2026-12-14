@@ -1,0 +1,40 @@
+---
+- name: Create T5820 watchdog and worker limit directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - /usr/local/libexec
+    - /etc/systemd/system/aihost-llama-gpu0.service.d
+    - /etc/systemd/system/aihost-strata-worker.service.d
+
+# Limit worker starts, never the 30-second health checks.
+- name: Bound worker starts without restarting running workers
+  ansible.builtin.copy:
+    src: limits.conf
+    dest: "/etc/systemd/system/{{ item }}.service.d/90-watchdog.conf"
+    mode: "0644"
+  loop: [aihost-llama-gpu0, aihost-strata-worker]
+  register: dual_gpu_limits
+
+- name: Install shared invocation-scoped fault checker
+  ansible.builtin.copy:
+    src: "{{ role_path }}/../hrx_loom/files/loom_watchdog.py"
+    dest: /usr/local/libexec/aihost-dual-gpu-watchdog.py
+    mode: "0755"
+
+- name: Install dual GPU watchdog units
+  ansible.builtin.template:
+    src: "watchdog.{{ item }}.j2"
+    dest: "/etc/systemd/system/aihost-dual-gpu-watchdog.{{ item }}"
+    mode: "0644"
+  loop: [service, timer]
+  register: dual_gpu_units
+
+- name: Schedule dual GPU worker checks
+  ansible.builtin.systemd_service:
+    name: aihost-dual-gpu-watchdog.timer
+    daemon_reload: "{{ dual_gpu_limits.changed or dual_gpu_units.changed }}"
+    enabled: true
+    state: started

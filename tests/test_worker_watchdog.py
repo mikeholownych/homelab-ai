@@ -251,3 +251,27 @@ def test_parse_progress_sums_prompt_and_generation_tokens_per_worker():
             'aihost_engine_prompt_tokens_cached_total{worker_id="w1",pool="lead",engine="llama.cpp"} 9999\n'
             'aihost_engine_prompt_tokens_total{worker_id="w2",pool="deep",engine="llama.cpp"} 7\n')
     assert parse_progress(text) == {"w1": 1250.0, "w2": 7.0}
+
+
+def test_dual_gpu_watchdog(tmp_path, monkeypatch):
+    from pathlib import Path
+    from unittest.mock import Mock
+    from jinja2 import Template
+    from roles.hrx_loom.files import loom_watchdog as wd
+
+    role = Path("roles/dual_gpu_watchdog")
+    timer = Template((role / "templates/watchdog.timer.j2").read_text()).render()
+    assert "OnUnitActiveSec=30s" in timer
+    service = Template((role / "templates/watchdog.service.j2").read_text()).render()
+    assert "Type=oneshot" in service and "--dual-gpu" in service
+    limits = (role / "files/limits.conf").read_text()
+    assert "StartLimitBurst=3" in limits and "StartLimitIntervalSec=600" in limits
+    monkeypatch.setattr(wd, "invocation", lambda unit: "active-id")
+    for (unit, worker), fault in zip(wd.DUAL_GPU.items(), (b"CL_OUT_OF_RESOURCES", b"ZE_RESULT_ERROR_DEVICE_LOST"), strict=True):
+        run = Mock(return_value=Mock(returncode=0, stdout=fault))
+        monkeypatch.setattr(wd.subprocess, "run", run)
+        for _ in range(4):
+            wd.check(unit, worker, history=tmp_path / unit, faults=wd.SYCL_FAULTS)
+        assert sum(c.args[0][-2:] == ["try-restart", unit] for c in run.call_args_list) == 3
+        assert wd.failed({"healthy": False, "consecutive_failures": 5})
+        assert not wd.failed({"healthy": False, "consecutive_failures": 4})

@@ -187,6 +187,9 @@
       tags: [inference, logging, xpu_log]
     - role: inference_worker
     - role: gateway
+    - role: dual_gpu_watchdog
+      when: inventory_hostname == "ai-5820-01"
+      tags: [dual_gpu_watchdog]
     - role: vllm_top_console
       when: capabilities.gpu | default(false) | bool
       tags: [inference, monitoring, console]
