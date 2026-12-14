@@ -17,7 +17,7 @@ class IngressError(Exception):
         self.status, self.message = status, message
 
 
-async def read_object(request, max_bytes, timeout):
+async def read_object(request, max_bytes, timeout, *, allow_array=False):
     async def read():
         body = bytearray()
         async for chunk in request.stream():
@@ -28,7 +28,7 @@ async def read_object(request, max_bytes, timeout):
             value = json.loads(body)
         except (ValueError, UnicodeError, RecursionError):
             raise IngressError(400, "invalid JSON") from None
-        if not isinstance(value, dict):
+        if not isinstance(value, dict) and not (allow_array and isinstance(value, list)):
             raise IngressError(400, "request body must be a JSON object")
         return value
     try:
@@ -98,7 +98,8 @@ class GatewayMetricsMiddleware:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         path = scope.get("path", "")
-        known = {"/health": "health", "/metrics": "metrics", "/v1/models": "v1_models",
+        known = {"/aiops/incidents": "aiops", "/aiops/webhook": "aiops", "/aiops/webhook/api/v2/alerts": "aiops",
+                 "/health": "health", "/metrics": "metrics", "/v1/models": "v1_models",
                  "/v1/routes": "v1_routes", "/v1/tokenize": "v1_tokenize",
                  "/v1/responses": "v1_responses",
                  "/v1/chat/completions": "v1_chat_completions", "/v1/outcomes": "v1_outcomes",

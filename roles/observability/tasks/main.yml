@@ -670,3 +670,11 @@
     - item.enabled
     - not ansible_check_mode
   tags: [observability]
+
+- name: Provision incident notifications on commissioned evaluators
+  ansible.builtin.import_tasks: aiops.yml
+  when:
+    - observability_install_enabled | bool
+    - observability_vmalert_enabled | bool
+    - observability_stack_status == 'commissioned'
+  tags: [observability, aiops]

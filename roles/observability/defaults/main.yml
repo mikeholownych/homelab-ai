@@ -157,3 +157,7 @@ observability_install_blocker: >-
   commissioning. Set observability_stack_status to 'commissioned' and enable
   observability_install_enabled only after the verification checklist has run
   on the target host.
+
+# External receivers must supply their own bearer file. Never embed credentials in the URL.
+observability_aiops_webhook_url: http://127.0.0.1:8010/aiops/webhook
+observability_aiops_token_file: /etc/local-ai/orchestrator/clients/vmalert.token

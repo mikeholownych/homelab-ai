@@ -6,6 +6,7 @@ bounded ingress, cancellation and the supported OpenAI-compatible chat API.
 from __future__ import annotations
 
 import asyncio
+from orchestrator_runtime.aiops import Correlator
 import hmac
 import json
 import os
@@ -192,6 +193,37 @@ def create_asgi_gateway(
         )
 
     # ------------------------------------------------------------------ Endpoints
+    incidents = Correlator(host=os.environ.get("AIHOST_INCIDENT_HOST", "localhost"))
+
+    async def handle_aiops(request: Request) -> Response:
+        req_id = str(uuid.uuid4())
+        if is_origin_refused(request, "aiops"):
+            return refuse_origin_response(req_id, "aiops", request.client.host if request.client else "")
+        presented = request.headers.get("Authorization", "")
+        if not presented.startswith("Bearer "):
+            return unauthorized_response(req_id, "aiops")
+        if not (monitoring_digest and hmac.compare_digest(token_digest(presented[7:].strip()), monitoring_digest)):
+            client = get_client(request)
+            if not client or not client.scopes.intersection({"monitoring", "admin"}):
+                return unauthorized_response(req_id, "aiops")
+        alerts = []
+        try:
+            if request.method == "POST":
+                payload = await read_object(request, min(max_body_bytes, 262144), body_timeout, allow_array=True)
+                alerts = payload["alerts"] if isinstance(payload, dict) else payload
+                if not isinstance(alerts, list) or len(alerts) > 256:
+                    return Response(status_code=400)
+            rows = await asyncio.to_thread(incidents.update, alerts)
+        except IngressError as error:
+            return ingress_response(error)
+        except (KeyError, TypeError, ValueError, AttributeError, OverflowError, RecursionError):
+            return Response(status_code=400)
+        except OSError:
+            return Response(status_code=503)
+        if request.method == "POST":
+            return Response(status_code=200)
+        return JSONResponse({"incidents": [{k: v for k, v in row.items() if k != "events"} for row in rows]})
+
     async def handle_health(request: Request) -> Response:
         t0 = time.monotonic()
         req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
@@ -936,6 +968,10 @@ def create_asgi_gateway(
         return JSONResponse(result, status_code={"recorded": 200, "not_found": 404}.get(result["status"], 400))
 
     routes = [
+        Route("/aiops/incidents", handle_aiops, methods=["GET"]),
+        Route("/aiops/webhook", handle_aiops, methods=["POST"]),
+        # vmalert appends the Alertmanager API suffix to its notifier URL.
+        Route("/aiops/webhook/api/v2/alerts", handle_aiops, methods=["POST"]),
         Route("/health", handle_health, methods=["GET"]),
         Route("/metrics", handle_metrics, methods=["GET"]),
         Route("/v1/outcomes", handle_outcomes, methods=["POST"]),

@@ -9,3 +9,9 @@
         name: observability
         tasks_from: gateway_telemetry
       tags: [never, gateway_telemetry]
+
+    - name: Configure incident notifications on an existing evaluator
+      ansible.builtin.import_role:
+        name: observability
+        tasks_from: aiops
+      tags: [never, aiops]

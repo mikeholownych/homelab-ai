@@ -104,3 +104,6 @@ observability_aihost_instance: "ai-5820-01"
 observability_scrape_aihost_extra_targets:
   - {endpoint: "10.0.8.6:9100", instance: "ai-ms-s1-max-01"}
 observability_vllm_scrape_enabled: false
+
+observability_aiops_gateway: ai-5820-01
+observability_aiops_webhook_url: https://10.0.8.5:8443/aiops/webhook

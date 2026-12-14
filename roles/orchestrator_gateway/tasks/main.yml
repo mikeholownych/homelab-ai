@@ -719,6 +719,16 @@
     mode: "0700"
   when: orchestrator_gateway_enabled | bool
 
+
+- name: Generate a dedicated root-only monitoring credential once
+  ansible.builtin.shell: |
+    umask 077
+    openssl rand -hex 32 > "{{ orchestrator_gateway_clients_dir }}/vmalert.token"
+  args:
+    creates: "{{ orchestrator_gateway_clients_dir }}/vmalert.token"
+  when: orchestrator_gateway_aiops_notifier | default(false) | bool
+  no_log: true
+
 - name: Read existing client tokens
   ansible.builtin.slurp:
     src: "{{ item.legacy_token_file | default(orchestrator_gateway_clients_dir ~ '/' ~ item.client_id ~ '.token') }}"

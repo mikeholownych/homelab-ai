@@ -319,7 +319,7 @@ class InventoryContractTests(unittest.TestCase):
         self.assertNotIn("port", remote_workers[0])
         self.assertEqual("stopped", next(w["state"] for w in host_vars["orchestrator_gateway_workers"]
                                           if w["worker_id"] == "ms-s1-hip-qwen38-27b"))
-        self.assertEqual(["10.0.8.95/32", "10.0.8.6/32"], host_vars["inference_policy_gateway_client_cidrs"])
+        self.assertEqual(["10.0.8.95/32", "10.0.8.6/32", "10.0.8.2/32"], host_vars["inference_policy_gateway_client_cidrs"])
         self.assertEqual(
             host_vars["inference_policy_gateway_client_cidrs"],
             host_vars["orchestrator_gateway_remote_client_cidrs"],

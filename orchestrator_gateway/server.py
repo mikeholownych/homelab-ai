@@ -39,7 +39,7 @@ def cais_admin_call(action: Callable[[], dict[str, Any]]) -> tuple[int, dict[str
                                                            "see the gateway journal"}
 
 
-MONITORING_ROUTES = {"health", "metrics", "v1_telemetry_capabilities", "v1_telemetry_inference"}
+MONITORING_ROUTES = {"aiops", "health", "metrics", "v1_telemetry_capabilities", "v1_telemetry_inference"}
 # HTTP status for each runtime result status when the runtime did not pick one.
 _STATUS = {"rejected": HTTPStatus.BAD_REQUEST, "unsupported": HTTPStatus.UNPROCESSABLE_ENTITY,
            "forbidden": HTTPStatus.FORBIDDEN, "limited": HTTPStatus.TOO_MANY_REQUESTS,

@@ -333,7 +333,8 @@ orchestrator_gateway_venv_enabled: true
 orchestrator_gateway_remote_host: 10.0.8.5
 orchestrator_gateway_remote_port: 8443
 # 10.0.8.95 is the controller. 10.0.8.6 is the client on ai-ms-s1-max-01; it uses this gateway for lead and deep.
-orchestrator_gateway_remote_client_cidrs: [10.0.8.95/32, 10.0.8.6/32]
+orchestrator_gateway_aiops_notifier: true
+orchestrator_gateway_remote_client_cidrs: [10.0.8.95/32, 10.0.8.6/32, 10.0.8.2/32]
 orchestrator_gateway_tls_sans: [IP:10.0.8.5, DNS:ai-5820-01]
 orchestrator_gateway_tls_pki_dir: /home/mike/.local/share/aihost/pki/ai-5820-01
 orchestrator_gateway_tls_ca_key: /home/mike/.local/share/aihost/pki/ai-5820-01/gateway-ca.key
@@ -352,13 +353,13 @@ inference_policy_reserved_port_ranges:
   - "8000-8009"
   - "8020-8029"
 inference_policy_remote_gateway_port: 8443
-inference_policy_gateway_client_cidrs: [10.0.8.95/32, 10.0.8.6/32]
+inference_policy_gateway_client_cidrs: [10.0.8.95/32, 10.0.8.6/32, 10.0.8.2/32]
 inference_policy_enabled: true
 inference_origin_retire_onhost_tools: true
 orchestrator_gateway_auto_context_limit: 131072
-orchestrator_gateway_release_id: t5820-gateway-sha256-7c8848335db4524fabd8e3b7271dff3a33dc7736ec390bba99d44a005bdeb0e0
+orchestrator_gateway_release_id: t5820-gateway-sha256-d35625704a7a0d1b10fc196b308fce3b007963c2e6f1db4b13572923b310ff64
 orchestrator_gateway_release_dir: >-
-  /var/lib/aihost/releases/t5820-gateway-sha256-7c8848335db4524fabd8e3b7271dff3a33dc7736ec390bba99d44a005bdeb0e0
+  /var/lib/aihost/releases/t5820-gateway-sha256-d35625704a7a0d1b10fc196b308fce3b007963c2e6f1db4b13572923b310ff64
 # Two MiniCPM5 slots, one deep slot, and 64 Loom peer slots, with 32 queued requests in each active pool.
 orchestrator_gateway_http_dispatch_limit: 163
 orchestrator_gateway_http_client_dispatch_limit: 163

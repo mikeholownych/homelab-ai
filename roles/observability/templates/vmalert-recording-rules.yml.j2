@@ -347,3 +347,30 @@ groups:
           / clamp_min(
               sum by (model, tuning_profile) (aihost_gpu_power_watts), 1)
 {% endif %}
+
+  - name: aihost_aiops
+    interval: 30s
+    rules:
+      - record: aihost:ttft_seconds:p95
+        expr: |
+          (histogram_quantile(0.95, sum by (instance, model, le) (rate(aihost_ttft_seconds_bucket[5m]))) >= 0)
+          or sum by (instance, model) (0 * aihost_worker_info) or on() vector(0)
+      - record: aihost:failover_clamp:rate5m
+        expr: |
+          (sum by (instance) (rate(aihost_auto_route_selections_total{reason=~"inflight_failover|eligible_fallback"}[5m])
+          or rate(aihost_max_tokens_clamped_total[5m])))
+          or sum by (instance) (0 * aihost_worker_info) or on() vector(0)
+      - alert: AIHostHighTTFTAnomaly
+        expr: |
+          aihost:ttft_seconds:p95 > 2 * clamp_min(avg_over_time(aihost:ttft_seconds:p95[1h] offset 5m), 1)
+          and on(instance, model) sum by (instance, model) (increase(aihost_ttft_seconds_count[5m])) >= 10
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: First token p95 exceeds twice its hourly baseline
+      - alert: AIHostFrequentFailover
+        expr: aihost:failover_clamp:rate5m > 0.05
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: More than three fallback or token clamp events per minute

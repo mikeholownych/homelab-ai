@@ -48,3 +48,12 @@ def test_port_derivation_skips_endpoint_only_gateway_peers(tmp_path: Path) -> No
         timeout=30,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_policy_changes_reload_without_restarting_dependent_workers():
+    role = ROOT / "roles/inference_policy"
+    handlers = yaml.safe_load((role / "handlers/main.yml").read_text())
+    handler = next(task for task in handlers if task["name"] == "Reload inference policy")
+    assert handler["ansible.builtin.systemd_service"]["state"] == "reloaded"
+    unit = (role / "templates/aihost-inference-policy.service.j2").read_text()
+    assert "ExecReload=/usr/local/sbin/aihost-inference-policy" in unit

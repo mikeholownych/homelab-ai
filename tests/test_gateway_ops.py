@@ -47,10 +47,11 @@ def test_status_cli(monkeypatch, capsys):
     cli = runpy.run_path("scripts/aihost-status")
     def fetch(host, ip):
         return 200, {"scheduler": {"available_workers": 3, "total_workers": 3}}, [{"id": "private"}], (
-            '# TYPE aihost_auto_route_selections_total counter\naihost_auto_route_selections_total{model="private"} 7')
+            '# TYPE aihost_auto_route_selections_total counter\naihost_auto_route_selections_total{model="private"} 7'), []
     monkeypatch.setitem(cli["main"].__globals__, "fetch", fetch)
     assert cli["main"]() == 0
     text = capsys.readouterr().out
+    assert "Incidents" in text
     assert "3/3" in text and "7" in text and "private" not in text and "ai-ms-s1-max-01" in text
 
 

@@ -16,6 +16,7 @@ _lock = Lock()
 class FailureContext:
     route: str  # normalized middleware label
     routed_model: str | None = None  # registry ID only
+    worker_id: str | None = None
     estimated_tokens: int | None = None
     recorded_status: int | None = None
 
@@ -29,6 +30,8 @@ class FailureContext:
         data = dict(timestamp=datetime.now(timezone.utc).isoformat(), route=self.route,
                     routed_model=self.routed_model, estimated_tokens=self.estimated_tokens,
                     status_code=status, error_code=code)
+        if self.worker_id:
+            data["worker_id"] = self.worker_id
         with _lock:
             try:
                 with NamedTemporaryFile(mode="w", dir=DIRECTORY, prefix="failure-", delete=False) as trace:

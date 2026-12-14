@@ -12,7 +12,7 @@ HOSTS = {"ai-5820-01": "10.0.8.5", "ai-ms-s1-max-01": "10.0.8.6"}
 COUNTER = "aihost_auto_route_selections_total"
 
 
-def fetch(host: str, ip: str) -> tuple[int, dict, list, str]:
+def fetch(host: str, ip: str) -> tuple[int, dict, list, str, list]:
     context = ssl.create_default_context(cafile=str(ROOT / "evidence" / host / "gateway-ca.crt"))
     token = subprocess.check_output(
         ["ssh", "-oBatchMode=yes", "-oConnectTimeout=5", ip,
@@ -31,7 +31,7 @@ def fetch(host: str, ip: str) -> tuple[int, dict, list, str]:
     try:
         status, health = get("/health?strict=true")
         models = json.loads(get("/v1/models")[1])
-        return status, json.loads(health), models["data"], get("/metrics")[1]
+        return status, json.loads(health), models["data"], get("/metrics")[1], json.loads(get("/aiops/incidents")[1])["incidents"]
     finally:
         conn.close()
 
@@ -41,7 +41,7 @@ def main() -> int:
     failed = False
     for host, ip in HOSTS.items():
         try:
-            status, health, models, metrics = fetch(host, ip)
+            status, health, models, metrics, incidents = fetch(host, ip)
             scheduler = health["scheduler"]
             workers = f"{int(scheduler['available_workers'])}/{int(scheduler['total_workers'])}"
             count = sum(int(float(line.rsplit(' ', 1)[1])) for line in metrics.splitlines()
@@ -52,6 +52,10 @@ def main() -> int:
                            (ROOT / f"inventory/production/host_vars/{host}.yml").read_text().splitlines())
             print(f"{host:18} {status:<5} {workers:8} {len(models):<7} {str(count) if exposed else 'missing':12} "
                   f"{'aligned' if aligned else 'unknown'}")
+            active = [row for row in incidents if row["status"] == "active"]
+            print(f"  Incidents   {len(active)} active, {len(incidents) - len(active)} resolved")
+            for row in (active + [r for r in incidents if r["status"] == "resolved"])[:5]:
+                print("    {status:8} {host} {device} {root_cause}".format(**row))
             failed |= status != 200 or not exposed
         except (OSError, subprocess.SubprocessError, http.client.HTTPException, ValueError, KeyError,
                 TypeError, AttributeError, OverflowError):

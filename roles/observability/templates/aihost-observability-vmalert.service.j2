@@ -11,7 +11,13 @@ ExecStart={{ observability_install_root }}/bin/vmalert-prod \
   -remoteWrite.url=http://127.0.0.1:${OBSERVABILITY_VM_HTTP_PORT} \
   -remoteRead.url=http://127.0.0.1:${OBSERVABILITY_VM_HTTP_PORT} \
   -rule=${OBSERVABILITY_VMALERT_RULES_PATH} \
-  -notifier.blackhole \
+  -notifier.url={{ observability_aiops_webhook_url }} \
+{% if observability_aiops_gateway is defined %}
+  -notifier.tlsCAFile={{ observability_config_dir }}/vmalert/gateway-ca.crt \
+  -notifier.bearerTokenFile={{ observability_config_dir }}/vmalert/monitoring.token \
+{% else %}
+  -notifier.bearerTokenFile={{ observability_aiops_token_file }} \
+{% endif %}
   -httpListenAddr=${OBSERVABILITY_BIND_ADDRESS}:${OBSERVABILITY_VMALERT_HTTP_PORT}
 Restart=on-failure
 RestartSec=5

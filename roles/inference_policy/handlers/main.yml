@@ -3,5 +3,6 @@
   ansible.builtin.systemd_service:
     name: aihost-inference-policy.service
     daemon_reload: "{{ inference_policy_unit.changed | default(false) | bool }}"
-    state: restarted
+    # Restart propagates to llama and the gateway through Requires=. ExecReload applies nft atomically.
+    state: reloaded
   when: not ansible_check_mode

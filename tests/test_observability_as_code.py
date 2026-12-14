@@ -168,3 +168,23 @@ def test_promtool_accepts_the_rules_and_the_example_config():
 def test_promtool_unit_tests_for_every_rule_pass():
     result = subprocess.run([PROMTOOL, "test", "rules", str(OBS / "prometheus/tests/aihost.rules.test.yml")], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_aiops_rules_match_deployment():
+    template = (ROOT / "roles/observability/templates/vmalert-recording-rules.yml.j2").read_text()
+    group = next(g for g in yaml.safe_load(RULES.read_text())["groups"] if g["name"] == "aihost_aiops")
+    assert {r["alert"] for r in group["rules"] if "alert" in r} == {
+        "AIHostHighTTFTAnomaly", "AIHostFrequentFailover"}
+    assert RULES.read_text().split("  - name: aihost_aiops")[1].strip() in template
+
+
+def test_notifier_uses_file_auth_and_pinned_remote_tls():
+    template = (ROOT / "roles/observability/templates/aihost-observability-vmalert.service.j2").read_text()
+    defaults = yaml.safe_load((ROOT / "roles/observability/defaults/main.yml").read_text())
+    inventory = yaml.safe_load((ROOT / "inventory/production/host_vars/grafana.yml").read_text())
+    unit = jinja2.Environment(trim_blocks=True).from_string(template)
+    assert "-notifier.url=http://127.0.0.1:8010/aiops/webhook" in unit.render(defaults)
+    remote = unit.render(defaults | inventory)
+    assert "-notifier.url=https://10.0.8.5:8443/aiops/webhook" in remote
+    assert "-notifier.bearerTokenFile=" in remote and "-notifier.tlsCAFile=" in remote
+    assert "-notifier.blackhole" not in remote

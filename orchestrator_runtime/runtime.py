@@ -1609,6 +1609,7 @@ class OrchestratorRuntime:
                     _inner({**meta, "headers": {**(meta.get("headers") or {}), **_extra}})
             if failure:
                 failure.routed_model = worker.public_model_id
+                failure.worker_id = worker.worker_id
                 failure.estimated_tokens = plan.prompt_tokens
                 failure.recorded_status = None
             outcome = self._dispatch(request_id, plan, route_now, client, client_id, priority, timeout, cancel, entry,
