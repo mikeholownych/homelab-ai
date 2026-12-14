@@ -392,7 +392,7 @@ def test_managed_fleet_default_and_staleness(tmp_path):
     env = dict(os.environ, HOME=str(tmp_path))
     def run(*args):
         return subprocess.check_output([BIN, *args], env=env, text=True, timeout=4)
-    assert "v1.2.3" in run("--once")
+    assert "v1.2.4" in run("--once")
     assert json.loads(run("--once", "--json"))["workers"][0]["id"] == MINI
     os.utime(path, (1, 1))
     stale = json.loads(run("--cluster", "--once", "--json"))
