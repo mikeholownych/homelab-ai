@@ -984,7 +984,11 @@ fn gradient_sparkline(values: &[u64], peak: u64) -> Line<'static> {
 /// climbs into hotter rows as it rises, rather than the whole graph
 /// being one flat color.
 fn braille_graph_rows(window: &[f64], height: usize) -> Vec<Line<'static>> {
-    let max = window.iter().cloned().fold(0.0_f64, f64::max).max(1e-9);
+    braille_scaled(window, height, 0.0)
+}
+
+fn braille_scaled(window: &[f64], height: usize, floor: f64) -> Vec<Line<'static>> {
+    let max = window.iter().cloned().fold(floor, f64::max).max(1e-9);
     let norm = |v: f64| (v / max * 100.0).clamp(0.0, 100.0);
 
     let mut rows: Vec<Vec<Span<'static>>> = (0..height).map(|_| Vec::with_capacity(window.len())).collect();
@@ -1019,7 +1023,11 @@ fn braille_graph_rows(window: &[f64], height: usize) -> Vec<Line<'static>> {
 /// per-row vertical-band coloring and previous→current transition packing,
 /// via [`TTY_LEVELS`] instead of [`BRAILLE_UP`].
 fn shade_graph_rows(window: &[f64], height: usize) -> Vec<Line<'static>> {
-    let max = window.iter().cloned().fold(0.0_f64, f64::max).max(1e-9);
+    shade_scaled(window, height, 0.0)
+}
+
+fn shade_scaled(window: &[f64], height: usize, floor: f64) -> Vec<Line<'static>> {
+    let max = window.iter().cloned().fold(floor, f64::max).max(1e-9);
     let norm = |v: f64| (v / max * 100.0).clamp(0.0, 100.0);
     let mut prev = window.first().map(|&v| norm(v)).unwrap_or(0.0);
 
@@ -1070,6 +1078,14 @@ pub(crate) fn gradient_graph_rows(values: &[f64], width: usize, height: usize) -
         shade_graph_rows(window, height)
     } else {
         braille_graph_rows(window, height)
+    }
+}
+
+pub(crate) fn scaled_history(values: &[f64], height: usize, floor: f64) -> Vec<Line<'static>> {
+    if is_raw_console() {
+        shade_scaled(values, height, floor)
+    } else {
+        braille_scaled(values, height, floor)
     }
 }
 

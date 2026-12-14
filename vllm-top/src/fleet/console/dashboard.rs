@@ -1,8 +1,8 @@
 //! Cluster data in the same btop layout and widgets as the local dashboard.
 use super::*;
 use crate::ui::{
-    chrono_free_clock, compute_layout, draw_throughput_series, gradient_graph_rows, gradient_meter,
-    kpi, panel,
+    chrono_free_clock, compute_layout, draw_throughput_series, gradient_meter, kpi, panel,
+    scaled_history,
 };
 use ratatui::{
     layout::{
@@ -157,13 +157,32 @@ pub(super) fn render(f: &mut Frame, r: &Report, h: &History, v: &View) {
         lines(f, overview, " overview ", vec![Line::from(spans)]);
     }
     if sz.graphs > 0 {
-        main_panels(f, graphs, &workers, h);
+        let active = workers.iter().any(|w| {
+            ["active_work", "decode_tok_s", "prompt_tok_s"]
+                .iter()
+                .any(|k| w[*k].as_f64().is_some_and(|x| x > 0.))
+        });
+        let target = if active {
+            (graphs.height / 2).clamp(18, 32)
+        } else {
+            14
+        };
+        if graphs.height >= target + 8 && !workers.is_empty() && area.width >= 120 {
+            let [main, devices] = Layout::vertical([Length(target), Min(8)]).areas(graphs);
+            main_panels(f, main, &workers, h);
+            let cols = Layout::horizontal(vec![Min(1); workers.len()]).split(devices);
+            for (w, col) in workers.iter().zip(cols.iter()) {
+                gpu_history(f, *col, w, h);
+            }
+        } else {
+            main_panels(f, graphs, &workers, h);
+        }
     }
     if sz.detail > 0 {
         detail(f, details, &workers, r, h);
     }
     if sz.instances > 0 {
-        table(f, instances, r, v);
+        table(f, instances, r, v, h);
     }
     if sz.requests > 0 {
         routes(f, routing, r);
@@ -197,6 +216,64 @@ pub(super) fn render(f: &mut Frame, r: &Report, h: &History, v: &View) {
     f.render_widget(Line::from(keys), footer);
 }
 
+// Hold each observation for its share of the visible window. Never generate
+// intermediate measurements or bridge missing samples with invented values.
+fn fit(data: &[f64], width: u16) -> Vec<f64> {
+    let n = width as usize;
+    if data.len() >= n {
+        return data[data.len() - n..].to_vec();
+    }
+    if data.is_empty() {
+        return vec![];
+    }
+    (0..n).map(|i| data[i * data.len() / n]).collect()
+}
+
+fn gpu_history(f: &mut Frame, area: Rect, w: &Value, h: &History) {
+    let a = pane(
+        f,
+        area,
+        &format!(" GPU history · {} · GPU{} ", name(w), w["gpu"]),
+    );
+    let Some(t) = w["id"].as_str().and_then(|id| h.get(id)) else {
+        return;
+    };
+    let rows = Layout::vertical([Length(1), Min(1), Length(1), Min(1)]).split(a);
+    for (i, label, ring, unit, scale) in [
+        (0, "power", &t.watts, "W", 50.),
+        (2, "busy", &t.busy, "%", 100.),
+    ] {
+        let Some(Some(current)) = ring.back() else {
+            f.render_widget(Line::from(format!("{label}  n/a")).dark_gray(), rows[i]);
+            continue;
+        };
+        let data: Vec<_> = ring
+            .iter()
+            .rev()
+            .map_while(|v| *v)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect();
+        let max = data.iter().copied().fold(0., f64::max);
+        let ceiling = if i == 0 {
+            (max * 1.2 / scale).ceil().max(1.) * scale
+        } else {
+            scale
+        };
+        f.render_widget(
+            Line::from(vec![
+                format!("{label:<6} {current:5.1} {unit}").bold(),
+                format!("   peak {max:.1}   scale {ceiling:.0} {unit}").dark_gray(),
+            ]),
+            rows[i],
+        );
+        let plot = rows[i + 1];
+        let graph = scaled_history(&fit(&data, plot.width), plot.height as usize, ceiling);
+        f.render_widget(Paragraph::new(graph), plot);
+    }
+}
+
 fn main_panels(f: &mut Frame, area: Rect, workers: &[&Value], h: &History) {
     let [left, right] = Layout::horizontal([Percentage(46), Percentage(54)]).areas(area);
     let a = pane(f, left, " throughput ");
@@ -228,7 +305,22 @@ fn main_panels(f: &mut Frame, area: Rect, workers: &[&Value], h: &History) {
                 rows[idx],
             );
         } else {
-            draw_throughput_series(f, label, color, &data, rows[idx], rows[idx + 1]);
+            let plot = rows[idx + 1];
+            if data.iter().all(|x| *x == 0.) {
+                f.render_widget(
+                    Line::from(vec![
+                        label.to_owned().fg(color).bold(),
+                        "  0   idle".dark_gray(),
+                    ]),
+                    rows[idx],
+                );
+                f.render_widget(
+                    Line::from("─".repeat(plot.width as usize)).dark_gray(),
+                    Rect::new(plot.x, plot.bottom().saturating_sub(1), plot.width, 1),
+                );
+            } else {
+                draw_throughput_series(f, label, color, &fit(&data, plot.width), rows[idx], plot);
+            }
         }
     }
     let [cache, latency] = Layout::vertical([Length(7.min(area.height / 2)), Min(1)]).areas(right);
@@ -283,7 +375,13 @@ fn main_panels(f: &mut Frame, area: Rect, workers: &[&Value], h: &History) {
             fmt(&w["ttft_p95_s"])
         ))];
         if let Some(t) = w["id"].as_str().and_then(|id| h.get(id)) {
-            row.push(spark(&t.ttft).cyan());
+            if let Some(x) = value {
+                if t.ttft.iter().flatten().all(|y| (*y - x).abs() < 0.005) {
+                    row.push("steady".dark_gray());
+                } else {
+                    row.push(spark(&t.ttft).cyan());
+                }
+            }
             for (i, x) in t.ttft.iter().rev().enumerate() {
                 if let Some(x) = x {
                     peak.resize(peak.len().max(i + 1), 0f64);
@@ -303,15 +401,32 @@ fn main_panels(f: &mut Frame, area: Rect, workers: &[&Value], h: &History) {
     f.render_widget(Paragraph::new(labels), list);
     peak.reverse();
     if plot.height > 0 && !peak.is_empty() {
-        f.render_widget(
-            Paragraph::new(gradient_graph_rows(
-                &peak,
-                plot.width as usize,
-                plot.height as usize,
-            )),
-            plot,
-        );
+        if peak.iter().all(|x| (*x - peak[0]).abs() < 0.005) {
+            f.render_widget(
+                Line::from("─".repeat(plot.width as usize)).dark_gray(),
+                plot,
+            );
+        } else {
+            f.render_widget(
+                Paragraph::new(scaled_history(
+                    &fit(&peak, plot.width),
+                    plot.height as usize,
+                    2.,
+                )),
+                plot,
+            );
+        }
     }
+}
+
+fn gpu_meter(label: &str, value: f64, width: u16) -> Line<'static> {
+    let percent = crate::util::fmt_pct(value.clamp(0., 1.));
+    let pad = if width >= 45 {
+        30usize.saturating_sub(percent.len())
+    } else {
+        0
+    };
+    gradient_meter(&format!("{label:<pad$}"), value, width)
 }
 
 fn detail(f: &mut Frame, area: Rect, workers: &[&Value], r: &Report, h: &History) {
@@ -425,18 +540,14 @@ fn detail(f: &mut Frame, area: Rect, workers: &[&Value], r: &Report, h: &History
                     used / GIB as f64,
                     total / GIB as f64
                 );
-                cards.push(gradient_meter(&label, used / total, gpu.width - 2));
+                cards.push(gpu_meter(&label, used / total, gpu.width - 2));
                 if let Some(limit) = cap.filter(|x| *x > 0.) {
-                    cards.push(gradient_meter(
-                        "Loom cap 49 GiB",
-                        used / limit,
-                        gpu.width - 2,
-                    ));
+                    cards.push(gpu_meter("Loom cap 49 GiB", used / limit, gpu.width - 2));
                 }
             }
             if tall {
                 if let Some(x) = g["busy_percent"].as_f64() {
-                    cards.push(gradient_meter("util", x / 100., gpu.width - 2));
+                    cards.push(gpu_meter("util", x / 100., gpu.width - 2));
                 }
                 cards.push(Line::from(""));
             }
@@ -449,7 +560,7 @@ fn detail(f: &mut Frame, area: Rect, workers: &[&Value], r: &Report, h: &History
     lines(f, session, " session · engine totals ", totals);
 }
 
-fn table(f: &mut Frame, area: Rect, r: &Report, v: &View) {
+fn table(f: &mut Frame, area: Rect, r: &Report, v: &View, h: &History) {
     let header = Row::new([
         "#",
         "instance",
@@ -461,6 +572,7 @@ fn table(f: &mut Frame, area: Rect, r: &Report, v: &View) {
         "gen tok/s",
         "TTFT p95",
         "cache",
+        "decode history",
     ])
     .white()
     .on_dark_gray()
@@ -499,6 +611,19 @@ fn table(f: &mut Frame, area: Rect, r: &Report, v: &View) {
                 w["cache_hit_ratio"]
                     .as_f64()
                     .map_or("—".into(), crate::util::fmt_pct),
+                w["id"]
+                    .as_str()
+                    .and_then(|id| h.get(id))
+                    .map_or(String::new(), |t| {
+                        let series = spark(&t.rates);
+                        let width = area.width.saturating_sub(100) as usize;
+                        let chars: Vec<_> = series.chars().collect();
+                        if chars.is_empty() {
+                            String::new()
+                        } else {
+                            (0..width).map(|i| chars[i * chars.len() / width]).collect()
+                        }
+                    }),
             ]);
             if stalled {
                 row.red().bold()
@@ -513,7 +638,7 @@ fn table(f: &mut Frame, area: Rect, r: &Report, v: &View) {
             rows,
             [
                 Length(3),
-                Min(12),
+                Length(area.width.saturating_sub(83).clamp(10, 26)),
                 Length(16),
                 Length(3),
                 Length(9),
@@ -522,6 +647,7 @@ fn table(f: &mut Frame, area: Rect, r: &Report, v: &View) {
                 Length(9),
                 Length(8),
                 Length(6),
+                Min(0),
             ],
         )
         .header(header)
@@ -580,4 +706,64 @@ fn routes(f: &mut Frame, area: Rect, r: &Report) {
         });
     }
     lines(f, right, " gateway · peers ", peers);
+}
+
+#[test]
+fn idle_replay_uses_gpu_history_and_keeps_table_compact() {
+    let mut r = Report::default();
+    r.workers.push(json!({"host":"alpha","id":"mini","gpu":0,"ttft_p95_s":0.97,"decode_tok_s":0.,"prompt_tok_s":0.}));
+    r.gpus
+        .push(json!({"host":"alpha","gpu":0,"power_w":45,"busy_percent":10}));
+    let mut h = History::new();
+    for i in 0..16 {
+        r.gpus[0]["power_w"] = json!(40 + i);
+        replay_history(&r, &mut h);
+    }
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(236, 78)).unwrap();
+    terminal
+        .draw(|f| render(f, &r, &h, &View::default()))
+        .unwrap();
+    let b = terminal.backend().buffer();
+    let text = b.content.iter().map(|c| c.symbol()).collect::<String>();
+    assert!(text.contains("GPU history"));
+    assert!(text.contains("steady"));
+    assert!(text.contains("idle"));
+    let (summary, gpu) = text.split_once("GPU history").unwrap();
+    assert!(!summary.contains("⣿⣿⣿"));
+    assert!(gpu.contains("⣿⣿⣿") || gpu.contains("███"));
+    let header = text.split_once("instance ").unwrap().1;
+    assert!(header.find("host").unwrap() < 32);
+    r.workers[0]["decode_tok_s"] = json!(20.);
+    r.workers[0]["ttft_p95_s"] = json!(1.4);
+    replay_history(&r, &mut h);
+    terminal
+        .draw(|f| render(f, &r, &h, &View::default()))
+        .unwrap();
+    let b = terminal.backend().buffer();
+    let active = b.content.iter().map(|c| c.symbol()).collect::<String>();
+    assert!(!active.contains("steady"));
+    assert!(active.contains("gen tok/s 20"));
+    assert!(active.find("GPU history").unwrap() > summary.len());
+    assert_eq!(fit(&[1., 3.], 6), vec![1., 1., 1., 3., 3., 3.]);
+}
+
+#[test]
+fn compact_idle_view_keeps_both_slots() {
+    let mut r = Report::default();
+    for id in ["mini", "deep", "loom"] {
+        r.workers.push(json!({"id":id}));
+    }
+    r.workers[0]["slot_fill"] = json!([{"id":0,"capacity":65536},{"id":1,"capacity":65536}]);
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(240, 67)).unwrap();
+    terminal
+        .draw(|f| render(f, &r, &History::new(), &View::default()))
+        .unwrap();
+    let text = terminal
+        .backend()
+        .buffer()
+        .content
+        .iter()
+        .map(|c| c.symbol())
+        .collect::<String>();
+    assert!(text.contains("Slot 0") && text.contains("Slot 1"));
 }

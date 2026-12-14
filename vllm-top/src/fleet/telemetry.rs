@@ -96,10 +96,26 @@ pub(super) struct Trend {
     pub(super) decode: Option<f64>,
     pub(super) rates: Series,
     pub(super) prompts: Series,
+    pub(super) watts: Series,
+    pub(super) busy: Series,
     pub(super) ttft: Series,
 }
 
 impl Trend {
+    fn sample_gpu(&mut self, gpus: &[Value], w: &Value) {
+        let gpu = gpus
+            .iter()
+            .find(|g| g["host"] == w["host"] && g["gpu"] == w["gpu"]);
+        for (ring, key) in [
+            (&mut self.watts, "power_w"),
+            (&mut self.busy, "busy_percent"),
+        ] {
+            if ring.len() == 60 {
+                ring.pop_front();
+            }
+            ring.push_back(gpu.and_then(|g| g[key].as_f64()));
+        }
+    }
     pub(super) fn record(
         &mut self,
         now: Instant,
@@ -178,6 +194,7 @@ pub(super) fn update(report: &mut Report, history: &mut History) {
         let counters = w["prompt_tokens"]
             .as_f64()
             .zip(w["generation_tokens"].as_f64());
+        trend.sample_gpu(&report.gpus, w);
         trend.record(
             now,
             w["active_work"].as_f64().unwrap_or_default() > 0.,
@@ -228,6 +245,7 @@ pub(super) fn replay_history(report: &Report, history: &mut History) {
     for w in &report.workers {
         let Some(id) = w["id"].as_str() else { continue };
         let h = history.entry(id.to_owned()).or_default();
+        h.sample_gpu(&report.gpus, w);
         for (ring, key) in [
             (&mut h.prompts, "prompt_tok_s"),
             (&mut h.rates, "decode_tok_s"),
