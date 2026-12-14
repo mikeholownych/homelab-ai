@@ -27,7 +27,7 @@ def probe(route: dict) -> tuple[int, str | None]:
             "stream": False, "max_tokens": 64, "temperature": 0}
     if route.get("remote_gateway_worker_id"):
         body["reasoning_effort"] = "none"
-    elif route["engine"] == "llama.cpp":
+    elif route["engine"] in ("llama.cpp", "strata"):
         body["chat_template_kwargs"] = {"enable_thinking": False}
     try:
         connection.request("POST", "/v1/chat/completions", json.dumps(body), headers)
@@ -60,7 +60,8 @@ def renew(route: dict, directory: Path, now: datetime, request=probe) -> bool:
 
 if __name__ == "__main__":
     failed = False
-    for worker in json.loads(Path("/etc/local-ai/orchestrator/canary.json").read_text()):
+    routes = Path(os.environ["CREDENTIALS_DIRECTORY"]) / "routes.json"
+    for worker in json.loads(routes.read_text()):
         passed = renew(worker, STATE, datetime.now(timezone.utc))
         failed |= not passed
         print(worker["worker_id"], "passed" if passed else "failed")

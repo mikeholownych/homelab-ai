@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Choose a strict-ready controller endpoint. --probe also checks the standby."""
+import argparse
+import http.client
+import json
+from pathlib import Path
+import runpy
+import subprocess
+import time
+
+ops = runpy.run_path(str(Path(__file__).resolve().with_name("aihost-status")))
+ERRORS = (OSError, http.client.HTTPException, subprocess.SubprocessError, ValueError, AttributeError)
+
+
+def healthy(host: str, ip: str) -> bool:
+    deadline = time.monotonic() + 1.5
+    conn, headers = ops["gateway"](host, ip, 1.5, peer=True)
+    try:
+        conn.timeout = max(0.001, deadline - time.monotonic())
+        conn.request("GET", "/health?strict=true", headers=headers)
+        response = conn.getresponse()
+        return (response.status == 200 and json.loads(response.read(1 << 20)).get("ready") is True
+                and time.monotonic() <= deadline)
+    finally:
+        conn.close()
+
+
+def select(probe=healthy, check_all: bool = False) -> dict:
+    result = {"endpoint": None, "host": None, "probes": {}}
+    for host, ip in ops["HOSTS"].items():
+        try:
+            ready = probe(host, ip)
+        except ERRORS:
+            ready = False
+        result["probes"][host] = ready
+        if ready and not result["endpoint"]:
+            result.update(endpoint=f"https://{ip}:8443", host=host)
+            if not check_all:
+                break
+    return result
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--probe", action="store_true")
+    args = parser.parse_args()
+    choice = select(check_all=args.probe)
+    print(json.dumps(choice) if args.json else choice["endpoint"] or "unavailable")
+    raise SystemExit(int(not choice["endpoint"]))

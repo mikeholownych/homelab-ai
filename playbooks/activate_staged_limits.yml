@@ -1,0 +1,88 @@
+---
+- name: Activate staged Loom limits during a scheduled maintenance window
+  hosts: ai-ms-s1-max-01
+  serial: 1
+  become: true
+  gather_facts: false
+  tags: [never, activate_staged_limits]
+  vars:
+    reboot_for_kernel_args: false
+  tasks:
+    - name: Read effective service command
+      ansible.builtin.command: systemctl show aihost-hrx-loom.service --property=ExecStart --value
+      changed_when: false
+      check_mode: false
+      register: staged_loom
+      no_log: true
+
+    - name: Require the staged 49 GiB limit
+      ansible.builtin.assert:
+        that:
+          - hrx_loom_memory_bytes | int == 52613349376
+          - "'--memory_bytes=52613349376' in staged_loom.stdout.split()"
+      no_log: true
+
+    - name: Inspect running kernel arguments
+      ansible.builtin.command: cat /proc/cmdline
+      changed_when: false
+      check_mode: false
+      register: kernel
+
+    - name: Load peer health identity
+      ansible.builtin.import_tasks: ../roles/inference_health/tasks/credential.yml
+
+    - name: Read strict health from the allowed controller
+      ansible.builtin.uri: &health
+        url: "https://{{ orchestrator_gateway_remote_host }}:8443/health?strict=true"
+        headers:
+          Authorization: "Bearer {{ inference_health_workload.content | b64decode | trim }}"
+        ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+        follow_redirects: none
+        use_proxy: false
+        status_code: 200
+        timeout: 10
+      delegate_to: localhost
+      become: false
+      check_mode: false
+      no_log: true
+      register: before
+
+    - name: Fail closed unless Loom is ready and idle
+      ansible.builtin.assert:
+        that:
+          - before.json.ready
+          - before.json.scheduler.active_work == 0
+          - before.json.scheduler.queued_work == 0
+
+    - name: Activate staged limits without reboot when possible
+      ansible.builtin.systemd_service:
+        name: aihost-hrx-loom.service
+        daemon_reload: true
+        state: restarted
+      when:
+        - not ansible_check_mode
+        - not (reboot_for_kernel_args | bool) or 'amdgpu.lockup_timeout=60000' in kernel.stdout.split()
+
+    - name: Activate both staged limits via explicit reboot only if needed
+      ansible.builtin.reboot:
+        reboot_timeout: 600
+      when:
+        - not ansible_check_mode
+        - reboot_for_kernel_args | bool
+        - "'amdgpu.lockup_timeout=60000' not in kernel.stdout.split()"
+
+    - name: Verify requested kernel argument
+      ansible.builtin.command: grep -w amdgpu.lockup_timeout=60000 /proc/cmdline
+      changed_when: false
+      when: reboot_for_kernel_args | bool and not ansible_check_mode
+
+    - name: Verify strict health after activation
+      ansible.builtin.uri: *health
+      delegate_to: localhost
+      become: false
+      no_log: true
+      register: after
+      until: after.status | default(0) == 200 and after.json.ready and after.json.workers[hrx_loom_worker_id].healthy
+      retries: 20
+      delay: 5
+      when: not ansible_check_mode

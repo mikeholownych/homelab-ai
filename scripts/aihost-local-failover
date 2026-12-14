@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Set AIHOST_LOCAL_API_KEY to a private key shared with the local CLI.
+Use http://127.0.0.1:8444/v1 as its base URL. Upstream access uses controller SSH and pinned CAs.
+"""
+import argparse
+import hmac
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import runpy
+
+helper = runpy.run_path(str(Path(__file__).resolve().with_name("aihost-failover-endpoint")))
+ops = helper["ops"]
+LOOM = "engineering/qwen4-loom"
+
+
+def peer_body(body: dict) -> dict:
+    if body.get("previous_response_id") and body.get("model") != LOOM:
+        raise ValueError("history is gateway-local")
+    if body.get("model") in ("engineering/auto", "engineering/minicpm5", "engineering/fast",
+                             "engineering/reason", "engineering/deep"):
+        return dict(body, model=LOOM)
+    return body
+
+
+class Forwarder(BaseHTTPRequestHandler):
+    timeout = 30
+
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        self.forward()
+
+    def do_POST(self):
+        self.forward()
+
+    def forward(self):
+        if self.headers.get("Origin") or not hmac.compare_digest(
+                self.headers.get("Authorization", "").encode(), self.server.authorization):
+            return self.send_error(401)
+        allowed = ("/v1/models",) if self.command == "GET" else (
+            "/v1/chat/completions", "/v1/responses", "/v1/responses/compact")
+        path = self.path.partition("?")[0]
+        if path not in allowed:
+            return self.send_error(404)
+        if self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length", [])) > 1:
+            return self.send_error(400)
+        payload = None
+        if self.command == "POST":
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 8_388_608:
+                    return self.send_error(413)
+                payload = self.rfile.read(size)
+                body = json.loads(payload)
+                if len(payload) != size or not isinstance(body, dict):
+                    return self.send_error(400)
+            except (ValueError, RecursionError):
+                return self.send_error(400)
+        host = helper["select"]()["host"]
+        if not host:
+            return self.send_error(503)
+        if payload and host == "ai-ms-s1-max-01":
+            try:
+                payload = json.dumps(peer_body(body)).encode()
+            except ValueError:
+                return self.send_error(409, "Resend full history on failover")
+        # A failed POST may already be executing. Never replay it on the other host.
+        upstream = None
+        started = False
+        try:
+            upstream, headers = ops["gateway"](host, ops["HOSTS"][host], 300, peer=True)
+            headers["Content-Type"] = "application/json"
+            upstream.request(self.command, path, payload, headers)
+            response = upstream.getresponse()
+            self.send_response(response.status)
+            for name in ("Content-Type", "X-Request-ID", "X-AIHost-Routed-Model", "Retry-After"):
+                if response.getheader(name):
+                    self.send_header(name, response.getheader(name))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            started = True
+            while chunk := response.read1(65536):
+                self.wfile.write(chunk)
+        except helper["ERRORS"]:
+            if not started:
+                self.send_error(502)
+        finally:
+            if upstream:
+                upstream.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8444)
+    args = parser.parse_args()
+    key = os.environ.pop("AIHOST_LOCAL_API_KEY", "")
+    if len(key) < 16 or not key.isascii() or not key.isprintable():
+        parser.error("Set AIHOST_LOCAL_API_KEY to a private ASCII key of at least 16 characters")
+    with ThreadingHTTPServer(("127.0.0.1", args.port), Forwarder) as server:
+        server.authorization = ("Bearer " + key).encode()
+        server.serve_forever()

@@ -645,7 +645,11 @@ orchestrator_gateway_workers:
     context_limit: 65536
     max_concurrency: 1
     resource_envelope: {memory_reserve_gib: 8, memory_available_floor_gib: 8}
-    evidence_ids: [qbudget-flashnext-2026-10-08, qualification-flashnext-2026-10-08, engine-bakeoff-20261205]
+    # Gate 4 covers the Qwen4 peer. Three-model cases 3-A/3-B and the live auto
+    # review (HTTP 200, engineering/deep, finish_reason=stop) exercise Strata.
+    status: qualified
+    evidence_ids: [qbudget-flashnext-2026-10-08, qualification-flashnext-2026-10-08, engine-bakeoff-20261205,
+                   20261211T-gate4-qwen4, benchmark-20261212-three-models, intent_debug_review-20261214T053256Z]
     registry_version: 1
     measured_at: "2026-12-05T08:40:00+00:00"
     valid_until: "2026-12-31T00:00:00+00:00"

@@ -92,12 +92,13 @@ def digest() -> int:
     return int(failed)
 
 
-def gateway(host: str, ip: str, timeout: int = 10) -> tuple[http.client.HTTPSConnection, dict]:
+def gateway(host: str, ip: str, timeout: float = 10, *, peer: bool = False) -> tuple[http.client.HTTPSConnection, dict]:
     context = ssl.create_default_context(cafile=str(ROOT / "evidence" / host / "gateway-ca.crt"))
+    identity = "t5820-gateway-peer" if peer and host == "ai-ms-s1-max-01" else "operator"
     token = subprocess.check_output(
         [*SSH, ip,
-         "sudo -n cat /etc/local-ai/orchestrator/clients/operator.token"],
-        stderr=subprocess.DEVNULL, timeout=10, text=True).strip()
+         f"sudo -n cat /etc/local-ai/orchestrator/clients/{identity}.token"],
+        stderr=subprocess.DEVNULL, timeout=min(10, timeout), text=True).strip()
     return http.client.HTTPSConnection(ip, 8443, context=context, timeout=timeout), {"Authorization": "Bearer " + token}
 
 
@@ -125,12 +126,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--digest", action="store_true")
     if parser.parse_args(argv or []).digest:
         return digest()
+    selected = None
     print(f"{'Gateway':18} {'HTTP':5} {'Workers':8} {'Models':7} {'Auto routes':12} Release")
     failed = False
     for host, ip in HOSTS.items():
         try:
             status, health, models, metrics, incidents = fetch(host, ip)
             scheduler = health["scheduler"]
+            if not selected and status == 200 and health.get("ready"):
+                selected = f"https://{ip}:8443"
             workers = f"{int(scheduler['available_workers'])}/{int(scheduler['total_workers'])}"
             count = sum(int(float(line.rsplit(' ', 1)[1])) for line in metrics.splitlines()
                         if line.startswith(COUNTER + "{"))
@@ -149,6 +153,7 @@ def main(argv: list[str] | None = None) -> int:
                 TypeError, AttributeError, OverflowError):
             print(f"{host:18} unavailable")
             failed = True
+    print("Client endpoint", selected or "unavailable")
     return int(failed)
 
 
