@@ -1,0 +1,9 @@
+[Unit]
+Description=Encrypt controller PKI, RCA and remediation logs
+
+[Service]
+Type=oneshot
+UMask=0077
+NoNewPrivileges=true
+Environment=AIHOST_BACKUP_KEY_FILE=%h/.config/aihost/backup.key
+ExecStart=%h/.local/bin/aihost-backup

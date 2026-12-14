@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Stream controller state to a private encrypted archive without a plaintext staging file."""
+import argparse
+from datetime import datetime, timezone
+import fcntl
+import os
+from pathlib import Path
+import stat
+import subprocess
+import tarfile
+import tempfile
+
+HOME = Path.home()
+ROOT = HOME / ".local/share/aihost"
+SOURCES = [ROOT / "pki", Path("/var/log/local-ai/rca"), Path("/var/log/local-ai/remediation")]
+
+
+def encrypt(sources: list[Path], dest: Path, key: Path) -> None:
+    command = ["openssl", "enc", "-aes-256-cbc", "-pbkdf2", "-salt", "-pass"]
+    if not os.environ.get("AIHOST_BACKUP_KEY_FILE") and os.environ.get("AIHOST_BACKUP_PASSPHRASE"):
+        command.append("env:AIHOST_BACKUP_PASSPHRASE")
+    else:
+        info = key.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077 or info.st_uid != os.getuid()
+                or not key.read_bytes().split(b"\n", 1)[0].strip()):
+            raise ValueError("invalid key file")
+        command.append("file:" + str(key))
+    dest.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if dest.is_symlink() or dest.stat().st_uid != os.getuid():
+        raise ValueError("invalid destination")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    with tempfile.NamedTemporaryFile(dir=dest) as output:
+        with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=output, stderr=subprocess.DEVNULL) as proc:
+            with proc.stdin, tarfile.open(fileobj=proc.stdin, mode="w|gz") as archive:
+                for source in sources:
+                    archive.add(source, arcname=source.name)
+        if proc.returncode:
+            raise ValueError("encryption failed")
+        os.fsync(output.fileno())
+        os.link(output.name, dest / f"aihost-{stamp}.tar.gz.enc")
+    for old in sorted(dest.glob("aihost-????????T????????????Z.tar.gz.enc"))[:-8]:
+        old.unlink()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--source-dir", type=Path, action="append")
+    parser.add_argument("--dest-dir", type=Path, default=ROOT / "backups")
+    args = parser.parse_args()
+    sources = args.source_dir or SOURCES
+    key = Path(os.environ.get("AIHOST_BACKUP_KEY_FILE", HOME / ".config/aihost/backup.key"))
+    if len({s.name for s in sources}) != len(sources):
+        parser.error("duplicate archive root")
+    for source in sources:
+        if (not source.is_dir() or source.is_symlink() or not source.name
+                or args.dest_dir.resolve().is_relative_to(source.resolve())
+                or key.resolve().is_relative_to(source.resolve())):
+            parser.error("invalid or overlapping backup paths")
+    if args.dry_run:
+        print(f"Dry run: {len(sources)} directories, AES-256-CBC/PBKDF2, retain 8 archives")
+        return
+    os.umask(0o077)
+    args.dest_dir.mkdir(parents=True, exist_ok=True)
+    fd = os.open(args.dest_dir, os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        encrypt(sources, args.dest_dir, key)
+    finally:
+        os.close(fd)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, tarfile.TarError):
+        raise SystemExit("Backup failed. Check source access, key permissions and destination.")

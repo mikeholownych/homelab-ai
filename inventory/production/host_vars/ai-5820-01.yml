@@ -577,6 +577,8 @@ orchestrator_gateway_pool_quality_weights:
 # Every client token below is a Vault record (roles/vault_platform_credentials); rotate through Vault.
 orchestrator_gateway_vault_managed_clients: [nexus, opencode, operator, qualification, ansible-admin]
 orchestrator_gateway_clients:
+  - client_id: vmalert
+    scopes: [monitoring]
   - client_id: nexus
     scopes: [workload]
     quota: {requests_per_minute: 60}

@@ -1,0 +1,58 @@
+---
+name: Fast gate
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  fast:
+    name: Fast repository checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          # Full history: tests/test_gateway_release_identity.py compares the gateway code with the released commit.
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+
+      - name: Create virtual environment
+        run: python -m venv .venv
+
+      - name: Add virtual environment to PATH
+        run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+
+      - name: Install pinned tools and check playbooks
+        run: |
+          make syntax
+          ansible-playbook --syntax-check playbooks/rotate_tokens.yml
+          python -m pip install --require-hashes -r requirements-gateway-test.lock
+
+      - name: Install Prometheus tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends prometheus
+
+      - name: Check dashboards and rules
+        run: |
+          python3 observability/tools/build_dashboards.py
+          git diff --exit-code
+          promtool check rules observability/prometheus/rules/aihost.rules.yml
+
+      - name: Run top-level tests without hardware or container harnesses
+        env:
+          PYTHONHASHSEED: "0"
+        run: |
+          pytest tests/test_*.py -q --tb=short -m 'not hardware and not integration and not slow' \
+            -k 'not test_docker_users_group_transition_probe_passes'

@@ -1,0 +1,140 @@
+---
+# Select a single gateway with --limit. Supply rotation_clients as a JSON list
+# and a unique non-secret rotation_id per change. Stage Vault-managed values
+# in Vault first. Rerun with the same ID to resume interrupted delivery.
+- name: Rotate registered gateway clients without restarting inference
+  hosts: inference
+  become: true
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+  tags: [never, rotate_tokens]
+  vars:
+    rotation_clients: []
+    rotation_id: ""
+    supported_clients: [operator, workload, monitoring, vmalert]
+    managed_clients: "{{ orchestrator_gateway_vault_managed_clients | default([]) }}"
+  tasks:
+    - name: Require explicit registered clients and generation for live changes
+      ansible.builtin.assert:
+        that:
+          - rotation_clients | type_debug == 'list'
+          - rotation_clients | difference(supported_clients) | length == 0
+          - rotation_clients | difference(orchestrator_gateway_clients | map(attribute='client_id') | list) | length == 0
+          - rotation_clients | intersect(managed_clients) | difference(['operator']) | length == 0
+          - ansible_check_mode or rotation_clients | length > 0
+          - ansible_check_mode or (rotation_id is string and rotation_id is match('^[A-Za-z0-9_-]{1,64}$'))
+
+    - name: Check deployed digest registry
+      ansible.builtin.stat:
+        path: /var/lib/aihost-gateway/clients.json
+        get_checksum: false
+      register: registry
+      failed_when: not registry.stat.isreg | default(false)
+
+    - name: Require registry-based notifier authentication before rotating vmalert
+      ansible.builtin.command: systemctl show aihost-orchestrator-gateway --property=LoadCredential --value
+      changed_when: false
+      check_mode: false
+      register: credentials
+      failed_when: "'monitoring' in credentials.stdout"
+      when: "'vmalert' in rotation_clients and not ansible_check_mode"
+      no_log: true
+
+    - name: Stage client files and update only selected token_sha256 entries
+      ansible.builtin.script: >-
+        files/rotate_clients.py {{ rotation_clients | join(',') | quote }}
+        {{ managed_clients | join(',') | quote }} {{ rotation_id | quote }}
+      args:
+        executable: /usr/bin/python3
+      register: rotated
+      changed_when: rotated.stdout | trim == 'changed'
+      when: not ansible_check_mode
+      no_log: true
+      diff: false
+
+    - name: Detect an interrupted reload
+      ansible.builtin.stat:
+        path: /etc/local-ai/orchestrator/clients/.reload-pending
+        get_checksum: false
+      register: pending
+      when: not ansible_check_mode
+
+    - name: Signal SIGHUP to reload the digest registry
+      ansible.builtin.command: systemctl reload aihost-orchestrator-gateway
+      when: not ansible_check_mode and pending.stat.exists
+
+    - name: Read selected credentials for post-reload checks
+      ansible.builtin.slurp:
+        src: "/etc/local-ai/orchestrator/clients/{{ item }}.token"
+      loop: "{{ rotation_clients }}"
+      register: selected
+      no_log: true
+      when: not ansible_check_mode
+
+    - name: Verify each selected identity against the running registry
+      ansible.builtin.uri:
+        url: "https://{{ orchestrator_gateway_remote_host }}:8443/health?strict=true"
+        headers:
+          Authorization: "Bearer {{ item.content | b64decode | trim }}"
+        ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+        follow_redirects: none
+        use_proxy: false
+        status_code: 200
+        timeout: 10
+      delegate_to: localhost
+      become: false
+      register: verified
+      until: verified.status | default(0) == 200 and verified.json.ready
+      retries: 2
+      delay: 1
+      loop: "{{ selected.results | default([]) }}"
+      no_log: true
+      when: not ansible_check_mode
+
+    - name: Complete verified reload
+      ansible.builtin.file:
+        path: /etc/local-ai/orchestrator/clients/.reload-pending
+        state: absent
+      when: not ansible_check_mode and pending.stat.exists
+
+    - name: Deliver rotated notifier authentication to Grafana
+      when: "'vmalert' in rotation_clients and not ansible_check_mode"
+      no_log: true
+      block:
+        - name: Read notifier credential
+          ansible.builtin.slurp:
+            src: /etc/local-ai/orchestrator/clients/vmalert.token
+          register: notifier
+
+        - name: Install notifier credential
+          ansible.builtin.copy:
+            content: "{{ notifier.content | b64decode }}"
+            dest: /etc/local-ai/observability/vmalert/monitoring.token
+            owner: root
+            group: root
+            mode: "0600"
+          delegate_to: grafana
+          diff: false
+
+    - name: Read the current health credential
+      ansible.builtin.import_tasks: ../roles/inference_health/tasks/credential.yml
+
+    - name: Verify strict gateway health over pinned TLS
+      ansible.builtin.uri:
+        url: "https://{{ orchestrator_gateway_remote_host }}:8443/health?strict=true"
+        headers:
+          Authorization: "Bearer {{ inference_health_workload.content | b64decode | trim }}"
+        ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+        follow_redirects: none
+        use_proxy: false
+        status_code: 200
+        timeout: 10
+      register: health
+      until: health.status | default(0) == 200 and health.json.ready
+      retries: 2
+      delay: 1
+      delegate_to: localhost
+      become: false
+      check_mode: false
+      no_log: true
