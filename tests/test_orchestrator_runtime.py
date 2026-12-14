@@ -1275,3 +1275,14 @@ def test_helper_pool_rejection_releases_slot(auto_runtime):
     assert result["status"] == "limited"
     assert auto_runtime.admission.inflight("minicpm5") == 0
     assert auto_runtime.inflight_count() == 0
+
+
+def test_native_minicpm_schema(auto_runtime):
+    from dataclasses import replace
+    from orchestrator_runtime.reasoning import RoutePolicy
+    target = replace(worker("b0-live-minicpm5-gpu0"), pool="minicpm5", engine="llama.cpp")
+    fmt = {"type": "json_schema", "json_schema": {"name": "place", "strict": True, "schema": {"type": "object"}}}
+    messages = [{"role": "user", "content": "Paris"}]
+    request = {"messages": messages, "response_format": fmt}
+    sent = auto_runtime._prepare_prompt(request, target, RoutePolicy(), None).request
+    assert sent["response_format"] == fmt and sent["messages"] == messages

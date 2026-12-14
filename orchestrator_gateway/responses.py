@@ -3,11 +3,10 @@ from __future__ import annotations
 
 import json
 import time
-from collections import OrderedDict
-from copy import deepcopy
-from threading import Lock
 from typing import Any, Callable, Iterator
 from uuid import uuid4
+
+from orchestrator_runtime.state import StateCache
 
 from .chat_contract import ChatContractError
 
@@ -94,32 +93,15 @@ def _messages(body: Object) -> list[Object]:
 class ResponseStore:
     """Gateway-local LRU with fixed expiry from completion and client-scoped keys."""
 
-    def __init__(self, clock: Callable[[], float] = time.monotonic):
+    def __init__(self, clock: Callable[[], float] = time.time):
         self.clock = clock
-        self.lock = Lock()
-        self.entries: OrderedDict[tuple[str, str], tuple[float, list[Object]]] = OrderedDict()
+        self.cache = StateCache("responses", 256)
 
     def get(self, client: str, response_id: str) -> list[Object] | None:
-        key = (client, response_id)
-        with self.lock:
-            entry = self.entries.get(key)
-            if entry is None:
-                return None
-            if entry[0] <= self.clock():
-                del self.entries[key]
-                return None
-            self.entries.move_to_end(key)
-        return deepcopy(entry[1])
+        return self.cache.access(json.dumps([client, response_id]), self.clock())
 
     def put(self, client: str, response_id: str, history: list[Object]) -> None:
-        snapshot = deepcopy(history)
-        with self.lock:
-            now = self.clock()
-            for key in [k for k, (expiry, _) in self.entries.items() if expiry <= now]:
-                del self.entries[key]
-            self.entries[client, response_id] = (now + 1800, snapshot)
-            if len(self.entries) > 256:
-                self.entries.popitem(last=False)
+        self.cache.access(json.dumps([client, response_id]), self.clock(), history)
 
     def prepare(self, body: Object, client: str) -> tuple[Object, Response]:
         fields = body.copy()
@@ -304,3 +286,52 @@ class Response:
         for _ in self.finish(chat):
             pass
         return self.data
+
+
+class Compaction(Response):
+    """Return replayable items without storing the summarizer's private prompt."""
+
+    def __init__(self, recent: list[Object]):
+        super().__init__("engineering/fast")
+        self.recent = recent
+
+    def render(self, chat: Object, summary: str) -> Object:
+        data = super().render(chat, "")
+        output = [item for item in data["output"] if item["type"] == "message"]
+        return {"id": "cmp_" + uuid4().hex, "object": "response.compaction",
+                "created_at": data["created_at"], "usage": data["usage"],
+                "output": output + self.recent}
+
+
+def compact(body: Object) -> tuple[Object, Compaction]:
+    if set(body) - {"model", "instructions", "input", "prompt_cache_key"}:
+        raise _unsupported("unsupported compaction fields")
+    if not _text(body, "model").strip():
+        raise _invalid("model is required")
+    _messages(body)
+    items = body["input"]
+    if not isinstance(items, list):
+        raise _invalid("compaction requires an input array")
+    # Keep the last turn together, including any tool calls and results.
+    split = next((i for i in range(len(items) - 1, 0, -1) if items[i].get("role") == "user"), 0)
+    if not split:
+        split = len(items)
+    pending = set()
+    for index in range(len(items) - 1, -1, -1):
+        if index < split and not pending:
+            break
+        item = items[index]
+        if item.get("type") == "function_call_output":
+            pending.add(item["call_id"])
+        elif item.get("type") == "function_call":
+            pending.discard(item["call_id"])
+        split = min(split, index)
+    if pending or not split:
+        raise _invalid("no complete history to compact")
+    instruction = "Summarize the conversation as concise context. Preserve decisions, constraints and open tasks."
+    if body.get("instructions"):
+        instruction += "\n" + body["instructions"]
+    return {"model": "engineering/fast", "messages": [
+        {"role": "system", "content": instruction},
+        {"role": "user", "content": json.dumps(items[:split], ensure_ascii=False, separators=(",", ":"))},
+    ], "max_tokens": 512}, Compaction(items[split:])

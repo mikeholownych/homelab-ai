@@ -340,7 +340,8 @@ def create_asgi_gateway(
         return response
 
     async def dispatch_chat(request: Request) -> Response:
-        is_responses = request.url.path == "/v1/responses"
+        is_compact = request.url.path == "/v1/responses/compact"
+        is_responses = is_compact or request.url.path == "/v1/responses"
         route_name = "v1_responses" if is_responses else "v1_chat_completions"
         t0 = time.monotonic()
         req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
@@ -362,7 +363,9 @@ def create_asgi_gateway(
             return ingress_response(error)
 
         try:
-            if is_responses:
+            if is_compact:
+                body, adapter = responses.compact(body)
+            elif is_responses:
                 body, adapter = response_store.prepare(body, client.client_id)
             else:
                 adapter = None
@@ -984,6 +987,7 @@ def create_asgi_gateway(
         Route("/v1/routes", handle_routes, methods=["GET"]),
         Route("/v1/tokenize", handle_tokenize, methods=["POST"]),
         Route("/v1/responses", handle_chat_completions, methods=["POST"]),
+        Route("/v1/responses/compact", handle_chat_completions, methods=["POST"]),
         Route("/v1/chat/completions", handle_chat_completions, methods=["POST"]),
         Route("/v1/admin/reload", handle_admin_reload, methods=["POST"]),
         Route("/v1/admin/status", handle_admin_status, methods=["GET"]),

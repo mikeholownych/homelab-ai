@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import hashlib
 import json
-import threading
 import time
-from collections import OrderedDict
 from typing import Any
+
+from .state import StateCache
 
 
 def _canonical(value: Any) -> str:
@@ -23,29 +23,14 @@ class _SessionTiers:
     ranks = {"minicpm5": 0, "deep": 1, "loom": 2}
 
     def __init__(self) -> None:
-        self._entries: OrderedDict[str, tuple[str, float]] = OrderedDict()
-        self._lock = threading.Lock()
+        self.cache = StateCache("tiers", 512)
 
     def get(self, key: str, *, now: float | None = None) -> str | None:
-        with self._lock:
-            now = time.monotonic() if now is None else now
-            item = self._entries.get(key)
-            if item and item[1] > now:
-                return item[0]
-            self._entries.pop(key, None)
-            return None
+        return self.cache.access(key, time.time() if now is None else now)
 
     def record(self, key: str, pool: str, *, now: float | None = None) -> None:
-        if pool not in self.ranks:
-            return
-        with self._lock:
-            now = time.monotonic() if now is None else now
-            prior = self._entries.pop(key, None)
-            if prior and prior[1] > now and self.ranks[prior[0]] > self.ranks[pool]:
-                pool = prior[0]
-            self._entries[key] = (pool, now + 1800)
-            if len(self._entries) > 512:
-                self._entries.popitem(last=False)
+        if pool in self.ranks:
+            self.cache.access(key, time.time() if now is None else now, pool, self.ranks)
 
 
 def _session_key(messages: list[dict[str, Any]], client_id: str | None = None) -> str | None:

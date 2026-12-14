@@ -41,9 +41,16 @@ def classify_intent(request: dict[str, Any]) -> str | None:
         content = "\n".join(part["text"] for part in content
                              if isinstance(part, dict) and isinstance(part.get("text"), str))
     if isinstance(content, str):
-        sample = content if len(content) <= 8192 else content[:4096] + "\n" + content[-4096:]
-        if _DEBUG.search(sample.lower()):
-            return "intent_debug_review"
+        # Sample across oversized prompts, preserving both ends within the 64 KiB budget.
+        starts = range(0, len(content), 4032) if len(content) <= 65536 else (
+            i * (len(content) - 4096) // 15 for i in range(16))
+        for start in starts:
+            chunk = content[start:start + 4096].lower()
+            if any(word in chunk for word in ("trace", "stack", "panic:", "git", "diff", "root",
+                                               "architectur", "debug", "review", "@@ -", "at ")) and _DEBUG.search(chunk):
+                return "intent_debug_review"
+            if start + 4096 >= len(content):
+                break
         if 0 < len(content) <= 256:
             return "intent_fast"
     if (request.get("response_format") or {}).get("type") in ("json_schema", "json_object"):

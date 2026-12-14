@@ -280,3 +280,10 @@ def test_auto_intent_tool_and_json():
         assert classify_intent({"messages": [{"role": role, "content": "panic:"}]}) == "intent_fast"
     assert classify_intent({"response_format": {"type": "json_schema"},
                             "messages": [{"role": "user", "content": "x" * 5000}]}) == "intent_fast"
+
+
+def test_middle_intent():
+    from orchestrator_runtime.routing import classify_intent
+    for marker in ("Traceback", "git diff"):
+        text = "x" * 12282 + " " + marker + " " + "x" * 20000
+        assert classify_intent({"messages": [{"role": "user", "content": text}]}) == "intent_debug_review"

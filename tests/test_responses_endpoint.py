@@ -291,3 +291,50 @@ def test_sse_cancel_during_send_closes_iterator():
         cleanup.assert_called_once()
 
     asyncio.run(run())
+
+
+def test_persistent_gateway_state(tmp_path, monkeypatch):
+    import sqlite3
+    from orchestrator_gateway.responses import ResponseStore
+    from orchestrator_runtime.session_affinity import _SessionTiers
+
+    path = tmp_path / "state.db"
+    monkeypatch.setenv("AIHOST_GATEWAY_STATE_DB", str(path))
+    ResponseStore().put("a", "resp", [{"role": "user", "content": "hello"}])
+    _SessionTiers().record("prefix", "deep", now=1)
+    assert ResponseStore().get("a", "resp")[0]["content"] == "hello"
+    assert ResponseStore().get("b", "resp") is None
+    assert _SessionTiers().get("prefix", now=2) == "deep"
+    assert _SessionTiers().get("prefix", now=1801) is None
+    assert path.stat().st_mode & 0o777 == 0o600
+    with sqlite3.connect(path) as db:
+        assert db.execute("pragma journal_mode").fetchone() == ("wal",)
+    monkeypatch.setenv("AIHOST_GATEWAY_STATE_DB", str(tmp_path))
+    store = ResponseStore()
+    store.put("a", "id", [])
+    assert store.get("a", "id") == []
+
+
+def test_compact(gateway):
+    client, complete = gateway
+    items = [{"role": role, "content": str(i)} for i, role in enumerate(["user", "assistant"] * 3)]
+    body = {"model": MODEL, "input": items}
+    assert client.post(URL + "/compact", json=body).status_code == 401
+    result = client.post(URL + "/compact", headers=AUTH, json=body)
+    assert result.status_code == 200
+    assert complete.call_args.args[0]["model"] == "engineering/fast"
+    data = result.json()
+    assert data["object"] == "response.compaction"
+    assert data["output"][1:] == items[-2:]
+    assert data["output"][0]["content"][0]["text"] == "ok"
+    assert client.post(URL, headers=AUTH, json={"model": MODEL, "input": data["output"]}).status_code == 200
+
+
+def test_compact_retains_tool_turn(gateway):
+    client, _ = gateway
+    recent = [{"role": "user", "content": "lookup"},
+              {"type": "function_call", "call_id": "c", "name": "lookup", "arguments": "{}"},
+              {"type": "function_call_output", "call_id": "c", "output": "ok"}]
+    result = client.post(URL + "/compact", headers=AUTH, json={"model": MODEL, "input": [
+        {"role": "user", "content": "old"}, {"role": "assistant", "content": "done"}, *recent]})
+    assert result.json()["output"][1:] == recent

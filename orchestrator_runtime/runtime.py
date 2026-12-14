@@ -985,8 +985,9 @@ class OrchestratorRuntime:
             forwarded.setdefault("top_p", 0.80)
             forwarded.setdefault("top_k", 20)
         fmt = forwarded.get("response_format")
-        if mini and isinstance(fmt, dict) and fmt.get("type") == "json_schema":
-            # MiniCPM5 supports JSON objects but relies on instructions for schema conformance.
+        native_schema = worker.worker_id == "b0-live-minicpm5-gpu0" and worker.engine == "llama.cpp"
+        if mini and not native_schema and isinstance(fmt, dict) and fmt.get("type") == "json_schema":
+            # Keep the compatibility path for older MiniCPM servers without native grammar support.
             schema = json.dumps(fmt["json_schema"]["schema"], separators=(",", ":"))
             instruction = "Return only a JSON object matching this schema: " + schema
             messages = list(forwarded["messages"])

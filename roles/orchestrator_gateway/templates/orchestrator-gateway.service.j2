@@ -43,6 +43,8 @@ LogsDirectory=local-ai/failures
 LogsDirectoryMode=0750
 StateDirectory=aihost-gateway
 StateDirectory=local-ai/incidents
+StateDirectory=local-ai/gateway
+Environment=AIHOST_GATEWAY_STATE_DB=/var/lib/local-ai/gateway/state.db
 Environment=AIHOST_INCIDENT_HOST={{ inventory_hostname }}
 {% if orchestrator_gateway_aiops_notifier | default(false) | bool %}
 LoadCredential=monitoring:{{ orchestrator_gateway_clients_dir }}/vmalert.token
