@@ -103,15 +103,15 @@ pub fn draw(frame: &mut Frame, app: &App) {
 /// empty space on a very large one (verified against a real TTY1 at
 /// 240×67: the previous fixed/`Min()`-based layout let the latency panel
 /// balloon to ~37 rows of near-empty space).
-struct LayoutSizes {
-    overview: u16,
-    graphs: u16,
-    detail: u16,
-    instances: u16,
-    requests: u16,
+pub(crate) struct LayoutSizes {
+    pub(crate) overview: u16,
+    pub(crate) graphs: u16,
+    pub(crate) detail: u16,
+    pub(crate) instances: u16,
+    pub(crate) requests: u16,
 }
 
-fn compute_layout(total_height: u16, total_width: u16, instance_count: usize, vis: BoxVisibility) -> LayoutSizes {
+pub(crate) fn compute_layout(total_height: u16, total_width: u16, instance_count: usize, vis: BoxVisibility) -> LayoutSizes {
     const HEADER_FOOTER: u16 = 2;
     const REQUESTS: u16 = 8;
     // A panel needs at least this many rows to render as more than a bare
@@ -193,7 +193,7 @@ fn border_type_for(console_safe: bool) -> BorderType {
     }
 }
 
-fn panel(title: &str) -> Block<'static> {
+pub(crate) fn panel(title: &str) -> Block<'static> {
     Block::bordered()
         .border_type(border_type_for(is_raw_console()))
         .border_style(Style::default().fg(DIM))
@@ -546,7 +546,7 @@ fn loom_pool_display(app: &App) -> Option<LoomPoolDisplay> {
     })
 }
 
-fn kpi(label: &str, value: String, color: ratatui::style::Color) -> Vec<Span<'static>> {
+pub(crate) fn kpi(label: &str, value: String, color: ratatui::style::Color) -> Vec<Span<'static>> {
     vec![
         Span::styled(format!("{label} "), Style::default().fg(DIM)),
         Span::styled(value, Style::default().fg(color).add_modifier(Modifier::BOLD)),
@@ -642,7 +642,7 @@ fn draw_throughput(frame: &mut Frame, app: &App, area: Rect) {
     draw_throughput_series(frame, "prompt tok/s", GRAPH_2, &prompt, rows[2], rows[3]);
 }
 
-fn draw_throughput_series(
+pub(crate) fn draw_throughput_series(
     frame: &mut Frame,
     label: &str,
     color: ratatui::style::Color,
@@ -839,7 +839,7 @@ const METER_GLYPH: &str = "■";
 /// its overall level), unfilled ones colored with the dim `METER_BG`
 /// tone — exactly btop's `Meter::operator()`, which colors both filled
 /// and unfilled cells with the *same* glyph and only varies the color.
-fn gradient_meter(label: &str, ratio: f64, width: u16) -> Line<'static> {
+pub(crate) fn gradient_meter(label: &str, ratio: f64, width: u16) -> Line<'static> {
     let r = ratio.clamp(0.0, 1.0);
     let prefix = format!("{} {} ", label, util::fmt_pct(r));
     let prefix_len = prefix.chars().count();
@@ -1055,7 +1055,7 @@ fn shade_graph_rows(window: &[f64], height: usize) -> Vec<Line<'static>> {
 /// a meaningless single "row 0 of 1" position instead of by value.
 /// Otherwise dispatches to whichever multi-row implementation actually
 /// renders on this terminal — see [`is_raw_console`].
-fn gradient_graph_rows(values: &[f64], width: usize, height: usize) -> Vec<Line<'static>> {
+pub(crate) fn gradient_graph_rows(values: &[f64], width: usize, height: usize) -> Vec<Line<'static>> {
     let height = height.max(1);
     let width = width.max(1);
     let start = values.len().saturating_sub(width);
@@ -2014,7 +2014,7 @@ fn truncate(text: &str, max: usize) -> String {
     out
 }
 
-fn chrono_free_clock() -> String {
+pub(crate) fn chrono_free_clock() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())

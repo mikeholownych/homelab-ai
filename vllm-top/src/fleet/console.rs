@@ -226,7 +226,13 @@ fn failures() -> Result<String> {
     })
 }
 
+mod dashboard;
+
 struct View {
+    boxes: crate::app::BoxVisibility,
+    feed: bool,
+    filter: String,
+    editing: bool,
     selected: usize,
     pin: Option<usize>,
     frozen: bool,
@@ -237,6 +243,10 @@ struct View {
 impl Default for View {
     fn default() -> Self {
         Self {
+            boxes: Default::default(),
+            feed: false,
+            filter: String::new(),
+            editing: false,
             selected: 0,
             pin: None,
             frozen: false,
@@ -499,21 +509,25 @@ fn draw(
     modal: &Modal,
 ) {
     let selected = view.selected;
-    let mut content = format_lines(report, history, view, frame.area().width);
-    let help = if frame.area().width < 100 {
-        "1–9 pin  Space pause  s save  +/- speed  f logs  R RCA  q quit"
+    if frame.area().width >= 90 && frame.area().height >= 35 {
+        dashboard::render(frame, report, history, view);
     } else {
-        "1–9 pin  ↑↓ select  Space freeze  s save  +/- speed  f failures  R RCA  d drain  u preview  q quit"
-    };
-    let mut footer = content.split_off(content.len() - report.aiops.len());
-    footer.push(Line::from(help).bold());
-    let [body, bottom] = ratatui::layout::Layout::vertical([
-        ratatui::layout::Constraint::Min(1),
-        ratatui::layout::Constraint::Length(footer.len() as u16),
-    ])
-    .areas(frame.area());
-    frame.render_widget(Paragraph::new(content).wrap(Wrap { trim: false }), body);
-    frame.render_widget(Paragraph::new(footer), bottom);
+        let mut content = format_lines(report, history, view, frame.area().width);
+        let help = if frame.area().width < 100 {
+            "1–9 pin  Space pause  s save  +/- speed  f logs  R RCA  q quit"
+        } else {
+            "1–9 pin  ↑↓ select  Space freeze  s save  +/- speed  f failures  R RCA  d drain  u preview  q quit"
+        };
+        let mut footer = content.split_off(content.len() - report.aiops.len());
+        footer.push(Line::from(help).bold());
+        let [body, bottom] = ratatui::layout::Layout::vertical([
+            ratatui::layout::Constraint::Min(1),
+            ratatui::layout::Constraint::Length(footer.len() as u16),
+        ])
+        .areas(frame.area());
+        frame.render_widget(Paragraph::new(content).wrap(Wrap { trim: false }), body);
+        frame.render_widget(Paragraph::new(footer), bottom);
+    }
     if view.theme != Theme::Default {
         let buf = frame.buffer_mut();
         for cell in &mut buf.content {
@@ -570,6 +584,7 @@ pub(super) fn interactive(cli: Arc<Cli>, mut frames: Frames) -> Result<()> {
     let mut view = View {
         ms: cli.poll_ms.unwrap_or(2000).clamp(200, 60000),
         theme: cli.theme,
+        feed: cli.fleet_file.is_some(),
         replay: cli.replay.is_some(),
         ..View::default()
     };
@@ -608,6 +623,21 @@ pub(super) fn interactive(cli: Arc<Cli>, mut frames: Frames) -> Result<()> {
             continue;
         }
         use KeyCode::*;
+        if view.editing {
+            match key.code {
+                Esc => {
+                    view.filter.clear();
+                    view.editing = false;
+                }
+                Enter => view.editing = false,
+                Backspace => {
+                    view.filter.pop();
+                }
+                Char(c) => view.filter.push(c),
+                _ => {}
+            }
+            continue;
+        }
         if key.code == Char('q')
             || (key.code == Char('c') && key.modifiers.contains(KeyModifiers::CONTROL))
         {
@@ -633,6 +663,35 @@ pub(super) fn interactive(cli: Arc<Cli>, mut frames: Frames) -> Result<()> {
                 _ => {}
             },
             Modal::Closed => match key.code {
+                Char('/') => view.editing = true,
+                F(1) => view.boxes.overview ^= true,
+                F(2) => view.boxes.graphs ^= true,
+                F(3) => view.boxes.detail ^= true,
+                F(4) => view.boxes.instances ^= true,
+                F(5) => view.boxes.requests ^= true,
+                Char('a') => view.pin = None,
+                Char('p') if !ended => view.frozen ^= true,
+                Tab | Right | BackTab | Left => {
+                    let count = report.workers.len() + 1;
+                    let step = if matches!(key.code, Tab | Right) {
+                        1
+                    } else {
+                        count - 1
+                    };
+                    view.pin = ((view.pin.map_or(0, |i| i + 1) + step) % count).checked_sub(1);
+                    view.selected = view.pin.unwrap_or(0);
+                }
+                Char('?') => {
+                    modal = Modal::View(
+                        "Tab / arrows   cycle workers     a   aggregate
+1–9   pin     0   reset     /   filter instances
+F1–F5   overview, graphs, detail, instances, routing
+Space / p   freeze     +/-   refresh     s   snapshot
+f   failures     R   RCA     q   quit"
+                            .into(),
+                        0,
+                    )
+                }
                 Up => {
                     view.selected = selected.saturating_sub(1);
                     view.pin = None;
@@ -797,6 +856,45 @@ mod layout_tests {
                     .iter()
                     .any(|c| c.bg == Color::Yellow && c.fg == Color::Black));
             }
+        }
+    }
+}
+
+#[test]
+fn wide_dashboard_preserves_btop_panels_at_console_sizes() {
+    let mut r = Report::default();
+    for i in 0..3 {
+        r.workers
+            .push(json!({"id":format!("worker-{i}"),"host":"test","gpu":i}));
+    }
+    for (width, height) in [(236, 78), (240, 67), (480, 135), (100, 35)] {
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
+        terminal
+            .draw(|f| draw(f, &r, &History::new(), &View::default(), &Modal::Closed))
+            .unwrap();
+        let b = terminal.backend().buffer();
+        let text = b.content.iter().map(|c| c.symbol()).collect::<String>();
+        for title in [
+            "overview",
+            "throughput",
+            "kv cache",
+            "latency",
+            "service",
+            "gpu",
+            "session",
+            "instances",
+            "engineering/auto",
+            "worker-2",
+        ] {
+            assert!(text.contains(title), "{width}x{height} missing {title}");
+        }
+        for y in 2..height - 1 {
+            assert!(
+                !(0..width).all(|x| b[(x, y)].symbol() == " "),
+                "empty row {y}"
+            );
+            assert_ne!(b[(width - 1, y)].symbol(), " ", "missing right edge at {y}");
         }
     }
 }

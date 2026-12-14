@@ -1,0 +1,583 @@
+//! Cluster data in the same btop layout and widgets as the local dashboard.
+use super::*;
+use crate::ui::{
+    chrono_free_clock, compute_layout, draw_throughput_series, gradient_graph_rows, gradient_meter,
+    kpi, panel,
+};
+use ratatui::{
+    layout::{
+        Constraint::{Length, Min, Percentage},
+        Layout, Rect,
+    },
+    text::Span,
+    widgets::{Row, Table},
+    Frame,
+};
+
+fn name(w: &Value) -> &str {
+    w["name"].as_str().or(w["id"].as_str()).unwrap_or("?")
+}
+fn host(w: &Value) -> &str {
+    w["host"].as_str().unwrap_or("?")
+}
+fn count(v: &Value) -> String {
+    v.as_f64().map_or("—".into(), |x| thousands(x as u64))
+}
+fn pane(f: &mut Frame, area: Rect, title: &str) -> Rect {
+    let b = panel(title);
+    let inner = b.inner(area);
+    f.render_widget(b, area);
+    inner
+}
+fn lines(f: &mut Frame, area: Rect, title: &str, rows: Vec<Line>) {
+    f.render_widget(Paragraph::new(rows).block(panel(title)), area);
+}
+
+pub(super) fn render(f: &mut Frame, r: &Report, h: &History, v: &View) {
+    let area = f.area();
+    let sz = compute_layout(area.height - 1, area.width, r.workers.len(), v.boxes);
+    let [top, status, overview, graphs, details, instances, routing, footer] = Layout::vertical([
+        Length(1),
+        Length(1),
+        Length(sz.overview),
+        Length(sz.graphs),
+        Length(sz.detail),
+        Length(sz.instances),
+        Length(sz.requests),
+        Length(1),
+    ])
+    .areas(area);
+    let mut tabs = vec![
+        " vllm-top ".black().on_cyan().bold(),
+        " CLUSTER  ".cyan().bold(),
+        if v.pin.is_none() {
+            " all ".black().on_green()
+        } else {
+            " all ".gray()
+        },
+    ];
+    for (i, w) in r.workers.iter().enumerate() {
+        let tab = Span::raw(format!(" {}:{} ", i + 1, name(w)));
+        tabs.push(if w["stalled"] == true {
+            tab.on_red().bold()
+        } else if v.pin == Some(i) {
+            tab.black().on_cyan()
+        } else if v.selected == i {
+            tab.cyan().bold()
+        } else {
+            tab.gray()
+        });
+    }
+    let [left, right] = Layout::horizontal([Min(0), Length(35)]).areas(top);
+    f.render_widget(Line::from(tabs), left);
+    let state = if v.frozen {
+        "FROZEN"
+    } else if v.replay {
+        "REPLAY"
+    } else if v.feed {
+        "FEED"
+    } else {
+        "LIVE"
+    };
+    f.render_widget(
+        Line::from(format!(
+            "{} │ poll {}ms │ {state} ",
+            chrono_free_clock(),
+            v.ms
+        ))
+        .right_aligned()
+        .bold(),
+        right,
+    );
+    let mut health = vec![" AIOps  ".cyan().bold()];
+    for e in &r.errors {
+        health.push(format!("PARTIAL {e}  ").red().bold());
+    }
+    for a in &r.aiops {
+        let s = Span::raw(format!(
+            "{}  {}  incidents {}  breakers {}   ",
+            host(a),
+            if a["ready"] == true {
+                "ready"
+            } else {
+                "unready"
+            },
+            a["active_incidents"],
+            a["open_breakers"]
+        ));
+        health.push(
+            if a["ready"] != true || a["active_incidents"] != 0 || a["open_breakers"] != 0 {
+                s.yellow().bold()
+            } else {
+                s.green()
+            },
+        );
+    }
+    f.render_widget(Line::from(health), status);
+    let workers: Vec<_> = r
+        .workers
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| v.pin.is_none_or(|p| p == *i))
+        .map(|(_, w)| w)
+        .collect();
+    let sum = |key: &str| {
+        workers
+            .iter()
+            .filter_map(|w| w[key].as_f64())
+            .reduce(|a, b| a + b)
+            .map_or("—".into(), crate::util::fmt_si)
+    };
+    if sz.overview > 0 {
+        let mut spans = kpi(
+            "MODEL",
+            v.pin
+                .and_then(|i| r.workers.get(i))
+                .map_or(format!("all · {} workers", workers.len()), |w| {
+                    name(w).into()
+                }),
+            Color::White,
+        );
+        for (label, key, color) in [
+            ("RUN", "running", Color::Green),
+            ("WAIT", "waiting", Color::Yellow),
+            ("GEN tok/s", "decode_tok_s", Color::Green),
+            ("PROMPT tok/s", "prompt_tok_s", Color::Blue),
+        ] {
+            spans.extend(kpi(label, sum(key), color));
+        }
+        if let Some(watts) = r
+            .gpus
+            .iter()
+            .filter_map(|g| g["power_w"].as_f64())
+            .reduce(|a, b| a + b)
+        {
+            spans.extend(kpi("GPU PWR", format!("{watts:.1} W"), Color::Cyan));
+        }
+        lines(f, overview, " overview ", vec![Line::from(spans)]);
+    }
+    if sz.graphs > 0 {
+        main_panels(f, graphs, &workers, h);
+    }
+    if sz.detail > 0 {
+        detail(f, details, &workers, r, h);
+    }
+    if sz.instances > 0 {
+        table(f, instances, r, v);
+    }
+    if sz.requests > 0 {
+        routes(f, routing, r);
+    }
+    let mut keys = vec![format!(" vllm-top v{} ", env!("CARGO_PKG_VERSION"))
+        .black()
+        .on_dark_gray()];
+    if v.editing {
+        keys.push(format!(" filter: {}_  Enter confirm  Esc clear", v.filter).cyan());
+    } else {
+        for (key, label) in [
+            ("q", "quit"),
+            ("Tab", "cycle"),
+            ("1-9/a", "instance"),
+            ("?", "help"),
+            ("F1-5", "boxes"),
+            ("/", "filter"),
+            ("Space", "freeze"),
+            ("s", "save"),
+            ("+/-", "speed"),
+            ("f", "failures"),
+            ("R", "RCA"),
+        ] {
+            keys.push(format!("  {key} ").cyan().bold());
+            keys.push(label.gray());
+        }
+        if !v.feed && !v.replay {
+            keys.push("  d drain  u preview".cyan());
+        }
+    }
+    f.render_widget(Line::from(keys), footer);
+}
+
+fn main_panels(f: &mut Frame, area: Rect, workers: &[&Value], h: &History) {
+    let [left, right] = Layout::horizontal([Percentage(46), Percentage(54)]).areas(area);
+    let a = pane(f, left, " throughput ");
+    let rows = Layout::vertical([Length(1), Min(1), Length(1), Min(1)]).split(a);
+    let trends: Vec<_> = workers
+        .iter()
+        .filter_map(|w| h.get(w["id"].as_str()?))
+        .collect();
+    for (idx, label, color) in [
+        (0, "gen tok/s", Color::Green),
+        (2, "prompt tok/s", Color::Blue),
+    ] {
+        let mut data = Vec::new();
+        for offset in (1..=60).rev() {
+            let sample = trends
+                .iter()
+                .filter_map(|t| {
+                    let ring = if idx == 0 { &t.rates } else { &t.prompts };
+                    ring[ring.len().checked_sub(offset)?]
+                })
+                .reduce(|a, b| a + b);
+            if let Some(x) = sample {
+                data.push(x);
+            }
+        }
+        if data.is_empty() {
+            f.render_widget(
+                Line::from(format!("{label}   awaiting samples")).dark_gray(),
+                rows[idx],
+            );
+        } else {
+            draw_throughput_series(f, label, color, &data, rows[idx], rows[idx + 1]);
+        }
+    }
+    let [cache, latency] = Layout::vertical([Length(7.min(area.height / 2)), Min(1)]).areas(right);
+    let mut meters = Vec::new();
+    for w in workers {
+        let pool = w["pool_resident_tokens"]
+            .as_f64()
+            .zip(w["pool_capacity_tokens"].as_f64())
+            .filter(|(_, c)| *c > 0.)
+            .map(|(u, c)| u / c);
+        let label = format!(
+            "{} {}",
+            name(w).split_whitespace().next().unwrap_or("?"),
+            if pool.is_some() { "Loom pool" } else { "KV" }
+        );
+        meters.push(if let Some(ratio) = pool.or(w["kv_cache_usage"].as_f64()) {
+            gradient_meter(&label, ratio, cache.width.saturating_sub(2))
+        } else {
+            Line::from(format!("{label} n/a")).dark_gray()
+        });
+    }
+    for slot in workers
+        .iter()
+        .filter_map(|w| w["slot_fill"].as_array())
+        .flatten()
+    {
+        let used = slot["used_tokens"].as_u64().unwrap_or_default();
+        let cap = slot["capacity"].as_u64().unwrap_or_default();
+        if cap > 0 {
+            meters.push(gradient_meter(
+                &format!(
+                    "Slot {}: {} / {}",
+                    slot["id"],
+                    thousands(used),
+                    thousands(cap)
+                ),
+                used as f64 / cap as f64,
+                cache.width.saturating_sub(2),
+            ));
+        }
+    }
+    lines(f, cache, " kv cache · slots ", meters);
+    let a = pane(f, latency, " latency · TTFT p95 (s) ");
+    let [list, plot] = Layout::vertical([Length(workers.len() as u16), Min(0)]).areas(a);
+    let mut peak = vec![];
+    let mut labels = vec![];
+    for w in workers {
+        let value = w["ttft_p95_s"].as_f64();
+        let mut row = vec![Span::raw(format!(
+            "{:<25} {:>6}  ",
+            name(w),
+            fmt(&w["ttft_p95_s"])
+        ))];
+        if let Some(t) = w["id"].as_str().and_then(|id| h.get(id)) {
+            row.push(spark(&t.ttft).cyan());
+            for (i, x) in t.ttft.iter().rev().enumerate() {
+                if let Some(x) = x {
+                    peak.resize(peak.len().max(i + 1), 0f64);
+                    peak[i] = peak[i].max(*x);
+                }
+            }
+        }
+        let line = Line::from(row);
+        labels.push(if value.is_some_and(|x| x >= 2.) {
+            line.yellow().bold()
+        } else if value.is_some() {
+            line.green()
+        } else {
+            line.dark_gray()
+        });
+    }
+    f.render_widget(Paragraph::new(labels), list);
+    peak.reverse();
+    if plot.height > 0 && !peak.is_empty() {
+        f.render_widget(
+            Paragraph::new(gradient_graph_rows(
+                &peak,
+                plot.width as usize,
+                plot.height as usize,
+            )),
+            plot,
+        );
+    }
+}
+
+fn detail(f: &mut Frame, area: Rect, workers: &[&Value], r: &Report, h: &History) {
+    let [service, gpu, session] =
+        Layout::horizontal([Percentage(31), Percentage(36), Percentage(33)]).areas(area);
+    let mut services = vec![];
+    let mut cards = vec![];
+    let mut totals = vec![];
+    let tall = area.height >= 17;
+    for w in workers {
+        let title = Line::from(name(w).to_owned()).cyan().bold();
+        services.push(title.clone());
+        services.push(Line::from(format!("{} GPU{}", host(w), w["gpu"])));
+        let state = format!(
+            "{}  run {}  wait {}{}",
+            w["drain"].as_str().unwrap_or("—"),
+            count(&w["running"]),
+            count(&w["waiting"]),
+            w["age_s"]
+                .as_u64()
+                .map_or(String::new(), |s| format!("  Age {s}s"))
+        );
+        services.push(if w["stalled"] == true {
+            Line::from(format!("STALLED? {state}")).red().bold()
+        } else {
+            Line::from(state).green()
+        });
+        if tall {
+            services
+                .push(Line::from(w["public_model_id"].as_str().unwrap_or("—").to_owned()).gray());
+            services.push(
+                Line::from(format!(
+                    "qualification {}d",
+                    count(&w["qualification_days"])
+                ))
+                .dark_gray(),
+            );
+        }
+        totals.push(title);
+        totals.push(Line::from(format!(
+            "prompt {}   gen {}",
+            count(&w["prompt_tokens"]),
+            count(&w["generation_tokens"])
+        )));
+        if let Some(x) = w["cache_hit_ratio"].as_f64() {
+            totals.push(gradient_meter("prefix hit", x, session.width - 2));
+        } else if w["pool_capacity_tokens"].is_number() {
+            totals.push(Line::from(format!(
+                "pool {} / {}",
+                count(&w["pool_resident_tokens"]),
+                count(&w["pool_capacity_tokens"])
+            )));
+        } else {
+            totals.push(Line::from("prefix hit n/a").dark_gray());
+        }
+        if tall {
+            let graph = w["id"]
+                .as_str()
+                .and_then(|id| h.get(id))
+                .map_or(String::new(), |t| spark(&t.rates));
+            let line = Line::from(format!("{} tok/s  {graph}", fmt(&w["decode_tok_s"])));
+            totals.push(
+                if w["active_work"].as_f64().unwrap_or(0.) > 0.
+                    && w["decode_tok_s"].as_f64().is_some_and(|x| x < 5.)
+                {
+                    line.yellow()
+                } else {
+                    line.green()
+                },
+            );
+            totals.push(Line::from(""));
+        }
+        if let Some(g) = r
+            .gpus
+            .iter()
+            .find(|g| g["host"] == w["host"] && g["gpu"] == w["gpu"])
+        {
+            let warn = if g["thermal_warning"] == true {
+                "THERMAL "
+            } else if g["power_warning"] == true {
+                "POWER "
+            } else {
+                ""
+            };
+            let label = Line::from(format!(
+                "{warn}gpu{} {} · {}",
+                g["gpu"],
+                g["device"].as_str().unwrap_or("?"),
+                host(g)
+            ));
+            cards.push(if warn.is_empty() {
+                label.cyan().bold()
+            } else {
+                label.red().bold()
+            });
+            cards.push(Line::from(format!(
+                "{} W   {}°C   {}% busy",
+                fmt(&g["power_w"]),
+                fmt(&g["temp_c"]),
+                fmt(&g["busy_percent"])
+            )));
+            if let Some((used, total)) = g["used_bytes"]
+                .as_f64()
+                .zip(g["total_bytes"].as_f64())
+                .filter(|(_, x)| *x > 0.)
+            {
+                let cap = g["loom_cap_bytes"].as_f64();
+                let label = format!(
+                    "{} {:.2}/{:.1} GiB",
+                    if cap.is_some() { "GTT" } else { "VRAM" },
+                    used / GIB as f64,
+                    total / GIB as f64
+                );
+                cards.push(gradient_meter(&label, used / total, gpu.width - 2));
+                if let Some(limit) = cap.filter(|x| *x > 0.) {
+                    cards.push(gradient_meter(
+                        "Loom cap 49 GiB",
+                        used / limit,
+                        gpu.width - 2,
+                    ));
+                }
+            }
+            if tall {
+                if let Some(x) = g["busy_percent"].as_f64() {
+                    cards.push(gradient_meter("util", x / 100., gpu.width - 2));
+                }
+                cards.push(Line::from(""));
+            }
+        } else {
+            cards.push(Line::from(format!("{} GPU unavailable", host(w))).yellow());
+        }
+    }
+    lines(f, service, " service ", services);
+    lines(f, gpu, " gpu ", cards);
+    lines(f, session, " session · engine totals ", totals);
+}
+
+fn table(f: &mut Frame, area: Rect, r: &Report, v: &View) {
+    let header = Row::new([
+        "#",
+        "instance",
+        "host",
+        "gpu",
+        "status",
+        "run",
+        "wait",
+        "gen tok/s",
+        "TTFT p95",
+        "cache",
+    ])
+    .white()
+    .on_dark_gray()
+    .bold();
+    let rows = r
+        .workers
+        .iter()
+        .enumerate()
+        .filter(|(_, w)| name(w).to_lowercase().contains(&v.filter.to_lowercase()))
+        .map(|(i, w)| {
+            let stalled = w["stalled"] == true;
+            let row = Row::new([
+                format!(
+                    "{}{}",
+                    if v.pin == Some(i) {
+                        "◆"
+                    } else if i == v.selected {
+                        "▶"
+                    } else {
+                        " "
+                    },
+                    i + 1
+                ),
+                name(w).into(),
+                host(w).into(),
+                count(&w["gpu"]),
+                if stalled {
+                    "STALLED?".into()
+                } else {
+                    w["drain"].as_str().unwrap_or("—").into()
+                },
+                count(&w["running"]),
+                count(&w["waiting"]),
+                fmt(&w["decode_tok_s"]),
+                fmt(&w["ttft_p95_s"]),
+                w["cache_hit_ratio"]
+                    .as_f64()
+                    .map_or("—".into(), crate::util::fmt_pct),
+            ]);
+            if stalled {
+                row.red().bold()
+            } else if i == v.selected {
+                row.cyan().bold()
+            } else {
+                row
+            }
+        });
+    f.render_widget(
+        Table::new(
+            rows,
+            [
+                Length(3),
+                Min(12),
+                Length(16),
+                Length(3),
+                Length(9),
+                Length(4),
+                Length(4),
+                Length(9),
+                Length(8),
+                Length(6),
+            ],
+        )
+        .header(header)
+        .block(panel(" instances ")),
+        area,
+    );
+}
+
+fn routes(f: &mut Frame, area: Rect, r: &Report) {
+    let [left, right] = Layout::horizontal([Percentage(54), Percentage(46)]).areas(area);
+    let mut routes = vec![];
+    for route in &r.routing {
+        routes.push(
+            Line::from(format!(
+                "{}   clamps {}",
+                host(route),
+                count(&route["max_tokens_clamped_total"])
+            ))
+            .cyan()
+            .bold(),
+        );
+        for s in route["selections"].as_array().into_iter().flatten() {
+            routes.push(Line::from(format!(
+                "  {}  ·  {}  {}",
+                clean(s["model"].as_str().unwrap_or("?")),
+                clean(s["reason"].as_str().unwrap_or("?")),
+                count(&s["count"])
+            )));
+        }
+    }
+    lines(f, left, " requests · engineering/auto ", routes);
+    let mut peers = vec![];
+    for a in &r.aiops {
+        let days = r
+            .workers
+            .iter()
+            .filter(|w| w["host"] == a["host"])
+            .filter_map(|w| w["qualification_days"].as_i64())
+            .min();
+        let tls = a["tls_days"].as_i64();
+        peers.push(
+            Line::from(format!("{}   RTT {} ms", host(a), count(&a["http_rtt_ms"])))
+                .cyan()
+                .bold(),
+        );
+        let days_text = |x: Option<i64>| x.map_or("—".into(), |d| d.to_string());
+        let line = Line::from(format!(
+            "  Qual {}d   TLS {}d",
+            days_text(days),
+            days_text(tls)
+        ));
+        peers.push(if days.into_iter().chain(tls).any(|d| d <= 7) {
+            line.yellow().bold()
+        } else {
+            line
+        });
+    }
+    lines(f, right, " gateway · peers ", peers);
+}

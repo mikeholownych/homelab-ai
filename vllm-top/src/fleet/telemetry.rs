@@ -95,6 +95,7 @@ pub(super) struct Trend {
     pub(super) stalled: bool,
     pub(super) decode: Option<f64>,
     pub(super) rates: Series,
+    pub(super) prompts: Series,
     pub(super) ttft: Series,
 }
 
@@ -131,7 +132,11 @@ impl Trend {
         self.stalled = self
             .since
             .is_some_and(|t| now.duration_since(t) > Duration::from_secs(15));
-        for (ring, value) in [(&mut self.rates, self.decode), (&mut self.ttft, ttft)] {
+        for (ring, value) in [
+            (&mut self.prompts, delta.map(|(p, _)| p)),
+            (&mut self.rates, self.decode),
+            (&mut self.ttft, ttft),
+        ] {
             if ring.len() == 60 {
                 ring.pop_front();
             }
@@ -182,6 +187,7 @@ pub(super) fn update(report: &mut Report, history: &mut History) {
         );
         w["age_s"] = json!(trend.active_since.map(|t| now.duration_since(t).as_secs()));
         w["stalled"] = json!(trend.stalled);
+        w["prompt_tok_s"] = json!(trend.prompts.back());
         w["decode_tok_s"] = json!(trend.decode);
     }
 }
@@ -222,7 +228,11 @@ pub(super) fn replay_history(report: &Report, history: &mut History) {
     for w in &report.workers {
         let Some(id) = w["id"].as_str() else { continue };
         let h = history.entry(id.to_owned()).or_default();
-        for (ring, key) in [(&mut h.rates, "decode_tok_s"), (&mut h.ttft, "ttft_p95_s")] {
+        for (ring, key) in [
+            (&mut h.prompts, "prompt_tok_s"),
+            (&mut h.rates, "decode_tok_s"),
+            (&mut h.ttft, "ttft_p95_s"),
+        ] {
             if ring.len() == 60 {
                 ring.pop_front();
             }
