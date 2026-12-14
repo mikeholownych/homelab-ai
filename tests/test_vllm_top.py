@@ -45,6 +45,17 @@ esac
     servers = []
 
     class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            if self.headers.get("Authorization") != "Bearer " + token.read_text():
+                self.send_error(403)
+                return
+            self.server.actions.append(self.path)
+            body = json.dumps({"worker_id": MINI, "status": "drained"}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
         def do_GET(self):
             if self.headers.get("Authorization") != "Bearer " + token.read_text():
                 self.send_error(403)
@@ -52,7 +63,20 @@ esac
             if self.server.slow:
                 time.sleep(2)
                 return
-            body = json.dumps({"workers": self.server.workers}).encode()
+            if self.path == "/metrics":
+                body = (
+                    b'aihost_auto_route_selections_total{model="mini",reason="fast"} 7\n'
+                    b'aihost_max_tokens_clamped_total 3\n'
+                    b'aihost_ttft_seconds_bucket{model="mini",le="60"} 20\n'
+                    b'aihost_ttft_seconds_bucket{model="mini",le="+Inf"} 20\n'
+                )
+            elif self.path == "/aiops/incidents":
+                body = json.dumps({"incidents": [{"status": "active"}, {"status": "resolved"}]}).encode()
+            elif self.path == "/health?strict=true":
+                body = json.dumps({"workers": self.server.workers}).encode()
+            else:
+                self.send_error(404)
+                return
             self.send_response(200)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -65,7 +89,9 @@ esac
                      LOOM + "-peer": {}},
                     {LOOM: {"pool_capacity_tokens": 100, "pool_resident_tokens": 42}}):
         server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        server.workers = {k: {"healthy": True, "engine_stats": v} for k, v in workers.items()}
+        server.workers = {k: {"healthy": True, "engine_stats": v, "model_id": "mini",
+                              "drain": {"state": "active"}, "circuit_breaker": "open" if k == MINI else "closed"} for k, v in workers.items()}
+        server.actions = []
         server.slow = False
         server.socket = ctx.wrap_socket(server.socket, server_side=True)
         servers.append(server)
@@ -78,6 +104,7 @@ esac
         assert token.read_text() not in result.stdout + result.stderr
         return json.loads(result.stdout)
 
+    run.args = args
     yield servers, run, cert
     for server in servers:
         server.shutdown()
@@ -92,6 +119,12 @@ def test_cluster(fleet):
     mini, deep, loom = data["workers"]
     assert [w["id"] for w in data["workers"]] == [MINI, DEEP, LOOM]
     assert (mini["slots"], mini["context_per_slot"], mini["kv_cache_usage"]) == (2, 65536, .25)
+    assert data["routing"][0]["selections"] == [{"model": "mini", "reason": "fast", "count": 7}]
+    assert data["routing"][0]["max_tokens_clamped_total"] == 3
+    assert data["aiops"][0]["active_incidents"] == 1
+    assert data["aiops"][0]["open_breakers"] == 1
+    assert mini["ttft_p95_s"] == 57
+    assert all(w["stalled"] is False for w in data["workers"])
     assert deep["gpu"] == 1
     assert loom["pool_resident_tokens"] == 42 and loom["kv_cache_usage"] is None
     arc, _, halo = data["gpus"]
@@ -189,3 +222,52 @@ def test_gpu_probe(monkeypatch, tmp_path, capsys):
     runpy.run_path(str(script))
     assert json.loads(capsys.readouterr().out) == [
         {"used": 1048576, "total": 65868951552, "busy": 17, "watts": 18}]
+
+
+def test_cluster_terminal_confirmation(fleet):
+    import pty
+    import select
+    import termios
+
+    servers, run, _ = fleet
+    master, slave = pty.openpty()
+    termios.tcsetwinsize(slave, (35, 130))
+
+    def expect(label):
+        end = time.monotonic() + 4
+        buf = b""
+        while time.monotonic() < end:
+            if select.select([master], [], [], .1)[0]:
+                buf += os.read(master, 16384)
+                if label in buf:
+                    return
+        pytest.fail(f"terminal did not render {label!r}")
+
+    proc = subprocess.Popen([*run.args, "--poll-ms", "10000"],
+                            stdin=slave, stdout=slave, stderr=slave)
+    try:
+        expect(b"engineering/auto")
+        os.write(master, b"d")
+        expect(b"Confirm action?")
+        assert not servers[0].actions
+        os.write(master, b"n")
+        expect(b"auto")
+        assert not servers[0].actions
+        os.write(master, b"u")
+        expect(b"Confirm action?")
+        os.write(master, b"n")
+        expect(b"auto")
+        os.write(master, b"d")
+        expect(b"Confirm action?")
+        os.write(master, b"y")
+        expect(b"drained")
+        assert servers[0].actions == [f"/admin/workers/{MINI}/drain"]
+        assert not servers[1].actions
+        os.write(master, b"q")
+        assert proc.wait(timeout=3) == 0
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+        os.close(slave)
+        os.close(master)

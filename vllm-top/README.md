@@ -387,7 +387,8 @@ results even when the process exits successfully. The 1.5 second deadline
 covers both hosts together. Use `--once --json` without `--cluster` for
 configured or explicitly selected local sources.
 
-Fleet mode requests only HTTPS `/health` on 10.0.8.5 and 10.0.8.6 port 8443.
+Fleet mode polls `/health?strict=true`, `/metrics` and `/aiops/incidents`
+over HTTPS on 10.0.8.5 and 10.0.8.6 port 8443.
 Redirects, proxies and system-wide trust roots are disabled. Each host uses
 `evidence/{host}/gateway-ca.crt`, then
 `/etc/local-ai/orchestrator/clients/{host}/gateway-ca.crt`, then the host's
@@ -406,3 +407,30 @@ use DRM GTT and hwmon. The 49 GiB comparison uses system-wide GTT usage,
 which includes other processes. The MiniCPM5 slot geometry and B65 memory
 sizes are configured constants. Occupancy and Loom pool counts come from
 the gateways. The T5820 peer copy of Loom is excluded.
+
+### Cluster controls and telemetry
+
+The banner reports active incidents, non-closed worker breakers and strict
+readiness per gateway. The routing bar shows cumulative selections by public
+model and reason, plus completion-limit clamps. JSON exposes these under
+`aiops` and `routing`. An empty selection list means no series were reported.
+
+Each worker retains 60 readings of decode throughput and p95 time to first
+token. TTFT uses the gateway's cumulative histogram for the public model,
+capped at 60 seconds. Missing samples leave gaps. Decode requires two polls,
+so a fresh one-shot snapshot has `decode_tok_s: null` and `stalled: false`.
+The advisory **STALLED?** badge requires more than 15 seconds of active
+work (running requests or gateway inflight), unchanged prompt and generation
+counters and GPU draw below 50 W. Missing telemetry resets the detector.
+
+- Use ↑/↓ to select a worker and q to quit.
+- Press R to read the newest local `/var/log/local-ai/rca/RCA-*.md`.
+  Scroll with arrows or Page Up/Down. Esc or R closes the overlay.
+- Press d to drain or undrain the selected worker. After confirmation,
+  the client rechecks drain state and uses the gateway admin API with the
+  configured credential. The credential needs admin scope.
+- Press u to preview active incidents for the selected host using
+  `aiops-remediate --dry-run`. The controller tool writes its local audit
+  log and does not apply remediation. Custom gateway URLs disable preview.
+
+Only a lowercase y at the confirmation prompt authorizes an action.

@@ -1,3 +1,5 @@
+mod console;
+mod telemetry;
 use crate::{cli::Cli, config::InstanceDef, metrics::Snapshot, source};
 use anyhow::{ensure, Result};
 use reqwest::{blocking::Client, redirect::Policy, Certificate};
@@ -10,6 +12,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+use telemetry::*;
 
 const LIMIT: Duration = Duration::from_millis(1500);
 const HOSTS: [(&str, &str); 2] = [("ai-5820-01", "10.0.8.5"), ("ai-ms-s1-max-01", "10.0.8.6")];
@@ -20,6 +23,8 @@ struct Report {
     workers: Vec<Value>,
     gpus: Vec<Value>,
     errors: Vec<String>,
+    routing: Vec<Value>,
+    aiops: Vec<Value>,
 }
 
 fn worker(host: &str, id: &str, s: Snapshot) -> Value {
@@ -28,7 +33,7 @@ fn worker(host: &str, id: &str, s: Snapshot) -> Value {
         "pool_resident_tokens":s.has.loom_pool.then_some(s.pool_resident_tokens),
         "pool_capacity_tokens":s.has.loom_pool.then_some(s.pool_capacity_tokens),
         "prompt_tokens":s.prompt_tokens,"generation_tokens":s.generation_tokens,
-        "cached_tokens":s.prompt_tokens_cached})
+        "cached_tokens":s.prompt_tokens_cached,"stalled":false})
 }
 
 pub fn local(defs: Vec<InstanceDef>) -> Result<()> {
@@ -80,7 +85,13 @@ fn file(i: usize, path: &str) -> Result<Vec<u8>> {
     Ok(fs::read(path.replace("{host}", HOSTS[i].0))?)
 }
 
-fn health(i: usize, cli: &Cli) -> Result<Value> {
+struct Gateway {
+    client: Client,
+    url: String,
+    token: String,
+}
+
+fn gateway(i: usize, cli: &Cli) -> Result<Gateway> {
     let (host, ip) = HOSTS[i];
     let dir = format!("evidence/{host}");
     let ca = if let Some(path) = &cli.ca_cert {
@@ -130,15 +141,34 @@ fn health(i: usize, cli: &Cli) -> Result<Value> {
         .get(i)
         .cloned()
         .unwrap_or_else(|| format!("https://{ip}:8443"));
-    let response = client
-        .get(format!("{}/health", url.trim_end_matches('/')))
-        .bearer_auth(token)
-        .send()?;
-    ensure!(
-        response.status().is_success() || response.status().as_u16() == 503,
-        "gateway unavailable"
-    );
-    Ok(response.json()?)
+    Ok(Gateway {
+        client,
+        url: url.trim_end_matches('/').into(),
+        token: token.into(),
+    })
+}
+
+impl Gateway {
+    fn get(&self, path: &str) -> Result<Value> {
+        let response = self
+            .client
+            .get(format!("{}{path}", self.url))
+            .bearer_auth(&self.token)
+            .send()?;
+        ensure!(
+            response.status().is_success()
+                || (path.starts_with("/health") && response.status().as_u16() == 503),
+            "gateway unavailable"
+        );
+        if path == "/metrics" {
+            return Ok(Value::String(response.text()?));
+        }
+        let body: Value = response.json()?;
+        if path == "/aiops/incidents" {
+            ensure!(body["incidents"].is_array(), "invalid incidents");
+        }
+        Ok(body)
+    }
 }
 
 fn gpu(i: usize) -> Result<Value> {
@@ -192,6 +222,20 @@ fn workers(i: usize, body: Value, report: &mut Report) {
         match source::samples_from_gateway_health(&body, id) {
             Ok(samples) if !samples.is_empty() => {
                 let mut row = worker(host, id, Snapshot::extract(&samples));
+                let detail = &body["workers"][id];
+                row["public_model_id"] = detail["public_model_id"].clone();
+                row["drain"] = detail["drain"]["state"].clone();
+                let inflight = detail["drain"]["inflight"].as_f64().unwrap_or_default();
+                row["active_work"] =
+                    json!(inflight.max(row["running"].as_f64().unwrap_or_default()));
+                let stats = &detail["engine_stats"];
+                for key in ["prompt_tokens", "generation_tokens"] {
+                    if !stats[format!("{key}_live")].is_number()
+                        && !stats[format!("{key}_total")].is_number()
+                    {
+                        row[key] = Value::Null;
+                    }
+                }
                 row["name"] = json!(name);
                 row["gpu"] = json!(gpu);
                 if i == 0 && gpu == 0 {
@@ -209,16 +253,26 @@ fn workers(i: usize, body: Value, report: &mut Report) {
 fn poll(cli: Arc<Cli>) -> Report {
     let deadline = Instant::now() + LIMIT;
     let (tx, rx) = mpsc::channel();
-    let mut parts = [None, None, None, None];
-    for index in 0..parts.len() {
+    const PATHS: [&str; 3] = ["/health?strict=true", "/metrics", "/aiops/incidents"];
+    let mut parts: [Option<Result<Value>>; 8] = Default::default();
+    for i in 0..HOSTS.len() {
+        let gpu_tx = tx.clone();
+        thread::spawn(move || {
+            let _ = gpu_tx.send((4 * i + 3, gpu(i)));
+        });
         let (tx, cli) = (tx.clone(), cli.clone());
         thread::spawn(move || {
-            let result = if index % 2 == 0 {
-                health(index / 2, &cli)
-            } else {
-                gpu(index / 2)
+            let Ok(client) = gateway(i, &cli) else {
+                let _ = tx.send((4 * i, Err(anyhow::anyhow!("credentials"))));
+                return;
             };
-            let _ = tx.send((index, result));
+            let client = Arc::new(client);
+            for (n, path) in PATHS.into_iter().enumerate() {
+                let (tx, client) = (tx.clone(), client.clone());
+                thread::spawn(move || {
+                    let _ = tx.send((4 * i + n, client.get(path)));
+                });
+            }
         });
     }
     drop(tx);
@@ -228,80 +282,49 @@ fn poll(cli: Arc<Cli>) -> Report {
         parts[index] = Some(result);
     }
     let mut report = Report::default();
-    for (index, part) in parts.into_iter().enumerate() {
-        let i = index / 2;
-        let component = if index % 2 == 0 { "gateway" } else { "GPU" };
-        let reason = match part {
-            None => "timeout",
-            Some(Err(_)) => "unavailable",
-            Some(Ok(body)) if index % 2 == 0 => {
-                workers(i, body, &mut report);
-                continue;
+    for (i, chunk) in parts.chunks_mut(4).enumerate() {
+        let host = HOSTS[i].0;
+        // One host-level error when all gateway requests fail together.
+        let no_extra = !chunk[1..3].iter().any(|r| matches!(r, Some(Ok(_))));
+        let mut take = |n: usize, name: &str| {
+            match chunk[n].take() {
+                Some(Ok(v)) => return Some(v),
+                Some(Err(_)) => report.errors.push(format!("{host} {name} unavailable")),
+                None => report.errors.push(format!("{host} {name} timeout")),
             }
-            Some(Ok(body)) => match gauges(i, body) {
-                Ok(rows) => {
-                    report.gpus.extend(rows);
-                    continue;
-                }
-                Err(_) => "incomplete",
-            },
+            None
         };
+        let health = take(0, "gateway");
+        let (text, incidents) = if health.is_none() && no_extra {
+            (None, None)
+        } else {
+            (take(1, "metrics"), take(2, "incidents"))
+        };
+        let cards = take(3, "GPU");
         report
-            .errors
-            .push(format!("{} {component} {reason}", HOSTS[i].0));
+            .aiops
+            .push(incident_state(host, health.as_ref(), incidents.as_ref()));
+        if let Some(body) = health {
+            workers(i, body, &mut report);
+        }
+        if let Some(Value::String(text)) = text {
+            let (routes, ttft) = metrics(host, &text);
+            report.routing.push(routes);
+            for w in report.workers.iter_mut().filter(|w| w["host"] == host) {
+                w["ttft_p95_s"] = json!(w["public_model_id"]
+                    .as_str()
+                    .or_else(|| w["model"].as_str())
+                    .and_then(|m| ttft.get(m)));
+            }
+        }
+        if let Some(body) = cards {
+            match gauges(i, body) {
+                Ok(rows) => report.gpus.extend(rows),
+                Err(_) => report.errors.push(format!("{host} GPU incomplete")),
+            }
+        }
     }
     report
-}
-
-fn render(report: &Report) {
-    println!("vllm-top   |   CLUSTER");
-    for e in &report.errors {
-        println!("! PARTIAL  {e}");
-    }
-    for w in &report.workers {
-        let cache = if w["pool_capacity_tokens"].is_number() {
-            format!(
-                "Loom pool {}/{}",
-                w["pool_resident_tokens"], w["pool_capacity_tokens"]
-            )
-        } else {
-            w["kv_cache_usage"]
-                .as_f64()
-                .map_or("KV n/a".into(), |v| format!("KV {:.1}%", v * 100.))
-        };
-        println!(
-            "{:<17} GPU{} {:<24} run {} wait {}  {} {}",
-            w["host"].as_str().unwrap(),
-            w["gpu"],
-            w["name"].as_str().unwrap(),
-            w["running"],
-            w["waiting"],
-            cache,
-            if w["slots"].is_number() {
-                "2 x 65,536"
-            } else {
-                ""
-            }
-        );
-    }
-    for g in &report.gpus {
-        let used = g["used_bytes"].as_f64().unwrap() / GIB as f64;
-        let total = g["total_bytes"].as_f64().unwrap() / GIB as f64;
-        let fmt = |key: &str| g[key].as_f64().map_or("n/a".into(), |v| format!("{v:.1}"));
-        let cap = if g["loom_cap_bytes"].is_number() {
-            format!("  {:.1}% of 49 GiB cap", used / 49. * 100.)
-        } else {
-            String::new()
-        };
-        println!(
-            "{:<17} GPU{} {:<20} {used:.2}/{total:.1} GiB  {}%  {} W{cap}",
-            g["host"].as_str().unwrap(),
-            g["gpu"],
-            g["device"].as_str().unwrap(),
-            fmt("busy_percent"),
-            fmt("power_w")
-        );
-    }
 }
 
 pub fn run(cli: Cli) -> Result<()> {
@@ -314,19 +337,112 @@ pub fn run(cli: Cli) -> Result<()> {
         "custom fleet URLs require two HTTPS URLs and explicit CA and token files"
     );
     let cli = Arc::new(cli);
-    loop {
-        let report = poll(cli.clone());
+    if cli.once {
+        let mut report = poll(cli.clone());
+        let mut history = History::new();
+        update(&mut report, &mut history);
         if cli.json {
             println!("{}", serde_json::to_string(&report)?);
         } else {
-            if !cli.once {
-                print!("\x1b[2J\x1b[H");
-            }
-            render(&report);
+            console::once(&report, &history);
         }
-        if cli.once {
-            return Ok(());
+        return Ok(());
+    }
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let _ = crate::ui::restore();
+        hook(info);
+    }));
+    let result = console::interactive(cli);
+    crate::ui::restore()?;
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stall_requires_continuous_idle_work_and_low_power() {
+        let mut h = Trend::default();
+        let t = Instant::now();
+        for (sec, expected) in [(0, false), (5, false), (15, false), (16, true)] {
+            h.record(
+                t + Duration::from_secs(sec),
+                true,
+                Some((9., 2.)),
+                Some(12.),
+                Some(1.),
+            );
+            assert_eq!(h.stalled, expected);
         }
-        thread::sleep(Duration::from_millis(cli.poll_ms.unwrap_or(2000).max(200)));
+        h.record(
+            t + Duration::from_secs(17),
+            true,
+            Some((9., 3.)),
+            Some(12.),
+            None,
+        );
+        assert!(!h.stalled);
+        assert_eq!(h.decode, Some(1.));
+        for sec in 18..90 {
+            h.record(
+                t + Duration::from_secs(sec),
+                true,
+                Some((9., 3.)),
+                Some(100.),
+                None,
+            );
+        }
+        assert!(!h.stalled);
+        assert_eq!(h.rates.len(), 60);
+        assert_eq!(h.ttft.len(), 60);
+    }
+
+    #[test]
+    fn graph_preserves_gaps_and_range() {
+        assert_eq!(spark(&[Some(0.), Some(1.), None, Some(7.)].into()), "▁▂ █");
+    }
+
+    #[test]
+    fn routing_histogram_and_banner() {
+        let (routes, ttft) = metrics(
+            "host",
+            r#"aihost_auto_route_selections_total{reason="busy",model="m"} 5
+aihost_max_tokens_clamped_total 2
+aihost_ttft_seconds_bucket{model="m",le="1"} 18
+aihost_ttft_seconds_bucket{model="m",le="60"} 20
+aihost_ttft_seconds_bucket{model="m",le="+Inf"} 20"#,
+        );
+        assert_eq!(routes["selections"][0]["count"], 5.);
+        assert_eq!(routes["max_tokens_clamped_total"], 2.);
+        assert_eq!(ttft["m"], 30.5);
+        let state = incident_state(
+            "host",
+            Some(&json!({"workers":{"a":{"circuit_breaker":"open"}}})),
+            Some(&json!({"incidents":[{"status":"resolved"},{"status":"active"}]})),
+        );
+        assert_eq!(state["active_incidents"], 1);
+        assert_eq!(state["open_breakers"], 1);
+    }
+}
+
+#[cfg(test)]
+mod action_tests {
+    use super::*;
+    #[test]
+    fn only_explicit_yes_can_commit_a_pending_action() {
+        use crossterm::event::KeyCode::*;
+        for (key, expected) in [
+            (Esc, false),
+            (Enter, false),
+            (Char('n'), false),
+            (Char('d'), false),
+            (Char('y'), true),
+        ] {
+            let mut modal = console::Modal::Confirm("drain".into());
+            assert_eq!(modal.confirm(key).is_some(), expected);
+            assert!(modal.confirm(Char('y')).is_none());
+        }
     }
 }
