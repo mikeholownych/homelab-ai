@@ -95,7 +95,7 @@ class Board:
 def inference() -> dict:
     b = Board("aihost-inference", "AIHost - inference",
               "Gateway and engine view of the local inference stack. Engine counters advance when a request finishes, "
-              "so rates are smooth only over minutes; TTFT and inter-token latency are not measurable (non-streaming upstream).")
+              "so rates are smooth only over minutes.")
     W = 'worker_id=~"$worker"'
     b.row("Overview")
     b.stat("Workers healthy", "Workers the gateway currently considers healthy.", f"sum(aihost_worker_health_status{{{W}}})", thresholds=[(None, "red"), (1, "green")], w=4)
@@ -205,6 +205,16 @@ def inference() -> dict:
            "max(aihost_reconciliation_timer_active)", thresholds=[(None, "blue"), (1, "green")])
     b.stat("Workers drained", "Count of workers marked as drained for scheduled maintenance.",
            f"(sum(aihost_worker_drained{{{W}}}) or vector(0))", thresholds=[(None, "green"), (1, "orange")], no_data_text="0")
+    b.row("Gateway routing")
+    b.timeseries("Automatic route selections / s", "Dispatch attempts, including retries, by model and reason.",
+                 [("sum by (model, reason) (rate(aihost_auto_route_selections_total[5m])) or vector(0)",
+                   "{{model}} {{reason}}")], w=8)
+    b.timeseries("Time to first token (p95)", "Streaming first token latency or engine-reported prompt processing time.",
+                 [("(histogram_quantile(0.95, sum by (le, model) (rate(aihost_ttft_seconds_bucket[5m]))) "
+                   "and on(model) sum by (model) (rate(aihost_ttft_seconds_count[5m])) > 0) or vector(0)",
+                   "{{model}}")], unit="s", w=8)
+    b.timeseries("Token limit reductions / s", "Dispatches with a reduced completion budget.",
+                 [("sum(rate(aihost_max_tokens_clamped_total[5m])) or vector(0)", "clamped")], w=8)
     return b.build()
 
 

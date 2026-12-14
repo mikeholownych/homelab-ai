@@ -26,6 +26,7 @@ PLAYBOOKS := \
 	playbooks/reboot-verify.yml \
 	playbooks/commission.yml \
 	playbooks/inference.yml \
+	playbooks/gateway_telemetry.yml \
 	playbooks/candidate.yml \
 	playbooks/controller_candidate_transaction.yml \
 	playbooks/qualification_recovery_contract.yml \
@@ -107,3 +108,7 @@ verify:
 	$(PYTEST) tests -q --tb=short
 	git diff --check
 	git diff --cached --check
+
+.PHONY: install-hooks
+install-hooks:
+	git config --local core.hooksPath .githooks

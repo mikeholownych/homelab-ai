@@ -1173,3 +1173,48 @@ def test_stream_cancellation_interrupts_blocked_headers(monkeypatch):
     with pytest.raises(RequestCancelled):
         adapter._complete_stream({}, 1, cancel, lambda: None, lambda chunk: None)
     connection.close.assert_called_once()
+
+
+def test_dispatch_telemetry(auto_runtime):
+    from unittest.mock import Mock
+    auto_runtime.adapters["minicpm5"] = Mock(complete=Mock(return_value={
+        "content": "ok", "tool_calls": [], "timings": {"prompt_ms": 125}}))
+    result = auto_runtime.complete({"model": "engineering/auto", "max_tokens": 99999,
+                                    "messages": [{"role": "user", "content": "hi"}]})
+    text = auto_runtime.metrics.render_prometheus_text()
+    reason = result["headers"]["X-AIHost-Route-Reason"]
+    assert f'aihost_auto_route_selections_total{{model="engineering/minicpm5",reason="{reason}"}} 1' in text
+    assert 'aihost_ttft_seconds_sum{model="engineering/minicpm5"} 0.125' in text
+    assert 'aihost_max_tokens_clamped_total 1' in text
+
+
+@pytest.mark.parametrize("role,task,header,want", [
+    ("tool", None, None, "batch"), ("user", "subagent", None, "batch"),
+    ("tool", None, "interactive", "interactive"), ("user", None, None, "interactive")])
+def test_turn_priority(auto_runtime, role, task, header, want):
+    from unittest.mock import Mock
+    admission = auto_runtime.admission
+    admission.new_ticket = Mock(wraps=admission.new_ticket)
+    auto_runtime.complete({"model": "engineering/auto", "messages": [{"role": role, "content": "ok"}]},
+                          priority=header, task_class=task)
+    assert admission.new_ticket.call_args.kwargs["priority"] == want
+
+
+def test_recovered_upstream_trace(auto_runtime, monkeypatch, tmp_path):
+    import json
+    from orchestrator_runtime import ProviderError, failures
+
+    monkeypatch.setattr(failures, "DIRECTORY", tmp_path)
+    auto_runtime.adapters["minicpm5"] = _FailoverAdapter(ProviderError("private", status=503))
+    token = failures.current.set(failures.FailureContext("v1_chat_completions"))
+    try:
+        result = auto_runtime.complete({"model": "engineering/auto",
+                                        "messages": [{"role": "user", "content": "private"}]})
+    finally:
+        failures.current.reset(token)
+    assert result["status"] == "ok"
+    trace, = tmp_path.glob("failure-*.json")
+    assert "private" not in trace.read_text()
+    data = json.loads(trace.read_text())
+    assert data["status_code"] == 503 and data["estimated_tokens"] > 0
+    assert data["routed_model"] == "engineering/minicpm5"

@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import functools
 import json
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+
+from orchestrator_runtime import failures
 
 
 class IngressError(Exception):
@@ -67,7 +70,7 @@ class BoundedExecutor:
                     del self._clients[client_id]
             self._slots.release()
         try:
-            future = self._pool.submit(functools.partial(function, *args, **kwargs))
+            future = self._pool.submit(contextvars.copy_context().run, functools.partial(function, *args, **kwargs))
         except BaseException:
             release()
             raise
@@ -107,6 +110,9 @@ class GatewayMetricsMiddleware:
         status, started = 500, time.monotonic()
         metrics.http_requests_in_flight.inc(route=route)
 
+        failure = failures.FailureContext(route)
+        token = failures.current.set(failure)
+
         async def observed(message):
             nonlocal status
             if message["type"] == "http.response.start":
@@ -118,6 +124,9 @@ class GatewayMetricsMiddleware:
             status = 499
             raise
         finally:
+            failures.current.reset(token)
+            if status >= 400 and status != failure.recorded_status:
+                failure.record(status)
             metrics.http_requests_in_flight.dec(route=route)
             metrics.http_requests_total.inc(route=route, method=method, status_class=f"{status // 100}xx")
             metrics.http_request_duration_seconds.observe(time.monotonic() - started, route=route, method=method)

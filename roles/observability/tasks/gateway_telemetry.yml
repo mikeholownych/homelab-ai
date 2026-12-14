@@ -1,0 +1,66 @@
+---
+# This narrow update requires existing provisioned files and running services.
+# Leave unrelated live dashboards, rule groups and notification settings alone.
+- name: Require active monitoring services
+  ansible.builtin.command: "systemctl is-active aihost-observability-{{ item }}.service"
+  changed_when: false
+  check_mode: false
+  loop: [grafana, vmalert]
+
+- name: Read the provisioned inference dashboard
+  ansible.builtin.slurp:
+    src: "{{ observability_config_dir }}/grafana/dashboards/aihost-inference.json"
+  register: gateway_dashboard
+
+- name: Read current recording rules
+  ansible.builtin.slurp:
+    src: "{{ observability_config_dir }}/vmalert/recording-rules.yml"
+  register: gateway_rules
+
+- name: Merge the routing row and certificate rule group by name
+  vars:
+    live_board: "{{ gateway_dashboard.content | b64decode | from_json }}"
+    source_board: "{{ lookup('ansible.builtin.file', role_path ~ '/../../observability/grafana/dashboards/aihost-inference.json') | from_json }}"
+    additions: "{{ source_board.panels[-4:] }}"
+    retained: "{{ live_board.panels | rejectattr('title', 'in', additions | map(attribute='title') | list) | list }}"
+    live_rules: "{{ gateway_rules.content | b64decode | from_yaml }}"
+    source_rules: "{{ lookup('ansible.builtin.template', 'vmalert-recording-rules.yml.j2') | from_yaml }}"
+    tls_group: "{{ source_rules.groups | selectattr('name', 'equalto', 'aihost_gateway_tls') | list }}"
+    other_groups: "{{ live_rules.groups | rejectattr('name', 'equalto', 'aihost_gateway_tls') | list }}"
+    merged_rules: "{{ live_rules | combine({'groups': other_groups + tls_group}) | to_nice_yaml(indent=2, sort_keys=false) }}"
+  block:
+    - name: Guard against panel ID collisions and missing rules
+      ansible.builtin.assert:
+        that:
+          - live_board.uid == source_board.uid
+          - additions[0].title == 'Gateway routing'
+          - retained | map(attribute='id') | intersect(additions | map(attribute='id') | list) | length == 0
+          - tls_group | length == 1
+
+    - name: Validate the combined rule set locally
+      ansible.builtin.command:
+        cmd: promtool check rules /dev/stdin
+        stdin: "{{ merged_rules }}"
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: Update the active vmalert rule file
+      ansible.builtin.copy:
+        content: "{{ merged_rules }}"
+        dest: "{{ observability_config_dir }}/vmalert/recording-rules.yml"
+        mode: "0640"
+      register: updated_gateway_rules
+
+    - name: Reload rule definitions in the running evaluator
+      ansible.builtin.command: systemctl kill --kill-who=main --signal=HUP aihost-observability-vmalert.service
+      changed_when: true
+      when: updated_gateway_rules.changed
+
+    - name: Update the provisioned inference dashboard
+      ansible.builtin.copy:
+        content: "{{ live_board | combine({'panels': retained + additions, 'description': source_board.description}) | to_nice_json }}"
+        dest: "{{ observability_config_dir }}/grafana/dashboards/aihost-inference.json"
+        mode: "0640"

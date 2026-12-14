@@ -1,0 +1,27 @@
+#!/bin/sh
+# Validate the index, even when a release is only partially staged.
+set -eu
+if git diff --cached --quiet -- orchestrator_gateway orchestrator_runtime orchestrator_contract roles/orchestrator_gateway/files/gateway-requirements.lock; then
+    exit 0
+fi
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+role=roles/orchestrator_gateway/files
+vars=inventory/production/host_vars
+git ls-files -z -- orchestrator_gateway orchestrator_runtime orchestrator_contract \
+    "$role/gateway-artifact.py" "$role/gateway-requirements.lock" \
+    "$vars/ai-5820-01.yml" "$vars/ai-ms-s1-max-01.yml" |
+    git checkout-index --prefix="$tmp/" -z --stdin
+cd "$tmp"
+digest=$(python3 "$role/gateway-artifact.py" . "$role/gateway-requirements.lock" --digest)
+check_release() {
+    release="$2-gateway-sha256-$digest"
+    file="$vars/$1.yml"
+    if ! grep -Fxq "orchestrator_gateway_release_id: $release" "$file" ||
+       ! grep -A1 '^orchestrator_gateway_release_dir: >-$' "$file" | grep -Fxq "  /var/lib/aihost/releases/$release"; then
+        echo "Stage $release as the release ID and directory in $file" >&2
+        exit 1
+    fi
+}
+check_release ai-5820-01 t5820
+check_release ai-ms-s1-max-01 ms-s1

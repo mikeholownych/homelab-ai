@@ -1,0 +1,11 @@
+---
+- name: Update gateway panels and TLS alert on the running monitoring stack
+  hosts: observability
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Merge only gateway telemetry into existing provisioned configuration
+      ansible.builtin.import_role:
+        name: observability
+        tasks_from: gateway_telemetry
+      tags: [never, gateway_telemetry]

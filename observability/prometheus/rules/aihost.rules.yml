@@ -7,6 +7,16 @@
 # revisit them once Prometheus holds a few weeks of history.
 ---
 groups:
+  - name: aihost_gateway_tls
+    interval: 30s
+    rules:
+      - alert: AIHostGatewayCertExpiringSoon
+        expr: aihost_gateway_tls_not_after_seconds - time() < 30 * 86400 and aihost_gateway_tls_not_after_seconds > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Gateway TLS certificate expires in less than 30 days
   - name: aihost_recording
     interval: 30s
     rules:

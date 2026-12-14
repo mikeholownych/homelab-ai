@@ -395,7 +395,11 @@ def create_asgi_gateway(
                     stream_state["output_started"] = True
                 worker_id = meta.get("worker_id") if meta else None
 
-                if not stream_state.get("first_token_observed") and choices:
+                if not stream_state.get("first_token_observed") and (
+                    stream_state.get("output_started") or any(
+                        (choice.get("delta") or {}).get("reasoning_content") for choice in choices
+                    )
+                ):
                     stream_state["first_token_observed"] = True
                     ttft = max(0.0, now - t0)
                     stream_timing["ttft"] = ttft

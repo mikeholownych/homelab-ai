@@ -6,6 +6,8 @@ cardinality labels, monotonic counters, thread-safe gauges, and latency histogra
 
 from __future__ import annotations
 
+import os
+import ssl
 import threading
 import time
 from typing import Any
@@ -298,6 +300,18 @@ class MetricsRegistry:
             "Process start time in seconds since the Unix epoch.",
         )
         self.gateway_start_time_seconds.set(self.start_time)
+
+        self.auto_route_selections_total = self._register_counter(
+            "aihost_auto_route_selections_total", "Automatic dispatch attempts by model and reason.", ("model", "reason"))
+        self.max_tokens_clamped_total = self._register_counter(
+            "aihost_max_tokens_clamped_total", "Dispatches with a reduced completion token limit.")
+        self.ttft_seconds = self._register_histogram(
+            "aihost_ttft_seconds", "First token latency or engine prompt time in seconds.", ("model",))
+        self.gateway_tls_not_after_seconds = self._register_gauge(
+            "aihost_gateway_tls_not_after_seconds", "Gateway leaf certificate expiry in Unix seconds.")
+        if cert := os.environ.get("ORCHESTRATOR_TLS_CERT"):
+            expiry = ssl._ssl._test_decode_cert(cert)["notAfter"]
+            self.gateway_tls_not_after_seconds.set(ssl.cert_time_to_seconds(expiry))
 
         self.http_requests_total = self._register_counter(
             "aihost_http_requests_total",
@@ -785,6 +799,10 @@ class MetricsRegistry:
         lines: list[str] = []
         with self._lock:
             for metric in self._metrics:
-                lines.extend(metric.collect())
+                samples = metric.collect()
+                if not samples and metric in (self.auto_route_selections_total, self.ttft_seconds):
+                    kind = "counter" if isinstance(metric, Counter) else "histogram"
+                    lines.extend([f"# HELP {metric.name} {metric.help_text}", f"# TYPE {metric.name} {kind}"])
+                lines.extend(samples)
         lines.append("")  # trailing newline required by Prometheus exposition format
         return "\n".join(lines)

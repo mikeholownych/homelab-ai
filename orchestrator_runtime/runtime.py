@@ -28,6 +28,7 @@ from . import cais as cais_policy
 from .capabilities import intersect, requirements as capability_requirements
 from .capacity import CapacityTracker
 from .circuit_breaker import CircuitBreakerRegistry
+from . import failures
 from .clients import Client, ClientRegistry, QuotaExceeded, clamp_priority
 from .engines import LlamaCppAdapter, adapter_for, effective_expiry
 from .evidence import EvidenceStore, scrub
@@ -1686,6 +1687,9 @@ class OrchestratorRuntime:
 
         # Model-level RBAC & Quotas
         estimate = _conservative_prompt_estimate(request)
+        failure = failures.current.get()
+        if failure:
+            failure.estimated_tokens = estimate
         public_model = request.get("model")
         if client is not None:
             if not client.permits_model(public_model):
@@ -1723,6 +1727,11 @@ class OrchestratorRuntime:
                     "message": f"request prompt tokens ({estimate}) exceed client limit ({client.max_context_tokens})",
                     "trace_context": trace_context,
                 }
+
+        last = (request.get("messages") or [{}])[-1]
+        if priority is None and (task_class in ("subagent", "batch", "background") or
+                                 isinstance(last, dict) and last.get("role") in ("tool", "function", "function_call_output")):
+            priority = "batch"
 
         # R6 quotas, R2 priority (monotonic), R7 deadline
         clamped_fields: list[str] = []
@@ -2065,6 +2074,10 @@ class OrchestratorRuntime:
 
                 def stream_start(meta: dict[str, Any], _inner=on_stream_start, _extra=cais_headers) -> None:
                     _inner({**meta, "headers": {**(meta.get("headers") or {}), **_extra}})
+            if failure:
+                failure.routed_model = worker.public_model_id
+                failure.estimated_tokens = plan.prompt_tokens
+                failure.recorded_status = None
             outcome = self._dispatch(request_id, plan, route_now, client, client_id, priority, timeout, cancel, entry,
                                      clamped_fields, deadline, decision, request, stream_start, on_stream_chunk,
                                      ticket=ticket, stream_timing=stream_timing, trace_context=trace_context,
@@ -2075,6 +2088,9 @@ class OrchestratorRuntime:
                     "X-AIHost-Routed-Model": worker.public_model_id,
                     "X-AIHost-Route-Reason": route_now["auto_reason"],
                 })
+            if failure and outcome.get("status") in ("blocked", "retry"):
+                code = outcome.get("failure_class", "upstream_error")
+                failure.record(outcome.get("http_status") or (504 if code == "timeout" else 502), code)
             if outcome.pop("_failover", False) and auto and not retried and not cancel.is_set():
                 retry_failure = outcome
                 # A peer may have an exact count while local tokenizers only estimate.
@@ -2386,6 +2402,10 @@ class OrchestratorRuntime:
 
         self.metrics.scheduler_dispatch_decisions_total.inc(worker_id=worker.worker_id, decision="dispatched")
         self.metrics.inference_dispatches_total.inc(worker_id=worker.worker_id, model=worker.public_model_id)
+        if "auto_reason" in route:
+            self.metrics.auto_route_selections_total.inc(model=worker.public_model_id, reason=route["auto_reason"])
+        if "max_tokens" in clamped:
+            self.metrics.max_tokens_clamped_total.inc()
         self.metrics.route_decisions_total.inc(rule=str(route["rule_id"]), pool=str(route["pool"]))
         self.evidence.append(
             "worker_selected", request_id=request_id, client_id=client_id, worker_id=worker.worker_id,
@@ -2893,6 +2913,9 @@ class OrchestratorRuntime:
             if pred_per_token_ms is not None and isinstance(pred_per_token_ms, (int, float)) and pred_per_token_ms > 0:
                 itl = pred_per_token_ms / 1000.0
                 itl_provenance = "engine_reported_timings"
+
+        if ttft is not None:
+            self.metrics.ttft_seconds.observe(ttft, model=worker.public_model_id)
 
         # Loom reports cache usage in OpenAI usage details, not /metrics counters.
         if cached_prompt_tokens is None and isinstance(timings, dict):
