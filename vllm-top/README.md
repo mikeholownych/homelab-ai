@@ -377,3 +377,32 @@ src/app.rs       per-instance runtimes, aggregate view, polling threads, keys
 src/ui/mod.rs    btop-style panels
 src/util.rs      number/latency/duration formatting
 ```
+
+## Two-host fleet
+
+From the controller checkout, run `vllm-top --cluster` for a refreshing view
+(Ctrl-C to exit) or `vllm-top --cluster --once --json` for one snapshot.
+The JSON arrays are ordered by host and GPU. Check `errors` for partial
+results even when the process exits successfully. The 1.5 second deadline
+covers both hosts together. Use `--once --json` without `--cluster` for
+configured or explicitly selected local sources.
+
+Fleet mode requests only HTTPS `/health` on 10.0.8.5 and 10.0.8.6 port 8443.
+Redirects, proxies and system-wide trust roots are disabled. Each host uses
+`evidence/{host}/gateway-ca.crt`, then
+`/etc/local-ai/orchestrator/clients/{host}/gateway-ca.crt`, then the host's
+named CA under `/usr/local/share/ca-certificates/`. Provide both public CAs
+when running on a worker. Credentials come from `operator.token` or
+`monitoring.token` under the host evidence directory or from the target's
+`/etc/local-ai/orchestrator/clients/` via a local read or verified SSH
+(with noninteractive sudo if necessary). Override with `--ca-cert` and
+`--token-file`. Both paths accept a literal `{host}` placeholder. A pair of
+`--url` overrides in fleet order requires both explicit files and HTTPS.
+Overrides change gateway URLs only.
+
+GPU reads need Python 3 and noninteractive SSH with known host keys for
+remote hosts. Intel readings use xpu-smi and GT0 idle counters. AMD readings
+use DRM GTT and hwmon. The 49 GiB comparison uses system-wide GTT usage,
+which includes other processes. The MiniCPM5 slot geometry and B65 memory
+sizes are configured constants. Occupancy and Loom pool counts come from
+the gateways. The T5820 peer copy of Loom is excluded.

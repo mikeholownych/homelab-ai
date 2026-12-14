@@ -1,0 +1,191 @@
+"""Black-box tests for the Rust binary. No production sockets or credentials."""
+import json
+import os
+import secrets
+import ssl
+import subprocess
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+BIN = ROOT / "vllm-top/target/debug/vllm-top"
+MINI = "b0-live-minicpm5-gpu0"
+DEEP = "b0-live-strata-deep-worker"
+LOOM = "ms-s1-hrx-loom-qwen4"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def build():
+    subprocess.run(["cargo", "build", "--locked", "--manifest-path",
+                    ROOT / "vllm-top/Cargo.toml"], check=True)
+
+
+@pytest.fixture
+def fleet(tmp_path, monkeypatch):
+    key, cert, token = [tmp_path / name for name in ("key", "ca", "token")]
+    token.write_text(secrets.token_hex())
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt",
+                    "ec_paramgen_curve:P-256", "-nodes", "-keyout", key, "-out", cert,
+                    "-subj", "/CN=localhost", "-addext", "subjectAltName=IP:127.0.0.1",
+                    "-addext", "basicConstraints=critical,CA:FALSE"],
+                   check=True, stderr=subprocess.DEVNULL)
+    ssh = tmp_path / "ssh"
+    ssh.write_text("""#!/bin/sh
+case "$*" in
+ *10.0.8.5*) echo '[{"memory":{"used_mib":{"tile_0":{"current":2048}}},"power":{"gpu_power_w":{"tile_0":{"current":41}}},"busy":35},{"memory":{"used_mib":{"tile_0":{"current":4096}}},"power":{"gpu_power_w":{"tile_0":{"current":50}}},"busy":20}]';;
+ *) echo '[{"used":1073741824,"total":65868951552,"busy":0,"watts":18}]';;
+esac
+""")
+    ssh.chmod(0o700)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    servers = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.headers.get("Authorization") != "Bearer " + token.read_text():
+                self.send_error(403)
+                return
+            if self.server.slow:
+                time.sleep(2)
+                return
+            body = json.dumps({"workers": self.server.workers}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(cert, key)
+    args = [BIN, "--cluster", "--ca-cert", cert, "--token-file", token]
+    for workers in ({MINI: {"kv_cache_usage": .25}, DEEP: {"requests_running": 1},
+                     LOOM + "-peer": {}},
+                    {LOOM: {"pool_capacity_tokens": 100, "pool_resident_tokens": 42}}):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        server.workers = {k: {"healthy": True, "engine_stats": v} for k, v in workers.items()}
+        server.slow = False
+        server.socket = ctx.wrap_socket(server.socket, server_side=True)
+        servers.append(server)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        args.extend(["--url", f"https://127.0.0.1:{server.server_port}"])
+
+    def run():
+        result = subprocess.run([*args, "--once", "--json"], text=True,
+                                capture_output=True, timeout=3, check=True)
+        assert token.read_text() not in result.stdout + result.stderr
+        return json.loads(result.stdout)
+
+    yield servers, run, cert
+    for server in servers:
+        server.shutdown()
+        server.server_close()
+
+
+def test_cluster(fleet):
+    _, run, _ = fleet
+    data = run()
+    assert data == run()
+    assert data["errors"] == []
+    mini, deep, loom = data["workers"]
+    assert [w["id"] for w in data["workers"]] == [MINI, DEEP, LOOM]
+    assert (mini["slots"], mini["context_per_slot"], mini["kv_cache_usage"]) == (2, 65536, .25)
+    assert deep["gpu"] == 1
+    assert loom["pool_resident_tokens"] == 42 and loom["kv_cache_usage"] is None
+    arc, _, halo = data["gpus"]
+    assert (arc["used_bytes"], arc["power_w"], arc["busy_percent"]) == (2**31, 41, 35)
+    assert halo["loom_cap_bytes"] == 49 * 2**30
+    assert halo["total_bytes"] == 65868951552 and halo["used_bytes"] == 2**30
+
+
+def test_partial_timeout(fleet):
+    servers, run, _ = fleet
+    servers[0].slow = True
+    start = time.monotonic()
+    data = run()
+    assert time.monotonic() - start < 1.85
+    assert [w["id"] for w in data["workers"]] == [LOOM]
+    assert "ai-5820-01" in data["errors"][0]
+
+
+def test_invalid_ca_fails_closed(fleet):
+    _, run, cert = fleet
+    cert.write_text("invalid")
+    data = run()
+    assert not data["workers"] and len(data["errors"]) == 2
+
+
+def test_direct_collectors(tmp_path, monkeypatch):
+    monkeypatch.delenv("VLLM_API_KEY", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    responses = {
+        "/mini/metrics": "llamacpp:requests_processing 1\n",
+        "/mini/v1/models": json.dumps({"data": [{"id": "MiniCPM5"}]}),
+        "/mini/slots": json.dumps([{"n_ctx": 65536, "n_prompt_tokens": 32768},
+                                   {"n_ctx": 65536}]),
+        "/loom/metrics": (
+            'loom_serve_model_observation{field="pool_capacity",unit="tokens"} 400\n'
+            'loom_serve_model_observation{field="pool_resident",unit="tokens"} 100\n'
+        ),
+    }
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(responses[self.path].encode())
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{server.server_port}"
+        try:
+            data = json.loads(subprocess.check_output(
+                [BIN, "--once", "--json", "--url", base + "/mini", "--url", base + "/loom"],
+                timeout=4))
+        finally:
+            server.shutdown()
+    assert not data["errors"]
+    mini, loom = data["workers"]
+    assert mini["kv_cache_usage"] == .25
+    assert (loom["pool_capacity_tokens"], loom["pool_resident_tokens"]) == (400, 100)
+    assert loom["kv_cache_usage"] is None
+
+
+def test_gpu_probe(monkeypatch, tmp_path, capsys):
+    import runpy
+    import sys
+
+    script = ROOT / "vllm-top/src/fleet_gpu.py"
+    monkeypatch.chdir(tmp_path)
+    real_path = Path
+
+    def sysfs(path):
+        return real_path(str(path).lstrip("/"))
+
+    for i in range(2):
+        idle = sysfs(f"/sys/bus/pci/devices/bdf{i}/tile0/gt0/gtidle/idle_residency_ms")
+        idle.parent.mkdir(parents=True)
+        idle.write_text("100")
+
+    def stats(args, timeout):
+        time.sleep(.07)
+        return json.dumps({"pci_bdf": "bdf" + args[3]})
+
+    monkeypatch.setattr(subprocess, "check_output", stats)
+    monkeypatch.setattr(sys, "argv", [str(script), "intel"])
+    monkeypatch.setattr("pathlib.Path", sysfs)
+    runpy.run_path(str(script))
+    assert [g["busy"] for g in json.loads(capsys.readouterr().out)] == [100, 100]
+    device = sysfs("/sys/class/drm/card1/device")
+    (device / "hwmon/hwmon0").mkdir(parents=True)
+    (device / "mem_info_gtt_total").write_text("65868951552")
+    (device / "mem_info_gtt_used").write_text("1048576")
+    (device / "gpu_busy_percent").write_text("17")
+    (device / "hwmon/hwmon0/power1_input").write_text("18000000")
+    monkeypatch.setattr(sys, "argv", [str(script), "amd"])
+    runpy.run_path(str(script))
+    assert json.loads(capsys.readouterr().out) == [
+        {"used": 1048576, "total": 65868951552, "busy": 17, "watts": 18}]

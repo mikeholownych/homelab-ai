@@ -1,5 +1,6 @@
 mod app;
 mod cli;
+mod fleet;
 mod config;
 mod discover;
 mod gpu;
@@ -23,6 +24,9 @@ fn main() -> Result<()> {
     }
 
     let cli = cli::Cli::parse();
+    if cli.cluster {
+        return fleet::run(cli);
+    }
     discover::set_ignored_ports(&cli.ignore_ports);
     let (settings, defs) = config::resolve(&cli)?;
 
@@ -66,6 +70,9 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
+    if cli.json {
+        return fleet::local(defs);
+    }
     if cli.once {
         return once(defs);
     }

@@ -5,6 +5,19 @@ use clap::Parser;
 #[derive(Parser, Debug)]
 #[command(name = "vllm-top", version, about, long_about = None)]
 pub struct Cli {
+    /// Monitor both fleet gateways and their GPUs.
+    #[arg(long, conflicts_with_all = ["demo", "api_key", "config"])]
+    pub cluster: bool,
+    /// Emit a machine-readable snapshot.
+    #[arg(long, requires = "once", conflicts_with = "demo")]
+    pub json: bool,
+    /// Pinned fleet CA file (supports {host}).
+    #[arg(long, requires = "cluster")]
+    pub ca_cert: Option<String>,
+    /// Fleet bearer credential file (supports {host}).
+    #[arg(long, requires = "cluster")]
+    pub token_file: Option<String>,
+
     /// Endpoint to monitor: a vLLM server URL (direct) or a Prometheus base URL.
     /// Repeat the flag to monitor several instances.
     #[arg(short = 'u', long = "url", value_name = "URL")]
