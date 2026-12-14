@@ -128,7 +128,7 @@ def test_cluster(fleet):
     assert data["routing"][0]["max_tokens_clamped_total"] == 3
     assert data["aiops"][0]["active_incidents"] == 1
     assert data["aiops"][0]["open_breakers"] == 1
-    assert mini["ttft_p95_s"] == 57
+    assert mini["ttft_lifetime_p95_s"] == 57
     assert all(w["stalled"] is False for w in data["workers"])
     assert deep["gpu"] == 1
     assert loom["pool_resident_tokens"] == 42 and loom["kv_cache_usage"] is None
@@ -409,9 +409,70 @@ def test_loom_peer_only_when_local_empty(fleet):
     servers[0].extra_metrics = b'aihost_ttft_seconds_bucket{model="engineering/qwen4-loom",le="2"} 10\n'
     data = run()
     w = data["workers"][2]
-    assert (w["ttft_p95_s"], w["cache_hit_ratio"]) == (1.9, .45)
+    assert (w["ttft_lifetime_p95_s"], w["cache_hit_ratio"]) == (1.9, .45)
     assert (data["aiops"][0]["active_work"], data["aiops"][0]["queued_work"]) == (2, 3)
     local["engine_stats"].update(prompt_tokens_total=100, prompt_tokens_cached_total=0)
     servers[1].extra_metrics = servers[0].extra_metrics.replace(b'le="2"', b'le="1"')
     w = run()["workers"][2]
-    assert (w["ttft_p95_s"], w["cache_hit_ratio"]) == (.95, 0)
+    assert (w["ttft_lifetime_p95_s"], w["cache_hit_ratio"]) == (.95, 0)
+
+
+def test_decode_timing_routes_and_cap(fleet, tmp_path):
+    servers, run, _ = fleet
+    servers[0].extra_metrics = (
+        f'aihost_inference_inter_token_latency_seconds_sum{{worker_id="{DEEP}"}} 0.25\n'
+        f'aihost_inference_inter_token_latency_seconds_count{{worker_id="{DEEP}"}} 20\n'
+    ).encode()
+    ssh = tmp_path / "ssh"
+    ssh.write_text(ssh.read_text().replace("1073741824", str(45 * 2**30)))
+    data = run()
+    assert data["workers"][1]["decode_avg_tok_s"] == 80
+    assert data["routing"][0]["other"] == 7
+    assert data["gpus"][2]["loom_cap_status"] == "WARN"
+    assert data["workers"][0]["ttft_p95_s"] is None
+
+
+def test_live_itl_delta_and_idle_spark(fleet, tmp_path):
+    import pty
+    import select
+    import termios
+
+    servers, run, _ = fleet
+    recording = tmp_path / "turn.jsonl"
+    master, slave = pty.openpty()
+    termios.tcsetwinsize(slave, (35, 130))
+
+    def counters(n, seconds):
+        servers[0].extra_metrics = (
+            f'aihost_inference_inter_token_latency_seconds_count{{worker_id="{DEEP}"}} {n}\n'
+            f'aihost_inference_inter_token_latency_seconds_sum{{worker_id="{DEEP}"}} {seconds}\n'
+        ).encode()
+
+    counters(100, 4)
+    proc = subprocess.Popen([*run.args, "--poll-ms", "300", "--record", recording],
+                            stdin=slave, stdout=slave, stderr=slave)
+    try:
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            if select.select([master], [], [], .05)[0]:
+                os.read(master, 16384)
+            if recording.exists() and recording.read_bytes().count(b"\n"):
+                counters(120, 4.25)
+                if recording.read_bytes().count(b"\n") >= 3:
+                    break
+        os.write(master, b"q")
+        assert proc.wait(timeout=3) == 0
+        frames = [json.loads(line) for line in recording.read_text().splitlines()]
+        assert len(frames) >= 3
+        assert frames[-1]["workers"][1]["last_decode_tok_s"] == 80
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+        os.close(slave)
+        os.close(master)
+
+    idle = tmp_path / "idle.json"
+    idle.write_text(json.dumps({"workers": [{"id": DEEP, "decode_tok_s": 0}]}))
+    text = subprocess.check_output([BIN, "--replay", idle, "--once"], text=True, timeout=3)
+    assert "Decode tok/s" in text and "▁" not in text

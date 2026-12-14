@@ -29,7 +29,74 @@ pub(super) fn peer_prefix_metrics(text: &str) -> Option<f64> {
     prefix_ratio(&json!({"prompt_tokens_total":prompt,"prompt_tokens_cached_total":cached}))
 }
 
-pub(super) fn metrics(host: &str, text: &str) -> (Value, BTreeMap<String, f64>) {
+pub(super) const REASONS: [&str; 5] = [
+    "interactive",
+    "intent_debug_review",
+    "session_sticky",
+    "long_context",
+    "inflight_failover",
+];
+
+pub(super) fn cap_status(ratio: f64) -> Option<&'static str> {
+    if ratio >= 0.95 {
+        Some("CRIT")
+    } else if ratio >= 0.85 {
+        Some("WARN")
+    } else {
+        None
+    }
+}
+
+type Buckets = Vec<(f64, f64)>;
+#[derive(Default)]
+pub(super) struct Window {
+    samples: BTreeMap<String, VecDeque<(Instant, Buckets)>>,
+}
+
+impl Window {
+    fn recent(&mut self, model: &str, now: Instant, buckets: Buckets) -> Buckets {
+        let q = self.samples.entry(model.into()).or_default();
+        while q
+            .front()
+            .is_some_and(|(at, _)| now.duration_since(*at) > Duration::from_secs(300))
+        {
+            q.pop_front();
+        }
+        if let Some((_, old)) = q.back() {
+            if old.len() != buckets.len()
+                || old
+                    .iter()
+                    .zip(&buckets)
+                    .any(|(a, b)| a.0 != b.0 || a.1 > b.1)
+            {
+                q.clear();
+            }
+        }
+        q.push_back((now, buckets));
+        q.back()
+            .unwrap()
+            .1
+            .iter()
+            .zip(&q[0].1)
+            .map(|(a, b)| (a.0, a.1 - b.1))
+            .collect()
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Timing {
+    pub(super) recent: BTreeMap<String, f64>,
+    pub(super) lifetime: BTreeMap<String, f64>,
+    pub(super) itl: BTreeMap<String, Value>,
+}
+
+pub(super) fn metrics(
+    host: &str,
+    text: &str,
+    window: &mut Window,
+    now: Instant,
+) -> (Value, Timing) {
+    let mut timing = Timing::default();
     let mut routes = BTreeMap::new();
     let mut bins = BTreeMap::<String, Vec<(f64, f64)>>::new();
     let mut tls = None;
@@ -52,6 +119,17 @@ pub(super) fn metrics(host: &str, text: &str) -> (Value, BTreeMap<String, f64>) 
                 tls = Some(days_left(count as i64))
             }
             "aihost_max_tokens_clamped_total" => clamps += count,
+            "aihost_inference_inter_token_latency_seconds_sum"
+            | "aihost_inference_inter_token_latency_seconds_count" => {
+                if let Some(id) = sample.label("worker_id") {
+                    let key = if sample.name.ends_with("_sum") {
+                        "seconds"
+                    } else {
+                        "count"
+                    };
+                    timing.itl.entry(id.into()).or_default()[key] = json!(count);
+                }
+            }
             "aihost_ttft_seconds_bucket" => {
                 if let Some(le) = sample
                     .label("le")
@@ -68,34 +146,45 @@ pub(super) fn metrics(host: &str, text: &str) -> (Value, BTreeMap<String, f64>) 
         .into_iter()
         .map(|((model, reason), count)| json!({"model":model,"reason":reason,"count":count}))
         .collect();
-    let ttft = bins
-        .into_iter()
-        .filter_map(|(model, mut buckets)| {
-            buckets.sort_by(|a, b| a.0.total_cmp(&b.0));
-            let total = buckets.last()?.1;
-            if total == 0. {
-                return None;
-            }
-            let target = total * 0.95;
-            let (mut lower, mut prev) = (0., 0.);
-            for (upper, count) in buckets {
-                if count >= target {
-                    let q = if upper.is_infinite() {
-                        lower
-                    } else {
-                        lower + (upper - lower) * (target - prev) / (count - prev)
-                    };
-                    return Some((model, q.min(60.)));
-                }
-                (lower, prev) = (upper, count);
-            }
-            None
-        })
-        .collect();
+    for (model, mut buckets) in bins {
+        buckets.sort_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some(p) = p95(&buckets) {
+            timing.lifetime.insert(model.clone(), p);
+        }
+        if let Some(p) = p95(&window.recent(&model, now, buckets)) {
+            timing.recent.insert(model, p);
+        }
+    }
+    let other: f64 = selections
+        .iter()
+        .filter(|s| !REASONS.contains(&s["reason"].as_str().unwrap_or("")))
+        .filter_map(|s| s["count"].as_f64())
+        .fold(0., |sum, count| sum + count);
     (
-        json!({"host":host,"selections":selections,"tls_days":tls,"max_tokens_clamped_total":clamps}),
-        ttft,
+        json!({"host":host,"selections":selections,"other":other,"tls_days":tls,"max_tokens_clamped_total":clamps}),
+        timing,
     )
+}
+
+fn p95(buckets: &Buckets) -> Option<f64> {
+    let total = buckets.last()?.1;
+    if total == 0. {
+        return None;
+    }
+    let target = total * 0.95;
+    let (mut lower, mut prev) = (0., 0.);
+    for &(upper, count) in buckets {
+        if count >= target {
+            let q = if upper.is_infinite() {
+                lower
+            } else {
+                lower + (upper - lower) * (target - prev) / (count - prev)
+            };
+            return Some(q.min(60.));
+        }
+        (lower, prev) = (upper, count);
+    }
+    None
 }
 
 pub(super) fn incident_state(
@@ -119,6 +208,8 @@ type Series = VecDeque<Option<f64>>;
 #[derive(Default)]
 pub(super) struct Trend {
     last: Option<(Instant, f64, f64)>,
+    itl: Option<(f64, f64)>,
+    engine: Option<(f64, f64)>,
     since: Option<Instant>,
     active_since: Option<Instant>,
     pub(super) stalled: bool,
@@ -132,6 +223,33 @@ pub(super) struct Trend {
 }
 
 impl Trend {
+    pub(super) fn timing(&mut self, w: &Value) -> Option<f64> {
+        let itl = w["itl"]["count"].as_f64().zip(w["itl"]["seconds"].as_f64());
+        let engine = w["generation_tokens_total"]
+            .as_f64()
+            .zip(w["generation_seconds_total"].as_f64());
+        let rate = |old: Option<(f64, f64)>, new: Option<(f64, f64)>| {
+            let ((a, b), (n, t)) = old.zip(new)?;
+            (n > a && t > b)
+                .then(|| (n - a) / (t - b))
+                .filter(|v| v.is_finite())
+        };
+        if [itl.zip(self.itl), engine.zip(self.engine)]
+            .into_iter()
+            .flatten()
+            .any(|(a, b)| a.0 < b.0 || a.1 < b.1)
+        {
+            self.last_decode = None;
+        }
+        self.last_decode = rate(self.itl, itl)
+            .or_else(|| rate(self.engine, engine))
+            .or(self.last_decode);
+        self.itl = itl;
+        self.engine = engine;
+        // A cold scrape only establishes an average, never a completed turn.
+        rate(Some((0., 0.)), itl).or_else(|| rate(Some((0., 0.)), engine))
+    }
+
     fn sample_gpu(&mut self, gpus: &[Value], w: &Value) {
         let gpu = gpus
             .iter()
@@ -169,9 +287,6 @@ impl Trend {
         }
         self.last = current;
         self.decode = delta.map(|(_, g)| g);
-        if self.decode.is_some_and(|x| x > 0.) {
-            self.last_decode = self.decode;
-        }
         // The initial active reading establishes the earliest possible start.
         if !active || !power.is_some_and(|w| (0.0..50.0).contains(&w)) || counters.is_none() {
             self.since = None;
@@ -204,7 +319,7 @@ pub(super) fn spark(values: &Series) -> String {
     values
         .iter()
         .map(|v| {
-            v.map_or(' ', |x| {
+            v.filter(|x| *x > 0.).map_or(' ', |x| {
                 ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█']
                     [(7. * x / max).round().clamp(0., 7.) as usize]
             })
@@ -227,6 +342,7 @@ pub(super) fn update(report: &mut Report, history: &mut History) {
         let counters = w["prompt_tokens"]
             .as_f64()
             .zip(w["generation_tokens"].as_f64());
+        w["decode_avg_tok_s"] = json!(trend.timing(w));
         trend.sample_gpu(&report.gpus, w);
         trend.record(
             now,
@@ -281,7 +397,6 @@ pub(super) fn replay_history(report: &Report, history: &mut History) {
         let h = history.entry(id.to_owned()).or_default();
         h.last_decode = w["last_decode_tok_s"]
             .as_f64()
-            .or_else(|| w["decode_tok_s"].as_f64())
             .filter(|x| *x > 0.)
             .or(h.last_decode);
         h.sample_gpu(&report.gpus, w);
@@ -295,5 +410,43 @@ pub(super) fn replay_history(report: &Report, history: &mut History) {
             }
             ring.push_back(w[key].as_f64());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn rolling_ttft_excludes_old_prefill_idle_and_reset() {
+        let mut window = Window::default();
+        let start = Instant::now();
+        let mut sample = |s, n| {
+            let text=format!("aihost_ttft_seconds_bucket{{model=\"loom\",le=\"1\"}} {n}\naihost_ttft_seconds_bucket{{model=\"loom\",le=\"10\"}} {}",n+100);
+            metrics("local", &text, &mut window, start + Duration::from_secs(s))
+                .1
+                .recent
+                .get("loom")
+                .copied()
+        };
+        assert_eq!(sample(0, 0), None);
+        assert_eq!(sample(5, 1), Some(0.95));
+        assert_eq!(sample(305, 1), None);
+        assert_eq!(sample(306, 0), None);
+        assert_eq!(sample(307, 1), Some(0.95));
+    }
+    #[test]
+    fn cap_boundaries() {
+        assert_eq!(cap_status(0.8499), None);
+        assert_eq!(cap_status(0.85), Some("WARN"));
+        assert_eq!(cap_status(0.9499), Some("WARN"));
+        assert_eq!(cap_status(0.95), Some("CRIT"));
+    }
+    #[test]
+    fn active_seconds_fallback() {
+        let mut trend = Trend::default();
+        for (n, t) in [(100, 4.), (120, 4.5), (120, 4.5)] {
+            trend.timing(&json!({"generation_tokens_total":n,"generation_seconds_total":t}));
+        }
+        assert_eq!(trend.last_decode, Some(40.));
     }
 }

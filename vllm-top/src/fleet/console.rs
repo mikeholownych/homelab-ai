@@ -434,8 +434,13 @@ fn format_lines(report: &Report, history: &History, view: &View, width: u16) -> 
     for g in &report.gpus {
         let used = g["used_bytes"].as_f64().unwrap_or_default() / GIB as f64;
         let total = g["total_bytes"].as_f64().unwrap_or_default() / GIB as f64;
+        let status = cap_status(used / 49.).filter(|_| g["loom_cap_bytes"].is_number());
         let cap = if g["loom_cap_bytes"].is_number() {
-            format!(" {:.1}% of 49 GiB", used / 49. * 100.)
+            format!(
+                " {} {:.1}% of 49 GiB",
+                status.unwrap_or(""),
+                used / 49. * 100.
+            )
         } else {
             String::new()
         };
@@ -465,7 +470,9 @@ fn format_lines(report: &Report, history: &History, view: &View, width: u16) -> 
             fmt(&g["power_w"]),
             fmt(&g["temp_c"])
         ));
-        out.push(if warn.is_empty() {
+        out.push(if status == Some("WARN") && warn.is_empty() {
+            line.yellow().bold()
+        } else if warn.is_empty() && status.is_none() {
             line
         } else {
             line.red().bold()

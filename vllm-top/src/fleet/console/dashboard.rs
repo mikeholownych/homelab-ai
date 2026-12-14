@@ -9,6 +9,7 @@ use ratatui::{
         Constraint::{Length, Min, Percentage},
         Layout, Rect,
     },
+    style::Style,
     text::Span,
     widgets::{Row, Table},
     Frame,
@@ -35,7 +36,30 @@ fn lines(f: &mut Frame, area: Rect, title: &str, rows: Vec<Line>) {
 
 pub(super) fn render(f: &mut Frame, r: &Report, h: &History, v: &View) {
     let area = f.area();
-    let sz = compute_layout(area.height - 1, area.width, r.workers.len(), v.boxes);
+    let extra = u16::from(
+        v.boxes.requests
+            && r.routing
+                .iter()
+                .flat_map(|r| r["selections"].as_array().into_iter().flatten())
+                .any(|s| bucket(s) == "other" && s["count"].as_f64().unwrap_or_default() > 0.),
+    );
+    let mut sz = compute_layout(
+        area.height - 1 - extra,
+        area.width,
+        r.workers.len(),
+        v.boxes,
+    );
+    sz.requests += extra;
+    if sz.graphs > 0 {
+        let n = if v.pin.is_some() {
+            1
+        } else {
+            r.workers.len().max(1)
+        };
+        let spare = sz.detail.saturating_sub(2 + 5 * n as u16);
+        sz.detail -= spare;
+        sz.graphs += spare;
+    }
     let [top, status, overview, graphs, details, instances, routing, footer] = Layout::vertical([
         Length(1),
         Length(1),
@@ -378,7 +402,7 @@ fn main_panels(f: &mut Frame, area: Rect, workers: &[&Value], h: &History) {
         }
     }
     lines(f, cache, " kv cache · slots ", meters);
-    let a = pane(f, latency, " latency · TTFT p95 (s) ");
+    let a = pane(f, latency, " latency · TTFT p95 (s) · 5m ");
     let [list, plot] = Layout::vertical([Length(workers.len() as u16), Min(0)]).areas(a);
     let mut peak = vec![];
     let mut labels = vec![];
@@ -454,7 +478,7 @@ fn detail(f: &mut Frame, area: Rect, workers: &[&Value], r: &Report, h: &History
     let mut services = vec![];
     let mut cards = vec![];
     let mut totals = vec![];
-    let tall = area.height >= 17;
+    let tall = area.height >= 2 + 5 * workers.len() as u16;
     for w in workers {
         let title = Line::from(name(w).to_owned()).cyan().bold();
         services.push(title.clone());
@@ -509,9 +533,13 @@ fn detail(f: &mut Frame, area: Rect, workers: &[&Value], r: &Report, h: &History
             let last = w["last_decode_tok_s"]
                 .as_f64()
                 .or_else(|| h.get(w["id"].as_str()?)?.last_decode);
-            let last = last.map_or("—".into(), |x| format!("{x:.1}"));
+            let last = match (last, w["decode_avg_tok_s"].as_f64()) {
+                (Some(x), _) => format!("last {x:.1}"),
+                (_, Some(x)) => format!("avg {x:.1}"),
+                _ => "last —".into(),
+            };
             let line = Line::from(format!(
-                "live {} tok/s  last {last} tok/s  {graph}",
+                "live {} tok/s  {last} tok/s  {graph}",
                 fmt(&w["decode_tok_s"])
             ));
             totals.push(
@@ -523,7 +551,6 @@ fn detail(f: &mut Frame, area: Rect, workers: &[&Value], r: &Report, h: &History
                     line.green()
                 },
             );
-            totals.push(Line::from(""));
         }
         if let Some(g) = r
             .gpus
@@ -568,14 +595,27 @@ fn detail(f: &mut Frame, area: Rect, workers: &[&Value], r: &Report, h: &History
                 );
                 cards.push(gpu_meter(&label, used / total, gpu.width - 2));
                 if let Some(limit) = cap.filter(|x| *x > 0.) {
-                    cards.push(gpu_meter("Loom cap 49 GiB", used / limit, gpu.width - 2));
+                    let ratio = used / limit;
+                    let badge = cap_status(ratio);
+                    let label =
+                        badge.map_or("Loom cap 49 GiB".into(), |b| format!("{b} Loom cap 49 GiB"));
+                    let mut meter = gpu_meter(&label, ratio, gpu.width - 2);
+                    if let Some(b) = badge {
+                        meter.spans[0].style = Style::default()
+                            .fg(if b == "CRIT" {
+                                Color::Red
+                            } else {
+                                Color::Yellow
+                            })
+                            .bold();
+                    }
+                    cards.push(meter);
                 }
             }
             if tall {
                 if let Some(x) = g["busy_percent"].as_f64() {
                     cards.push(gpu_meter("util", x / 100., gpu.width - 2));
                 }
-                cards.push(Line::from(""));
             }
         } else {
             cards.push(Line::from(format!("{} GPU unavailable", host(w))).yellow());
@@ -682,6 +722,13 @@ fn table(f: &mut Frame, area: Rect, r: &Report, v: &View, h: &History) {
     );
 }
 
+fn bucket(s: &Value) -> &str {
+    s["reason"]
+        .as_str()
+        .filter(|r| REASONS.contains(r))
+        .unwrap_or("other")
+}
+
 fn routes(f: &mut Frame, area: Rect, r: &Report) {
     let [left, right] = Layout::horizontal([Percentage(54), Percentage(46)]).areas(area);
     let mut routes = vec![];
@@ -692,9 +739,7 @@ fn routes(f: &mut Frame, area: Rect, r: &Report) {
         for s in route["selections"].as_array().into_iter().flatten() {
             let n = s["count"].as_f64().unwrap_or_default();
             total += n;
-            *reasons
-                .entry(s["reason"].as_str().unwrap_or("other"))
-                .or_insert(0.) += n;
+            *reasons.entry(bucket(s)).or_insert(0.) += n;
         }
         if total > 0.
             || route["max_tokens_clamped_total"]
@@ -719,14 +764,11 @@ fn routes(f: &mut Frame, area: Rect, r: &Report) {
         .bold(),
     );
     let total = reasons.values().sum::<f64>().max(1.);
-    for reason in [
-        "interactive",
-        "intent_debug_review",
-        "session_sticky",
-        "long_context",
-        "inflight_failover",
-    ] {
+    for reason in REASONS.into_iter().chain(["other"]) {
         let n = reasons.remove(reason).unwrap_or_default();
+        if reason == "other" && n == 0. {
+            continue;
+        }
         routes.push(gradient_meter(
             &format!("{reason:<20} {n:>6.0}"),
             n / total,
@@ -835,8 +877,9 @@ fn ingress_and_idle_turn() {
     let mut t = Trend::default();
     let now = Instant::now();
     for (i, n) in [0., 473., 473.].into_iter().enumerate() {
+        t.timing(&json!({"itl":{"count":100.+n,"seconds":if i==0{2.}else{7.}}}));
         t.record(
-            now + Duration::from_secs(i as u64 * 5),
+            now + Duration::from_secs(i as u64 * 19),
             false,
             Some((0., n)),
             None,
@@ -847,10 +890,12 @@ fn ingress_and_idle_turn() {
     assert_eq!(t.decode, Some(0.));
     let mut r = Report::default();
     r.workers.push(json!({"id":"deep","kv_cache_usage":0.00534,"kv_capacity_tokens":65536,"kv_used_tokens":350,"decode_tok_s":0}));
-    r.routing.push(json!({"host":"primary","selections":[{"reason":"interactive","count":4},{"reason":"interactive","count":3}]}));
+    r.routing.push(json!({"host":"primary","selections":[{"reason":"interactive","count":4},{"reason":"interactive","count":3},{"reason":"intent_fast","count":1}]}));
     r.routing.push(json!({"host":"empty-peer","selections":[]}));
     r.aiops
         .push(json!({"host":"primary","active_work":2,"queued_work":3,"open_breakers":0}));
+    r.gpus
+        .push(json!({"used_bytes":45*GIB,"total_bytes":61*GIB,"loom_cap_bytes":49*GIB}));
     let h = History::from([("deep".into(), t)]);
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(240, 67)).unwrap();
     terminal
@@ -867,11 +912,28 @@ fn ingress_and_idle_turn() {
         "350 / 65,536",
         "last 94.6 tok/s",
         "active 2  queued 3  CB closed",
-        "7 selections",
+        "8 selections",
+        "other",
+        "WARN Loom cap",
         "intent_debug_review",
         "inflight_failover",
     ] {
         assert!(text.contains(item), "{item}");
     }
+    let buffer = terminal.backend().buffer();
+    let warn = text
+        .chars()
+        .collect::<Vec<_>>()
+        .windows(4)
+        .position(|s| s == ['W', 'A', 'R', 'N'])
+        .unwrap();
+    assert_eq!(buffer.content[warn].fg, Color::Yellow);
+    let rows: Vec<_> = buffer
+        .content
+        .chunks(240)
+        .map(|row| row.iter().map(|c| c.symbol()).collect::<String>())
+        .collect();
+    let panel = |name: &str| rows.iter().position(|r| r.contains(name)).unwrap();
+    assert_eq!(panel(" instances ") - panel(" service "), 7);
     assert!(!text.contains("empty-peer"));
 }

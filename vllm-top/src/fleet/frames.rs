@@ -30,6 +30,7 @@ pub(super) fn export(report: &Report) -> Result<String> {
 
 type Playback = Box<dyn Iterator<Item = serde_json::Result<Report>>>;
 pub(super) struct Frames {
+    windows: [Window; 2],
     modified: Option<std::time::SystemTime>,
     input: Option<Playback>,
     output: Option<fs::File>,
@@ -47,6 +48,7 @@ impl Frames {
             None
         };
         Ok(Self {
+            windows: Default::default(),
             modified: None,
             input,
             output: cli.record.as_deref().map(create).transpose()?,
@@ -83,7 +85,7 @@ impl Frames {
                 }
             }
         } else {
-            let mut report = poll(cli.clone());
+            let mut report = poll(cli.clone(), &mut self.windows);
             update(&mut report, history);
             report
         };

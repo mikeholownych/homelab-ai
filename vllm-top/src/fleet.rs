@@ -207,6 +207,9 @@ fn gauges(i: usize, raw: Value) -> Result<Vec<Value>> {
             row["total_bytes"] = g["total"].clone();
             row["power_w"] = g["watts"].clone();
             row["loom_cap_bytes"] = json!(49 * GIB);
+            row["loom_cap_status"] = json!(g["used"]
+                .as_f64()
+                .and_then(|n| cap_status(n / (49 * GIB) as f64)));
         }
         ensure!(
             row["used_bytes"].is_number() && row["total_bytes"].is_number(),
@@ -245,6 +248,9 @@ fn workers(i: usize, body: Value, report: &mut Report) {
                 row["active_work"] =
                     json!(inflight.max(row["running"].as_f64().unwrap_or_default()));
                 let stats = &detail["engine_stats"];
+                for key in ["generation_tokens_total", "generation_seconds_total"] {
+                    row[key] = json!(stats[key].as_f64());
+                }
                 if !stats["prompt_tokens_cached_total"].is_number() {
                     row["cache_hit_ratio"] = Value::Null;
                 }
@@ -279,7 +285,7 @@ fn workers(i: usize, body: Value, report: &mut Report) {
     }
 }
 
-fn poll(cli: Arc<Cli>) -> Report {
+fn poll(cli: Arc<Cli>, windows: &mut [Window; 2]) -> Report {
     let deadline = Instant::now() + LIMIT;
     let (tx, rx) = mpsc::channel();
     const PATHS: [&str; 3] = ["/health?strict=true", "/metrics", "/aiops/incidents"];
@@ -312,6 +318,7 @@ fn poll(cli: Arc<Cli>) -> Report {
     }
     let mut report = Report::default();
     let mut peer_ttft = None;
+    let mut peer_lifetime = None;
     let mut peer_cache = None;
     for (i, chunk) in parts.chunks_mut(4).enumerate() {
         let host = HOSTS[i].0;
@@ -348,18 +355,24 @@ fn poll(cli: Arc<Cli>) -> Report {
             workers(i, body, &mut report);
         }
         if let Some(Value::String(text)) = text {
-            let (routes, ttft) = metrics(host, &text);
+            let (routes, ttft) = metrics(host, &text, &mut windows[i], Instant::now());
             if i == 0 {
-                peer_ttft = ttft.get("engineering/qwen4-loom").copied();
+                peer_lifetime = ttft.lifetime.get("engineering/qwen4-loom").copied();
+                peer_ttft = ttft.recent.get("engineering/qwen4-loom").copied();
                 peer_cache = peer_cache.or_else(|| peer_prefix_metrics(&text));
             }
             report.aiops[i]["tls_days"] = routes["tls_days"].clone();
             report.routing.push(routes);
             for w in report.workers.iter_mut().filter(|w| w["host"] == host) {
-                w["ttft_p95_s"] = json!(w["public_model_id"]
+                let model = w["public_model_id"]
                     .as_str()
                     .or_else(|| w["model"].as_str())
-                    .and_then(|m| ttft.get(m)));
+                    .unwrap_or("");
+                let recent = ttft.recent.get(model);
+                let lifetime = ttft.lifetime.get(model);
+                w["ttft_p95_s"] = json!(recent);
+                w["ttft_lifetime_p95_s"] = json!(lifetime);
+                w["itl"] = json!(ttft.itl.get(w["id"].as_str().unwrap_or("")));
             }
         }
         if let Some(body) = cards {
@@ -383,6 +396,9 @@ fn poll(cli: Arc<Cli>) -> Report {
         .iter_mut()
         .find(|w| w["id"] == "ms-s1-hrx-loom-qwen4")
     {
+        if w["ttft_lifetime_p95_s"].is_null() {
+            w["ttft_lifetime_p95_s"] = json!(peer_lifetime);
+        }
         if w["ttft_p95_s"].is_null() {
             w["ttft_p95_s"] = json!(peer_ttft);
         }
@@ -525,7 +541,7 @@ mod tests {
 
     #[test]
     fn graph_preserves_gaps_and_range() {
-        assert_eq!(spark(&[Some(0.), Some(1.), None, Some(7.)].into()), "▁▂ █");
+        assert_eq!(spark(&[Some(0.), Some(1.), None, Some(7.)].into()), " ▂ █");
     }
 
     #[test]
@@ -537,10 +553,12 @@ aihost_max_tokens_clamped_total 2
 aihost_ttft_seconds_bucket{model="m",le="1"} 18
 aihost_ttft_seconds_bucket{model="m",le="60"} 20
 aihost_ttft_seconds_bucket{model="m",le="+Inf"} 20"#,
+            &mut Window::default(),
+            Instant::now(),
         );
         assert_eq!(routes["selections"][0]["count"], 5.);
         assert_eq!(routes["max_tokens_clamped_total"], 2.);
-        assert_eq!(ttft["m"], 30.5);
+        assert_eq!(ttft.lifetime["m"], 30.5);
         let state = incident_state(
             "host",
             Some(&json!({"workers":{"a":{"circuit_breaker":"open"}}})),
