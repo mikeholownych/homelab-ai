@@ -1,9 +1,12 @@
-"""Stateless Responses API translation at the ASGI chat boundary."""
+"""Responses API translation at the ASGI chat boundary."""
 from __future__ import annotations
 
 import json
 import time
-from typing import Any, Iterator
+from collections import OrderedDict
+from copy import deepcopy
+from threading import Lock
+from typing import Any, Callable, Iterator
 from uuid import uuid4
 
 from .chat_contract import ChatContractError
@@ -88,14 +91,67 @@ def _messages(body: Object) -> list[Object]:
     return messages
 
 
+class ResponseStore:
+    """Gateway-local LRU with fixed expiry from completion and client-scoped keys."""
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic):
+        self.clock = clock
+        self.lock = Lock()
+        self.entries: OrderedDict[tuple[str, str], tuple[float, list[Object]]] = OrderedDict()
+
+    def get(self, client: str, response_id: str) -> list[Object] | None:
+        key = (client, response_id)
+        with self.lock:
+            entry = self.entries.get(key)
+            if entry is None:
+                return None
+            if entry[0] <= self.clock():
+                del self.entries[key]
+                return None
+            self.entries.move_to_end(key)
+        return deepcopy(entry[1])
+
+    def put(self, client: str, response_id: str, history: list[Object]) -> None:
+        snapshot = deepcopy(history)
+        with self.lock:
+            now = self.clock()
+            for key in [k for k, (expiry, _) in self.entries.items() if expiry <= now]:
+                del self.entries[key]
+            self.entries[client, response_id] = (now + 1800, snapshot)
+            if len(self.entries) > 256:
+                self.entries.popitem(last=False)
+
+    def prepare(self, body: Object, client: str) -> tuple[Object, Response]:
+        fields = body.copy()
+        store = fields.pop("store", True)
+        if not isinstance(store, bool):
+            raise _invalid("store must be a boolean")
+        previous = fields.pop("previous_response_id", None)
+        chat = to_chat(fields)
+        if previous is not None:
+            if not store or not isinstance(previous, str):
+                raise _invalid("previous_response_id requires a string ID and store enabled")
+            history = self.get(client, previous)
+            if history is None:
+                raise _invalid("previous_response_id not found or expired")
+            chat["messages"] = history + chat["messages"]
+
+        def save(response: Object) -> None:
+            output = response["output"]
+            prior = _messages({"input": output}) if output else []
+            self.put(client, response["id"], chat["messages"] + prior)
+
+        return chat, Response(chat["model"], save if store else None)
+
+
 def to_chat(body: Object) -> Object:
     """Translate before normal chat validation, policy evaluation and dispatch."""
     direct = {"model", "temperature", "top_p", "top_k", "stream", "parallel_tool_calls"}
     allowed = direct | {"instructions", "input", "tools", "tool_choice", "max_output_tokens",
-                        "reasoning", "store", "include", "metadata", "prompt_cache_key", "text",
+                        "reasoning", "include", "metadata", "prompt_cache_key", "text",
                         "client_metadata", "service_tier", "safety_identifier", "stream_options"}
-    if set(body) - allowed or body.get("store", False) is not False:
-        raise _unsupported("only stateless Responses requests with supported fields are accepted")
+    if set(body) - allowed:
+        raise _unsupported("unsupported Responses request fields")
     if not _text(body, "model").strip():
         raise _invalid("model is required")
     chat = {k: body[k] for k in direct if k in body}
@@ -141,7 +197,8 @@ def to_chat(body: Object) -> Object:
 class Response:
     """Own one response ID and stable output indices across interleaved deltas."""
 
-    def __init__(self, model: str):
+    def __init__(self, model: str, save: Callable[[Object], None] | None = None):
+        self.save = save
         self.items: list[Object] = []
         self.indices: dict[str | int, int] = {}
         self.sequence = 0
@@ -229,6 +286,8 @@ class Response:
             self.data["usage"] = {"input_tokens": prompt, "output_tokens": generated,
                                   "total_tokens": usage.get("total_tokens", prompt + generated)}
         self.data["status"] = status
+        if self.save is not None:
+            self.save(self.data)
         yield self.event(status, response=self.data)
 
     def failed(self, error: Object) -> bytes:

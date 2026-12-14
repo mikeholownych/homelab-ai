@@ -131,13 +131,14 @@ class _SessionTiers:
                 self._entries.popitem(last=False)
 
 
-def _session_key(messages: list[dict[str, Any]], client_id: str) -> str | None:
+def _session_key(messages: list[dict[str, Any]], client_id: str | None = None) -> str | None:
     system = []
     for message in messages:
         if message.get("role") in ("system", "developer"):
             system.append(message.get("content"))
         elif message.get("role") == "user":
-            return _hash((client_id, system, message.get("content")))
+            prefix = (system, message.get("content"))
+            return _hash(prefix if client_id is None else (client_id, *prefix))
     return None
 
 
@@ -1290,6 +1291,12 @@ class OrchestratorRuntime:
         for name, pools in sorted(entries.items()):
             workers = [w for w in self.registry.snapshot()
                        if (w["pool"] in pools if pools else w["public_model_id"] == name)]
+            if name == "engineering/auto":
+                eligible = self._eligible(None, frozenset({"navigation"}), None, frozenset(), False, set())
+                reachable = {w.worker_id for w in eligible
+                             if (client is None or client.permits_pool(w.pool))
+                             and (self.circuit_breakers is None or self.circuit_breakers.is_pool_available(w.pool))}
+                workers = [w for w in workers if w["worker_id"] in reachable]
             views.append(self._describe_alias(name, workers))
         return views
 
@@ -1297,15 +1304,8 @@ class OrchestratorRuntime:
         states = [self.capacity.state(w["worker_id"]) for w in workers]
         known = [s for s in states if s is not None]
         context = min((s.ctx_per_slot for s in known), default=0)
-        # Advertise the long-context primary. Each smaller fallback must pass its own fit check.
-        if name == "engineering/auto" and self.router and name not in self.router.alias_specs:
-            ceiling = max((s.ctx_per_slot for s in known), default=0)
-            long_route = self.router.decide(model=name, task_class=None, has_tools=False, prompt_tokens=ceiling)
-            if len(long_route.pools) == 1 or long_route.rule_id == "engineering-auto-long":
-                context = min((s.ctx_per_slot for w, s in zip(workers, states)
-                               if s and w["pool"] == long_route.pool), default=0)
         if name == "engineering/auto":
-            context = min(context, AUTO_CONTEXT_LIMIT)
+            context = min(AUTO_CONTEXT_LIMIT, max((s.ctx_per_slot for s in known), default=0))
         # The policy a plain request for this model gets: an alias's own policy, else the rule table's decision for a
         # first attempt with no task class (what the client receives unless it sends routing signals). Reporting a
         # blank "default" here once told clients engineering/b0 reasoned while the default rule turned it off.
@@ -1458,8 +1458,12 @@ class OrchestratorRuntime:
             # Preserve the normalized client effort across the public gateway boundary.
             forwarded["reasoning_effort"] = {"low": "low", "standard": "medium", "max": "high"}.get(
                 profile, request.get("reasoning_effort", "high"))
-        for key in ("request_id",):
+        for key in ("request_id", "id_slot", "cache_prompt"):
             forwarded.pop(key, None)
+        if mini and worker.engine == "llama.cpp" and worker.max_concurrency == 2:
+            prefix = _session_key(request["messages"])
+            if prefix:
+                forwarded.update(id_slot=int(prefix, 16) % 2, cache_prompt=True)
         engine = self.capacity.engines.get(worker.worker_id)
         counted = engine.count_prompt(forwarded) if engine is not None else None
         source = "exact" if counted is not None else "estimated_conservative"

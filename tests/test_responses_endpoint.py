@@ -18,6 +18,7 @@ CALL = {"id": "call_1", "type": "function", "function": {"name": "lookup", "argu
 @pytest.fixture
 def gateway():
     clients = ClientRegistry([Client("test", token_digest("fixture"), frozenset({"workload"})),
+                              Client("other", token_digest("second"), frozenset({"workload"})),
                               Client("ops", token_digest("monitor"), frozenset({"monitoring"}))])
 
     def complete(body, **kwargs):
@@ -77,6 +78,8 @@ def test_stream(gateway):
     result = events[-1]["response"]
     assert result["id"] == events[0]["response"]["id"] and result["usage"]["total_tokens"] == 8
     assert result["output"] == [e["item"] for e in events if e["type"] == "response.output_item.done"]
+    follow = {"model": MODEL, "previous_response_id": result["id"], "input": "continue"}
+    assert client.post(URL, headers=AUTH, json=follow).status_code == 400
 
 
 @pytest.mark.parametrize("headers,status", [({}, 401), ({"Authorization": "Bearer monitor"}, 403)])
@@ -209,3 +212,39 @@ def test_minicpm_dispatch_responses(gateway, effort):
     assert result.status_code == 200
     assert complete.call_args.kwargs["reasoning_profile"] == "off"
     assert complete.call_args.args[0]["response_format"]["json_schema"] == contract
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_response_chain_is_client_scoped(gateway, stream):
+    client, complete = gateway
+    first = client.post(URL, headers=AUTH, json={"model": MODEL, "input": "remember", "store": True, "stream": stream})
+    assert first.status_code == 200
+    data = json.loads(first.text.strip().splitlines()[-1][6:])["response"] if stream else first.json()
+    follow = {"model": MODEL, "previous_response_id": data["id"],
+              "input": [{"type": "function_call_output", "call_id": "call_1", "output": "42"}]}
+    denied = client.post(URL, headers={"Authorization": "Bearer second"}, json=follow)
+    assert denied.status_code == 400 and "previous_response_id" in denied.json()["error"]["message"]
+    assert complete.call_count == 1
+    second = client.post(URL, headers=AUTH, json=follow).json()
+    history = complete.call_args.args[0]["messages"]
+    assert history[0]["content"] == "remember" and history[-2]["tool_calls"] == [CALL]
+    assert history[-1]["content"] == "42"
+    third = client.post(URL, headers=AUTH, json={"model": MODEL, "previous_response_id": second["id"],
+                                                "input": "again", "store": True})
+    assert third.status_code == 200
+    assert complete.call_args.args[0]["messages"][:len(history)] == history
+
+
+def test_response_store_expiry_and_eviction():
+    from orchestrator_gateway.responses import ResponseStore
+
+    now = 0
+    store = ResponseStore(clock=lambda: now)
+    for i in range(256):
+        store.put("client", str(i), [])
+    assert store.get("client", "0") == []
+    store.put("client", "256", [])
+    assert store.get("client", "1") is None
+    assert store.get("client", "0") == []
+    now = 1800
+    assert store.get("client", "0") is None

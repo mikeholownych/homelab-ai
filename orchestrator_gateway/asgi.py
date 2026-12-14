@@ -72,6 +72,7 @@ def create_asgi_gateway(
     if getattr(runtime, "clients", None) is None:
         runtime.clients = clients
 
+    response_store = responses.ResponseStore()
     with _EXECUTOR_LOCK:
         if not hasattr(runtime, "http_dispatch"):
             runtime.http_dispatch = BoundedExecutor(int(os.environ.get("ORCHESTRATOR_HTTP_DISPATCH_LIMIT", "32")), "gateway-dispatch",
@@ -313,7 +314,9 @@ def create_asgi_gateway(
 
         try:
             if is_responses:
-                body = responses.to_chat(body)
+                body, adapter = response_store.prepare(body, client.client_id)
+            else:
+                adapter = None
             validate_chat_request(body)
         except ChatContractError as error:
             return JSONResponse(status_code=error.status, headers={"X-Request-ID": req_id}, content={"error": {
@@ -346,7 +349,6 @@ def create_asgi_gateway(
         except ChatContractError as error:
             return JSONResponse(status_code=error.status, headers={"X-Request-ID": req_id}, content={"error": {
                 "message": error.message, "type": "invalid_request_error", "code": error.code}})
-        adapter = responses.Response(body["model"]) if is_responses else None
         is_streaming = bool(body.get("stream"))
 
         # Cancellation is propagated while queued, before response headers and during generation.

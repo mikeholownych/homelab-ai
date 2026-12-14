@@ -1045,3 +1045,36 @@ def test_auto_intent_boundary(auto_router, tokens, expected):
     result = auto_router.decide(model="engineering/auto", task_class=None, has_tools=False, prompt_tokens=tokens,
                                 request={"messages": [{"role": "user", "content": "Traceback"}]})
     assert result.pool == expected and result.intent == "intent_debug_review"
+
+
+def test_auto_context_tracks_eligibility(auto_runtime):
+    def ceiling():
+        view = next(v for v in auto_runtime.alias_view() if v["id"] == "engineering/auto")
+        assert view["max_model_len"] == view["context_length"]
+        return view["context_length"]
+
+    assert ceiling() == 131072
+    auto_runtime.registry.update_health("loom", False)
+    assert ceiling() == 65536
+    auto_runtime.registry.update_health("loom", True)
+    assert ceiling() == 131072
+    auto_runtime.admission.drain("loom")
+    assert ceiling() == 65536
+
+
+def test_slot_pinning_only_on_local_minicpm5(auto_runtime):
+    from dataclasses import replace
+
+    registry = auto_runtime.registry
+    registry.register(replace(registry.record("minicpm5"), engine="llama.cpp"))
+    prefix = [{"role": "system", "content": "help"}, {"role": "user", "content": "start"}]
+    for pool, model in (("minicpm5", "minicpm5"), ("deep", "deep"), ("loom", "qwen4-loom")):
+        adapter = auto_runtime.adapters[pool] = _CapturingAdapter()
+        for suffix in ([], [{"role": "assistant", "content": "ok"}, {"role": "user", "content": "next"}]):
+            auto_runtime.complete({"model": f"engineering/{model}", "messages": prefix + suffix})
+        first, second = [entry[0] for entry in adapter.seen]
+        if pool == "minicpm5":
+            assert first["id_slot"] == second["id_slot"] in (0, 1)
+            assert first["cache_prompt"] is True
+        else:
+            assert "id_slot" not in first and "cache_prompt" not in first
