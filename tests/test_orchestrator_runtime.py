@@ -799,7 +799,7 @@ def test_auto_caps_exact_prompt_plus_output(auto_runtime):
 
 
 @pytest.mark.parametrize("field", ["max_tokens", "max_completion_tokens"])
-@pytest.mark.parametrize("prompt", [45445, 131072 * 10 // 11 - 1024, 131072 * 10 // 11 - 1023])
+@pytest.mark.parametrize("prompt", [45445, 115000, 115001])
 def test_auto_clamps_reservation_before_dispatch(auto_runtime, field, prompt):
     from unittest.mock import Mock
 
@@ -810,7 +810,7 @@ def test_auto_clamps_reservation_before_dispatch(auto_runtime, field, prompt):
     request = {"model": "engineering/auto", field: 81920,
                "messages": [{"role": "user", "content": " a" * prompt}]}
     result = runtime.complete(request, reasoning_profile="off")
-    room = 131072 * 10 // 11 - prompt
+    room = 115000 + 1024 - prompt
     if room < 1024:
         assert result["failure_class"] == "context_length_exceeded"
         assert result["details"]["min_completion"] == 1024
@@ -822,3 +822,35 @@ def test_auto_clamps_reservation_before_dispatch(auto_runtime, field, prompt):
     forwarded = adapter.complete.call_args.args[0]
     assert forwarded[field] == forwarded["max_tokens"] == effective
     assert request[field] == 81920
+
+
+def _auto_tool_conversation(repeats):
+    # Three six-token source lines per record, plus chat framing and the schema.
+    source = "total = price + tax\ncount = start + size\nresult = left + right\n" * repeats
+    tool = {"name": "read_file", "description": "Read a source file",
+            "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}
+    return {"model": "engineering/auto", "max_completion_tokens": 81920,
+            "tools": [{"type": "function", "function": tool}],
+            "messages": [
+                {"role": "user", "content": "Review the generated module."},
+                {"role": "assistant", "content": "", "tool_calls": [
+                    {"id": "call_1", "type": "function", "function": {
+                        "name": "read_file", "arguments": '{"path":"generated.py"}'}}]},
+                {"role": "tool", "tool_call_id": "call_1", "content": source},
+                {"role": "user", "content": "Reply only OK. Do not call tools."}]}
+
+
+def test_auto_tool_prefill_estimate_and_admission(auto_runtime):
+    request = _auto_tool_conversation(2770)
+    result = auto_runtime.complete(request)
+    assert result["headers"]["X-AIHost-Routed-Model"] == "engineering/qwen4-loom"
+    estimate = int(result["headers"]["X-AIHost-Prompt-Tokens"].removeprefix("~"))
+    assert 57500 <= estimate <= 62500
+    assert auto_runtime.count_tokens(request)["prompt_tokens"] == estimate
+    assert auto_runtime.complete(_auto_tool_conversation(6940))["failure_class"] == "context_length_exceeded"
+    assert auto_runtime.adapters["loom"].calls == 1
+
+
+def test_auto_calibration_against_observed_short_tokens(auto_runtime):
+    request = {"model": "engineering/auto", "messages": [{"role": "user", "content": " a" * 45950}]}
+    assert 1.15 <= auto_runtime.count_tokens(request)["prompt_tokens"] / 45992 <= 1.25

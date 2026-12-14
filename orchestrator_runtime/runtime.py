@@ -5,6 +5,7 @@ import http.client
 import json
 import os
 import queue
+import re
 import threading
 import time
 import urllib.error
@@ -42,6 +43,7 @@ SAFETY_MARGIN_TOKENS = 16
 # Smallest completion worth dispatching; below this the request is rejected as context overflow instead.
 MIN_COMPLETION_TOKENS = 64
 AUTO_MIN_HEADROOM = 1024
+AUTO_PROMPT_LIMIT = 115000
 # Remembered requests for outcome reporting (R10) and escalation lookups (R3).
 _OUTCOME_INDEX_SIZE = 10_000
 
@@ -113,11 +115,36 @@ def _affinity_key(request: dict[str, Any], explicit: str | None) -> str | None:
     return "prefix:" + _hash([request.get("model"), head])
 
 
+# Approximate code tokenizer boundaries without a tokenizer RPC to the peer.
+_AUTO_PIECES = re.compile(r"[A-Z]?[a-z]+|[A-Z]+|[0-9]+| +|[^\x00-\x7f]+|[^a-zA-Z0-9 \x80-\U0010ffff]+")
+
+
+def _auto_prompt_estimate(relevant: dict[str, Any]) -> int:
+    """Count template inputs once. Keep dense digits and non-ASCII byte-expensive."""
+    text = json.dumps(relevant, ensure_ascii=False, separators=(",", ":")).replace("\\n", "\n")
+    pieces = 0
+    for match in _AUTO_PIECES.finditer(text):
+        part = match[0]
+        if part[0] == " ":
+            # Single spaces typically merge with the following word.
+            pieces += (len(part) + 6) // 8
+        elif not part.isascii():
+            pieces += len(part.encode())
+        elif part[0].isdigit():
+            pieces += len(part)
+        elif part[0].isalpha():
+            pieces += (len(part) + 5) // 6
+        else:
+            pieces += (len(part) + 1) // 2
+    # Allow for template framing, subword splits and unfamiliar identifiers.
+    return 16 + (6 * max(pieces, (len(text) + 3) // 4) + 4) // 5
+
+
 def _conservative_prompt_estimate(request: dict[str, Any]) -> int:
-    """Fallback prompt size when the worker cannot count: the whole template-relevant request (messages incl. tool
-    calls, tools schema) at 3 characters per token. Real tokenizers average ~3.5-4 for code/prose, so this over-counts
-    on purpose: a sizing error must shrink the completion, never overflow the context."""
+    """Size the prompt and tool schema, excluding output reservations and transport fields."""
     relevant = {k: request[k] for k in ("messages", "tools", "tool_choice", "response_format") if k in request}
+    if request.get("model") == "engineering/auto":
+        return _auto_prompt_estimate(relevant)
     return -(-len(_canonical(relevant)) // 3)
 
 
@@ -1355,14 +1382,12 @@ class OrchestratorRuntime:
         auto = request.get("model") == "engineering/auto"
         if auto:
             context = min(context, AUTO_CONTEXT_LIMIT)
-            # Dense numeric prompts can tokenize at one token per byte. Without a
-            # tokenizer, bound the serialized prompt before dispatch to a large peer.
-            if counted is None and context == AUTO_CONTEXT_LIMIT:
-                prompt_tokens = len(json.dumps(forwarded, ensure_ascii=False).encode())
         limits_version = state.limits_version if state is not None else "unknown"
         # Solve 1.1 * (prompt + completion) <= context before reserving output.
         # A requested maximum is an upper bound, not a minimum allocation.
-        usable = context * 10 // 11 if auto else context - SAFETY_MARGIN_TOKENS
+        usable = context - SAFETY_MARGIN_TOKENS
+        if auto:
+            usable = min(context * 10 // 11, AUTO_PROMPT_LIMIT + AUTO_MIN_HEADROOM)
         minimum = AUTO_MIN_HEADROOM if auto else MIN_COMPLETION_TOKENS
         available = usable - prompt_tokens
         asked = [v for k in ("max_tokens", "max_completion_tokens")
