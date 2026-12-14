@@ -7,14 +7,20 @@ A failed observation is reported as None (unknown), never as a fabricated value;
 """
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import json
 import math
+import threading
 import time
 import urllib.error
 import urllib.request
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
+
+import httpx
 
 # Request fields that change the rendered prompt (and therefore the token count). Sampling parameters do not.
 _TEMPLATE_FIELDS = ("messages", "tools", "tool_choice", "parallel_tool_calls", "chat_template_kwargs", "response_format")
@@ -113,19 +119,46 @@ class LlamaCppAdapter(EngineAdapter):
             observed_at=time.time(),
         )
 
+    def __init__(self, endpoint: str, token: str = "", timeout: float = 3.0) -> None:
+        super().__init__(endpoint, token, timeout)
+        self._counts: OrderedDict[bytes, int] = OrderedDict()
+        self._count_lock = threading.Lock()
+
     def count_prompt(self, request: dict[str, Any]) -> int | None:
-        """Exact prompt tokens: render the request with the worker's own chat template, then tokenize the result."""
+        # The runtime invokes synchronous engine hooks in its bounded dispatch executor.
+        return asyncio.run(self.count_prompt_async(request))
+
+    async def count_prompt_async(self, request: dict[str, Any]) -> int | None:
         body = {key: request[key] for key in _TEMPLATE_FIELDS if key in request}
+        # Preserve dictionary order because templates may serialize tool schemas verbatim.
+        key = hashlib.sha256(json.dumps(body, separators=(",", ":")).encode()).digest()
+        with self._count_lock:
+            if key in self._counts:
+                self._counts.move_to_end(key)
+                return self._counts[key]
+
+        async def fetch() -> int | None:
+            async with httpx.AsyncClient(headers=self._headers(), timeout=0.25, trust_env=False) as client:
+                rendered = (await client.post(self.endpoint + "/apply-template", json=body)).raise_for_status().json()
+                prompt = rendered.get("prompt") if isinstance(rendered, dict) else None
+                if not isinstance(prompt, str):
+                    return None
+                payload = {"content": prompt, "add_special": True, "parse_special": True}
+                data = (await client.post(self.endpoint + "/tokenize", json=payload)).raise_for_status().json()
+                ids = data.get("tokens") if isinstance(data, dict) else None
+                return len(ids) if isinstance(ids, list) and all(type(i) is int for i in ids) else None
+
         try:
-            rendered = self._post("/apply-template", body, timeout=10.0)
-            prompt = rendered.get("prompt") if isinstance(rendered, dict) else None
-            if not isinstance(prompt, str):
-                return None
-            tokens = self._post("/tokenize", {"content": prompt, "add_special": True, "parse_special": True}, timeout=10.0)
-        except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+            count = await asyncio.wait_for(fetch(), timeout=0.25)
+        except (httpx.HTTPError, asyncio.TimeoutError, ValueError, OSError):
             return None
-        ids = tokens.get("tokens") if isinstance(tokens, dict) else None
-        return len(ids) if isinstance(ids, list) else None
+        if count is not None:
+            with self._count_lock:
+                self._counts[key] = count
+                self._counts.move_to_end(key)
+                if len(self._counts) > 256:
+                    self._counts.popitem(last=False)
+        return count
 
 
 class StrataAdapter(LlamaCppAdapter):

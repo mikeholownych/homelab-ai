@@ -248,3 +248,46 @@ def test_response_store_expiry_and_eviction():
     assert store.get("client", "0") == []
     now = 1800
     assert store.get("client", "0") is None
+
+
+def test_repair_preserves_valid_and_quoted_punctuation():
+    from orchestrator_gateway.chat_contract import repair_tool_call_arguments, validate_chat_request
+
+    valid = ' { "q": "x,}" } '
+    assert repair_tool_call_arguments(valid) == valid
+    raw = '```json\n{"q":"x,}\ny","items":[1, ],}\n```'
+    expected = {"q": "x,}\ny", "items": [1]}
+    assert json.loads(repair_tool_call_arguments(raw)) == expected
+    assert repair_tool_call_arguments('{"broken":') == '{"broken":'
+    call = dict(CALL, function={"name": "lookup", "arguments": raw})
+    validate_chat_request({"model": MODEL, "messages": [{"role": "assistant", "tool_calls": [call]}]})
+    assert json.loads(call["function"]["arguments"]) == expected
+
+
+def test_sse_cancel_during_send_closes_iterator():
+    import asyncio
+    from unittest.mock import AsyncMock
+    from orchestrator_gateway.asgi import GatewayStream
+
+    async def run():
+        async def events():
+            yield b"data: {}\\n\\n"
+
+        cleanup = Mock()
+        response = GatewayStream(events(), cleanup=cleanup)
+        original = response.body_iterator
+        iterator = Mock()
+        iterator.__aiter__ = lambda self: original
+        iterator.aclose = AsyncMock(side_effect=original.aclose)
+        response.body_iterator = iterator
+
+        async def send(event):
+            if event["type"] == "http.response.body":
+                raise asyncio.CancelledError()
+
+        with pytest.raises(asyncio.CancelledError):
+            await response.stream_response(send)
+        iterator.aclose.assert_awaited_once()
+        cleanup.assert_called_once()
+
+    asyncio.run(run())

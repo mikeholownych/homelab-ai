@@ -1078,3 +1078,98 @@ def test_slot_pinning_only_on_local_minicpm5(auto_runtime):
             assert first["cache_prompt"] is True
         else:
             assert "id_slot" not in first and "cache_prompt" not in first
+
+
+def test_exact_llama_lru_and_timeout(auto_runtime, monkeypatch):
+    import asyncio
+    import httpx
+    from orchestrator_runtime.engines import LlamaCppAdapter
+    from orchestrator_runtime.runtime import _conservative_prompt_estimate
+
+    paths = []
+
+    async def post(self, url, **kwargs):
+        paths.append(url.split("/")[-1])
+        if url.endswith("/apply-template"):
+            data = {"prompt": str(kwargs["json"]["messages"])}
+        elif "slow" in kwargs["json"]["content"]:
+            await asyncio.sleep(0.4)
+            raise AssertionError("deadline missing")
+        else:
+            data = {"tokens": [1, 2, 3]}
+        return httpx.Response(200, json=data, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", post)
+    engine = LlamaCppAdapter("http://127.0.0.1:8002")
+    auto_runtime.capacity.engines["minicpm5"] = engine
+    request = {"model": "engineering/minicpm5", "messages": [{"role": "user", "content": "foo()"}]}
+    assert asyncio.run(engine.count_prompt_async(request)) == 3
+    assert auto_runtime.count_tokens(request)["prompt_tokens"] == 3
+    assert paths == ["apply-template", "tokenize"]
+    request["messages"][0]["content"] = "slow"
+    result = auto_runtime.count_tokens(request)
+    assert result["source"] == "estimated_conservative"
+    assert result["prompt_tokens"] == _conservative_prompt_estimate(request)
+
+
+@pytest.mark.parametrize("stream", [True, False])
+def test_final_tool_arguments_repaired(auto_runtime, stream):
+    import json
+
+    class Broken:
+        supports_streaming = True
+
+        def complete(self, request, timeout, **kwargs):
+            fn = {"name": "read", "arguments": '{"x":[1,],}'}
+            call = {"id": "call_1", "type": "function", "function": fn}
+            if stream:
+                kwargs["on_stream_start"]()
+                for part in ('{"x":', '[1,],}'):
+                    delta = dict(call, index=0, function={"arguments": part})
+                    kwargs["on_stream_chunk"]({"choices": [{"delta": {"tool_calls": [delta]}}]})
+            return {"content": "", "tool_calls": [call], "provider_finish_reason": "tool_calls"}
+
+    auto_runtime.adapters["minicpm5"] = Broken()
+    chunks = []
+    request = {"model": "engineering/minicpm5", "messages": [{"role": "user", "content": "read"}], "stream": stream}
+    result = auto_runtime.complete(request, on_stream_start=lambda meta: None, on_stream_chunk=chunks.append)
+    call = result["response"]["choices"][0]["message"]["tool_calls"][0]
+    assert json.loads(call["function"]["arguments"]) == {"x": [1]}
+    if stream:
+        args = "".join(c["function"].get("arguments", "") for chunk in chunks
+                       for c in chunk["choices"][0]["delta"].get("tool_calls", []))
+        assert json.loads(args) == {"x": [1]}
+
+
+def test_auto_uses_llama_count_before_routing(auto_runtime):
+    from unittest.mock import Mock
+    from orchestrator_runtime.engines import LlamaCppAdapter
+
+    engine = LlamaCppAdapter("http://unused")
+    engine.count_prompt = Mock(return_value=3)
+    auto_runtime.capacity.engines["minicpm5"] = engine
+    request = {"model": "engineering/auto", "messages": [{"role": "user", "content": "123456" * 10000}]}
+    assert auto_runtime.complete(request)["route"]["worker_id"] == "minicpm5"
+    engine.count_prompt.assert_called_once()
+    assert engine.count_prompt.call_args.args[0]["chat_template_kwargs"]["enable_thinking"] is False
+
+
+def test_stream_cancellation_interrupts_blocked_headers(monkeypatch):
+    import http.client
+    from unittest.mock import Mock
+    from orchestrator_runtime.runtime import OpenAIProviderAdapter, RequestCancelled, StreamCancellation
+
+    connection = Mock()
+    cancel = StreamCancellation()
+
+    def blocked():
+        cancel.set()
+        connection.sock.shutdown.assert_called_once_with(2)
+        raise http.client.RemoteDisconnected()
+
+    connection.getresponse.side_effect = blocked
+    monkeypatch.setattr(http.client, "HTTPConnection", lambda *a, **kw: connection)
+    adapter = OpenAIProviderAdapter("http://unused", "")
+    with pytest.raises(RequestCancelled):
+        adapter._complete_stream({}, 1, cancel, lambda: None, lambda chunk: None)
+    connection.close.assert_called_once()

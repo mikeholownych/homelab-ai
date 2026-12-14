@@ -1,7 +1,47 @@
 """Validation for the intentionally narrow public chat-completions contract."""
 from __future__ import annotations
 
+import json
 from typing import Any
+
+
+def repair_tool_call_arguments(raw_args: str) -> str:
+    """Repair only unambiguous formatting mistakes and require a successful reparse."""
+    try:
+        json.loads(raw_args)
+        return raw_args
+    except json.JSONDecodeError:
+        pass
+    text = raw_args.strip()
+    if text.startswith("```") and text.endswith("```"):
+        text = text[3:-3].strip()
+        if text[:4].lower() == "json":
+            text = text[4:].lstrip()
+    result: list[str] = []
+    quoted = escaped = False
+    for i, char in enumerate(text):
+        if escaped:
+            escaped = False
+        elif char == '"':
+            quoted = not quoted
+        elif quoted:
+            if char == "\\":
+                escaped = True
+            elif ord(char) < 32:
+                char = json.dumps(char)[1:-1]
+        elif char == ",":
+            j = i + 1
+            while j < len(text) and text[j].isspace():
+                j += 1
+            if j < len(text) and text[j] in "]}":
+                continue
+        result.append(char)
+    repaired = "".join(result)
+    try:
+        json.loads(repaired)
+    except json.JSONDecodeError:
+        return raw_args
+    return repaired
 
 
 class ChatContractError(ValueError):
@@ -228,5 +268,6 @@ def validate_chat_request(body: dict[str, Any]) -> None:
                     raise _invalid("tool call history must use function name and arguments")
                 if not isinstance(function.get("name"), str) or not isinstance(function.get("arguments"), str):
                     raise _invalid("tool call history function name and arguments must be strings")
+                function["arguments"] = repair_tool_call_arguments(function["arguments"])
                 if "id" in call and not isinstance(call["id"], str):
                     raise _invalid("tool call history id must be a string")

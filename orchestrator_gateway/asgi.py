@@ -25,6 +25,7 @@ from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, R
 from starlette.routing import Route
 
 from orchestrator_runtime import OrchestratorRuntime
+from orchestrator_runtime.runtime import StreamCancellation
 from orchestrator_runtime.cais import CaisRequirement
 from orchestrator_runtime.clients import Client, ClientRegistry, token_digest
 from orchestrator_runtime.tracing import TraceContext
@@ -47,6 +48,22 @@ _STATUS = {
     "blocked": 503,
     "cancelled": 499,
 }
+
+
+class GatewayStream(StreamingResponse):
+    """Close the iterator even when cancellation happens inside ASGI send()."""
+
+    def __init__(self, *args: Any, cleanup: Callable[[], None], **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.cleanup = cleanup
+
+    async def stream_response(self, send: Callable) -> None:
+        try:
+            await super().stream_response(send)
+        finally:
+            # If sending headers failed the generator never started, so its finally cannot run.
+            self.cleanup()
+            await self.body_iterator.aclose()
 
 
 def create_asgi_gateway(
@@ -360,7 +377,7 @@ def create_asgi_gateway(
             stream_state: dict[str, Any] = {}
             stream_timing: dict[str, Any] = {}
             stream_started = threading.Event()
-            sync_cancel = threading.Event()
+            sync_cancel = StreamCancellation()
 
             def begin_stream(meta: dict[str, Any]) -> None:
                 stream_state["meta"] = meta
@@ -448,6 +465,10 @@ def create_asgi_gateway(
                 return busy_response()
             watcher = asyncio.create_task(watch_disconnect(request, sync_cancel))
 
+            def cleanup_stream() -> None:
+                sync_cancel.set()
+                watcher.cancel()
+
             async def sse_generator() -> AsyncGenerator[bytes, None]:
                 try:
                     if adapter:
@@ -508,8 +529,7 @@ def create_asgi_gateway(
                             return
                         yield f"event: error\ndata: {json.dumps(err_payload, separators=(',', ':'))}\n\n".encode("utf-8")
                 finally:
-                    sync_cancel.set()
-                    watcher.cancel()
+                    cleanup_stream()
 
             # Wait for stream start headers or early exit
             try:
@@ -553,7 +573,7 @@ def create_asgi_gateway(
                 **_route_headers(meta.get("route")),
                 **(meta.get("headers") or {}),
             }
-            return StreamingResponse(sse_generator(), media_type="text/event-stream", headers=hdrs)
+            return GatewayStream(sse_generator(), cleanup=cleanup_stream, media_type="text/event-stream", headers=hdrs)
 
         # Final chat messages omit reasoning. For explicit reasoning requests,
         # collect only policy-filtered deltas in the same dispatch.

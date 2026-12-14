@@ -29,7 +29,7 @@ from .capabilities import intersect, requirements as capability_requirements
 from .capacity import CapacityTracker
 from .circuit_breaker import CircuitBreakerRegistry
 from .clients import Client, ClientRegistry, QuotaExceeded, clamp_priority
-from .engines import adapter_for
+from .engines import LlamaCppAdapter, adapter_for
 from .evidence import EvidenceStore, scrub
 from .guardrails import GuardrailScanner, SECRET_PATTERNS
 from .health import HealthManager
@@ -429,6 +429,33 @@ class ProviderError(RuntimeError):
         return payload in ("pool_unavailable", "warming")
 
 
+class StreamCancellation(threading.Event):
+    """Interrupt a blocking header or SSE read as soon as the downstream disconnects."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._lock = threading.Lock()
+        self._socket = None
+
+    def bind(self, sock: Any) -> None:
+        with self._lock:
+            self._socket = sock
+            if self.is_set():
+                self._interrupt()
+
+    def _interrupt(self) -> None:
+        if self._socket is not None:
+            try:
+                self._socket.shutdown(2)
+            except OSError:
+                pass
+
+    def set(self) -> None:
+        super().set()
+        with self._lock:
+            self._interrupt()
+
+
 class RequestCancelled(RuntimeError):
     """The gateway closed the worker connection because the client left or the deadline passed (R1/R7)."""
 
@@ -596,6 +623,8 @@ class OpenAIProviderAdapter:
             try:
                 connection.request("POST", parts.path, body=payload, headers=headers)
                 upstream_socket = connection.sock
+                if isinstance(cancel, StreamCancellation):
+                    cancel.bind(upstream_socket)
                 response = connection.getresponse()
             except ConnectionRefusedError as error:
                 # A refused connection is authoritative evidence no HTTP request was dispatched.
@@ -647,9 +676,9 @@ class OpenAIProviderAdapter:
                     kind, value = messages.get(timeout=0.1)
                 except queue.Empty:
                     continue
+                if cancel is not None and cancel.is_set():
+                    raise RequestCancelled()
                 if kind == "error":
-                    if cancel is not None and cancel.is_set():
-                        raise RequestCancelled()
                     raise ProviderError(f"provider stream failed: {type(value).__name__}") from value
                 if kind == "eof":
                     break
@@ -700,17 +729,24 @@ class OpenAIProviderAdapter:
             return {"content": "".join(content), "reasoning_content": "".join(reasoning),
                     "tool_calls": [tool_calls[i] for i in sorted(tool_calls)], "provider_status": response.status,
                     "provider_finish_reason": finish_reason, "usage": usage}
-        except (RequestCancelled, TimeoutError):
-            try:
-                if upstream_socket is not None:
-                    upstream_socket.shutdown(2)
-            except OSError:
-                pass
+        except (OSError, http.client.HTTPException, ProviderError) as error:
+            if cancel is not None and cancel.is_set():
+                raise RequestCancelled() from error
             raise
         finally:
-            if response is not None:
-                response.close()
-            connection.close()
+            if isinstance(cancel, StreamCancellation):
+                cancel.bind(None)
+            # Wake the reader before closing its buffered file, even on a callback exception.
+            if upstream_socket is not None and reader is not None and reader.is_alive():
+                try:
+                    upstream_socket.shutdown(2)
+                except OSError:
+                    pass
+            try:
+                if response is not None:
+                    response.close()
+            finally:
+                connection.close()
             if reader is not None:
                 reader.join(1.0)
 
@@ -1424,8 +1460,8 @@ class OrchestratorRuntime:
             out.append(worker)
         return out
 
-    def _plan(self, request: dict[str, Any], worker: WorkerRecord, policy: reasoning_policy.RoutePolicy,
-              profile: str | None) -> _Plan | _ContextReject:
+    def _prepare_prompt(self, request: dict[str, Any], worker: WorkerRecord, policy: reasoning_policy.RoutePolicy,
+                        profile: str | None) -> reasoning_policy.AppliedReasoning:
         caps = self.capacity.capabilities(worker.worker_id)
         # Deliberately wider than the capability gate: a worker configured with a server budget may reason, so it is
         # bounded (fail closed). Routing a reasoning requirement to it still needs the engine's declaration or
@@ -1464,8 +1500,15 @@ class OrchestratorRuntime:
             prefix = _session_key(request["messages"])
             if prefix:
                 forwarded.update(id_slot=int(prefix, 16) % 2, cache_prompt=True)
+        return applied
+
+    def _plan(self, request: dict[str, Any], worker: WorkerRecord, policy: reasoning_policy.RoutePolicy,
+              profile: str | None, counts: dict[str, int | None] | None = None) -> _Plan | _ContextReject:
+        applied = self._prepare_prompt(request, worker, policy, profile)
+        forwarded = applied.request
         engine = self.capacity.engines.get(worker.worker_id)
-        counted = engine.count_prompt(forwarded) if engine is not None else None
+        counted = counts[worker.worker_id] if counts is not None and worker.worker_id in counts else (
+            engine.count_prompt(forwarded) if engine is not None else None)
         source = "exact" if counted is not None else "estimated_conservative"
         prompt_tokens = counted if counted is not None else _conservative_prompt_estimate(forwarded)
         self.metrics.prompt_token_counts_total.inc(source=source)
@@ -1774,6 +1817,7 @@ class OrchestratorRuntime:
         include_candidates = False
         policy = reasoning_policy.RoutePolicy()
         decision: RouteDecision | None = None
+        counts: dict[str, int | None] = {}
         cais_eval: cais_policy.CaisEvaluation | None = None
         cais_by_worker: dict[str, cais_policy.Candidate] = {}
         if cais_requirement is not None:
@@ -1802,6 +1846,19 @@ class OrchestratorRuntime:
             route: dict[str, Any] = {"rule_id": "pinned", "pool": pinned.pool, "fallback_used": False, "reason": "explicit worker pin"}
             include_candidates = True
         elif self.router is not None:
+            # Fast MiniCPM5 always disables thinking, independent of the eventual route policy.
+            # Reuse even a timeout in this dispatch so admission cannot pay the deadline twice.
+            if (public_model == "engineering/auto" and (client is None or client.permits_pool("minicpm5"))
+                    and (reasoning_profile == "off" or (reasoning_profile is None and request.get("reasoning_effort") is None))):
+                for candidate in self._eligible("minicpm5", capabilities, None, frozenset(), False, set()):
+                    engine = self.capacity.engines.get(candidate.worker_id)
+                    if isinstance(engine, LlamaCppAdapter) and engine.engine == "llama.cpp" and not candidate.remote_gateway_worker_id:
+                        prompt = self._prepare_prompt(request, candidate, policy, reasoning_profile)
+                        exact = engine.count_prompt(prompt.request)
+                        counts[candidate.worker_id] = exact
+                        if exact is not None:
+                            estimate = exact
+                        break
             decision = self.router.decide(model=public_model, task_class=task_class, has_tools=bool(request.get("tools")),
                                           prompt_tokens=estimate, attempt=attempt,
                                           reasoning_effort="high" if reasoning_profile == "max" else (
@@ -1894,8 +1951,8 @@ class OrchestratorRuntime:
             else:
                 ordered = self.registry.prefer(ordered_all, affinity_key, public_model if pool is None else pool)
             plan = self._plan(request, ordered[0], self._cais_route_policy(cais_by_worker, ordered[0], policy),
-                              reasoning_profile)
-            # Tokenization happens after routing. A compact prompt can cross the long-context
+                              reasoning_profile, counts)
+            # A worker-specific count after routing can cross the long-context
             # threshold. Only narrow the authorized fallback list, never add a new pool here.
             if (auto and plan.token_source == "exact" and plan.prompt_tokens > estimate
                     and decision.rule_id != "engineering-auto-long"
@@ -2429,9 +2486,15 @@ class OrchestratorRuntime:
 
                 def forward_chunk(chunk: dict[str, Any]) -> None:
                     nonlocal pending_role
+                    # Tool fragments cannot be repaired until the complete JSON string is known.
+                    choices = chunk.get("choices") or []
+                    delta = (choices[0].get("delta") or {}) if choices else {}
+                    if "tool_calls" in delta:
+                        delta = {k: v for k, v in delta.items() if k != "tool_calls"}
+                        if not delta:
+                            return
+                        chunk = dict(chunk, choices=[dict(choices[0], delta=delta)])
                     if auto_dispatch and not committed:
-                        choices = chunk.get("choices") or []
-                        delta = (choices[0].get("delta") or {}) if choices else {}
                         if not any(v for k, v in delta.items() if k != "role"):
                             if delta.get("role"):
                                 pending_role = chunk
@@ -2447,6 +2510,17 @@ class OrchestratorRuntime:
                 output = adapter.complete(plan.forwarded, timeout, **adapter_kwargs)
             else:
                 output = adapter.complete(plan.forwarded, timeout)
+            calls = output.get("tool_calls")
+            if isinstance(calls, list) and calls:
+                from orchestrator_gateway.chat_contract import repair_tool_call_arguments
+
+                for call in calls:
+                    fn = call.get("function") if isinstance(call, dict) else None
+                    if isinstance(fn, dict) and isinstance(fn.get("arguments"), str):
+                        fn["arguments"] = repair_tool_call_arguments(fn["arguments"])
+                if original.get("stream") and all(isinstance(call, dict) for call in calls):
+                    delta = {"tool_calls": [dict(call, index=i) for i, call in enumerate(calls)]}
+                    stream_chunk_handler({"choices": [{"index": 0, "delta": delta, "finish_reason": None}]})
             call_duration = time.monotonic() - started
             if self.circuit_breakers is not None:
                 with self._inflight_lock:
