@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Bounded quality probe. Never run the requested tool or log model output."""
+from datetime import datetime, timezone
+import http.client
+import json
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+import time
+from typing import Callable
+
+ops = runpy.run_path(str(Path(__file__).resolve().with_name("aihost-status")))
+HOST = "ai-5820-01"
+STATE = Path.home() / ".local/state/aihost/synthetic-start"
+ERRORS = (OSError, http.client.HTTPException, subprocess.SubprocessError, ValueError, TypeError, KeyError,
+          IndexError, AttributeError)
+BASE = {"model": "engineering/auto", "max_tokens": 16, "reasoning_effort": "none", "temperature": 0}
+TEXT = dict(BASE, stream=True, messages=[{"role": "user", "content": "Respond with just OK."}])
+TOOL = dict(BASE, stream=False, messages=[{"role": "user", "content": "Call ping with no arguments."}],
+            tools=[{"type": "function", "function": {"name": "ping", "description": "Check availability",
+                                                     "parameters": {"type": "object", "properties": {}}}}],
+            tool_choice={"type": "function", "function": {"name": "ping"}})
+
+
+def valid_text(content: str, seconds: float) -> bool:
+    return bool(content.strip()) and 0 <= seconds < 5.0
+
+
+def valid_tool(data: dict) -> bool:
+    calls = data["choices"][0]["message"].get("tool_calls") or []
+    if len(calls) != 1:
+        return False
+    function = calls[0]["function"]
+    return function.get("name") == "ping" and json.loads(function.get("arguments", "null")) == {}
+
+
+def probe(payload: dict) -> bool:
+    conn, headers = ops["gateway"](HOST, ops["HOSTS"][HOST], 12)
+    try:
+        headers["Content-Type"] = "application/json"
+        start = time.monotonic()
+        conn.request("POST", "/v1/chat/completions", json.dumps(payload), headers)
+        response = conn.getresponse()
+        kind = "stream" if payload["stream"] else "tool"
+        print(kind, "HTTP", response.status)
+        if response.status != 200:
+            return False
+        if not payload["stream"]:
+            passed = valid_tool(json.loads(response.read(65536)))
+            print("valid ping call", passed)
+            return passed
+        first = None
+        for _ in range(128):
+            line = response.readline(8192)
+            elapsed = time.monotonic() - start
+            if not line or elapsed > 20:
+                break
+            if line.strip() == b"data: [DONE]":
+                return first is not None and first < 5
+            if line.startswith(b"data:"):
+                choices = json.loads(line[5:]).get("choices")
+                if choices:
+                    content = choices[0].get("delta", {}).get("content") or ""
+                    if first is None and content.strip():
+                        first = elapsed
+                        print(f"non-empty content, TTFT {elapsed:.3f}s")
+                        if not valid_text(content, elapsed):
+                            return False
+        return False
+    finally:
+        conn.close()
+
+
+def notify(alert: dict) -> None:
+    conn, headers = ops["gateway"](HOST, ops["HOSTS"][HOST])
+    try:
+        headers["Content-Type"] = "application/json"
+        conn.request("POST", "/aiops/webhook", json.dumps([alert]), headers)
+        if conn.getresponse().status != 200:
+            raise ValueError("webhook rejected")
+        print("AIHostSyntheticCanaryFailed", alert["status"])
+    finally:
+        conn.close()
+
+
+def cycle(check: Callable, emit: Callable, state: Path) -> bool:
+    passed = True
+    for payload in (TEXT, TOOL):
+        try:
+            passed &= check(payload)
+        except ERRORS:
+            passed = False
+    if passed and not state.exists():
+        return True
+    if not state.exists():
+        state.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        state.write_text(datetime.now(timezone.utc).isoformat())
+    emit({"status": "resolved" if passed else "firing", "startsAt": state.read_text().strip(),
+          "labels": {"alertname": "AIHostSyntheticCanaryFailed", "host": HOST, "device": "engineering/auto"}})
+    if passed:
+        state.unlink()
+    return passed
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(0 if cycle(probe, notify, STATE) else 1)
+    except ERRORS:
+        sys.exit("Canary state or notification unavailable")

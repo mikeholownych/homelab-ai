@@ -1,0 +1,11 @@
+[Unit]
+Description=Write the last 24 hours of cluster health and incident summaries
+
+[Service]
+Type=oneshot
+TimeoutStartSec=150
+UMask=0077
+NoNewPrivileges=true
+ExecStart=%h/.local/bin/aihost-status --digest
+StandardOutput=truncate:/var/log/local-ai/rca/digest-latest.txt
+StandardError=journal

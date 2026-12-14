@@ -27,3 +27,8 @@
         name: observability
         tasks_from: aiops_status
       tags: [never, aiops_status]
+
+    - name: Install user synthetic inference timer
+      ansible.builtin.import_role:
+        name: synthetic_canary
+      tags: [never, synthetic_canary]

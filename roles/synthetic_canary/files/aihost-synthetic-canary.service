@@ -1,0 +1,9 @@
+[Unit]
+Description=Check streaming latency and tool selection through the gateway
+
+[Service]
+Type=oneshot
+TimeoutStartSec=100
+UMask=0077
+NoNewPrivileges=true
+ExecStart=%h/.local/bin/synthetic-canary

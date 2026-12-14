@@ -114,3 +114,119 @@ def test_rca_fallback():
 
     assert cli["generate"]({}, ask)["summary"] == "ok"
     assert calls == ["engineering/reason", "engineering/fast"]
+
+
+def test_remediation_policy(tmp_path):
+    from orchestrator_runtime.remediation import remediate
+    path = tmp_path / "audit.jsonl"
+    calls = []
+    row = dict(id="a" * 64, host="ai-5820-01", device="b0-live-minicpm5-gpu0",
+               root_cause="worker_unhealthy", status="active", recommended_command="touch /tmp/unsafe")
+
+    def run(now, apply=True, **kw):
+        return remediate(row | kw, path, lambda *args: calls.append(args), lambda host: 200,
+                         apply=apply, now=now)["outcome"]
+
+    assert run(0, False) == "dry_run"
+    for bad in [dict(root_cause="sh -c true"), dict(device="gpu0; true"), dict(host="other"),
+                dict(status="resolved"), dict(root_cause="latency_anomaly")]:
+        assert run(1, **bad) == "rejected"
+    assert not calls
+    assert run(10) == "executed"
+    assert calls == [("ai-5820-01", "restart", "aihost-llama-gpu0.service")]
+    assert run(609, root_cause="gpu_driver_fault", device="0") == "cooldown"
+    assert run(610, root_cause="gpu_driver_fault") == "executed"
+    assert run(1500, root_cause="cert_or_attestation_expiring") == "rate_limited"
+    assert run(3610, root_cause="cert_or_attestation_expiring") == "executed"
+    assert calls[-1][1:] == ("start", "aihost-qualification-canary.service")
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert "touch" not in path.read_text() and "sh -c" not in path.read_text()
+    records = [json.loads(line) for line in path.read_text().splitlines()]
+    assert records[-1]["post_health_status"] == 200
+    assert sum(r["outcome"] == "reserved" for r in records) == 3
+
+
+def test_canary_cycle(tmp_path):
+    import runpy
+    canary = runpy.run_path("scripts/synthetic-canary")
+    events = []
+    state = tmp_path / "state"
+    probes = []
+
+    def probe(payload):
+        probes.append(payload)
+        assert payload["model"] == "engineering/auto" and payload["max_tokens"] == 16
+        return True
+
+    assert not canary["cycle"](lambda p: False, events.append, state)
+    assert events[-1]["status"] == "firing"
+    assert events[-1]["labels"]["alertname"] == "AIHostSyntheticCanaryFailed"
+    assert canary["cycle"](probe, events.append, state)
+    assert events[-1]["status"] == "resolved" and events[0]["startsAt"] == events[1]["startsAt"]
+    assert len(probes) == 2 and probes[0]["stream"] and probes[1]["tools"]
+    assert not state.exists()
+
+
+def test_canary_output_contract():
+    import runpy
+    canary = runpy.run_path("scripts/synthetic-canary")
+    assert canary["valid_text"]("ok", 4.99)
+    assert not canary["valid_text"]("ok", 5.0)
+    assert not canary["valid_text"](" ", 0.2)
+    assert not canary["valid_tool"]({"choices": [{"message": {"content": "ok"}}]})
+    assert canary["valid_tool"]({"choices": [{"message": {"tool_calls": [
+        {"function": {"name": "ping", "arguments": "{}"}}]}}]})
+
+
+def test_controller_schedules():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / "roles"
+    canary = root / "synthetic_canary/files/aihost-synthetic-canary.timer"
+    digest = root / "observability/files/aihost-digest.timer"
+    assert "OnUnitActiveSec=15m" in canary.read_text()
+    assert "OnCalendar=07:00:00" in digest.read_text() and "Persistent=true" in digest.read_text()
+    for timer in (canary, digest):
+        unit = timer.with_suffix(".service").read_text()
+        assert "Type=oneshot" in unit and "UMask=0077" in unit
+        assert "restart" not in unit.lower()
+
+
+def test_failed_remediation_consumes_budget(tmp_path):
+    from orchestrator_runtime.remediation import remediate
+    row = dict(id="b" * 64, host="ai-ms-s1-max-01", device="ms-s1-hrx-loom-qwen4",
+               root_cause="worker_unhealthy", status="active")
+
+    def fail(*_):
+        raise TimeoutError("sensitive diagnostic")
+
+    audit = tmp_path / "log"
+    assert remediate(row, audit, fail, fail, apply=True, now=1)["outcome"] == "failed"
+    assert remediate(row, audit, fail, fail, apply=True, now=2)["outcome"] == "cooldown"
+    assert "sensitive diagnostic" not in audit.read_text()
+
+
+def test_canary_stream_ignores_role_and_reasoning(monkeypatch):
+    import io
+    import runpy
+    canary = runpy.run_path("scripts/synthetic-canary")
+
+    class Connection:
+        def request(self, *args):
+            pass
+
+        def getresponse(self):
+            response = io.BytesIO(b'data: {"choices":[{"delta":{"role":"assistant"}}]}\n'
+                                  b'data: {"choices":[{"delta":{"reasoning_content":"internal"}}]}\n'
+                                  b'data: {"choices":[{"delta":{"content":"OK"}}]}\ndata: [DONE]\n')
+            response.status = 200
+            return response
+
+        def close(self):
+            pass
+
+    monkeypatch.setitem(canary["ops"], "gateway", lambda *_: (Connection(), {}))
+    from types import SimpleNamespace
+    for delay, expected in ((4.9, True), (5.1, False)):
+        clock = iter([0, 1, 2, delay, 6])
+        monkeypatch.setitem(canary["probe"].__globals__, "time", SimpleNamespace(monotonic=lambda: next(clock)))
+        assert canary["probe"](canary["TEXT"]) is expected

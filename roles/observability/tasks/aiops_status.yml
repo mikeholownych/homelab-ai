@@ -17,4 +17,33 @@
     src: "{{ playbook_dir | dirname }}/scripts/{{ item }}"
     dest: "{{ lookup('env', 'HOME') }}/.local/bin/{{ item }}"
     state: link
-  loop: [aihost-status, aiops-rca]
+  loop: [aihost-status, aiops-rca, aiops-remediate]
+
+- name: Create operator-only audit directory
+  become: true
+  ansible.builtin.file:
+    path: /var/log/local-ai/remediation
+    owner: "{{ lookup('pipe', 'id -un') }}"
+    mode: "0700"
+    state: directory
+
+- name: Ensure user service directory exists
+  ansible.builtin.file:
+    path: "{{ lookup('env', 'HOME') }}/.config/systemd/user"
+    state: directory
+
+- name: Install aihost-digest user units
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ lookup('env', 'HOME') }}/.config/systemd/user/{{ item }}"
+    mode: "0644"
+  loop: [aihost-digest.service, aihost-digest.timer]
+  register: aiops_digest_units
+
+- name: Enable aihost-digest schedule
+  ansible.builtin.systemd_service:
+    scope: user
+    name: aihost-digest.timer
+    daemon_reload: "{{ aiops_digest_units.changed }}"
+    enabled: true
+    state: started

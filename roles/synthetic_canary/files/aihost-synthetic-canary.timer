@@ -1,0 +1,10 @@
+[Unit]
+Description=Quarter-hour synthetic inference quality check
+
+[Timer]
+OnActiveSec=15m
+OnUnitActiveSec=15m
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

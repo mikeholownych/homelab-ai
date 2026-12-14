@@ -1,0 +1,32 @@
+---
+- name: Ensure operator commands directory exists
+  ansible.builtin.file:
+    path: "{{ lookup('env', 'HOME') }}/.local/bin"
+    state: directory
+
+- name: Install controller synthetic quality command
+  ansible.builtin.file:
+    src: "{{ playbook_dir | dirname }}/scripts/synthetic-canary"
+    dest: "{{ lookup('env', 'HOME') }}/.local/bin/synthetic-canary"
+    state: link
+
+- name: Ensure user service directory exists
+  ansible.builtin.file:
+    path: "{{ lookup('env', 'HOME') }}/.config/systemd/user"
+    state: directory
+
+- name: Install aihost-synthetic-canary user units
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ lookup('env', 'HOME') }}/.config/systemd/user/{{ item }}"
+    mode: "0644"
+  loop: [aihost-synthetic-canary.service, aihost-synthetic-canary.timer]
+  register: synthetic_canary_units
+
+- name: Enable aihost-synthetic-canary schedule
+  ansible.builtin.systemd_service:
+    scope: user
+    name: aihost-synthetic-canary.timer
+    daemon_reload: "{{ synthetic_canary_units.changed }}"
+    enabled: true
+    state: started
