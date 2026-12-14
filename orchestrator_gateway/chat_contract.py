@@ -33,7 +33,7 @@ def retryable_for(status: str, result: dict[str, Any]) -> bool:
 
 
 _TOP_LEVEL = {
-    "model", "messages", "stream", "n", "max_tokens", "max_completion_tokens", "temperature", "top_p",
+    "model", "messages", "stream", "n", "max_tokens", "max_completion_tokens", "temperature", "top_p", "top_k",
     "presence_penalty", "frequency_penalty", "stop", "seed", "tools", "tool_choice", "parallel_tool_calls",
     "response_format", "reasoning_effort", "stream_options", "cache",
 }
@@ -52,7 +52,7 @@ def _unsupported(message: str) -> ChatContractError:
 
 def resolve_reasoning_profile(body_effort: Any = None, effort_header: str | None = None,
                               profile_header: str | None = None) -> str | None:
-    aliases = {"none": "off", "medium": "standard", "high": "max", "xhigh": "max"}
+    aliases = {"none": "off", "minimal": "off", "medium": "standard", "high": "max", "xhigh": "max"}
 
     def normalize(value: Any) -> str | None:
         if value is None:
@@ -97,7 +97,7 @@ def validate_chat_request(body: dict[str, Any]) -> None:
             raise _unsupported("this gateway contract supports n=1 only")
     if "max_tokens" in body and "max_completion_tokens" in body:
         raise _invalid("max_tokens and max_completion_tokens cannot both be supplied")
-    for key in ("max_tokens", "max_completion_tokens", "seed"):
+    for key in ("max_tokens", "max_completion_tokens", "seed", "top_k"):
         if key in body and (isinstance(body[key], bool) or not isinstance(body[key], int) or body[key] < (1 if key != "seed" else 0)):
             raise _invalid(f"{key} must be an integer in the supported range")
     for key in ("temperature", "top_p", "presence_penalty", "frequency_penalty"):
@@ -115,8 +115,8 @@ def validate_chat_request(body: dict[str, Any]) -> None:
                                and all(isinstance(value, str) for value in body["stop"])):
         raise _invalid("stop must be a string or an array of at most four strings")
     if "reasoning_effort" in body:
-        if not isinstance(body["reasoning_effort"], str) or body["reasoning_effort"] not in {"none", "low", "medium", "high", "xhigh"}:
-            raise _invalid("reasoning_effort must be none, low, medium, high, or xhigh")
+        if not isinstance(body["reasoning_effort"], str) or body["reasoning_effort"] not in {"none", "minimal", "low", "medium", "high", "xhigh"}:
+            raise _invalid("reasoning_effort must be none, minimal, low, medium, high, or xhigh")
     if "parallel_tool_calls" in body and not isinstance(body["parallel_tool_calls"], bool):
         raise _invalid("parallel_tool_calls must be a boolean")
     if body.get("parallel_tool_calls") and not body.get("tools"):
@@ -208,8 +208,8 @@ def validate_chat_request(body: dict[str, Any]) -> None:
             if schema_fields or not isinstance(response_format["json_schema"].get("name"), str) \
                     or "schema" not in response_format["json_schema"]:
                 raise _invalid("json_schema requires name and schema and supports only description/strict options")
-            if response_format["json_schema"].get("strict") is True:
-                raise _unsupported("strict JSON schema output enforcement is not supported by this gateway contract")
+            if not isinstance(response_format["json_schema"]["schema"], dict):
+                raise _invalid("json_schema schema must be an object")
     for message in body["messages"]:
         if "name" in message and not isinstance(message["name"], str):
             raise _invalid("message name must be a string")

@@ -221,11 +221,8 @@ def test_parallel_tools_require_parallel_tool_capability(tmp_path):
 @pytest.mark.parametrize("body", [
     {"messages": [{"role": "user", "content": "hi"}],
      "tools": [{"type": "function", "function": {"name": "read", "parameters": {"type": "object"}, "strict": True}}]},
-    {"messages": [{"role": "user", "content": "hi"}],
-     "response_format": {"type": "json_schema", "json_schema": {
-         "name": "result", "schema": {"type": "object"}, "strict": True}}},
 ])
-def test_strict_schema_requests_are_rejected_before_provider_dispatch(engine, body, tmp_path):
+def test_strict_function_schema_requests_are_rejected_before_provider_dispatch(engine, body, tmp_path):
     gateway = GatewayHarness(engine, tmp_path, capabilities=("navigation", "tools", "structured_output"))
     try:
         result = gateway.post(body)

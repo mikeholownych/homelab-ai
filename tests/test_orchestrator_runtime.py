@@ -670,7 +670,7 @@ def test_auto_routing(auto_router, tokens, effort, pools):
 def auto_runtime(auto_router, tmp_path):
     from dataclasses import replace
 
-    records = [replace(worker(pool, status="qualified", capabilities=("navigation", "reasoning", "tools")),
+    records = [replace(worker(pool, status="qualified", capabilities=("navigation", "reasoning", "tools", "structured_output")),
                        public_model_id="engineering/qwen4-loom" if pool == "loom" else f"engineering/{pool}",
                        pool=pool, reasoning_budget=4096, context_limit=1048576 if pool == "loom" else 65536)
                for pool in ("minicpm5", "deep", "loom")]
@@ -854,3 +854,45 @@ def test_auto_tool_prefill_estimate_and_admission(auto_runtime):
 def test_auto_calibration_against_observed_short_tokens(auto_runtime):
     request = {"model": "engineering/auto", "messages": [{"role": "user", "content": " a" * 45950}]}
     assert 1.15 <= auto_runtime.count_tokens(request)["prompt_tokens"] / 45992 <= 1.25
+
+
+@pytest.mark.parametrize("effort", [None, "none", "minimal", "low"])
+def test_minicpm_dispatch(auto_runtime, effort):
+    adapter = auto_runtime.adapters["minicpm5"] = _CapturingAdapter()
+    request = {"model": "engineering/auto", "messages": [{"role": "user", "content": "hi"}]}
+    if effort:
+        request["reasoning_effort"] = effort
+    if effort == "minimal":
+        request.update(temperature=0, top_p=0.5, top_k=8)
+    auto_runtime.complete(request, reasoning_profile="low" if effort == "low" else None)
+    sent = adapter.seen[0][0]
+    assert sent["chat_template_kwargs"]["enable_thinking"] is (effort == "low")
+    if effort != "low":
+        assert "thinking_budget_tokens" not in sent
+        expected = (0, 0.5, 8) if effort == "minimal" else (0.7, 0.8, 20)
+        assert (sent["temperature"], sent["top_p"], sent["top_k"]) == expected
+
+
+def test_minicpm_dispatch_schema(auto_runtime):
+    adapter = auto_runtime.adapters["minicpm5"] = _CapturingAdapter()
+    schema = {"type": "object", "required": ["city"]}
+    fmt = {"type": "json_schema", "json_schema": {"name": "place", "strict": True, "schema": schema}}
+    messages = [{"role": "system", "content": "Extract"}, {"role": "user", "content": "Paris"}]
+    auto_runtime.complete({"model": "engineering/auto", "messages": messages, "response_format": fmt})
+    sent = adapter.seen[0][0]
+    assert sent["response_format"] == {"type": "json_object"}
+    assert sent["messages"][0]["role"] == "system"
+    assert '"required":["city"]' in sent["messages"][0]["content"]
+    assert sent["messages"][0]["content"].startswith("Extract")
+    assert messages[0]["content"] == "Extract" and fmt["type"] == "json_schema"
+
+
+def test_native_schema_and_json_object_pass_through(auto_runtime):
+    messages = [{"role": "user", "content": "Paris"}]
+    schema = {"type": "json_schema", "json_schema": {"name": "city", "schema": {"type": "object"}}}
+    for pool, fmt in (("deep", schema), ("minicpm5", {"type": "json_object"})):
+        adapter = auto_runtime.adapters[pool] = _CapturingAdapter()
+        auto_runtime.complete({"model": f"engineering/{pool}", "messages": messages, "response_format": fmt})
+        sent = adapter.seen[0][0]
+        assert sent["response_format"] == fmt
+        assert sent["messages"] == messages

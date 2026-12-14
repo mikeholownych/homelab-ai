@@ -90,7 +90,7 @@ def _messages(body: Object) -> list[Object]:
 
 def to_chat(body: Object) -> Object:
     """Translate before normal chat validation, policy evaluation and dispatch."""
-    direct = {"model", "temperature", "top_p", "stream", "parallel_tool_calls"}
+    direct = {"model", "temperature", "top_p", "top_k", "stream", "parallel_tool_calls"}
     allowed = direct | {"instructions", "input", "tools", "tool_choice", "max_output_tokens",
                         "reasoning", "store", "include", "metadata", "prompt_cache_key", "text",
                         "client_metadata", "service_tier", "safety_identifier", "stream_options"}

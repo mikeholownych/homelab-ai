@@ -1363,9 +1363,29 @@ class OrchestratorRuntime:
         # bounded (fail closed). Routing a reasoning requirement to it still needs the engine's declaration or
         # verified evidence; configuration is not proof the model reasons.
         worker_reasons = worker.reasoning_budget is not None or bool(caps.get("reasoning") and caps["reasoning"].available)
+        mini = worker.pool == "minicpm5" and not worker.remote_gateway_worker_id
+        fast = mini and (profile == "off" or (profile is None and request.get("reasoning_effort") is None))
+        if fast:
+            profile = "off"
         applied = reasoning_policy.apply(request, policy, worker_cap=worker.reasoning_budget,
                                          worker_reasons=worker_reasons, profile=profile)
         forwarded = applied.request
+        if fast:
+            forwarded.setdefault("chat_template_kwargs", {})["enable_thinking"] = False
+            forwarded.setdefault("temperature", 0.7)
+            forwarded.setdefault("top_p", 0.80)
+            forwarded.setdefault("top_k", 20)
+        fmt = forwarded.get("response_format")
+        if mini and isinstance(fmt, dict) and fmt.get("type") == "json_schema":
+            # MiniCPM5 supports JSON objects but relies on instructions for schema conformance.
+            schema = json.dumps(fmt["json_schema"]["schema"], separators=(",", ":"))
+            instruction = "Return only a JSON object matching this schema: " + schema
+            messages = list(forwarded["messages"])
+            if messages and messages[0]["role"] == "system" and isinstance(messages[0]["content"], str):
+                messages[0] = dict(messages[0], content=messages[0]["content"] + "\n" + instruction)
+            else:
+                messages.insert(0, {"role": "system", "content": instruction})
+            forwarded.update(messages=messages, response_format={"type": "json_object"})
         if worker.remote_gateway_worker_id and applied.thinking:
             # Preserve the normalized client effort across the public gateway boundary.
             forwarded["reasoning_effort"] = {"low": "low", "standard": "medium", "max": "high"}.get(
@@ -1475,6 +1495,8 @@ class OrchestratorRuntime:
         cache_headers: dict[str, str] | None = None,
         cais_requirement: "cais_policy.CaisRequirement | None" = None,
     ) -> dict[str, Any]:
+        if request.get("reasoning_effort") in ("none", "minimal"):
+            reasoning_profile = "off"
         trace_context = trace_context or TraceContext.new_root()
         t0_ns = time.time_ns()
         timeout = self.upstream_timeout if timeout is None else timeout
@@ -1610,7 +1632,7 @@ class OrchestratorRuntime:
         cache_key = None
         # Never serve a qualified request from cache: the entry may predate a suspension or revocation.
         explicit_reasoning = (reasoning_profile not in (None, "off")
-                              or request.get("reasoning_effort") not in (None, "none"))
+                              or request.get("reasoning_effort") not in (None, "none", "minimal"))
         if cais_requirement is None and not explicit_reasoning and self.cache is not None \
                 and self.cache.is_cacheable(request, cache_headers):
             identities = [{k: w.get(k) for k in (
@@ -1749,7 +1771,7 @@ class OrchestratorRuntime:
 
         reasoning_requested = (cais_eval is None and policy.mode == "on" and reasoning_profile != "off")
         explicit_reasoning = (reasoning_profile not in (None, "off")
-                              or request.get("reasoning_effort") not in (None, "none"))
+                              or request.get("reasoning_effort") not in (None, "none", "minimal"))
         if explicit_reasoning and policy.mode != "on":
             return {"status": "unsupported", "failure_class": "unsupported_feature", "request_id": request_id,
                     "http_status": 422, "message": "the selected route policy does not permit reasoning"}

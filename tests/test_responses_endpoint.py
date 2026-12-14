@@ -198,3 +198,14 @@ def test_quiet_prefill_sends_comments_before_first_delta(gateway, monkeypatch, p
     before, heartbeat, after = response.text.partition(": keep-alive\n\n")
     assert heartbeat and '"ok"' not in before and '"ok"' in after
     assert "response.completed" in after if path == URL else after.endswith("data: [DONE]\n\n")
+
+
+@pytest.mark.parametrize("effort", ["none", "minimal"])
+def test_minicpm_dispatch_responses(gateway, effort):
+    client, complete = gateway
+    contract = {"name": "place", "schema": {"type": "object"}, "strict": True}
+    result = client.post(URL, headers=AUTH, json={"model": "engineering/auto", "input": "Paris",
+                         "reasoning": {"effort": effort}, "text": {"format": {"type": "json_schema", **contract}}})
+    assert result.status_code == 200
+    assert complete.call_args.kwargs["reasoning_profile"] == "off"
+    assert complete.call_args.args[0]["response_format"]["json_schema"] == contract
