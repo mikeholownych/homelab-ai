@@ -174,7 +174,8 @@ def test_aiops_rules_match_deployment():
     template = (ROOT / "roles/observability/templates/vmalert-recording-rules.yml.j2").read_text()
     group = next(g for g in yaml.safe_load(RULES.read_text())["groups"] if g["name"] == "aihost_aiops")
     assert {r["alert"] for r in group["rules"] if "alert" in r} == {
-        "AIHostHighTTFTAnomaly", "AIHostFrequentFailover"}
+        "AIHostHighTTFTAnomaly", "AIHostFrequentFailover",
+        "AIHostGPUMemoryExhaustionPredicted", "AIHostGTTHeadroomPredicted"}
     assert RULES.read_text().split("  - name: aihost_aiops")[1].strip() in template
 
 
@@ -188,3 +189,12 @@ def test_notifier_uses_file_auth_and_pinned_remote_tls():
     assert "-notifier.url=https://10.0.8.5:8443/aiops/webhook" in remote
     assert "-notifier.bearerTokenFile=" in remote and "-notifier.tlsCAFile=" in remote
     assert "-notifier.blackhole" not in remote
+
+
+def test_forecasts_use_host_memory_pool():
+    group = next(g for g in yaml.safe_load(RULES.read_text())["groups"] if g["name"] == "aihost_aiops")
+    for name, host in [("AIHostGPUMemoryExhaustionPredicted", "ai-5820-01"),
+                       ("AIHostGTTHeadroomPredicted", "ai-ms-s1-max-01")]:
+        rule = next(r for r in group["rules"] if r.get("alert") == name)
+        assert rule["labels"]["severity"] == "warning"
+        assert all(part in rule["expr"] for part in ("predict_linear(", "21600", host, "or vector(0)"))

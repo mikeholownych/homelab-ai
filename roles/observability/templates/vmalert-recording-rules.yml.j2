@@ -374,3 +374,21 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: More than three fallback or token clamp events per minute
+      - alert: AIHostGPUMemoryExhaustionPredicted
+        expr: |
+          ((predict_linear(aihost:gpu_vram_usage_ratio:ratio{instance="ai-5820-01"}[2h], 21600) or vector(0)) >= 1.0)
+          and deriv(aihost:gpu_vram_usage_ratio:ratio{instance="ai-5820-01"}[2h]) > 0
+          and count_over_time(aihost:gpu_vram_usage_ratio:ratio{instance="ai-5820-01"}[2h]) >= 120
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: ai-5820-01 GPU VRAM usage projected to reach 100% within six hours
+      - alert: AIHostGTTHeadroomPredicted
+        expr: |
+          ((predict_linear(aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"}[2h], 21600) or vector(0)) >= 0.9)
+          and deriv(aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"}[2h]) > 0
+          and count_over_time(aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"}[2h]) >= 120
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: ai-ms-s1-max-01 GTT usage projected to reach 90% within six hours

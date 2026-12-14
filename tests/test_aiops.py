@@ -62,3 +62,55 @@ def test_same_labels_new_window_and_expiry(tmp_path):
     b = dict(alert("gpu_driver_fault"), startsAt="1970-01-01T00:01:03Z", endsAt="1970-01-01T00:01:05Z")
     assert c.update([b], 63)[0]["root_cause"] == "gpu_driver_fault"
     assert c.update([], 66)[0]["root_cause"] == "worker_unhealthy"
+
+
+def test_rca_offline(tmp_path):
+    import subprocess
+    data = dict(summary="Synthetic incident", root_cause_hypothesis="Test input", blast_radius="None",
+                recommended_command="scripts/aihost-status", auto_remediable=False)
+    mock = tmp_path / "mock.json"
+    mock.write_text(json.dumps(data))
+    args = ["scripts/aiops-rca", "--mock-response", str(mock), "--output-dir", str(tmp_path)]
+    assert "Synthetic incident" in subprocess.check_output(args + ["--dry-run"], text=True)
+    assert not list(tmp_path.glob("*.md"))
+    subprocess.run(args, check=True)
+    report, = tmp_path.glob("RCA-*.md")
+    assert "Synthetic incident" in report.read_text()
+    for field, value in (("summary", "Bearer mock-value"), ("auto_remediable", "true")):
+        mock.write_text(json.dumps(data | {field: value}))
+        result = subprocess.run(args, capture_output=True)
+        assert result.returncode and b"mock-value" not in result.stderr + result.stdout
+
+
+def test_digest(monkeypatch, capsys, tmp_path):
+    import runpy
+    import time
+    cli = runpy.run_path("scripts/aihost-status")
+    scope = cli["main"].__globals__
+    row = dict(start=time.time(), status="active", root_cause="latency_anomaly", device="gpu", host="h")
+    monkeypatch.setitem(scope, "fetch", lambda *_: (200, {"scheduler": {"available_workers": 1, "total_workers": 1}},
+                                                   [], "", [row, row | {"start": 0, "status": "resolved"}]))
+    monkeypatch.setitem(scope, "history", lambda: {"engineering/deep": 4, "ttft": 1.25, "clamps": 2})
+    monkeypatch.setitem(scope, "RCA_DIR", tmp_path)
+    (tmp_path / "RCA-test.md").write_text("## Summary\nSynthetic test\n")
+    assert cli["main"](["--digest"]) == 0
+    output = capsys.readouterr().out
+    assert "engineering/deep" in output and "1.25" in output and "Synthetic test" in output
+    assert "resolved" not in output and "latency_anomaly" in output
+
+
+def test_rca_fallback():
+    import runpy
+    cli = runpy.run_path("scripts/aiops-rca")
+    calls = []
+
+    def ask(payload):
+        calls.append(payload["model"])
+        assert payload["response_format"]["type"] == "json_schema"
+        if len(calls) == 1:
+            raise ValueError
+        return dict(summary="ok", root_cause_hypothesis="unknown", blast_radius="none",
+                    recommended_command="true", auto_remediable=False)
+
+    assert cli["generate"]({}, ask)["summary"] == "ok"
+    assert calls == ["engineering/reason", "engineering/fast"]

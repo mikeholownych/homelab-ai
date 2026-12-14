@@ -1,0 +1,20 @@
+---
+- name: Create private incident report directory for the invoking operator
+  become: true
+  ansible.builtin.file:
+    path: /var/log/local-ai/rca
+    owner: "{{ lookup('pipe', 'id -un') }}"
+    mode: "0700"
+    state: directory
+
+- name: Ensure the operator command directory exists
+  ansible.builtin.file:
+    path: "{{ lookup('env', 'HOME') }}/.local/bin"
+    state: directory
+
+- name: Link controller commands to the checkout containing the pinned gateway CAs
+  ansible.builtin.file:
+    src: "{{ playbook_dir | dirname }}/scripts/{{ item }}"
+    dest: "{{ lookup('env', 'HOME') }}/.local/bin/{{ item }}"
+    state: link
+  loop: [aihost-status, aiops-rca]

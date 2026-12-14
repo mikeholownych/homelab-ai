@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 """Read gateway status from the controller using pinned CAs and SSH operator access."""
+import argparse
+import math
+import re
+import shlex
+import time
 import http.client
 import json
 from pathlib import Path
@@ -12,16 +17,95 @@ HOSTS = {"ai-5820-01": "10.0.8.5", "ai-ms-s1-max-01": "10.0.8.6"}
 COUNTER = "aihost_auto_route_selections_total"
 
 
-def fetch(host: str, ip: str) -> tuple[int, dict, list, str, list]:
+RCA_DIR = Path("/var/log/local-ai/rca")
+MODELS = ("engineering/minicpm5", "engineering/deep", "engineering/qwen4-loom")
+SSH = ["ssh", "-oBatchMode=yes", "-oConnectTimeout=5"]
+UNSAFE = re.compile(r"(?i)bearer|vault|authorization|password|api[_ -]?key|secret|[A-Za-z0-9_+/=-]{32,}|[\x00-\x1f\x7f]")
+
+
+def history() -> dict[str, float]:
+    # Count gateway dispatches once, including peer-bound traffic at the ingress.
+    selector = 'instance="ai-5820-01"'
+    queries = {
+        "dispatch": f"sum by(model)(increase(aihost_inference_dispatches_total{{{selector}}}[24h]))",
+        "ttft": f"histogram_quantile(0.95,sum by(le)(increase(aihost_inference_ttft_seconds_bucket{{{selector}}}[24h])))",
+        "failovers": f'sum(increase(aihost_auto_route_selections_total{{{selector},reason=~"inflight_failover|eligible_fallback"}}[24h]))',
+        "clamps": f"sum(increase(aihost_max_tokens_clamped_total{{{selector}}}[24h]))",
+    }
+    expr = " or ".join(f'label_replace({q},"stat","{key}","instance",".*")' for key, q in queries.items())
+    command = shlex.join(["curl", "-fsSG", "--max-time", "8", "http://127.0.0.1:8428/api/v1/query",
+                          "--data-urlencode", "query=" + expr])
+    raw = subprocess.check_output([*SSH, "10.0.8.2", command], timeout=15, stderr=subprocess.DEVNULL)
+    stats = {}
+    for row in json.loads(raw)["data"]["result"]:
+        value = float(row["value"][1])
+        if math.isfinite(value):
+            stats[row["metric"].get("model", row["metric"]["stat"])] = value
+    return stats
+
+
+def incident_line(row: dict) -> str:
+    fields = [str(row[k]) for k in ("status", "host", "device", "root_cause")]
+    return "    " + "  ".join("withheld" if UNSAFE.search(s) else s for s in fields)
+
+
+def digest() -> int:
+    print("Cluster digest  |  Last 24 hours")
+    failed = False
+    cutoff = time.time() - 86400
+    for host, ip in HOSTS.items():
+        try:
+            status, health, _, _, rows = fetch(host, ip)
+            scheduler = health["scheduler"]
+            print(f'{host}  {int(scheduler["available_workers"])}/{int(scheduler["total_workers"])} healthy now')
+            failed |= status != 200
+            recent = [r for r in rows if r["start"] >= cutoff or r["status"] == "active"]
+            print(f"  Incidents (active or opened in window)  {len(recent)}")
+            for row in recent[:5]:
+                print(incident_line(row))
+        except (OSError, subprocess.SubprocessError, http.client.HTTPException, ValueError, KeyError, TypeError):
+            print(host, "unavailable")
+            failed = True
+    try:
+        stats = history()
+    except (OSError, subprocess.SubprocessError, KeyError, ValueError, TypeError):
+        stats = {}
+        failed = True
+    print("T5820 ingress  |  Dispatches by model")
+    for model in MODELS:
+        print(f"  {model:25}", round(stats[model]) if model in stats else "no samples")
+    print("p95 TTFT (histogram estimate)  ", f'{stats["ttft"]:.2f} s' if "ttft" in stats else "no samples")
+    if stats.get("ttft") == 10:
+        print("  Highest finite histogram bucket reached. Actual p95 may be higher.")
+    for key in ("failovers", "clamps"):
+        print(key.capitalize(), round(stats[key]) if key in stats else "no samples")
+    summary = "none in window"
+    try:
+        latest = max(RCA_DIR.glob("RCA-*.md"), key=lambda p: p.stat().st_mtime, default=None)
+        if latest and latest.stat().st_mtime >= cutoff and not latest.is_symlink():
+            with latest.open() as report:
+                line = report.read(4096).split("## Summary\n", 1)[1].strip().splitlines()[0]
+            summary = line[:400] if not UNSAFE.search(line) else "withheld"
+    except (OSError, IndexError, UnicodeError):
+        summary = "unavailable"
+    print("Latest RCA (at generation time)  ", summary)
+    return int(failed)
+
+
+def gateway(host: str, ip: str, timeout: int = 10) -> tuple[http.client.HTTPSConnection, dict]:
     context = ssl.create_default_context(cafile=str(ROOT / "evidence" / host / "gateway-ca.crt"))
     token = subprocess.check_output(
-        ["ssh", "-oBatchMode=yes", "-oConnectTimeout=5", ip,
+        [*SSH, ip,
          "sudo -n cat /etc/local-ai/orchestrator/clients/operator.token"],
         stderr=subprocess.DEVNULL, timeout=10, text=True).strip()
-    conn = http.client.HTTPSConnection(ip, 8443, context=context, timeout=10)
+    return http.client.HTTPSConnection(ip, 8443, context=context, timeout=timeout), {"Authorization": "Bearer " + token}
+
+
+def fetch(host: str, ip: str) -> tuple[int, dict, list, str, list]:
+    conn, headers = gateway(host, ip)
 
     def get(path: str) -> tuple[int, str]:
-        conn.request("GET", path, headers={"Authorization": "Bearer " + token})
+        conn.request("GET", path, headers=headers)
         response = conn.getresponse()
         body = response.read(8_388_608).decode()
         if response.status != 200 and not (path.startswith("/health") and response.status == 503):
@@ -36,7 +120,11 @@ def fetch(host: str, ip: str) -> tuple[int, dict, list, str, list]:
         conn.close()
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--digest", action="store_true")
+    if parser.parse_args(argv or []).digest:
+        return digest()
     print(f"{'Gateway':18} {'HTTP':5} {'Workers':8} {'Models':7} {'Auto routes':12} Release")
     failed = False
     for host, ip in HOSTS.items():
@@ -55,7 +143,7 @@ def main() -> int:
             active = [row for row in incidents if row["status"] == "active"]
             print(f"  Incidents   {len(active)} active, {len(incidents) - len(active)} resolved")
             for row in (active + [r for r in incidents if r["status"] == "resolved"])[:5]:
-                print("    {status:8} {host} {device} {root_cause}".format(**row))
+                print(incident_line(row))
             failed |= status != 200 or not exposed
         except (OSError, subprocess.SubprocessError, http.client.HTTPException, ValueError, KeyError,
                 TypeError, AttributeError, OverflowError):
@@ -65,4 +153,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

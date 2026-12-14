@@ -15,3 +15,15 @@
         name: observability
         tasks_from: aiops
       tags: [never, aiops]
+
+- name: Install controller status and incident tools
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  tasks:
+    - name: Prepare operator tools and private RCA storage
+      ansible.builtin.import_role:
+        name: observability
+        tasks_from: aiops_status
+      tags: [never, aiops_status]
