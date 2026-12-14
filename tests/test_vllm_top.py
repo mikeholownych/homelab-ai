@@ -70,10 +70,11 @@ esac
                     b'aihost_ttft_seconds_bucket{model="mini",le="60"} 20\n'
                     b'aihost_ttft_seconds_bucket{model="mini",le="+Inf"} 20\n'
                 )
+                body += getattr(self.server, "extra_metrics", b"")
             elif self.path == "/aiops/incidents":
                 body = json.dumps({"incidents": [{"status": "active"}, {"status": "resolved"}]}).encode()
             elif self.path == "/health?strict=true":
-                body = json.dumps({"workers": self.server.workers}).encode()
+                body = json.dumps({"workers": self.server.workers, "scheduler": {"active_work": 2, "queued_work": 3}}).encode()
             else:
                 self.send_error(404)
                 return
@@ -391,9 +392,26 @@ def test_managed_fleet_default_and_staleness(tmp_path):
     env = dict(os.environ, HOME=str(tmp_path))
     def run(*args):
         return subprocess.check_output([BIN, *args], env=env, text=True, timeout=4)
-    assert "v1.2.2" in run("--once")
+    assert "v1.2.3" in run("--once")
     assert json.loads(run("--once", "--json"))["workers"][0]["id"] == MINI
     os.utime(path, (1, 1))
     stale = json.loads(run("--cluster", "--once", "--json"))
     assert not stale["workers"] and "STALE" in stale["errors"][0]
     assert "CLUSTER" not in run("--demo", "--url", "http://127.0.0.1:1")
+
+def test_loom_peer_only_when_local_empty(fleet):
+    servers, run, _ = fleet
+    local = servers[1].workers[LOOM]
+    local["public_model_id"] = "engineering/qwen4-loom"
+    local["engine_stats"].update(prompt_tokens_total=0, prompt_tokens_cached_total=0)
+    servers[0].workers[LOOM + "-peer"]["engine_stats"].update(
+        prompt_tokens_total=100, prompt_tokens_cached_total=45)
+    servers[0].extra_metrics = b'aihost_ttft_seconds_bucket{model="engineering/qwen4-loom",le="2"} 10\n'
+    data = run()
+    w = data["workers"][2]
+    assert (w["ttft_p95_s"], w["cache_hit_ratio"]) == (1.9, .45)
+    assert (data["aiops"][0]["active_work"], data["aiops"][0]["queued_work"]) == (2, 3)
+    local["engine_stats"].update(prompt_tokens_total=100, prompt_tokens_cached_total=0)
+    servers[1].extra_metrics = servers[0].extra_metrics.replace(b'le="2"', b'le="1"')
+    w = run()["workers"][2]
+    assert (w["ttft_p95_s"], w["cache_hit_ratio"]) == (.95, 0)

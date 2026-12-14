@@ -336,6 +336,21 @@ fn main_panels(f: &mut Frame, area: Rect, workers: &[&Value], h: &History) {
             name(w).split_whitespace().next().unwrap_or("?"),
             if pool.is_some() { "Loom pool" } else { "KV" }
         );
+        let label = if pool.is_some() {
+            format!(
+                "{label} {} / {}",
+                count(&w["pool_resident_tokens"]),
+                count(&w["pool_capacity_tokens"])
+            )
+        } else if w["kv_capacity_tokens"].is_number() {
+            format!(
+                "{label} {} / {}",
+                count(&w["kv_used_tokens"]),
+                count(&w["kv_capacity_tokens"])
+            )
+        } else {
+            label
+        };
         meters.push(if let Some(ratio) = pool.or(w["kv_cache_usage"].as_f64()) {
             gradient_meter(&label, ratio, cache.width.saturating_sub(2))
         } else {
@@ -372,7 +387,11 @@ fn main_panels(f: &mut Frame, area: Rect, workers: &[&Value], h: &History) {
         let mut row = vec![Span::raw(format!(
             "{:<25} {:>6}  ",
             name(w),
-            fmt(&w["ttft_p95_s"])
+            if value.is_none() {
+                "no samples".into()
+            } else {
+                fmt(&w["ttft_p95_s"])
+            }
         ))];
         if let Some(t) = w["id"].as_str().and_then(|id| h.get(id)) {
             if let Some(x) = value {
@@ -475,7 +494,7 @@ fn detail(f: &mut Frame, area: Rect, workers: &[&Value], r: &Report, h: &History
             totals.push(gradient_meter("prefix hit", x, session.width - 2));
         } else if w["pool_capacity_tokens"].is_number() {
             totals.push(Line::from(format!(
-                "pool {} / {}",
+                "prefix hit · no samples   pool {} / {}",
                 count(&w["pool_resident_tokens"]),
                 count(&w["pool_capacity_tokens"])
             )));
@@ -487,7 +506,14 @@ fn detail(f: &mut Frame, area: Rect, workers: &[&Value], r: &Report, h: &History
                 .as_str()
                 .and_then(|id| h.get(id))
                 .map_or(String::new(), |t| spark(&t.rates));
-            let line = Line::from(format!("{} tok/s  {graph}", fmt(&w["decode_tok_s"])));
+            let last = w["last_decode_tok_s"]
+                .as_f64()
+                .or_else(|| h.get(w["id"].as_str()?)?.last_decode);
+            let last = last.map_or("—".into(), |x| format!("{x:.1}"));
+            let line = Line::from(format!(
+                "live {} tok/s  last {last} tok/s  {graph}",
+                fmt(&w["decode_tok_s"])
+            ));
             totals.push(
                 if w["active_work"].as_f64().unwrap_or(0.) > 0.
                     && w["decode_tok_s"].as_f64().is_some_and(|x| x < 5.)
@@ -659,50 +685,86 @@ fn table(f: &mut Frame, area: Rect, r: &Report, v: &View, h: &History) {
 fn routes(f: &mut Frame, area: Rect, r: &Report) {
     let [left, right] = Layout::horizontal([Percentage(54), Percentage(46)]).areas(area);
     let mut routes = vec![];
+    let mut reasons = std::collections::BTreeMap::new();
+    let mut ingress = vec![];
     for route in &r.routing {
-        routes.push(
-            Line::from(format!(
-                "{}   clamps {}",
+        let mut total = 0.;
+        for s in route["selections"].as_array().into_iter().flatten() {
+            let n = s["count"].as_f64().unwrap_or_default();
+            total += n;
+            *reasons
+                .entry(s["reason"].as_str().unwrap_or("other"))
+                .or_insert(0.) += n;
+        }
+        if total > 0.
+            || route["max_tokens_clamped_total"]
+                .as_f64()
+                .unwrap_or_default()
+                > 0.
+        {
+            ingress.push(format!(
+                "{}   {total:.0} selections   clamps {}",
                 host(route),
                 count(&route["max_tokens_clamped_total"])
-            ))
-            .cyan()
-            .bold(),
-        );
-        for s in route["selections"].as_array().into_iter().flatten() {
-            routes.push(Line::from(format!(
-                "  {}  ·  {}  {}",
-                clean(s["model"].as_str().unwrap_or("?")),
-                clean(s["reason"].as_str().unwrap_or("?")),
-                count(&s["count"])
-            )));
+            ));
         }
+    }
+    routes.push(
+        Line::from(if ingress.is_empty() {
+            "No ingress selections".into()
+        } else {
+            ingress.join("   ")
+        })
+        .cyan()
+        .bold(),
+    );
+    let total = reasons.values().sum::<f64>().max(1.);
+    for reason in [
+        "interactive",
+        "intent_debug_review",
+        "session_sticky",
+        "long_context",
+        "inflight_failover",
+    ] {
+        let n = reasons.remove(reason).unwrap_or_default();
+        routes.push(gradient_meter(
+            &format!("{reason:<20} {n:>6.0}"),
+            n / total,
+            left.width.saturating_sub(2),
+        ));
     }
     lines(f, left, " requests · engineering/auto ", routes);
     let mut peers = vec![];
     for a in &r.aiops {
-        let days = r
-            .workers
-            .iter()
-            .filter(|w| w["host"] == a["host"])
-            .filter_map(|w| w["qualification_days"].as_i64())
-            .min();
         let tls = a["tls_days"].as_i64();
         peers.push(
             Line::from(format!("{}   RTT {} ms", host(a), count(&a["http_rtt_ms"])))
                 .cyan()
                 .bold(),
         );
-        let days_text = |x: Option<i64>| x.map_or("—".into(), |d| d.to_string());
+        let cb = match a["open_breakers"].as_u64() {
+            Some(0) => "closed".into(),
+            Some(n) => format!("{n} open"),
+            None => "unknown".into(),
+        };
         let line = Line::from(format!(
-            "  Qual {}d   TLS {}d",
-            days_text(days),
-            days_text(tls)
+            "  active {}  queued {}  CB {cb}",
+            count(&a["active_work"]),
+            count(&a["queued_work"])
         ));
-        peers.push(if days.into_iter().chain(tls).any(|d| d <= 7) {
+        peers.push(if a["open_breakers"] != 0 {
             line.yellow().bold()
         } else {
             line
+        });
+        let expiry = Line::from(format!(
+            "  TLS {}d",
+            tls.map_or("—".into(), |x| x.to_string())
+        ));
+        peers.push(if tls.is_some_and(|d| d <= 7) {
+            expiry.yellow().bold()
+        } else {
+            expiry
         });
     }
     lines(f, right, " gateway · peers ", peers);
@@ -766,4 +828,50 @@ fn compact_idle_view_keeps_both_slots() {
         .map(|c| c.symbol())
         .collect::<String>();
     assert!(text.contains("Slot 0") && text.contains("Slot 1"));
+}
+
+#[test]
+fn ingress_and_idle_turn() {
+    let mut t = Trend::default();
+    let now = Instant::now();
+    for (i, n) in [0., 473., 473.].into_iter().enumerate() {
+        t.record(
+            now + Duration::from_secs(i as u64 * 5),
+            false,
+            Some((0., n)),
+            None,
+            None,
+        );
+    }
+    assert_eq!(t.last_decode, Some(94.6));
+    assert_eq!(t.decode, Some(0.));
+    let mut r = Report::default();
+    r.workers.push(json!({"id":"deep","kv_cache_usage":0.00534,"kv_capacity_tokens":65536,"kv_used_tokens":350,"decode_tok_s":0}));
+    r.routing.push(json!({"host":"primary","selections":[{"reason":"interactive","count":4},{"reason":"interactive","count":3}]}));
+    r.routing.push(json!({"host":"empty-peer","selections":[]}));
+    r.aiops
+        .push(json!({"host":"primary","active_work":2,"queued_work":3,"open_breakers":0}));
+    let h = History::from([("deep".into(), t)]);
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(240, 67)).unwrap();
+    terminal
+        .draw(|f| render(f, &r, &h, &View::default()))
+        .unwrap();
+    let text = terminal
+        .backend()
+        .buffer()
+        .content
+        .iter()
+        .map(|c| c.symbol())
+        .collect::<String>();
+    for item in [
+        "350 / 65,536",
+        "last 94.6 tok/s",
+        "active 2  queued 3  CB closed",
+        "7 selections",
+        "intent_debug_review",
+        "inflight_failover",
+    ] {
+        assert!(text.contains(item), "{item}");
+    }
+    assert!(!text.contains("empty-peer"));
 }

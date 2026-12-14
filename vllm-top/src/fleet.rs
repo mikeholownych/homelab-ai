@@ -255,6 +255,16 @@ fn workers(i: usize, body: Value, report: &mut Report) {
                         row[key] = Value::Null;
                     }
                 }
+                if i == 1 {
+                    row["cache_hit_ratio"] = json!(prefix_ratio(stats));
+                }
+                if id == "b0-live-strata-deep-worker" {
+                    row["kv_capacity_tokens"] = json!(65536);
+                    row["kv_used_tokens"] =
+                        json!(row["kv_cache_usage"]
+                            .as_f64()
+                            .map(|x| (x.clamp(0., 1.) * 65536.).round() as u64));
+                }
                 row["name"] = json!(name);
                 row["gpu"] = json!(gpu);
                 if i == 0 && gpu == 0 {
@@ -301,6 +311,8 @@ fn poll(cli: Arc<Cli>) -> Report {
         parts[index] = Some(result);
     }
     let mut report = Report::default();
+    let mut peer_ttft = None;
+    let mut peer_cache = None;
     for (i, chunk) in parts.chunks_mut(4).enumerate() {
         let host = HOSTS[i].0;
         // One host-level error when all gateway requests fail together.
@@ -329,10 +341,18 @@ fn poll(cli: Arc<Cli>) -> Report {
             .map(|v| v["http_rtt_ms"].clone())
             .unwrap_or_default();
         if let Some(body) = health {
+            if i == 0 {
+                peer_cache =
+                    prefix_ratio(&body["workers"]["ms-s1-hrx-loom-qwen4-peer"]["engine_stats"]);
+            }
             workers(i, body, &mut report);
         }
         if let Some(Value::String(text)) = text {
             let (routes, ttft) = metrics(host, &text);
+            if i == 0 {
+                peer_ttft = ttft.get("engineering/qwen4-loom").copied();
+                peer_cache = peer_cache.or_else(|| peer_prefix_metrics(&text));
+            }
             report.aiops[i]["tls_days"] = routes["tls_days"].clone();
             report.routing.push(routes);
             for w in report.workers.iter_mut().filter(|w| w["host"] == host) {
@@ -356,6 +376,18 @@ fn poll(cli: Arc<Cli>) -> Report {
                 Ok(rows) => report.gpus.extend(rows),
                 Err(_) => report.errors.push(format!("{host} GPU incomplete")),
             }
+        }
+    }
+    if let Some(w) = report
+        .workers
+        .iter_mut()
+        .find(|w| w["id"] == "ms-s1-hrx-loom-qwen4")
+    {
+        if w["ttft_p95_s"].is_null() {
+            w["ttft_p95_s"] = json!(peer_ttft);
+        }
+        if w["cache_hit_ratio"].is_null() {
+            w["cache_hit_ratio"] = json!(peer_cache);
         }
     }
     report

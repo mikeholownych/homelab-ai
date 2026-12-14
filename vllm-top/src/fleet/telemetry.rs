@@ -1,6 +1,34 @@
 use super::*;
 use std::collections::{BTreeMap, VecDeque};
 
+pub(super) fn prefix_ratio(stats: &Value) -> Option<f64> {
+    let prompt = stats["prompt_tokens_total"].as_f64().filter(|n| *n > 0.)?;
+    let cached = stats["prompt_tokens_cached_total"].as_f64()?;
+    Some((cached / prompt).clamp(0., 1.))
+}
+
+pub(super) fn peer_prefix_metrics(text: &str) -> Option<f64> {
+    let mut prompt = None;
+    let mut cached = None;
+    for s in crate::promparse::parse(text) {
+        if !s.value.is_finite()
+            || s.value < 0.
+            || !(s.label("model") == Some("engineering/qwen4-loom")
+                || ["worker", "worker_id"]
+                    .iter()
+                    .any(|key| s.label(key) == Some("ms-s1-hrx-loom-qwen4-peer")))
+        {
+            continue;
+        }
+        match s.name.as_str() {
+            "aihost_engine_prompt_tokens_total" => prompt = Some(s.value),
+            "aihost_engine_prompt_tokens_cached_total" => cached = Some(s.value),
+            _ => {}
+        }
+    }
+    prefix_ratio(&json!({"prompt_tokens_total":prompt,"prompt_tokens_cached_total":cached}))
+}
+
 pub(super) fn metrics(host: &str, text: &str) -> (Value, BTreeMap<String, f64>) {
     let mut routes = BTreeMap::new();
     let mut bins = BTreeMap::<String, Vec<(f64, f64)>>::new();
@@ -83,7 +111,8 @@ pub(super) fn incident_state(
             .filter(|w| matches!(w["circuit_breaker"].as_str(), Some("open" | "half_open")))
             .count()
     });
-    json!({"host":host,"active_incidents":active,"open_breakers":open,"ready":health.and_then(|v|v["ready"].as_bool())})
+    let scheduler = health.map(|h| &h["scheduler"]);
+    json!({"host":host,"active_work":scheduler.and_then(|s|s["active_work"].as_u64()),"queued_work":scheduler.and_then(|s|s["queued_work"].as_u64()),"active_incidents":active,"open_breakers":open,"ready":health.and_then(|v|v["ready"].as_bool())})
 }
 
 type Series = VecDeque<Option<f64>>;
@@ -94,6 +123,7 @@ pub(super) struct Trend {
     active_since: Option<Instant>,
     pub(super) stalled: bool,
     pub(super) decode: Option<f64>,
+    pub(super) last_decode: Option<f64>,
     pub(super) rates: Series,
     pub(super) prompts: Series,
     pub(super) watts: Series,
@@ -139,6 +169,9 @@ impl Trend {
         }
         self.last = current;
         self.decode = delta.map(|(_, g)| g);
+        if self.decode.is_some_and(|x| x > 0.) {
+            self.last_decode = self.decode;
+        }
         // The initial active reading establishes the earliest possible start.
         if !active || !power.is_some_and(|w| (0.0..50.0).contains(&w)) || counters.is_none() {
             self.since = None;
@@ -206,6 +239,7 @@ pub(super) fn update(report: &mut Report, history: &mut History) {
         w["stalled"] = json!(trend.stalled);
         w["prompt_tok_s"] = json!(trend.prompts.back());
         w["decode_tok_s"] = json!(trend.decode);
+        w["last_decode_tok_s"] = json!(trend.last_decode);
     }
 }
 
@@ -245,6 +279,11 @@ pub(super) fn replay_history(report: &Report, history: &mut History) {
     for w in &report.workers {
         let Some(id) = w["id"].as_str() else { continue };
         let h = history.entry(id.to_owned()).or_default();
+        h.last_decode = w["last_decode_tok_s"]
+            .as_f64()
+            .or_else(|| w["decode_tok_s"].as_f64())
+            .filter(|x| *x > 0.)
+            .or(h.last_decode);
         h.sample_gpu(&report.gpus, w);
         for (ring, key) in [
             (&mut h.prompts, "prompt_tok_s"),
