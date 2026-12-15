@@ -95,7 +95,11 @@
 - name: Validate volume group free space when logical volume is absent
   ansible.builtin.assert:
     that:
-      - (storage_target_vg.vg_free | int) >= (storage_req_size_bytes | int + storage_reserve_bytes | int)
+      - >-
+        storage_target_vg.vg_free | default('') is not float and
+        (storage_target_vg.vg_free | default('') | string) is match("^[0-9]+(?:[.]0+)?\\Z") and
+        (storage_target_vg.vg_free | string).split('.')[0] | int >=
+        (storage_req_size_bytes | int + storage_reserve_bytes | int)
     fail_msg: >-
       Target volume group '{{ storage_lvm.vg }}' does not have sufficient free space
       ({{ storage_target_vg.vg_free }} bytes available,
@@ -105,7 +109,10 @@
 - name: Validate existing logical volume matches declaration
   ansible.builtin.assert:
     that:
-      - (storage_existing_lv.lv_size | int) >= (storage_req_size_bytes | int)
+      - >-
+        storage_existing_lv.lv_size | default('') is not float and
+        (storage_existing_lv.lv_size | default('') | string) is match("^[0-9]+(?:[.]0+)?\\Z") and
+        (storage_existing_lv.lv_size | string).split('.')[0] | int >= (storage_req_size_bytes | int)
     fail_msg: >-
       Existing LV '{{ storage_lvm.lv }}' size ({{ storage_existing_lv.lv_size }} bytes)
       is smaller than requested size ({{ storage_req_size_bytes }} bytes).
@@ -246,13 +253,18 @@
   ansible.builtin.assert:
     that:
       - storage_evidence_vgs | length == 1
+      - storage_evidence_vgs[0].vg_size | default('') is not float
       - (storage_evidence_vgs[0].vg_size | default('') | string) is match("^[0-9]+(?:[.]0+)?\\Z")
-      - storage_evidence_vgs[0].vg_size | default('') | int(-1) > 0
+      - (storage_evidence_vgs[0].vg_size | string).split('.')[0] | int(-1) > 0
+      - storage_evidence_vgs[0].vg_free | default('') is not float
       - (storage_evidence_vgs[0].vg_free | default('') | string) is match("^[0-9]+(?:[.]0+)?\\Z")
-      - storage_evidence_vgs[0].vg_free | int <= storage_evidence_vgs[0].vg_size | int
+      - >-
+        (storage_evidence_vgs[0].vg_free | string).split('.')[0] | int <=
+        (storage_evidence_vgs[0].vg_size | string).split('.')[0] | int
       - storage_evidence_lvs | length == 1
+      - storage_evidence_lvs[0].lv_size | default('') is not float
       - (storage_evidence_lvs[0].lv_size | default('') | string) is match("^[0-9]+(?:[.]0+)?\\Z")
-      - storage_evidence_lvs[0].lv_size | int(-1) > 0
+      - (storage_evidence_lvs[0].lv_size | string).split('.')[0] | int(-1) > 0
     fail_msg: Expected exactly one group and volume with capacity data for {{ storage_lvm.vg }}/{{ storage_lvm.lv }}.
   when:
     - storage_manage_runtime | bool

@@ -580,6 +580,8 @@ D032–034 and D213–216. XERJ search storage_lvm under storb133298 located lvm
 
 A temporary check-mode play used roles/storage/tasks/lvm.yml:2–146 up to the first mutation. Both ai-5820-01 and ai-ms-s1-max-01 reported 14 successful tasks, zero changes and zero failures. Both volumes existed, so the creation reserve check was skipped. Reserve boundaries and D216 evidence generation were tested locally. No volumes were created, resized or remounted.
 
+B13 follow-up for D033 and D214–216. XERJ search vg_free under storb133298 located the LVM reports at lvm.yml:24. At 5c530b1 test_exact_lvm_capacity demonstrated that 9007199254740995.00 passed a 9007199254740996-byte minimum. roles/storage/tasks/lvm.yml:95–119 and :252–269 now validate whole bytes and compare integer parts directly. All 14 tests in tests/test_storage_contract.py and eight local Ansible boundary checks passed. The updated preflight passed on both hosts with 14 tasks successful, one skipped and zero changes each. Storage runs via playbooks/baseline.yml:46 and playbooks/commission.yml:218. No persistent host component changed.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.

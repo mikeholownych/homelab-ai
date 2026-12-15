@@ -200,7 +200,11 @@ def test_oversized_lv_is_accepted_without_shrinking():
     tasks = load_yaml(STORAGE_ROLE_ROOT / "tasks/lvm.yml")
     guard = next(t for t in tasks if t["name"].startswith("Validate existing logical volume"))
     expression = guard["ansible.builtin.assert"]["that"][0]
-    assert Environment().compile_expression(expression)(
+    import re
+
+    env = Environment()
+    env.tests["match"] = lambda value, pattern: re.match(pattern, value)
+    assert env.compile_expression(expression)(
         storage_existing_lv={"lv_size": str(2 << 40)}, storage_req_size_bytes=1 << 40)
     volume = next(t["community.general.lvol"] for t in tasks if "community.general.lvol" in t)
     assert volume.get("shrink", True) is False
@@ -225,6 +229,7 @@ def test_storage_evidence_requires_exact_volume(tmp_path):
     cases = [(1, [group]), (1, []), (1, [group, group]), (1, [{"vg_name": "data", "vg_size": "16384"}]),
                           (1, [dict(group, vg_free=True)]), (1, [dict(group, vg_free="-0.5")]),
                           (1, [dict(group, vg_size="16384.25")]), (1, [dict(group, vg_free="16385")]),
+                          (1, [dict(group, vg_size="9007199254740992.00", vg_free="9007199254740993.00")]),
                           (0, [group]), (2, [group])]
     for index, (count, groups) in enumerate(cases):
         path = tmp_path / f"layout-{index}.json"
@@ -280,3 +285,26 @@ def test_existing_lv_requires_reliable_filesystem_probe():
                        storage_blkid_cmd=dict(rc=rc, stdout=output, stderr=error))
         applies = all(env.compile_expression(expr)(**context) for expr in conditions)
         assert (not applies or all(check(**context) for check in checks)) == valid
+
+
+def test_exact_lvm_capacity() -> None:
+    import re
+    from jinja2 import Environment
+
+    env = Environment()
+    env.tests["match"] = lambda value, pattern: re.match(pattern, value)
+    tasks = load_yaml(STORAGE_ROLE_ROOT / "tasks/lvm.yml")
+    threshold = 2**53 + 4
+    for name, key, field in (
+        ("Validate volume group free", "storage_target_vg", "vg_free"),
+        ("Validate existing logical volume", "storage_existing_lv", "lv_size"),
+    ):
+        guard = next(t for t in tasks if t["name"].startswith(name))
+        checks = [env.compile_expression(expr) for expr in guard["ansible.builtin.assert"]["that"]]
+        for value in (threshold, str(threshold), f"{threshold}.00", f"{threshold + 1}.0"):
+            assert all(check(**{key: {field: value}}, storage_req_size_bytes=threshold,
+                             storage_reserve_bytes=0) for check in checks)
+        for value in (f"{threshold - 1}.00", "1e20", f"{threshold}.5", float(threshold),
+                      None, True, f"{threshold}\n"):
+            assert not all(check(**{key: {field: value}}, storage_req_size_bytes=threshold,
+                                 storage_reserve_bytes=0) for check in checks), (field, value)
