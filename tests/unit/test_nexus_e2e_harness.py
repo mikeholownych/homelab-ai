@@ -6,6 +6,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[2]
 ENGX = REPO / "evaluations" / "engx"
 NEXUS = REPO / "evaluations" / "nexus_e2e"
@@ -23,8 +25,15 @@ def test_engx_hard_corpus_digest_stable():
     sys.path.insert(0, str(ENGX))
     import engx
 
-    assert engx.corpus_digest(engx.CORPORA["hard"]) == "a2e49329628243ed"
-    assert len(engx.CORPORA["hard"]) == 10
+    tasks = engx.CORPORA["hard"]
+    assert len(tasks) == 10
+    digest = engx.corpus_digest(tasks)
+    assert digest == "04099f85c9e5c725"
+    for field in ("discipline", "reference"):
+        changed = [dict(task) for task in tasks]
+        target = next(task for task in changed if field in task)
+        target[field] = "changed for identity check"
+        assert engx.corpus_digest(changed) != digest, field
 
 
 def test_evidence_packet_schema_loads():
@@ -102,7 +111,10 @@ def test_best_of_n_selects_first_oracle_pass():
 def test_dual_parse_findings_and_investigate():
     dual = _load("nexus_e2e_dual", NEXUS / "drivers" / "dual.py")
     assert dual.parse_findings("[]") == []
-    assert dual.parse_findings("No findings. LGTM.") == []
+    with pytest.raises(json.JSONDecodeError):
+        dual.parse_findings("No findings. LGTM.")
+    with pytest.raises(ValueError, match="expected a findings array"):
+        dual.parse_findings("{}")
     raw = dual.parse_findings(
         '```json\n[{"id":"F1","file":"missing.py","claim":"file is missing","severity":"high"}]\n```'
     )

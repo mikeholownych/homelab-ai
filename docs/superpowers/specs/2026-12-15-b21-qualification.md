@@ -332,3 +332,18 @@ The original assertion observed ttft_max=None instead of 0.4. With the
 complete fixture and five high-latency negative controls,
 `.venv/bin/pytest tests/test_controlled_probe.py -q --tb=short` passed
 10 tests offline. No probe traffic or production changes were required.
+
+### Nexus harness identity and review regressions
+
+At `ba069d0f`, XERJ prefix `ahidentityba069d0f` query
+`test_engx_hard_corpus_digest_stable` located the isolated test header
+at `tests/unit/test_nexus_e2e_harness.py:22`. No evaluation content was indexed.
+The two failing assertions at lines 26 and 105 predate these contracts.
+
+- `evaluations/engx/engx.py:30–34` at `ee4bbd43` hashes full tasks.
+  The five-field projection reproduces historical digest `a2e49329628243ed`.
+  Require `04099f85c9e5c725` for all ten current tasks and distinct identities
+  after changing discipline or reference independently. Preserve archived identities.
+- `evaluations/nexus_e2e/drivers/dual.py:47–53` at `f03472bf` requires
+  a JSON array. Reject prose and non-array JSON while accepting an explicit
+  empty array and fenced findings.
