@@ -616,3 +616,51 @@ def test_concurrent_quota_publishers(tmp_path):
         list(executor.map(publish, [11, 17]))
     usage = ClientRegistry([client], state_path=path).usage("app")
     assert usage["tokens_today"] == usage["models"]["alias"] == usage["pools"]["lead"] == 28
+
+
+@pytest.mark.parametrize("tier", ["global", "models", "pools"])
+def test_rotation_preserves_each_daily_balance(tmp_path, monkeypatch, tier):
+    from orchestrator_runtime.clients import token_digest
+
+    path = tmp_path / "clients.json"
+    state = tmp_path / "client-usage.json"
+    monkeypatch.setenv("ORCHESTRATOR_STATE_DIR", str(tmp_path))
+    monkeypatch.setenv("ORCHESTRATOR_CLIENTS_FILE", str(path))
+    monkeypatch.delenv("ORCHESTRATOR_ROUTES", raising=False)
+    monkeypatch.delenv("ORCHESTRATOR_POOL_QUALITY_WEIGHTS", raising=False)
+    limit = {"tokens_per_day": 35}
+    key = "alias" if tier == "models" else "lead"
+    quota = limit if tier == "global" else {tier: {key: limit}}
+
+    def rotate(token: str) -> None:
+        path.write_text(json.dumps({"clients": [{
+            "client_id": "app", "scopes": ["workload"],
+            "token_sha256": token_digest(token), "quota": quota,
+        }]}))
+
+    rotate("old")
+    runtime = OrchestratorRuntime(CapabilityRegistry([worker("w")]), {"w": InMemoryAdapter("ok")},
+                                  EvidenceStore(tmp_path / "events"))
+    runtime.clients = registry = ClientRegistry.from_file(path, state_path=state)
+    registry.flush_interval_seconds = 3600
+    old = registry.authenticate("Bearer old")
+    registry.charge_tokens(old, 11, model="alias", pool="lead", sync=True)
+    registry.charge_tokens(old, 17, model="alias", pool="lead")
+    assert ClientRegistry.from_file(path, state_path=state).usage("app")["tokens_today"] == 11
+    rotate("new")
+    runtime.reload_config()
+    registry.charge_tokens(old, 7, model="alias", pool="lead")
+    expected = {"day": registry.usage("app")["day"], "tokens_today": 35,
+                "models": {"alias": 35}, "pools": {"lead": 35}}
+
+    def check(active: ClientRegistry) -> None:
+        current = active.authenticate("Bearer new")
+        assert current is not None
+        assert active.usage("app") == expected
+        with pytest.raises(QuotaExceeded, match="daily token"):
+            active.admit(current, model="alias", pool="lead")
+        assert active.usage("app") == expected
+
+    check(runtime.clients)
+    runtime.clients.save_state()
+    check(ClientRegistry.from_file(path, state_path=state))
