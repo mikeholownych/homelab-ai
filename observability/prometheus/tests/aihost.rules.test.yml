@@ -32,15 +32,16 @@ tests:
         eval_time: 10m
         exp_samples: []
 
+  # Whole per-second rates keep ratio assertions exact across promtool versions.
   - name: error ratio counts provider failures and timeouts and ignores caller faults
     interval: 1m
     input_series:
       - series: 'aihost_inference_completions_total{worker_id="w1",outcome="completed",failure_class="none"}'
-        values: '0+9x20'
+        values: '0+540x20'
       - series: 'aihost_inference_completions_total{worker_id="w1",outcome="failed",failure_class="provider"}'
-        values: '0+1x20'
+        values: '0+60x20'
       - series: 'aihost_inference_completions_total{worker_id="w1",outcome="rejected",failure_class="invalid_request"}'
-        values: '0+100x20'          # 100 caller faults per minute must not move the ratio
+        values: '0+6000x20'          # 6000 caller faults per minute must not move the ratio
     promql_expr_test:
       - expr: aihost:inference_error_ratio:rate5m
         eval_time: 10m
@@ -97,19 +98,19 @@ tests:
     interval: 1m
     input_series:
       - series: 'aihost_inference_prompt_tokens_total{worker_id="w1",model="m",source="estimated"}'
-        values: '0+10x120'
+        values: '0+60x120'
       - series: 'aihost_inference_completion_tokens_total{worker_id="w1",model="m",source="estimated"}'
-        values: '0+30x120'
+        values: '0+180x120'
       - series: 'aihost_inference_prompt_tokens_total{worker_id="w1",model="m",source="provider"}'
-        values: '0+90x120'
+        values: '0+540x120'
       - series: 'aihost_inference_completion_tokens_total{worker_id="w1",model="m",source="provider"}'
-        values: '0+70x120'
+        values: '0+420x120'
     promql_expr_test:
       - expr: aihost:inference_tokens_estimated_share:rate1h
         eval_time: 90m
         exp_samples:
           - labels: 'aihost:inference_tokens_estimated_share:rate1h{}'
-            value: 0.2              # (10+30) / (10+30+90+70)
+            value: 0.2              # (1+3) / (1+3+9+7) per second
 
   - name: GPU utilisation is one minus the idle residency rate
     interval: 1m
@@ -303,11 +304,11 @@ tests:
     interval: 1m
     input_series:
       - series: 'homelab_ai_moe_expert_cache_hits_total{worker_id="w1",tier="vram",model="moe-177b"}'
-        values: '0+60x20'
+        values: '0+180x20'
       - series: 'homelab_ai_moe_expert_cache_hits_total{worker_id="w1",tier="ram",model="moe-177b"}'
-        values: '0+20x20'
+        values: '0+60x20'
       - series: 'homelab_ai_moe_expert_cache_misses_total{worker_id="w1",model="moe-177b"}'
-        values: '0+20x20'
+        values: '0+60x20'
     promql_expr_test:
       - expr: aihost:moe_expert_cache_hit_ratio:rate5m
         eval_time: 10m

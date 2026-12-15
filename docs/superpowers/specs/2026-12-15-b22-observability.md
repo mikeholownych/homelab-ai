@@ -168,3 +168,13 @@ counts 1, 2, 2. test_operator_directory_modes initially found two missing
 modes. All 21 observability tests passed. A live read-only comparison found
 53 identical panels, matching descriptions and equal rule groups by name.
 Avoid rewriting either file for serialization or group ordering alone.
+
+### Portable ratio fixtures
+
+At `7ef95115`, XERJ query `estimated share` under `ahprom7ef95115` located
+`observability/prometheus/rules/aihost.rules.yml:54`. Ubuntu promtool 2.45.3
+failed `promtool test rules observability/prometheus/tests/aihost.rules.test.yml`
+at the assertions on lines 49, 112 and 316 by one floating-point step each.
+Use whole per-second rates and require exact 0.1, 0.2 and 0.8 samples with
+unchanged labels on both 2.45.3 and 3.15.0. Preserve caller rejection,
+both token sources and both cache tiers.
