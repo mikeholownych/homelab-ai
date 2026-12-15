@@ -8,11 +8,15 @@ Type=oneshot
 TimeoutStartSec=2400
 TimeoutStopSec=15
 WorkingDirectory={{ reconcile_controller_snapshot_dir }}
+Environment=ANSIBLE_COLLECTIONS_PATH={{ reconcile_controller_snapshot_dir }}/.ansible/collections
 Environment=PATH={{ reconcile_controller_snapshot_dir }}/.venv/bin:/usr/local/bin:/usr/bin:/bin
-Environment=AIHOST_CANDIDATE_STATE_ROOT={{ reconcile_controller_candidate_state_dir }}
+Environment=AIHOST_SNAPSHOT_REF={{ reconcile_controller_snapshot_ref }}
+Environment=AIHOST_CANDIDATE_STATE_ROOT={{ reconcile_controller_candidate_state_dir }}{{ '' if reconcile_controller_unit_candidate_recovery | bool else '/' ~ target }}
 ExecCondition={{ reconcile_controller_snapshot_dir }}/.venv/bin/python {{ reconcile_controller_snapshot_dir }}/roles/reconcile_controller/files/lease_condition.py {{ target }}
 ExecCondition={{ reconcile_controller_snapshot_dir }}/.venv/bin/python {{ reconcile_controller_snapshot_dir }}/roles/reconcile_controller/files/lease_condition.py --lock {{ reconcile_controller_unit_lock_dir }}/ansible-snapshot.lock
 {% if reconcile_controller_unit_candidate_recovery | bool %}
+# Recovery can invoke Ansible before the runner checks the pinned revision.
+ExecStartPre=/usr/bin/python3 -I -c 'import subprocess, sys; sys.exit(subprocess.check_output(["/usr/bin/git", "rev-parse", "HEAD"], text=True).strip() != sys.argv[1])' {{ reconcile_controller_snapshot_ref }}
 # An interrupted transaction is restored and independently verified before normal reconciliation.
 ExecStartPre={{ reconcile_controller_snapshot_dir }}/.venv/bin/python {{ reconcile_controller_snapshot_dir }}/evaluations/engx/candidate_recovery.py recover-if-present \
   --source {{ reconcile_controller_snapshot_dir }} \

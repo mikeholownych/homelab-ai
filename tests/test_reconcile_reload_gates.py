@@ -123,7 +123,7 @@ def test_gateway_restart_reloads_only_inside_verified_r5_handoff():
     assert 0 < restart["timeout"] <= 1450
     assert restore["ansible.builtin.include_tasks"] == "../../../tasks/r5_restore.yml"
     fresh, readmit = yaml.safe_load((ROOT / "tasks/r5_restore.yml").read_text())
-    assert "r5_ready(r5_owned, r5_before)" in fresh["until"]
+    assert "r5_ready(r5_owned, r5_before, r5_gateway)" in fresh["until"]
     assert "release_id == orchestrator_gateway_release_id" in fresh["until"]
     assert readmit["ansible.builtin.uri"]["url"].endswith("/undrain")
     assert readmit["loop"] == "{{ r5_targets }}"
@@ -136,12 +136,15 @@ def test_extra_unit_uses_fleet_snapshot_and_host_specific_fence():
     peer = "ai-ms-s1-max-01"
     values = dict(defaults, reconcile_controller_root="/controller", aihost_watchdog_hosts=["ai-5820-01", peer],
                   reconcile_controller_snapshot_ref="a" * 40)
+    values["reconcile_controller_candidate_state_dir"] = "/controller/candidate"
     for key, value in extra["vars"].items():
         values[key] = ENV.from_string(value).render(**values, item=[peer]) if isinstance(value, str) else value
     values["reconcile_controller_snapshot_dir"] = ENV.from_string(defaults["reconcile_controller_snapshot_dir"]).render(**values)
     service = ROOT / "roles/reconcile_controller/templates/aihost-reconcile.service.j2"
     rendered = ENV.from_string(service.read_text()).render(**values)
     assert "WorkingDirectory=/controller/snapshot\n" in rendered
+    assert f"AIHOST_CANDIDATE_STATE_ROOT=/controller/candidate/{peer}\n" in rendered
+    assert "AIHOST_SNAPSHOT_REF=" + "a" * 40 in rendered
     assert f"lease_condition.py {peer}" in rendered and f"--target {peer}" in rendered
 
 
@@ -165,3 +168,229 @@ def test_gateway_venv_detects_real_lock_drift_only():
     assert "orchestrator_gateway_lock_check.rc" in str(install["when"])
     assert "--require-hashes" in install["ansible.builtin.pip"]["extra_args"]
     assert install["notify"] == "Restart gateway service"
+
+
+def test_controller_target_validation_and_lock_order():
+    items = tasks("reconcile_controller")
+    validation = task("reconcile_controller", "Validate the extra reconciliation targets")
+    unique = next(expr for expr in validation["ansible.builtin.assert"]["that"] if "unique" in expr)
+    assert not ENV.from_string("{{ " + unique + " }}").render(reconcile_controller_extra_targets=["peer", "peer"])
+    create = task("reconcile_controller", "Create extra reconciliation lock directories")
+    timer = task("reconcile_controller", "Establish the reconciliation timer state of the extra targets")
+    assert items.index(validation) < items.index(create) < items.index(timer)
+    assert create["loop"] == timer["loop"]
+    assert create["ansible.builtin.file"]["path"] == "{{ reconcile_controller_lock_dir }}/{{ item }}"
+
+
+@pytest.mark.parametrize("failure", ["bootstrap", "build"])
+def test_failed_snapshot_never_publishes_and_retry_rebuilds(tmp_path, failure):
+    import json
+    import os
+    import subprocess
+
+    repo = tmp_path / "source"
+    repo.mkdir()
+    active = tmp_path / "snapshot"
+    active.mkdir()
+    (active / "legacy").touch()
+    (repo / "vllm-top").mkdir()
+    (repo / "vllm-top/Cargo.toml").write_text('[package]\nversion = "1.2.3"\n')
+    (repo / ".gitignore").write_text(".venv/\nvllm-top/target/\n")
+    (repo / "Makefile").write_text(
+        "bootstrap-tools:\n\tmkdir -p .venv/bin\n\tcp /bin/true .venv/bin/ansible-playbook\n"
+        "\techo bootstrap >> $$LOG\n\ttest \"$$FAIL\" != bootstrap\n"
+    )
+    cargo = tmp_path / "cargo"
+    cargo.write_text("""#!/bin/sh
+mkdir -p target/release
+printf '#!/bin/sh\\necho vllm-top 1.2.3\\n' > target/release/vllm-top
+chmod +x target/release/vllm-top
+echo build >> "$LOG"
+test "$FAIL" != build
+""")
+    cargo.chmod(0o700)
+
+    def git(*args):
+        return subprocess.check_output(["git", "-C", repo, *args], text=True).strip()
+
+    git("init", "-q")
+    log = tmp_path / "log"
+
+    def deploy(fail=""):
+        return subprocess.run(["python3", ROOT / "roles/reconcile_controller/files/prepare_snapshot.py",
+                               repo, git("rev-parse", "HEAD"), active, cargo],
+                              env=dict(os.environ, FAIL=fail, LOG=str(log)), capture_output=True, text=True)
+
+    for revision in ("first", "second"):
+        (repo / "revision").write_text(revision)
+        git("add", ".")
+        git("-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-qm", revision)
+        previous = active.resolve()
+        assert deploy(failure).returncode != 0
+        assert active.resolve() == previous
+        assert (active / ("legacy" if revision == "first" else "revision")).exists()
+        result = deploy()
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout)["changed"]
+        assert active.is_symlink() and (active / "revision").read_text() == revision
+        assert not json.loads(deploy().stdout)["changed"]
+        if revision == "second":
+            assert (previous / "revision").read_text() == "first"
+    assert log.read_text().splitlines().count("bootstrap") == 4
+    # Both generated paths are ignored by Git. Matching version output alone
+    # cannot distinguish a later replacement from the successful build.
+    tool = active / (".venv/bin/ansible-playbook" if failure == "bootstrap"
+                     else "vllm-top/target/release/vllm-top")
+    original = tool.read_bytes()
+    previous = active.resolve()
+    tool.write_text('#!/bin/sh\necho unexpected >> "$LOG"\necho vllm-top 1.2.3\n')
+    assert deploy(failure).returncode != 0
+    assert active.resolve() == previous
+    assert json.loads(deploy().stdout)["changed"]
+    assert active.resolve() != previous and tool.read_bytes() == original
+    assert not json.loads(deploy().stdout)["changed"]
+    assert "unexpected" not in log.read_text().splitlines()
+
+
+
+def test_runner_rejects_clean_wrong_commit_before_playbook(tmp_path):
+    import os
+    import runpy
+
+    fixtures = runpy.run_path(str(ROOT / "tests/test_run_wrapper.py"))
+    repo = fixtures["create_repo"](tmp_path / "repo")
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    log = tmp_path / "tool.log"
+    fixtures["build_fake_tools"](tools, log)
+    result = fixtures["run_wrapper"](repo, tmp_path / "evidence", tmp_path / "lock", env={
+        "PATH": f"{tools}:{os.environ['PATH']}", "LOCAL_AI_DEPLOYED_ROOT": str(tmp_path),
+        "AIHOST_SNAPSHOT_REF": "a" * 40, "FAKE_GIT_SHA": "b" * 40,
+    })
+    assert result.returncode == 65 and "pinned revision" in result.stderr
+    assert "ansible-playbook " not in log.read_text()
+
+
+def test_primary_rejects_wrong_head_before_candidate_recovery(tmp_path):
+    import shlex
+    import subprocess
+
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
+             "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", *args],
+            cwd=tmp_path, text=True,
+        ).strip()
+
+    git("init", "-q")
+    git("commit", "--allow-empty", "-m", "pinned")
+    pinned = git("rev-parse", "HEAD")
+    values = dict(tasks("reconcile_controller", "defaults"),
+                  reconcile_controller_snapshot_ref=pinned,
+                  reconcile_controller_snapshot_dir=str(tmp_path),
+                  reconcile_controller_target="ai-5820-01",
+                  reconcile_controller_unit_lock_dir="/fixture/locks",
+                  reconcile_controller_unit_candidate_recovery=True)
+    template = ROOT / "roles/reconcile_controller/templates/aihost-reconcile.service.j2"
+    unit = ENV.from_string(template.read_text()).render(**values)
+    steps = [line.removeprefix("ExecStartPre=") for line in unit.splitlines() if line.startswith("ExecStartPre=")]
+    assert len(steps) >= 2 and "candidate_recovery.py" in steps[1]
+    check = shlex.split(steps[0])
+    subprocess.run(check, cwd=tmp_path, check=True, timeout=5)
+    git("commit", "--allow-empty", "-m", "different")
+    assert git("status", "--porcelain") == ""
+    assert subprocess.run(check, cwd=tmp_path, timeout=5).returncode != 0
+
+
+def test_secondary_timer_lock_ready_at_activation(tmp_path):
+    import subprocess
+    import sys
+
+    role = ROOT / "roles/reconcile_controller"
+    units = tmp_path / "units"
+    units.mkdir()
+    locks = tmp_path / "lock"
+    locks.mkdir()
+    target = "ai-ms-s1-max-01"
+    settings = tasks("reconcile_controller", "defaults")
+    settings.update(
+        reconcile_controller_root=str(tmp_path),
+        reconcile_controller_snapshot_dir=str(ROOT),
+        reconcile_controller_snapshot_ref="a" * 40,
+        reconcile_controller_unit_dir=str(units),
+        reconcile_controller_extra_targets=[target, "excluded"],
+        aihost_watchdog_hosts=[target],
+    )
+    selected = []
+    for task_data in tasks("reconcile_controller"):
+        if task_data["name"] not in {
+            "Validate the extra reconciliation targets",
+            "Create extra reconciliation lock directories",
+            "Install the reconciliation units of the extra targets",
+            "Establish the reconciliation timer state of the extra targets",
+        }:
+            continue
+        if "ansible.builtin.template" in task_data:
+            template = task_data["ansible.builtin.template"]
+            template["src"] = str(role / "templates" / template["src"])
+        if "ansible.builtin.systemd_service" in task_data:
+            timer = task_data.pop("ansible.builtin.systemd_service")
+            service = timer["name"].removesuffix(".timer") + ".service"
+            # Execute the lock check immediately, before any later task can prepare the directory.
+            task_data["ansible.builtin.command"] = {"argv": [
+                sys.executable, str(role / "files/lease_condition.py"), "--lock",
+                "{{ lookup('ansible.builtin.file', reconcile_controller_unit_dir ~ '/aihost-reconcile-' "
+                "~ item ~ '.service').split(' --lock ')[1].split()[0] }}",
+            ]}
+            assert service == "aihost-reconcile-{{ item }}.service"
+            task_data["changed_when"] = False
+        selected.append(task_data)
+
+    play = tmp_path / "startup.yml"
+    play.write_text(yaml.safe_dump([dict(hosts="localhost", gather_facts=False, vars=settings, tasks=selected)]))
+    for attempt in range(2):
+        result = subprocess.run(["ansible-playbook", "-i", "localhost,", "-c", "local", str(play)],
+                                cwd=tmp_path, capture_output=True, text=True, timeout=45)
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert (locks / target / "ansible-snapshot.lock").is_file()
+        assert (locks / target).stat().st_mode & 0o777 == 0o700
+        assert not (locks / "excluded").exists()
+        assert not (units / "aihost-reconcile-excluded.timer").exists()
+        if attempt:
+            assert "changed=0" in result.stdout
+
+
+def test_readmission_predicate_uses_calling_role_scope():
+    from filter_plugins.r5 import r5_ready
+
+    gateway = task("orchestrator_gateway", "Restore admission on the verified gateway", file="restart.yml")
+    worker = task("strata_worker", "Readmit Strata only after API and gateway health checks", file="instance.yml")
+    shared = "../../../tasks/r5_restore.yml"
+    assert gateway["ansible.builtin.include_tasks"] == worker["ansible.builtin.include_tasks"]["file"] == shared
+    fresh, _ = yaml.safe_load((ROOT / "tasks/r5_restore.yml").read_text())
+    env = NativeEnvironment(undefined=StrictUndefined)
+    env.filters["r5_ready"] = r5_ready
+    ready = env.compile_expression(fresh["until"], undefined_to_none=False)
+    target = {"status": "healthy", "last_check_timestamp": "2026-12-15T00:00:01Z",
+              "drain": {"state": "drained", "since": 123, "inflight": 0}}
+    view = {"workers": {"w": target}, "release_id": "current",
+            "scheduler": {"active_work": 0, "queued_work": 0}}
+    context = {"r5_owned": {"w": 123}, "r5_before": {"w": "2026-12-15T00:00:00Z"},
+               "r5_fresh": {"status": 200, "json": view}}
+
+    def decisions():
+        return (ready(**context, **gateway["vars"], orchestrator_gateway_release_id="current"),
+                ready(**context, **worker["vars"]))
+
+    assert decisions() == (True, True)
+    view["workers"]["other"] = {"status": "healthy"}
+    assert decisions() == (False, True)
+    del view["workers"]["other"]
+    view["scheduler"]["queued_work"] = 1
+    assert decisions() == (False, True)
+    view["scheduler"]["queued_work"] = 0
+    view["release_id"] = "previous"
+    assert decisions() == (False, True)
+    view["release_id"] = "current"
+    target["drain"]["since"] = 124
+    assert decisions() == (False, False)

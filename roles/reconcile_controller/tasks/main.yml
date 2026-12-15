@@ -32,71 +32,50 @@
     - "{{ reconcile_controller_unit_dir }}"
   tags: [reconcile]
 
-- name: Check out the pinned snapshot
+- name: Validate the extra reconciliation targets
+  ansible.builtin.assert:
+    that:
+      - reconcile_controller_extra_targets is sequence and reconcile_controller_extra_targets is not string
+      - reconcile_controller_extra_targets is not mapping
+      - reconcile_controller_extra_targets | unique | list | length == reconcile_controller_extra_targets | length
+      - reconcile_controller_target not in reconcile_controller_extra_targets
+      - reconcile_controller_extra_targets | select('match', '^[A-Za-z0-9][A-Za-z0-9-]*$') | list | length
+        == reconcile_controller_extra_targets | length
+    fail_msg: >-
+      reconcile_controller_extra_targets must be unique host names (letters, digits, hyphens), distinct from
+      reconcile_controller_target; they become part of the unit names and the lock directory.
+  tags: [reconcile]
+
+- name: Create extra reconciliation lock directories
+  ansible.builtin.file:
+    path: "{{ reconcile_controller_lock_dir }}/{{ item }}"
+    state: directory
+    mode: "0700"
+  loop: "{{ reconcile_controller_extra_targets | select('in', aihost_watchdog_hosts) | list }}"
+  tags: [reconcile]
+
+# Keep checkout, pinned tools and the locked vllm-top build in one publication transaction.
+- name: Prepare and publish a complete pinned controller release
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "{{ role_path }}/files/prepare_snapshot.py"
+      - "{{ reconcile_controller_source_repo }}"
+      - "{{ reconcile_controller_snapshot_ref }}"
+      - "{{ reconcile_controller_snapshot_dir }}"
+      - "{{ reconcile_controller_cargo }}"
   async: "{{ 0 if ansible_check_mode else 1800 }}"
   poll: 10
-  ansible.builtin.git:
-    repo: "{{ reconcile_controller_source_repo }}"
-    dest: "{{ reconcile_controller_snapshot_dir }}"
-    version: "{{ reconcile_controller_snapshot_ref }}"
-    force: true
-  register: reconcile_controller_snapshot
+  register: reconcile_controller_publication
+  changed_when: reconcile_controller_publication.rc == 0 and (reconcile_controller_publication.stdout | from_json).changed
+  when: not ansible_check_mode
+  tags: [reconcile, controller_tools_bootstrap, controller_vllm_top_build]
+
+- name: Pin services to the prepared release for their entire lifetime
+  ansible.builtin.set_fact:
+    reconcile_controller_snapshot_dir: "{{ (reconcile_controller_publication.stdout | from_json).release }}"
+  when: not ansible_check_mode
   tags: [reconcile]
-
-- name: Check for the snapshot's tool environment
-  ansible.builtin.stat:
-    path: "{{ reconcile_controller_snapshot_dir }}/.venv/bin/ansible-playbook"
-  register: reconcile_controller_venv
-  tags: [reconcile]
-
-- name: Install the snapshot's pinned tools (hash-checked requirements, collections)
-  ansible.builtin.command:
-    argv: [make, -C, "{{ reconcile_controller_snapshot_dir }}", bootstrap-tools]
-  when: reconcile_controller_snapshot.changed or not reconcile_controller_venv.stat.exists
-  changed_when: true
-  tags: [reconcile, controller_tools_bootstrap]
-
-- name: Check for the snapshot's vllm-top build
-  ansible.builtin.stat:
-    path: "{{ reconcile_controller_snapshot_dir }}/vllm-top/target/release/vllm-top"
-  register: reconcile_controller_vllm_top
-  tags: [reconcile]
-
-- name: Read the snapshot's expected vllm-top Cargo version
-  ansible.builtin.slurp:
-    src: "{{ reconcile_controller_snapshot_dir }}/vllm-top/Cargo.toml"
-  register: reconcile_controller_vllm_top_cargo
-  tags: [reconcile]
-
-- name: Check the snapshot's built vllm-top version
-  ansible.builtin.command:
-    argv: ["{{ reconcile_controller_snapshot_dir }}/vllm-top/target/release/vllm-top", --version]
-  register: reconcile_controller_vllm_top_version
-  changed_when: false
-  failed_when: false
-  when: reconcile_controller_vllm_top.stat.exists
-  tags: [reconcile]
-
-# roles/vllm_top_console deploys the binary built on the controller from the in-repo source; the snapshot builds its
-# own so the deployed console always matches the snapshot (target/ is gitignored, so the tree stays clean).
-- name: Build the snapshot's vllm-top (locked dependencies)
-  vars:
-    reconcile_controller_vllm_top_expected: >-
-      {{ (reconcile_controller_vllm_top_cargo.content | b64decode
-          | regex_search('(?m)^version\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"', '\1')
-          | default([], true)) | first | default('') }}
-    reconcile_controller_vllm_top_built: >-
-      {{ reconcile_controller_vllm_top_version.stdout | default('')
-         | regex_search('[0-9]+\.[0-9]+\.[0-9]+') | default('', true) }}
-  ansible.builtin.command:
-    argv: ["{{ reconcile_controller_cargo }}", build, --release, --locked]
-    chdir: "{{ reconcile_controller_snapshot_dir }}/vllm-top"
-  when: >-
-    reconcile_controller_snapshot.changed
-    or not reconcile_controller_vllm_top.stat.exists
-    or reconcile_controller_vllm_top_built != reconcile_controller_vllm_top_expected
-  changed_when: true
-  tags: [reconcile, controller_vllm_top_build]
 
 - name: Install the reconciliation units
   when: reconcile_controller_target in aihost_watchdog_hosts
@@ -116,18 +95,6 @@
     daemon_reload: "{{ reconcile_controller_units.changed }}"
     enabled: "{{ reconcile_controller_timer_enabled | bool }}"
     state: "{{ 'started' if reconcile_controller_timer_enabled | bool else 'stopped' }}"
-  tags: [reconcile]
-
-- name: Validate the extra reconciliation targets
-  ansible.builtin.assert:
-    that:
-      - reconcile_controller_extra_targets is iterable
-      - reconcile_controller_target not in reconcile_controller_extra_targets
-      - reconcile_controller_extra_targets | select('match', '^[A-Za-z0-9][A-Za-z0-9-]*$') | list | length
-        == reconcile_controller_extra_targets | length
-    fail_msg: >-
-      reconcile_controller_extra_targets must be unique host names (letters, digits, hyphens), distinct from
-      reconcile_controller_target; they become part of the unit names and the lock directory.
   tags: [reconcile]
 
 # One service and timer per extra target, from the same templates as the primary pair, so a failure or a held lock on

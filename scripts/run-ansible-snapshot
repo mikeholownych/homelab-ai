@@ -400,6 +400,10 @@ then
 fi
 
 git_sha="$(git -C "$repo_root" rev-parse HEAD)"
+if [[ -n "${AIHOST_SNAPSHOT_REF:-}" && "$git_sha" != "$AIHOST_SNAPSHOT_REF" ]]; then
+  echo "deployed snapshot HEAD differs from the pinned revision" >&2
+  exit "$DIRTY_TREE_EXIT"
+fi
 git_status_output="$(git -C "$repo_root" status --porcelain --untracked-files=all)"
 dirty_entries=()
 if [[ -n "$git_status_output" ]]; then

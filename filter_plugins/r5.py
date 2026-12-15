@@ -34,8 +34,8 @@ def r5_idle(view: dict, targets: list[str], gateway: bool) -> bool:
     return True
 
 
-def r5_ready(view: dict, owned: dict, before: dict) -> bool:
-    if not r5_idle(view, list(owned), False):
+def r5_ready(view: dict, owned: dict, before: dict, gateway: bool = False) -> bool:
+    if not r5_idle(view, list(owned), gateway):
         return False
     for name, stamp in owned.items():
         worker = view["workers"][name]

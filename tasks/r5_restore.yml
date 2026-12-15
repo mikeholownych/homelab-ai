@@ -11,7 +11,7 @@
     status_code: 200
   register: r5_fresh
   until: >-
-    r5_fresh.status == 200 and r5_fresh.json | r5_ready(r5_owned, r5_before)
+    r5_fresh.status == 200 and r5_fresh.json | r5_ready(r5_owned, r5_before, r5_gateway)
     and (not r5_gateway or r5_fresh.json.release_id == orchestrator_gateway_release_id)
   retries: 24
   delay: 5
