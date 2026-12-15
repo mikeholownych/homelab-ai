@@ -409,3 +409,25 @@ def test_stale_readmission_survives_until_fresh_tick(recovery_tick, watchdog, mo
     assert json.loads(path.read_text()) == {"gpu": {"restart": 5100}}
     assert [call.args for call in tick.request.call_args_list if call.args[0].endswith("/undrain")] == [
         ("/admin/workers/gpu/undrain", {})]
+
+
+@pytest.mark.parametrize("sample", [
+    '{worker_id="w"} 1e999',
+    '{worker_id="w"} 1..2',
+    '{worker_id="w"} -1',
+    '{worker_id="w"}\n120',
+    '{worker_id="other",worker_id="w"} 120',
+    '{worker_id="w"} 120\nmetric{worker_id="w"} NaN',
+    '{worker_id="w"} 120\nmetric{worker_id="w"} 120',
+    '{note="worker_id="w""} 120',
+])
+def test_invalid_watchdog_gauge_cannot_authorize_recovery(watchdog, sample):
+    assert watchdog.gauge("metric" + sample, "metric", 'worker_id="w"') == 0
+
+
+def test_watchdog_gauge_uses_exact_labels_and_finite_values(watchdog):
+    metrics = ('metric{worker_id="w2"} 180\n'
+               'metric{pool="a,b",worker_id="w",engine="x"} 1.21e+2\n')
+    assert watchdog.gauge(metrics, "metric", 'worker_id="w"') == 121
+    assert not watchdog.pressure('aihost_gpu_vram_used_bytes{gpu="0"} 1e999\n'
+                                 'aihost_gpu_vram_total_bytes{gpu="0"} 1e999', 0)

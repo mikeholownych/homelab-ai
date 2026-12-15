@@ -42,9 +42,33 @@ def generated(body: dict[str, Any]) -> bool:
         return False
 
 
+_LABEL = re.compile(r'([a-zA-Z_][a-zA-Z0-9_]*)="(?:[^"\\]|\\["\\n])*"')
+_NUMBER = re.compile(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?')
+
+
 def gauge(text: str, name: str, label: str) -> float:
-    matches = re.findall(rf"^{name}\{{[^}}]*\b{re.escape(label)}[^}}]*\}}\s+([0-9.eE+-]+)$", text, re.M)
-    return float(matches[0]) if len(matches) == 1 else 0
+    """Only a single unambiguous exporter sample may justify recovery."""
+    result = None
+    prefix = name + "{"
+    for line in text.split("\n"):
+        if not line.startswith(prefix):
+            continue
+        fields, separator, value = line[len(prefix):].rpartition("}")
+        labels = {match[1]: match[0] for match in _LABEL.finditer(fields)}
+        # Reconstruction also detects duplicate keys and malformed separators.
+        if not separator or ",".join(labels.values()) != fields:
+            return 0.0
+        if label not in labels.values():
+            continue
+        if result is not None or not value.startswith((" ", "\t")):
+            return 0.0
+        value = value.strip(" \t\r")
+        if not _NUMBER.fullmatch(value):
+            return 0.0
+        result = float(value)
+        if not 0 <= result <= sys.float_info.max:
+            return 0.0
+    return result or 0.0
 
 
 def pressure(text: str, gpu: int) -> bool:

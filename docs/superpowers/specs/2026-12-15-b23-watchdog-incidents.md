@@ -51,3 +51,13 @@ behavior and systemd, without exercising production worker recovery.
 
 `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_reliability_health.py -q --tb=short`
 passed 41 tests including test_stale_readmission_survives_until_fresh_tick.
+
+### Attribute finite watchdog evidence
+
+At 79d9345b, XERJ def gauge under ahb09recovery729 returned watchdog.py:44.
+On disk roles/inference_health/files/watchdog.py:45–54,177–183 supplies
+restart evidence from the gauges defined in orchestrator_runtime/metrics.py:420–426
+and GPU samples. Require a unique exact label, a single finite nonnegative
+number and unambiguous sample boundaries. Invalid input must neither
+trigger a drain nor abort inspection. Preserve scientific notation and
+arbitrary label order. Test malformed duplicates alongside a valid stall.
