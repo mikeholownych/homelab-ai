@@ -178,11 +178,7 @@ def validate_evidence_payload(payload: dict[str, object]) -> list[str]:
         return errors
 
     totals = recap.get("totals")
-    hosts = recap.get("hosts")
-    if not isinstance(totals, dict):
-        errors.append("run.ansible.recap.totals must be an object")
-    if not isinstance(hosts, dict) or not hosts:
-        errors.append("run.ansible.recap.hosts must be a non-empty object")
+    errors.extend(validate_recap_structure(recap, pointer="/run/ansible/recap"))
 
     state = finalization.get("state")
     status = payload.get("status")
@@ -332,6 +328,15 @@ PERFORMANCE_REASON_CODES = {
 }
 
 
+def _validity_conflicts(validity: dict[str, Any]) -> list[str]:
+    errors = []
+    if validity.get("interrupted") is True and validity.get("state") != "INCOMPLETE":
+        errors.append("interrupted runs require validity.state INCOMPLETE")
+    if validity.get("state") == "VALID" and validity.get("reasons"):
+        errors.append("validity VALID cannot contain failure reasons")
+    return errors
+
+
 def validate_benchmark_payload(payload: dict[str, object]) -> list[str]:
     errors: list[str] = []
     status = payload.get("status")
@@ -342,6 +347,7 @@ def validate_benchmark_payload(payload: dict[str, object]) -> list[str]:
     if not isinstance(validity, dict):
         return ["validity must be an object"]
 
+    errors.extend(_validity_conflicts(validity))
     state = validity.get("state")
     reasons = validity.get("reasons")
     if state not in {"VALID", "INVALID", "INCOMPLETE"}:
@@ -383,15 +389,42 @@ def validate_benchmark_payload(payload: dict[str, object]) -> list[str]:
             if code is not None and str(code).upper() not in BENCHMARK_REASON_CODES:
                 errors.append(f"failure_criteria criterion {code} is not a supported failure code")
 
+    if status == "SIMULATED_PASS" and simulated is not True:
+        errors.append("SIMULATED_PASS requires simulated to be true")
+
     if simulated is True and status == "PASS":
         if state != "VALID":
             errors.append("simulated PASS requires validity VALID")
 
     if simulated is False:
-        if payload.get("identity") is None:
+        identity = payload.get("identity")
+        workload = payload.get("workload")
+        if not isinstance(identity, dict):
             errors.append("physical benchmark runs require identity binding")
-        if payload.get("workload") is None:
+        if not isinstance(workload, dict):
             errors.append("physical benchmark runs require workload binding")
+        if status == "PASS":
+            for section, field, allowed in (
+                ("correctness", "status", ("PASS",)),
+                ("correctness", "mode", ("sentinel", "response_received")),
+                ("safety", "mode", ("real",)),
+                ("safety", "runtime", ("vllm", "llama")),
+            ):
+                component = payload.get(section)
+                if not isinstance(component, dict) or component.get(field) not in allowed:
+                    errors.append(f"physical PASS requires {section}.{field} to be {' or '.join(allowed)}")
+        if status == "PASS" and isinstance(identity, dict):
+            expected = identity.get("model_expected")
+            observed = identity.get("model_observed")
+            model = payload.get("model")
+            if not isinstance(expected, str) or not expected.strip():
+                errors.append("physical PASS requires a non-empty identity.model_expected")
+            elif not isinstance(observed, list) or expected not in observed:
+                errors.append("identity.model_observed must contain identity.model_expected")
+            if not isinstance(model, dict) or model.get("model_id") != expected:
+                errors.append("model.model_id must match identity.model_expected")
+            if isinstance(workload, dict) and workload.get("model") != expected:
+                errors.append("workload.model must match identity.model_expected")
 
     return errors
 
@@ -491,7 +524,7 @@ SEMANTIC_VALIDATORS: dict[str, Callable[[dict[str, object]], list[str]]] = {
     "benchmark_environment": validate_benchmark_component_payload,
     "benchmark_workload": validate_benchmark_component_payload,
     "benchmark_metrics": validate_benchmark_component_payload,
-    "benchmark_validity": validate_benchmark_component_payload,
+    "benchmark_validity": lambda payload: validate_benchmark_component_payload(payload) + _validity_conflicts(payload),
     "cmdb": lambda payload: [],
     "itsm": validate_itsm_payload,
     "manifest": validate_manifest_payload,

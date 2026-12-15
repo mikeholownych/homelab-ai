@@ -1,0 +1,200 @@
+# B20 Benchmark integrity
+
+## D042 single-host duration
+
+docs/GATEWAY-SINGLE-HOST-QUALIFICATION.md:20 caps the mixed workload at 500 requests. evaluations/qualify_single_host.py:266,284,313–314 previously accepted durations whose minimum completion count exceeded this budget. The XERJ query for benchmark abort latency returned unrelated runtime code. Local source governs the boundary. Preserve the existing duration // 6 gate and 900-second default. Reject impossible soak durations before stdin, probe startup or output creation. Keep 3,005 seconds admissible and reject 3,006. Check direct soak entry independently. Use offline doubles only.
+
+Three checks failed before the change. tests/test_single_host_qualification.py:183–211 exercises both entry points. evaluations/qualify_single_host.py:27–36,241,277,295,330 shares the budget and minimum count. All 36 targeted tests passed offline.
+
+## D049–054 capability and validity checks
+
+scripts/validate_contract.py:335–396 must reject interrupted successes and VALID runs with failure reasons, matching roles/benchmarking/files/run_benchmark.py:922–941. Apply the same invariant to standalone validity documents. evaluations/capability_mix/orchestration_probe.py:36–67,129–145 must validate the calculator call and requested expression before providing the fixture result, require the exact integer answer and a nonblank text stopping rule per research/capability-mix/orchestration-probe.md:6–13 and prompts/orch_tools.json. XERJ ahb07drain82173 located _describe_alias, checked at orchestrator_runtime/runtime.py:988–999. Compare effective alias budget and mode to the declared policy before and after evaluations/cais/run_qualification.py:96–148. No live calls or held-out tasks.
+
+Six new cases failed before their corresponding changes. All 11 cases in tests/test_capability_mix_research_contract.py passed offline. scripts/validate_contract.py:335–354,504 rejects contradictory classification. evaluations/capability_mix/orchestration_probe.py:46–90,152 checks argument tokens, integer-only answers and stopping rules. The mock dispatch test verifies that splitting a number cannot trigger fixture delivery. evaluations/cais/run_qualification.py:87–100,112,160 compares the gateway's effective budget (worker cap limited by positive policy budget) and mode at both observations. Changes entirely between observations remain unobservable.
+
+### Physical sampling and dispatch
+
+D055–059, D108, D111, D180, D182–183 cover
+`roles/benchmarking/files/run_benchmark.py:324–377,1230–1242,1646–1767,1934–1955`.
+Require all expected cards before dispatch and latch loss or overheating.
+Keep the peak and preserve timestamped samples and attempted requests in JSONL.
+Only observed GPU and RAM values may qualify under
+`schemas/benchmark.schema.json:838–866`. Leave unknown prompt throughput unavailable.
+Stop issuing requests on abort, retain in-flight results and exception identities,
+and invalidate mixed outcomes.
+
+Local verification in `tests/test_benchmark_remediation.py` initially reproduced six
+failures. All 40 tests passed after implementation and the mid-run abort check.
+RAM uses peak MemTotal minus MemAvailable in GiB. Tests use mocked devices.
+
+For scoped reference misses use the [bounded XERJ procedure](../../operations/xerj-reference-search.md).
+
+### Completion evidence
+
+D060–062, D109–110, D113–115 and D186–191 cover
+`roles/benchmarking/files/run_benchmark.py:480–640,1060–1096,1345–1371,1666–1669,1796–1801`.
+Require terminal stream evidence, preserve attempt metadata and count direct
+and wrapped timeouts. Measure llama.cpp TTFT at first content arrival.
+Use response_received for transport-only passes per
+`schemas/benchmark.schema.json:374–401,821–831`. With sentinel enabled,
+tokenize and hash the exact submitted prompt and require a matching prefix
+on every measured response. XERJ validation index abstained on correctness
+sentinel, so the current source and schema govern these checks.
+
+Eight checks failed before implementation. All 48 targeted tests in
+`tests/test_benchmark_remediation.py` passed after the changes, including
+a simulated llama.cpp stream through the real runner and measured counts.
+No live provider was exercised. llama.cpp now requires streaming completion
+events with a terminal stop and server token timings.
+
+### Execution boundaries
+
+D112 and D181 apply to `roles/benchmarking/files/run_benchmark.py:812–850,1677–1685,1731–1771`.
+Compare service invocation, restart counter, boot, container, active state,
+served models and GPU topology at both ends of execution. Reject missing
+service observations and changed bindings. Cap each request at the remaining
+monotonic execution budget. On expiry retain completed work, count started
+unfinished attempts as timed out and prevent late writes or dispatch.
+Setup and final evidence collection are outside the request window.
+XERJ returned no match for systemd_invocation_id deadline in the validation index.
+
+Nine regression cases failed before their respective changes. All 58
+targeted cases passed offline. The 150 ms window test holds a worker until
+after the report returns and confirms that late completion cannot modify
+the evidence. Expiry bounds client dispatch and waiting. An already-issued
+remote operation may continue until the provider closes it. Snapshot
+comparisons cannot identify transient changes reverted between observations
+without a persistent counter or invocation change.
+
+### D063 watchdog exit status
+
+In `scripts/worker_watchdog.py:221–228`, a completed single cycle must exit
+zero and an exception must exit one after emitting only the exception type.
+Continuous operation must still wait the configured interval and retry.
+Exercise main with a temporary token and mocked gateway, cycle and sleep.
+The scoped XERJ validation index returned no watchdog match.
+
+The exception case returned zero before the fix. All 27 watchdog tests
+passed after the change at `scripts/worker_watchdog.py:225–230`.
+`tests/test_worker_watchdog.py:431–469` covers one-shot and retry behavior.
+
+### D104–107 contract validation
+
+Preserve the conflict checks at `scripts/validate_contract.py:335–374`.
+Physical PASS must bind the expected model to the served list and the
+declared model and workload, consistent with
+`roles/benchmarking/files/run_benchmark.py:837–859`. Failed runs may
+report mismatches. Durable evidence must use the same per-host recap
+summation as manifests at `scripts/validate_contract.py:205–275`.
+The validation XERJ index abstained on validate_benchmark_payload.
+Isolate test writes from existing files under evidence/.
+
+D104 and D105 passed before changes. Four model conflicts and seven recap
+discrepancies reproduced D106 and D107. All 20 tests and 13 subtests in
+`tests/test_contract_validation.py` passed with the shared recap check and
+physical PASS binding. The tests write temporary payloads in isolated directories.
+
+### D184–185 scheduled indexes and catalog sizing
+
+At `roles/benchmarking/tasks/main.yml:125–130,145–162` bind each scheduled
+index entry to that profile's actual --output path, preserving order and
+discarding previous schedules. Exercise both modes with rendered arguments.
+At `filter_plugins/aihost_validators.py:207–249,280–296` require finite positive
+device capacity and variant size, finite non-negative reserve, and integer
+TP 1 or 2 or a null exclusion. Invalid inputs must never enter sizing math.
+The XERJ validation index returned no catalog match.
+
+All 12 new checks failed before implementation. All 26 tests in
+`tests/test_benchmark_contract.py` passed after the changes. A localhost
+Ansible fixture ran the final two role tasks with two simulated command
+results. Default privilege escalation prevented the test user from reading
+the first temporary file. With ANSIBLE_BECOME=false the emitted JSON matched
+the ordered paths. No managed hosts were contacted.
+
+### D054 profile parsing
+
+An omitted alias policy defaults to an empty object. Reject an explicit non-object or unsupported mode before contacting the gateway, including falsy values. Match orchestrator_runtime/reasoning.py:38–40 and orchestrator_runtime/runtime.py:1009–1018 for mode and effective budget. XERJ ahb07drain82173 located the earlier _describe_alias definition at runtime.py:844.
+
+### Concurrent physical abort evidence
+
+For two active workers, an over-temperature sample or disappearance of one expected card must prevent either worker from starting a third request. Both started attempts must retain their IDs and results. Exercise the worker loop at roles/benchmarking/files/run_benchmark.py:1747–1806 with synchronized offline doubles. The scoped XERJ thermal search returned no matching passage.
+
+### Terminal stream validation
+
+D062, D110 and D187 require vLLM text to end with stop, length or a standalone DONE marker. Reject error events, invalid finish reasons, malformed frames and choices following a terminal choice even when DONE follows. Retain usage-only trailers. For llama.cpp reject explicit errors even alongside stop and timings. XERJ ahb07drain82173 found runtime telemetry at runtime.py:2346. Local orchestrator_runtime/stream_adapter.py:365–391 defines the terminal choice boundary.
+
+### Physical success classification
+
+D106 requires a physical benchmark to reject SIMULATED_PASS even if its model bindings match. Otherwise a physical card can avoid the PASS identity checks at scripts/validate_contract.py:396–414. The producer assigns this status to simulation at roles/benchmarking/files/run_benchmark.py:1359. Exercise the public validator with matching and mismatched models. The scoped XERJ lookup for validate_benchmark_payload returned no match.
+
+### D106 physical evidence consistency
+
+XERJ aihost-hrx-20261212 located scripts/validate_contract.py:335. The physical PASS checks at lines 398–417 must reject simulated correctness status, missing correctness checks (mode none), and simulated safety mode or runtime. Match roles/benchmarking/files/run_benchmark.py:1420–1440,1669–1670. Preserve physical sentinel and response_received checks.
+
+tests/test_contract_validation.py:58–76 reproduced four false passes through the CLI. After scripts/validate_contract.py:405–413 enforced physical component values, both supported correctness modes passed and all four contradictions failed validation. The offline file passed 22 tests and 19 subtests.
+
+On 6133646 the selection `-k 'empty_generations or soak_duration_checked or impossible_soak or malicious_case_exercises'` produced five failures and four passes.
+D042 allowed 3006 and 3600 seconds through to credential loading and attempted monitor creation for 3006.
+The current checkout passed all 59 tests with
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_single_host_qualification.py -q --tb=short`.
+The receipt replay used a simulated clock and two local responses. No live soak ran.
+
+## D049–D054 contract replay
+
+Check interruption and explicit failures independently on complete benchmark
+cards and standalone validity records. Reject malformed reasoning limits and
+worker budgets before reading credentials or observing serving state. Check
+the effective budget and mode both before and after qualification.
+
+Against 6133646, `-k 'benchmark or calculator or stopping_rule or reasoning_drift'`
+failed 12 tests and passed the consistent control. Six contradictory reports
+were accepted, three scoring cases received full marks and three drift cases
+reached bundle construction. The added malformed budget test separately failed
+on the working tree when the runner tried to read the absent credential file.
+After moving budget validation before token loading, all 20 tests passed with
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_capability_mix_research_contract.py -q --tb=short`.
+Serving observations were mocked.
+
+## Benchmark runner evidence replay
+
+The real-mode CLI must write readable raw telemetry containing the sampled
+temperature and memory alongside its report. Verify measurement provenance,
+transport-only correctness, partial failure classification, exception metadata,
+sensor loss, peak retention and marker placement independently.
+
+The 6133646 runner failed all 29 selected cases in tests/test_benchmark_remediation.py
+(`-k 'cli_persists or real_benchmark_report or peak_and_sensor or mixed_failures or abort_during or stream_needs or marker_must or transport_timeout or llama_time or mixed_sentinel or llama_only or identity_drift or execution_deadline or concurrent_abort'`).
+The CLI wrote zero telemetry rows. It reported 62°C for a 77°C fixture.
+The buffered llama.cpp path returned 400 ms instead of 50 ms and omitted
+sample_class. The submitted marker instruction was absent from tokenization.
+The current checkout passed all 84 tests with
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_benchmark_remediation.py -q --tb=short`.
+These are local fixture checks, including the real-mode CLI with mocked devices
+and request execution. No physical benchmark was performed.
+
+## D104–D107 CLI acceptance
+
+Start with accepted physical benchmark and durable evidence documents. A single
+contradictory field must cause exit 1 and identify the violated invariant.
+Exercise the failed host counter with zero reported aggregate failures.
+
+On 6133646, all four cases selected by `-k cli_rejects` failed because the CLI
+returned 0 for both the control and the contradictory document. In the current
+checkout `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_contract_validation.py -q --tb=short`
+passed 26 tests and 17 subtests. The CLI accepted all controls, rejected all four
+mutations with exit 1 and reported the expected field or invariant.
+
+## D184 and D185 isolation
+
+A fresh scheduled run must index the exact profile outputs in order. A repeat
+must discard stale output paths. In a mixed catalog, an invalid variant must
+neither participate in sizing nor hide a valid oversized sibling. An exact fit
+including the reserve must remain eligible without an excess warning.
+
+On 6133646, `-k 'scheduled_index or invalid_catalog or catalog_sizing'` failed
+16 cases and passed four. The fresh simulated index omitted benchmarks/simulated,
+repeat runs retained stale paths and a false tensor-parallel value caused division
+by zero. The current checkout passed all 34 cases with
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_benchmark_contract.py -q --tb=short`.
+The schedule tests rendered both modes and executed only simulated schedules
+in temporary directories. No installed scheduler was verified.
