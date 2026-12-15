@@ -512,6 +512,12 @@ D001 follow-up outside the original baseline. A checkout with literal brackets a
 
 `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_release_identity.py -q --tb=short -k console_cleanup` passed all three scenarios with two Ansible runs each. A new checkout survived the second enabled pass beside the original archive. Both managed consoles were active with managed binaries present and no shadow copies or source checkout. A serial role-only play limited to ai-5820-01 and ai-ms-s1-max-01 with --tags console_cleanup ran the checks on each host with zero changes or failures. Actual relocation was exercised only in temporary directories.
 
+### B11 publisher installation on 15 December 2026
+
+D012 at playbooks/vllm-top-fleet.yml:13–58. With the 6133646 playbook and current harness the service copy failed because the temporary user unit directory was absent. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_worker_watchdog.py -q --tb=short -k fleet_publisher` passed the current two-pass installation. The test at tests/test_worker_watchdog.py:409–465 now uses distinct CA fixtures and verifies both pins, the executable and private modes on each pass. The second pass reported zero changes and preserved the unrelated unit and directory mode.
+
+The enabled active controller publisher (PID 957311) needed no daemon reload. Its running image, installed executable and local release binary shared SHA-256 7f0a979ac3333950c19e9a04d2be7fa091fed56e96a9b18eb0be73417b70374a. The installed unit matched the rendered playbook and both mode-0600 pins matched their respective evidence files. A read-only Ansible check on each console found a report under 15 seconds old with three workers, at least three GPUs and no reported errors. No service restart was needed.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.

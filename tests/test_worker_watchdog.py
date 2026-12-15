@@ -431,7 +431,7 @@ def test_fleet_publisher_installs_on_fresh_controller(tmp_path):
     for host in ("ai-5820-01", "ai-ms-s1-max-01"):
         cert = tmp_path / "evidence" / host / "gateway-ca.crt"
         cert.parent.mkdir(parents=True)
-        cert.write_text("fixture CA")
+        cert.write_text(f"fixture CA for {host}")
 
     home = tmp_path / "home"
     home.mkdir()
@@ -443,6 +443,15 @@ def test_fleet_publisher_installs_on_fresh_controller(tmp_path):
     for attempt in range(2):
         run = subprocess.run(cmd, cwd=tmp_path, env=env, capture_output=True, text=True, timeout=40)
         assert run.returncode == 0, run.stdout + run.stderr
+        base = home / ".local/lib/aihost-vllm-top"
+        installed = base / "vllm-top"
+        assert base.stat().st_mode & 0o777 == 0o700
+        assert installed.read_bytes() == binary.read_bytes()
+        assert installed.stat().st_mode & 0o777 == 0o700
+        for host in ("ai-5820-01", "ai-ms-s1-max-01"):
+            pin = base / f"{host}.crt"
+            assert pin.read_text() == f"fixture CA for {host}"
+            assert pin.stat().st_mode & 0o777 == 0o600
         unit = units / "vllm-top-publisher.service"
         assert f"ExecStart={home}/.local/lib/aihost-vllm-top/vllm-top --cluster --publish" in unit.read_text()
         assert unit.stat().st_mode & 0o777 == 0o644
