@@ -321,6 +321,27 @@ passed 102 cases per host. The additional path provided httpx2 and httpcore2.
 The tests used synthetic inference and temporary SQLite storage. They did
 not exercise live inference or the hosts' installed Python dependencies.
 
+### B07 session tier replay on 15 December 2026
+
+Against 6133646 the writer-held case in test_explicit_session_tiers_across_gateways
+raised database is locked before the independent route assertion (D252/D369).
+The new unlocked case exposed D254 separately. An independent session with
+the same prompt got deep instead of minicpm5. The existing different-client
+control already passed on the baseline. The new
+test_auto_tier_write_failure_preserves_answer allowed reads and failed only
+the write at the baseline runtime.py:1661 (D253/D370). After 345bf96 the
+response retained the expected content with exactly one worker invocation.
+XERJ session_key under ahb07drain82173 located the old runtime path near
+1292. Current reads and writes are at orchestrator_runtime/runtime.py:1496,1891
+and the client/session key is in orchestrator_runtime/session_affinity.py:44–48.
+
+Ansible verified both running gateway directories against inventory and
+fetched runtime.py, session_affinity.py, state.py and routing.py. Each matched
+a3d26b6. In separate temporary source trees with those installed modules,
+the updated tests, inventory and schema, `python -m pytest tests/test_orchestrator_runtime.py -q --tb=short`
+passed 153 tests per host using the controller virtual environment. No live
+routing change or production inference was exercised.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.

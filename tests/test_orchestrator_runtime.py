@@ -1292,8 +1292,10 @@ def test_native_minicpm_schema(auto_runtime):
     assert sent["response_format"] == fmt and sent["messages"] == messages
 
 
-def test_explicit_session_tiers_across_gateways(monkeypatch, tmp_path, auto_router):
+@pytest.mark.parametrize("locked", [False, True], ids=["unlocked", "writer-held"])
+def test_explicit_session_tiers_across_gateways(monkeypatch, tmp_path, auto_router, locked):
     import sqlite3
+    from contextlib import closing
 
     path = tmp_path / "tiers.db"
     monkeypatch.setenv("AIHOST_GATEWAY_STATE_DB", str(path))
@@ -1301,8 +1303,9 @@ def test_explicit_session_tiers_across_gateways(monkeypatch, tmp_path, auto_rout
     request = {"model": "engineering/auto", "messages": [{"role": "user", "content": "code"}]}
     assert first.complete(request, affinity="a", reasoning_profile="max")["route"]["pool"] == "deep"
     second = _make_auto_runtime(auto_router, tmp_path)
-    with sqlite3.connect(path) as writer:
-        writer.execute("BEGIN IMMEDIATE")
+    with closing(sqlite3.connect(path)) as writer:
+        if locked:
+            writer.execute("BEGIN IMMEDIATE")
         independent = second.complete(request, affinity="b", reasoning_profile="low")
         assert independent["status"] == "ok"
         assert independent["route"]["pool"] == "minicpm5"
@@ -1311,6 +1314,28 @@ def test_explicit_session_tiers_across_gateways(monkeypatch, tmp_path, auto_rout
         assert sticky["status"] == "ok"
         assert sticky["route"]["pool"] == "deep"
         assert sticky["headers"]["X-AIHost-Route-Reason"] == "session_sticky"
+
+
+def test_auto_tier_write_failure_preserves_answer(auto_runtime, monkeypatch):
+    import sqlite3
+
+    cache = auto_runtime._sessions.cache
+    access = cache.access
+    writes = []
+
+    def fail_write(key, now, value=None, ranks=None):
+        if value is not None:
+            writes.append(value)
+            raise sqlite3.OperationalError("tier write failed")
+        return access(key, now, ranks=ranks)
+
+    monkeypatch.setattr(cache, "access", fail_write)
+    request = {"model": "engineering/auto", "messages": [{"role": "user", "content": "hello"}]}
+    result = auto_runtime.complete(request, affinity="a", reasoning_profile="low")
+    assert writes == ["minicpm5"]
+    assert auto_runtime.adapters["minicpm5"].calls == 1
+    assert result["status"] == "ok"
+    assert result["response"]["choices"][0]["message"]["content"] == "ok"
 
 
 def test_auto_unavailable_tier_storage(auto_runtime):
