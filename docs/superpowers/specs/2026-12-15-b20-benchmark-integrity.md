@@ -215,3 +215,20 @@ On both T5820 and MS-S1, systemctl show reported LoadState=not-found and
 ActiveState=inactive for aihost-benchmark.timer and aihost-benchmark.service,
 consistent with roles/scheduled_ansible/defaults/main.yml:5 and
 roles/scheduled_ansible/tasks/main.yml:24–45. No physical run or timer activation.
+
+## Installed benchmark runner
+
+The 40 B20 entries comprise D042, D049–063, D104–115 and D180–191.
+The runner subset is D055–062, D108–115, D180–183 and D186–191.
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_benchmark_remediation.py -q --tb=short`
+passed all 84 local tests. Source last changed at 09a4c50.
+On MS-S1 the installed runner had SHA-256 prefix cda3dad977ad.
+A scoped Ansible copy with backup and Python --help validation applied
+the installation and checksum requirements of roles/benchmarking/tasks/main.yml:2–27.
+Five tasks succeeded, one changed. Installed mode was 0755 and SHA-256 was
+d3366e7c59f176eddfecb4a49d9f8c841b943877b974d1c654c57b06f11d028d.
+The backup suffix was .2773592.2026-12-15@16:24:35~.
+T5820 correctly lacked the runner per inventory/production/host_vars/ai-5820-01.yml:359
+and roles/inference_origin/defaults/main.yml:15. The development workstation
+has a different copy (0f68c647d653) outside the production host group.
+No physical workload was started.
