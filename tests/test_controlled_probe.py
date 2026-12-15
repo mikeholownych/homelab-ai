@@ -97,11 +97,22 @@ def test_gateway_load_summaries_and_bounds():
     load = module("gateway_load")
     assert sum(c * load.PER_LEVEL for c in load.LEVELS) + 3 <= load.MAX_REQUESTS
     rows = [{"status": 200, "ttft_seconds": 0.1 * i, "chunk_gaps_seconds": [0.01, 0.02], "finish_reason": "stop",
+             "done_count": 1, "content_chars": 3, "failure_class": None,
              "seconds": 1.0, "tpot_seconds": 0.02} for i in range(1, 5)]
     rows.append({"status": 429, "ttft_seconds": None, "chunk_gaps_seconds": [], "finish_reason": None, "seconds": 0.01})
     s = load.summarize(rows)
     assert s["statuses"] == {"200": 4, "429": 1} and s["ttft_max"] == 0.4 and s["gap_p99"] == 0.02
     assert "chunk_gaps_seconds" not in load.strip(rows[0]) and load.strip(rows[0])["chunk_gap_count"] == 2
+
+    outlier = dict(rows[0], ttft_seconds=10, chunk_gaps_seconds=[20], seconds=40, tpot_seconds=15)
+    incomplete = [
+        dict(outlier, done_count=0),
+        dict(outlier, done_count=2),
+        dict(outlier, content_chars=0),
+        dict(outlier, failure_class="stream_error"),
+        {key: value for key, value in outlier.items() if key not in {"done_count", "content_chars"}},
+    ]
+    assert load.summarize(rows + incomplete) == dict(s, requests=10, statuses={"200": 9, "429": 1})
 
 
 def test_gateway_load_alternate_runs_two_rounds_over_three_distinct_prefixes(tmp_path, monkeypatch):

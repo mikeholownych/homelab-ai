@@ -318,3 +318,17 @@ roles/synthetic_canary/tasks/main.yml:24. Secure the directories at lines
 2 and 13 before installing commands and timer units. Remove non-owner write
 access without exposing private commands. Require private user units directory
 access and no directory changes on replay.
+
+### D146/D148 controlled load summary parity
+
+At 23911d82 tests/test_controlled_probe.py:99–103 omits the completion
+evidence recorded at evaluations/engx/gateway_load.py:44–61,78–85.
+Four complete textual streams and one rejection must yield four timing
+samples and five statuses. Adding incomplete, duplicate-terminal, empty
+or failed HTTP 200 streams must change only request and status counts.
+Keep the admission criteria at gateway_load.py:116–132 intact.
+
+The original assertion observed ttft_max=None instead of 0.4. With the
+complete fixture and five high-latency negative controls,
+`.venv/bin/pytest tests/test_controlled_probe.py -q --tb=short` passed
+10 tests offline. No probe traffic or production changes were required.
