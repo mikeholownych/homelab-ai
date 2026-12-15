@@ -1,6 +1,7 @@
 """Fail closed on incomplete R5 telemetry, including boolean or string counts."""
 
 from datetime import datetime
+from math import isfinite
 from typing import Any
 
 
@@ -68,7 +69,29 @@ def r5_ready(view: dict, owned: dict, before: dict, gateway: bool = False) -> bo
     return True
 
 
+def r5_matches_receipt(saved: dict, identity: dict, response: dict) -> bool:
+    """A receipt can only recover the same completed, still idle drain."""
+    if not isinstance(saved, dict) or saved.get("identity") != identity:
+        return False
+    owned, before = saved.get("owned"), saved.get("before")
+    if not isinstance(owned, dict) or not isinstance(before, dict) or owned.keys() != before.keys():
+        return False
+    view = response.get("json", {})
+    if not r5_health_response(response, owned) or not r5_idle(view, list(owned), True):
+        return False
+    for name, stamp in owned.items():
+        if isinstance(stamp, bool) or not isinstance(stamp, (float, int)) or not isfinite(stamp):
+            return False
+        if view["workers"][name]["drain"]["since"] != stamp:
+            return False
+        try:
+            datetime.fromisoformat(before[name])
+        except (ValueError, TypeError):
+            return False
+    return True
+
+
 class FilterModule:
     def filters(self) -> dict:
-        return {"r5_members": r5_members, "r5_idle": r5_idle, "r5_ready": r5_ready,
+        return {"r5_matches_receipt": r5_matches_receipt, "r5_members": r5_members, "r5_idle": r5_idle, "r5_ready": r5_ready,
                 "r5_health_response": r5_health_response}

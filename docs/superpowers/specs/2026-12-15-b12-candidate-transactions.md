@@ -327,3 +327,22 @@ effects. It did not exercise recovery of a durable fence after process loss.
 `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_candidate_failure_execution.py -q --tb=short`
 passed 15 tests and 14 subtests. The candidate syntax check, yamllint and
 ansible-lint passed. A live membership change remains unverified.
+
+### Completed drain recovery across controller loss
+
+Given a completed candidate drain, before mutating workers the controller
+must save membership, creation stamps and health timestamps privately under
+the transaction evidence directory. Never persist credentials. When a fresh
+absent play sees a drained gateway, require the original run, candidate,
+host, listener, release, exact live membership, idle proof and creation
+stamps before reusing ownership without POST. Changed ownership or partial
+drains must stop before mutation. A fully active gateway requires new drains.
+The historical receipt alone never authorizes readmission.
+
+XERJ b12candidate043819 query execute located candidate_recovery.py:71.
+At d3f9ca89 tasks/r5_drain.yml:33 rejected the second process at the
+active-only assertion. The new tasks/candidate_fence.yml:25 binds the
+transaction before acquisition. PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest
+tests/test_candidate_fence_resume.py -q --tb=short passed one test with
+simulated HTTP and separate Ansible processes including changed run and
+stamp controls. Partial drain and membership transfer recovery remain open.

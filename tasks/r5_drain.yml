@@ -30,7 +30,33 @@
   ansible.builtin.set_fact:
     r5_targets: "{{ (r5_initial.json | r5_members) if r5_gateway else ['b0-live-strata-deep-worker'] }}"
 
+- name: Identify recovery of a previously closed candidate gateway
+  ansible.builtin.set_fact:
+    r5_resume: >-
+      {{ r5_candidate_recovery | default(false) | bool and
+         (r5_targets | map('extract', r5_initial.json.workers)
+          | rejectattr('drain.state', 'equalto', 'active') | list | length > 0) }}
+
+- name: Recover only the exact idle transaction before worker mutation
+  when: r5_resume
+  block:
+    - name: Read private controller receipt
+      ansible.builtin.set_fact:
+        r5_saved: "{{ lookup('ansible.builtin.file', candidate_fence_file) | from_json }}"
+
+    - name: Require unchanged live drain ownership
+      ansible.builtin.assert:
+        that:
+          - r5_targets | sort in r5_allowed_memberships
+          - r5_saved | r5_matches_receipt(candidate_fence_identity, r5_initial)
+
+    - name: Recover timestamps without issuing another drain
+      ansible.builtin.set_fact:
+        r5_owned: "{{ r5_saved.owned }}"
+        r5_before: "{{ r5_saved.before }}"
+
 - name: Reject empty or already owned drains before any mutation
+  when: not r5_resume
   ansible.builtin.assert:
     that:
       - r5_targets | length > 0
@@ -42,6 +68,7 @@
       - r5_targets | map('extract', r5_initial.json.workers) | rejectattr('last_check_timestamp') | list | length == 0
 
 - name: Close admission through the remote R5 admin API
+  when: not r5_resume
   ansible.builtin.uri:
     headers: *auth
     ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
@@ -65,6 +92,7 @@
   no_log: true
 
 - name: Require every target drained and idle within the R5 budget
+  when: not r5_resume
   ansible.builtin.uri: *health
   register: r5_proof
   until: >-
@@ -78,6 +106,7 @@
   no_log: true
 
 - name: Retain only drain ownership and health timestamps
+  when: not r5_resume
   ansible.builtin.set_fact:
     r5_owned: >-
       {{ dict(r5_targets | zip(r5_closed.results | map(attribute='json.since'))) }}

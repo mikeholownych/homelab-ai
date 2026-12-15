@@ -22,10 +22,26 @@
     candidate_selected_ids: >-
       {{ (candidate_production_ids | difference([candidate_lender_id])) + [candidate_borrower_id] }}
 
+- name: Bind private drain evidence to this controller transaction
+  ansible.builtin.set_fact:
+    candidate_fence_file: "{{ candidate_evidence_root }}/fence-{{ inventory_hostname }}.json"
+    candidate_fence_identity:
+      run: "{{ candidate_run_id }}"
+      profile: "{{ candidate }}"
+      host: "{{ inventory_hostname }}"
+      listener: "https://{{ orchestrator_gateway_remote_host }}:{{ orchestrator_gateway_remote_port | default(8443) }}"
+      release: "{{ orchestrator_gateway_release_id }}"
+      production: "{{ candidate_production_ids | sort }}"
+      selected: "{{ candidate_selected_ids | sort }}"
+  when:
+    - candidate_run_id is defined
+    - candidate_evidence_root is defined
+
 - name: Acquire the gateway barrier before worker changes
   ansible.builtin.include_tasks: r5_drain.yml
   vars:
     r5_gateway: true
+    r5_candidate_recovery: "{{ candidate_fence_file is defined and candidate_state == 'absent' }}"
     r5_allowed_memberships: "{{ [candidate_production_ids | sort, candidate_selected_ids | sort] }}"
   when: not orchestrator_gateway_candidate_fenced | default(false) | bool
 
@@ -55,6 +71,15 @@
     that:
       - r5_targets | sort in [candidate_production_ids | sort, candidate_selected_ids | sort]
       - r5_targets | sort == r5_owned.keys() | list | sort
+
+- name: Save completed drain evidence before worker changes
+  ansible.builtin.copy:
+    dest: "{{ candidate_fence_file }}"
+    mode: "0600"
+    content: "{{ dict(identity=candidate_fence_identity, owned=r5_owned, before=r5_before) | to_json }}"
+  delegate_to: localhost
+  become: false
+  when: candidate_fence_file is defined
 
 - name: Describe only the membership change required for this direction
   ansible.builtin.set_fact:
