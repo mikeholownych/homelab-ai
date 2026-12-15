@@ -520,37 +520,28 @@
       A sha256 gateway release identity must end with the digest of the complete source and dependency-lock manifest.
   when: orchestrator_gateway_enabled | bool
 
-- name: Read any existing immutable release manifest
-  ansible.builtin.slurp:
-    src: "{{ orchestrator_gateway_release_dir }}/ARTIFACT.json"
-  register: orchestrator_gateway_existing_manifest
-  failed_when: false
-  when: not ansible_check_mode
+- name: Install the root-owned artifact verification helper
+  ansible.builtin.copy:
+    src: gateway-artifact.py
+    dest: /usr/local/libexec/aihost-gateway-artifact
+    owner: root
+    group: root
+    mode: "0755"
 
-- name: Check whether this release already contains application code
-  ansible.builtin.stat:
-    path: "{{ orchestrator_gateway_release_dir }}/orchestrator_gateway"
-  register: orchestrator_gateway_existing_code
-
-- name: Require a verified manifest for an existing release
-  ansible.builtin.assert:
-    that:
-      - >-
-        not orchestrator_gateway_existing_code.stat.exists
-        or orchestrator_gateway_existing_manifest.content is defined
-    fail_msg: Existing unsealed release cannot be overwritten. Choose a new gateway release identity.
-  when: not ansible_check_mode
-
-- name: Refuse to replace different code under an existing release identity
-  ansible.builtin.assert:
-    that:
-      - >-
-        (orchestrator_gateway_existing_manifest.content | b64decode | from_json)
-        == (orchestrator_gateway_expected_manifest.stdout | from_json)
-    fail_msg: Choose a new gateway release identity; existing artifact content is immutable.
+- name: Check for a matching partial or sealed gateway release
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - /usr/local/libexec/aihost-gateway-artifact
+      - "{{ orchestrator_gateway_release_dir }}"
+      - "{{ orchestrator_gateway_requirements_path }}"
+      - --preflight
+      - "{{ orchestrator_gateway_release_id }}"
+    stdin: "{{ orchestrator_gateway_expected_manifest.stdout }}"
+  changed_when: false
   when:
+    - orchestrator_gateway_enabled | bool
     - not ansible_check_mode
-    - orchestrator_gateway_existing_manifest.content is defined
 
 - name: Create gateway source directories from the artifact manifest
   ansible.builtin.file:
@@ -631,6 +622,7 @@
     owner: root
     group: "{{ orchestrator_gateway_group }}"
     mode: "0640"
+  when: orchestrator_gateway_enabled | bool
 
 # pip reports changed unconditionally for requirements files in check mode.
 # Compare the desired controller lock even when its remote copy is pending.
@@ -798,13 +790,20 @@
     - not ansible_check_mode
   notify: Restart gateway service
 
-- name: Install the root-owned artifact verification helper
-  ansible.builtin.copy:
-    src: gateway-artifact.py
-    dest: /usr/local/libexec/aihost-gateway-artifact
-    owner: root
-    group: root
-    mode: "0755"
+- name: Verify complete gateway content before sealing
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - /usr/local/libexec/aihost-gateway-artifact
+      - "{{ orchestrator_gateway_release_dir }}"
+      - "{{ orchestrator_gateway_requirements_path }}"
+      - --verify-stage
+      - "{{ orchestrator_gateway_release_id }}"
+    stdin: "{{ orchestrator_gateway_expected_manifest.stdout }}"
+  changed_when: false
+  when:
+    - orchestrator_gateway_enabled | bool
+    - not ansible_check_mode
 
 - name: Write the expected staged artifact manifest
   ansible.builtin.copy:
@@ -813,6 +812,7 @@
     owner: root
     group: "{{ orchestrator_gateway_group }}"
     mode: "0640"
+  when: orchestrator_gateway_enabled | bool
 
 - name: Verify staged source and dependency lock before activation
   ansible.builtin.command:
@@ -1048,6 +1048,7 @@
         owner: root
         group: "{{ orchestrator_gateway_group }}"
         mode: "0640"
+      when: orchestrator_gateway_enabled | bool
 
     - name: Commit the strictly verified activation journal
       ansible.builtin.command:

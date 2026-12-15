@@ -72,16 +72,40 @@
     - vllm_top_console_enabled | bool
     - not ansible_check_mode
 
+- name: Inspect shadow paths without following links
+  tags: [console_cleanup]
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: false
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  loop: "{{ vllm_top_console_shadow_paths }}"
+  register: vllm_top_console_shadow_entries
+  when: vllm_top_console_enabled | bool
+
+# unlink cannot recursively remove a directory even if the path changes after inspection.
 - name: Remove stale per-user vllm-top copies that shadow the managed binary
   tags: [console_cleanup]
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop: "{{ vllm_top_console_shadow_paths }}"
+  ansible.builtin.command:
+    argv: [unlink, "--", "{{ item.item }}"]
+    expand_argument_vars: false
+  loop: "{{ vllm_top_console_shadow_entries.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when:
+    - vllm_top_console_enabled | bool
+    - item.stat.isreg | default(false) or item.stat.islnk | default(false)
+  changed_when: true
 
 - name: Set aside the superseded on-host vllm-top source checkout
   tags: [console_cleanup]
   ansible.builtin.command:
-    cmd: "mv {{ vllm_top_console_superseded_source }} {{ vllm_top_console_superseded_source }}.superseded-0.6.0"
+    argv:
+      - mv
+      - "--"
+      - "{{ vllm_top_console_superseded_source }}"
+      - "{{ vllm_top_console_superseded_source }}.superseded-0.6.0"
     creates: "{{ vllm_top_console_superseded_source }}.superseded-0.6.0"
     removes: "{{ vllm_top_console_superseded_source }}/Cargo.toml"
+  when: vllm_top_console_enabled | bool
