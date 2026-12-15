@@ -65,6 +65,15 @@ python -m pytest tests/test_worker_watchdog.py -q --tb=short -k 'restart_limit_r
 
 The T5820 snapshot matched the checkout byte for byte for the test file, `scripts/worker_watchdog.py`, `orchestrator_runtime/watchdog.py` and `orchestrator_runtime/health.py`. In that snapshot, `TMPDIR=/dev/shm PYTHONDONTWRITEBYTECODE=1 PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_worker_watchdog.py -q --tb=short -p no:cacheprovider` passed all 51 tests. The tests use simulated worker operations. The installed `aihost-worker-watchdog.service` was disabled and inactive as specified by `playbooks/reconcile-controller.yml:14–16`. Scheduled production recovery uses the separate inference_health role. Its live acceptance and independent review remain open.
 
+### D296 and D297 recovery evidence on 15 December 2026
+
+Using `tests/test_reliability_health.py` from `ca1158f` and the isolated `roles/inference_health/files/watchdog.py` from `6133646`, run `python -m pytest tests/test_reliability_health.py -q --tb=short -k 'readmit_rejects_unproven or missing_observation'`. All eight cases failed.
+
+- D296 at tests/test_reliability_health.py:261–270. The baseline accepted older, equivalent-offset, timezone-free, malformed and null timestamps. The installed code rejects each before a second gateway request.
+- D297 at tests/test_reliability_health.py:273–287. The baseline discarded pending ownership on three incomplete observations. The installed code preserved the receipt and readmitted on subsequent fresh evidence.
+
+The installed T5820 snapshot passed all 38 tests with `PYTHONDONTWRITEBYTECODE=1 .venv/bin/pytest tests/test_reliability_health.py -q --tb=short -p no:cacheprovider`. The 13:51:06 UTC scheduled invocation skipped under lease. Two separate authenticated read-only health requests using the installed Gateway client returned HTTP 200. MiniCPM, Strata and Loom were active and healthy with observations aged 4.1, 4.3 and 2.4 seconds respectively. None had a pending recovery record. No live drain or readmission was attempted.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
