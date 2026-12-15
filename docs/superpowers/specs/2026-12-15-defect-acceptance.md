@@ -1885,3 +1885,29 @@ and active timers. All 51 tests in tests/test_gateway_activation_journal.py
 passed in the checkout and again in the installed controller snapshot.
 Failures were simulated in disposable journals. No live rollback or
 gateway restart was triggered.
+
+### B07 installed SQLite ownership acceptance at 9d63eea8
+
+The previous accepted releases on both hosts ended in
+02dccd55956bacfb86e9eaeb857c5df825a741f2158522a7a1747d807f8852da.
+The orchestrator-tagged inference play ran on MS-S1 then T5820.
+It reported 104 and 109 successful tasks respectively, each with 16
+changes and no failures, unreachable hosts or rescues. Health checks
+passed. On each host the active release directory, accepted receipt and
+recomputed gateway artifact digest matched the inventory release ending
+in c55f2f75d0a111ae3c2e2a6c55c9013ab495e2de2cec8f6bbdf164dc1acfd19f.
+No activation journal was pending. Both services were active with zero
+error-priority or more severe entries among the last 50 journal records.
+Loom, llama GPU0 and Strata GPU1 retained their service PIDs.
+
+The temporary guard.yml and probe.yml in /tmp/b07release.XaCe8LvI
+verified the installed release and ran tests/test_responses_endpoint.py
+with -W error using each release venv, temporary test dependencies and
+synthetic gateway requests. Both passed all 107 cases without warnings.
+MS-S1 gateway PID 3487642 and T5820 gateway PID 676756 stayed unchanged
+during the tests. The warning failures reported at 255d86c4 did not recur.
+
+The controller installation passed 19 tasks with seven changes.
+Both reconciliation services and the watchdog resolved to 9d63eea8,
+with matching state.py and both host variable files. All three timers
+were active. This verifies local deployment independently of hosted CI.
