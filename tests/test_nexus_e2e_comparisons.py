@@ -170,3 +170,41 @@ def test_repair_summary_identity(tmp_path, monkeypatch, arm, corpus, error):
     else:
         assert bon.main() == 0
         assert "custom (max_attempts=3" in report.read_text()
+
+
+@pytest.mark.parametrize("comparison,arm", [(bon, "bon3-lead"), (dual, "dual-deep-lead")])
+@pytest.mark.parametrize("counts,trials,rate", [
+    ({"a": "1/1", "b": "1/2"}, 3, 66.7),
+    ({"a": "1/1", "b": "1/2"}, 3, 75),
+    ({"a": "1/1", "b": "1/2"}, 4, 66.7),
+    ({"a": "2/1", "b": "0/1"}, 2, 100),
+    ({"a": "0/0"}, 1, 0),
+    ({"a": True}, 1, 100),
+    ({}, 1, 100),
+])
+def test_comparison_reconciles_task_counts(tmp_path, monkeypatch, comparison, arm, counts, trials, rate):
+    for pin in solo.ARM.values():
+        summary(tmp_path, pin, 50)
+    summary(tmp_path, "solo-lead-1", 50, corpus={"max_attempts": 1})
+    summary(tmp_path, arm, rate, n=3, n_trials=trials, per_task_pass=counts)
+    monkeypatch.setattr(sys, "argv", ["compare", "--evidence-dir", str(tmp_path)])
+    if trials == 3 and rate == 66.7:
+        assert comparison.main() == 0
+    else:
+        with pytest.raises(SystemExit, match="per_task_pass"):
+            comparison.main()
+        assert not list(tmp_path.glob("*.md"))
+
+
+@pytest.mark.parametrize("fields", [
+    '"accepted_rate":0,"accepted_rate":100',
+    '"accepted_rate":100,"per_task_pass":{"a":"0/1","a":"1/1"}',
+])
+def test_comparison_rejects_duplicate_measurements(tmp_path, monkeypatch, fields):
+    summary(tmp_path, "solo-lead-1", 50, corpus={"max_attempts": 1})
+    path = tmp_path / "bon3-lead.summary.json"
+    path.write_text('{"arm":"bon3-lead","n":3,' + fields + '}')
+    monkeypatch.setattr(sys, "argv", ["compare", "--evidence-dir", str(tmp_path)])
+    with pytest.raises(SystemExit, match="duplicate"):
+        bon.main()
+    assert not (tmp_path / "bon_vs_solo.md").exists()

@@ -211,3 +211,20 @@ evaluations/engx/qualify.py:165 now applies the duplicate-key and
 constant checks at :529–545 before the loop dispatches any calls.
 `.venv/bin/pytest tests/test_engx_qualification.py -q --tb=short`
 passed all 67 cases offline, including single and parallel scoring.
+
+## D116–117 follow-up on contradictory trial evidence
+
+Both comparison reports must reject duplicate JSON keys. When a producer
+supplies per_task_pass, require nonempty task counts, reconcile their
+denominators with any declared trial count and recompute the acceptance
+percentage from total passes and trials using the producer's rounding.
+Preserve older summaries without task counts.
+
+XERJ ahb07drain82173 returned no acceptance_rate matches. The local
+producers in evaluations/nexus_e2e/drivers/solo.py:145–163, dual.py:381–406
+and best_of_n.py:107–125 publish trial-weighted percentages and pass counts.
+On 4697577, the new cases in tests/test_nexus_e2e_comparisons.py:185–210
+had 14 failures and two passing weighted controls. After validation in
+evaluations/nexus_e2e/scripts/comparison_summary.py:10–57,
+`.venv/bin/pytest tests/test_nexus_e2e_comparisons.py -q --tb=short`
+passed all 48 offline tests.
