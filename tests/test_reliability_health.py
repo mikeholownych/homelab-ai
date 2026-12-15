@@ -360,3 +360,23 @@ def test_invalid_drain_receipt_cannot_claim_ownership(recovery_tick, watchdog, m
                                 (200, receipt), (200, {"workers": {"gpu": view}})]
     assert tick.inspect(path) == {}
     assert "pending" not in json.loads(path.read_text())["gpu"]
+
+
+@pytest.mark.parametrize("host", ["ai-ms-s1-max-01", "ai-5820-01"])
+def test_bounded_generation_probe_disables_loom_reasoning_only(watchdog, host: str) -> None:
+    from unittest.mock import Mock
+
+    gateway = watchdog.Gateway.__new__(watchdog.Gateway)
+    gateway.workers = watchdog.HOSTS[host][1]
+    gateway.request = Mock(return_value=(200, {}))
+    for worker, (_, _, model) in gateway.workers.items():
+        gateway.probe(worker)
+        path, body = gateway.request.call_args.args
+        assert path == "/v1/chat/completions"
+        assert body["model"] == model
+        assert body["cache"] is False and body["max_tokens"] == 256
+        if host == "ai-ms-s1-max-01":
+            assert body["reasoning_effort"] == "none"
+            assert body["temperature"] == 0
+        else:
+            assert "reasoning_effort" not in body and "temperature" not in body

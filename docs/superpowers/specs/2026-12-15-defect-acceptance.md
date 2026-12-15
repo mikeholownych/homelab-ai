@@ -1470,3 +1470,9 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D475 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-remediate:59–66. See tests/test_aiops.py test_changed_cause_requires_new_report_and_action and test_dispatch_rejects_device_change_with_identical_action. Implementation `8dfe383`. |
 | D476 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:101–132. See tests/test_aiops.py test_triage_failures_notify_and_remain_retryable[rca_failed]. Implementation `8dfe383`. |
 | D480 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/synthetic-canary:134–157. See tests/test_aiops.py test_canary_replays_unacknowledged_firing_before_recovery. Implementation `8dfe383`. |
+
+### MS-S1 scheduled generation failure on 15 December 2026
+
+The 14:34:52 UTC reconciliation failed at tasks/reliability_validate.yml:10. Gateway evidence at 14:38:44–49 showed thinking enabled with a 256-token cap followed by length and output_limit. A replay succeeded with 15 tokens, so a passing retry alone cannot establish reliability. The MS-S1 alias enables reasoning by default (inventory/production/host_vars/ai-ms-s1-max-01.yml:221–232). Follow the remote gateway canary at roles/qualification_canary/files/canary.py:37–40 for the bounded Loom health request only. Keep cache disabled, the original cap, model match, positive usage and complete output checks.
+
+XERJ ahb09recovery729 located the earlier probe at watchdog.py:108. The new request contract failed on MS-S1 before the change at roles/inference_health/files/watchdog.py:127–135. All 40 cases in tests/test_reliability_health.py passed after the change, including unchanged T5820 requests. A bounded remote TLS replay returned HTTP 200 with the expected model, stop, nonempty content and two completion tokens.

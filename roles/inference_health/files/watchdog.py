@@ -125,10 +125,14 @@ class Gateway:
             conn.close()
 
     def probe(self, worker: str) -> tuple[int, dict]:
-        return self.request("/v1/chat/completions", {
+        body = {
             "model": self.workers[worker][2], "cache": False, "max_tokens": 256,
             "messages": [{"role": "user", "content": "Return just the word READY."}],
-        })
+        }
+        # Loom defaults to reasoning, which can exhaust the entire health probe budget.
+        if body["model"] == "engineering/qwen4-loom":
+            body.update(reasoning_effort="none", temperature=0)
+        return self.request("/v1/chat/completions", body)
 
     def validate(self) -> None:
         for worker in self.workers:
