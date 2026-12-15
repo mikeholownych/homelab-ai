@@ -48,6 +48,23 @@ At `6133646`, `tests/test_aiops.py::test_changed_cause_rechecks_legacy_approval_
 
 A separate delivery gap remained at `eaaabc1`. Without AIOPS_NOTIFY_URL the controller removed the retry message silently. Require the loop to write the summary to stderr before removing it. The controller routes stderr to its journal. A transient user unit invoking the installed notify function emitted a synthetic message at 13:49:39 UTC on 15 December. The 78 tests in tests/test_aiops.py passed with warnings treated as errors and the pinned HTTP dependencies. External delivery was unconfigured and was not exercised.
 
+### B23 worker watchdog replay on 15 December 2026
+
+In an isolated export of `6133646` containing scripts, orchestrator_runtime, orchestrator_gateway and orchestrator_contract, use `tests/test_worker_watchdog.py` from `e993a85`. The command below produced 21 failures, two passing controls and 28 deselections.
+
+```sh
+python -m pytest tests/test_worker_watchdog.py -q --tb=short -k 'restart_limit_retries or draining_requires or partial_engine or invalid_stall or failed_drain_waits or once_exit or once_fails or continuous_watchdog'
+```
+
+| ID | Baseline evidence | Acceptance in the installed snapshot |
+| --- | --- | --- |
+| D007 | One alert without isolation | Failed drain, successful retry on the next pass, then one alert |
+| D008 | Four readiness cases, four incomplete engine readings and nine invalid sample cases failed. The malformed exponent raised ValueError. | Preserve drain on incomplete evidence and retain valid independent worker readings |
+| D010 | Twelve drain calls for two workers in one pass | One attempt per worker in each of two passes |
+| D011 | Both a cycle exception and an evidence append failure returned zero | Exit 1 on either error, retain success and continuous retry controls |
+
+The T5820 snapshot matched the checkout byte for byte for the test file, `scripts/worker_watchdog.py`, `orchestrator_runtime/watchdog.py` and `orchestrator_runtime/health.py`. In that snapshot, `TMPDIR=/dev/shm PYTHONDONTWRITEBYTECODE=1 PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_worker_watchdog.py -q --tb=short -p no:cacheprovider` passed all 51 tests. The tests use simulated worker operations. The installed `aihost-worker-watchdog.service` was disabled and inactive as specified by `playbooks/reconcile-controller.yml:14–16`. Scheduled production recovery uses the separate inference_health role. Its live acceptance and independent review remain open.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
