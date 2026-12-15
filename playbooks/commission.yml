@@ -494,6 +494,12 @@
       ansible.builtin.set_fact:
         pytorch_xpu_promotion: {}
         pytorch_xpu_commission_validation: {}
+    - name: Verify the PyTorch phase cleared prior runtime results
+      ansible.builtin.assert:
+        that:
+          - pytorch_xpu_promotion == {}
+          - pytorch_xpu_commission_validation == {}
+        fail_msg: Runtime results cannot be overridden during commissioning.
   tasks:
     - name: Include PyTorch XPU role  # noqa var-naming[no-role-prefix]
       ansible.builtin.include_role:
@@ -560,6 +566,12 @@
       ansible.builtin.set_fact:
         vllm_xpu_live_validation_run: {}
         llama_cpp_sycl_live_validation_run: {}
+    - name: Verify the inference phase cleared prior runtime results
+      ansible.builtin.assert:
+        that:
+          - vllm_xpu_live_validation_run == {}
+          - llama_cpp_sycl_live_validation_run == {}
+        fail_msg: Runtime results cannot be overridden during commissioning.
   tasks:
     - name: Include vLLM XPU role
       ansible.builtin.include_role:

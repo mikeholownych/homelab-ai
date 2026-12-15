@@ -775,3 +775,36 @@ def test_inference_checkpoint_requires_both_enabled_runtimes(tmp_path, skip):
     record = json.loads(receipt.read_text())
     assert record["status"] == ("not_tested" if skip else "pass")
     assert "stale" not in record
+
+
+@pytest.mark.parametrize("tag,keys", [
+    ("pytorch_xpu", ["pytorch_xpu_promotion", "pytorch_xpu_commission_validation"]),
+    ("inference", ["vllm_xpu_live_validation_run"]),
+])
+def test_commission_rejects_pinned_results(tmp_path, tag, keys):
+    import os
+
+    play = commission_play(tag)
+    play.update(hosts="localhost", connection="local", gather_facts=False)
+    play["vars"] = dict(capabilities=dict(gpu=True, inference=tag == "inference"),
+                        runtime_profiles=dict(vllm=dict(enabled=True)))
+    for role in ("pytorch_xpu", "vllm_xpu", "llama_cpp_sycl"):
+        folder = tmp_path / "roles" / role / "tasks"
+        folder.mkdir(parents=True)
+        (folder / "main.yml").write_text("[]\n")
+    checkpoints = tmp_path / "checkpoints"
+    checkpoints.mkdir()
+    receipt = checkpoints / f"{tag}.json"
+    receipt.write_text('{"status":"pass","stale":true}')
+    local = tmp_path / "attempt.yml"
+    (tmp_path / "commission").mkdir()
+    for path, text in [(local, yaml.safe_dump([play])),
+                       (tmp_path / "commission/begin.yml", (REPO_ROOT / "playbooks/commission/begin.yml").read_text())]:
+        path.write_text(text.replace("/var/lib/local-ai/evidence/checkpoints", str(checkpoints))
+                        .replace("owner: root", "owner: null").replace("group: root", "group: null"))
+    run = subprocess.run([REPO_ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", local,
+                          "--tags", tag, "-e", json.dumps(dict.fromkeys(keys, {"rc": 0}))],
+                         cwd=tmp_path, capture_output=True, text=True, timeout=30,
+                         env={**os.environ, "ANSIBLE_BECOME": "false", "ANSIBLE_CACHE_PLUGIN": "memory"})
+    assert json.loads(receipt.read_text())["status"] == "not_tested"
+    assert run.returncode != 0 and "Runtime results cannot be overridden" in run.stdout

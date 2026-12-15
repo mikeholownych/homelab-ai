@@ -122,3 +122,21 @@ promote an environment or run the full commissioning workflow.
 
 `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gpu_stack_contract.py -q --tb=short`
 passed 24 tests.
+
+### D199 and D200 runtime result overrides
+
+After invalidating the old checkpoint, require effective runtime results to
+be empty before role execution. A pinned successful return code must never
+qualify a skipped role. Stop the attempt with a not_tested checkpoint.
+
+XERJ ahb13c197463 located the indexed commission.yml:19. At 13931d1,
+`.venv/bin/pytest tests/test_validation_aggregation.py -q --tb=short -k pinned_results`
+produced two false passes with successful results supplied as extra variables.
+The PyTorch role was skipped and the inference role supplied no validation.
+The checks at playbooks/commission.yml:497 and :569 rejected both overrides.
+Both focused cases and all 54 tests in the file passed with local role doubles.
+
+Read-only inventory of /var/lib/local-ai/evidence/checkpoints showed T5820
+records dated September 9 and MS-S1 records dated November 21. Neither set
+included explicit physical_acceptance fields. These historical records do
+not demonstrate a current full commissioning run. They remain unchanged.
