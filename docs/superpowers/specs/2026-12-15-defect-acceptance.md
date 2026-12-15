@@ -30,6 +30,18 @@ Using the same test file from `0d4bb52` in an isolated directory, run `python -m
 
 In the T5820 controller snapshot, `PYTHONDONTWRITEBYTECODE=1 .venv/bin/pytest tests/test_reliability_health.py -q --tb=short -p no:cacheprovider` passed 38 tests with simulated gateway replies. Independent review and live recovery acceptance remain open.
 
+### B23 incident replay on 15 December 2026
+
+At `a3ebd07` all five installed commands resolved to the checkout and matched the T5820 controller snapshot. The two user services and two timers matched the role files. The loop exited 0 at 13:44:55 UTC and the synthetic canary at 13:45:23 UTC. These exits establish execution only. No live incident was initiated.
+
+Use `python -m pytest tests/test_aiops.py -q --tb=short` with the current tests in isolated source trees. Exclude missing modules, missing fixture helpers and unsupported CLI flags from behavioral failure counts.
+
+- D220 and D224 at `d644d6b`, select `-k 'delayed_firing or truncated_reservation_tail'`. The correlator reopened a resolved event and the audit reader raised JSONDecodeError. Both tests passed with the runtime changes in `345bf96`.
+- D221, D222, D225, D473, D474 and D476 at `09503df`, substitute only the newer `scripts/aiops-rca` to supply report headers for the fixture. Select `-k 'changed_cause or triage_failures or retry_dispatch'`. Three changed-cause cases skipped fresh analysis, four failures returned success, one RCA timeout escaped and four subsequent retries skipped dispatch. All 12 passed with the updated loop.
+- D226 at `09503df` already included the runtime policy. The busy CLI still recorded reserved then failed. The CLI in `8dfe383` passes availability before reservation, yielding only controller_busy. D475 still needs a baseline replay compatible with the older CLI.
+
+The checkout lacked httpx2. Install the two hash-pinned httpx2 and httpcore2 lines from `requirements-quality.lock` into an isolated directory with pip --require-hashes --no-deps. With that directory on PYTHONPATH, `.venv/bin/pytest tests/test_aiops.py -q --tb=short -W error` passed 76 tests. Independent review and end-to-end incident delivery remain open.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
@@ -982,7 +994,7 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D223 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-rca:46–48. See tests/test_aiops.py test_health_503_evidence_only_for_health and test_recovery_requires_current_worker_failure. Implementation `8dfe383`. |
 | D224 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass orchestrator_runtime/remediation.py:56–87. See tests/test_aiops.py test_truncated_reservation_tail_after_expiry and test_busy_controller_and_truncated_audit. Implementation `345bf96`. Regression file `8dfe383`. |
 | D225 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:76–77,124–132. See tests/test_aiops.py test_retry_dispatch_after_unsuccessful_action[unconfirmed] and test_failed_push_does_not_block_confirmed_retry. Implementation `8dfe383`. |
-| D226 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass orchestrator_runtime/remediation.py:92–97. See tests/test_aiops.py test_busy_cli_preserves_remediation_budget. Implementation `345bf96`. Regression file `8dfe383`. |
+| D226 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass orchestrator_runtime/remediation.py:92–97. See tests/test_aiops.py test_busy_cli_preserves_remediation_budget. Policy `345bf96`, CLI integration `8dfe383` (scripts/aiops-remediate:76). Regression file `8dfe383`. |
 | D473 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:120–132,171–172. See tests/test_aiops.py test_triage_failures_notify_and_remain_retryable. Implementation `8dfe383`. |
 | D474 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:124–132. See tests/test_aiops.py test_retry_dispatch_after_unsuccessful_action and test_failure_notification_retry_does_not_close_incident. Implementation `8dfe383`. |
 | D475 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-remediate:59–66. See tests/test_aiops.py test_changed_cause_requires_new_report_and_action and test_dispatch_rejects_device_change_with_identical_action. Implementation `8dfe383`. |
