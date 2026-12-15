@@ -524,3 +524,226 @@ def test_worker_and_appliance_telemetry(tmp_path):
         server.server_close()
         thread.join(timeout=2)
 
+
+
+def test_shared_request_id_is_scoped_to_client():
+    buffer = RequestTelemetryBuffer(max_size=2)
+    first = _make_record("shared", "alice")
+    second = _make_record("shared", "bob")
+    buffer.record(first)
+    buffer.record(second)
+    assert buffer.get_by_id("shared", "alice") is first
+    assert buffer.get_by_id("shared", "bob") is second
+    assert buffer.get_by_id("shared", "other") is None
+    assert buffer.get_by_id("shared") is second
+    assert buffer.query() == [second, first]
+    assert buffer.count() == 2
+
+
+def test_update_refreshes_telemetry_eviction_order():
+    buffer = RequestTelemetryBuffer(max_size=2)
+    buffer.record(_make_record("first", "alice"))
+    older = _make_record("second", "bob")
+    updated = _make_record("first", "alice", worker_id="new")
+    buffer.record(older)
+    buffer.record(updated)
+    assert buffer.query() == [updated, older]
+    newest = _make_record("third", "bob")
+    buffer.record(newest)
+    assert buffer.query() == [newest, updated]
+    assert buffer.get_by_id("second", "bob") is None
+
+
+@pytest.fixture
+def rotated_registry(tmp_path, monkeypatch):
+    from orchestrator_runtime.clients import QuotaExceeded
+
+    path = tmp_path / "clients.json"
+    state = tmp_path / "client-usage.json"
+    monkeypatch.setenv("ORCHESTRATOR_STATE_DIR", str(tmp_path))
+    monkeypatch.setenv("ORCHESTRATOR_CLIENTS_FILE", str(path))
+    monkeypatch.delenv("ORCHESTRATOR_ROUTES", raising=False)
+    monkeypatch.delenv("ORCHESTRATOR_POOL_QUALITY_WEIGHTS", raising=False)
+    config = {"client_id": "alice", "scopes": ["workload"], "quota": {"requests_per_minute": 1}}
+    path.write_text(json.dumps({"clients": [dict(config, token_sha256=token_digest("old"))]}))
+    runtime = OrchestratorRuntime(CapabilityRegistry([worker("w")]), {"w": InMemoryAdapter("ok")},
+                                  EvidenceStore(tmp_path / "events.jsonl"))
+    runtime.clients = registry = ClientRegistry.from_file(path, state_path=state)
+    registry.flush_interval_seconds = 3600
+    client = registry.authenticate("Bearer old")
+    registry.admit(client)
+    registry.charge_tokens(client, 11, sync=True)
+    registry.charge_tokens(client, 12)
+    assert ClientRegistry.from_file(path, state_path=state).usage("alice")["tokens_today"] == 11
+    path.write_text(json.dumps({"clients": [dict(config, token_sha256="short")]}))
+    with pytest.raises(ValueError, match="token_sha256"):
+        runtime.reload_config()
+    assert registry.authenticate("Bearer old") == client
+    assert registry.usage("alice")["tokens_today"] == 23
+    with pytest.raises(QuotaExceeded, match="rate"):
+        registry.admit(client)
+    path.write_text(json.dumps({"clients": [dict(config, token_sha256=token_digest("new"))]}))
+    runtime.reload_config()
+    return runtime.clients, registry, path, state
+
+
+def test_reload_preserves_pending_tokens(rotated_registry):
+    active, _, path, state = rotated_registry
+    assert active.usage("alice")["tokens_today"] == 23
+    active.save_state()
+    assert ClientRegistry.from_file(path, state_path=state).usage("alice")["tokens_today"] == 23
+
+
+def test_reload_keeps_exhausted_rate_limit(rotated_registry):
+    from orchestrator_runtime.clients import QuotaExceeded
+
+    active, _, _, _ = rotated_registry
+    current = active.authenticate("Bearer new")
+    assert current.client_id == "alice"
+    with pytest.raises(QuotaExceeded, match="rate"):
+        active.admit(current)
+
+
+def test_reload_rotates_credentials_in_place(rotated_registry):
+    active, original, _, _ = rotated_registry
+    assert active is original
+    assert original.authenticate("Bearer old") is None
+    assert original.authenticate("Bearer new").client_id == "alice"
+
+
+def test_invalid_clients_leave_cached_and_uncached_route_unchanged(tmp_path, monkeypatch):
+    from dataclasses import replace
+    from orchestrator_runtime.routing import RouteRule, Router
+
+    path = tmp_path / "clients.json"
+    path.write_text(json.dumps({"clients": [{"client_id": "alice", "token_sha256": "short"}]}))
+    monkeypatch.setenv("ORCHESTRATOR_CLIENTS_FILE", str(path))
+    monkeypatch.setenv("ORCHESTRATOR_ROUTES", json.dumps([{"id": "next", "pool": "deep"}]))
+    monkeypatch.setenv("ORCHESTRATOR_MODEL_ALIASES", "{}")
+    monkeypatch.delenv("ORCHESTRATOR_POOL_QUALITY_WEIGHTS", raising=False)
+    runtime = OrchestratorRuntime(
+        CapabilityRegistry([worker("w1"), replace(worker("w2"), pool="deep")]),
+        {"w1": InMemoryAdapter("first"), "w2": InMemoryAdapter("second")},
+        EvidenceStore(tmp_path / "events.jsonl"), router=Router([RouteRule("original", "lead")]))
+    body = {"messages": [{"role": "user", "content": "hello"}], "temperature": 0}
+    assert runtime.complete(body)["headers"]["X-AIHost-Cache"] == "MISS"
+    with pytest.raises(ValueError, match="token_sha256"):
+        runtime.reload_config()
+    cached = runtime.complete(body)
+    bypass = runtime.complete(dict(body, cache=False))
+    assert cached["headers"]["X-AIHost-Cache"] == "HIT"
+    assert bypass["headers"]["X-AIHost-Cache"] == "BYPASS"
+    assert cached["response"]["model"] == bypass["response"]["model"] == "engineering/w1"
+
+
+@pytest.fixture
+def telemetry_runtime(tmp_path):
+    return OrchestratorRuntime(CapabilityRegistry([worker("worker1"), worker("worker2")]),
+                               {wid: StreamingTelemetryAdapter() for wid in ("worker1", "worker2")},
+                               EvidenceStore(tmp_path / "observations.jsonl"))
+
+
+def aggregate_observation(runtime):
+    client = Client("observer", token_digest("fixture"), frozenset(["telemetry"]))
+    return runtime.telemetry_service.inference_telemetry(client, scope="all")
+
+
+@pytest.mark.parametrize("state", ["fresh", "stale", "drained"])
+def test_telemetry_matches_strict_health(telemetry_runtime, state):
+    runtime = telemetry_runtime
+    if state == "stale":
+        for observation in runtime.health._states.values():
+            observation.last_observed_timestamp -= runtime.health.max_freshness_seconds + 1
+    elif state == "drained":
+        runtime.drain("worker1")
+    _, health = runtime.health.check(strict=True)
+    data = aggregate_observation(runtime)
+    workers = data["workers"]
+    summary = data["appliance"]["workers_summary"]
+    assert summary["healthy"] == sum(w["healthy"] for w in health["workers"].values())
+    assert summary["available"] == health["scheduler"]["available_workers"] == sum(w["available"] for w in workers)
+    assert summary["available"] == {"fresh": 2, "stale": 0, "drained": 1}[state]
+    for row in workers:
+        assert row["healthy"] == health["workers"][row["worker_id"]]["healthy"]
+        assert row["available"] == (row["healthy"] and not (state == "drained" and row["worker_id"] == "worker1"))
+
+
+def test_admission_total_uses_displayed_queue_depths(telemetry_runtime):
+    telemetry_runtime.metrics.scheduler_queue_depth.set(1, pool="lead")
+    admission = aggregate_observation(telemetry_runtime)["appliance"]["admission"]
+    assert admission["queued_work"] == sum(admission["queue_depth_by_pool"].values()) == 1
+
+
+@pytest.mark.parametrize("age,stale", [(-0.001, True), (0, False), (15, False), (15.001, True), (20, True)])
+def test_engine_freshness_matches_health(telemetry_runtime, monkeypatch, age, stale):
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now)
+    telemetry_runtime.health._engine_stats["worker1"] = {"observed_at": now - age, "kv_cache_usage": 0.5}
+    _, health = telemetry_runtime.health.check(strict=True)
+    row = next(w for w in aggregate_observation(telemetry_runtime)["workers"] if w["worker_id"] == "worker1")
+    assert (health["workers"]["worker1"]["engine_stats"] is None) == stale
+    assert row["freshness"]["stale"] == stale
+    assert row["cache"]["kv_cache_usage_ratio"] == (None if stale else 0.5)
+
+
+def test_shared_request_update_refreshes_only_its_owner():
+    buffer = RequestTelemetryBuffer(max_size=2)
+    buffer.record(_make_record("shared", "alice"))
+    bob = _make_record("shared", "bob")
+    buffer.record(bob)
+    updated = _make_record("shared", "alice", worker_id="new")
+    buffer.record(updated)
+    assert buffer.get_by_id("shared") is updated
+    assert buffer.get_by_id("shared", "bob") is bob
+    buffer.record(_make_record("next", "bob"))
+    assert buffer.get_by_id("shared", "bob") is None
+    assert buffer.get_by_id("shared", "alice") is updated
+
+
+def test_queue_totals_with_stale_and_drained_workers(tmp_path):
+    from dataclasses import replace
+
+    runtime = OrchestratorRuntime(
+        CapabilityRegistry([worker("first"), replace(worker("second"), pool="deep")]),
+        {wid: StreamingTelemetryAdapter() for wid in ("first", "second")},
+        EvidenceStore(tmp_path / "observations.jsonl"),
+    )
+    runtime.drain("first")
+    runtime.health._states["second"].last_observed_timestamp -= runtime.health.max_freshness_seconds + 1
+    depths = {"lead": 2, "deep": 3}
+    for pool, depth in depths.items():
+        runtime.metrics.scheduler_queue_depth.set(depth, pool=pool)
+    appliance = aggregate_observation(runtime)["appliance"]
+    assert appliance["workers_summary"] == {"total": 2, "healthy": 1, "available": 0}
+    assert appliance["admission"]["queue_depth_by_pool"] == depths
+    assert appliance["admission"]["queued_work"] == 5
+
+
+@pytest.mark.parametrize("field,value", [("client_id", "bob"), ("request_id", "other")])
+def test_record_identity_cannot_diverge_from_buffer_key(field, value):
+    from dataclasses import FrozenInstanceError
+
+    buffer = RequestTelemetryBuffer()
+    entry = _make_record("shared", "alice")
+    buffer.record(entry)
+    with pytest.raises(FrozenInstanceError):
+        setattr(entry, field, value)
+    assert buffer.get_by_id("shared", "alice") is entry
+    assert buffer.query("alice") == [entry]
+    assert buffer.query("bob") == []
+    assert buffer.get_by_id("shared") is entry
+
+
+def test_stopped_worker_withholds_recent_engine_stats(tmp_path):
+    runtime = OrchestratorRuntime(CapabilityRegistry([worker("paused", status="stopped")]),
+                                  {"paused": StreamingTelemetryAdapter()},
+                                  EvidenceStore(tmp_path / "observations.jsonl"))
+    runtime.health._engine_stats["paused"] = {"observed_at": time.time(), "kv_cache_usage": 0.5}
+    _, health = runtime.health.check(strict=True)
+    assert health["workers"]["paused"]["engine_stats"] is None
+    data = aggregate_observation(runtime)
+    row, = data["workers"]
+    assert not row["healthy"] and not row["available"]
+    assert row["cache"]["kv_cache_usage_ratio"] is None
+    assert row["freshness"]["stale"] and row["freshness"]["observed_at"]
+    assert data["appliance"]["workers_summary"] == {"total": 1, "healthy": 0, "available": 0}
