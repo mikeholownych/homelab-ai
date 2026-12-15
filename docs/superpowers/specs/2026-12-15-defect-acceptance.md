@@ -474,7 +474,13 @@ Both systemd working directories matched inventory. Ansible verified ten modules
 
 At 6133646, `timeout 40 python -m pytest tests/test_gateway_platform.py -q --tb=short -W error -k 'provider or drain_restart or shutdown_while_counting or shutdown_during_planning or waiting_request or disjoint_waiter or priority_then'` produced 11 failures and three passes. A failed drain was acknowledged (D266), shutdown missed work during planning (D267), a queued request reached an unhealthy worker (D337) and an unrelated waiter timed out (D340). Provider checks exposed missed cancellation and expiry before send, during setup or read, and masked outcomes during cleanup (D303, D304). The new setup controls at tests/test_gateway_platform.py:994–1021 require zero requests after cancellation or expiry, one for a valid budget and one close in each case.
 
-Both systemd working directories matched inventory and Ansible verified 11 gateway and runtime modules with zero changes. With checkout fixtures, `python -m pytest tests/test_gateway_platform.py -q --tb=short -W error` passed 87 cases on each isolated copy. The tests used fake workers and simulated connections. Live provider behavior, independent review and D337's separate primary replan check remain open.
+Both systemd working directories matched inventory and Ansible verified 11 gateway and runtime modules with zero changes. With checkout fixtures, `python -m pytest tests/test_gateway_platform.py -q --tb=short -W error` passed 87 cases on each isolated copy. The tests used fake workers and simulated connections. Live provider behavior and independent review remain open. The separate D337 replan check follows.
+
+### B09 primary replan and selection evidence on 15 December 2026
+
+At 6133646 selection failure leaked capacity (D301). All three replan cases stopped before the injected change because this version skipped replanning. To isolate D337, a disposable copy of 78aac1c omitted only the eligibility check at orchestrator_runtime/runtime.py:1809 while retaining the limits check. Both drain and health loss then produced one incorrect adapter call at tests/test_worker_watchdog.py:635. Stable dispatch and selection cleanup still passed.
+
+`timeout 15 python -m pytest tests/test_worker_watchdog.py -q --tb=short -W error -k 'primary_replan or selection_evidence'` passed all four cases per isolated copy after comparing runtime, admission, clients, cache and routing byte for byte with the preceding platform snapshots. Both unavailable cases released the slot and registry entry, recorded zero dispatches and matched an already unavailable worker. The stable control dispatched once. No production workers were drained or marked unhealthy.
 
 ## Acceptance audit
 

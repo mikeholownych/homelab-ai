@@ -599,11 +599,18 @@ def test_once_fails_when_cycle_cannot_append_evidence(watchdog_cli, monkeypatch,
     assert gateway.calls == []
 
 
-@pytest.mark.parametrize("drain", [True, False])
-def test_primary_replan_rechecks_drain(tmp_path, monkeypatch, drain):
+@pytest.mark.parametrize("change", ["drain", "unhealthy", "stable"])
+def test_primary_replan_rechecks_drain(tmp_path, monkeypatch, change: str) -> None:
     from dataclasses import replace
 
     runtime = tracked_runtime(tmp_path)
+
+    def change_worker(target, worker_id: str) -> None:
+        if change == "drain":
+            target.admission.drain(worker_id)
+        elif change == "unhealthy":
+            target.registry.update_health(worker_id, False)
+
     acquire = runtime.admission.acquire
     plan = runtime._plan
     replans = []
@@ -615,8 +622,7 @@ def test_primary_replan_rechecks_drain(tmp_path, monkeypatch, drain):
 
         def replan(*args, **kwargs):
             replans.append(worker)
-            if drain:
-                runtime.admission.drain(worker)
+            change_worker(runtime, worker)
             return plan(*args, **kwargs)
 
         monkeypatch.setattr(runtime, "_plan", replan)
@@ -626,12 +632,12 @@ def test_primary_replan_rechecks_drain(tmp_path, monkeypatch, drain):
     result = runtime.complete(tracked_request("replan"))
     assert replans == ["w"]
     assert runtime.admission.inflight("w") == runtime.inflight_count() == 0
-    assert runtime.adapters["w"].calls == int(not drain)
-    assert_dispatch_counts(runtime, int(not drain))
-    if drain:
+    assert runtime.adapters["w"].calls == int(change == "stable")
+    assert_dispatch_counts(runtime, int(change == "stable"))
+    if change != "stable":
         reference = tracked_runtime(tmp_path)
-        reference.admission.drain("w")
-        expected = reference.complete(tracked_request("already drained"))
+        change_worker(reference, "w")
+        expected = reference.complete(tracked_request("already unavailable"))
         assert result["status"] == expected["status"]
         assert result["failure_class"] == expected["failure_class"]
     else:
