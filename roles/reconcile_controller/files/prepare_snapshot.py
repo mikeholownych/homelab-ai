@@ -7,13 +7,37 @@ import os
 from pathlib import Path
 import re
 import shutil
+import ssl
 import subprocess
 import sys
 import tempfile
 import tomllib
 
 
-def readiness_record(root: Path, revision: str) -> str:
+def public_cas(source: Path, hosts: list[str]) -> dict[str, bytes]:
+    """Read only public CA files, including peers outside this deployment's limit."""
+    if not isinstance(hosts, list) or not hosts:
+        raise ValueError("Expected gateway CA hosts")
+    certs = {}
+    for host in hosts:
+        if not isinstance(host, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", host):
+            raise ValueError("Invalid gateway CA host")
+        name = f"evidence/{host}/gateway-ca.crt"
+        path = source / name
+        if path.resolve() != source.resolve() / name or not path.is_file():
+            raise ValueError(f"Expected regular public CA for {host}")
+        data = path.read_bytes()
+        if not re.fullmatch(rb"-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\r\n]+-----END CERTIFICATE-----\s*", data):
+            raise ValueError(f"Expected one public certificate for {host}")
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.load_verify_locations(cadata=data.decode("ascii"))
+        if context.cert_store_stats()["x509_ca"] != 1:
+            raise ValueError(f"Expected a CA certificate for {host}")
+        certs[name] = data
+    return certs
+
+
+def readiness_record(root: Path, revision: str, certs: dict[str, bytes]) -> str:
     """Bind the checkout to generated executables ignored by Git."""
     tools = {}
     for name in (".venv/bin/ansible-playbook", "vllm-top/target/release/vllm-top"):
@@ -22,7 +46,12 @@ def readiness_record(root: Path, revision: str) -> str:
             raise ValueError("Expected a regular controller executable")
         with path.open("rb") as stream:
             tools[name] = hashlib.file_digest(stream, "sha256").hexdigest()
-    return json.dumps({"revision": revision, "tools": tools}, sort_keys=True)
+    for name, data in certs.items():
+        path = root / name
+        if path.resolve() != root / name or not path.is_file() or path.read_bytes() != data:
+            raise ValueError("Gateway CA mismatch")
+    hashes = {name: hashlib.sha256(data).hexdigest() for name, data in certs.items()}
+    return json.dumps({"revision": revision, "tools": tools, "gateway_cas": hashes}, sort_keys=True)
 
 
 def validate(root: Path, revision: str) -> None:
@@ -54,15 +83,16 @@ def publish(active: Path, release: Path) -> None:
             link.unlink()
 
 
-def prepare(source: str, revision: str, active: Path, cargo: str) -> bool:
+def prepare(source: str, revision: str, active: Path, cargo: str, hosts: list[str]) -> bool:
     if not re.fullmatch("[0-9a-f]{40}", revision):
         raise ValueError("Expected full snapshot commit")
+    certs = public_cas(Path(source), hosts)
     if active.is_symlink():
         current = active.resolve()
         marker = current / ".git/aihost-ready"
         if marker.is_file() and not marker.is_symlink():
             try:
-                if marker.read_text() != readiness_record(current, revision):
+                if marker.read_text() != readiness_record(current, revision, certs):
                     raise ValueError("Controller build receipt mismatch")
                 validate(current, revision)
             except (OSError, ValueError, subprocess.CalledProcessError):
@@ -80,8 +110,15 @@ def prepare(source: str, revision: str, active: Path, cargo: str) -> bool:
             ([cargo, "build", "--release", "--locked"], release / "vllm-top"),
         ]:
             subprocess.run(argv, cwd=cwd, check=True, env=env, stdout=sys.stderr)
+        for name, data in certs.items():
+            path = release / name
+            if path.parent.resolve() != path.parent:
+                raise ValueError("Unexpected gateway CA directory")
+            path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            with path.open("xb") as stream:
+                stream.write(data)
         validate(release, revision)
-        (release / ".git/aihost-ready").write_text(readiness_record(release, revision))
+        (release / ".git/aihost-ready").write_text(readiness_record(release, revision, certs))
         publish(active, release)
     except Exception:
         if active.resolve() != release:
@@ -91,9 +128,9 @@ def prepare(source: str, revision: str, active: Path, cargo: str) -> bool:
 
 
 if __name__ == "__main__":
-    source, revision, destination, cargo = sys.argv[1:]
+    source, revision, destination, cargo, hosts = sys.argv[1:]
     active = Path(destination).absolute()
     with active.with_name(active.name + ".publish.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        changed = prepare(source, revision, active, cargo)
+        changed = prepare(source, revision, active, cargo, json.loads(hosts))
         print(json.dumps({"changed": changed, "release": str(active.resolve())}))

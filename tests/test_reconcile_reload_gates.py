@@ -217,9 +217,20 @@ test "$FAIL" != build
     git("init", "-q")
     log = tmp_path / "log"
 
+    hosts = ["primary", "peer"]
+    for host in hosts:
+        directory = repo / "evidence" / host
+        directory.mkdir(parents=True)
+        subprocess.run(["openssl", "req", "-new", "-x509", "-newkey", "ec",
+                        "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-subj", f"/CN={host}",
+                        "-keyout", directory / "private.key", "-out", directory / "gateway-ca.crt"],
+                       check=True, capture_output=True)
+    with (repo / ".gitignore").open("a") as ignored:
+        ignored.write("evidence/\n")
+
     def deploy(fail=""):
         return subprocess.run(["python3", ROOT / "roles/reconcile_controller/files/prepare_snapshot.py",
-                               repo, git("rev-parse", "HEAD"), active, cargo],
+                               repo, git("rev-parse", "HEAD"), active, cargo, json.dumps(hosts)],
                               env=dict(os.environ, FAIL=fail, LOG=str(log)), capture_output=True, text=True)
 
     for revision in ("first", "second"):
@@ -233,6 +244,10 @@ test "$FAIL" != build
         result = deploy()
         assert result.returncode == 0, result.stderr
         assert json.loads(result.stdout)["changed"]
+        for host in hosts:
+            ca = Path("evidence") / host / "gateway-ca.crt"
+            assert (active / ca).read_bytes() == (repo / ca).read_bytes()
+            assert not (active / ca.parent / "private.key").exists()
         assert active.is_symlink() and (active / "revision").read_text() == revision
         assert not json.loads(deploy().stdout)["changed"]
         if revision == "second":
@@ -251,6 +266,24 @@ test "$FAIL" != build
     assert active.resolve() != previous and tool.read_bytes() == original
     assert not json.loads(deploy().stdout)["changed"]
     assert "unexpected" not in log.read_text().splitlines()
+    peer = Path("evidence/peer/gateway-ca.crt")
+    source = repo / peer
+    previous = active.resolve()
+    original = source.read_bytes()
+    source.unlink()
+    assert deploy().returncode != 0
+    source.symlink_to(repo / "evidence/primary/gateway-ca.crt")
+    assert deploy().returncode != 0
+    source.unlink()
+    source.write_bytes(original + source.with_name("private.key").read_bytes())
+    assert deploy().returncode != 0
+    assert active.resolve() == previous and (active / peer).read_bytes() == original
+    source.write_bytes((repo / "evidence/primary/gateway-ca.crt").read_bytes())
+    assert json.loads(deploy().stdout)["changed"]
+    assert (active / peer).read_bytes() == source.read_bytes()
+    (active / peer).unlink()
+    assert json.loads(deploy().stdout)["changed"]
+    assert (active / peer).read_bytes() == source.read_bytes()
 
 
 

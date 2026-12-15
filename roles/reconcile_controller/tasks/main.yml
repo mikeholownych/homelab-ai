@@ -64,6 +64,7 @@
       - "{{ reconcile_controller_snapshot_ref }}"
       - "{{ reconcile_controller_snapshot_dir }}"
       - "{{ reconcile_controller_cargo }}"
+      - "{{ ([reconcile_controller_target] + reconcile_controller_extra_targets) | to_json }}"
   async: "{{ 0 if ansible_check_mode else 1800 }}"
   poll: 10
   register: reconcile_controller_publication

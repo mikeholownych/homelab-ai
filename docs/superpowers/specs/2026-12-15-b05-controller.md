@@ -101,3 +101,20 @@ Four interrupted promotions lost rollback state on simulated runtime loss before
 A successful recap written before the runner records its exit status cannot establish completion. The initial ansible-run.json must omit the terminal code until the exit handler publishes it. Re-finalizing after an explicit successful exit must then accept the same valid recap.
 
 XERJ ahfix6133646recon96 located the exit handler in runner.sh:200. scripts/run-ansible-snapshot:207 records the result and :583 previously prefilled zero. tests/test_finalize_evidence.py:971 reproduced exit 0 before the handler ran. After removing the premature value, the isolated file passed 30 tests and four subtests.
+
+## Controller release trust material
+
+Before publishing a snapshot, include only the public gateway CA for each
+configured controller target, including peers on single-host deployments.
+Reject missing, malformed, linked or mixed private material. Reuse requires
+matching source and installed CA bytes, recorded alongside tool hashes.
+A failed refresh must leave the previous release unchanged.
+
+XERJ ahb07drain82173 returned no publish_snapshot match. The original
+publisher omitted the ignored certificate in both isolated build cases
+at tests/test_reconcile_reload_gates.py:186 onward. The role supplies the
+target list at roles/reconcile_controller/tasks/main.yml:67. Its helper
+files/prepare_snapshot.py:17–54,113–124 validates the CA files and binds
+their hashes to the release before publication. Both live public files
+passed validation. All 23 local cases passed with
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_reconcile_reload_gates.py -q --tb=short`.
