@@ -345,3 +345,80 @@ def test_submitted_post_never_replayed_after_lost_response(local_proxy, host):
     upstream.request.assert_called_once()
     assert upstream.request.call_args.args[3]["X-Request-ID"] == "req-lost"
     upstream.close.assert_called_once()
+
+
+def test_forwarder_http_switch_requires_full_replay(monkeypatch):
+    import json
+    from http.client import HTTPConnection
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Thread
+
+    module = runpy.run_path("scripts/aihost-local-failover")
+    received = []
+    stream = b'event: response.incomplete\ndata: {"type":"response.incomplete"}\n\n'
+
+    class Peer(BaseHTTPRequestHandler):
+        def do_POST(self):
+            received.append((self.headers, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("X-Request-ID", "upstream-id")
+            self.send_header("X-AIHost-Termination", "output_limit")
+            self.send_header("X-AIHost-Route-Reason", "fallback")
+            self.end_headers()
+            self.wfile.write(stream)
+
+    address = ("127.0.0.1", 0)
+    with ThreadingHTTPServer(address, Peer) as peer, ThreadingHTTPServer(address, module["Forwarder"]) as proxy:
+        proxy.authorization = b"Bearer local"
+        select = Mock(side_effect=[{"host": host} for host in ("ai-5820-01", "ai-ms-s1-max-01", "ai-ms-s1-max-01")])
+        monkeypatch.setitem(module["helper"], "select", select)
+        destinations = []
+
+        def connect(host, ip, timeout, *, peer):
+            destinations.append((host, peer))
+            return HTTPConnection(*peer_address, timeout=2), {"Authorization": "Bearer upstream"}
+
+        peer_address = peer.server_address
+        monkeypatch.setitem(module["ops"], "gateway", connect)
+
+        def post(body):
+            connection = HTTPConnection(*proxy.server_address, timeout=3)
+            try:
+                connection.request("POST", "/v1/responses", json.dumps(body), {
+                    "Authorization": "Bearer local", "x-request-id": "caller-id",
+                    "x-session-id": "session", "x-aihost-deadline-ms": "1234"})
+                response = connection.getresponse()
+                return response.status, response.headers, response.read()
+            finally:
+                connection.close()
+
+        threads = [Thread(target=server.serve_forever, args=(0.05,), daemon=True) for server in (peer, proxy)]
+        for thread in threads:
+            thread.start()
+        try:
+            result = {"type": "function_call_output", "call_id": "c", "output": "42"}
+            chain = {"model": module["LOOM"], "previous_response_id": "resp_primary", "input": [result], "stream": True}
+            assert post(chain)[0] == 200
+            assert post(chain)[0] == 409
+            assert len(received) == 1 and received[0][1] == chain
+            replay = {"model": "engineering/auto", "stream": True, "input": [
+                {"role": "user", "content": "lookup"},
+                {"type": "function_call", "call_id": "c", "name": "lookup", "arguments": "{}"}, result]}
+            status, headers, data = post(replay)
+            assert destinations == [("ai-5820-01", True), ("ai-ms-s1-max-01", True)]
+            assert status == 200 and data == stream
+            assert headers["X-Request-ID"] == "upstream-id"
+            assert headers["X-AIHost-Termination"] == "output_limit"
+            assert headers["X-AIHost-Route-Reason"] == "fallback"
+            assert len(received) == 2 and received[1][1] == dict(replay, model=module["LOOM"])
+            for sent, _ in received:
+                assert sent["Authorization"] == "Bearer upstream"
+                assert sent["X-Request-ID"] == "caller-id"
+                assert sent["X-Session-ID"] == "session"
+                assert sent["X-AIHost-Deadline-Ms"] == "1234"
+        finally:
+            proxy.shutdown()
+            peer.shutdown()
+            for thread in threads:
+                thread.join(timeout=1)
