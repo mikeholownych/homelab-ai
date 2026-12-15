@@ -1,0 +1,89 @@
+# B13 host validation
+
+D032–035 require the mounted filesystem to match the exact LV kernel device, target and filesystem before mutation. Reject invalid sizes and reserve inputs. Interpret integral binary sizes consistently and enforce the reserve before creation. A storage-tagged run must reach the LVM guard. Applying a previously staged identical Netplan file must run once after authorization, retry after failure, and leave subsequent unchanged runs idle.
+
+Size and reserve strings must match in full, including the last character. Reject trailing newlines before conversion.
+
+XERJ prefix storb133298 located the storage preflight in lvm.yml. roles/storage/tasks/lvm.yml:7–8, :85–98 and :122–137 validate sizes, reserves and kernel device identity. playbooks/baseline.yml:47 and roles/storage/tasks/main.yml:18 propagate storage tags. roles/networking/tasks/main.yml:117 and roles/networking/handlers/main.yml:14 compare and persist the installed checksum only on successful application. Four initial regressions failed. All nine tests in tests/test_storage_contract.py passed with local Ansible, simulated device reports and a temporary Netplan executable that failed once before succeeding. No physical device operations or live networking changes.
+
+D077–078 require MS-S1 reports to evaluate AMD driver, render node, ROCm GPU and required NPU evidence without Intel runtime checks. Missing observations must remain untested and failures must block. Independent Intel validation must run the current environment's XPU probe into the shared evidence directory before aggregation without installing or promoting a runtime.
+
+A reused evidence directory must never supply an earlier XPU result when a probe exits without writing the validation file. Require a fresh status consistent with the exit code.
+
+XERJ prefix ahb13agg77413 located aggregate_validation.py:486 and validate.yml:8 before edits. profiles/hardware/ms_s1_max_strix_halo.yml:4 selects ROCm. roles/hardware_validation/files/classify_hardware.py:336–344 supplies the hardware and PCI rules. roles/validation/files/aggregate_validation.py:56–66 selects AMD checks. playbooks/validate.yml:27–34 invokes roles/pytorch_xpu/tasks/collect_validation.yml:2–19 for Level Zero only. roles/pytorch_xpu/files/validate_xpu.py:9–19 supplies the count fields. Three initial cases failed and a missing script separately reproduced stale success. All 17 aggregation tests passed with classifier fixtures and a temporary local XPU probe covering success, missing executable script and structured failure. No physical GPU qualification was performed.
+
+D079–085 require explicit Boolean provenance, authoritative firmware evidence and consistent BDF-bound Level Zero UUIDs and complete XPU ordinals. Inspect every current BAR size. Only the approved integrated devices of a profile explicitly exempting PCIe may omit link fields. Report the bound driver, leaving unknown or ambiguous driver provenance unset.
+
+All UUID aliases recognized by the collector must agree across Level Zero, PCI and GPU records even when level_zero_uuid is absent. A partially observed driver set cannot establish a host-wide driver.
+
+XERJ prefix b13hw0796721 found collect_hardware.py:250 and classify_hardware.py:313 before edits. roles/hardware_validation/files/classify_hardware.py:98–101, :155, :177–190 and :239–244 enforce raw identities, ordinals, firmware evidence and explicit provenance. roles/hardware_inventory/tasks/main.yml:33 passes the profile to roles/hardware_inventory/files/collect_hardware.py:267. Its lines 51–72, 131–162 and 256–260 handle PCIe applicability, BARs, conflicting identities and observed drivers. Eleven initial cases and a separate parser conflict case failed before remediation. All 46 hardware tests passed. An isolated Ansible role with the actual collection task and a stub verified the MS-S1 profile environment. No physical host acceptance was attempted.
+
+D086–095 require current per-key sysctl evidence, all online governors, size and count for HugeTLB, and verified host capacity before reservation. CPU errors and mismatches outrank unsupported EPP and any actual write counts as change. Kernel drift must gate enforcement. Refresh telemetry after enforcement, preserve the first NUMA baseline across drift and reject empty checksum manifests.
+
+The power helper must use the kernel online CPU list even when a listed CPU lacks cpufreq. Ignore offline directories and fail governor validation on missing online attributes or invalid ranges.
+
+XERJ prefix b13tun0869231 located emit_checks.yml:6 and set_cpu_power.py:80 before edits. roles/os_tuning/tasks/main.yml:24, :151 and :197 gate kernel drift, refresh telemetry and preserve the NUMA baseline. tasks/safety_gates.yml:8–13 requires host memory. files/collect_telemetry.py:53 and :187 collect online CPU and sysctl observations. tasks/emit_checks.yml:14–64 compares those and HugeTLB size and count. files/set_cpu_power.py:95 prioritizes outcomes and tasks/apply_cpu_power.yml:50–51 and :71 consume them. kernel/checksums/validate_checksums.py:55 rejects empty input. Six cases initially failed. All 42 tuning tests passed, including repeated NUMA drift, disposable enforcement and isolated CPU power writes. The real repository checksum manifest verified three files. No host tuning was applied.
+
+D197–203 require a second unchanged baseline pass including handlers, a hard reboot boundary and fresh per-attempt checkpoints only for completed validation. Unknown statuses cannot produce a healthy aggregate. Only timezone-aware completions within the closed observation window count.
+
+Each runtime phase must discard prior validation and promotion return codes before role selection. A skipped role or an enabled role without fresh results must leave its checkpoint unaccepted.
+
+XERJ prefix ahb13c197463 located playbooks/commission.yml:19,32 before edits. playbooks/commission/begin.yml:10 invalidates stale acceptance. playbooks/commission.yml:160–198 repeats commission/baseline.yml:2–27 with handler flushes using playbooks/strategy_plugins/commission_linear.py:7–10 and the installed Ansible linear strategy queue hook. Recheck that private hook on Ansible upgrades. Commission lines 322–337, 514–521 and 582–599 gate reboot and runtime acceptance with roles/pytorch_xpu/tasks/main.yml:205. roles/validation/files/aggregate_validation.py:171 and :429 reject unknown statuses and out-of-window or naive timestamps. Ten initial failures, then 27 passing tests in tests/test_validation_aggregation.py including isolated localhost convergence and drift with role doubles. YAML lint and syntax passed. No physical commissioning performed.
+
+D204–207 require explicit physical provenance, independent unique UUIDs and valid nonnegative ordinals. Warnings must preserve evidence and exit nonzero. A simulated pass may still generate fixture evidence but commissioning must demand explicit physical acceptance before either checkpoint.
+
+Persist a missing provenance failure in hardware.json. Compare equivalent compact and hyphenated UUIDs as the same identity across devices.
+
+XERJ b13hw0796721 returned an older _finalize at classify_hardware.py:213. Verified roles/hardware_validation/files/classify_hardware.py:239–255 on disk. D204–206 already passed including added negative ordinal coverage. Two D207 regressions failed before edits. Lines 386–387 now return 4 for warnings after evidence writes. playbooks/commission.yml:424–433 independently checks physical provenance and acceptance. All 49 tests passed including an isolated Ansible assertion with five reports. YAML lint and syntax passed. No live GPU validation performed.
+
+D208–212 require discovery of 3D controllers, approved integrated GPUs without link data, all current BAR sizes and the observed kernel driver. MS-S1 physical acceptance requires a DSP agent matching the NPU name. Missing or conflicting device types must block acceptance.
+
+Preserve named ROCm agents with missing or conflicting Device Type fields as unverified so another DSP observation cannot mask them.
+
+XERJ b13hw0796721 located older parse_lspci and _classify_rocm references. On disk roles/hardware_inventory/files/collect_hardware.py:51–74, :256–260 and :361 cover approved exemptions, controller discovery, multiple BARs and observed drivers. roles/hardware_validation/files/classify_hardware.py:300–303 requires consistent DSP evidence per tests/test_hardware_inventory_rocm.py:53–57. Four regressions reproduced before changes. All 11 targeted tests passed including mixed DSP and CPU observations. No live inventory collected.
+
+D213–216 require exact mount identity, binary capacity accounting for 512M and 1T, preservation of oversized volumes and post-apply capacity evidence for exactly one matching VG/LV pair. Missing or ambiguous observations must fail before writing evidence.
+
+Require one matching volume group with observed total and free bytes. Zero free space is valid. Missing capacity must never be reported as zero.
+
+XERJ storb133298 located lvm.yml:33. Verified roles/storage/tasks/lvm.yml:85–104 and :122–148 for D213–215, including uppercase binary units and shrink disabled. D216 reproduced 1024 instead of 8192 bytes with another group's LV listed first. Lines 226–262 now require a single sized match by both names. All 11 storage tests passed including local Ansible evidence writes and rejection of absent and duplicate matches. No live volumes touched.
+
+### D216 capacity evidence integrity
+
+XERJ storb133298 vg_free returned lvm.yml:24. On disk roles/storage/tasks/lvm.yml:239–247 must reject Boolean, fractional and negative byte counts before writing. Accept zero free bytes and integral decimal formatting from LVM. Free bytes may not exceed group size.
+
+tests/test_storage_contract.py:215–235 reproduced a successful write for Boolean free space. After the guard change at roles/storage/tasks/lvm.yml:242–249, all 11 storage tests passed locally, including rejection of fractional and excess free capacity and acceptance of integral decimal group size. No live storage operations.
+
+D032, D213 and D216 require a unique target group and at most one matching logical volume before mutation. Existing volumes require either a successful probe with the declared TYPE field or a clean no-signature result. An ambiguous or failed probe cannot authorize formatting.
+
+D032–035 and D213–216 replay on 6133646 failed six checks. An unrelated mount passed, 512M became zero, storage tags skipped the guard, staged Netplan never applied, shrink protection was absent and the wrong group supplied 1024 bytes instead of 8192. Before the added preflight checks, duplicate targets and ambiguous probe results passed. After isolating evidence paths by case, all 13 tests passed with local Ansible, simulated device reports and a temporary Netplan executable. No physical storage or network changes were performed.
+
+D077–078 and D201 require contradictory hardware rules to block acceptance, malformed lists to remain untested and reused runs to discard both XPU output files. D199 requires an executed successful command with an integer zero result for each enabled runtime.
+
+### Validation replay for B13 and B22
+
+At 6133646, 32 of 33 selected cases failed. Checking the checkpoint and worker list first exposed retained stale acceptance and the retired vLLM worker directly. Five additional cases failed in the working tree before correcting duplicate and malformed rules, stale runtime output and command result checks. All 49 tests passed with local fixtures and simulated host evidence using `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_validation_aggregation.py -q --tb=short`. Installed host behavior remains unverified.
+
+D207 requires an executed, successful hardware command with integer exit code zero before any checkpoint write. A passing report cannot override a failed, skipped or malformed command result.
+
+D079–D085 and D204–D207 replay against 6133646 produced 20 failures in selected hardware cases. The expanded D207 Ansible fixture also failed before the command checks were added. Local verification passed all 55 cases with `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_hardware_validation.py -q --tb=short`. This covers fixture observations and local Ansible conditions only.
+
+D092 requires the HugeTLB capacity comparison to retain MemTotal precision to the KiB. Only a unique, positive integer observation with the kernel kB unit can authorize a reservation. D091 requires a single changed governor or EPP to produce a changed result even if the other setting already matches.
+
+D086–D095 replay at 6133646 exposed governor drift, unsupported EPP masking exit 4, a lost change, missing refresh, late kernel enforcement checks, persistent NUMA drift, missing capacity evidence and empty checksum acceptance. Separate local Ansible assertions reproduced false passes for sysctl drift and wrong HugeTLB size. Before the precision correction a 4 GiB reservation at 25% passed with 16,777,215 KiB of RAM. The boundary now rejects that observation and accepts 16,777,216 KiB. All 45 local cases passed with `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_tuning_contract.py -q --tb=short`. No host tuning was applied.
+
+D211 requires one unambiguous, nonempty driver name per PCI function. An empty field must never consume the following line. D212 requires conflicting device types to block NPU acceptance even when field spacing differs.
+
+D208–D212 replay at 6133646 produced 14 failures and 5 passes. Calling the baseline parser with its original two arguments confirmed the missing-link rejection and omitted 3D controller. Three additional working-tree failures exposed a blank driver consuming the next line, conflicting drivers being accepted and a spaced CPU type being overlooked. All 19 fixture tests passed after correction with `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_hardware_inventory_rocm.py -q --tb=short`. Physical collection remains unverified.
+
+## Source verification by defect
+
+The baseline is `6133646`. The revisions below cover local fixtures and rendered tasks. Physical acceptance requires observations from the target hardware.
+
+| Defects | Revisions | Scope |
+|---|---|---|
+| D032–D035, D213–D216 | `d299acb` | Storage identity, sizing, capacity and network application |
+| D077–D078, D197–D203 | `283de21` | Backend-specific validation, fresh observations and commissioning |
+| D079–D085, D204–D207 | `283de21`, `18c29c7` | Hardware classification, collection and commissioning gates. The additional regression cases landed in `5901beb`. |
+| D086–D095 | `99f9917` | Tuning, telemetry and kernel checks |
+| D208–D212 | `18c29c7` | PCI devices, driver binding and ROCm inventory |
