@@ -298,6 +298,29 @@ returned only the two status fields and reported no change on retry.
 These checks exercised offline recovery only. No Vault initialization or
 unseal was attempted.
 
+### B07 history and compaction replay on 15 December 2026
+
+D248–D251, D316–D318 and D371 were exercised with the 76e6de7 test file
+and 6133646 contract, gateway and runtime packages. The baseline command
+`python -m pytest tests/test_responses_endpoint.py -q --tb=short -k 'history or compact or chained_instructions or single_turn or session_tier'`
+reported 44 failures, four passes and two teardown errors. The errors from
+closed TestClient portals are excluded. Both off-loop assertions failed
+before teardown. The baseline also raised database lock errors, retained
+expired history across namespaces, placed instructions after prior messages
+and allowed compaction without an older turn. These are case counts across
+overlapping defects, including later replay and summary controls.
+
+Ansible checked the running gateway WorkingDirectory against the production
+release directory on both hosts. The fetched orchestrator_gateway/asgi.py,
+orchestrator_gateway/responses.py, orchestrator_runtime/state.py and
+orchestrator_runtime/session_affinity.py matched 76e6de7 byte for byte.
+With each host's four files in its own copy of the remaining source and
+the controller virtual environment on PATH,
+`PYTHONPATH=/tmp/b23-red.oE82dzRt/deps python -m pytest tests/test_responses_endpoint.py -q --tb=short`
+passed 102 cases per host. The additional path provided httpx2 and httpcore2.
+The tests used synthetic inference and temporary SQLite storage. They did
+not exercise live inference or the hosts' installed Python dependencies.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
