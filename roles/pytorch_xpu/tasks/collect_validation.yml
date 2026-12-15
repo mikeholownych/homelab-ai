@@ -1,0 +1,43 @@
+---
+- name: Clear an earlier XPU result before collecting in a reused run directory
+  ansible.builtin.command:
+    argv:
+      - rm
+      - -f
+      - --
+      - "{{ local_ai_evidence_dir }}/xpu-validation.json"
+      - "{{ local_ai_evidence_dir }}/runtime.json"
+  changed_when: false
+  tags: [validation, runtime, operations, hardware]
+
+- name: Validate all devices using the active XPU runtime without promoting a new environment
+  ansible.builtin.command:
+    argv:
+      - "{{ pytorch_xpu_current }}/bin/python"
+      - "{{ pytorch_xpu_validator }}"
+      - --expected-count
+      - "{{ hardware_validation_expected.gpu.count_expected | string }}"
+      - --output
+      - "{{ local_ai_evidence_dir }}/runtime.json"
+      - --validation-output
+      - "{{ local_ai_evidence_dir }}/xpu-validation.json"
+  register: pytorch_xpu_probe
+  changed_when: false
+  # The validator emits structured failure evidence on exit 2. Preserve it for aggregation.
+  failed_when: >-
+    pytorch_xpu_probe.rc not in [0, 2] or
+    (pytorch_xpu_probe.rc == 2 and
+     (not pytorch_xpu_probe.stdout or (pytorch_xpu_probe.stdout | from_json).status != 'FAIL'))
+  tags: [validation, runtime, operations, hardware]
+
+- name: Read the newly written XPU evidence
+  ansible.builtin.slurp:
+    src: "{{ local_ai_evidence_dir }}/xpu-validation.json"
+  register: pytorch_xpu_result
+  tags: [validation, runtime, operations, hardware]
+
+- name: Require XPU evidence consistent with the probe outcome
+  ansible.builtin.assert:
+    that:
+      - (pytorch_xpu_result.content | b64decode | from_json).status == ('PASS' if pytorch_xpu_probe.rc == 0 else 'FAIL')
+  tags: [validation, runtime, operations, hardware]

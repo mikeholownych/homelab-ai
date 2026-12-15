@@ -53,6 +53,18 @@ def wrap_summary_value(raw: Any) -> Dict[str, Any]:
     return {"summary": str(raw), "value": raw}
 
 
+def _rocm_checks(profile: Dict[str, Any] | None) -> Dict[str, Any]:
+    if not profile or profile.get("compute_evidence_backend") != "rocm":
+        return {}
+    checks = {"gpu_kernel_driver": "amdgpu", "gpu_render_node": "/dev/dri/renderD*",
+              "rocm_gpu_agent": profile["gpu"].get("hsa_name", "gfx1151")}
+    npu = profile.get("npu", {})
+    if npu.get("required") is True:
+        checks.update(rocm_npu_agent=npu["hsa_name"], npu_kernel_module=npu["kernel_module"],
+                      npu_device_node=npu["device_node"])
+    return checks
+
+
 def _expected_harness_checks(profile: Dict[str, Any] | None) -> Dict[str, Dict[str, Any]]:
     """Derive harness expected values from the selected hardware profile.
 
@@ -76,7 +88,7 @@ def _expected_harness_checks(profile: Dict[str, Any] | None) -> Dict[str, Dict[s
     generation = (profile.get("pcie") or {}).get("host_link") or {}
     position = f"Gen{generation.get('expected_negotiated_generation')}" \
         if isinstance(generation.get("expected_negotiated_generation"), int) else "unknown"
-    return {
+    checks = {
         "cpu": {"category": "platform", "classification": "hardware", "severity": "blocking",
                 "summary": cpu_expected, "value": cpu_expected},
         "machine_model": {"category": "platform", "classification": "hardware", "severity": "blocking",
@@ -97,6 +109,14 @@ def _expected_harness_checks(profile: Dict[str, Any] | None) -> Dict[str, Dict[s
         "rebar": {"category": "bus", "classification": "hardware", "severity": "blocking",
                   "summary": "Resizable BAR Enabled", "value": True},
     }
+
+    rocm = _rocm_checks(profile)
+    if rocm:
+        del checks["level_zero"], checks["pytorch_xpu"]
+        for name, value in rocm.items():
+            checks[name] = {"category": "compute", "classification": "runtime", "severity": "blocking",
+                            "summary": f"{name} matches hardware profile", "value": value}
+    return checks
 
 
 def classify_drift(
@@ -131,6 +151,9 @@ def build_validation_document(
         generated_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     spec = {**REQUIRED_CHECKS_SPEC, **_expected_harness_checks(hardware_profile_spec)}
+    if _rocm_checks(hardware_profile_spec):
+        for name in ("level_zero", "pytorch_xpu", "intel_gpu_stack_status"):
+            spec.pop(name)
     checks: List[Dict[str, Any]] = []
     has_blocked = False
     has_fail = False
@@ -145,6 +168,10 @@ def build_validation_document(
         user_check = checks_data.get(check_id, {})
         status = user_check.get("status", "NOT_TESTED")
         severity = user_check.get("severity", check_spec["severity"])
+        if status not in ("PASS", "FAIL", "BLOCKED", "NOT_TESTED", "NOT_APPLICABLE"):
+            user_check = {**user_check, "observed": wrap_summary_value(f"Invalid check status: {status!r}")}
+            severity = check_spec["severity"]
+            status = "FAIL"
         
         expected_raw = user_check.get("expected", {"summary": check_spec["summary"], "value": check_spec["value"]})
         if status == "NOT_TESTED":
@@ -257,28 +284,57 @@ def discover_evidence_checks(
 
     search_dirs = [ev_path, ev_path / "manual"]
 
-    for name, rules in (("hardware.json", _HARDWARE_RULES), ("pci.json", _PCI_RULES)):
+    hardware_rules = _HARDWARE_RULES.copy()
+    rocm = _rocm_checks(profile_spec)
+    if rocm:
+        del hardware_rules["level_zero_detected"]
+        hardware_rules.update({name: name for name in rocm})
+
+    for name, rules in (("hardware.json", hardware_rules), ("pci.json", _PCI_RULES)):
         found = next((d / name for d in search_dirs if (d / name).exists()), None)
         if found is None:
             continue
         try:
             records = json.loads(found.read_text(encoding="utf-8")).get("checks", [])
+            if not isinstance(records, list) or any(
+                not isinstance(row, dict) or not isinstance(row.get("rule"), str) for row in records
+            ):
+                raise ValueError("invalid hardware check list")
         except (OSError, ValueError, AttributeError) as error:
             for check_id in rules.values():
                 checks_data.setdefault(check_id, _unreadable(found.name, error))
             continue
+        collected = {}
         for record in records:
-            check_id = rules.get(record.get("rule")) if isinstance(record, dict) else None
-            if check_id and check_id not in checks_data:
-                checks_data[check_id] = _evidence_check(record.get("status"), record.get("expected"),
-                                                        record.get("observed"), found.name)
+            check_id = rules.get(record["rule"])
+            if not check_id or check_id in checks_data:
+                continue
+            if check_id in collected:
+                collected[check_id] = _evidence_check("FAIL", "one observation", "duplicate rule", found.name)
+            else:
+                collected[check_id] = _evidence_check(
+                    record.get("status"), record.get("expected"), record.get("observed"), found.name
+                )
+        checks_data.update(collected)
 
-    xpu_file = next((d / "xpu-validation.json" for d in search_dirs if (d / "xpu-validation.json").exists()), None)
-    if xpu_file is not None and "pytorch_xpu" not in checks_data:
+    if rocm:
+        return checks_data
+    xpu_file = ev_path / "xpu-validation.json"
+    if xpu_file.exists() and "pytorch_xpu" not in checks_data:
         try:
             doc = json.loads(xpu_file.read_text(encoding="utf-8"))
-            checks_data["pytorch_xpu"] = _evidence_check(doc.get("status"), doc.get("expected_device_count"),
-                                                         doc.get("device_count"), xpu_file.name)
+            expected = (profile_spec or {}).get("gpu", {}).get("count_expected", 2)
+            observed = doc.get("observed_count", doc.get("device_count"))
+            status = doc.get("status")
+            if str(status).lower() == "pass" and (
+                type(observed) is not int or observed != expected
+                or doc.get("expected_count", doc.get("expected_device_count", expected)) != expected
+                or doc.get("device_count", observed) != observed
+                or doc.get("physical_acceptance", True) is not True
+                or "target_device_index" in doc
+            ):
+                status = "FAIL"
+            checks_data["pytorch_xpu"] = _evidence_check(status, expected, observed, xpu_file.name)
         except (OSError, ValueError, AttributeError) as error:
             checks_data["pytorch_xpu"] = _unreadable(xpu_file.name, error)
 
@@ -372,6 +428,8 @@ def _inference_check(evidence: Path, workers: list[str], window_hours: float, no
             record = json.loads(line)
         except ValueError:
             continue
+        if not isinstance(record, dict):
+            continue
         if record.get("event") != "response_validated" or record.get("termination") not in ("stop", "tool_calls"):
             continue
         worker, at = record.get("worker_id"), str(record.get("recorded_at", ""))
@@ -379,8 +437,11 @@ def _inference_check(evidence: Path, workers: list[str], window_hours: float, no
             when = datetime.datetime.fromisoformat(at)
         except ValueError:
             continue
-        if worker in workers and when >= cutoff and at > last.get(worker, ""):
-            last[worker] = at
+        if when.tzinfo is None or worker not in workers or not cutoff <= when <= now:
+            continue
+        stamp = when.astimezone(datetime.timezone.utc).isoformat(timespec="microseconds")
+        if stamp > last.get(worker, ""):
+            last[worker] = stamp
     missing = [w for w in workers if w not in last]
     observed = ", ".join(f"{w} {last[w][:19]}Z" for w in workers if w in last)
     if missing:
@@ -398,17 +459,23 @@ def _gpu_stack_check(checks_data: Dict[str, Dict[str, Any]], os_release: Path) -
     """The B65 stack acceptance checklist (docs/intel-gpu.md), item by item, from observations only."""
     try:
         release = dict(line.split("=", 1) for line in os_release.read_text(encoding="utf-8").splitlines() if "=" in line)
-        # VERSION carries the point release ("26.04.1 LTS (...)"); VERSION_ID only "26.04".
-        version_id = (re.match(r"\d+(\.\d+)*", release.get("VERSION", "").strip('"'))
-                      or re.match(r"\d+(\.\d+)*", release.get("VERSION_ID", "").strip('"')))
-        version_id = version_id.group(0) if version_id else ""
-    except OSError:
-        version_id = ""
+    except (OSError, UnicodeError):
+        release = {}
+    distribution = release.get("ID", "").strip().strip("'\"")
+    # VERSION carries the point release ("26.04.1 LTS (...)"); VERSION_ID only "26.04".
+    pattern = r"[0-9]{2}\.[0-9]{2}(?:\.[0-9]{1,3})?" if distribution == "ubuntu" else r"\d+(?:\.\d+)*"
+    version = (re.match(pattern + r"(?=\s|$)", release.get("VERSION", "").strip("'\""))
+               or re.fullmatch(pattern, release.get("VERSION_ID", "").strip("'\"")))
+    version_id = version.group(0) if version else ""
+    identity = "Ubuntu" if distribution == "ubuntu" else distribution or "unknown"
     kernel = os.uname().release
     def from_check(check_id: str) -> str:
         return checks_data.get(check_id, {}).get("status", "NOT_TESTED")
-    release_ok = _version_at_least(version_id if version_id.count(".") >= 2 else version_id + ".0", (24, 4, 4)) \
-        if version_id else None
+    release_ok = None
+    if distribution and distribution != "ubuntu":
+        release_ok = False
+    elif distribution == "ubuntu" and version_id:
+        release_ok = _version_at_least(version_id, (24, 4, 4))
     items = {
         "ubuntu>=24.04.4": "NOT_TESTED" if release_ok is None else ("PASS" if release_ok else "FAIL"),
         "kernel>=6.17": {None: "NOT_TESTED", True: "PASS", False: "FAIL"}[_version_at_least(kernel, (6, 17))],
@@ -420,9 +487,9 @@ def _gpu_stack_check(checks_data: Dict[str, Dict[str, Any]], os_release: Path) -
     }
     status = "FAIL" if "FAIL" in items.values() else ("PASS" if set(items.values()) == {"PASS"} else "NOT_TESTED")
     return {"status": status, "expected": wrap_summary_value("acceptance checklist passes in place"),
-            "observed": wrap_summary_value(f"Ubuntu {version_id or '?'}, kernel {kernel}; "
+            "observed": wrap_summary_value(f"{identity} {version_id or '?'}, kernel {kernel}; "
                                            + ", ".join(f"{k} {v}" for k, v in items.items())),
-            "evidence_refs": ["/etc/os-release", "uname -r", "gpu_count", "gpu_model", "level_zero", "pytorch_xpu"]}
+            "evidence_refs": [str(os_release), "uname -r", "gpu_count", "gpu_model", "level_zero", "pytorch_xpu"]}
 
 
 def observe_live_checks(
@@ -521,7 +588,7 @@ def main() -> int:
                                       reconcile_stamp=args.reconcile_stamp, vault_config=args.vault_config,
                                       reconcile_max_age_hours=args.reconcile_max_age_hours,
                                       inference_workers=args.inference_worker, gateway_evidence=args.gateway_evidence,
-                                      gpu_stack_gate=args.gpu_stack_gate)
+                                      gpu_stack_gate=args.gpu_stack_gate and not _rocm_checks(profile_spec))
 
     doc = build_validation_document(
         node_id=args.node_id,

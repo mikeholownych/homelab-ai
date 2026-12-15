@@ -399,12 +399,340 @@ def test_gpu_stack_gate_evaluates_each_checklist_item_from_observations(tmp_path
     passing = {c: {"status": "PASS"} for c in ("gpu_count", "gpu_model", "level_zero", "pytorch_xpu")}
     os_release = tmp_path / "os-release"
     monkeypatch.setattr(mod.os, "uname", lambda: type("U", (), {"release": "7.0.0-38-generic"})())
-    os_release.write_text('VERSION_ID="26.04"\nVERSION="26.04.1 LTS (Resolute Raccoon)"\n')
+    os_release.write_text('ID=ubuntu\nVERSION_ID="26.04"\nVERSION="26.04.1 LTS (Resolute Raccoon)"\n')
     result = mod._gpu_stack_check(passing, os_release)
     assert result["status"] == "PASS" and "Ubuntu 26.04.1, kernel 7.0.0-38-generic" in result["observed"]["value"]
-    os_release.write_text('VERSION_ID="24.04"\nVERSION="24.04.3 LTS (Noble Numbat)"\n')
+    os_release.write_text('ID=ubuntu\nVERSION_ID="24.04"\nVERSION="24.04.3 LTS (Noble Numbat)"\n')
     assert mod._gpu_stack_check(passing, os_release)["status"] == "FAIL"  # below the 24.04.4 minimum
-    os_release.write_text('VERSION_ID="24.04"\nVERSION="24.04.4 LTS (Noble Numbat)"\n')
+    os_release.write_text('ID=ubuntu\nVERSION_ID="24.04"\nVERSION="24.04.4 LTS (Noble Numbat)"\n')
     assert mod._gpu_stack_check(passing, os_release)["status"] == "PASS"
     assert mod._gpu_stack_check({**passing, "pytorch_xpu": {"status": "NOT_TESTED"}}, os_release)["status"] == "NOT_TESTED"
     assert mod._gpu_stack_check({**passing, "level_zero": {"status": "FAIL"}}, os_release)["status"] == "FAIL"
+
+
+@pytest.mark.parametrize("fixture, status", [("healthy", "PASS"), ("npu_missing", "BLOCKED")])
+def test_rocm_classifier_to_aggregate(tmp_path, fixture, status):
+    import sys
+
+    mod = load_aggregator()
+    profile = yaml.safe_load((REPO_ROOT / "profiles/hardware/ms_s1_max_strix_halo.yml").read_text())
+    path = tmp_path / "expected.json"
+    path.write_text(json.dumps(profile))
+    result = subprocess.run([sys.executable, str(REPO_ROOT / "roles/hardware_validation/files/classify_hardware.py"),
+                             "--profile", str(path), "--output-dir", str(tmp_path), "--observed",
+                             str(REPO_ROOT / f"tests/fixtures/hardware/ms_s1_max_{fixture}.json")], timeout=10)
+    assert result.returncode in (0, 2)
+    (tmp_path / "xpu-validation.json").write_text('{"status": "FAIL"}')
+
+    def report():
+        checks = mod.discover_evidence_checks(tmp_path, profile, {})
+        assert "pytorch_xpu" not in checks
+        doc = mod.build_validation_document(node_id="ai-ms-s1-max-01", hardware_profile=profile["profile_name"],
+                                            hardware_profile_spec=profile, environment="production",
+                                            simulated=True, git_sha="0" * 40, checks_data=checks)
+        jsonschema.validate(doc, load_schema())
+        return {row["id"]: row for row in doc["checks"]}
+
+    rows = report()
+    assert not {"level_zero", "pytorch_xpu", "intel_gpu_stack_status"}.intersection(rows)
+    for name in ("gpu_kernel_driver", "gpu_render_node", "rocm_gpu_agent"):
+        assert rows[name]["status"] == "PASS"
+        assert rows[name]["evidence_refs"] == ["hardware.json"]
+    assert rows["rocm_npu_agent"]["status"] == status
+    assert rows["npu_device_node"]["status"] == status
+    assert "npu_kernel_module" in rows
+    (tmp_path / "hardware.json").unlink()
+    assert report()["rocm_gpu_agent"]["status"] == "NOT_TESTED"
+
+
+def test_independent_validation_collects_only_intel_current_runtime(tmp_path):
+    import os
+    import sys
+
+    play = yaml.safe_load((REPO_ROOT / "playbooks/validate.yml").read_text())[0]
+    tasks = play["post_tasks"]
+    collector = next(task for task in tasks if task.get("ansible.builtin.include_role", {}).get("name") == "pytorch_xpu")
+    assert tasks.index(collector) < next(i for i, task in enumerate(tasks)
+                                         if task.get("ansible.builtin.include_role", {}).get("name") == "validation")
+    current = tmp_path / "current/bin"
+    current.mkdir(parents=True)
+    (current / "python").symlink_to(sys.executable)
+    stub = tmp_path / "probe.py"
+    stub.write_text("""import json, pathlib, sys
+assert sys.argv[1:3] == ['--expected-count', '2']
+for flag in ('--output', '--validation-output'):
+    pathlib.Path(sys.argv[sys.argv.index(flag)+1]).write_text(json.dumps(
+        dict(status='PASS', expected_count=2, observed_count=2, physical_acceptance=True)))
+""")
+    plays = []
+    for backend in ("level_zero", "rocm"):
+        (tmp_path / backend).mkdir()
+        profile = _load_d5820_profile() if backend == "level_zero" else {"compute_evidence_backend": backend}
+        plays.append(dict(hosts="localhost", connection="local", gather_facts=False, tasks=[collector],
+                          vars=dict(hardware_validation_expected=profile, local_ai_evidence_dir=str(tmp_path / backend),
+                                    pytorch_xpu_current=str(current.parent), pytorch_xpu_validator=str(stub))))
+    local = tmp_path / "play.yml"
+    local.write_text(yaml.safe_dump(plays))
+
+    def collect():
+        return subprocess.run([str(REPO_ROOT / ".venv/bin/ansible-playbook"), "-i", "localhost,", str(local),
+                               "--tags", "validation"], cwd=tmp_path, capture_output=True, text=True, timeout=40,
+                              env={**os.environ, "ANSIBLE_CONFIG": str(REPO_ROOT / "ansible.cfg"),
+                                   "ANSIBLE_BECOME": "false", "ANSIBLE_CACHE_PLUGIN": "memory"})
+
+    result = collect()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not list((tmp_path / "rocm").iterdir())
+    mod = load_aggregator()
+    directory = tmp_path / "level_zero"
+    assert (directory / "runtime.json").exists()
+    row = mod.discover_evidence_checks(directory, _load_d5820_profile(), {})["pytorch_xpu"]
+    assert row["status"] == "PASS" and row["expected"]["value"] == row["observed"]["value"] == 2
+    stub.write_text("pass\n")
+    assert collect().returncode != 0
+    assert not (directory / "xpu-validation.json").exists()
+    assert not (directory / "runtime.json").exists()
+    # Python also returns 2 when the validator is absent. A prior PASS must not survive as fresh evidence.
+    stub.unlink()
+    assert collect().returncode != 0
+    stub.write_text("""import json, pathlib, sys
+failure = json.dumps(dict(status="FAIL", expected_count=2, observed_count=0))
+pathlib.Path(sys.argv[sys.argv.index("--validation-output")+1]).write_text(failure)
+print(failure)
+sys.exit(2)
+""")
+    assert collect().returncode == 0
+    assert mod.discover_evidence_checks(directory, _load_d5820_profile(), {})["pytorch_xpu"]["status"] == "FAIL"
+    (directory / "xpu-validation.json").write_text('{"status":"PASS","observed_count":1,"expected_count":1}')
+    assert mod.discover_evidence_checks(directory, _load_d5820_profile(), {})["pytorch_xpu"]["status"] == "FAIL"
+
+
+@pytest.mark.parametrize("status", ["UNKNOWN", None, [], "pass"])
+def test_unknown_blocking_status_cannot_pass(status):
+    mod = load_aggregator()
+    checks = {name: {"status": "PASS"} for name in mod.REQUIRED_CHECKS_SPEC}
+    checks["gpu_count"]["status"] = status
+    doc = mod.build_validation_document(node_id="test", environment="production", hardware_profile="p620_dual_b65",
+                                        git_sha="0" * 40, simulated=True, checks_data=checks)
+    assert doc["status"] == "BLOCKED"
+
+
+@pytest.mark.parametrize("timestamp", ["2026-10-11T00:00:01Z", "2026-10-10T23:00:00", "2026-10-11T02:00:00+01:00"])
+def test_invalid_completion_time_is_not_recent(timestamp, tmp_path):
+    import datetime as dt
+
+    chain = tmp_path / "chain"
+    chain.write_text(json.dumps(dict(event="response_validated", worker_id="gpu", termination="stop",
+                                     recorded_at=timestamp)))
+    now = dt.datetime(2026, 10, 11, tzinfo=dt.timezone.utc)
+    assert load_aggregator()._inference_check(chain, ["gpu"], 24, now)["status"] == "NOT_TESTED"
+
+
+def commission_play(phase):
+    return next(play for play in yaml.safe_load((REPO_ROOT / "playbooks/commission.yml").read_text())
+                if phase in play["tags"])
+
+
+def test_commission_acceptance_guards():
+    phase = commission_play("omix")
+    assert "ansible.builtin.fail" in phase["tasks"][-1]
+    for tag in ("pytorch_xpu", "inference"):
+        checkpoint = commission_play(tag)["tasks"][-1]
+        assert "when" in checkpoint and "rc" in str(checkpoint["when"])
+    assert "force: false" not in (REPO_ROOT / "playbooks/commission.yml").read_text()
+
+
+@pytest.mark.parametrize("drift", [False, True])
+def test_baseline_checkpoint_requires_unchanged_second_run(tmp_path, drift):
+    import os
+    import shutil
+
+    play = commission_play("baseline_idempotency")
+    play.update(hosts="localhost", connection="local", gather_facts=False)
+    for role in ("base_os", "time_sync", "networking", "users", "ssh", "security"):
+        folder = tmp_path / "roles" / role / "tasks"
+        folder.mkdir(parents=True)
+        task = {"ansible.builtin.debug": {"msg": role}, "changed_when": False}
+        if role == "security":
+            task = {"ansible.builtin.copy": {"dest": str(tmp_path / "state"), "content": "ok"},
+                    "changed_when": "true" if drift else "baseline_copy.changed", "register": "baseline_copy"}
+        (folder / "main.yml").write_text(yaml.safe_dump([task]))
+    for resource in ("strategy_plugins", "commission"):
+        source = REPO_ROOT / "playbooks" / resource
+        if source.exists():
+            shutil.copytree(source, tmp_path / resource)
+    checkpoint = tmp_path / "baseline_idempotency.json"
+    checkpoint.write_text('{"status":"pass","stale":true}')
+    local = tmp_path / "commission.yml"
+    local.write_text(yaml.safe_dump([play]))
+    for path in tmp_path.rglob("*.yml"):
+        path.write_text(path.read_text().replace("/var/lib/local-ai/evidence/checkpoints", str(tmp_path))
+                        .replace("owner: root", "owner: null").replace("group: root", "group: null"))
+    result = subprocess.run([REPO_ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", local,
+                             "--tags", "baseline_idempotency"], cwd=tmp_path, capture_output=True,
+                            text=True, timeout=45, env={**os.environ, "ANSIBLE_BECOME": "false",
+                                                        "ANSIBLE_CACHE_PLUGIN": "memory"})
+    record = json.loads(checkpoint.read_text())
+    if drift:
+        assert result.returncode != 0 and "second baseline pass" in result.stdout, result.stdout + result.stderr
+        assert record["status"] != "pass"
+    else:
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert record["status"] == "pass" and record["second_pass_changes"] == 0
+
+
+@pytest.mark.parametrize("scenario,services,inference", [
+    ("healthy", "PASS", "PASS"),
+    ("gpu0-down", "FAIL", "PASS"),
+    ("gpu1-down", "FAIL", "PASS"),
+    ("gpu1-missing", "PASS", "NOT_TESTED"),
+    ("at-cutoff", "PASS", "PASS"),
+    ("before-cutoff", "PASS", "NOT_TESTED"),
+    ("after-now", "PASS", "NOT_TESTED"),
+    ("rollback-only", "PASS", "NOT_TESTED"),
+    ("invalid-time", "PASS", "NOT_TESTED"),
+])
+def test_production_local_validation_targets(tmp_path, monkeypatch, scenario, services, inference):
+    import datetime as dt
+
+    host = yaml.safe_load((REPO_ROOT / "inventory/production/host_vars/ai-5820-01.yml").read_text())
+    gpu0 = host["llama_cpp_container_workers"]["worker1"]
+    active = {w["worker_id"] for w in host["orchestrator_gateway_workers"]
+              if w.get("state") != "stopped" and w["endpoint"].startswith("http://127.0.0.1:")}
+    retired = host["vllm_xpu_workers"]["worker1"]["service_name"]
+    mod = load_aggregator()
+    inactive = {retired}
+    if scenario == "gpu0-down":
+        inactive.add(gpu0["service_name"])
+    elif scenario == "gpu1-down":
+        inactive.add(host["strata_worker_service_name"])
+    monkeypatch.setattr(mod, "_systemctl", lambda verb, unit: "inactive" if unit in inactive else "active")
+    now = dt.datetime(2026, 12, 15, tzinfo=dt.timezone.utc)
+    rows = []
+    for worker in sorted(active):
+        times = ["2026-12-15T01:00:00+01:00"]
+        if scenario == "gpu1-missing" and worker != gpu0["worker_id"]:
+            continue
+        if scenario == "at-cutoff":
+            times = ["2026-12-14T00:00:00Z"]
+        elif scenario == "before-cutoff":
+            times = ["2026-12-13T23:59:59.999999Z"]
+        elif scenario == "after-now":
+            times = ["2026-12-15T00:00:00.000001Z"]
+        if worker == gpu0["worker_id"]:
+            if scenario == "rollback-only":
+                worker = "b0-live-vllm-worker1"
+            else:
+                if scenario == "invalid-time":
+                    times.clear()
+                times.extend(["2030-01-01T00:00:00Z", "2026-12-14T23:59:00"])
+        rows.extend(dict(event="response_validated", worker_id=worker, termination="stop", recorded_at=t)
+                    for t in times)
+    chain = tmp_path / "chain.jsonl"
+    chain.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    checks = mod.observe_live_checks({}, required_units=host["validation_required_units"],
+                                     reconcile_stamp=None, vault_config=None,
+                                     inference_workers=host["validation_inference_workers"],
+                                     gateway_evidence=str(chain), now=now)
+    assert checks["required_services"]["status"] == services
+    assert checks["single_gpu_inference"]["status"] == inference
+    assert set(host["validation_inference_workers"]) == active
+    assert {gpu0["service_name"], host["strata_worker_service_name"]} <= set(host["validation_required_units"])
+    assert retired not in host["validation_required_units"]
+
+
+@pytest.mark.parametrize("release,expected,identity", [
+    ('ID=fedora\nVERSION_ID="42"\n', "FAIL", "fedora 42"),
+    ('ID=linuxmint\nID_LIKE="ubuntu debian"\nVERSION_ID=26.04\n', "FAIL", "linuxmint 26.04"),
+    ('VERSION_ID="26.04"\n', "NOT_TESTED", "unknown 26.04"),
+    ('ID="ubuntu"\n', "NOT_TESTED", "Ubuntu ?"),
+    ('ID="ubuntu"\nVERSION_ID="26.04"\n', "PASS", "Ubuntu 26.04"),
+    ('ID=ubuntu\nVERSION_ID="42"\n', "NOT_TESTED", "Ubuntu ?"),
+    ('ID=ubuntu\nVERSION_ID="26.04bad"\n', "NOT_TESTED", "Ubuntu ?"),
+    ('ID=ubuntu\nVERSION="24.04.4rc1"\n', "NOT_TESTED", "Ubuntu ?"),
+])
+def test_gpu_stack_distribution_identity(tmp_path, monkeypatch, release, expected, identity):
+    mod = load_aggregator()
+    passing = {key: {"status": "PASS"} for key in ("gpu_count", "gpu_model", "level_zero", "pytorch_xpu")}
+    monkeypatch.setattr(mod.os, "uname", lambda: type("U", (), {"release": "6.17.0"})())
+    path = tmp_path / "os-release"
+    path.write_text(release)
+    result = mod._gpu_stack_check(passing, path)
+    assert result["status"] == expected
+    assert result["observed"]["value"].startswith(identity + ", kernel ")
+    assert str(path) in result["evidence_refs"]
+
+
+def test_commission_drops_previous_runtime_results(tmp_path):
+    import os
+
+    plays = []
+    for tag in ("pytorch_xpu", "inference"):
+        phase = commission_play(tag)
+        checkpoint = phase["tasks"][-1]
+        conditions = checkpoint["when"]
+        resets = [task for task in phase["pre_tasks"] if "ansible.builtin.set_fact" in task]
+        previous = {key: {"rc": 0} for key in (
+            "pytorch_xpu_promotion", "pytorch_xpu_commission_validation",
+            "vllm_xpu_live_validation_run", "llama_cpp_sycl_live_validation_run")}
+        plays.append(dict(hosts="localhost", connection="local", gather_facts=False,
+                          vars=dict(capabilities=dict(gpu=True, inference=tag == "inference"),
+                                    runtime_profiles=dict(vllm=dict(enabled=True))),
+                          tasks=[{"ansible.builtin.set_fact": previous}, *resets,
+                                 {"ansible.builtin.debug": {"msg": "accepted"}, "when": conditions,
+                                  "register": "attempt"},
+                                 {"ansible.builtin.assert": {"that": ["attempt is skipped"]}}]))
+        fresh = ("pytorch_xpu_promotion", "pytorch_xpu_commission_validation") if tag == "pytorch_xpu" else (
+            "vllm_xpu_live_validation_run",)
+        for invalid in ({"rc": False}, {"rc": 0, "skipped": True}, {"rc": 0, "failed": True}):
+            plays[-1]["tasks"].extend([
+                {"ansible.builtin.set_fact": {
+                    "capabilities": {"gpu": True, "inference": True}, **dict.fromkeys(fresh, invalid)}},
+                {"ansible.builtin.debug": {"msg": "accepted"}, "when": conditions, "register": "attempt"},
+                {"ansible.builtin.assert": {"that": ["attempt is skipped"]}},
+            ])
+        plays[-1]["tasks"].extend([
+            {"ansible.builtin.set_fact": {"capabilities": {"gpu": True, "inference": True}}},
+            *[{"ansible.builtin.command": "/bin/true", "register": key} for key in fresh],
+            {"ansible.builtin.assert": {"that": conditions}},
+        ])
+    local = tmp_path / "attempt.yml"
+    local.write_text(yaml.safe_dump(plays))
+    result = subprocess.run([REPO_ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", local],
+                            cwd=tmp_path, capture_output=True, text=True, timeout=30,
+                            env={**os.environ, "ANSIBLE_BECOME": "false", "ANSIBLE_CACHE_PLUGIN": "memory"})
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_reboot_marker_stops_commissioning(tmp_path):
+    import os
+
+    tasks = commission_play("omix")["tasks"]
+    marker = tmp_path / "reboot-required"
+    probe = next(t for t in tasks if t.get("register") == "commission_reboot_stat")
+    probe["ansible.builtin.stat"]["path"] = str(marker)
+    fact = next(t for t in tasks if "reboot_required" in t.get("ansible.builtin.set_fact", {}))
+    play = dict(hosts="localhost", connection="local", gather_facts=False,
+                vars=dict(capabilities=dict(gpu=True)), tasks=[probe, fact, tasks[-1]])
+    local = tmp_path / "reboot.yml"
+    local.write_text(yaml.safe_dump([play]))
+    for pending in (False, True):
+        if pending:
+            marker.touch()
+        result = subprocess.run([REPO_ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", local],
+                                cwd=tmp_path, capture_output=True, text=True, timeout=30,
+                                env={**os.environ, "ANSIBLE_BECOME": "false", "ANSIBLE_CACHE_PLUGIN": "memory"})
+        assert (result.returncode != 0) == pending, result.stdout + result.stderr
+        assert ("Reboot is required after OMIX" in result.stdout) == pending
+
+
+@pytest.mark.parametrize("records,status", [
+    ([{"rule": "rocm_gpu_agent", "status": "PASS"}, {"rule": "rocm_gpu_agent", "status": "FAIL"}], "FAIL"),
+    (None, "NOT_TESTED"),
+    ([{"rule": ["rocm_gpu_agent"], "status": "PASS"}], "NOT_TESTED"),
+])
+def test_rocm_ambiguous_hardware_evidence(tmp_path, records, status):
+    profile = yaml.safe_load((REPO_ROOT / "profiles/hardware/ms_s1_max_strix_halo.yml").read_text())
+    (tmp_path / "hardware.json").write_text(json.dumps({"checks": records}))
+    checks = load_aggregator().discover_evidence_checks(tmp_path, profile, {})
+    assert checks["rocm_gpu_agent"]["status"] == status

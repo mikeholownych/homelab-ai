@@ -24,6 +24,14 @@
     - role: os_tuning
       tags: [validation, tuning, operations]
   post_tasks:
+    - name: Collect current PyTorch XPU evidence before aggregation
+      ansible.builtin.include_role:
+        name: pytorch_xpu
+        tasks_from: collect_validation
+      when:
+        - hardware_validation_expected.compute_evidence_backend | default('level_zero') == 'level_zero'
+        - not ansible_check_mode
+      tags: [validation, runtime, operations]
     - name: Run independent validation aggregation after tuning discovery
       ansible.builtin.include_role:
         name: validation

@@ -4,6 +4,7 @@
 import argparse
 import json
 from pathlib import Path
+from uuid import UUID
 
 
 def _check(rule, expected, observed, passed, severity, rationale):
@@ -17,6 +18,34 @@ def _norm_id(val):
         return ""
     s = str(val).lower().strip()
     return s[2:] if s.startswith("0x") else s
+
+
+_UUID_KEYS = ("level_zero_uuid", "uuid", "device_uuid", "deviceUuid", "deviceUUID")
+
+
+def _device_uuid(device: dict) -> str | None:
+    values = [device[key] for key in _UUID_KEYS if device.get(key) is not None]
+    if not values or not all(isinstance(value, str) and value.strip() for value in values):
+        return None
+    normalized = set()
+    for value in values:
+        identifier = value.strip().lower()
+        try:
+            normalized.add(str(UUID(identifier)))
+        except ValueError:
+            # Preserve opaque identifiers emitted by other diagnostics.
+            normalized.add(identifier)
+    return normalized.pop() if len(normalized) == 1 else None
+
+
+def _ordinal(value: object) -> int | None:
+    if type(value) is int and value >= 0:
+        return value
+    if isinstance(value, str):
+        digits = value.removeprefix("xpu:")
+        if digits.isascii() and digits.isdecimal() and len(digits) <= 9:
+            return int(digits)
+    return None
 
 
 def classify(profile, observed):
@@ -77,7 +106,9 @@ def classify(profile, observed):
     pci_bdfs = {str(gpu.get("bdf", "")).lower() for gpu in approved_gpus}
     level_zero_by_bdf = {str(device.get("bdf", "")).lower(): device for device in level_zero
                          if device.get("bdf")}
-    trustworthy_l0 = (len(level_zero) == expected_gpus and set(level_zero_by_bdf) == pci_bdfs and
+    raw_uuids = {_device_uuid(device) for device in level_zero}
+    trustworthy_l0 = (None not in raw_uuids and len(raw_uuids) == expected_gpus and
+                      len(level_zero) == expected_gpus and set(level_zero_by_bdf) == pci_bdfs and
                       all(device.get("memory_source") == "level_zero_global_memory"
                           for device in level_zero))
     gpu_memory = [level_zero_by_bdf.get(bdf, {}).get("memory_gib") for bdf in sorted(pci_bdfs)]
@@ -102,9 +133,13 @@ def classify(profile, observed):
         kernel_driver = gpu.get("kernel_driver") or pci_dev.get("kernel_driver")
         drm_card = gpu.get("drm_card") or pci_dev.get("drm_card")
         render_node = gpu.get("render_node") or pci_dev.get("render_node")
-        l0_uuid = (gpu.get("level_zero_uuid") or l0_dev.get("level_zero_uuid") or
-                   l0_dev.get("uuid") or l0_dev.get("device_uuid"))
-        xpu_ordinal = gpu.get("xpu_ordinal") if gpu.get("xpu_ordinal") is not None else pci_dev.get("xpu_ordinal")
+        l0_uuid = _device_uuid(l0_dev)
+        for record in (gpu, pci_dev):
+            if any(record.get(key) is not None for key in _UUID_KEYS) and _device_uuid(record) != l0_uuid:
+                l0_uuid = None
+        ordinals = {_ordinal(record["xpu_ordinal"]) for record in (gpu, pci_dev, l0_dev)
+                    if record.get("xpu_ordinal") is not None}
+        xpu_ordinal = ordinals.pop() if len(ordinals) == 1 else None
         correlated_gpus.append({
             "pci_bdf": bdf if bdf else None,
             "pci_id": pci_id,
@@ -128,8 +163,7 @@ def classify(profile, observed):
         and len(corr_cards) == expected_gpus and len(set(corr_cards)) == expected_gpus
         and len(corr_uuids) == expected_gpus and len(set(corr_uuids)) == expected_gpus
         and len(level_zero) == expected_gpus and set(level_zero_by_bdf) == set(corr_bdfs)
-        and (len(corr_xpu) == 0 or (len(corr_xpu) == expected_gpus
-                                   and len(set(str(x) for x in corr_xpu)) == expected_gpus))
+        and set(corr_xpu) == set(range(expected_gpus))
         and all(c["pci_bdf"] and c["render_node"] and c["drm_card"] and c["level_zero_uuid"]
                 for c in correlated_gpus)
     )
@@ -154,7 +188,10 @@ def classify(profile, observed):
 def _above_4g_check(profile, observed):
     above4g = observed.get("firmware", {}).get("above_4g_decoding", {})
     above4g_value = above4g.get("value") if isinstance(above4g, dict) else None
-    if above4g_value is None:
+    source = above4g.get("source") if isinstance(above4g, dict) else None
+    if above4g_value is None or (above4g_value is True and (
+            not isinstance(source, str) or not source.strip() or source.strip().lower() == "unknown"
+            or above4g.get("confidence") != "authoritative")):
         return {"rule": "above_4g_decoding_enabled", "expected": True, "observed": above4g,
                 "status": profile["firmware"]["above_4g_decoding"]["undiscoverable_status"],
                 "severity": "informational",
@@ -211,7 +248,10 @@ def _memory_psu_checks(profile, observed):
 
 
 def _finalize(profile, observed, checks):
-    simulated = observed.get("simulated") is True
+    simulated = observed.get("simulated") is not False
+    if type(observed.get("simulated")) is not bool:
+        checks.append(_check("simulation_provenance", "explicit boolean", observed.get("simulated"),
+                             False, "blocking", "Physical evidence must explicitly declare simulated=false."))
     blocking = any(item["status"] == "fail" and item["severity"] == "blocking" for item in checks)
     warning = any(item["status"] == "fail" and item["severity"] == "warning" for item in checks)
     required_incomplete = (
@@ -269,7 +309,8 @@ def _classify_rocm(profile, observed, checks, approved_gpus, approved_pci):
     if npu.get("required") is True:
         npu_obs = observed.get("npu", {})
         npu_agents = [a for a in agents if a.get("name") == npu["hsa_name"]]
-        checks.append(_check("rocm_npu_agent", npu["hsa_name"], npu_agents, len(npu_agents) >= 1,
+        checks.append(_check("rocm_npu_agent", {"name": npu["hsa_name"], "device_type": "DSP"}, npu_agents,
+                             bool(npu_agents) and all(a.get("device_type") == "DSP" for a in npu_agents),
                              "blocking", "ROCm must enumerate the NPU HSA agent for this profile."))
         checks.append(_check("npu_kernel_module", npu.get("kernel_module"),
                              npu_obs.get("kernel_module_loaded"),
@@ -327,14 +368,15 @@ def main():
         unproven = [item for item in relevant if item["status"] == "not_tested"]
         severity = "blocking" if any(item["severity"] == "blocking" for item in failed) else \
             "warning" if failed else "informational"
-        return {"simulated": observed.get("simulated", False), "expected": expected, "observed": actual,
+        return {"simulated": result["simulated"], "expected": expected, "observed": actual,
                 "severity": severity, "status": "fail" if failed else "not_tested" if unproven else "pass",
                 "rationale": rationale,
                 "checks": relevant}
 
     documents = {
         "hardware.json": evidence(profile, observed,
-                                  {"machine_model", "cpu_model", "gpu_count", "gpu_model_match",
+                                  {"simulation_provenance", "machine_model", "cpu_model", "gpu_count",
+                                   "gpu_model_match",
                                    "gpu_memory", "level_zero_detected", "unexpected_gpu_devices",
                                    "dual_bdf_correlation", "gpu_kernel_driver", "gpu_render_node",
                                    "rocm_gpu_agent", "rocm_npu_agent", "npu_kernel_module",
@@ -354,7 +396,8 @@ def main():
     for name, document in documents.items():
         (output / name).write_text(json.dumps(document, indent=2, sort_keys=True) + "\n")
     print(json.dumps(result, separators=(",", ":")))
-    raise SystemExit(2 if result["status"] == "blocking" else 3 if result["status"] == "not_tested" else 0)
+    exit_codes = {"pass": 0, "blocking": 2, "not_tested": 3, "warning": 4}
+    raise SystemExit(exit_codes[result["status"]])
 
 
 if __name__ == "__main__":

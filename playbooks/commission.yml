@@ -37,6 +37,20 @@
           Platform or kernel preflight check failed for {{ inventory_hostname }}.
           Ubuntu 24.04 requires kernel >= 6.17; Ubuntu 26.04 requires kernel >= 7.0.
 
+    - name: Begin commissioning checkpoint attempt
+      ansible.builtin.import_tasks: commission/begin.yml
+      vars:
+        commission_pending:
+          - preflight
+          - bootstrap
+          - baseline_idempotency
+          - storage
+          - omix
+          - rocm
+          - gpu_validation
+          - pytorch_xpu
+          - inference
+          - phase1_acceptance
   tasks:
     - name: Ensure checkpoints directory exists
       ansible.builtin.file:
@@ -66,7 +80,6 @@
         owner: root
         group: root
         mode: "0640"
-        force: false
 
 - name: "Phase 2: Bootstrap raw access and Python foundation"
   hosts: ai_hosts
@@ -74,6 +87,12 @@
   gather_facts: false
   tags:
     - bootstrap
+  pre_tasks:
+    - name: Begin commissioning checkpoint attempt
+      ansible.builtin.import_tasks: commission/begin.yml
+      vars:
+        commission_pending:
+          - bootstrap
   tasks:
     - name: Include base OS bootstrap role
       ansible.builtin.include_role:
@@ -126,7 +145,6 @@
         owner: root
         group: root
         mode: "0640"
-        force: false
 
 - name: "Phase 3: Baseline convergence and idempotency verification"
   hosts: ai_hosts
@@ -134,43 +152,35 @@
   gather_facts: true
   tags:
     - baseline_idempotency
-  tasks:
-    - name: Include base OS baseline role
-      ansible.builtin.include_role:
-        name: base_os
+  strategy: commission_linear
+  pre_tasks:
+    - name: Begin commissioning checkpoint attempt
+      ansible.builtin.import_tasks: commission/begin.yml
       vars:
-        base_os_phase: baseline
+        commission_pending:
+          - baseline_idempotency
+  tasks:
+    - name: Converge baseline roles
+      ansible.builtin.import_tasks: commission/baseline.yml
 
-    - name: Include time synchronization baseline role
-      ansible.builtin.include_role:
-        name: time_sync
+    - name: Complete first baseline handlers
+      ansible.builtin.meta: flush_handlers
 
-    - name: Include networking baseline role
-      ansible.builtin.include_role:
-        name: networking
-      when: >-
-        networking_manage_netplan | default(false) | bool
-        or networking_ethernets | default({}) | length > 0
+    - name: Record changes before second baseline pass
+      ansible.builtin.set_fact:
+        commission_first_changes: "{{ commission_host_changes }}"
 
-    - name: Include users baseline role
-      ansible.builtin.include_role:
-        name: users
+    - name: Repeat the same baseline roles
+      ansible.builtin.import_tasks: commission/baseline.yml
 
-    - name: Include SSH baseline role
-      ansible.builtin.include_role:
-        name: ssh
+    - name: Complete second baseline handlers
+      ansible.builtin.meta: flush_handlers
 
-    - name: Include security baseline role
-      ansible.builtin.include_role:
-        name: security
-
-    - name: Ensure checkpoints directory exists
-      ansible.builtin.file:
-        path: /var/lib/local-ai/evidence/checkpoints
-        state: directory
-        owner: root
-        group: root
-        mode: "0750"
+    - name: Require zero changes on the second baseline pass
+      ansible.builtin.assert:
+        that:
+          - commission_host_changes == commission_first_changes
+        fail_msg: The second baseline pass changed the host.
 
     - name: Persist baseline idempotency evidence checkpoint
       ansible.builtin.copy:
@@ -179,6 +189,7 @@
             {
               'schema_version': '1.0.0',
               'phase': 'baseline_idempotency',
+              'second_pass_changes': commission_host_changes - commission_first_changes,
               'status': 'pass',
               'node': inventory_hostname,
               'generated_at': now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ')
@@ -188,7 +199,6 @@
         owner: root
         group: root
         mode: "0640"
-        force: false
 
 - name: "Phase 4: Guarded LVM storage management"
   hosts: ai_hosts
@@ -196,6 +206,12 @@
   gather_facts: true
   tags:
     - storage
+  pre_tasks:
+    - name: Begin commissioning checkpoint attempt
+      ansible.builtin.import_tasks: commission/begin.yml
+      vars:
+        commission_pending:
+          - storage
   tasks:
     - name: Include storage role
       ansible.builtin.include_role:
@@ -230,7 +246,6 @@
         owner: root
         group: root
         mode: "0640"
-        force: false
 
 - name: "Phase 5: Pinned Intel GPU OMIX stack installation"
   hosts: ai_hosts
@@ -238,6 +253,17 @@
   gather_facts: true
   tags:
     - omix
+  pre_tasks:
+    - name: Begin commissioning checkpoint attempt
+      ansible.builtin.import_tasks: commission/begin.yml
+      when: capabilities.gpu | default(false) | bool and not (rocm_install_enabled | default(false) | bool)
+      vars:
+        commission_pending:
+          - omix
+          - gpu_validation
+          - phase1_acceptance
+          - pytorch_xpu
+          - inference
   tasks:
     - name: Include Intel GPU role
       ansible.builtin.include_role:
@@ -284,7 +310,7 @@
             {
               'schema_version': '1.0.0',
               'phase': 'omix',
-              'status': 'pass',
+              'status': 'reboot_required' if reboot_required | bool else 'pass',
               'node': inventory_hostname,
               'reboot_required': reboot_required | bool,
               'reboot_verify_command':
@@ -297,13 +323,12 @@
         owner: root
         group: root
         mode: "0640"
-        force: false
       when:
         - capabilities.gpu | default(false) | bool
         - not (rocm_install_enabled | default(false) | bool)
 
-    - name: Operator checkpoint notice when reboot is required
-      ansible.builtin.debug:
+    - name: Stop commissioning when reboot is required
+      ansible.builtin.fail:
         msg: >-
           Reboot is required after OMIX installation. Do not automatically reboot in this workflow.
           Execute playbooks/reboot-verify.yml --limit {{ inventory_hostname }}
@@ -319,6 +344,17 @@
   gather_facts: true
   tags:
     - rocm
+  pre_tasks:
+    - name: Begin commissioning checkpoint attempt
+      ansible.builtin.import_tasks: commission/begin.yml
+      when: rocm_install_enabled | default(false) | bool
+      vars:
+        commission_pending:
+          - rocm
+          - gpu_validation
+          - phase1_acceptance
+          - pytorch_xpu
+          - inference
   tasks:
     - name: Include ROCm role
       ansible.builtin.include_role:
@@ -355,7 +391,6 @@
         owner: root
         group: root
         mode: "0640"
-        force: false
       when: rocm_install_enabled | default(false) | bool
 
 - name: "Phase 6: Dual-BDF GPU compute acceptance validation"
@@ -364,6 +399,13 @@
   gather_facts: true
   tags:
     - gpu_validation
+  pre_tasks:
+    - name: Begin commissioning checkpoint attempt
+      ansible.builtin.import_tasks: commission/begin.yml
+      vars:
+        commission_pending:
+          - gpu_validation
+          - phase1_acceptance
   tasks:
     - name: Collect live hardware inventory
       ansible.builtin.include_role:
@@ -378,6 +420,20 @@
         apply:
           tags:
             - gpu_validation
+
+    - name: Require physical hardware acceptance before commissioning
+      ansible.builtin.assert:
+        that:
+          - hardware_validation_result is succeeded
+          - hardware_validation_result is not skipped
+          - hardware_validation_result.rc is integer
+          - hardware_validation_result.rc == 0
+          - hardware_report.status == 'pass'
+          - hardware_report.simulated is false
+          - hardware_report.physical_acceptance is true
+        fail_msg: Hardware validation did not establish physical acceptance.
+      vars:
+        hardware_report: "{{ hardware_validation_result.stdout | from_json }}"
 
     - name: Ensure checkpoints directory exists
       ansible.builtin.file:
@@ -403,7 +459,6 @@
         owner: root
         group: root
         mode: "0640"
-        force: false
 
     - name: Persist Phase 1 platform acceptance artifact
       ansible.builtin.copy:
@@ -421,7 +476,6 @@
         owner: root
         group: root
         mode: "0640"
-        force: false
       when: rocm_install_enabled | default(false) | bool
 
 - name: "Phase 7: Pinned PyTorch XPU environment validation and promotion"
@@ -430,6 +484,16 @@
   gather_facts: true
   tags:
     - pytorch_xpu
+  pre_tasks:
+    - name: Begin commissioning checkpoint attempt
+      ansible.builtin.import_tasks: commission/begin.yml
+      vars:
+        commission_pending:
+          - pytorch_xpu
+    - name: Clear prior pytorch_xpu results before qualification
+      ansible.builtin.set_fact:
+        pytorch_xpu_promotion: {}
+        pytorch_xpu_commission_validation: {}
   tasks:
     - name: Include PyTorch XPU role  # noqa var-naming[no-role-prefix]
       ansible.builtin.include_role:
@@ -443,6 +507,7 @@
       when:
         - capabilities.gpu | default(false) | bool
         - capabilities.inference | default(false) | bool
+        - not (rocm_install_enabled | default(false) | bool)
 
     - name: Ensure checkpoints directory exists
       ansible.builtin.file:
@@ -468,7 +533,16 @@
         owner: root
         group: root
         mode: "0640"
-        force: false
+      when:
+        - not ansible_check_mode
+        - (pytorch_xpu_promotion.rc | default(none)) is integer
+        - pytorch_xpu_promotion.rc == 0
+        - pytorch_xpu_promotion is succeeded
+        - pytorch_xpu_promotion is not skipped
+        - (pytorch_xpu_commission_validation.rc | default(none)) is integer
+        - pytorch_xpu_commission_validation.rc == 0
+        - pytorch_xpu_commission_validation is succeeded
+        - pytorch_xpu_commission_validation is not skipped
 
 - name: "Phase 8: Verified inference runtime qualification"
   hosts: ai_hosts
@@ -476,6 +550,16 @@
   gather_facts: true
   tags:
     - inference
+  pre_tasks:
+    - name: Begin commissioning checkpoint attempt
+      ansible.builtin.import_tasks: commission/begin.yml
+      vars:
+        commission_pending:
+          - inference
+    - name: Clear prior inference results before qualification
+      ansible.builtin.set_fact:
+        vllm_xpu_live_validation_run: {}
+        llama_cpp_sycl_live_validation_run: {}
   tasks:
     - name: Include vLLM XPU role
       ansible.builtin.include_role:
@@ -484,6 +568,7 @@
           tags:
             - inference
       when:
+        - not (rocm_install_enabled | default(false) | bool)
         - capabilities.gpu | default(false) | bool
         - capabilities.inference | default(false) | bool
         - runtime_profiles.vllm.enabled | default(false) | bool
@@ -495,6 +580,7 @@
           tags:
             - inference
       when:
+        - not (rocm_install_enabled | default(false) | bool)
         - capabilities.gpu | default(false) | bool
         - capabilities.inference | default(false) | bool
         - runtime_profiles.llama_cpp.enabled | default(false) | bool
@@ -525,4 +611,21 @@
         owner: root
         group: root
         mode: "0640"
-        force: false
+      when:
+        - not ansible_check_mode
+        - not (rocm_install_enabled | default(false) | bool)
+        - capabilities.gpu | default(false) | bool
+        - capabilities.inference | default(false) | bool
+        - >-
+          runtime_profiles.vllm.enabled | default(false) | bool
+          or runtime_profiles.llama_cpp.enabled | default(false) | bool
+        - >-
+          not (runtime_profiles.vllm.enabled | default(false) | bool)
+          or ((vllm_xpu_live_validation_run.rc | default(none)) is integer
+              and vllm_xpu_live_validation_run.rc == 0
+              and vllm_xpu_live_validation_run is succeeded and vllm_xpu_live_validation_run is not skipped)
+        - >-
+          not (runtime_profiles.llama_cpp.enabled | default(false) | bool)
+          or ((llama_cpp_sycl_live_validation_run.rc | default(none)) is integer
+              and llama_cpp_sycl_live_validation_run.rc == 0
+              and llama_cpp_sycl_live_validation_run is succeeded and llama_cpp_sycl_live_validation_run is not skipped)

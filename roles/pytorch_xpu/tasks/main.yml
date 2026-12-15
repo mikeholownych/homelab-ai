@@ -202,6 +202,7 @@
       - "{{ pytorch_xpu_evidence_dir }}/runtime.json"
       - --validation-output
       - "{{ pytorch_xpu_validation_path }}"
+  register: pytorch_xpu_commission_validation
   changed_when: false
   when:
     - pytorch_xpu_install_enabled | bool

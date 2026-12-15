@@ -1,0 +1,19 @@
+---
+- name: Ensure checkpoint directory exists before invalidating earlier results
+  ansible.builtin.file:
+    path: /var/lib/local-ai/evidence/checkpoints
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Supersede prior acceptance until this attempt succeeds
+  ansible.builtin.copy:
+    content: >-
+      {{ {'schema_version': '1.0.0', 'phase': item, 'status': 'not_tested', 'node': inventory_hostname,
+          'generated_at': now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ')} | to_nice_json }}
+    dest: "/var/lib/local-ai/evidence/checkpoints/{{ item }}.json"
+    owner: root
+    group: root
+    mode: "0640"
+  loop: "{{ commission_pending }}"

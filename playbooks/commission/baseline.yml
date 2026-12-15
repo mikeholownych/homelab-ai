@@ -1,0 +1,29 @@
+---
+- name: Include base OS baseline role
+  ansible.builtin.include_role:
+    name: base_os
+  vars:
+    base_os_phase: baseline
+
+- name: Include time synchronization baseline role
+  ansible.builtin.include_role:
+    name: time_sync
+
+- name: Include networking baseline role
+  ansible.builtin.include_role:
+    name: networking
+  when: >-
+    networking_manage_netplan | default(false) | bool
+    or networking_ethernets | default({}) | length > 0
+
+- name: Include users baseline role
+  ansible.builtin.include_role:
+    name: users
+
+- name: Include SSH baseline role
+  ansible.builtin.include_role:
+    name: ssh
+
+- name: Include security baseline role
+  ansible.builtin.include_role:
+    name: security

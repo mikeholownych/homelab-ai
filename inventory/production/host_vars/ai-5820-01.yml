@@ -38,11 +38,11 @@ features:
 # Validation inputs (roles/validation): checks that do not apply here, with the reason recorded, and what the aggregator
 # observes live on the node. Nothing is reported PASS without an observation.
 validation_not_applicable:
-  vllm_service: "vLLM retired; two independent llama.cpp SYCL workers serve inference"
-  dual_gpu_inference: "no tensor parallelism: vLLM TP=1 on GPU 0, llama.cpp SYCL TP=1 on GPU 1"
-  llama_cpp_fallback: "llama.cpp is the primary engine on both GPUs; there is no fallback path to exercise"
+  vllm_service: "vLLM is stopped. GPU 0 runs llama.cpp SYCL and GPU 1 runs Strata."
+  dual_gpu_inference: "The llama.cpp and Strata workers each use one GPU independently."
+  llama_cpp_fallback: "llama.cpp is the primary engine on GPU 0. No llama.cpp fallback is configured."
 validation_required_units:
-  - aihost-vllm-worker1.service
+  - aihost-llama-gpu0.service
   - aihost-strata-worker.service
   - aihost-orchestrator-gateway.service
   - aihost-inference-policy.service
@@ -51,7 +51,7 @@ validation_required_units:
 # Reconciliation runs hourly from the controller (roles/reconcile_controller); the appliance holds no CA key.
 validation_reconcile_stamp: /var/lib/local-ai/evidence/reconcile-last.json
 validation_vault_config: /etc/aihost/vault/platform-credentials.json
-validation_inference_workers: [b0-live-vllm-worker1, b0-live-strata-deep-worker]
+validation_inference_workers: [b0-live-minicpm5-gpu0, b0-live-strata-deep-worker]
 validation_gateway_evidence: /var/lib/aihost-gateway/evidence-chain.jsonl
 validation_gpu_stack_gate: true
 
