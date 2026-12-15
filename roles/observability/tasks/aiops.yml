@@ -43,6 +43,13 @@
         mode: "0644"
       register: observability_aiops_ca
 
+    - name: Snapshot notifier destination before reading the gateway credential
+      ansible.builtin.stat:
+        path: "{{ observability_config_dir }}/vmalert/monitoring.token"
+        checksum_algorithm: sha256
+      register: observability_notifier_before
+      no_log: true
+
     - name: Read dedicated notifier credential from the receiving gateway
       ansible.builtin.slurp:
         src: /etc/local-ai/orchestrator/clients/vmalert.token
@@ -50,14 +57,18 @@
       register: observability_aiops_monitor
       no_log: true
 
-    - name: Install dedicated notifier credential
-      ansible.builtin.copy:
-        content: "{{ observability_aiops_monitor.content | b64decode }}"
-        dest: "{{ observability_config_dir }}/vmalert/monitoring.token"
-        owner: root
-        group: root
-        mode: "0600"
+    - name: Install notifier credential
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -c
+          - "{{ lookup('file', role_path ~ '/files/install_notifier.py') }}"
+          - '{{ observability_config_dir }}/vmalert/monitoring.token'
+          - "{{ observability_notifier_before.stat.checksum | default('missing') }}"
+        stdin: "{{ observability_aiops_monitor.content }}"
+        stdin_add_newline: false
       register: observability_aiops_auth
+      changed_when: observability_aiops_auth.stdout == 'changed'
       no_log: true
 
 - name: Preserve existing rules during the scoped telemetry update

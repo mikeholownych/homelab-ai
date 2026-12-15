@@ -63,6 +63,15 @@
       changed_when: true
       when: not ansible_check_mode and (rotated.stdout | from_json).pending | length > 0
 
+    - name: Snapshot notifier destination before reading the gateway credential
+      ansible.builtin.stat:
+        path: "/etc/local-ai/observability/vmalert/monitoring.token"
+        checksum_algorithm: sha256
+      register: observability_notifier_before
+      no_log: true
+      delegate_to: grafana
+      when: "'vmalert' in rotation_clients and not ansible_check_mode"
+
     - name: Read selected credentials for post-reload checks
       ansible.builtin.slurp:
         src: "/etc/local-ai/orchestrator/clients/{{ item }}.token"
@@ -106,15 +115,19 @@
       no_log: true
       block:
         - name: Install notifier credential
-          ansible.builtin.copy:
-            content: >-
-              {{ (selected.results | selectattr('item', 'equalto', 'vmalert') | first).content | b64decode }}
-            dest: /etc/local-ai/observability/vmalert/monitoring.token
-            owner: root
-            group: root
-            mode: "0600"
+          ansible.builtin.command:
+            argv:
+              - /usr/bin/python3
+              - -c
+              - "{{ lookup('file', playbook_dir ~ '/../roles/observability/files/install_notifier.py') }}"
+              - '/etc/local-ai/observability/vmalert/monitoring.token'
+              - "{{ observability_notifier_before.stat.checksum | default('missing') }}"
+            stdin: "{{ (selected.results | selectattr('item', 'equalto', 'vmalert') | first).content }}"
+            stdin_add_newline: false
+          register: observability_aiops_auth
+          changed_when: observability_aiops_auth.stdout == 'changed'
+          no_log: true
           delegate_to: grafana
-          diff: false
 
     - name: Read the current health credential
       ansible.builtin.import_tasks: ../roles/inference_health/tasks/credential.yml

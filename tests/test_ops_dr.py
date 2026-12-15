@@ -557,11 +557,12 @@ def test_rotation_stops_before_delivery_on_superseded_receipt():
     for rc, output, expected in [(0, "superseded", True), (1, "completed", True), (0, "completed\n", False)]:
         assert failed(completed=dict(rc=rc, stdout=output)) == expected
     delivery = next(t for t in play["tasks"] if t["name"].startswith("Deliver rotated"))
-    copy = next(t["ansible.builtin.copy"] for t in delivery["block"] if "ansible.builtin.copy" in t)
+    command = delivery["block"][0]["ansible.builtin.command"]
+    assert command["stdin_add_newline"] is False
     env = jinja2.Environment(undefined=jinja2.StrictUndefined)
     env.filters["b64decode"] = lambda value: value
     selected = {"results": [{"item": "operator", "content": "other"}, {"item": "vmalert", "content": "verified"}]}
-    assert env.from_string(copy["content"]).render(selected=selected) == "verified"
+    assert env.from_string(command["stdin"]).render(selected=selected) == "verified"
 
 
 def test_fast_gate_prometheus_sources(tmp_path):
@@ -635,3 +636,29 @@ def test_rotation_reserves_scope_before_first_token(tmp_path, monkeypatch):
         assert first.read_bytes() == published
         assert rotation.complete_reload(pending.read_text())
         assert not pending.exists()
+
+
+def test_notifier_rejects_delayed_delivery(tmp_path):
+    import base64
+    import sys
+
+    target = tmp_path / "monitoring.token"
+    helper = Path("roles/observability/files/install_notifier.py")
+
+    def deliver(expected, value):
+        return subprocess.run([sys.executable, helper, target, expected],
+                              input=base64.b64encode(value), capture_output=True, timeout=5)
+
+    winner = b"new-fixture\n"
+    assert deliver("missing", winner).returncode == 0
+    inode = target.stat().st_ino
+    assert deliver("missing", b"stale-fixture").returncode != 0
+    assert target.read_bytes() == winner
+    assert deliver("missing", winner).stdout == b"unchanged\n"
+    assert target.stat().st_ino == inode
+    assert target.stat().st_mode & 0o777 == 0o600
+    import hashlib
+    previous = hashlib.sha256(winner).hexdigest()
+    assert deliver(previous, b"next").returncode == 0
+    assert deliver(previous, b"delayed").returncode != 0
+    assert target.read_bytes() == b"next"
