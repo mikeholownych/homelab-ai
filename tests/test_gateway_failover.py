@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 from datetime import datetime, timezone
 from pathlib import Path
 import runpy
@@ -99,3 +101,226 @@ def test_canary_uses_authorized_worker_identity():
     assert "LoadCredential=routes.json:/etc/local-ai/orchestrator/canary.json" in unit
     script = Path(canary.__file__).read_text()
     assert 'Path(os.environ["CREDENTIALS_DIRECTORY"]) / "routes.json"' in script
+
+
+@pytest.fixture
+def gateway(tmp_path):
+    from tests.test_gateway_fast_admission import close, runtime
+
+    instance = runtime(tmp_path)
+    try:
+        yield instance
+    finally:
+        close(instance)
+
+
+def shared_request():
+    return {"request_id": "shared", "model": "engineering/lead",
+            "messages": [{"role": "user", "content": "hello"}]}
+
+
+def test_selection_write_failure_frees_single_slot(gateway, monkeypatch):
+    append = gateway.evidence.append
+
+    def write(event, **fields):
+        if event == "worker_selected":
+            raise OSError("write failed")
+        return append(event, **fields)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(gateway.evidence, "append", write)
+        with pytest.raises(OSError, match="write failed"):
+            gateway.complete(shared_request())
+    assert gateway.inflight_count() == gateway.admission.inflight("lead") == 0
+    assert gateway.complete(shared_request(), deadline_ms=500)["status"] == "ok"
+
+
+def test_duplicate_id_retains_first_call_for_shutdown(gateway, monkeypatch):
+    entered, cancel = Event(), Event()
+    adapter = gateway.adapters["lead"]
+    complete = adapter.complete
+
+    def wait_for_cancel(*args, **kwargs):
+        entered.set()
+        assert cancel.wait(3)
+        return complete(*args, **kwargs)
+
+    monkeypatch.setattr(adapter, "complete", wait_for_cancel)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        first = executor.submit(gateway.complete, shared_request(), cancel=cancel)
+        try:
+            assert entered.wait(2)
+            assert gateway.complete(shared_request(), deadline_ms=50)["http_status"] in (429, 504)
+            assert gateway.inflight_count() == 1
+            assert not gateway.wait_idle(0)
+            assert cancel.is_set()
+        finally:
+            cancel.set()
+        assert first.result()["status"] != "ok"
+    assert gateway.inflight_count() == 0
+
+
+@pytest.mark.parametrize("reason", ["cancel", "quota", "400", "500", "empty", "validation"])
+def test_no_capacity_recovery_without_success(gateway, monkeypatch, reason):
+    from orchestrator_runtime.clients import Client, QuotaExceeded
+    from orchestrator_runtime.stream_adapter import RequestCancelled
+    from tests.test_gateway_fast_admission import hold
+
+    admission = gateway.admission
+    admission.set_slots("lead", 2)
+    hold(gateway, "lead")
+    admission.release("lead", ok=False)
+    assert admission.limit("lead") == 1
+    client = Client("test", "", frozenset({"workload"}), pool_quotas={"lead": {}})
+    if reason in ("400", "500"):
+        from orchestrator_runtime.failover import ProviderError
+
+        error = ProviderError("invalid", status=int(reason), body="Failed to parse tool call arguments")
+        monkeypatch.setattr(gateway.adapters["lead"], "complete", Mock(side_effect=error))
+    elif reason == "empty":
+        monkeypatch.setattr(gateway.adapters["lead"], "complete", Mock(return_value={"content": " "}))
+    elif reason == "validation":
+        monkeypatch.setattr(gateway, "validator", lambda output: False)
+    elif reason == "cancel":
+        monkeypatch.setattr(gateway.adapters["lead"], "complete", Mock(side_effect=RequestCancelled()))
+    else:
+        def admit(client, *, model=None, pool=None):
+            if pool == "lead":
+                raise QuotaExceeded("quota", 1)
+
+        monkeypatch.setattr(gateway, "registry_clients_admit", admit)
+    for _ in range(admission.aimd_increase_after):
+        result = gateway.complete(shared_request(), client=client if reason == "quota" else None)
+        assert result["status"] == {
+            "quota": "limited", "cancel": "cancelled", "400": "rejected", "500": "rejected",
+            "empty": "blocked", "validation": "blocked",
+        }[reason]
+        if reason == "quota":
+            assert result["failure_class"] == "pool_quota_exceeded"
+        assert admission.inflight("lead") == 0
+    assert admission.limit("lead") == 1
+    monkeypatch.undo()
+    for _ in range(admission.aimd_increase_after):
+        assert gateway.complete(shared_request())["status"] == "ok"
+    assert admission.limit("lead") == 2
+
+
+@pytest.fixture
+def local_proxy(monkeypatch):
+    import io
+    import json
+    from email.message import Message
+    from types import SimpleNamespace
+
+    module = runpy.run_path("scripts/aihost-local-failover")
+    upstream = Mock()
+    response = upstream.getresponse.return_value
+    response.status = 200
+    response.getheader.side_effect = {
+        "Content-Type": "application/json", "X-Request-ID": "req-one",
+        "X-AIHost-Routed-Model": module["LOOM"], "X-AIHost-Termination": "output_limit",
+        "X-AIHost-Route-Reason": "inflight_failover", "Retry-After": "5", "Set-Cookie": "private",
+    }.get
+    response.read1.side_effect = [b"{}", b""]
+    gateway = Mock(return_value=(upstream, {"Authorization": "peer"}))
+    monkeypatch.setitem(module["ops"], "gateway", gateway)
+
+    def post(host, body, **headers):
+        monkeypatch.setitem(module["helper"], "select", lambda: {"host": host})
+        handler = module["Forwarder"]
+        request = handler.__new__(handler)
+        request.server = SimpleNamespace(authorization=b"fixture")
+        request.path = "/v1/responses"
+        request.command = "POST"
+        request.headers = Message()
+        request.headers["Authorization"] = "fixture"
+        for name, value in headers.items():
+            request.headers[name] = value
+        payload = json.dumps(body).encode()
+        request.headers["Content-Length"] = str(len(payload))
+        request.rfile, request.wfile = io.BytesIO(payload), io.BytesIO()
+        request.send_error, request.send_response = Mock(), Mock()
+        request.send_header, request.end_headers = Mock(), Mock()
+        request.forward()
+        return request
+
+    return post, gateway, upstream
+
+
+@pytest.mark.parametrize("host", ["ai-5820-01", "ai-ms-s1-max-01"])
+def test_proxy_preserves_dispatch_controls(local_proxy, host):
+    post, _, upstream = local_proxy
+    controls = {"X-Session-ID": "session", "X-Task-Class": "coding",
+                "X-AIHost-Priority": "interactive", "X-AIHost-Deadline-Ms": "3400",
+                "X-AIHost-Attempt": "2", "X-AIHost-Previous-Request": "req-zero",
+                "X-AIHost-Reasoning-Effort": "low", "X-AIHost-Reasoning": "on"}
+    post(host, {"model": "engineering/auto", "input": "go"},
+         **{k.lower(): v for k, v in controls.items()}, Cookie="private", Host="localhost")
+    upstream.request.assert_called_once()
+    assert upstream.request.call_args.args[3] == {
+        "Content-Type": "application/json", "Authorization": "peer", **controls}
+
+
+@pytest.mark.parametrize("host", ["ai-5820-01", "ai-ms-s1-max-01"])
+def test_proxy_preserves_caller_request_id(local_proxy, host):
+    post, _, upstream = local_proxy
+    request = post(host, {"model": "engineering/auto", "input": "go"}, **{"x-request-id": "caller-id"})
+    upstream.request.assert_called_once()
+    assert upstream.request.call_args.args[3]["X-Request-ID"] == "caller-id"
+    request.send_header.assert_any_call("X-Request-ID", "req-one")
+
+
+@pytest.mark.parametrize("host", ["ai-5820-01", "ai-ms-s1-max-01"])
+def test_proxy_preserves_result_metadata(local_proxy, host):
+    post, _, _ = local_proxy
+    request = post(host, {"model": "engineering/auto", "input": "go"})
+    assert dict(call.args for call in request.send_header.call_args_list) == {
+        "Content-Type": "application/json", "X-Request-ID": "req-one", "Retry-After": "5",
+        "X-AIHost-Routed-Model": "engineering/qwen4-loom", "X-AIHost-Termination": "output_limit",
+        "X-AIHost-Route-Reason": "inflight_failover", "Connection": "close"}
+
+
+def test_loom_chain_requires_explicit_replay_on_standby(local_proxy):
+    import json
+    post, gateway, upstream = local_proxy
+    body = {"model": "engineering/qwen4-loom", "previous_response_id": "resp_primary",
+            "input": [{"type": "function_call_output", "call_id": "c", "output": "42"}]}
+    rejected = post("ai-ms-s1-max-01", body)
+    rejected.send_error.assert_called_once_with(409, "Resend full history on failover")
+    gateway.assert_not_called()
+    replay = {"model": body["model"], "input": [
+        {"role": "user", "content": "lookup"},
+        {"type": "function_call", "call_id": "c", "name": "lookup", "arguments": "{}"}, *body["input"]]}
+    post("ai-ms-s1-max-01", replay)
+    upstream.request.assert_called_once()
+    assert json.loads(upstream.request.call_args.args[2]) == replay
+
+
+def test_primary_keeps_response_chain(local_proxy):
+    import json
+    post, _, upstream = local_proxy
+    body = {"model": "engineering/qwen4-loom", "previous_response_id": "resp_primary", "input": "go"}
+    post("ai-5820-01", body)
+    assert json.loads(upstream.request.call_args.args[2]) == body
+
+
+@pytest.mark.parametrize("previous", ["", False, 0, "resp_primary"])
+def test_standby_rejects_any_non_null_chain_before_model_remap(local_proxy, previous):
+    post, gateway, _ = local_proxy
+    request = post("ai-ms-s1-max-01", {"model": "engineering/auto", "input": "go",
+                                       "previous_response_id": previous})
+    request.send_error.assert_called_once_with(409, "Resend full history on failover")
+    gateway.assert_not_called()
+
+
+@pytest.mark.parametrize("host", ["ai-5820-01", "ai-ms-s1-max-01"])
+def test_submitted_post_never_replayed_after_lost_response(local_proxy, host):
+    post, gateway, upstream = local_proxy
+    upstream.getresponse.side_effect = ConnectionResetError()
+    request = post(host, {"model": "engineering/auto", "input": "go", "previous_response_id": None},
+                   **{"X-Request-ID": "req-lost"})
+    request.send_error.assert_called_once_with(502)
+    gateway.assert_called_once()
+    upstream.request.assert_called_once()
+    assert upstream.request.call_args.args[3]["X-Request-ID"] == "req-lost"
+    upstream.close.assert_called_once()

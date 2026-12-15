@@ -13,10 +13,19 @@ import runpy
 helper = runpy.run_path(str(Path(__file__).resolve().with_name("aihost-failover-endpoint")))
 ops = helper["ops"]
 LOOM = "engineering/qwen4-loom"
+REQUEST_HEADERS = (
+    "X-Request-ID", "X-Session-ID", "X-Task-Class", "X-AIHost-Priority",
+    "X-AIHost-Deadline-Ms", "X-AIHost-Attempt", "X-AIHost-Previous-Request",
+    "X-AIHost-Reasoning-Effort", "X-AIHost-Reasoning",
+)
+RESPONSE_HEADERS = (
+    "Content-Type", "X-Request-ID", "X-AIHost-Routed-Model", "X-AIHost-Route-Reason",
+    "X-AIHost-Termination", "Retry-After",
+)
 
 
 def peer_body(body: dict) -> dict:
-    if body.get("previous_response_id") and body.get("model") != LOOM:
+    if body.get("previous_response_id") is not None:
         raise ValueError("history is gateway-local")
     if body.get("model") in ("engineering/auto", "engineering/minicpm5", "engineering/fast",
                              "engineering/reason", "engineering/deep"):
@@ -73,12 +82,17 @@ class Forwarder(BaseHTTPRequestHandler):
         try:
             upstream, headers = ops["gateway"](host, ops["HOSTS"][host], 300, peer=True)
             headers["Content-Type"] = "application/json"
+            for name in REQUEST_HEADERS:
+                value = self.headers.get(name)
+                if value is not None:
+                    headers[name] = value
             upstream.request(self.command, path, payload, headers)
             response = upstream.getresponse()
             self.send_response(response.status)
-            for name in ("Content-Type", "X-Request-ID", "X-AIHost-Routed-Model", "Retry-After"):
-                if response.getheader(name):
-                    self.send_header(name, response.getheader(name))
+            for name in RESPONSE_HEADERS:
+                value = response.getheader(name)
+                if value is not None:
+                    self.send_header(name, value)
             self.send_header("Connection", "close")
             self.end_headers()
             started = True
