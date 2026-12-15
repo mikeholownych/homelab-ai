@@ -596,6 +596,10 @@ D079–085. XERJ search parse_lspci under b13hw0796721 found the old signature a
 
 Backed up the installed collector (3801c45a) and classifier (3dbda1fa) on the controller. Deployed playbooks/validate.yml with hardware_install to both inference hosts. Full SHA-256 checks matched 2bbc1a07 and f8514dbd respectively. Fresh nonsimulated collection and classification in temporary directories passed on MS-S1. T5820 passed accelerator checks but returned warning. Firmware provided no type 39 PSU records and memory capacity disagrees with profiles/hardware/d5820_dual_b65.yml:69–72. Follow-up outside the register: four 16 GiB DIMMs and MemTotal 64198436 kB versus 32 GiB expected. No physical acceptance claimed for T5820.
 
+### B13 T5820 memory correction on 15 December 2026
+
+607dbab updates profiles/hardware/d5820_dual_b65.yml:69–72 to 64 GiB with the original 4 GiB tolerance. XERJ memory_capacity under b13hw0796721 located the earlier comparison at classify_hardware.py:204. The current comparison and PSU policy are at roles/hardware_validation/files/classify_hardware.py:235–247. Four of six new test_d5820_installed_memory cases failed on 8171c20. All 61 cases in tests/test_hardware_validation.py passed after correction. A fresh ai-5820-01 Ansible run supplied the updated profile to the checksum-verified installed collector and classifier. It returned 61.22 GiB usable, status pass, simulated false and physical_acceptance true. Only informational psu_inventory remained not_tested. This verifies hardware classification only.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
