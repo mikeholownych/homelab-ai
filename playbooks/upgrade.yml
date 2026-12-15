@@ -17,7 +17,7 @@
     - rollback
     - lifecycle
     - operations
-  vars:
+  vars: &transition_defaults
     upgrade_component: null
     upgrade_version: null
     upgrade_mode: "upgrade" # or "rollback"
@@ -169,10 +169,16 @@
     - name: Enforce that the request matches the Git-committed authorization
       ansible.builtin.assert:
         that:
+          - upgrade_target_version is string
+          - upgrade_target_version | trim | length > 0
+          - >-
+            upgrade_target_version == (upgrade_registry_entry.previous_known_good
+            if upgrade_mode == 'rollback' else upgrade_registry_entry.candidate)
+          - transition_target_version is not defined or transition_target_version == upgrade_target_version
           - upgrade_mode == 'rollback' or (upgrade_version == upgrade_target_version)
         fail_msg: >-
-          Requested version {{ upgrade_version | default('none') }} does not equal the committed
-          candidate {{ upgrade_target_version }}. Change of version requires a Git commit to the
+          The registry must authorize a nonempty target for {{ upgrade_mode }} and an upgrade
+          request must match the committed candidate. Change of version requires a Git commit to the
           lifecycle registry; that commit is the authorization point.
       tags: [upgrade, rollback]
 
@@ -185,12 +191,26 @@
 
 - name: Independent validation after the transition
   import_playbook: validate.yml
+  tags: [upgrade, rollback, lifecycle, operations]
 
 - name: Record the completed transition artifact
   hosts: ai_hosts
   gather_facts: false
   become: true
+  tags: [upgrade, rollback, lifecycle, operations]
+  vars: *transition_defaults
   tasks:
+    - name: Require successful independent validation before recording completion
+      ansible.builtin.assert:
+        that:
+          - validation_run is defined
+          - validation_run.rc is integer
+          - validation_run.rc == 0
+          - validation_run is succeeded
+          - validation_run is not skipped
+      when: not ansible_check_mode
+      tags: [upgrade, rollback]
+
     - name: Ensure upgrade evidence directory exists
       ansible.builtin.file:
         path: "{{ upgrade_evidence_dir }}"

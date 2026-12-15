@@ -1,0 +1,88 @@
+# B12 candidate transactions
+
+D043 requires positive executed-host recap evidence from every successful play. Empty and skipped-only plays fail closed. D047 requires a baseline on the controller run path and a baseline artifact before production deployment. D048 permits recovery from prepared or baseline phases to close as not started without invoking restoration. Once deployment begins, independent restoration and verification remain mandatory.
+
+XERJ prefix b12candidate043819 located execute at candidate_recovery.py:71 before edits. evaluations/engx/candidate_recovery.py:71 and :215 check the final recap. Lines 220–232 reject predeployment recovery and missing baseline artifacts. playbooks/controller_candidate_transaction.yml:21–23 requires the baseline argument for new transactions. The empty-host, interrupted baseline and controller guard tests failed before implementation. Seven selected tests in tests/test_candidate_recovery_transaction.py passed, including real Ansible against isolated file-backed fixtures. The default callback is forced and stdout is replayed after each play to inspect its recap without retaining logs.
+
+D044–045 extend the B05 recap checks. The declared target must have successful work of its own. A subsequent empty recap in a log with earlier counters must invalidate earlier success. Preserve structured-only callback support when there are no text counters.
+
+XERJ prefix final044951613 located the original classification function at finalize_evidence.py:398. scripts/finalize_evidence.py:240 rejects mixed empty and populated blocks, :379 reads current execution evidence and :485 checks target work. Both additional regressions failed initially. All 25 tests and four subtests in tests/test_finalize_evidence.py passed afterward. D046 duplicates the B05 lease issue D402, with elapsed time checked at roles/reconcile_controller/files/deployment_fence.py:83–84.
+
+D150–153 require exact systemd release and active state, integer zero active and queued counters, and completion of the last stable observation within the monotonic timeout. A failed or timed-out kernel journal read must report unavailable OOM evidence and stop sustained sampling.
+
+XERJ prefix b12obs15088423 located recovery at gateway_breakpoint_observe.py:192 before edits. evaluations/engx/verify_production_recovery.py:46 compares the observed directory exactly. playbooks/gateway_sustained_probe.yml:97–100 rejects missing or coerced idle counters. evaluations/engx/gateway_breakpoint_observe.py:136 and :207–212 distinguish unavailable journal evidence and reject observations completed after the deadline. playbooks/gateway_sustained_sample.yml:40 treats unavailable counts as lost observability. Four new tests failed initially. All nine tests in tests/test_gateway_breakpoint_observer.py passed with simulated observations. A snapshot already running at the deadline can finish late, but cannot count toward recovery.
+
+D192–196 require nonempty registry authorization for rollback and upgrade, component role defaults and handlers without running install tasks, and independent validation for tagged runs. Completion must require a successful validation result and preserve the original mode and evidence destination across plays.
+
+XERJ prefix b12up192491 located the authorization expression in upgrade.yml. playbooks/upgrade.yml:172–174 requires a nonblank string. Lines 189–204 propagate selection tags, share defaults and check validation before completion. playbooks/upgrades/transition_pytorch_xpu.yml:3 and transition_vllm.yml:3 load only their role transition tasks. Four regressions failed before changes and all 11 lifecycle tests passed afterward. An isolated localhost fixture ran tagged vLLM upgrade and PyTorch rollback with real defaults and temporary commissioning paths, user ownership, simulated validation, restart and promoter. Both wrote the correct completion mode. No production pins changed.
+
+D408–412 require separate active and configured counts, exact release equality, explicit registered and undrained worker records, and READY responses with canonical model identities for lead, deep and the replaced worker. A missing identity or incomplete drain record must fail verification.
+
+XERJ prefix cand408944521 located production_verified in evaluations/engx/verify_production_gateway.py:47 before edits. orchestrator_runtime/health.py:362–365 distinguishes availability from configured capacity. orchestrator_runtime/runtime.py:719–752 defines drain details and :2483 emits the public model. inventory/production/host_vars/ai-5820-01.yml:559–563 maps aliases to pools. playbooks/verify_candidate_restoration.yml:29 and :65–68 supply inventory expectations to verify_production_recovery.py:12–17 and verify_production_gateway.py:24–65. D409 shares the exact directory check at verify_production_recovery.py:52–54. Both new tests initially failed. All three restoration contract tests passed locally using rendered inputs and simulated responses. No live swap or TLS request was made.
+
+D413–415 require a swap to subtract exactly one active production worker and rescue to restore the original count. Only profiles replacing the live GPU 0 worker may be offered. Preserve cleanup of historical GPU 1 services and stop on service retirement failure before production startup.
+
+XERJ prefix candswap413885 returned candidate.yml:7 for "replaces gateway worker". An identifier-only retry exceeded 10 seconds. playbooks/candidate.yml:29–32, :50–51, :65–66 and :118–119 check target uniqueness and adjust and restore the role count required by roles/orchestrator_gateway/tasks/main.yml:2–16. inventory/production/host_vars/ai-5820-01.yml:755–757 preserves retired GPU 1 unit names for roles/llama_cpp_container/tasks/main.yml:203–231. D415 shares the stop failure handling checked in tests/test_worker_drain_contract.py:109–123. Two new tests failed before changes. Localhost tests/test_candidate_failure_execution.py passed 10 tests and two subtests using role doubles and the real gateway count assertion. No live swap.
+
+## [B12 register](../plans/2026-12-15-defect-register.md#b12) recovery overlap
+
+D405 shares D043's zero-host trigger. Require executed work before restoration success (evaluations/engx/candidate_recovery.py:71–84,215). D406 shares D048's interrupted baseline trigger. Recovery before deployment must record not_started without restoration (lines 220–225). tests/test_candidate_recovery_transaction.py:89–118 checks skipped work, empty state and terminal phases. D407 extends D047 to direct runner invocation. The production verifier requires a baseline playbook at lines 124–127 and a nonempty artifact at lines 229–232. tests/test_candidate_recovery_transaction.py:78–87 covers an absent artifact and lines 120–133 cover controller arguments. Direct invocation with an omitted argument still needs explicit regression evidence.
+
+## D405 and D407 direct runner acceptance
+Use the resolved production verifier path as well as the supplied name. Omitted baseline arguments must fail before a transaction record or subprocess is created. A successful Ansible recap alone cannot authorize deployment or restoration success. Require a regular evidence file with the verifier's positive appliance, TLS and production decisions, successful probes and usable comparison inputs (evaluations/engx/verify_production_recovery.py:54–65, evaluations/engx/verify_production_gateway.py final JSON output, playbooks/verify_candidate_restoration.yml:35–36 and final copy). Missing or malformed baseline evidence leaves deployment untouched. Missing restored evidence leaves verification recoverable.
+
+At 6133646 plus working changes, XERJ batch query execute under b12candidate043819 located candidate_recovery.py. Direct omission already failed closed, but the alias subtest bypassed the guard and malformed JSON reached restored_verified. tests/test_candidate_recovery_transaction.py:103–142 now exercises both invocation paths, incomplete evidence, stale receipt archival and successful retry. evaluations/engx/candidate_recovery.py:71–98,152,257–260,294–301 validates both stages. The isolated command `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_candidate_recovery_transaction.py -q --tb=short` passed 18 tests and four subtests. The new cases use a simulated command and file-backed receipts. No installed production acceptance is implied.
+
+### D047 and D407 service evidence
+
+Production evidence must contain positive decimal process IDs. Accept integer values and systemctl decimal strings. Reject booleans, fractional numbers, zero and signed text before deployment and after restoration.
+
+The previous conversion accepted true, 1.5 and "+1" as live process IDs. evaluations/engx/candidate_recovery.py:92 now checks decimal format before accepting the receipt at lines 260 and 301. tests/test_candidate_recovery_transaction.py:113–123 covers those cases, zero and both valid representations.
+
+### D151–153 local monitoring
+
+The observer must use the operator monitoring credential on the fixed loopback endpoint for both health and metrics. Missing or blank credentials must prevent dispatch. Never follow redirects with the token or include credentials in observations. Both inventories grant monitoring to operator at ai-5820-01.yml:591–592 and ai-ms-s1-max-01.yml:268–269.
+
+### D193 and D196 completion gate
+
+Exercise both tagged paths with a temporary evidence directory. Only an executed, successful validation with an integer zero exit status permits completion. Failed, skipped and malformed results must leave no completion artifact.
+
+Both boolean false as rc and a failed result with rc zero wrote completion artifacts before the change. playbooks/upgrade.yml:201–205 now checks type, status and execution. tests/test_lifecycle_workflows.py:125–161 verifies both tagged success cases and four rejection cases using local Ansible.
+
+### D410–411 probe completeness
+
+Both production aliases must be probed along with the replaced model. Missing alias configuration must fail before inference. A reply with multiple choices cannot establish the gateway's single-choice READY contract, even when the first choice matches.
+
+tests/test_candidate_restore_contract.py:101–109 reproduced success with the lead alias omitted and with contradictory choices. evaluations/engx/verify_production_gateway.py:42–43,62–65 rejects both. The advertised-model checks at lines 22–23 and 54–55 now also run under optimized Python. All three local restoration tests passed.
+
+### D413–414 active replacement preflight
+
+Before any role runs on a present transaction, require the named lender to be active and its gateway identity to match the selected active production record. Reject stopped records, candidate records and mismatched configured worker IDs. Keep the absent recovery path available.
+
+All four invalid lender cases previously returned success. playbooks/candidate.yml:39–54 now rejects them before role dispatch. tests/test_candidate_failure_execution.py:119–152 also verifies recovery with a matching production identity and the gateway count assertion.
+
+### Optimized appliance verification
+
+The production receipt consumed at evaluations/engx/candidate_recovery.py:75–95 must fail closed under Python optimization. Preserve worker state, candidate shutdown, registry, unaffected worker and kernel checks in evaluations/engx/verify_production_recovery.py:38–60. XERJ b12candidate043819 located execute at candidate_recovery.py:71 in the reference snapshot. The registry_digest search missed, so the appliance checks were verified from disk.
+
+tests/test_candidate_restore_contract.py:114–158 reproduced appliance_verified=true for an inactive worker before the change. Explicit checks now reject all five simulated failure cases and emit a receipt for the valid case. All four tests passed locally.
+
+D043 and D405 require a complete default recap with positive successful work. A truncated row, failed or unreachable host, or only ignored work cannot authorize a successful transaction even if the wrapper exits zero.
+
+D043, D047, D048 and D405–407 replay on 6133646 reproduced success with no matching hosts, missing baseline enforcement and restoration attempted during interrupted baseline collection. Four more assertions failed against the earlier parser for incomplete rows, failed or unreachable hosts and ignored-only work. The updated parser passed the focused selection (10 tests and 11 subtests). A separate local Ansible run of test_failed_experiment_stays_failed_after_verified_restoration passed. Production restoration remains unverified.
+
+D151 applies to the sustained baseline and both post-smoke gates. Ready must be boolean true, the worker count must be an exact integer and active and queued must be integer zeros. D153 requires the snapshot itself to distinguish journal failure from a clean kernel log.
+
+D150–153 and D409 replay on 6133646 accepted a release prefix collision, accepted a null idle count, reported recovery at 625 seconds against a 600-second deadline and returned zero for failed journal collection. Before the additional playbook changes, a false active count passed the sustained post-smoke check. All 12 observer tests now pass locally with simulated inputs.
+
+D192–196 require transition tags to select validation and evidence together, including lifecycle and operations. A rollback target must equal the registered previous version. Single-service transitions require an enabled installation and service. Dual vLLM transitions must notify the worker handler only for a populated, started pool. Disabled deployments must leave pins untouched.
+
+D192–196 baseline 6133646 failed the rollback, validation tag, completion defaults and both role inclusion checks. Local PyTorch promotion failed with an undefined Python version. Before the follow-up fixes a mismatched rollback passed, lifecycle omitted validation, dual mode missed the worker restart, and disabled deployments accepted pins. All 25 lifecycle cases now pass. Local tests use the real promotion script with temporary links and the real vLLM role defaults with simulated systemd handlers. No managed service was changed.
+
+D412 admission requires active workers to report an explicit null blocked_reason and stopped workers to report operator_stopped. A worker that cannot accept requests must not pass as an active replacement. The controller must require a positive appliance verdict before issuing a production verdict.
+
+D408 and D410–412 replay against 6133646 using the current host inventory rejected the healthy 3/5 topology, accepted wrong model and empty worker records, and omitted MiniCPM5. Before the additional checks, blocked workers and missing appliance success passed. The admin endpoint at orchestrator_gateway/asgi.py:700–701 returns orchestrator_runtime/runtime.py:775–810 worker details. Admission reasons follow orchestrator_runtime/capacity.py:150–157. All 12 local contract tests passed with simulated HTTP and systemd responses.
+
+D415 requires an explicit inactive state after stopping retired candidates. A failed stop, still-running service or missing state must prevent unit deletion and production startup.
+
+D413–415 replay on 6133646 failed the real gateway count assertion, referenced missing worker2 and deleted the fixture unit after a failed stop. Before the new check at roles/llama_cpp_container/tasks/main.yml:244–255, successful stops with active or empty state also allowed removal. Four focused tests and eight subtests passed with file-backed roles and simulated systemd commands. No managed units changed.

@@ -88,3 +88,170 @@ def test_makefile_includes_commission_playbook():
     makefile = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
     assert "playbooks/commission.yml" in makefile
 
+
+
+def test_rollback_requires_committed_nonempty_target():
+    from jinja2 import Environment
+
+    tasks = load_yaml("playbooks/upgrade.yml")[0]["tasks"]
+    gate = next(t for t in tasks if t["name"].startswith("Enforce that the request"))
+    checks = [Environment().compile_expression(c) for c in gate["ansible.builtin.assert"]["that"]]
+    for value in (None, "", " ", False, "1.2.3"):
+        assert all(check(upgrade_mode="rollback", upgrade_target_version=value,
+                         upgrade_registry_entry={"previous_known_good": value})
+                   for check in checks) == (value == "1.2.3")
+
+    assert not all(check(upgrade_mode="rollback", upgrade_target_version="other",
+                         upgrade_registry_entry={"previous_known_good": None}) for check in checks)
+
+
+def test_tagged_transition_requires_validation_before_completion():
+    _, validation, completion = load_yaml("playbooks/upgrade.yml")
+    assert {"upgrade", "rollback"} <= set(validation.get("tags", []))
+    assert "validation_run.rc" in str(completion["tasks"][0])
+    tags = set(load_yaml("playbooks/upgrade.yml")[0]["tags"])
+    assert tags <= set(validation["tags"])
+    assert all(tags <= set(completion.get("tags", []) + t.get("tags", [])) for t in completion["tasks"])
+
+
+def test_completion_defaults():
+    completion = load_yaml("playbooks/upgrade.yml")[-1]
+    for name in ("upgrade_mode", "upgrade_evidence_dir"):
+        assert name in completion["vars"]
+
+
+@pytest.mark.parametrize("component,role", [("vllm", "vllm_xpu"), ("pytorch_xpu", "pytorch_xpu")])
+def test_component_transition_runs_inside_role(component, role):
+    entry = load_yaml(f"playbooks/upgrades/transition_{component}.yml")[0]["ansible.builtin.include_role"]
+    assert entry["name"] == role
+    assert entry["tasks_from"] == "transition.yml"
+    steps = load_yaml(f"roles/{role}/tasks/transition.yml")
+    assert all("ansible.builtin.apt" not in step for step in steps)
+    if component == "vllm":
+        handlers = load_yaml("roles/vllm_xpu/handlers/main.yml")
+        assert any("notify" in step for step in steps)
+        assert any(handler["name"] == "Restart vLLM service" for handler in handlers)
+
+
+@pytest.mark.parametrize("mode,result,accepted", [
+    ("lifecycle", {"rc": 0}, True), ("operations", {"rc": 1}, False),
+    ("upgrade", {"rc": 0}, True), ("rollback", {"rc": 0}, True),
+    ("upgrade", {"rc": False}, False), ("rollback", {"rc": 0, "failed": True}, False),
+    ("upgrade", {"rc": 1}, False), ("rollback", {"rc": 0, "skipped": True}, False),
+])
+def test_tagged_completion_evidence(tmp_path, mode, result, accepted):
+    import os
+    import subprocess
+    import sys
+
+    _, validation, completion = load_yaml("playbooks/upgrade.yml")
+    # Keep the real import tags and completion tasks, with a local validation double.
+    local = dict(hosts="localhost", connection="local", become=False, gather_facts=False)
+    stub = dict(local, tags=["validation"], tasks=[{"ansible.builtin.set_fact": {"validation_run": result}}])
+    (tmp_path / "validate.yml").write_text(yaml.safe_dump([stub]))
+    completion.update(local)
+    for task in completion["tasks"]:
+        for module in ("ansible.builtin.file", "ansible.builtin.copy"):
+            if module in task:
+                task[module].pop("owner")
+                task[module].pop("group")
+    play = tmp_path / "transition.yml"
+    play.write_text(yaml.safe_dump([validation, completion]))
+    evidence = tmp_path / "evidence"
+    tag = mode
+    mode = "rollback" if tag == "rollback" else "upgrade"
+    values = dict(upgrade_component="vllm", upgrade_mode=mode, upgrade_target_version="fixture",
+                  upgrade_registry_entry={"current": "old"}, ansible_python_interpreter=sys.executable)
+    if tag == "lifecycle":
+        del values["upgrade_mode"]
+    cmd = [str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,", str(play),
+           "--tags", tag, "-e", json.dumps(values)]
+    run = subprocess.run(cmd, cwd=tmp_path, timeout=30, text=True, capture_output=True,
+                         env=dict(os.environ, ANSIBLE_BECOME="false", LOCAL_AI_EVIDENCE_RUN_DIR=str(evidence)))
+    artifact = evidence / "upgrade-transition.json"
+    assert (run.returncode == 0) == accepted, run.stdout + run.stderr
+    assert artifact.exists() == accepted
+    if accepted:
+        assert json.loads(artifact.read_text())["mode"] == mode
+    else:
+        assert "Require successful independent validation" in run.stdout
+
+
+@pytest.mark.parametrize("mode,enabled,expected", [
+    ("single", True, "vllm.service"), ("dual_tp1", True, "fixture.service"),
+    ("single", False, None), ("dual_tp1", False, None),
+])
+def test_vllm_transition_dispatch(tmp_path, mode, enabled, expected):
+    import subprocess
+    import sys
+
+    # Exercise the tagged role with real defaults and file writes, replacing only systemd.
+    role = tmp_path / "roles/vllm_xpu"
+    for directory in ("tasks", "handlers", "defaults"):
+        (role / directory).mkdir(parents=True)
+    (role / "defaults/main.yml").write_bytes((REPO_ROOT / "roles/vllm_xpu/defaults/main.yml").read_bytes())
+    tasks = load_yaml("roles/vllm_xpu/tasks/transition.yml")
+    for task in tasks:
+        if "ansible.builtin.copy" in task:
+            for key in ("owner", "group"):
+                task["ansible.builtin.copy"].pop(key, None)
+    (role / "tasks/transition.yml").write_text(yaml.safe_dump(tasks))
+    handlers = load_yaml("roles/vllm_xpu/handlers/main.yml")
+    for handler in handlers:
+        args = handler.pop("ansible.builtin.systemd_service")
+        handler["ansible.builtin.debug"] = {"msg": "restarting " + args.get("name", "daemon")}
+    (role / "handlers/main.yml").write_text(yaml.safe_dump(handlers))
+    variables = dict(transition_target_version="0.7.3", vllm_xpu_config_dir=str(tmp_path),
+                     vllm_xpu_install_enabled=True, vllm_xpu_deployment_mode=mode,
+                     vllm_xpu_service_enabled=enabled and mode == "single",
+                     vllm_xpu_workers_state="started" if enabled else "stopped",
+                     vllm_xpu_workers={"a": {"service_name": "fixture.service"}},
+                     ansible_python_interpreter=sys.executable)
+    play = tmp_path / "play.yml"
+    play.write_text(yaml.safe_dump([dict(hosts="localhost", connection="local", gather_facts=False,
+        vars=variables, tasks=load_yaml("playbooks/upgrades/transition_vllm.yml"))]))
+    result = subprocess.run([str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,",
+                             str(play), "--tags", "rollback"], cwd=tmp_path,
+                            timeout=45, capture_output=True, text=True)
+    assert (result.returncode == 0) == enabled, result.stdout + result.stderr
+    if enabled:
+        assert f"restarting {expected}" in result.stdout
+        assert result.stdout.count("restarting ") == 1
+        assert (tmp_path / "VERSION").read_text().strip() == "0.7.3"
+    else:
+        assert "Require a running vLLM deployment" in result.stdout
+        assert not (tmp_path / "image-ref").exists()
+        assert not (tmp_path / "VERSION").exists()
+
+
+def test_lifecycle_tag_promotes_pytorch_with_role_defaults(tmp_path):
+    import shutil
+    import subprocess
+    import sys
+
+    role = REPO_ROOT / "roles/pytorch_xpu"
+    (tmp_path / "roles").mkdir()
+    (tmp_path / "roles/pytorch_xpu").symlink_to(role)
+    (tmp_path / "upgrades").symlink_to(REPO_ROOT / "playbooks/upgrades")
+    promoter = tmp_path / "promote"
+    shutil.copyfile(role / "files/promote_venv.py", promoter)
+    promoter.chmod(0o700)
+    old = tmp_path / "old"
+    old.mkdir()
+    (tmp_path / "current").symlink_to(old)
+    version = load_yaml("roles/pytorch_xpu/defaults/main.yml")["pytorch_xpu_python_version"]
+    target = tmp_path / f"fixture-py{version}"
+    target.mkdir()
+    transition = load_yaml("playbooks/upgrade.yml")[0]
+    play = tmp_path / "transition.yml"
+    variables = dict(upgrade_component="pytorch_xpu", upgrade_target_version="fixture",
+                     pytorch_xpu_root=str(tmp_path), pytorch_xpu_promoter=str(promoter),
+                     ansible_python_interpreter=sys.executable)
+    play.write_text(yaml.safe_dump([dict(hosts="localhost", connection="local", gather_facts=False,
+        tags=transition["tags"], vars=variables, tasks=[transition["tasks"][-1]])]))
+    result = subprocess.run([str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,",
+                             str(play), "--tags", "lifecycle"], cwd=tmp_path,
+                            timeout=45, capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (tmp_path / "current").resolve() == target
+    assert (tmp_path / "previous").resolve() == old
