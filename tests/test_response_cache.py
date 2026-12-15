@@ -401,6 +401,30 @@ def test_outcomes_are_client_scoped_and_once_only(tmp_path):
     assert runtime.outcome_summary()[0]["total"] == 2
 
 
+def test_cached_shared_id_retains_each_clients_serving_identity(tmp_path):
+    from orchestrator_runtime.clients import Client
+
+    runtime = routed_cache(tmp_path)
+    clients = [Client(name, "0" * 64, frozenset({"inference"})) for name in ("one", "two")]
+    for attempt, client in enumerate(clients, start=1):
+        runtime.complete(question(), client=client, attempt=attempt)
+        hit = runtime.complete(dict(question(), request_id="shared"), client=client, attempt=attempt)
+        assert hit["cached"] and hit["headers"]["X-Request-ID"] == "shared"
+    assert runtime.report_outcome(None, "shared", "pass")["status"] == "not_found"
+    for client, outcome in zip(clients, ("fail", "pass")):
+        assert runtime.report_outcome(client, "shared", outcome)["status"] == "recorded"
+        assert runtime.report_outcome(client, "shared", outcome)["status"] == "recorded"
+        assert runtime.report_outcome(client, "shared", "partial")["status"] == "rejected"
+    events = [e for e in runtime.evidence.records() if e["event"] == "outcome_reported"]
+    assert [(e["client_id"], e["route_pool"], e["worker_id"], e["outcome"]) for e in events] == [
+        ("one", "lead", "lead", "fail"), ("two", "deep", "deep", "pass"),
+    ]
+    assert runtime.metrics.outcomes_total.get_partial() == 2
+    for client, pool in zip(clients, ("deep", "lead")):
+        followup = runtime.complete(question(), client=client, previous_request="shared")
+        assert followup["response"]["model"] == "engineering/" + pool
+
+
 def test_failed_outcome_write_leaves_no_routing_effect(tmp_path, monkeypatch):
     runtime = routed_cache(tmp_path)
     rid = runtime.complete(question())["request_id"]
@@ -414,9 +438,17 @@ def test_failed_outcome_write_leaves_no_routing_effect(tmp_path, monkeypatch):
             runtime.report_outcome(None, rid, "fail")
     assert runtime.previous_outcome(rid, "default") is None
     assert not runtime.outcome_summary()
+    assert runtime.metrics.outcomes_total.get_partial() == 0
     runtime.cache.clear()
     retry = runtime.complete(question(), previous_request=rid)
     assert retry["response"]["model"] == "engineering/lead"
+    for _ in range(2):
+        assert runtime.report_outcome(None, rid, "fail")["status"] == "recorded"
+    assert runtime.metrics.outcomes_total.get_partial(outcome="fail") == 1
+    assert runtime.outcome_summary()[0]["total"] == 1
+    assert runtime.complete(question(), previous_request=rid)["response"]["model"] == "engineering/deep"
+    events = [e for e in runtime.evidence.records() if e["event"] == "outcome_reported"]
+    assert [e["request_id"] for e in events] == [rid]
 
 
 def test_concurrent_feedback_counts_once(tmp_path):

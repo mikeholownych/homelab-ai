@@ -37,3 +37,11 @@ A completion dispatched before a route reload may finish normally. If its cache 
 XERJ ahb07drain82173 located the earlier key at runtime.py:1330. At 525dd89, orchestrator_runtime/runtime.py:753–755 rotates the namespace before clearing entries, :1514 binds it to the key and :1896–1901 writes the result. In an isolated archive removing only line 753, tests/test_response_cache.py:289 returned lead after an accepted switch to deep. The rejected reload control passed. With the rotation intact both passed. Line 267 also verifies repeated hits after retry, feedback and reload before comparing with a cold request.
 
 PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_response_cache.py -q --tb=short passed all 31 tests. Read-only Ansible SHA-256 checks from the gateway MainPID working directories on both hosts matched local cache.py (5cb4ea7d68c7) and runtime.py (b471eb334fb1). The reload experiment ran locally only.
+
+### D028–029 and D321–325 outcome isolation
+
+Two clients may reuse an ID on cache hits for different pools. Each report must retain its own serving identity in evidence, metrics and route selection. A failed evidence append must allow a subsequent successful retry to change routing exactly once.
+
+XERJ ahb07drain82173 found report_outcome at runtime.py:767 in the older snapshot. At 363b3ae orchestrator_runtime/runtime.py:928–974 records evidence before counting and scopes retained outcomes by client. The cache path at :1521–1545 restores serving headers and remembers the hit. tests/test_response_cache.py:404 and :428 exercise real completions, evidence, metrics and subsequent pool selection.
+
+Against 6133646, python -m pytest tests/test_response_cache.py -q --tb=short -k 'shared_id or outcome or feedback or cache_hit or replayed_completion' reproduced eight failures. Cached IDs returned not_found, the context header was absent, a failed write retained fail, and all four competing reports were accepted. PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_response_cache.py -q --tb=short passed all 32 tests locally. No live feedback was submitted.
