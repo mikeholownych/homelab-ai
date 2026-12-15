@@ -65,3 +65,5 @@ D335 staged verification passed all 44 tests with `PATH="$PWD/.venv/bin:$PATH" .
 ### D227 and D478 peer topology
 
 A route explicitly configured with gateway-peer topology still requires both remote identities when both fields are absent or null. Reject it before any network request and preserve the last receipt. Local routes without remote identities remain eligible.
+
+XERJ ahb07drain82173 returned runtime.py:36 for effective_expiry. Verified receipt identity at orchestrator_runtime/engines.py:29–46. tests/test_ops_guards.py:232 failed both absent and null cases at f9881ac. After 0caef85, roles/qualification_canary/files/canary.py:86–89 requires the pair for peer topology. PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_ops_guards.py -q --tb=short passed 37 cases. Deployed playbooks/inference.yml with qualification_canary to ai-5820-01 and ai-ms-s1-max-01. Both installed helpers matched SHA-256 4ce45a9c81d85af5584bbfe3dd83c34668fed21e18f73584280a1f70011a26ab and both timers were active. No live renewal was triggered manually.
