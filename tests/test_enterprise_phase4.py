@@ -393,6 +393,23 @@ def test_in_place_reload_changes_cached_answer(reload_gateway):
     assert result["headers"]["X-AIHost-Cache"] == "MISS"
 
 
+def test_inflight_answer_cannot_repopulate_reloaded_route_cache(reload_gateway, monkeypatch):
+    rt, _ = reload_gateway
+    body = {"model": "engineering/shared", "temperature": 0, "messages": [{"role": "user", "content": "hi"}]}
+    complete = rt.adapters["one"].complete
+
+    def reload_before_return(request, timeout):
+        rt.reload_configuration(routes=[{"id": "next", "pool": "aux"}])
+        return complete(request, timeout)
+
+    monkeypatch.setattr(rt.adapters["one"], "complete", reload_before_return)
+    for pool, cache in [("lead", "MISS"), ("aux", "MISS"), ("aux", "HIT")]:
+        result = rt.complete(body)
+        assert result["response"]["choices"][0]["message"]["content"] == pool
+        assert result["headers"]["X-AIHost-Cache"] == cache
+    assert rt.adapters["one"].calls == rt.adapters["two"].calls == 1
+
+
 def test_route_failure_keeps_existing_clients(reload_gateway):
     rt, path = reload_gateway
     path.write_text(path.read_text().replace("a" * 64, "b" * 64))

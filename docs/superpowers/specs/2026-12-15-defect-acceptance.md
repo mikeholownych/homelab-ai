@@ -401,6 +401,28 @@ Each tier dispatched exactly three times across 120 simulated seconds.
 An ordinary save recovered the 17 pending tokens after a failed replacement
 left the previous file unchanged. All balances were disposable fixtures.
 
+### B08 administrative reload on 15 December 2026
+
+Against 6133646, the 3006848 tests/test_enterprise_phase4.py selection
+`-k 'reload or invalid_registry or route_failure or bad_client'` had 28 failures
+and three passes. Invalid client data changed routes before rejection (D346),
+73 tokens became zero (D347), quality weight 9 became 1 (D348), a missing
+file was accepted (D349) and a cached lead answer survived rerouting (D350).
+The additional test_inflight_answer_cannot_repopulate_reloaded_route_cache
+changed routes inside the original adapter before it returned. The baseline
+served lead again on the next request. The corrected runtime returned lead,
+aux, aux with MISS, MISS, HIT and one call per adapter. XERJ def
+reload_configuration under ahb07drain82173 located the earlier method at
+runtime.py:615. The current route and cache publication is at
+orchestrator_runtime/runtime.py:715–771.
+
+Ansible confirmed both active gateway directories and matched runtime,
+clients, admission, routing, cache and ASGI modules to the staged trees.
+With the controller virtual environment on PATH,
+`PYTHONPATH=/tmp/b23-red.oE82dzRt/deps python -m pytest tests/test_enterprise_phase4.py -q --tb=short -W error`
+passed 39 cases per tree. These isolated adapter calls did not signal or
+reload either live service.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
@@ -945,11 +967,11 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D343 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:62–65,326–389 test_tier_refill_and_restore and test_full_minute_after_fractional_refills Implementation `345bf96`. Regression file `cc8348a`. |
 | D344 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:351–383,438–454 test_tier_refill_and_restore with restore=True Implementation `345bf96`. Regression file `cc8348a`. |
 | D345 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:455–492 test_save_retries_after_failure Implementation `345bf96`. Regression file `cc8348a`. |
-| D346 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:107–122,156–177 test_bad_client_record_preserves_live_configuration and test_reload_requires_explicit_client_list Implementation `345bf96`. Regression file `d40f0fe`. |
-| D347 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:397–406 test_admin_reload_retains_usage_and_updates_handler_registry Implementation `345bf96`. Regression file `d40f0fe`. |
-| D348 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:713–719 test_admin_reload_preserves_route_measurements and test_reload_explicit_quality_change_keeps_history Implementation `345bf96`. Regression file `d40f0fe`. |
-| D349 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:729–741 test_invalid_registry_keeps_routes_and_cache Implementation `345bf96`. Regression file `d40f0fe`. |
-| D350 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:740–760 test_in_place_reload_changes_cached_answer Implementation `345bf96`. Regression file `d40f0fe`. |
+| D346 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:181–225 test_bad_client_record_preserves_live_configuration and test_reload_requires_explicit_client_list Implementation `345bf96`. Regression file `d40f0fe`. |
+| D347 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:427–437 test_admin_reload_retains_usage_and_updates_handler_registry Implementation `345bf96`. Regression file `d40f0fe`. |
+| D348 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:720–728 test_admin_reload_preserves_route_measurements and test_reload_explicit_quality_change_keeps_history Implementation `345bf96`. Regression file `d40f0fe`. |
+| D349 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:739–755 test_invalid_registry_keeps_routes_and_cache Implementation `345bf96`. Regression file `d40f0fe`. |
+| D350 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:753–771 test_in_place_reload_changes_cached_answer and test_inflight_answer_cannot_repopulate_reloaded_route_cache Implementation `345bf96`. Regression file `d40f0fe`. |
 | D441 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:1449,1817–1821 test_alias_and_pool_charge_once and test_same_pool_retry_consumes_one_admission Implementation `345bf96`. Regression file `cc8348a`. |
 | D442 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:2577 test_alias_and_pool_charge_once with global_limit=None Implementation `345bf96`. Regression file `cc8348a`. |
 | D443 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:62–65,326–389 test_tier_refill_and_restore and test_full_minute_after_fractional_refills Implementation `345bf96`. Regression file `cc8348a`. |
