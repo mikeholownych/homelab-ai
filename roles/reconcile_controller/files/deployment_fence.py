@@ -29,10 +29,22 @@ SCHEMA = {
 def write(path: Path, content: dict) -> None:
     path.parent.mkdir(mode=0o700, exist_ok=True)
     with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as stream:
-        json.dump(content, stream, sort_keys=True)
-        stream.flush()
-        os.fsync(stream.fileno())
-    os.replace(stream.name, path)
+        try:
+            json.dump(content, stream, sort_keys=True)
+            stream.flush()
+            os.fsync(stream.fileno())
+            os.replace(stream.name, path)
+        except Exception:
+            Path(stream.name).unlink(missing_ok=True)
+            raise
+
+
+def sync_directory(directory: Path) -> None:
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
 
 
 def read(path: Path) -> dict:
@@ -48,6 +60,7 @@ class Deployment:
         self.lease = runtime / "manual-deploy.json"
         self.override = config / "pins.override.yml"
         self.golden = config / "pins.golden.yml"
+        self.journal = config / ".pins-promotion.json"
 
     def checked(self, pins: dict) -> dict:
         if not isinstance(pins, dict) or not all(
@@ -57,13 +70,41 @@ class Deployment:
             raise ValueError("Invalid worker pins")
         return pins
 
-    def run(self, operation: str, *, now: int, ttl: int = 1800, owner: str = "",
+    def restore_promotion(self, prior: dict) -> None:
+        """Keep the journal until both original names are durable."""
+        override = self.checked(prior["override"])
+        golden = None if prior["golden"] is None else self.checked(prior["golden"])
+        if golden is None:
+            self.golden.unlink(missing_ok=True)
+        else:
+            write(self.golden, golden)
+        write(self.override, override)
+        sync_directory(self.golden.parent)
+        if self.journal.exists():
+            self.journal.unlink()
+            sync_directory(self.golden.parent)
+
+    def run(self, operation: str, *, now: int | None = None, ttl: int = 1800, owner: str = "",
             operator: str = "", renew: bool = False, pins: dict | None = None) -> str | dict:
         self.lease.parent.mkdir(mode=0o755, exist_ok=True)
         with (self.lease.parent / "manual-deploy.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             lease = read(self.lease)
-            if lease and not now < lease["expires"] <= now + 7200:
+            if self.journal.exists():
+                self.restore_promotion(read(self.journal))
+            # Resume a boot-local journal left by an older helper.
+            if "promotion" in lease:
+                self.restore_promotion(lease.pop("promotion"))
+                write(self.lease, lease)
+            # /run is boot-local. CLOCK_BOOTTIME includes suspend but ignores wall clock steps.
+            elapsed = time.clock_gettime(time.CLOCK_BOOTTIME) if now is None else None
+            if now is None:
+                now = int(time.time())
+            if elapsed is not None and "boot_deadline" in lease:
+                expired = elapsed >= lease["boot_deadline"]
+            else:
+                expired = bool(lease) and now >= lease["expires"]
+            if expired:
                 self.lease.unlink()
                 lease = {}
             if operation == "check":
@@ -83,14 +124,40 @@ class Deployment:
                     if not (original or retry):
                         raise ValueError("Manual deployment in progress")
                 token = secrets.token_hex(16)
-                write(self.lease, {
+                reservation = {
+                    "preflight": True,
                     "owner": token,
                     "operator": lease.get("operator") or identity,
                     "expires": max(now + ttl, lease.get("expires", 0)),
-                })
+                }
+                if elapsed is not None:
+                    deadline = elapsed + ttl
+                    if lease:
+                        # Convert legacy expiry once, then rely solely on elapsed time.
+                        previous = lease.get("boot_deadline")
+                        if previous is None:
+                            previous = elapsed + (lease["expires"] - now)
+                        deadline = max(deadline, previous)
+                    reservation["boot_deadline"] = deadline
+                if lease:
+                    # A pending renewal may itself need to roll back to a staged
+                    # owner. Keep its full receipt until manual staging commits.
+                    reservation["previous"] = lease
+                write(self.lease, reservation)
                 return token
             if operation != "scheduled" and (not owner or owner != lease.get("owner")):
                 raise ValueError("Deployment lease lost")
+            if operation == "cancel":
+                if not lease.get("preflight"):
+                    raise ValueError("Deployment has passed preflight")
+                if "previous" in lease:
+                    write(self.lease, lease["previous"])
+                else:
+                    self.lease.unlink()
+                return "cancelled"
+            if operation == "manual" and lease.pop("preflight", False):
+                lease.pop("previous", None)
+                write(self.lease, lease)
             golden = self.checked(read(self.golden))
             override = self.checked(read(self.override))
             if operation == "manual" and pins != {} and pins is not None:
@@ -102,16 +169,36 @@ class Deployment:
             if operation == "promote":
                 if not override:
                     raise ValueError("No matching validated candidate")
-                write(self.golden, effective)
-                self.override.unlink()
-                self.lease.unlink()
+                prior = {
+                    "golden": golden if self.golden.exists() else None,
+                    "override": override,
+                }
+                # The pins outlive /run. Persist their undo record separately
+                # from the boot-local owner, before either pin file changes.
+                write(self.journal, prior)
+                sync_directory(self.journal.parent)
+                try:
+                    write(self.golden, effective)
+                    self.override.unlink()
+                    sync_directory(self.golden.parent)
+                    self.lease.unlink()
+                    self.journal.unlink()
+                    sync_directory(self.journal.parent)
+                except Exception:
+                    if not self.lease.exists():
+                        write(self.lease, lease)
+                    if not self.journal.exists():
+                        write(self.journal, prior)
+                        sync_directory(self.journal.parent)
+                    self.restore_promotion(prior)
+                    raise
             return effective
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("host", choices=SCHEMA)
-    parser.add_argument("operation", choices=("reserve", "check", "scheduled", "manual", "verify", "promote"))
+    parser.add_argument("operation", choices=("reserve", "cancel", "check", "scheduled", "manual", "verify", "promote"))
     parser.add_argument("--renew", action="store_true")
     parser.add_argument("--ttl", type=int, default=1800)
     parser.add_argument("--owner", default="")
@@ -119,7 +206,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     state = Deployment(Path("/run/aihost"), Path("/etc/aihost"), args.host)
     print(json.dumps(state.run(
-        args.operation, now=int(time.time()), ttl=args.ttl, owner=args.owner,
+        args.operation, ttl=args.ttl, owner=args.owner,
         operator=os.environ.get("AIHOST_OPERATOR_KEY", ""), renew=args.renew,
         pins=json.loads(base64.b64decode(args.pins, validate=True)),
     )))

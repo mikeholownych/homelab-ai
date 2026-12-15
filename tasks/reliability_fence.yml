@@ -68,21 +68,32 @@
       no_log: true
       when: fence_mode == 'manual'
 
-    - name: Fail fast if reconciliation or recovery was already running
-      ansible.builtin.command:
-        argv: [systemctl, --user, show, --property=ActiveState, --value, "{{ item }}"]
-      delegate_to: localhost
-      become: false
-      timeout: 10
-      register: fence_service
-      changed_when: false
-      failed_when: fence_service.rc != 0 or fence_service.stdout not in ['inactive', 'failed']
-      loop:
-        - >-
-          {{ 'aihost-reconcile.service' if inventory_hostname == 'ai-5820-01'
-             else 'aihost-reconcile-ai-ms-s1-max-01.service' }}
-        - aihost-watchdog.service
+    - name: Cancel this reservation if the controller is busy or unavailable
       when: fence_mode == 'manual'
+      block:
+        - name: Fail fast if reconciliation or recovery was already running
+          ansible.builtin.command:
+            argv: [systemctl, --user, show, --property=ActiveState, --value, "{{ item }}"]
+          delegate_to: localhost
+          become: false
+          timeout: 10
+          register: fence_service
+          changed_when: false
+          failed_when: fence_service.rc != 0 or fence_service.stdout not in ['inactive', 'failed']
+          loop:
+            - >-
+              {{ 'aihost-reconcile.service' if inventory_hostname == 'ai-5820-01'
+                 else 'aihost-reconcile-ai-ms-s1-max-01.service' }}
+            - aihost-watchdog.service
+      rescue:
+        - name: Cancel only the reservation held by this preflight
+          ansible.builtin.script:
+            cmd: "{{ fence_script }} {{ inventory_hostname }} cancel --owner {{ reliability_lease_owner | quote }}"
+            executable: /usr/bin/python3
+          no_log: true
+        - name: Stop deployment after failed controller preflight
+          ansible.builtin.fail:
+            msg: Controller service preflight failed. Cancelled the deployment reservation.
 
     - name: Stage a provisional worker pin set under the current owner
       ansible.builtin.script:

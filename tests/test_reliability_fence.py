@@ -246,3 +246,176 @@ def test_reconcile_lock_condition_skips_only_live_contention(tmp_path):
     assert lease_condition.lock_condition(tmp_path) == 255
     unit = (ROLE / "templates/aihost-reconcile.service.j2").read_text()
     assert unit.index("lease_condition.py --lock {{ reconcile_controller_unit_lock_dir }}/ansible-snapshot.lock") < unit.index("ExecStartPre=")
+
+
+def test_maximum_lease_survives_backward_clock(state):
+    state.run("reserve", now=100, ttl=7200)
+    assert state.run("check", now=99) == "skip"
+    with pytest.raises(ValueError, match="in progress"):
+        state.run("scheduled", now=99)
+    assert state.run("check", now=7300) == "allow"
+
+
+def test_live_clock_uses_elapsed_time(state, monkeypatch):
+    monkeypatch.setattr(fence.time, "time", lambda: 100)
+    monkeypatch.setattr(fence.time, "clock_gettime", lambda clock: 500)
+    state.run("reserve", ttl=60)
+    monkeypatch.setattr(fence.time, "time", lambda: 1000)
+    assert state.run("check") == "skip"
+    monkeypatch.setattr(fence.time, "time", lambda: 1)
+    monkeypatch.setattr(fence.time, "clock_gettime", lambda clock: 560)
+    assert state.run("check") == "allow"
+
+
+@pytest.mark.parametrize("failed", ["override", "lease"])
+@pytest.mark.parametrize("interrupted", [False, True])
+def test_promotion_failure_preserves_retry(state, monkeypatch, failed, interrupted):
+    owner = state.run("reserve", now=100)
+    golden = {"strata_worker_cli_sha256": "b" * 64}
+    fence.write(state.golden, golden)
+    effective = state.run("manual", now=101, owner=owner, pins=PIN)
+    unlink = Path.unlink
+    error = KeyboardInterrupt if interrupted else OSError
+
+    def fail(path, *args, **kwargs):
+        if path == getattr(state, failed):
+            raise error
+        unlink(path, *args, **kwargs)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(Path, "unlink", fail)
+        with pytest.raises(error):
+            state.run("promote", now=102, owner=owner, pins=effective)
+    if interrupted:
+        assert state.run("check", now=103) == "skip"
+    assert fence.read(state.golden) == golden
+    assert fence.read(state.override) == PIN
+    assert state.run("promote", now=104, owner=owner, pins=effective) == effective
+    assert not state.lease.exists() and not state.override.exists()
+
+
+def test_failed_preflight_releases_only_current_reservation(state):
+    original = state.run("reserve", now=100, operator="fixture")
+    retry = state.run("reserve", now=101, operator="fixture", renew=True)
+    with pytest.raises(ValueError):
+        state.run("cancel", now=102, owner=original)
+    state.run("cancel", now=103, owner=retry)
+    assert fence.read(state.lease)["owner"] == original
+    state.run("cancel", now=104, owner=original)
+    assert state.run("check", now=105) == "allow"
+    block = yaml.safe_load((ROOT / "tasks/reliability_fence.yml").read_text())[-1]["block"]
+    preflight = next(task for task in block if "rescue" in task)
+    assert "systemctl" in preflight["block"][0]["ansible.builtin.command"]["argv"]
+    cancel, stop = preflight["rescue"]
+    assert "cancel --owner {{ reliability_lease_owner | quote }}" in cancel["ansible.builtin.script"]["cmd"]
+    assert cancel["no_log"] and "ansible.builtin.fail" in stop
+
+
+def test_preflight_cancellation_cannot_release_staged_candidate(state):
+    owner = state.run("reserve", now=100)
+    state.run("manual", now=101, owner=owner, pins=PIN)
+    with pytest.raises(ValueError, match="preflight"):
+        state.run("cancel", now=102, owner=owner)
+    assert state.run("check", now=103) == "skip"
+    assert state.run("verify", now=104, owner=owner, pins=PIN) == PIN
+
+
+def test_renewal_preserves_remaining_legacy_lease_on_boot_clock(state, monkeypatch):
+    owner = state.run("reserve", now=100, ttl=7200)
+    assert "boot_deadline" not in fence.read(state.lease)
+    monkeypatch.setattr(fence.time, "time", lambda: 99)
+    monkeypatch.setattr(fence.time, "clock_gettime", lambda clock: 500)
+    renewed = state.run("reserve", owner=owner, ttl=60)
+    state.run("manual", owner=renewed, pins=PIN)
+    monkeypatch.setattr(fence.time, "time", lambda: 99999)
+    monkeypatch.setattr(fence.time, "clock_gettime", lambda clock: 7700)
+    assert state.run("check") == "skip"
+    with pytest.raises(ValueError, match="in progress"):
+        state.run("scheduled")
+    monkeypatch.setattr(fence.time, "time", lambda: 1)
+    monkeypatch.setattr(fence.time, "clock_gettime", lambda clock: 7701)
+    assert state.run("check") == "allow"
+
+
+def test_overlapping_preflight_cancellations_restore_staged_owner(state):
+    owner = state.run("reserve", now=100, operator="fixture", ttl=60)
+    state.run("manual", now=101, owner=owner, pins=PIN)
+    original = fence.read(state.lease)
+    first = state.run("reserve", now=102, operator="fixture", renew=True)
+    second = state.run("reserve", now=103, operator="fixture", renew=True)
+    with pytest.raises(ValueError, match="lease lost"):
+        state.run("cancel", now=104, owner=first)
+    state.run("cancel", now=105, owner=second)
+    state.run("cancel", now=106, owner=first)
+    assert fence.read(state.lease) == original
+    assert state.run("verify", now=107, owner=owner, pins=PIN) == PIN
+    with pytest.raises(ValueError, match="in progress"):
+        state.run("scheduled", now=159)
+    assert state.run("check", now=160) == "allow"
+
+
+@pytest.mark.parametrize("failed", ["override", "lease"])
+@pytest.mark.parametrize("golden", [None, {"strata_worker_cli_sha256": "b" * 64}])
+def test_interrupted_promotion_recovers_after_runtime_loss(state, monkeypatch, failed, golden):
+    import shutil
+
+    if golden:
+        fence.write(state.golden, golden)
+    owner = state.run("reserve", now=100)
+    effective = state.run("manual", now=101, owner=owner, pins=PIN)
+    unlink = Path.unlink
+
+    def interrupt(path, *args, **kwargs):
+        if path == getattr(state, failed):
+            raise KeyboardInterrupt
+        return unlink(path, *args, **kwargs)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(Path, "unlink", interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            state.run("promote", now=102, owner=owner, pins=effective)
+    shutil.rmtree(state.lease.parent)
+    fresh = fence.Deployment(state.lease.parent, state.golden.parent, HOST)
+    assert fresh.run("check", now=103) == "allow"
+    assert not fresh.lease.exists()
+    assert fresh.golden.exists() == bool(golden)
+    assert fence.read(fresh.golden) == (golden or {})
+    assert fence.read(fresh.override) == PIN
+    assert fresh.run("scheduled", now=104) == effective
+    retry = fresh.run("reserve", now=105)
+    fresh.run("promote", now=106, owner=retry, pins=effective)
+    shutil.rmtree(fresh.lease.parent)
+    assert fresh.run("check", now=107) == "allow"
+    assert fence.read(fresh.golden) == effective
+    assert not fresh.override.exists()
+
+
+def test_final_promotion_sync_failure_preserves_retry(state, monkeypatch):
+    owner = state.run("reserve", now=100)
+    state.run("manual", now=101, owner=owner, pins=PIN)
+    sync = fence.sync_directory
+
+    def fail_commit(directory):
+        if not state.journal.exists() and not state.lease.exists():
+            raise OSError("commit sync")
+        sync(directory)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(fence, "sync_directory", fail_commit)
+        with pytest.raises(OSError, match="commit sync"):
+            state.run("promote", now=102, owner=owner, pins=PIN)
+    assert state.run("check", now=103) == "skip"
+    assert not state.golden.exists() and fence.read(state.override) == PIN
+    assert state.run("promote", now=104, owner=owner, pins=PIN) == PIN
+
+
+def test_legacy_promotion_journal_still_recovers(state):
+    owner = state.run("reserve", now=100)
+    state.run("manual", now=101, owner=owner, pins=PIN)
+    lease = fence.read(state.lease)
+    fence.write(state.lease, {**lease, "promotion": {"golden": None, "override": PIN}})
+    fence.write(state.golden, PIN)
+    state.override.unlink()
+    assert state.run("check", now=102) == "skip"
+    assert fence.read(state.lease) == lease
+    assert not state.golden.exists() and fence.read(state.override) == PIN
