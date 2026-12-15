@@ -1,5 +1,6 @@
 """Exercise two separate controller processes with simulated R5 HTTP replies."""
 
+import base64
 import json
 import shutil
 import subprocess
@@ -31,9 +32,17 @@ def test_resume_completed_fence(tmp_path):
             }
         task.clear()
         task.update({"ansible.builtin.set_fact": {key: value}, "when": when})
+    for task in tasks:
+        for step in task.get("block", []):
+            if "ansible.builtin.command" in step:
+                # Exercise real state transitions as the local file owner.
+                argv = step["ansible.builtin.command"]["argv"][4:]
+                argv[2] = argv[2].replace("playbook_dir", "fixture_playbook_dir")
+                step["ansible.builtin.command"]["argv"] = argv
     (tmp_path / "r5_drain.yml").write_text(yaml.safe_dump(tasks))
     worker = {"status": "healthy", "last_check_timestamp": "2026-12-15T00:00:00+00:00"}
     variables = {
+        "fixture_playbook_dir": str(ROOT / "playbooks"),
         "candidate": "fixture",
         "candidate_run_id": "a" * 32,
         "candidate_evidence_root": str(tmp_path),
@@ -142,21 +151,56 @@ def test_resume_completed_fence(tmp_path):
                 }
             )
     (tmp_path / "barrier.yml").write_text(yaml.safe_dump(barrier))
+    baseline = {"drained": {"lead": 42}, "drain_revisions": {"lead": 1}}
+    dual = {
+        "drained": {"lead": 42, "test": 42},
+        "drain_revisions": {"lead": 1, "test": 1},
+    }
+    state = tmp_path / "gateway-state.json"
+    variables["orchestrator_gateway_state_dir"] = str(tmp_path)
+    variables["orchestrator_gateway_r5_state"] = {
+        "content": base64.b64encode(json.dumps(baseline).encode()).decode()
+    }
     variables["orchestrator_gateway_workers"] = [{"worker_id": "test"}]
     for phase in ("prepare", "commit"):
         play["tasks"].append(
             {
                 "ansible.builtin.include_tasks": "barrier.yml",
                 "vars": {"candidate_barrier_phase": phase},
-                "when": "candidate_state == 'present'",
+                "when": f"candidate_state == 'present' and ('{phase}' == 'prepare' or not stop_early | default(false))",
             }
         )
     path.write_text(yaml.safe_dump([play]))
+    code, log = run("present", candidate_destination="test", stop_early=True)
+    assert code == 0, log
+    prepared = receipt.read_bytes()
+    state.write_text(json.dumps(baseline))
+    code, log = run("absent")
+    assert code == 0, log
+    assert state.read_text() == json.dumps(baseline)
+    receipt.write_bytes(prepared)
+    state.write_text(json.dumps(dual))
+    code, log = run("absent")
+    assert code == 0, log
+    assert json.loads(state.read_text())["drained"] == {"lead": 42}
+    receipt.write_bytes(prepared)
+    changed = {**dual, "drain_revisions": {"lead": 1, "test": 3}}
+    state.write_text(json.dumps(changed))
+    assert run("absent")[0] != 0
+    assert json.loads(state.read_text()) == changed
+    state.write_text(json.dumps(dual))
     code, log = run("present", candidate_destination="test")
     assert code == 0, log
     workers = variables["proof"]["workers"]
     workers["test"] = workers.pop("lead")
+    workers["test"]["last_check_timestamp"] = "2026-12-15T00:01:00+00:00"
+    committed = receipt.read_bytes()
+    receipt.write_bytes(prepared)
     path.write_text(yaml.safe_dump([play]))
+    code, log = run("absent", expected_worker="test")
+    assert code == 0, log
+    assert json.loads(state.read_text())["drained"] == {"test": 42}
+    receipt.write_bytes(committed)
     code, log = run("absent", expected_worker="test")
     assert code == 0, log
     assert run("absent", expected_worker="test", live_release="wrong")[0] != 0

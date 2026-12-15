@@ -93,7 +93,31 @@ def r5_matches_receipt(saved: dict, identity: dict, response: dict) -> bool:
     return True
 
 
+def r5_resume_transfer(saved: dict, identity: dict, response: dict) -> dict:
+    """Select the live side without inferring ownership from timestamps alone."""
+    if "transfer" not in saved:
+        return saved
+    pending = saved["transfer"]
+    outgoing, incoming = pending["outgoing"], pending["incoming"]
+    owned = pending["baseline"]["drained"].copy()
+    before = pending["before"].copy()
+    memberships = [set(identity["production"]), set(identity["selected"])]
+    if (saved["identity"] != identity or set(owned) not in memberships
+            or owned.keys() != before.keys() or outgoing not in owned or incoming in owned
+            or (set(owned) - {outgoing}) | {incoming} not in memberships):
+        raise ValueError("invalid transfer identity or membership")
+    phase = "abort"
+    if incoming in r5_members(response["json"]):
+        owned[incoming] = owned.pop(outgoing)
+        before[incoming] = before.pop(outgoing)
+        if not r5_ready(response["json"], owned, before, True):
+            raise ValueError("replacement has no fresh readiness proof")
+        phase = "commit"
+    return {**saved, "owned": owned, "before": before, "phase": phase}
+
+
 class FilterModule:
     def filters(self) -> dict:
-        return {"r5_matches_receipt": r5_matches_receipt, "r5_members": r5_members, "r5_idle": r5_idle, "r5_ready": r5_ready,
+        return {"r5_resume_transfer": r5_resume_transfer,
+                "r5_matches_receipt": r5_matches_receipt, "r5_members": r5_members, "r5_idle": r5_idle, "r5_ready": r5_ready,
                 "r5_health_response": r5_health_response}

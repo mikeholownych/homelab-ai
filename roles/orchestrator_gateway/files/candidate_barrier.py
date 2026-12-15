@@ -71,7 +71,7 @@ def transfer(path: Path, baseline: dict[str, Any], outgoing: str, incoming: str,
             raise ValueError("state must belong to the invoking gateway user")
         current = json.loads(path.read_text(encoding="utf-8"))
         _validate(current)
-        if current == desired:
+        if current == desired or (phase == "abort" and current == baseline):
             return False
         if current != expected:
             raise ValueError("drain ownership changed")

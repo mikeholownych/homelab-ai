@@ -42,13 +42,37 @@
   block:
     - name: Read private controller receipt
       ansible.builtin.set_fact:
-        r5_saved: "{{ lookup('ansible.builtin.file', candidate_fence_file) | from_json }}"
+        r5_saved: >-
+          {{ lookup('ansible.builtin.file', candidate_fence_file) | from_json
+             | r5_resume_transfer(candidate_fence_identity, r5_initial) }}
 
     - name: Require unchanged live drain ownership
       ansible.builtin.assert:
         that:
           - r5_targets | sort in r5_allowed_memberships
           - r5_saved | r5_matches_receipt(candidate_fence_identity, r5_initial)
+
+    - name: Finish or undo only the matching staged transfer under the gateway lock
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/runuser
+          - -u
+          - "{{ orchestrator_gateway_user | default(users_gateway_service_account.name | default('aihost-gateway')) }}"
+          - --
+          - /usr/bin/python3
+          - -c
+          - >-
+            {{ lookup('ansible.builtin.file',
+                      playbook_dir ~ '/../roles/orchestrator_gateway/files/candidate_barrier.py') }}
+          - "{{ orchestrator_gateway_state_dir | default('/var/lib/aihost-gateway') }}/gateway-state.json"
+          - "{{ r5_saved.transfer.outgoing }}"
+          - "{{ r5_saved.transfer.incoming }}"
+          - "{{ r5_saved.phase }}"
+        stdin: "{{ r5_saved.transfer.baseline | to_json }}"
+        expand_argument_vars: false
+      register: r5_recovered_transfer
+      changed_when: (r5_recovered_transfer.stdout | from_json).changed
+      when: r5_saved.transfer is defined
 
     - name: Recover timestamps without issuing another drain
       ansible.builtin.set_fact:

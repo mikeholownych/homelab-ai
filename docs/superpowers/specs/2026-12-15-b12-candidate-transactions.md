@@ -378,3 +378,24 @@ At b98f10c7 the same assertion failed locally and the new single-request
 control raised KeyError for retries. With tasks/candidate_fence.yml:59-60
 explicitly setting both fields to zero, .venv/bin/pytest
 tests/test_reliability_workers.py -q --tb=short passed 21 tests.
+
+### Interrupted dual barrier
+
+Before prepare, record original drain revisions, timestamps and the exact
+replacement pair in the private receipt. Retain these through commit. On
+absent recovery with original membership idle, abort only the staged copy.
+With fresh healthy replacement membership, commit only the outgoing copy.
+Both paths compare the complete saved state under the writer lock. Refuse
+changed revisions even if the timestamps match. A crash before staging or
+after the selected transition must allow a retry without another write.
+
+XERJ r5stampfb2645 query r5_owned found r5_restore.yml:14. At 01915303
+roles/orchestrator_gateway/tasks/restart.yml:18 expects only live drains,
+but the fresh absent play succeeded with both still present. The regression
+failed on that extra drain. With tasks/r5_drain.yml:56 and the lock at
+roles/orchestrator_gateway/files/candidate_barrier.py:68, the command
+PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_candidate_fence_resume.py -q --tb=short
+passed in 72.55s. Separate Ansible invocations used simulated HTTP and
+staged state, then real recovery file operations as the local owner.
+Controls cover unchanged baseline, both directions, stale revision and
+committed retry. This does not establish production swap acceptance.
