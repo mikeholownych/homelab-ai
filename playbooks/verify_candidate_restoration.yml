@@ -46,7 +46,7 @@
     - name: Read the existing scoped gateway verification credentials
       ansible.builtin.slurp:
         src: "/etc/local-ai/orchestrator/clients/{{ item }}.token"
-      loop: [qualification, ansible-admin]
+      loop: [qualification, ansible-admin, operator]
       register: verification_credentials
       no_log: true
     - name: Verify TLS routing admission aliases and fresh model responses from the controller
@@ -62,6 +62,7 @@
                 {'pool': w.pool, 'model': w.public_model_id, 'stopped': w.state | default('started') == 'stopped'}}) -%}
           {%- endfor -%}
           {{ {'qualification': verification_credentials.results[0].content | b64decode | trim,
+              'operator': verification_credentials.results[2].content | b64decode | trim,
               'admin': verification_credentials.results[1].content | b64decode | trim,
               'base': 'https://' ~ orchestrator_gateway_remote_host ~ ':' ~ orchestrator_gateway_remote_port,
               'ca': '/home/mike/.config/nexus/t5820-gateway-ca.crt',

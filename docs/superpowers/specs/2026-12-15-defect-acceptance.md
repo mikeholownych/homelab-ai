@@ -548,13 +548,19 @@ Both installed controller snapshots matched the checkout SHA-256 for evaluations
 
 ### B12 production topology on 15 December 2026
 
-D408 and D410–412. XERJ cand408944521 located verify_production_gateway.py:47. The previous 3/5 simulation was inconsistent with orchestrator_gateway/__main__.py:55–56. Strict health on T5820 returned 3/3. Eight tests failed with the corrected fixture before playbooks/verify_candidate_restoration.yml:21–31,58–62 excluded stopped entries. All 12 tests in tests/test_candidate_restore_contract.py passed afterward. The new test uses worker_records and rejects both missing registrations and unexpected stopped entries. The bounded live baseline used an operator health credential and TLS admin request to verify the release, scheduler, exact membership, drain and admission. Five tasks passed. Model listing and READY completions remain unverified live.
+D408 and D410–412. XERJ cand408944521 located verify_production_gateway.py:47. The previous 3/5 simulation was inconsistent with orchestrator_gateway/__main__.py:55–56. Strict health on T5820 returned 3/3. Eight tests failed with the corrected fixture before playbooks/verify_candidate_restoration.yml:21–31,58–62 excluded stopped entries. All 12 tests in tests/test_candidate_restore_contract.py passed afterward. The new test uses worker_records and rejects both missing registrations and unexpected stopped entries. The bounded live baseline used an operator health credential and TLS admin request to verify the release, scheduler, exact membership, drain and admission. Five tasks passed. Model listing and READY completions were checked separately below.
 
 ### B12 observation replay on 15 December 2026
 
 D150–153 and D409. XERJ b12obs15088423 located recovery at gateway_breakpoint_observe.py:192 in the reference. The current tests against 6133646 produced eight failures and five passes, including acceptance of a release prefix collision, null idle count, late stable sample and a failed journal read recorded as zero. All 13 tests in tests/test_gateway_breakpoint_observer.py passed locally. The second stable observation at exactly 600 seconds passed and at 600.001 seconds failed. Rendering playbooks/gateway_sustained_sample.yml:26–63 distinguished unavailable, boolean and string counts from integer zero and a positive OOM count.
 
 Both controller snapshots (8f2c872 and 7deb67f) matched the checkout byte for byte for evaluations/engx/gateway_breakpoint_observe.py, evaluations/engx/verify_production_recovery.py and the sustained probe, sustained sample and breakpoint recovery playbooks. No live load or recovery ramp was run.
+
+### B12 READY probe compatibility on 15 December 2026
+
+D410–411. XERJ cand408944521 located the reference gateway verifier at line 47. After health, model discovery and worker admission succeeded, the first chat request failed with HTTP 422. Three fixture cases reproduced rejection of grammar by orchestrator_gateway/chat_contract.py:113–161. evaluations/engx/verify_production_gateway.py:59–80 now disables reasoning without sending grammar. Health and model discovery use the operator credential. All 12 tests in tests/test_candidate_restore_contract.py passed, including request validation and credential separation.
+
+Within eight total live requests, the corrected TLS model listing and three cache-bypassed probes passed in a separate Ansible slice. Lead returned engineering/qwen4-loom, deep returned engineering/deep and the replaced model returned engineering/minicpm5. Each produced one READY choice with stop. No candidate swap or combined restoration receipt was attempted.
 
 ## Acceptance audit
 

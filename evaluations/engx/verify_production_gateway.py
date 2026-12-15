@@ -20,7 +20,7 @@ def main():
              "Cache-Control": "no-store", "X-AIHost-Cache": "bypass", "X-AIHost-Reasoning": "off"})
         with urllib.request.urlopen(req, context=context, timeout=120) as response:
             return json.load(response)
-    models = request("/v1/models", inputs["qualification"])["data"]
+    models = request("/v1/models", inputs["operator"])["data"]
     ids = [model["id"] for model in models]
     if any(model.startswith("candidate/") for model in ids):
         raise AssertionError("candidate model still advertised")
@@ -63,7 +63,7 @@ def main():
             "model": model, "cache": False, "messages": [
                 {"role": "system", "content": "Reply with exactly READY."},
                 {"role": "user", "content": "Recovery verifier " + probe_id + ". Reply with exactly READY."}],
-            "temperature": 0, "max_tokens": 128, "grammar": 'root ::= "READY"'}
+            "temperature": 0, "max_tokens": 128, "reasoning_effort": "none"}
         response = request("/v1/chat/completions", inputs["qualification"], payload)
         choices = response.get("choices")
         if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):

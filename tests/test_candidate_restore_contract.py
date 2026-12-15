@@ -39,7 +39,7 @@ def restoration_inputs():
     env.filters.update(to_json=json.dumps, from_json=json.loads, b64decode=str)
     inventory.update(candidate=next(iter(inventory["llama_cpp_container_candidate_profiles"])),
                      verification_stage="baseline", production_verification={"stdout": '{"appliance_verified":true}'},
-                     verification_credentials={"results": [{"content": "test"}] * 2},
+                     verification_credentials={"results": [{"content": key} for key in ("qualification", "admin", "operator")]},
                      orchestrator_gateway_port=8010, orchestrator_gateway_release_dir="/release")
     return [json.loads(env.from_string(task["ansible.builtin.command"]["stdin"]).render(inventory))
             for task in tasks if "ansible.builtin.command" in task]
@@ -77,11 +77,19 @@ def gateway_fixture(monkeypatch):
 
     def respond(req, **kwargs):
         if req.data:
-            response = {"model": observed[json.loads(req.data)["model"]],
+            from orchestrator_gateway.chat_contract import validate_chat_request
+
+            body = json.loads(req.data)
+            validate_chat_request(body)
+            assert body["reasoning_effort"] == "none" and body["cache"] is False
+            assert req.get_header("Authorization") == "Bearer qualification"
+            response = {"model": observed[body["model"]],
                         "choices": [{"message": {"content": "READY"}, "finish_reason": "stop"}] + extra_choices}
         elif req.full_url.endswith("/workers"):
+            assert req.get_header("Authorization") == "Bearer admin"
             response = {"workers": workers}
         else:
+            assert req.get_header("Authorization") == "Bearer operator"
             response = {"data": [{"id": model} for model in expected]}
         return io.BytesIO(json.dumps(response).encode())
 

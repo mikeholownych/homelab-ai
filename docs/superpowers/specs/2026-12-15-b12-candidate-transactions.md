@@ -90,3 +90,7 @@ D413–415 replay on 6133646 failed the real gateway count assertion, referenced
 ### D408 and D412 registered worker correction
 
 The 3/5 fixture above counted inventory rows as registrations. The running T5820 returned three available and three configured workers. orchestrator_gateway/__main__.py:48–56 excludes stopped entries before registration. Derive configured count and exact admin membership from the same non-stopped inventory subset. Keep availability independently pinned. Reject an absent live worker or a registered stopped worker.
+
+### D410 and D411 gateway request compatibility
+
+The production verifier must send a request accepted by orchestrator_gateway/chat_contract.py:113–161. Disable reasoning and caching for the short READY probe. Retain exact model, single choice, READY and stop checks. Use the operator credential for health and model discovery, the admin credential for admission and qualification for inference.

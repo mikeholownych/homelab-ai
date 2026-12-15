@@ -20,9 +20,9 @@ def check_scheduler(scheduler: dict, inputs: dict) -> None:
 def main():
     inputs = json.load(sys.stdin)
     base = "http://127.0.0.1:" + str(inputs["gateway_port"])
-    qualification = Path("/etc/local-ai/orchestrator/clients/qualification.token").read_text().strip()
+    operator = Path("/etc/local-ai/orchestrator/clients/operator.token").read_text().strip()
 
-    def request(path, key=qualification, body=None):
+    def request(path, key=operator, body=None):
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(base + path, data=data, headers={
             "Authorization": "Bearer " + key, "Content-Type": "application/json",
