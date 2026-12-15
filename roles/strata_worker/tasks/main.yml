@@ -14,7 +14,10 @@
   loop_control:
     loop_var: strata_worker_instance
     label: "{{ strata_worker_instance.service_name }}"
-  when: strata_worker_instances | length > 0
+  when: >-
+    strata_worker_enabled | bool and
+    strata_worker_instance.enabled | default(true) | bool and
+    strata_worker_instance.state | default('started') not in ['stopped', 'absent']
 
 - name: Configure the legacy Strata worker
   ansible.builtin.include_tasks:

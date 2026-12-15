@@ -20,6 +20,7 @@
       - strata_worker_profile.gpu == 1
       - strata_worker_profile.args[strata_worker_profile.args.index('--max-context') + 1] == '65536'
       - strata_worker_routes | length == 1
+      - strata_worker_routes[0].model_id == strata_worker_profile.model_name
       - strata_worker_routes[0].gpu_assignment == ['1']
       - strata_worker_routes[0].max_concurrency == 1
       - strata_worker_routes[0].context_limit == 65536
@@ -64,41 +65,50 @@
     - {path: "{{ strata_worker_instance.config | dirname }}"}
     - {path: "{{ strata_worker_instance.data_dir }}"}
 
-- name: Install the Strata run config
-  ansible.builtin.copy:
+- name: Preview the Strata run config
+  ansible.builtin.copy: &strata_config
     src: "{{ strata_worker_instance.config_source }}"
     dest: "{{ strata_worker_instance.config }}"
     owner: root
     group: root
     mode: "0600"
-  register: strata_worker_config_install
+  check_mode: true
+  register: strata_worker_config_preview
 
-- name: Install the expert profile
-  ansible.builtin.copy:
+- name: Preview the expert profile
+  ansible.builtin.copy: &strata_profile
     src: expert-profile-coder.bin
     dest: "{{ strata_worker_instance.data_dir }}/expert-profile-coder.bin"
     owner: root
     group: root
     mode: "0644"
-  register: strata_worker_profile_install
+  check_mode: true
+  register: strata_worker_profile_preview
 
-- name: Install the Strata worker unit
-  ansible.builtin.template:
+- name: Preview the Strata worker unit
+  ansible.builtin.template: &strata_unit
     src: strata-worker.service.j2
     dest: "/etc/systemd/system/{{ strata_worker_instance.service_name }}"
     owner: root
     group: root
     mode: "0644"
-  register: strata_worker_unit_install
+  check_mode: true
+  register: strata_worker_unit_preview
 
 - name: Inspect installed units before a Strata swap
   ansible.builtin.service_facts:
 
+- name: Check for an interrupted Strata restart
+  ansible.builtin.stat:
+    path: "{{ strata_worker_instance.config }}.restart-pending"
+    get_checksum: false
+  register: strata_worker_pending
+
 - name: Decide whether Strata needs a live transition
   ansible.builtin.set_fact:
     strata_worker_changed: >-
-      {{ strata_worker_config_install.changed or strata_worker_profile_install.changed
-         or strata_worker_unit_install.changed }}
+      {{ strata_worker_config_preview.changed or strata_worker_profile_preview.changed
+         or strata_worker_unit_preview.changed or strata_worker_pending.stat.exists }}
     strata_worker_retiring: >-
       {{ strata_worker_instance.retired_units | default([]) | intersect(ansible_facts.services.keys() | list) }}
 
@@ -119,6 +129,26 @@
   vars:
     r5_gateway: false
   when: strata_worker_r5_required | bool
+
+- name: Record restart intent before installing Strata files
+  ansible.builtin.file:
+    path: "{{ strata_worker_instance.config }}.restart-pending"
+    state: touch
+    follow: false
+    mode: "0600"
+  when: not ansible_check_mode and strata_worker_changed and not strata_worker_pending.stat.exists
+
+- name: Install the Strata run config
+  ansible.builtin.copy: *strata_config
+  when: not ansible_check_mode
+
+- name: Install the expert profile
+  ansible.builtin.copy: *strata_profile
+  when: not ansible_check_mode
+
+- name: Install the Strata worker unit
+  ansible.builtin.template: *strata_unit
+  when: not ansible_check_mode
 
 - name: Stop and disable the superseded engine
   ansible.builtin.systemd:
@@ -151,18 +181,36 @@
 
 - name: Check the Strata API after bounded startup
   ansible.builtin.shell: |
-    set -eu
+    set -euo pipefail
     if id aihost-gateway >/dev/null 2>&1; then RUN="runuser -u aihost-gateway --"; else RUN=""; fi
-    $RUN curl -sf -m 5 "http://{{ strata_worker_instance.host }}:{{ strata_worker_instance.port }}/v1/models" >/dev/null
+    url={{ ('http://' ~ strata_worker_instance.host ~ ':' ~ strata_worker_instance.port ~ '/v1/models') | quote }}
+    $RUN curl -q -sf -m 5 -w '\n%{http_code}' "$url" |
+      python3 -c '
+    import json, sys
+    body, _, status = sys.stdin.read().rpartition("\n")
+    if status != "200":
+        sys.exit(1)
+    with open(sys.argv[1], encoding="utf-8") as profile:
+        expected = json.load(profile)["model_name"]
+    models = json.loads(body).get("data")
+    sys.exit(0 if isinstance(expected, str) and expected.strip() and isinstance(models, list)
+             and any(isinstance(m, dict) and m.get("id") == expected for m in models)
+             else 1)' {{ strata_worker_instance.config | quote }}
   args:
     executable: /bin/bash
   timeout: 8
   register: strata_worker_ready
   until: strata_worker_ready.rc == 0
   retries: 7
-  delay: 10
+  delay: "{{ (strata_worker_instance.start_timeout | int + 6) // 7 }}"
   changed_when: false
   no_log: true
+
+- name: Clear pending Strata restart after readiness
+  ansible.builtin.command:
+    argv: [unlink, "--", "{{ strata_worker_instance.config }}.restart-pending"]
+  changed_when: true
+  when: not ansible_check_mode and strata_worker_changed
 
 - name: Readmit Strata only after API and gateway health checks
   ansible.builtin.include_tasks:
