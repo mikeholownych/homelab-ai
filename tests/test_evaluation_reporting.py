@@ -74,3 +74,31 @@ def test_engx_budget_class_requires_confirmation(value):
     attempt = {"stage": "format", "budget_reached": value}
     expected = report.RBE if value is True else report.MC
     assert report.attempt_class(attempt, bounded=True) == expected
+
+
+@pytest.mark.parametrize("ordinal", [None, 1, 2])
+def test_terminal_class_requires_final_attempt(tmp_path, capsys, ordinal):
+    attempt = dict(stage="format", finish="stop", budget_reached=True)
+    if ordinal is not None:
+        attempt["attempt"] = ordinal
+    result = dict(id="sample", success=False, attempts=2, history=[attempt])
+    archive = dict(label="fixture", results=[result], meta={"condition": "THINKING_ON_BOUNDED"})
+    path = tmp_path / "run.json"
+    path.write_text(json.dumps(archive))
+    report.main([str(path)])
+    lines = capsys.readouterr().out.splitlines()
+    row = next(line for line in lines if line.startswith("| sample |")).split("|")
+    assert row[9].strip() == "yes"
+    assert row[11].strip() == ("format" if ordinal == 2 else "n/r")
+    assert row[13].strip() == (report.RBE if ordinal == 2 else "n/r")
+    totals = next(line for line in lines if line.startswith("| fixture |"))
+    assert "| 2 | 1 |" in totals
+    assert ("0 / 1 / 0 / 0" if ordinal == 2 else "0 / 0 / 0 / 1") in totals
+
+
+@pytest.mark.parametrize("numbers", [[1, 1], [0], [True], [3], [1, None], [None, None, None]])
+def test_invalid_attempt_history_cannot_inflate_counts(numbers):
+    history = [{"budget_reached": True, **({"attempt": n} if n is not None else {})} for n in numbers]
+    result = dict(id="sample", success=False, attempts=2, history=history)
+    with pytest.raises(ValueError, match="attempt"):
+        report.run_section(dict(label="fixture", results=[result]), "THINKING_ON_BOUNDED")

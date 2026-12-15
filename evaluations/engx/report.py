@@ -48,6 +48,22 @@ def load(path, override):
     return d, cond
 
 
+def _terminal_attempt(result: dict) -> dict | None:
+    history = result["history"]
+    count = result["attempts"]
+    if type(count) is not int or count < 0 or len(history) > count:
+        raise ValueError("invalid declared attempt count")
+    if not any("attempt" in entry for entry in history):
+        return history[-1] if history and len(history) == count else None
+    indexed = {}
+    for entry in history:
+        number = entry.get("attempt")
+        if type(number) is not int or not 1 <= number <= count or number in indexed:
+            raise ValueError("missing, duplicate or invalid attempt number")
+        indexed[number] = entry
+    return indexed.get(count)
+
+
 def run_section(d, cond):
     bounded = cond.startswith("THINKING_ON_BOUNDED")
     res = d["results"]
@@ -65,8 +81,12 @@ def run_section(d, cond):
         for c in classes:
             if c:
                 per_attempt[c] += 1
-        last = hs[-1] if hs else {}
-        tclass = "" if r["success"] else (classes[-1] if classes else SCF)
+        last = _terminal_attempt(r)
+        tclass = ""
+        if not r["success"]:
+            tclass = (attempt_class(last, bounded) if last is not None else None) or "n/r"
+        if last is None:
+            last = {"stage": "n/r", "termination": "n/r"}
         if tclass:
             terminal[tclass] += 1
         rt = [h.get("reasoning_tokens") for h in hs]
@@ -114,14 +134,14 @@ def main(argv):
         summ.append(s)
     out += ["## Condition comparison (never pooled)", "",
             "| run | condition | validated | median wall s/task-run | attempts | budget hits | reasoning tok p50 / p90 / max | "
-            "failed: MODEL_CAPABILITY / REASONING_BUDGET_EXHAUSTION / SERVING_CONFIGURATION_FAILURE |",
+            "failed: MODEL_CAPABILITY / REASONING_BUDGET_EXHAUSTION / SERVING_CONFIGURATION_FAILURE / n/r |",
             "|---|---|---|---|---|---|---|---|"]
     for s in summ:
         rs = sorted(s["reasoning"])
         dist = f"{rs[len(rs) // 2]} / {rs[int(len(rs) * 0.9)]} / {rs[-1]}" if rs else "n/r"
         t = s["terminal"]
         out.append(f"| {s['label']} | {s['cond']} | {s['passed']}/{s['n']} ({100 * s['passed'] / s['n']:.1f}%) | {fmt(s['wall_med'])} | "
-                   f"{s['attempts']} | {s['budget_hits']} | {dist} | {t.get(MC, 0)} / {t.get(RBE, 0)} / {t.get(SCF, 0)} |")
+                   f"{s['attempts']} | {s['budget_hits']} | {dist} | {t.get(MC, 0)} / {t.get(RBE, 0)} / {t.get(SCF, 0)} / {t.get('n/r', 0)} |")
     print("\n".join(out))
 
 

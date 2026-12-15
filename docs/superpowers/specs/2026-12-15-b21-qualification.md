@@ -258,3 +258,19 @@ all eight cases at tests/test_nexus_e2e_drivers.py:195 reached the stub
 task despite existing evidence. The repeat includes concurrent claims
 and separate arms. All 48 cases passed offline with
 `.venv/bin/pytest tests/test_nexus_e2e_drivers.py -q --tb=short`.
+
+## D138 follow-up on incomplete attempt histories
+
+Only the final declared attempt establishes a terminal failure class.
+Keep confirmed earlier hits in attempt totals. Show missing terminal
+evidence as n/r, including in comparison totals. Use explicit attempt
+numbers if supplied and keep positional compatibility for legacy histories.
+Reject duplicate or invalid attempt numbers and histories longer than declared.
+
+XERJ ahb07drain82173 returned no attempt_metrics match. The producer at
+evaluations/engx/engx.py:306–309,352,363 numbers attempts starting at one.
+All nine new cases at tests/test_evaluation_reporting.py:80–104 failed
+on 0b9fabd. With evaluations/engx/report.py:51–65,85–90,137–144,
+`.venv/bin/pytest tests/test_evaluation_reporting.py -q --tb=short`
+passed all 28 tests. The comparison's terminal class column now has
+a fourth count for unavailable evidence.
