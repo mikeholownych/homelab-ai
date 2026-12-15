@@ -228,3 +228,103 @@ def test_system_provenance_is_never_fabricated():
     assert re.match(r"^\d+\.\d+\.\d+", prov["kernel_version"])
     for value in prov.values():
         assert isinstance(value, str) and len(value) > 0
+
+
+@pytest.mark.parametrize("mode,subdir", [("simulated", "benchmarks/simulated"), ("real", "")])
+@pytest.mark.parametrize("repeat", [False, True], ids=["fresh", "repeat"])
+def test_scheduled_index_matches_rendered_outputs(mode, subdir, repeat, tmp_path):
+    import subprocess
+    import sys
+    from jinja2.nativetypes import NativeEnvironment
+
+    env = NativeEnvironment()
+    env.filters["ternary"] = lambda flag, yes, no: yes if flag else no
+    tasks = {task["name"]: task for task in load_yaml("roles/benchmarking/tasks/main.yml")}
+    ctx = load_yaml("roles/benchmarking/defaults/main.yml")
+    profiles = ["small", "large_70b"]
+    ctx.update(benchmarking_mode=mode, benchmarking_evidence_dir=str(tmp_path), inventory_hostname="fixture",
+               benchmarking_scheduled_profiles=profiles)
+    if repeat:
+        ctx["benchmarking_scheduled_evidence_outputs"] = ["stale"]
+
+    def render(template):
+        return env.from_string(template).render(ctx) if isinstance(template, str) else template
+
+    resolve = tasks["Resolve scheduled benchmark profile split"]["ansible.builtin.set_fact"]
+    ctx.update({key: render(value) for key, value in resolve.items()})
+    run = tasks["Run inference benchmark harness"]
+    results = []
+    expected = []
+    for profile in profiles:
+        ctx["item"] = profile
+        argv = render(run["ansible.builtin.command"]["argv"])
+        results.append({"item": profile, "cmd": argv})
+        path = argv[argv.index("--output") + 1]
+        assert Path(path) == tmp_path / subdir / f"benchmark-{profile}.json"
+        expected.append(path)
+    ctx[run["register"]] = {"results": results}
+    mapping = tasks["Map scheduled benchmark profile evidence outputs"]
+    for item in render(mapping["loop"]):
+        ctx["item"] = item
+        ctx.update({key: render(value) for key, value in mapping["ansible.builtin.set_fact"].items()})
+    assert ctx["benchmarking_scheduled_evidence_outputs"] == expected
+    env.filters["to_nice_json"] = json.dumps
+    emit = tasks["Emit scheduled benchmark evidence index"]["ansible.builtin.copy"]
+    index = render(emit["content"])
+    if isinstance(index, str):
+        index = json.loads(index)
+    assert index == {"split": True, "profiles": profiles, "outputs": expected}
+    if mode == "simulated":
+        for result in results:
+            argv = result["cmd"]
+            assert argv[argv.index("--mode") + 1] == "simulated"
+            assert argv[argv.index("--evidence-dir") + 1] == str(tmp_path)
+            subprocess.run([sys.executable, HARNESS_PATH, *argv[2:]], cwd=tmp_path, check=True, timeout=10)
+        for profile, output in zip(index["profiles"], index["outputs"], strict=True):
+            card = json.loads(Path(output).read_text())
+            assert card["simulated"] is True
+            assert card["duration"]["test_type"] == profile
+
+
+@pytest.mark.parametrize("field,value", [
+    ("size_gib", True), ("size_gib", 10**400), ("size_gib", "40"),
+    ("size_gib", -1), ("size_gib", 0), ("size_gib", float("nan")), ("size_gib", float("inf")),
+    ("recommended_tensor_parallel", True), ("recommended_tensor_parallel", False),
+    ("recommended_tensor_parallel", 1.0), ("recommended_tensor_parallel", 0),
+    ("model_catalog_per_device_vram_gib", 0), ("model_catalog_kv_cache_reserve_gib", float("nan")),
+])
+def test_invalid_catalog_numbers_excluded_from_sizing(field, value):
+    from filter_plugins.aihost_validators import catalog_excess_variants, catalog_invalid_entries
+
+    variant = {"quant": "Q8", "size_gib": 40, "recommended_tensor_parallel": 2}
+    catalog = {
+        "model_catalog_per_device_vram_gib": 16,
+        "model_catalog_kv_cache_reserve_gib": 0,
+        "model_catalog_entries": [{"id": "test", "repo_id": "org/model", "variants": [variant]}],
+    }
+    assert not catalog_invalid_entries(catalog)
+    assert len(catalog_excess_variants(catalog)) == 1
+    target = variant if field in variant else catalog
+    target[field] = value
+    assert any(field in problem for problem in catalog_invalid_entries(catalog))
+    assert catalog_excess_variants(catalog) == []
+
+
+@pytest.mark.parametrize("invalid", [
+    {"size_gib": -1}, {"recommended_tensor_parallel": True}, {"recommended_tensor_parallel": False},
+])
+def test_catalog_sizing_preserves_valid_siblings(invalid):
+    from filter_plugins.aihost_validators import catalog_excess_variants
+
+    oversized = {"quant": "Q8", "size_gib": 40, "recommended_tensor_parallel": 2}
+    catalog = {
+        "model_catalog_per_device_vram_gib": 16,
+        "model_catalog_kv_cache_reserve_gib": 2,
+        "model_catalog_entries": [{"id": "test", "repo_id": "org/model", "variants": [
+            dict(oversized, quant="invalid", **invalid),
+            dict(oversized, quant="exact", size_gib=28),
+            dict(oversized, quant="excluded", recommended_tensor_parallel=None),
+            oversized,
+        ]}],
+    }
+    assert catalog_excess_variants(catalog) == ["test/Q8: 20.0 + 2 > 16 GiB/device"]

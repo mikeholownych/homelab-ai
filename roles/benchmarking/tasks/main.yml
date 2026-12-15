@@ -57,6 +57,7 @@
 
 - name: Resolve scheduled benchmark profile split
   ansible.builtin.set_fact:
+    benchmarking_scheduled_evidence_outputs: []
     benchmarking_scheduled_run: "{{ benchmarking_scheduled_profiles | length > 0 }}"
     benchmarking_run_profiles: >-
       {{ benchmarking_scheduled_profiles
@@ -145,9 +146,14 @@
 - name: Map scheduled benchmark profile evidence outputs
   ansible.builtin.set_fact:
     benchmarking_scheduled_evidence_outputs: >-
-      {{ benchmarking_scheduled_evidence_outputs | default([]) +
-         [benchmarking_evidence_dir ~ '/benchmark-' ~ item ~ '.json'] }}
-  loop: "{{ benchmarking_run_profiles }}"
+      {{ benchmarking_scheduled_evidence_outputs +
+         [item.cmd[item.cmd.index('--output') + 1]] }}
+  loop: "{{ benchmarking_run.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when:
+    - not ansible_check_mode
+    - benchmarking_scheduled_run
   tags: [benchmark, operations]
 
 - name: Emit scheduled benchmark evidence index
