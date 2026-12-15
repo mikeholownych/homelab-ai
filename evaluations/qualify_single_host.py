@@ -24,6 +24,16 @@ from datetime import datetime, timezone
 from typing import Any
 
 MODELS = ('engineering/lead', 'engineering/deep')
+MAX_SOAK_REQUESTS = 500
+SECONDS_PER_COMPLETION = 6
+
+
+def minimum_completions(duration: int) -> int:
+    required = duration // SECONDS_PER_COMPLETION
+    if duration < 120 or required > MAX_SOAK_REQUESTS:
+        maximum = (MAX_SOAK_REQUESTS + 1) * SECONDS_PER_COMPLETION - 1
+        raise ValueError(f'soak duration must be 120..{maximum} seconds')
+    return required
 
 
 def percentile(values: list[float], fraction: float) -> float | None:
@@ -227,7 +237,38 @@ def contract_suite(probe: Probe) -> list[dict[str, Any]]:
     return records
 
 
+def generation_succeeded(result: dict[str, Any], stream: bool) -> bool:
+    """A transport acknowledgement alone cannot establish a text generation."""
+    if result.get('status') != 200 or 'error_type' in result:
+        return False
+    if stream and result.get('done') is not True:
+        return False
+    events = result.get('events') if stream else [result.get('body')]
+    if not isinstance(events, list):
+        return False
+    visible = False
+    for event in events:
+        if not isinstance(event, dict) or 'error' in event:
+            return False
+        choices = event.get('choices')
+        if not isinstance(choices, list):
+            return False
+        for choice in choices:
+            if not isinstance(choice, dict) or choice.get('finish_reason') in ('error', 'content_filter'):
+                return False
+            message = choice.get('delta' if stream else 'message')
+            if not isinstance(message, dict):
+                return False
+            content = message.get('content')
+            if content is not None and not isinstance(content, str):
+                return False
+            if content and content.strip():
+                visible = True
+    return visible
+
+
 def soak(probe: Probe, duration: int, output: Path, record: dict[str, Any]) -> None:
+    required = minimum_completions(duration)
     samples: list[dict[str, Any]] = []
     requests: list[dict[str, Any]] = []
     stop = threading.Event()
@@ -252,7 +293,7 @@ def soak(probe: Probe, duration: int, output: Path, record: dict[str, Any]) -> N
     def finish(future: concurrent.futures.Future) -> None:
         i, model, client = pending.pop(future)
         result = future.result()
-        passed = result['status'] == 200 and (result.get('done') is True if i % 2 == 0 else bool(result.get('body', {}).get('choices')))
+        passed = generation_succeeded(result, stream=i % 2 == 0)
         requests.append({'index': i, 'model': model, 'client': client, 'passed': passed, **scrub(result)})
     try:
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
@@ -263,7 +304,7 @@ def soak(probe: Probe, duration: int, output: Path, record: dict[str, Any]) -> N
                 for f in list(pending):
                     if f.done():
                         finish(f)
-                if len(pending) < 2 and time.monotonic() >= next_at and i < 500:
+                if len(pending) < 2 and time.monotonic() >= next_at and i < MAX_SOAK_REQUESTS:
                     model = MODELS[(i // 2) % 2]
                     client = 'qualification' if i % 4 == 0 else 'operator'
                     body = payload(model, f'Probe {i}: Explain in one sentence why service health and process liveness differ.', i % 2 == 0)
@@ -281,7 +322,7 @@ def soak(probe: Probe, duration: int, output: Path, record: dict[str, Any]) -> N
         stop.set()
         thread.join(15)
     summary = summarize(samples)
-    summary['gates'].update({'enough_completions': len(requests) >= duration // 6,
+    summary['gates'].update({'enough_completions': sum(r['passed'] for r in requests) >= required,
                              'all_generations_succeeded': all(r['passed'] for r in requests),
                              'resource_sampling_succeeded': not any('resource_error' in s for s in samples)})
     for model in MODELS:
@@ -310,8 +351,15 @@ def main() -> int:
     parser.add_argument('--duration', type=int, default=900)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
-    if not args.base.startswith('https://') or not 120 <= args.duration <= 3600:
-        parser.error('TLS required; duration must be 120..3600 seconds')
+    if not args.base.startswith('https://'):
+        parser.error('TLS required')
+    if args.phase == 'contracts' and not 120 <= args.duration <= 3600:
+        parser.error('duration must be 120..3600 seconds')
+    if args.phase == 'soak':
+        try:
+            minimum_completions(args.duration)
+        except ValueError as error:
+            parser.error(str(error))
     tokens = json.load(sys.stdin)
     probe = Probe(args.base, args.ca, tokens, args.ssh_host)
     health = probe.request('/health?strict=true', 'ansible-admin')

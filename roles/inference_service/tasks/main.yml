@@ -6,8 +6,18 @@
       - item.image is match('^.+@sha256:[0-9a-f]{64}$')
       - item.backend in ['intel', 'amd']
       - item.command | length > 0
+      - >-
+        not (item.wait | default(true) | bool) or
+        (item.model_id is defined and item.model_id is string and item.model_id | trim | length > 0) or
+        (item.model_id is not defined and '--served-model-name' in item.command and
+         item.command.index('--served-model-name') + 1 < item.command | length and
+         item.command[item.command.index('--served-model-name') + 1] | trim | length > 0) or
+        (item.model_id is not defined and '--served-model-name' not in item.command and
+         item.command | select('string') | select('match', '^--served-model-name=') | list
+         | last | default('') | regex_replace('^--served-model-name=', '') | trim | length > 0)
     fail_msg: >-
       Each inference worker needs a digest-pinned image, a backend of intel or amd, and a non-empty argv.
+      Readiness requires model_id or --served-model-name.
   loop: "{{ inference_service_workers }}"
   loop_control:
     label: "{{ item.worker_id | default(item.container_name) }}"
@@ -33,14 +43,26 @@
   loop_control:
     label: "{{ item.worker_id }}"
   register: inference_service_keys
-  failed_when: false
   no_log: true
   when:
     - inference_service_enabled | bool
     - item.api_key_source is defined
 
-- name: Render worker environment files
-  ansible.builtin.copy:
+- name: Require nonempty worker credentials before changing services
+  ansible.builtin.assert:
+    that:
+      - item.content | default('') | b64decode | trim | length > 0
+  loop: "{{ inference_service_keys.results | default([]) }}"
+  no_log: true
+  when:
+    - inference_service_enabled | bool
+    - item.item.api_key_source is defined
+
+# Persist the restart request before replacing credentials so an interrupted run can retry.
+- name: Preview worker environment changes
+  register: inference_service_preview
+  check_mode: true
+  ansible.builtin.copy: &worker_environment
     content: "{{ item.item.api_key_env }}={{ item.content | b64decode | trim }}\n"
     dest: "{{ item.item.env_file }}"
     owner: "{{ inference_service_user }}"
@@ -55,14 +77,48 @@
     - item.item.api_key_env is defined
     - item.content is defined
 
+- name: Remember pending credential restarts
+  ansible.builtin.file:
+    path: "{{ item.item.item.env_file }}.restart-pending"
+    state: touch
+    mode: "0600"
+    follow: false
+  loop: "{{ inference_service_preview.results | default([]) }}"
+  no_log: true
+  when:
+    - inference_service_enabled | bool
+    - item is changed
+
+- name: Render worker environment files
+  register: inference_service_environments
+  ansible.builtin.copy: *worker_environment
+  loop: "{{ inference_service_keys.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.worker_id }}"
+  no_log: true
+  when:
+    - inference_service_enabled | bool
+    - item.item.api_key_env is defined
+    - item.content is defined
+
+- name: Inspect superseded engines before retirement
+  ansible.builtin.command:
+    argv: [systemctl, show, --property=LoadState, --property=ActiveState, --, "{{ item }}"]
+  register: inference_service_retired_status
+  changed_when: false
+  check_mode: false
+  loop: "{{ inference_service_retired_units }}"
+  when: inference_service_enabled | bool
+
 - name: Stop and disable superseded engines before the new owner starts
   ansible.builtin.systemd:
-    name: "{{ item }}"
+    name: "{{ item.item }}"
     state: stopped
     enabled: false
-  loop: "{{ inference_service_retired_units }}"
-  failed_when: false
-  when: inference_service_enabled | bool
+  loop: "{{ inference_service_retired_status.results | default([]) }}"
+  when:
+    - inference_service_enabled | bool
+    - "'LoadState=not-found' not in item.stdout_lines or 'ActiveState=inactive' not in item.stdout_lines"
 
 - name: Remove superseded unit files
   ansible.builtin.file:
@@ -86,10 +142,26 @@
   register: inference_service_units
   when: inference_service_enabled | bool
 
+- name: Inspect pending credential restarts
+  ansible.builtin.stat:
+    path: "{{ item.env_file }}.restart-pending"
+    follow: false
+    get_checksum: false
+  register: inference_service_pending
+  loop: "{{ inference_service_workers }}"
+  when:
+    - inference_service_enabled | bool
+    - item.env_file is defined
+
 - name: Record worker units whose definition changed
   ansible.builtin.set_fact:
     inference_service_changed: >-
       {{ (inference_service_units.results | default([]) | selectattr('changed') | map(attribute='item.name') | list)
+         | union(inference_service_environments.results | default([]) | selectattr('changed')
+                 | map(attribute='item.item.name') | list)
+         | union(inference_service_pending.results | default([]) | selectattr('stat', 'defined')
+                 | selectattr('stat.isreg', 'defined')
+                 | selectattr('stat.isreg') | map(attribute='item.name') | list)
          if inference_service_enabled | bool else [] }}
 
 - name: Verify the rendered units
@@ -116,17 +188,50 @@
     label: "{{ item.worker_id }}"
   when: inference_service_enabled | bool
 
+- name: Clear pending credential restarts after successful starts
+  ansible.builtin.command:
+    argv: [unlink, "--", "{{ item.item.env_file }}.restart-pending"]
+    expand_argument_vars: false
+  changed_when: true
+  loop: "{{ inference_service_pending.results | default([]) }}"
+  when:
+    - inference_service_enabled | bool
+    - not ansible_check_mode
+    - item.stat.isreg | default(false)
+
 - name: Wait for the worker API to answer with the configured model
   ansible.builtin.shell: |
-    set -eu
+    set -euo pipefail
     # The worker-port nft rule admits only the gateway uid on loopback; probe as that uid.
     if id aihost-gateway >/dev/null 2>&1; then RUN="runuser -u aihost-gateway --"; else RUN=""; fi
-    {% if item.api_key_env is defined %}
-    key=$(sed -n 's/^[^=]*=//p' {{ item.env_file }})
-    $RUN curl -sf -m 5 -H "Authorization: Bearer $key" "http://{{ item.host }}:{{ item.port }}/v1/models" >/dev/null
+    {% if item.model_id is defined %}
+    expected={{ item.model_id | quote }}
+    {% elif '--served-model-name' in item.command %}
+    expected={{ item.command[item.command.index('--served-model-name') + 1] | quote }}
     {% else %}
-    $RUN curl -sf -m 5 "http://{{ item.host }}:{{ item.port }}/v1/models" >/dev/null
+    expected=''
+    {% for arg in item.command if arg is string and arg.startswith('--served-model-name=') %}
+    expected={{ arg.split('=', 1)[1] | quote }}
+    {% endfor %}
     {% endif %}
+    test -n "$expected"
+    url={{ ('http://' ~ item.host ~ ':' ~ item.port ~ '/v1/models') | quote }}
+    {% if item.api_key_env is defined %}
+    key=$(sed -n 's/^[^=]*=//p' {{ item.env_file | quote }})
+    test -n "$key"
+    printf 'Authorization: Bearer %s\n' "$key" | $RUN curl -q -sf -m 5 -w '\n%{http_code}' -H @- "$url" |
+    {% else %}
+    $RUN curl -q -sf -m 5 -w '\n%{http_code}' "$url" |
+    {% endif %}
+      python3 -c '
+    import json, sys
+    body, _, status = sys.stdin.read().rpartition("\n")
+    if status != "200":
+        sys.exit(1)
+    models = json.loads(body).get("data")
+    sys.exit(0 if isinstance(models, list) and any(
+        isinstance(model, dict) and model.get("id") == sys.argv[1] for model in models
+    ) else 1)' "$expected"
   args:
     executable: /bin/bash
   register: inference_service_api
@@ -140,4 +245,4 @@
     label: "{{ item.worker_id }}"
   when:
     - inference_service_enabled | bool
-    - item.wait | default(true)
+    - item.wait | default(true) | bool

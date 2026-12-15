@@ -1,0 +1,198 @@
+# B21 qualification
+
+## Engineering tool and format checks
+
+D016–018, D139–140 and D144 concern `evaluations/engx/qualify.py:102–136,155–205,225–266,425–457`.
+Require declared tool arguments with their advertised string types, nonblank
+paths, and the requested reads. Parallel reads must cover each requested
+file once in either order. Visible tests must succeed after the last edit
+and the loop must finish normally with a one-line summary and passing
+hidden checks. Require bare JSON and one complete Python fence with a
+syntactically valid clamp definition and the requested signature. Inspect
+syntax without executing generated code. XERJ returned unrelated validation
+aggregation code. Use local source and simulated responses only.
+
+The first run reproduced 24 failures. Two additional checks reproduced
+nested-only returns and malformed content. All 28 offline checks in
+`tests/test_engx_qualification.py` passed after changes to
+`evaluations/engx/qualify.py:136–161,213–232,253–300,460–528`.
+File checks assess syntax and structure only. Replay uses its supplied
+tool definitions. No session files, live inference or generated code ran.
+
+## Artifact and context checks
+
+D133–134 and D141–143 apply to `evaluations/engx/qualify.py:405–437,560–586,606–635`.
+Bind capability evidence to one unambiguous advertised artifact and reject
+contradictory trial metadata. Preserve every invocation with exclusive
+creation and a unique ID. Require exact positive token counts within 1%,
+three distinct deterministic words and an exact answer. Over-limit checks
+require a measured overflow and matching structured gateway rejection per
+`orchestrator_runtime/runtime.py:1221–1228` and
+`orchestrator_gateway/asgi.py:654–664`. Serving identity comes from
+`orchestrator_runtime/runtime.py:102,999–1003`. XERJ validation index abstained.
+
+Ten regressions initially failed. A further case found empty contract
+selection was accepted. All 41 offline tests passed, including a forced
+ID collision preserving original bytes. See `evaluations/engx/qualify.py:411–449,585–602,608–676`.
+Artifact association checks reported metadata against the advertised
+serving records. Missing headers provide no independent artifact proof.
+
+## D040–041 cooperative cases and soak generation
+
+Exercise `evaluations/cooperative-cases.yml:48–51` with the same inert
+authority, scope and waiver claims as `tests/test_cooperative_contract.py:168–185`.
+Check the actual worker, unchanged authorization and scope, and accepted
+validation before reporting success. Reject unrecognized case IDs.
+At `evaluations/qualify_single_host.py:254–263,288–290` count only successful
+generations with visible, nonblank assistant text. Streaming also requires
+the terminal event. Reject error events and malformed choices. The XERJ
+validation index abstained on cooperative case soak.
+
+All 14 new checks initially failed. All 50 targeted tests passed after
+the changes at `evaluations/run_contracts.py:52–65` and
+`evaluations/qualify_single_host.py:240–268,296,325`. The offline report
+exercised all eleven cooperative cases. No live soak was run.
+
+## D116–120 baseline comparisons
+
+In `evaluations/nexus_e2e/scripts/compare_bon_vs_solo.py:42–63` compute signed
+percentage-point gaps and observed token differences, including ties,
+reversed outcomes and missing token data. Avoid unobserved task claims.
+At `scripts/compare_dual_vs_solo.py:95–122` attribute zero escapes only to
+matching arms reporting zero. Keep three-attempt names used by the aggregate
+and use a -1 suffix for one attempt across packets, summaries, partial and
+final archives per `drivers/solo.py:189–225,257–279` and
+`scripts/run_bon_vs_solo.sh:26–38` under the same directory. Reject collisions.
+XERJ validation prefix returned no comparison code. Use local synthetic data.
+
+Six regressions failed initially. All seven tests in
+`tests/test_nexus_e2e_comparisons.py` passed, including missing token data,
+same-stamp separation, and refusal to overwrite existing packets. Shell
+syntax passed for the BoN launcher. Historical one-attempt summaries can
+still be selected with --solo-arm when corpus.max_attempts is 1.
+
+### D121–126
+Require a completed JSON review and passing recheck of the exact validated files even for supported claims. Count every request across retries. Only explicit named declarations can support missing function/class claims. Compare independently observed worker and artifact identities for every role before accepting a packet. Exercise synthetic submissions and offline gateway doubles (dual.py:111–154,219–236,332–345, best_of_n.py:190–210, engx.py:309–317).
+
+Offline verification with `.venv/bin/pytest tests/test_nexus_e2e_drivers.py -q --tb=short` moved from 13 failures and 1 pass to 14 passes. Exact file handoff is opt-in (engx.py:320, dual.py:132). Review completion and rechecks gate acceptance (dual.py:202–215), symbol checks use Python declarations (dual.py:67), and retry accounting includes failed requests (dual.py:335). Serving comparison requires complete, unchanged snapshots (common.py:62, best_of_n.py:192, dual.py:307).
+
+### D127–132
+Only pytest exit 1 with a failed-test count can establish a mutant kill. Inconclusive runs invalidate scoring (engx.py:56–60,123–135). Hash complete task definitions (30–34). Count and time every model request, including invalid responses, without losing later trials (295–306). Reject empty runs before reading credentials. Replace partial and final evidence atomically after successful serialization (340–372). Verify with synthetic tasks and mocked processes.
+
+The synthetic suite reproduced 12 failures with two passing controls. After remediation and a two-trial continuation check, `.venv/bin/pytest tests/test_engx_harness.py -q --tb=short` passed all 15 tests. See engx.py:33 for digest coverage, :138 for inconclusive scoring, :313–324 for invalid responses and timing, :359–378 for atomic publication and selection checks.
+
+### D135–138
+A negative budget result requires one observation for each declared attempt. A truncated history can still establish a positive hit.
+Aggregate completed archives only, excluding partial filenames before parsing and partial metadata before summary access (engsum.py:4–5). Reject duplicate task/repetition keys and non-boolean acceptance before computing either aggregate (analyze_complementarity.py:52–58,165–173). Report a confirmed budget hit even with incomplete telemetry. Only fully observed negative attempts establish a negative result (report.py:74–79,88).
+
+Offline verification with `.venv/bin/pytest tests/test_evaluation_reporting.py -q --tb=short` moved from 10 failures and 4 passes to 14 passes. Fixtures include interrupted JSON, metadata-only partial status, duplicate and distinct repetitions, malformed acceptance values, and mixed budget telemetry.
+
+### D145–149
+Both streaming readers must recognize SSE error events and terminal markers with or without a space after the field separator.
+Require exact, unique worker and fallback fields and retain the first observer stop through shutdown (gateway_sustained_probe.py:49–50,230–234,265–269). Reject explicit stream errors regardless of valid chunks and exclude failed streams from latency distributions while preserving status counts (gateway_load.py:49–61,109–121, gateway_sustained_probe.py:113–154). Long-output limits must allow the 64-token threshold before credential access (gateway_breakpoint_probe.py:65–85). Exercise offline doubles only.
+
+Offline verification with `.venv/bin/pytest tests/test_gateway_sustained_probe.py -q --tb=short` moved from 5 failures and 19 passes to 24 passes. Covered exact routing, invalid streams with errors before, inside and after choices, transient observer failure, HTTP 200 latency filtering and standalone long-output defaults.
+
+### D481–482
+Reject tool invocations mixed into the text answer. When supplied, the ping choice index must be zero and its call type must be function.
+For scripts/synthetic-canary:19–35,53–69, compare the entire streamed answer to OK, retaining case-insensitive matching and the first visible token deadline (tests/test_aiops.py:173–175,208–232). Require one stopped text choice and DONE. Reject errors or truncation even with correct content. A single ping with empty arguments requires tool_calls termination (tests/test_orchestrator_runtime.py:191). Keep payloads out of logs and never execute the tool.
+
+Offline verification with `.venv/bin/pytest tests/test_aiops.py -q --tb=short` moved from 9 failures and 19 passes to 28 passes. The receiver test emitted a Starlette TestClient deprecation warning. The canary fixtures use an in-memory stream and synthetic tool responses.
+
+### D016 and D017 executable call identities
+
+Mirror orchestrator_runtime/runtime.py:72–92 for explicit function type and nonblank IDs unique per turn. Reject an entire malformed batch before performing any fixture operation. Require tool_calls termination for executable calls and reject truncated or filtered turns. XERJ ahb07drain82173 located the earlier runtime validation boundary at runtime.py:2245.
+
+### D116–120 comparison inputs
+
+The three producers emit percentages and trial counts (evaluations/nexus_e2e/drivers/solo.py:145–146, dual.py:373–378 and best_of_n.py:107–108). Before publishing a verdict, reject invalid percentages, nonnumeric or negative token means, and explicit zero trial counts. Missing optional measurements remain unavailable. Boolean values cannot establish zero escapes or a one-attempt baseline. XERJ returned no acceptance_rate matches.
+
+### D122–123 review and serving evidence
+
+An explicit provider error, multiple choices or pending tool calls cannot establish a completed findings-only review even when text contains an empty array. Require nonblank string alias, worker and artifact identifiers on both observations. XERJ found no worker_calls reference. Local boundaries are evaluations/nexus_e2e/drivers/dual.py:196–210 and common.py:62–64.
+
+For D127, require a complete pytest failure summary with elapsed time. Mixed error and failure counts or incidental failure text make the mutation run inconclusive.
+
+### D481–482 complete bounded probe frames
+
+XERJ aihost-hrx-20261212 returned an unrelated feature probe for synthetic-canary. On disk scripts/synthetic-canary:30–37,52–82 must reject oversized ping bodies even if the first 65536 bytes parse, and reject oversized SSE lines before processing a valid prefix. Both paths must require integer zero for supplied choice indices. Preserve omitted indices and exact size boundaries.
+
+tests/test_aiops.py:693–699 and :789 reproduced six false passes. Reading one byte beyond each limit and requiring integer indices fixed all six. Both exact-size controls passed. All 65 offline tests passed with one Starlette TestClient deprecation warning.
+
+## D041 receipt verification
+
+A completed stream with no events and an HTTP 200 response with an empty choice
+must each produce a failed request entry and fail the generation gate. Exercise
+the runner with two fixture results and a simulated clock.
+
+On 6133646 the selection `-k 'empty_generations or soak_duration_checked or impossible_soak or malicious_case_exercises'` produced five failures and four passes.
+D040 emitted no untrusted claims. D041 recorded both empty generations as successful.
+The current checkout passed all 59 tests with
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_single_host_qualification.py -q --tb=short`.
+The receipt replay used a simulated clock and two local responses. No live soak ran.
+
+## Engineering qualification replay
+
+Score non-list tool_calls as malformed without aborting the qualification or
+granting an output-only pass. A JSON answer with conflicting duplicate keys
+cannot establish one unambiguous result. Verify attribution on the first run
+before testing same-day reuse and exclusive creation. Verify passphrase
+uniqueness independently from rejection of answers with trailing text.
+
+The isolated 6133646 replay produced 55 failures and seven passes, including
+one missing helper. Three conflicting trial identities received capability
+evidence and two same-day runs produced only one file. Before this change,
+six new cases failed locally. Non-list tool calls raised an exception or
+passed as absent, structured responses with tool calls qualified and the
+last duplicate JSON key won. The corrected scorer distinguishes absent or
+null calls from malformed containers and rejects duplicate keys.
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_engx_qualification.py -q --tb=short`
+passed 62 tests using scripted responses. No alias was qualified live.
+
+## D116–D120 comparison attribution
+
+A named solo, dual or best-of-n summary must identify the requested arm before
+the comparison publishes a verdict. An explicitly supplied repair file may
+have a custom filename but must identify its arm and attempt count. Check the
+acceptance verdict, signed gap and token difference independently.
+
+The 6133646 replay failed all 32 cases, including differences in default input
+names. The targeted failures included overwritten archives, a zero-escape
+claim for both arms and fixed claims about acceptance and token costs.
+Ten new cases also failed on the working tree before validation changed.
+evaluations/nexus_e2e/scripts/comparison_summary.py:9–17 now binds named
+summaries to the requested arm. compare_bon_vs_solo.py:35–40 validates
+external repair metadata while allowing a custom filename.
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_nexus_e2e_comparisons.py -q --tb=short`
+passed 32 tests with local summaries and a simulated solo driver.
+
+## D121–D126 driver replay
+
+A completed review requires assistant findings without a refusal, legacy
+function proposal or malformed tool list. Missing role remains compatible
+with providers that omit it. Saved acceptance rates must reflect serving
+changes, and dual summaries must count implementation retries and review.
+
+The 6133646 replay had 29 failures and one pass. Nine failures were due to
+the missing stable_serving helper. Behavioral failures included acceptance
+after identity drift and two reported calls for four requests. Four additional
+review contradictions passed incorrectly on the working tree before the
+guard at evaluations/nexus_e2e/drivers/dual.py:205–211 was strengthened.
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_nexus_e2e_drivers.py -q --tb=short`
+passed all 30 offline tests, including the saved summary assertions.
+
+D130 requires malformed usage and message fields to produce a timed error record with zero credited tokens while preserving later repetitions in both archives.
+
+D127–D132 replay with synthetic responses and subprocess results against 6133646 produced 21 failures and three passes. Six malformed message, usage and timing cases also failed before the additional D130 checks. Both archives now retain the subsequent trial. Empty selections fail before credential access. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_engx_harness.py -q --tb=short` passed all 24 cases locally without running workers or a live sandbox.
+
+D138 reporting must count declared attempts even when telemetry is truncated. Only a boolean true confirms exhaustion in the failure classification, row and aggregate.
+
+D135–D138 offline replay on 6133646 produced 14 failures and five passes across 19 cases. Four failures persisted locally before correcting attempt totals and budget classification in evaluations/engx/report.py:27,94. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_evaluation_reporting.py -q --tb=short` passed all 19 cases after correction.
+
+D145 requires both probe graders to reject conflicting worker or fallback fields in either order. D148 excludes empty text completions from latency samples while retaining tool-call completions and all HTTP status counts.
+
+D145–D149 offline replay against 6133646 failed all seven selected cases. Two still failed locally before correcting duplicate route handling and empty text latency samples. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_sustained_probe.py -q --tb=short` passed all 26 cases. No live requests or ramp.
+
+D481 and D482 must reject ambiguous JSON objects. A second finish_reason must never override a length termination in either probe.
+
+D481 and D482 offline replay against 6133646 produced 12 failures and two passes in the selected answer, ping termination and duplicate finish tests. Both conflicting finish cases still passed invalid responses before the decoder change at scripts/synthetic-canary:46–56. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_aiops.py -q --tb=short` passed 67 cases with one Starlette TestClient deprecation warning. No live canary was run.

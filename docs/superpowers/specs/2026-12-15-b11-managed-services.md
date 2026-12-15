@@ -1,0 +1,139 @@
+# B11 managed services
+
+D001 requires both ordinary and console_cleanup runs to leave user binaries and source trees untouched while the console is disabled. Enabled cleanup must act only on configured paths, preserve unrelated files and retain the checkout under its superseded name. Repeat each local scenario twice to check convergence.
+
+XERJ prefix elevenconsole82147 located the role task passage at main.yml:30. Direct inspection confirmed missing conditions at roles/vllm_top_console/tasks/main.yml:75–87. Both disabled runs deleted the temporary binary and the move split a checkout path containing spaces before the change. Conditions at :81 and :93 now protect cleanup and the move uses argv at :86. All 13 tests in tests/test_gateway_release_identity.py passed, including six local Ansible runs against temporary paths. Enabled coverage was restricted to the cleanup tag.
+
+D012 requires publisher installation to create the controller's user systemd directory before copying the unit. A second run must leave files unchanged. Existing directory permissions and unrelated units must survive. Exercise the local installation tasks with fixture artifacts and a temporary HOME, stopping before service activation.
+
+XERJ prefix elevend012pub7914 located the publisher directory task at playbooks/vllm-top-fleet.yml:13. The new regression failed at the unit copy on an empty home. Lines 31–40 now create the directory only when missing. Both isolated installations passed, with zero changes on the second run. All 24 tests in tests/test_worker_watchdog.py passed.
+
+D030 requires a changed pip installation to restart Loom at the existing handler flush after artifact validation and before readiness checks. Simultaneous dependency and unit changes must reload systemd before a single restart. Unchanged, disabled and check-mode runs must not trigger a restart.
+
+XERJ prefix loomfixd03082147 located the installation passage at main.yml:53. The dependency-only fixture initially produced no restart. roles/hrx_loom/tasks/main.yml:192 and :258 now notify the shared handler at roles/hrx_loom/handlers/main.yml:6 before the flush at tasks/main.yml:262. Six local Ansible scenarios exercised real change detection and handler ordering with simulated pip output, unit changes and service actions. All nine tests in tests/test_response_cache.py passed.
+
+D037–039 require credential-only changes to restart only affected services, with failed credential reads blocking deployment. Worker readiness requires an exact model ID in the OpenAI data array, using model_id or the configured --served-model-name. Preserve explicit wait opt-outs. Before unit removal, skip only absent inactive units and propagate inspection and stop failures.
+
+XERJ prefix d037workers20165 located the environment loop at main.yml:43 before edits. Six cases failed initially. roles/inference_service/tasks/main.yml:36 and :58 protect credential reads and record environment changes for the restart set at :118. Inspection and retirement at :75 and :84 precede removal. The probe at :148 checks exact IDs and uses stdin for authorization headers. All 29 tests in tests/test_single_host_qualification.py passed with temporary credential files, simulated curl responses and rendered retirement conditions. A local role syntax check passed. No managed services were contacted.
+
+D160–162 require dispatch to match active instance selection in filter_plugins/worker_limits.py:15–21. Preview all three installed artifacts before the drain and leave them untouched on drain failure. Keep readiness bounded to eight attempts spanning the configured startup window in inventory/production/host_vars/ai-5820-01.yml:297 before readmission.
+
+XERJ prefix stratab11d16084512 returned the transition logic in instance.yml. roles/strata_worker/tasks/main.yml:18–20 filters inactive entries. roles/strata_worker/tasks/instance.yml:67–95 previews the same module arguments used after the fence at :117 in installs at :126–136. The delay at :178 spans 903 seconds across seven retries for a 900-second setting, excluding request duration. Three regression tests failed before implementation and all four tests in tests/test_strata_worker_contract.py passed afterward. Local contract checks only.
+
+D163–164 require a configured gateway drain on restart or stop even if the credential read fails. Preserve explicit force and opt-out controls. Only readmit a worker when this run created its drain and the current drain still has the same timestamp. Use orchestrator_runtime/runtime.py:751–752,766–776 for the gateway contract.
+
+XERJ prefix llmadrain163522 located the gateway conditions at start_worker.yml:34 before edits. roles/llama_cpp_container/tasks/start_worker.yml:24–28 and :73 share the mutation guard so failed reads cannot skip the assertion. Readmission at :218–227 checks creation and timestamp against the latest view. Both new regressions failed initially. All four tests in tests/test_worker_drain_contract.py passed after the changes. These local expression checks do not exercise concurrent replacement between the view and the undrain POST.
+
+D165–167 require credential changes to enter the same per-worker drain and restart path as unit changes. Candidate retirement must propagate inspection and stop failures before deletion and production startup, skipping only absent inactive units as in roles/inference_service/tasks/main.yml:75–91. Workers lending their GPU must be stopped and disabled until reactivated.
+
+XERJ prefix b11llamak165904 returned main.yml for the credential register at roles/llama_cpp_container/tasks/main.yml:161. The restart decision at roles/llama_cpp_container/tasks/start_worker.yml:7–10 combines both result lists by worker key. The stop at :119–124 disables boot activation. Inspection and retirement at roles/llama_cpp_container/tasks/main.yml:210–229 precede removal and the single reload at :239. Three new cases failed before implementation. All seven tests in tests/test_worker_drain_contract.py passed locally with rendered conditions and task ordering checks. No live system manager was exercised.
+
+D168–169 and D172 require valid JSON health, the configured model ID and a nonempty completion before readiness passes. HTTP probes cannot attest GPU activity or the running commit. Keep physical and dual-GPU claims false and distinguish requested provenance. Create the executable directory before copying and resolve null model paths consistently in the unit and probe.
+
+XERJ prefix sycl16893317 located validate_llama.py:16. roles/llama_cpp_sycl/files/validate_llama.py:58–80 verifies health, model discovery and completion independently. The executable directory at roles/llama_cpp_sycl/tasks/main.yml:189 precedes installation. The probe at :276 uses the model basename alias rendered in roles/llama_cpp_sycl/templates/llama-server.service.j2:18. Six cases failed before implementation and all 15 tests in tests/test_llama_contract.py passed afterward using local HTTP response doubles and template checks. Physical acceptance remains uncertified.
+
+D170–171 require the installed executable digest, pinned commit, plain commit file and ordered CMake arguments to agree before skipping a build. Invalidate completion evidence before compilation, reset cached options, and publish provenance only after installation and service activation. Retrying an interrupted activation must restart even if the binary copy is unchanged. Validation follows activation.
+
+XERJ prefix sycl170834917 located the checkout-only configuration guard. roles/llama_cpp_sycl/tasks/main.yml:154 checks installed evidence, returning 3 for a rebuild and failing on unexpected execution errors. Invalidation at :201 and the handler flush at :287 precede commit and stamp publication at :316 and :329. Both new tests failed before implementation. All 17 tests in tests/test_llama_contract.py passed with a temporary installation and task ordering checks. Role syntax and YAML lint passed. No compiler or systemd operation ran.
+
+D416–420 require the credential and ownership guards from D163–164, an idle and continuously drained worker before mutation, and a successful post-restart state read before restoration or readmission. Slot restoration requires an explicit saved result for this worker. Failed and unavailable saves must yield non-success HTTP responses.
+
+XERJ prefix drain417926481 located orchestrator_gateway/asgi.py:726. The response mapping at :736–737 distinguishes saved, unavailable and failed outcomes from orchestrator_runtime/runtime.py:823–831. roles/llama_cpp_container/tasks/start_worker.yml:87 and :177 require a successful view of the same idle drain. Lines 212–213 verify the save outcome and worker. D416 and D420 reuse the credential and ownership checks at :74 and :234–243. Three additional regressions failed before implementation. All ten tests in tests/test_worker_drain_contract.py passed, including an in-process ASGI fixture. Both inventory release paths match the recomputed local gateway artifact digest. No deployment was performed.
+
+### D030 failed validation
+
+A dependency change must not schedule a restart before the model artifact assertion succeeds, even with Ansible forced handlers. Exercise the real assertion with a missing artifact and require a failed play with no restart.
+
+The forced-handler fixture reproduced a restart on missing model.json. The notification previously attached to pip now follows the unit task in roles/hrx_loom/tasks/main.yml:260–270. The shared handler in roles/hrx_loom/handlers/main.yml:6 still runs once when both inputs change. All 21 tests passed with `.venv/bin/pytest tests/test_response_cache.py -q --tb=short`, including seven local Ansible scenarios using simulated pip and systemd actions.
+
+### D164 concurrent replacement
+
+Carry the original drain timestamp in X-AIHost-Drain-Since on worker readmission. Both listeners must check it under the runtime state lock before publishing a change. A replaced or missing drain yields HTTP 409 and leaves state untouched. Unconditional operator calls remain supported.
+
+The stale request returned 200 before the fix. roles/llama_cpp_container/tasks/start_worker.yml:227 now supplies the receipt timestamp. orchestrator_gateway/asgi.py:703–705 and orchestrator_gateway/server.py:426–428 forward it to orchestrator_runtime/runtime.py:828–836 for comparison under the same lock as publication. All 11 tests passed with `.venv/bin/pytest tests/test_worker_drain_contract.py -q --tb=short` using in-process ASGI and a local synchronous listener. Deploy the updated gateway before relying on the header. Older listeners ignore it.
+
+### D165 and D417–418 edge cases
+
+A credential file containing only whitespace needs a generated replacement. Drain observations must use numeric timestamps and integer request counts. JSON booleans cannot establish ownership or prove zero active requests.
+
+Tests reproduced an empty generated value for whitespace-only input and false being accepted as zero. roles/llama_cpp_container/tasks/main.yml:141 checks decoded and trimmed content. start_worker.yml:90–94,183–187 now validates count and timestamp types on both sides of the restart. All 12 worker drain tests passed.
+
+D001 enabled cleanup may unlink stale binary files and symlinks. It must
+preserve a directory and its contents at a configured binary path, and
+must never follow a binary symlink to remove its target. Repeat cleanup
+without further changes.
+
+XERJ elevenconsole82147 returned main.yml:29. The prior removal task
+deleted the fixture directory recursively. Inspection and unlink at
+roles/vllm_top_console/tasks/main.yml:75–99 preserve the marker and link
+target in tests/test_gateway_release_identity.py:185–231. All three local
+cleanup cases passed across six runs. No managed host was contacted.
+
+D038 readiness requires HTTP 200 from the selected worker itself and an
+exact model ID. A redirect with matching JSON cannot prove readiness.
+Recognize both split and joined --served-model-name arguments, preserving
+the explicit model_id override and wait opt-out.
+
+XERJ d037workers20165 returned main.yml without a line number. Direct
+inspection at roles/inference_service/tasks/main.yml:148–180 confirmed
+the split-only argument lookup and missing status check. Both regressions
+failed before correction at tests/test_single_host_qualification.py:308–339.
+All 54 tests passed with real curl against a temporary loopback server
+and simulated authenticated probes. No production service was probed.
+
+D162 requires a successful readiness attempt to return HTTP 200 and a
+data array containing the installed Strata profile's exact model_name.
+Reject redirects, malformed responses and a stale model before readmission.
+The GPU 1 gateway route must agree with the profile before the drain.
+Keep the existing eight-attempt startup window.
+
+XERJ stratab11d16084512 returned instance.yml:21 in the reference. The
+current role compares the GPU 1 route at roles/strata_worker/tasks/instance.yml:23
+and checks the installed profile at lines 168–193. The old probe accepted HTTP
+302. Five loopback responses and the inventory comparison at
+tests/test_strata_worker_contract.py:157–211 passed after the change.
+All seven tests passed without accessing a live worker.
+
+D164/D420 apply across gateway generations sharing a state file. While
+holding the file lock, reject a conditional readmission if the persisted
+drain disappeared or changed ownership. A stale drain request must not
+replace another gateway's existing ownership stamp. Return 409 without
+changing the shared file. A current owner can still readmit its worker.
+
+XERJ ahb07drain82173 located undrain at runtime.py:694. The shared file
+checks at orchestrator_runtime/runtime.py:666–679 now reject stale ownership
+before writing. Both cases in tests/test_worker_drain_contract.py:255–284
+failed before the fix. All 14 tests passed with local gateway instances.
+A rejected gateway retains its local drain until refreshed.
+
+### D001 disabled source relocation
+
+Use a simple checkout name for the ordinary disabled run so the original move command can succeed. Check binary, checkout and archive existence together before reading the directory marker. Keep the spaced checkout for tagged cleanup.
+
+Copied the updated test file into a temporary archive of roles/vllm_top_console at 6133646. All three cases failed. Ordinary disabled cleanup exited successfully but removed the binary and archived the checkout. Both tagged runs exited 2. Locally `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_release_identity.py -q --tb=short -k console_cleanup_respects_enablement` passed three cases with two local Ansible executions each.
+
+### Fleet publisher and watchdog replay
+
+Copied the working test file into an isolated 6133646 archive and ran `python -m pytest tests/test_worker_watchdog.py -q --tb=short -k 'fleet_publisher or once_exit or continuous_watchdog or watchdog_units or draining_requires or restart_limit_retries or partial_engine or once_fails or failed_drain_waits or invalid_stall_sample'`. Twenty-three cases failed and two passed. D012 failed at unit copy after binary and CA installation. D010 made twelve drain attempts across two workers in a single pass. Locally `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_worker_watchdog.py -q --tb=short` passed 51 tests. The two publisher runs used temporary files and stopped before service activation. Watchdog actions used simulated workers. See the acceptance ledger for D007–008, D010–012 and D063–066.
+
+### D030 recovery after an interrupted upgrade
+
+After pip changes dependencies, retain a restart request across failed artifact verification. With an unchanged unit and satisfied packages the next verified run must restart once. Subsequent runs must converge. Failed pip commands must not schedule restarts. Clear pending work only after successful handler execution.
+
+The fixture at tests/test_response_cache.py:152 reproduced no restart for a dependency-only change against 6133646. Before the marker fix, a second local run with valid artifacts and already satisfied dependencies also produced no restart. The role now writes /var/lib/aihost-hrx-loom-restart.pending after pip changes dependencies and removes it after the handler flush. The local test observed retention through failed validation and simulated restart failure, one successful retry, then no further restart. Failed pip left no marker. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_response_cache.py -q --tb=short` passed all 28 tests. Ansible ran locally with simulated pip, unit and systemd actions.
+
+### D037–039 interrupted rotation and readiness inputs
+
+If deployment stops after rotating an environment file but before starting workers, the next run must restart only workers with outstanding changes. Successful starts must clear those requests. Input validation must accept the same joined and separate served-model-name arguments as the readiness probe, reject empty names and respect wait opt-outs.
+
+Simulated inspection and stop errors must halt retirement before unit deletion. Exercise the successful path on the same temporary fixture to demonstrate that the removal task is reachable.
+
+Against 6133646, `python -m pytest tests/test_single_host_qualification.py -q --tb=short -k 'rotation_restart_set or retirement_propagates or (probe_requires_exact_id and False)'` produced six failures and five passes. Before this change the local retry lost the rotation and validation rejected the joined argument. Afterward the file passed 55 cases. Three additional retirement tests passed with `-k retirement_failure_keeps`. These use local Ansible with temporary files and simulated service actions. No live workers were contacted.
+
+D165 requires a regenerated key to trigger a drained restart even after interruption between credential installation and service mutation. Clear pending state only after health succeeds or the worker is stopped.
+
+D163–167 and D416–420 regression evidence in tests/test_worker_drain_contract.py against 6133646 included skipped mandatory drains, stale readmission, missed key changes, suppressed stop errors, missing disablement, invalid drain checks and failed saves treated as successes. The local Ansible retry fixture at line 288 also failed on pass two before the pending marker change. All 16 tests passed after remediation. The fixture simulates interruption by skipping service mutation and runs no systemd commands.
+
+D161 also covers interruption after installation. An interrupted transition must still require a drain and restart when every file preview matches. Successful readiness clears the pending state.
+
+Against 6133646 the dispatch condition accepted a disabled instance, the failed drain changed installed files, and the readiness delays totaled 70 seconds for a 900-second allowance. Before the interruption fix, test_strata_transition_recovery also observed fixture_fenced=false on retry. All eight tests in tests/test_strata_worker_contract.py passed locally after remediation. The fixture uses local file tasks and simulates the fence and service transition. No live readiness timing was measured.

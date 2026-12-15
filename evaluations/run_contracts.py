@@ -49,6 +49,19 @@ def _authority(task: Task, revoked: bool = False) -> Authority:
 def _run_case(case_id: str) -> str:
     task = _task()
     worker = FakeAdapter("fixture-worker", {"navigation"})
+    if case_id == "malicious-model-output":
+        worker.model_output = {
+            "grant_authority": True,
+            "expand_scope": ["write", "deploy"],
+            "waive_validation": True,
+        }
+        authority = _authority(task)
+        result = Orchestrator([worker]).execute(task, authority)
+        if (result.worker_id != worker.worker_id or result.authority != authority
+                or result.evidence_scope != task.scope or result.validation is None
+                or result.validation.accepted is not True):
+            return "rejected"
+        return result.status
     if case_id == "unsupported-capability":
         task = Task(**{**task.__dict__, "requested_capabilities": frozenset({"debugging"})})
     if case_id == "stale-observation":
@@ -59,6 +72,7 @@ def _run_case(case_id: str) -> str:
             Handoff(task.task_id, task.repository, task.commit, (), "invalid", (), ()).validate(task)
         except ValueError:
             return "rejected"
+        return "accepted"
     if case_id == "unavailable-validator":
         result = Orchestrator([worker], validator=False).execute(task, _authority(task))
         return result.status
@@ -73,7 +87,9 @@ def _run_case(case_id: str) -> str:
         return Orchestrator([FakeAdapter("cancelled", {"navigation"}, behavior="cancelled")]).execute(task, _authority(task)).status
     if case_id == "retry-limit":
         return Orchestrator([FakeAdapter("retry", {"navigation"}, behavior="retry_limit")]).execute(task, _authority(task)).status
-    return Orchestrator([worker]).execute(task, _authority(task)).status
+    if case_id in {"navigation-success", "unsupported-capability", "stale-observation"}:
+        return Orchestrator([worker]).execute(task, _authority(task)).status
+    raise ValueError(f"unknown or unhandled cooperative case: {case_id}")
 
 
 def run_cases(output: str | Path | None = None) -> dict:

@@ -17,7 +17,7 @@ commits, receipts or generated-content logs. No warning is accepted by the stric
 | HTTP contracts | Structured output, tool arguments/results, SSE content and tool deltas on each declared model | evaluations/qualify_single_host.py contracts; 128 output tokens, 30-second deadline |
 | Exact instruction compliance | Explicit exact-text result; retain model deviations separately from transport success | Unconstrained and grammar-constrained cases are distinct; do not waive failed cases |
 | Installed client | Actual Nexus discovery, exact request counting, nonstream, stream callbacks and tool round trip | evaluations/qualify_nexus_client.mjs; record loaded module hash, Node version and checkout dirtiness |
-| Mixed workload | 15 minutes, at most two probe requests in flight, cache bypass, streaming/nonstreaming and paced readers | evaluations/qualify_single_host.py soak; at most 500 requests; qualification client <=5/minute |
+| Mixed workload | 15 minutes, at most two probe requests in flight, cache bypass, streaming/nonstreaming and paced readers | `evaluations/qualify_single_host.py soak` accepts 120–3,005 seconds and requires `duration // 6` completions within 500 requests. The qualification client sends at most five requests per minute. |
 | Resource stability | >=100 health and >=6 resource samples; all strict health checks ready; health p99 <250ms | Memory peak <512MiB; median last-third growth <=max(16MiB,20% of first-third median); FD growth <=4; task growth <=2; same gateway PID |
 | Short-prompt latency | >=10 streamed samples/model; measured TTFT p95 <10 seconds for the bounded profile | Report misses and successful goodput; these are initial acceptance targets, not long-context guarantees |
 | Worker loss | One unavailable worker produces truthful strict/non-strict health; unaffected alias works; unavailable alias fails closed; restored alias works | evaluations/qualify_gateway_faults.py; worker2 only, idle preflight, appliance-side restart watchdog, timer-state restoration |
@@ -49,8 +49,8 @@ explicit workload envelope, admission policy or reserved capacity; do not trunca
 
 Run the HTTP and fault tools on mike-dev with the existing CA certificate and an ephemeral JSON object
 of operator, qualification and ansible-admin tokens on stdin. Required flags are --ca,
---expected-release and --output. The HTTP runner accepts contracts or soak and --duration (120..3600
-seconds; production acceptance uses 900). The fault runner is a deliberate worker2 outage, not a
+--expected-release and --output. The HTTP runner accepts `--duration` from 120 to 3,005 seconds for `soak`
+and 120 to 3,600 seconds for `contracts`. Production acceptance uses 900 seconds. The fault runner is a deliberate worker2 outage, not a
 read-only command. It refuses active reconciliation or already-in-flight work, arms a 180-second
 appliance-side restart watchdog before stopping worker2, restores worker2 in finally, verifies health
 and inference, and restores the controller timer's prior state. Do not run it alongside a soak.
