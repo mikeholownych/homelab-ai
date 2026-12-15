@@ -127,3 +127,16 @@ needed daemon reload. Recomputing the ready receipt from both source
 CAs and installed executables matched exactly. Git and executable
 validation passed. Both service results were exec-condition, so these
 checks do not establish a completed reconciliation.
+
+## MS-S1 reconciliation acceptance
+
+The 16:04 UTC primary and 16:31 UTC MS-S1 skips on December 15 were
+lease-skip events on the prior pins. Both manual leases and overrides
+were absent before the managed run. No lease or lock was removed.
+`systemctl --user start aihost-reconcile-ai-ms-s1-max-01.service`
+completed on f2dee8d7c4aafbd241c59c882224e34f4c37413c with exit 0.
+Controller evidence ai-ms-s1-max-01/2026-12-15T163851Z passed
+`sha256sum -c SHA256SUMS` for the manifest, log and run record.
+Ansible recorded 169 successful tasks, four changed, 202 skipped
+and zero unreachable, failed, rescued or ignored. Loom remained active
+at PID 33717 and the gateway remained active at PID 2050059.
