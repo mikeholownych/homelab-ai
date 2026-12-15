@@ -256,17 +256,50 @@
       loop: "{{ hrx_loom_model_files.results }}"
       when: not ansible_check_mode
 
-    - name: Install the loopback-only Loom service unit
-      ansible.builtin.template:
+    - name: Preview the loopback-only Loom service unit
+      ansible.builtin.template: &loom_unit
         src: hrx-loom.service.j2
         dest: "/etc/systemd/system/{{ hrx_loom_service }}"
         owner: root
         group: root
         mode: "0644"
+      check_mode: true
+      register: hrx_loom_unit_preview
+      when: not ansible_check_mode
+
+    - name: Remember the unit transition before replacing the installed service
+      ansible.builtin.file:
+        path: "{{ hrx_loom_restart_marker }}.unit"
+        state: touch
+        mode: "0600"
+        follow: false
+      when:
+        - not ansible_check_mode
+        - hrx_loom_unit_preview is changed
+
+    - name: Install the loopback-only Loom service unit
+      ansible.builtin.template: *loom_unit
+      register: hrx_loom_unit
+      when: not ansible_check_mode
+
+    - name: Check for an interrupted Loom unit transition
+      ansible.builtin.stat:
+        path: "{{ hrx_loom_restart_marker }}.unit"
+        follow: false
+        get_checksum: false
+      register: hrx_loom_unit_pending
+      when: not ansible_check_mode
+
+    - name: Apply the verified Loom service definition
+      ansible.builtin.debug:
+        msg: Loom unit requires reload and restart
+      changed_when: true
       notify:
         - Reload systemd for HRX Loom
         - Restart HRX Loom after dependency or unit changes
-      when: not ansible_check_mode
+      when:
+        - not ansible_check_mode
+        - hrx_loom_unit is changed or hrx_loom_unit_pending.stat.isreg | default(false)
 
     # Forced handlers must never restart Loom before its artifacts are verified.
     - name: Check for a pending Loom dependency restart
@@ -297,6 +330,14 @@
       when:
         - not ansible_check_mode
         - hrx_loom_pending.stat.isreg | default(false)
+
+    - name: Clear the unit transition after successful handlers
+      ansible.builtin.file:
+        path: "{{ hrx_loom_restart_marker }}.unit"
+        state: absent
+      when:
+        - not ansible_check_mode
+        - hrx_loom_unit_pending.stat.isreg | default(false)
 
     - name: Start Loom with the full integrated GPU available
       ansible.builtin.systemd_service:

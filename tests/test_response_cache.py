@@ -164,7 +164,8 @@ def test_loom_dependency_restart_notifications(tmp_path):
     block = next(task for task in tasks if task["name"].startswith("Install and run pinned Qwen4"))
     steps = block["block"]
     pip = next(task for task in steps if task.get("register") == "hrx_loom_pip")
-    unit = next(task for task in steps if task.get("ansible.builtin.template", {}).get("src") == "hrx-loom.service.j2")
+    units = [task for task in steps if task.get("ansible.builtin.template", {}).get("src") == "hrx-loom.service.j2"]
+    unit = units[-1]
     flush = next(task for task in steps if task.get("ansible.builtin.meta") == "flush_handlers")
     validation = next(task for task in steps if task["name"].startswith("Refuse to start"))
     start = next(task for task in steps if task["name"].startswith("Start Loom"))
@@ -175,14 +176,17 @@ def test_loom_dependency_restart_notifications(tmp_path):
     pip.pop("poll")
     pip["ansible.builtin.command"] = {"argv": [sys.executable, "-c", "print('{{ pip_output }}')"]}
     pip["failed_when"] = "pip_failed | default(false)"
-    unit.pop("ansible.builtin.template")
-    unit["ansible.builtin.debug"] = {"msg": "render unit"}
-    unit["changed_when"] = "unit_changed"
+    for render in units:
+        render.pop("ansible.builtin.template")
+        render["ansible.builtin.debug"] = {"msg": "render unit"}
+        render["changed_when"] = "unit_changed"
     handlers = yaml.safe_load((role / "handlers/main.yml").read_text())
     for handler in handlers:
         service = handler.pop("ansible.builtin.systemd_service")
         action = "reload" if service.get("daemon_reload") else service["state"]
         handler["ansible.builtin.debug"] = {"msg": f"observed-{action}"}
+        if action == "reload":
+            handler["failed_when"] = "reload_failed | default(false)"
         if action == "restarted":
             handler["failed_when"] = "restart_failed | default(false)"
     fetch = next(task for task in steps if task.get("register") == "hrx_loom_fetch")
@@ -243,6 +247,19 @@ def test_loom_dependency_restart_notifications(tmp_path):
     run = subprocess.run(cmd, cwd=tmp_path, env=env, text=True, capture_output=True, timeout=30)
     assert run.returncode != 0 and "observed-restarted" not in run.stdout
     assert not marker.exists()
+
+    unit_marker = tmp_path / "restart.pending.unit"
+    for failure in ("restart_failed", "reload_failed"):
+        cmd[-1] = json.dumps(dict(variables, unit_changed=True, **{failure: True}))
+        run = subprocess.run(cmd, cwd=tmp_path, env=env, text=True, capture_output=True, timeout=30)
+        assert run.returncode != 0 and "observed-reload" in run.stdout
+        retained = unit_marker.is_file()
+        for expected in (["reload", "restarted"], []):
+            cmd[-1] = json.dumps(variables)
+            run = subprocess.run(cmd, cwd=tmp_path, env=env, text=True, capture_output=True, timeout=30)
+            assert run.returncode == 0, run.stdout + run.stderr
+            assert re.findall(r"observed-(\w+)", run.stdout) == expected
+            assert retained and not unit_marker.exists()
 
 
 def routed_cache(tmp_path, rules=None):

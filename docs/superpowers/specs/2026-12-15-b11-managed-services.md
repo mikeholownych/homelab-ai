@@ -137,3 +137,19 @@ D163–167 and D416–420 regression evidence in tests/test_worker_drain_contrac
 D161 also covers interruption after installation. An interrupted transition must still require a drain and restart when every file preview matches. Successful readiness clears the pending state.
 
 Against 6133646 the dispatch condition accepted a disabled instance, the failed drain changed installed files, and the readiness delays totaled 70 seconds for a 900-second allowance. Before the interruption fix, test_strata_transition_recovery also observed fixture_fenced=false on retry. All eight tests in tests/test_strata_worker_contract.py passed locally after remediation. The fixture uses local file tasks and simulates the fence and service transition. No live readiness timing was measured.
+
+### D030 unit-only restart retry
+
+XERJ loomfixd03082147 found handlers.yml:6. At 54f7de17
+roles/hrx_loom/tasks/main.yml:259–299 only pip changes leave a durable
+request. If the unit alone changes and reload or restart fails, the next
+verified run must reload and restart once even with an unchanged template.
+Keep that request through failed artifact validation. After success the
+following run should do neither. Preserve dependency-only behavior.
+
+At 54f7de17 the simulated restart failed and the unchanged retry ran
+neither handler at tests/test_response_cache.py:259. After adding the
+unit preview and durable marker, both reload and restart failures recovered
+on retry and converged. Local Ansible simulated service actions.
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_response_cache.py -q --tb=short`
+passed 32 tests. yamllint and ansible-lint passed for the role task file.
