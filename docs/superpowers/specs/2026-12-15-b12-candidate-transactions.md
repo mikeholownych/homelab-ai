@@ -205,3 +205,14 @@ during verification and recovery after restoring the original bytes.
 passed 20 tests and 15 subtests, including SIGINT and wrapper death
 against isolated file-backed Ansible roles. Production receipt substitution
 used a simulated runner. No production candidate was installed.
+
+### Exact directory during capture and restoration
+
+At 1ef5d4a0, XERJ prefix ahdirectory1ef5d4a0 located
+`test_production_release_requires_exact_directory` in an isolated excerpt
+starting at tests/test_gateway_breakpoint_observer.py:67. The test failed
+at line 86 because evaluations/engx/verify_production_recovery.py:58–66
+defaults to restored verification. Capture appliance evidence explicitly,
+supply simulated TLS and production confirmations for restoration and
+require both stages to reject a suffixed directory at lines 54–56.
+Restoration without prior evidence must still fail.

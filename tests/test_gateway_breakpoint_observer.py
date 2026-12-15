@@ -64,7 +64,7 @@ def test_gateway_metric_capture_aggregates_only_latency_histograms() -> None:
     assert all("private_prompt_text" not in name for name in metrics)
 
 
-def test_production_release_requires_exact_directory():
+def test_production_release_requires_exact_directory(capsys):
     import io
     import json
     import pytest
@@ -72,18 +72,30 @@ def test_production_release_requires_exact_directory():
 
     params = {"gateway_port": 8010, "workers": {}, "gateway_release": "/releases/a"}
     health = b'{"scheduler":{"available_workers":0,"configured_workers":0}}'
-    for suffix in ("", "-other"):
+
+    def check(suffix="", **evidence):
+        inputs = {**params, **evidence}
         responses = ["", f"ActiveState=active\nWorkingDirectory=/releases/a{suffix}\n", "kernel"]
-        with patch.object(sys, "stdin", io.StringIO(json.dumps(params))), \
+        with patch.object(sys, "stdin", io.StringIO(json.dumps(inputs))), \
                 patch.object(Path, "read_text", return_value="fixture"), \
                 patch.object(Path, "read_bytes", return_value=b"fixture"), \
                 patch.object(verify.urllib.request, "urlopen", return_value=io.BytesIO(health)), \
                 patch.object(verify.subprocess, "check_output", side_effect=responses):
-            if suffix:
-                with pytest.raises(AssertionError, match="release"):
-                    verify.main()
-            else:
-                verify.main()
+            verify.main()
+        result = json.loads(capsys.readouterr().out)
+        assert result["appliance_verified"] is True
+        assert result["gateway_release"] == params["gateway_release"]
+        return result
+
+    baseline = check(verification_stage="baseline")
+    with pytest.raises(AssertionError, match="gateway release directory mismatch"):
+        check("-other", verification_stage="baseline")
+    with pytest.raises(AssertionError, match="missing verified production baseline"):
+        check()
+    baseline.update(tls_verified=True, production_verified=True)
+    check(verification_stage="restored", baseline=baseline)
+    with pytest.raises(AssertionError, match="gateway release directory mismatch"):
+        check("-other", verification_stage="restored", baseline=baseline)
 
 
 def test_idle_baseline_requires_integer_counters():
