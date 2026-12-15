@@ -1728,3 +1728,39 @@ The snapshot interpreter replayed MetricsRegistry output for three worker
 IDs at 0, 119 and 120 seconds. Only the last met the stall threshold.
 A second series for that worker suppressed its evidence while preserving
 the other readings. No live worker failure was induced.
+
+### B03 gateway restore replay through e3cb5cdf
+
+Each temporary tree contained the selected revision of
+evaluations/qualify_gateway_restore.py, evaluations/backup_gateway_state.py
+and orchestrator_runtime/evidence.py with empty package initializers.
+Copy tests/test_gateway_restore_qualification.py from e3cb5cdf to each
+tree's root and run the repository venv's
+`python -m pytest test_gateway_restore_qualification.py -q --tb=short`.
+
+| Revision | Failed | Passed | Observed result |
+| --- | ---: | ---: | --- |
+| 6133646 | 29 | 8 | Original restore, chain, state and inventory regressions |
+| 345bf96 | 5 | 32 | Retention accepted Boolean counts, float sizes, unknown schema and two duplicate-key cases |
+| 97fc2021 | 0 | 37 | Both restore and retention reject each ambiguous inventory |
+| e3cb5cdf | 0 | 37 | Current replay |
+
+Two failures masked later assertions in the original tree. For a second
+baseline-only pass, omit original test lines 140–142 and 197–198 from the
+temporary copy and add `-k 'probe_rotation or relocated_legacy'`. Both
+remaining checks failed independently. All fixed runs used the intact file.
+
+- D272 failed the single-record increment at the original restore line 144
+  during rotation. D277 separately emitted counts 1,1,1,1,4 instead of
+  1,2,3,4,4 (test lines 129–145).
+- D273 and D387 lost complete unterminated records or rejected a large
+  complete record (lines 116 and 297). D274 accepted nine malformed drain
+  states (line 169).
+- D275 and D389 returned success under optimized Python with a false head
+  or count (line 149). D390 accepted a false predecessor head (line 207).
+- D276 and D391 rejected the relocated second backup. D388 separately
+  accepted restoration after deletion of a legacy attachment and its
+  inventory entry (lines 185–205).
+
+The replay used synthetic files. Controller retention, Vault restoration
+and independent review require separate evidence.
