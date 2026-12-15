@@ -140,3 +140,17 @@ Controller evidence ai-ms-s1-max-01/2026-12-15T163851Z passed
 Ansible recorded 169 successful tasks, four changed, 202 skipped
 and zero unreachable, failed, rescued or ignored. Loom remained active
 at PID 33717 and the gateway remained active at PID 2050059.
+
+## T5820 reconciliation acceptance
+
+`systemctl --user start aihost-reconcile.service` completed on
+f2dee8d7c4aafbd241c59c882224e34f4c37413c. The controller record under
+ai-5820-01/2026-12-15T164325Z identified reconcile.yml, ai-5820-01,
+simulated=false and exit 0. All three files passed `sha256sum -c SHA256SUMS`.
+The JSON recap was null, so counts come from the verified ansible.log.
+Ansible recorded 241 successful tasks, five changed, 182 skipped and
+zero unreachable, failed, rescued or ignored. The gateway (2699269),
+GPU 0 service and llama-server (716962, 716986), and GPU 1 service and
+Strata (716954, 717199) retained their PIDs. After both runs the release
+passed validate and the recomputed receipt matched both source CAs and
+installed tools. Both services reported Result=success and ExecMainStatus=0.
