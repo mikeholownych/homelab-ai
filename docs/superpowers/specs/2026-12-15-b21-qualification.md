@@ -228,3 +228,18 @@ had 14 failures and two passing weighted controls. After validation in
 evaluations/nexus_e2e/scripts/comparison_summary.py:10–57,
 `.venv/bin/pytest tests/test_nexus_e2e_comparisons.py -q --tb=short`
 passed all 48 offline tests.
+
+## D123 follow-up on solo baselines
+
+The solo baseline must require the same complete, stable serving identity
+as dual and best-of-N. Preserve oracle success separately from acceptance.
+An incomplete initial identity must prevent dispatch. Drift after a task
+or before final publication must prevent a completed comparison summary.
+
+XERJ ahb07drain82173 returned admission.py:106 for artifact_digest worker_id.
+The relevant shared predicate is evaluations/nexus_e2e/drivers/common.py:62–67,
+now used by solo.py:90,203,247,272 in the same directory. Seven new cases
+at tests/test_nexus_e2e_drivers.py:147–189 failed on 5c169a5 and two stable
+controls passed. All 39 cases passed offline with
+`.venv/bin/pytest tests/test_nexus_e2e_drivers.py -q --tb=short`.
+Snapshots cannot detect transient changes between observations.

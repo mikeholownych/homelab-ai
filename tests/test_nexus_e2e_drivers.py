@@ -140,3 +140,51 @@ def test_contradictory_clean_review_is_incomplete(monkeypatch, problem):
     rec = evaluate(monkeypatch, reply)
     assert not rec["accepted"]
     assert not rec["review"]["ran"] and rec["review"]["clean"] is None
+
+
+@pytest.mark.parametrize("change", [{"worker_id": "other"}, {"artifact_digest": "other"},
+                                     {"engine_version": "next"}, {"alias": "other"}, {}])
+def test_solo_packet_separates_oracle_from_identity(change):
+    from evaluations.nexus_e2e.drivers import solo
+
+    before = dict(alias="example", worker_id="w", artifact_digest="d", engine_version="v")
+    packet = solo._packet("solo", "run", dict(id="example", success=True), {}, before, before | change)
+    assert packet["oracle"]["pass"] is True
+    assert packet["serving"]["identity_stable"] is (not change)
+    assert packet["accepted"] is (not change)
+
+
+@pytest.mark.parametrize("stage", ["initial", "trial", "final", "stable"])
+def test_solo_summary_requires_continuous_identity(tmp_path, monkeypatch, stage):
+    from evaluations.nexus_e2e.drivers import solo
+
+    for key in ("ENGX_CORPUS", "ENGX_MAX_TOKENS", "ENGX_PYTHON"):
+        monkeypatch.setenv(key, "offline")
+    dispatched = []
+
+    def run_task(*args):
+        dispatched.append(True)
+        return dict(id="example", success=True, wall_secs=1, attempts=1, tokens=2)
+
+    monkeypatch.setitem(sys.modules, "engx", SimpleNamespace(
+        CORPORA={"hard": [TASK]}, corpus_digest=lambda tasks: "digest", run_task=run_task))
+    monkeypatch.setattr(solo, "_load_token", lambda path: "offline")
+    snapshots = iter(["initial", "trial", "final"])
+
+    def snapshot(base, headers, alias, ca=None):
+        current = next(snapshots)
+        worker = "w" if current != stage else (" " if stage == "initial" else "other")
+        return dict(alias=alias, worker_id=worker, artifact_digest="unchanged")
+
+    monkeypatch.setattr(solo, "_serving_snapshot", snapshot)
+    monkeypatch.setattr(sys, "argv", ["solo", "--pin", "lead", "--token-file", "-", "--skip-fleet-check",
+                                      "--out", str(tmp_path), "--reps", "1"])
+    path = tmp_path / "solo-lead.summary.json"
+    if stage == "stable":
+        assert solo.main() == 0
+        assert json.loads(path.read_text())["accepted_rate"] == 100
+    else:
+        with pytest.raises(SystemExit, match="serving identity"):
+            solo.main()
+        assert not path.exists()
+    assert len(dispatched) == (0 if stage == "initial" else 1)

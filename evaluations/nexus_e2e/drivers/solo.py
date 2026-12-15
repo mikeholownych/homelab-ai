@@ -21,8 +21,10 @@ REPO = Path(__file__).resolve().parents[3]
 ENGX_DIR = REPO / "evaluations" / "engx"
 sys.path.insert(0, str(ENGX_DIR))
 sys.path.insert(0, str(REPO / "evaluations" / "nexus_e2e" / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import capture_fleet_identity as fleet  # noqa: E402
+from common import stable_serving  # noqa: E402
 
 PIN_ALIASES = {
     "deep": "engineering/deep",
@@ -85,14 +87,14 @@ def _packet(arm: str, run_id: str, task_rec: dict, corpus: dict, before: dict, a
     history = task_rec.get("history") or []
     last = history[-1] if history else {}
     oracle_pass = bool(task_rec.get("success"))
-    complete = before.get("artifact_digest") is not None and after.get("artifact_digest") is not None
+    stable = stable_serving(before, after)
     return {
         "schema": "nexus-e2e-evidence-packet/v1",
         "run_id": run_id,
         "arm": arm,
         "task_id": task_rec["id"],
         "rep": task_rec.get("rep", 1),
-        "accepted": oracle_pass and complete,
+        "accepted": oracle_pass and stable,
         "oracle": {
             "kind": "engx-hidden",
             "pass": oracle_pass,
@@ -104,8 +106,7 @@ def _packet(arm: str, run_id: str, task_rec: dict, corpus: dict, before: dict, a
             "alias": before["alias"],
             "before": before,
             "after": after,
-            "identity_stable": before.get("artifact_digest") == after.get("artifact_digest")
-            and before.get("worker_id") == after.get("worker_id"),
+            "identity_stable": stable,
         },
         "attempts": task_rec.get("attempts", 0),
         "metrics": {
@@ -199,6 +200,8 @@ def run(args: argparse.Namespace) -> int:
     if not skip_fleet:
         _check_lead_rocm_constraint(base, headers, args.allow_digest_divergence, ca=args.ca)
     before = _serving_snapshot(base, headers, alias, ca=args.ca)
+    if not stable_serving(before, before):
+        raise SystemExit("incomplete initial serving identity")
 
     only = args.only.split(",") if args.only else None
     tasks = [t for t in engx.TASKS if not only or any(t["id"].startswith(p) for p in only)]
@@ -241,7 +244,7 @@ def run(args: argparse.Namespace) -> int:
             rec["rep"] = rep
             raw_results.append(rec)
             after = _serving_snapshot(base, headers, alias, ca=args.ca)
-            if after["artifact_digest"] != before["artifact_digest"]:
+            if not stable_serving(before, after):
                 raise SystemExit("serving identity changed mid-run; evidence discarded")
             pkt = _packet(arm, run_id, rec, corpus, before, after)
             packets.append(pkt)
@@ -266,6 +269,8 @@ def run(args: argparse.Namespace) -> int:
             )
 
     after = _serving_snapshot(base, headers, alias, ca=args.ca)
+    if not stable_serving(before, after):
+        raise SystemExit("serving identity changed before final publication")
     meta = {
         "arm": arm,
         "alias": alias,
