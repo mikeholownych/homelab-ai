@@ -83,7 +83,9 @@ def renew(route: dict, directory: Path, now: datetime, request=probe) -> bool:
     if worker_id in (".", "..") or Path(worker_id).name != worker_id or not worker_id.isprintable():
         return False
     peer_ids = (route.get("remote_gateway_worker_id"), route.get("remote_model_id"))
-    if peer_ids != (None, None) and not all(isinstance(value, str) and value.strip() for value in peer_ids):
+    topology = route.get("topology")
+    peer = isinstance(topology, str) and (topology == "gateway-peer" or topology.endswith("-gateway-peer"))
+    if (peer or peer_ids != (None, None)) and not all(isinstance(value, str) and value.strip() for value in peer_ids):
         return False
     try:
         if request(route) != (200, "stop"):

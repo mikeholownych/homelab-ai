@@ -226,3 +226,22 @@ def test_canary_requires_single_component_worker_id(tmp_path):
         assert not canary.renew(dict(route, worker_id=name), tmp_path, datetime.now(timezone.utc), probe)
     probe.assert_not_called()
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("missing", [True, False])
+def test_canary_peer_topology_requires_both_identities(tmp_path, missing):
+    from roles.qualification_canary.files import canary
+
+    route = next(w for w in host("ai-5820-01")["orchestrator_gateway_workers"]
+                 if w.get("topology") == "hrx-loom-gateway-peer")
+    for key in ("remote_gateway_worker_id", "remote_model_id"):
+        if missing:
+            del route[key]
+        else:
+            route[key] = None
+    receipt = tmp_path / (route["worker_id"] + ".json")
+    receipt.write_text("prior")
+    probe = Mock(return_value=(200, "stop"))
+    assert not canary.renew(route, tmp_path, datetime.now(timezone.utc), probe)
+    probe.assert_not_called()
+    assert receipt.read_text() == "prior"

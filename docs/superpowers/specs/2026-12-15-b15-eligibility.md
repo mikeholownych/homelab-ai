@@ -61,3 +61,7 @@ D230–232 and D333–335 replay at 6133646 failed nine selected tests. Stale an
 D335 release verification must cover the changed health module on both hosts. Modifying the staged module must change the digest and fail preflight and sealed verification without altering the seal.
 
 D335 staged verification passed all 44 tests with `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_release_identity.py -q --tb=short`. tests/test_gateway_release_identity.py:235–278 checked 13 changed files per host, including health.py. Preflight and sealed verification each rejected all 26 altered copies. Independent SHA-256 checks of 48 entries and the canonical manifest confirmed `c49ec6f1b093c3d8fca01caec911b8c19c600bd86a3644736fbca09c8b4e9dd6` against both inventory IDs and release directory names before and after the run. Installed services remain unverified.
+
+### D227 and D478 peer topology
+
+A route explicitly configured with gateway-peer topology still requires both remote identities when both fields are absent or null. Reject it before any network request and preserve the last receipt. Local routes without remote identities remain eligible.
