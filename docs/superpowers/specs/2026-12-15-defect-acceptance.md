@@ -1795,3 +1795,37 @@ byte for byte. In that directory the repository venv ran
 `python -B -m pytest tests/test_gateway_backup.py -q --tb=short -p no:cacheprovider`
 with 32 passes. This exercised installed source with synthetic snapshots
 and simulated SSH. Independent review remains open.
+
+### B03 and B04 Vault exporter comparison through 56b698f5
+
+Copy tests/test_vault_snapshot_backup.py from 56b698f5 alongside each
+revision's roles/vault_snapshot_backup in an isolated tree. For 6133646
+only, insert `def export_snapshot(snapshot: bytes, passphrase_path: Path) -> None:`
+before line 69 of the exporter to call the existing post-download body
+directly. The test bypasses AppRole authentication. The original body
+and its checks remain unchanged. Run the repository venv's
+`python -m pytest tests/test_vault_snapshot_backup.py -q --tb=short`.
+
+| Revision | Failed | Passed |
+| --- | ---: | ---: |
+| 6133646 | 16 | 3 |
+| d644d6b3 | 4 | 15 |
+| ac5f19fc | 4 | 15 |
+| aa5eb617 | 0 | 19 |
+| 56b698f5 | 0 | 19 |
+
+D036/D218/D281 reproduced destination reuse on failed second retrieval
+(line 70). D283 failed the custom credential directory (line 99).
+D217/D282 accepted invalid content at lines 92, 118, 130 and 142.
+The remaining four failures at ac5f19fc accepted duplicate fields,
+nonfinite values, overflow and UTF-16 metadata.
+
+The installed /usr/local/sbin/vault-encrypted-raft-backup.py matched
+source SHA-256 487330e82912fa3b3055aee47890df897496fc41fa0b7af8f406f551e3e280ca.
+A separate source replay used real GPG with a disposable passphrase,
+synthetic archives, temporary staging and in-memory SMB operations.
+A verified first download succeeded. Removing the last 25 ciphertext
+bytes on the next download failed without a success receipt. The first
+object remained byte-identical and staging directories were removed.
+This does not exercise custody or clean-VM restoration under
+docs/security/issue-4-vault-gap-and-design.md:111–123.
