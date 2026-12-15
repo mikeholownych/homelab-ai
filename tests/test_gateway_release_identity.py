@@ -207,7 +207,7 @@ def test_console_cleanup_respects_enablement(tmp_path, enabled, tagged):
     marker.write_text("preserve")
     link = tmp_path / "linked binary"
     link.symlink_to(other)
-    checkout = tmp_path / ("source tree" if tagged else "source")
+    checkout = tmp_path / ("source tree [old] $USER" if tagged else "source")
     checkout.mkdir()
     (checkout / "Cargo.toml").write_text("user source")
     archived = checkout.with_suffix(".superseded-0.6.0")
@@ -236,8 +236,15 @@ def test_console_cleanup_respects_enablement(tmp_path, enabled, tagged):
         assert marker.read_text() == "preserve"
         assert link.is_symlink() == (enabled is not True)
         if enabled is True:
-            assert not binary.exists() and not checkout.exists()
+            assert not binary.exists()
             assert (archived / "Cargo.toml").read_text() == "user source"
+            if not attempt:
+                assert not checkout.exists()
+                checkout.mkdir()
+                (checkout / "Cargo.toml").write_text("replacement")
+            else:
+                assert (checkout / "Cargo.toml").read_text() == "replacement"
+                assert not (archived / checkout.name).exists()
         else:
             assert binary.read_text() == "local build"
             assert (checkout / "Cargo.toml").read_text() == "user source"

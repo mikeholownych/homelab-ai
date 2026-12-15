@@ -98,14 +98,43 @@
     - item.stat.isreg | default(false) or item.stat.islnk | default(false)
   changed_when: true
 
+# command creates/removes use glob patterns. Check the literal manifest instead.
+- name: Check for a superseded checkout manifest
+  tags: [console_cleanup]
+  ansible.builtin.command:
+    argv:
+      - test
+      - -f
+      - "{{ vllm_top_console_superseded_source }}/Cargo.toml"
+      - -a
+      - "!"
+      - -e
+      - "{{ vllm_top_console_superseded_source }}.superseded-0.6.0"
+      - -a
+      - "!"
+      - -L
+      - "{{ vllm_top_console_superseded_source }}.superseded-0.6.0"
+    expand_argument_vars: false
+  register: vllm_top_console_manifest
+  changed_when: false
+  failed_when: vllm_top_console_manifest.rc not in [0, 1]
+  check_mode: false
+  when: vllm_top_console_enabled | bool
+
 - name: Set aside the superseded on-host vllm-top source checkout
   tags: [console_cleanup]
   ansible.builtin.command:
     argv:
       - mv
+      - --no-clobber
+      - --no-target-directory
+      - --verbose
       - "--"
       - "{{ vllm_top_console_superseded_source }}"
       - "{{ vllm_top_console_superseded_source }}.superseded-0.6.0"
-    creates: "{{ vllm_top_console_superseded_source }}.superseded-0.6.0"
-    removes: "{{ vllm_top_console_superseded_source }}/Cargo.toml"
-  when: vllm_top_console_enabled | bool
+    expand_argument_vars: false
+  register: vllm_top_console_archive
+  changed_when: vllm_top_console_archive.stdout | length > 0
+  when:
+    - vllm_top_console_enabled | bool
+    - vllm_top_console_manifest.rc == 0
