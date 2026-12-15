@@ -246,6 +246,21 @@
     - llama_cpp_sycl_configure is changed or llama_cpp_sycl_force_rebuild | bool
   tags: [inference, runtime, llama_cpp]
 
+- name: Capture the compiled server identity before installation
+  ansible.builtin.stat:
+    path: "{{ llama_cpp_sycl_build_dir }}/build-sycl/bin/llama-server"
+    checksum_algorithm: sha256
+  register: llama_cpp_sycl_compiled
+  failed_when: >-
+    not (llama_cpp_sycl_compiled.stat.isreg | default(false))
+    or (llama_cpp_sycl_compiled.stat.size | default(0)) == 0
+    or llama_cpp_sycl_compiled.stat.checksum is not defined
+  when:
+    - llama_cpp_sycl_install_enabled | bool
+    - not ansible_check_mode
+    - llama_cpp_sycl_build is changed
+  tags: [inference, runtime, llama_cpp]
+
 - name: Create the llama.cpp executable directory
   ansible.builtin.file:
     path: "{{ llama_cpp_sycl_install_dir }}/bin"
@@ -309,6 +324,10 @@
     path: "{{ llama_cpp_sycl_install_dir }}/bin/llama-server"
     checksum_algorithm: sha256
   register: llama_cpp_sycl_installed
+  failed_when: >-
+    not (llama_cpp_sycl_installed.stat.isreg | default(false))
+    or not (llama_cpp_sycl_installed.stat.executable | default(false))
+    or llama_cpp_sycl_installed.stat.checksum != llama_cpp_sycl_compiled.stat.checksum
   when:
     - llama_cpp_sycl_install_enabled | bool
     - not ansible_check_mode

@@ -311,6 +311,16 @@ fi
         if task["name"].startswith("Record the exact build"):
             break
     ready = tmp_path / "ready"
+    drift = tmp_path / "drift"
+    activate = tmp_path / "activate"
+    activate.write_text("""#!/bin/sh
+set -eu
+test -f "$1"
+if test -f "$2"; then
+    printf replacement > "$3"
+fi
+""")
+    activate.chmod(0o755)
     play = dict(hosts="localhost", connection="local", gather_facts=False, tasks=tasks,
                 environment={"PATH": f"{tmp_path}:{os.environ['PATH']}"},
                 vars=dict(llama_cpp_sycl_install_enabled=True, llama_cpp_sycl_build_dir=str(source),
@@ -318,7 +328,8 @@ fi
                           llama_cpp_sycl_clone={"changed": False}, llama_cpp_sycl_force_rebuild=False,
                           llama_cpp_sycl_cmake_args=["-DGGML_SYCL=ON"]),
                 handlers=[{"name": "Restart llama-server service",
-                           "ansible.builtin.command": {"argv": ["test", "-f", str(ready)]}}])
+                           "ansible.builtin.command": {"argv": [str(activate), str(ready), str(drift),
+                                                               str(prefix / "bin/llama-server")]}}])
     local = tmp_path / "rebuild.yml"
     local.write_text(yaml.safe_dump([play]))
 
@@ -339,6 +350,12 @@ fi
     assert (prefix / "bin/llama-server").read_bytes() == b"rebuilt"
     assert not stamp.exists() and not plain.exists()
     ready.touch()
+    drift.touch()
+    replaced = run()
+    assert (prefix / "bin/llama-server").read_bytes() == b"replacement"
+    assert replaced.returncode != 0, replaced.stdout + replaced.stderr
+    assert not stamp.exists() and not plain.exists()
+    drift.unlink()
     retry = run()
     assert retry.returncode == 0 and "RUNNING HANDLER" in retry.stdout, retry.stdout + retry.stderr
     assert plain.read_text().strip() == commit

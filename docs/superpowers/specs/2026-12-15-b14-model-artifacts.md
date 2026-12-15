@@ -30,3 +30,20 @@ D173–D179 replay against 6133646 failed nine selected tests. Direct rendering 
 D170–171 require a rebuild to produce its own server executable. A successful CMake exit with no server target must leave the install uncertified even if a previous build left a binary behind. A failed restart must leave both provenance files absent until a successful retry.
 
 D175 and D177 require staging and retention to reject a model directory that links outside the configured cache. Neither operation may change the target directory or its contents. Missing model directories remain valid for initial installation.
+
+### D170–171 activation integrity
+
+Capture the newly compiled server digest before installation. If activation
+replaces the installed executable, do not certify the replacement under the
+requested commit. A subsequent clean rebuild must activate and publish the
+original build digest.
+
+XERJ sycl170834917 located the indexed build tasks at main.yml:39.
+On c002e0a, `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_llama_contract.py -q --tb=short -k rebuild_requires_fresh`
+returned a successful play despite replacement by the handler. The checks
+at roles/llama_cpp_sycl/tasks/main.yml:249 and :327 now require a nonempty
+regular build output and a matching installed executable after activation.
+The focused test and all 28 file tests passed. The localhost fixture uses
+a simulated compiler and restart handler. Production inventory does not
+override the disabled defaults at roles/llama_cpp_sycl/defaults/main.yml:8–9.
+No production build or restart was performed.
