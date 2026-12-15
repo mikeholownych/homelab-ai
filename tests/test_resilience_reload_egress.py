@@ -3,7 +3,7 @@ import json
 import tempfile
 import time
 from pathlib import Path
-from unittest.mock import MagicMock
+from dataclasses import replace
 
 import pytest
 
@@ -11,7 +11,8 @@ from orchestrator_runtime.clients import Client, ClientRegistry, token_digest
 from orchestrator_runtime.guardrails import GuardrailScanner
 from orchestrator_runtime.metrics import MetricsRegistry
 from orchestrator_runtime.routing import RouteRule, Router
-from orchestrator_runtime import CapabilityRegistry, EvidenceStore
+from orchestrator_runtime import CapabilityRegistry, EvidenceStore, InMemoryAdapter
+from tests.test_orchestrator_runtime import worker
 from orchestrator_runtime.runtime import OrchestratorRuntime
 
 
@@ -155,7 +156,12 @@ def test_egress_output_dlp_flag():
     assert "aws_access_key" in res.detected_patterns
 
 
-def test_runtime_reload_configuration(tmp_path: Path):
+@pytest.fixture
+def reload_runtime(tmp_path, monkeypatch):
+    return _make_reload_runtime(tmp_path, monkeypatch)
+
+
+def _make_reload_runtime(tmp_path, monkeypatch):
     clients_file = tmp_path / "clients.json"
     token_a = "token-a"
     clients_file.write_text(json.dumps({
@@ -166,27 +172,88 @@ def test_runtime_reload_configuration(tmp_path: Path):
         }]
     }), encoding="utf-8")
 
-    runtime = MagicMock(spec=OrchestratorRuntime)
-    runtime.clients = ClientRegistry.from_file(clients_file)
-    runtime.router = Router([RouteRule("default", "lead")])
-    runtime.evidence = MagicMock()
+    monkeypatch.setenv("ORCHESTRATOR_CLIENTS_FILE", str(clients_file))
+    monkeypatch.setenv("ORCHESTRATOR_STATE_DIR", str(tmp_path))
+    monkeypatch.setenv("ORCHESTRATOR_ROUTES", json.dumps([{"id": "r2", "pool": "deep"}]))
+    monkeypatch.setenv("ORCHESTRATOR_MODEL_ALIASES", "{}")
+    monkeypatch.delenv("ORCHESTRATOR_POOL_QUALITY_WEIGHTS", raising=False)
+    runtime = OrchestratorRuntime(
+        CapabilityRegistry([worker("w1"), replace(worker("w2"), pool="deep")]),
+        {"w1": InMemoryAdapter("first"), "w2": InMemoryAdapter("second")},
+        EvidenceStore(tmp_path / "events.jsonl"), router=Router([RouteRule("default", "lead")]))
+    runtime.clients = ClientRegistry.from_file(clients_file, state_path=tmp_path / "client-usage.json")
+    runtime.clients.flush_interval_seconds = 3600
+    return runtime, clients_file
 
-    OrchestratorRuntime.reload_configuration(
-        runtime,
-        clients_file=clients_file,
-        routes=[{"id": "r2", "pool": "deep"}],
-    )
+
+def test_runtime_reload_configuration(reload_runtime):
+    runtime, clients_file = reload_runtime
+    runtime.reload_configuration(clients_file=clients_file, routes=[{"id": "r2", "pool": "deep"}])
     assert len(runtime.router.rules) == 1
     assert runtime.router.rules[0].pool == "deep"
-    runtime.evidence.append.assert_called_with(
-        "configuration_reloaded",
-        clients_count=1,
-        rules_count=1,
-    )
+    events = [r for r in runtime.evidence.records() if r["event"] == "configuration_reloaded"]
+    assert len(events) == 1
+    assert events[0]["clients_count"] == events[0]["rules_count"] == 1
+
+
+def test_admin_reload_pending_balance(reload_runtime):
+    runtime, path = reload_runtime
+    registry = runtime.clients
+    client = registry.clients()[0]
+    registry.admit(client)
+    registry.charge_tokens(client, 11, sync=True)
+    registry.charge_tokens(client, 17)
+    assert ClientRegistry.from_file(path, state_path=registry.state_path).usage("c-a")["tokens_today"] == 11
+    runtime.reload_config()
+    assert runtime.clients.usage("c-a")["tokens_today"] == 28
+    runtime.clients.save_state()
+    assert ClientRegistry.from_file(path, state_path=registry.state_path).usage("c-a")["tokens_today"] == 28
+
+
+def test_admin_reload_during_provider_call(reload_runtime, monkeypatch):
+    runtime, _ = reload_runtime
+    client = runtime.clients.clients()[0]
+
+    def complete(request, timeout, **kwargs):
+        runtime.reload_config()
+        return {"content": "ok", "usage": {"prompt_tokens": 12, "completion_tokens": 5}}
+
+    monkeypatch.setattr(runtime.adapters["w1"], "complete", complete)
+    body = {"model": "engineering/w1", "messages": [{"role": "user", "content": "hello"}]}
+    assert runtime.complete(body, client=client)["status"] == "ok"
+    assert runtime.router.rules[0].pool == "deep"
+    runtime.clients.admit(runtime.clients.clients()[0])
+    usage = runtime.clients.usage("c-a")
+    assert usage["tokens_today"] == 17
+    assert usage["models"] == {"engineering/w1": 17}
+    assert usage["pools"] == {"lead": 17}
+
+
+@pytest.mark.parametrize("missing", [True, False])
+def test_admin_reload_invalid_file(reload_runtime, missing):
+    runtime, path = reload_runtime
+    registry, generation = runtime.clients, runtime._cache_namespace
+    if missing:
+        path.unlink()
+    else:
+        path.write_text("{")
+    with pytest.raises(FileNotFoundError if missing else json.JSONDecodeError):
+        runtime.reload_config()
+    assert runtime.router.rules[0].pool == "lead"
+    assert runtime.clients is registry
+    assert runtime._cache_namespace == generation
+
+
+def test_admin_reload_learned_state(reload_runtime):
+    runtime, _ = reload_runtime
+    runtime.router.quality_model.weights["lead"] = 9
+    runtime.router.latency_tracker.record("w1", "lead", 0.045)
+    runtime.reload_config()
+    assert runtime.router.quality_model.quality_weight("lead") == 9
+    assert runtime.router.latency_tracker.pool_duration("lead") == pytest.approx(0.045)
 
 
 def test_runtime_streaming_egress_dlp_redaction(tmp_path: Path):
-    from tests.test_orchestrator_runtime import worker
     w1 = worker("w1")
 
     class LeakyStreamingAdapter:
@@ -224,3 +291,65 @@ def test_runtime_streaming_egress_dlp_redaction(tmp_path: Path):
     assert "[REDACTED_SECRET]" in received_chunks
     assert "ghp_" not in "".join(received_chunks)
 
+
+
+def _run_signal_reload(directory: Path) -> None:
+    import os
+    import signal
+    import threading
+
+    from orchestrator_gateway.__main__ import serve_until_stopped
+
+    runtime, path = _make_reload_runtime(directory, pytest.MonkeyPatch())
+    registry = runtime.clients
+    client = registry.clients()[0]
+    registry.charge_tokens(client, 11, sync=True)
+    registry.charge_tokens(client, 17)
+    runtime.router.quality_model.weights["lead"] = 9
+    runtime.router.latency_tracker.record("w2", "deep", 0.045)
+    reloaded = threading.Event()
+    stopped = threading.Event()
+    results = []
+
+    def complete(request, timeout, **kwargs):
+        os.kill(os.getpid(), signal.SIGHUP)
+        assert reloaded.wait(3)
+        return {"content": "ok", "usage": {"prompt_tokens": 12, "completion_tokens": 5}}
+
+    runtime.adapters["w1"].complete = complete
+
+    class Listener:
+        def serve_forever(self):
+            body = {"model": "engineering/w1", "messages": [{"role": "user", "content": "hi"}]}
+            results.append(runtime.complete(body, client=client))
+            os.kill(os.getpid(), signal.SIGTERM)
+            stopped.wait(3)
+
+    def reload_on_main():
+        assert threading.current_thread() is threading.main_thread()
+        runtime.reload_config()
+        reloaded.set()
+
+    serve_until_stopped([Listener()], stopped.set, reload_sequence=reload_on_main, poll_seconds=0.01)
+    assert reloaded.is_set() and results[0]["status"] == "ok"
+    assert runtime.router.rules[0].pool == "deep"
+    assert runtime.router.quality_model.quality_weight("lead") == 9
+    assert runtime.router.latency_tracker.pool_duration("deep") == pytest.approx(0.045)
+    runtime.clients.admit(runtime.clients.clients()[0])
+    runtime.clients.save_state()
+    usage = ClientRegistry.from_file(path, state_path=registry.state_path).usage("c-a")
+    assert usage["tokens_today"] == 45
+    assert usage["models"] == {"engineering/w1": 17}
+    assert usage["pools"] == {"lead": 17}
+
+
+def test_sighup_during_provider_call(tmp_path):
+    import subprocess
+    import sys
+
+    script = (
+        "from pathlib import Path; import sys; "
+        "from tests.test_resilience_reload_egress import _run_signal_reload; "
+        "_run_signal_reload(Path(sys.argv[1]))"
+    )
+    subprocess.run([sys.executable, "-c", script, str(tmp_path)], check=True, timeout=10)
