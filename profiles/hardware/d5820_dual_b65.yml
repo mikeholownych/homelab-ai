@@ -67,7 +67,7 @@ firmware:
 
 memory:
   installed_gib:
-    expected: 32
+    expected: 64
     tolerance_gib: 4
     out_of_tolerance_severity: warning
     classification: initial_commissioning

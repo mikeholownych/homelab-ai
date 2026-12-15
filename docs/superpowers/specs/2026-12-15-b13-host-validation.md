@@ -91,3 +91,7 @@ The baseline is `6133646`. The revisions below cover local fixtures and rendered
 | D079–D085, D204–D207 | `283de21`, `18c29c7` | Hardware classification, collection and commissioning gates. The additional regression cases landed in `5901beb`. |
 | D086–D095 | `99f9917` | Tuning, telemetry and kernel checks |
 | D208–D212 | `18c29c7` | PCI devices, driver binding and ROCm inventory |
+
+### T5820 installed memory follow-up
+
+The four 16 GiB DIMMs on ai-5820-01 set a 64 GiB target. Keep the existing 4 GiB tolerance for kernel reservations. Accept 61.22 GiB usable and both tolerance boundaries. A return to 32 GiB must warn and prevent physical acceptance. Missing optional PSU telemetry remains informational.

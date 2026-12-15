@@ -12,7 +12,7 @@
     "sockets": 1
   },
   "memory": {
-    "total_gib": 32,
+    "total_gib": 64,
     "dimms": [
       {
         "locator": "RDIMM1",
@@ -20,6 +20,14 @@
       },
       {
         "locator": "RDIMM2",
+        "size_gib": 16
+      },
+      {
+        "locator": "RDIMM3",
+        "size_gib": 16
+      },
+      {
+        "locator": "RDIMM4",
         "size_gib": 16
       }
     ]

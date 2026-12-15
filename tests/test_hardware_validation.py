@@ -485,3 +485,18 @@ def test_missing_provenance_persists_blocking_hardware_evidence(tmp_path):
     evidence = json.loads((tmp_path / "hardware.json").read_text())
     assert evidence["status"] == "fail" and evidence["severity"] == "blocking"
     assert any(check["rule"] == "simulation_provenance" for check in evidence["checks"])
+
+
+@pytest.mark.parametrize("usable_gib, expected", [(61.22, "pass"), (60, "pass"), (68, "pass"),
+                                                  (59.99, "warning"), (68.01, "warning"), (32, "warning")])
+def test_d5820_installed_memory(usable_gib: float, expected: str) -> None:
+    profile = yaml.safe_load((ROOT / "profiles/hardware/d5820_dual_b65.yml").read_text())
+    observed = json.loads((ROOT / "tests/fixtures/hardware/d5820_healthy.json").read_text())
+    observed["memory"]["total_gib"] = usable_gib
+    observed["power_supplies"] = []
+    result = load_classifier().classify(profile, observed)
+    checks = {row["rule"]: row for row in result["checks"]}
+    assert result["status"] == expected
+    assert checks["memory_capacity"]["status"] == ("pass" if expected == "pass" else "fail")
+    assert checks["psu_inventory"]["status"] == "not_tested"
+    assert result["physical_acceptance"] is False
