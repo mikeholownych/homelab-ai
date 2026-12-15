@@ -693,3 +693,26 @@ def test_failed_drain_waits_for_next_pass_without_starving_other_workers(monkeyp
         assert not sd.calls
         drain.reset_mock()
         evidence.clear()
+
+
+def test_watchdog_reload_after_all_dropins():
+    from itertools import product
+    from pathlib import Path
+
+    import yaml
+    from jinja2 import Environment, StrictUndefined
+
+    tasks = yaml.safe_load(Path("roles/dual_gpu_watchdog/tasks/main.yml").read_text())
+    services = [task["ansible.builtin.systemd_service"] for task in tasks
+                if "ansible.builtin.systemd_service" in task]
+    assert len(services) == 1
+    timer, = services
+    assert timer["name"] == "aihost-dual-gpu-watchdog.timer"
+    assert timer["state"] == "started"
+    assert tasks[-1]["ansible.builtin.systemd_service"] == timer
+    results = [task["register"] for task in tasks if "register" in task]
+    assert len(set(results)) == 3
+    reload_template = Environment(undefined=StrictUndefined).from_string(timer["daemon_reload"])
+    for changes in product((False, True), repeat=3):
+        context = {key: {"changed": value} for key, value in zip(results, changes, strict=True)}
+        assert reload_template.render(context) == str(any(changes))

@@ -131,3 +131,17 @@ Local yamllint reproduced all 11 line-length errors across seven files.
 After folding the scalars, yaml.safe_load returned identical documents for
 each file. Promtool checked 44 rules and passed the rule fixtures. No live
 configuration changed. Hosted quality acceptance remains pending.
+
+### Hosted lint follow-up for the dual GPU watchdog
+
+At 7eeb69f the role reported three unscoped task results and a conditional
+reload. Install all drop-ins before scheduling the timer. Request one daemon
+reload if limits, units or prechecks changed, and none on a clean replay.
+Only the watchdog timer may be started by the role.
+
+XERJ search gpu_prechecks under dualwatch7eeb69f1 located
+roles/dual_gpu_watchdog/tasks/main.yml:58 at 7eeb69f. The precheck reload
+at lines 60–63 followed a separate timer operation at lines 35–40.
+test_watchdog_reload_after_all_dropins failed with two systemd operations.
+All 53 tests in tests/test_worker_watchdog.py now pass including all eight
+change combinations. Role lint and YAML lint passed.

@@ -16,7 +16,7 @@
     dest: "/etc/systemd/system/{{ item }}.service.d/90-watchdog.conf"
     mode: "0644"
   loop: [aihost-llama-gpu0, aihost-strata-worker]
-  register: dual_gpu_limits
+  register: dual_gpu_watchdog_limits
 
 - name: Install shared invocation-scoped fault checker
   ansible.builtin.copy:
@@ -30,14 +30,7 @@
     dest: "/etc/systemd/system/aihost-dual-gpu-watchdog.{{ item }}"
     mode: "0644"
   loop: [service, timer]
-  register: dual_gpu_units
-
-- name: Schedule dual GPU worker checks
-  ansible.builtin.systemd_service:
-    name: aihost-dual-gpu-watchdog.timer
-    daemon_reload: "{{ dual_gpu_limits.changed or dual_gpu_units.changed }}"
-    enabled: true
-    state: started
+  register: dual_gpu_watchdog_units
 
 - name: Install read-only device-specific VRAM diagnostic
   ansible.builtin.copy:
@@ -55,9 +48,13 @@
   loop:
     - {service: aihost-llama-gpu0, gpu: 0}
     - {service: aihost-strata-worker, gpu: 1}
-  register: gpu_prechecks
+  register: dual_gpu_watchdog_prechecks
 
-- name: Reload prechecks without activating workers
+- name: Schedule dual GPU worker checks
   ansible.builtin.systemd_service:
-    daemon_reload: true
-  when: gpu_prechecks.changed
+    name: aihost-dual-gpu-watchdog.timer
+    daemon_reload: >-
+      {{ dual_gpu_watchdog_limits.changed or dual_gpu_watchdog_units.changed
+         or dual_gpu_watchdog_prechecks.changed }}
+    enabled: true
+    state: started
