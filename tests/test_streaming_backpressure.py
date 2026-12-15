@@ -268,13 +268,19 @@ def test_expiry_during_queue_read(upstream, monkeypatch, frame, arrival):
     assert 0 < waits[0] <= .01
 
 
-def test_full_queue_releases_reader_on_callback_failure(upstream, monkeypatch):
+@pytest.mark.parametrize("outcome", ["callback", "cancel", "deadline"])
+def test_full_queue_releases_reader_on_callback_failure(upstream, monkeypatch, outcome: str) -> None:
+    from types import SimpleNamespace
     from orchestrator_runtime import stream_adapter
 
     adapter, connection = upstream
     frame = b'data: {"choices":[{"index":0,"delta":{"content":"a"}}]}'
     connection.getresponse.return_value.readline.side_effect = [frame, b"\n"] * 256 + [b""]
     blocked = threading.Event()
+    cancel = threading.Event()
+    clock = [0.0]
+    monkeypatch.setattr(stream_adapter, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    delivered = []
     readers = set()
     put = stream_adapter.queue.Queue.put
 
@@ -287,12 +293,24 @@ def test_full_queue_releases_reader_on_callback_failure(upstream, monkeypatch):
     monkeypatch.setattr(stream_adapter.queue.Queue, "put", observe)
 
     def stop(chunk):
+        delivered.append(chunk)
         assert blocked.wait(1)
         assert connection.getresponse.return_value.readline.call_count <= 36
-        raise RuntimeError("consumer stopped")
+        if outcome == "cancel":
+            cancel.set()
+        elif outcome == "deadline":
+            clock[0] = 2.0
+        else:
+            raise RuntimeError("consumer stopped")
 
-    with pytest.raises(RuntimeError, match="consumer stopped"):
-        adapter.complete({"stream": True}, 2, None, lambda: None, stop)
+    expected = {"callback": RuntimeError, "cancel": stream_adapter.RequestCancelled, "deadline": TimeoutError}
+    with pytest.raises(expected[outcome]) as caught:
+        adapter.complete({"stream": True}, 2, cancel, lambda: None, stop)
+    assert type(caught.value) is expected[outcome]
+    if outcome == "callback":
+        assert str(caught.value) == "consumer stopped"
+    assert len(delivered) == 1
+    connection.getresponse.return_value.close.assert_called_once()
     assert readers and all(not thread.is_alive() for thread in readers)
     connection.close.assert_called_once()
 
