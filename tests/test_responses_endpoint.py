@@ -735,3 +735,38 @@ def test_runtime_shutdown_after_reasoning_emits_one_terminal_failure(tmp_path) -
     assert item["status"] == "incomplete"
     assert item["summary"][0]["text"] == "plan"
     assert runtime.inflight_count() == runtime.admission.inflight("w") == 0
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_compacted_parallel_calls_survive_stored_continuation(persistent_gateway, stream):
+    _, (client, complete) = persistent_gateway
+    old = [{"role": "user", "content": "old"}, {"role": "assistant", "content": "done"}]
+    recent = [
+        {"role": "user", "content": "compare"},
+        *[{"type": "function_call", "call_id": key, "name": "lookup", "arguments": json.dumps({"key": key})}
+          for key in ("a", "b")],
+        {"type": "function_call_output", "call_id": "b", "output": "second"},
+        {"role": "user", "content": "continue"},
+    ]
+    compacted = client.post(URL + "/compact", headers=AUTH, json={"model": MODEL, "input": old + recent})
+    assert compacted.status_code == 200
+    assert json.loads(complete.call_args.args[0]["messages"][-1]["content"]) == old
+    replay = compacted.json()["output"]
+    assert replay[1:] == recent
+    replay.append({"type": "function_call_output", "call_id": "a", "output": "first"})
+    first = client.post(URL, headers=AUTH, json={
+        "model": MODEL, "input": replay, "stream": stream, "instructions": "temporary",
+    })
+    assert first.status_code == 200
+    data = json.loads(first.text.strip().splitlines()[-1][6:])["response"] if stream else first.json()
+    follow = client.post(URL, headers=AUTH, json={
+        "model": MODEL, "previous_response_id": data["id"], "instructions": "replacement",
+        "input": [{"type": "function_call_output", "call_id": "call_1", "output": "next"}],
+    })
+    assert follow.status_code == 200
+    messages = complete.call_args.args[0]["messages"]
+    assert [m["content"] for m in messages if m["role"] == "system"] == ["replacement"]
+    assert [call["id"] for m in messages for call in m.get("tool_calls", [])] == ["a", "b", "call_1"]
+    assert [(m["tool_call_id"], m["content"]) for m in messages if m["role"] == "tool"] == [
+        ("b", "second"), ("a", "first"), ("call_1", "next"),
+    ]
