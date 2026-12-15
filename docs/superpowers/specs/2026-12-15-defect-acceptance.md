@@ -225,6 +225,32 @@ inventory/production/hosts.yml:14–19 is production. The isolated target
 and unseal procedure for docs/security/issue-4-vault-gap-and-design.md:111–123
 remain outstanding. No restore or unseal request was sent to production.
 
+### B04 credential recovery on 15 December 2026
+
+D292/D293 baseline 6133646 lacks main, so three entry-point errors were
+excluded. XERJ def rotate under ahfix6133646rotate292 found the shared
+function at line 53. In temporary directories with synthetic monitoring
+and workload tokens, rotate staged both at A, accepted monitoring alone
+at B despite pending A, then after staging both at B allowed A to change
+the workload token. At c5c2b88 both invalid calls raised ValueError and
+the replay preserved the token (playbooks/files/rotate_clients.py:91–115).
+No live client rotation was performed.
+
+The T5820 controller working directory matched the checkout for the helper,
+rotation play, backup tasks and test file. There
+`PYTHONDONTWRITEBYTECODE=1 PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_ops_dr.py -q --tb=short -p no:cacheprovider`
+passed 14 cases.
+
+For D294 the existing installed AppRole files lacked a verification marker.
+A temporary localhost Ansible play supplied the existing SHA-1 checksums
+from stat with no_log and unchanged flags to the three tasks at
+roles/vault_snapshot_backup/tasks/main.yml:118–152 with run_now false.
+The service exited 0 and the journal confirmed uploaded_verified for
+vault-raft-20261215-4d26258a33b247db91f80a57c9ad06e4.snap.gpg.
+The role recorded the marker. Repeating the play changed nothing and skipped
+both export and publication. Both credential files and the marker were
+root:root 0400. No AppRole issuance or production interruption was performed.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
@@ -719,7 +745,7 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D291 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_migration_cleanup_preserves_reused_stage_names` and `test_migration_interruption_removes_unpublished_stage` cover name reuse and interrupted sync. `test_rollback_replace_failure_cleans_private_stage` checks cleanup after failed rollback publication. `test_metadata_failure_closes_private_file_descriptors` exposed an open descriptor on ownership failure. Both paths now share staging and close the descriptor (96–100,124–140,187–191). Implementation `6b2a724`. |
 | D292 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_rotation_cannot_acknowledge_unverified_clients` covers partial selections across current and legacy receipts including interrupted marker updates. `test_rotation_interleaving_and_replay` checks lock contention, stale completion and retry of the newer pending reload (playbooks/files/rotate_clients.py:91–115 and playbooks/rotate_tokens.yml:88–95). Registry directory sync failure initially went unnoticed. tests/test_ops_dr.py:225 onward now confirms the receipt survives publication sync failures and the retry preserves the credential. All ten tests passed locally. Implementation `a07afe2`. |
 | D293 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_rotation_interleaving_and_replay` rejects A after B both before and after completion, preserving token bytes (playbooks/files/rotate_clients.py:67–86). Implementation `a07afe2`. |
-| D294 | [B04](2026-12-15-b04-vault.md) | Local pass. `test_post_init_retries_backup_install_without_reissuing_credentials` checks unconditional handoff after workload delivery and the change-based export condition (playbooks/vault-post-init.yml:120–135 and roles/vault_snapshot_backup/tasks/main.yml:44–65,118–125). tests/test_ops_dr.py test_post_init_workload_interruption_replays_backup_role reproduced the skipped backup on 6133646 and verified the corrected retry with unchanged handoff and one simulated export. Local Ansible replay in test_backup_approle_partial_install_resumes_locally installed RoleID alone, then SecretID on retry. Both mode 0400 files matched their sources and the unchanged pass skipped the export condition. All 12 tests in tests/test_ops_dr.py passed. Service invocation and production ownership remain unverified. Implementation `a07afe2`. |
+| D294 | [B04](2026-12-15-b04-vault.md) | Local pass. `test_post_init_retries_backup_install_without_reissuing_credentials` checks unconditional handoff after workload delivery and the change-based export condition (playbooks/vault-post-init.yml:120–135 and roles/vault_snapshot_backup/tasks/main.yml:44–65,118–125). tests/test_ops_dr.py test_post_init_workload_interruption_replays_backup_role reproduced the skipped backup on 6133646 and verified the corrected retry with unchanged handoff and one simulated export. Local Ansible replay in test_backup_approle_partial_install_resumes_locally installed RoleID alone, then SecretID on retry. Both mode 0400 files matched their sources and the unchanged pass skipped the export condition. All 12 tests in tests/test_ops_dr.py passed. Installed invocation and ownership verified in the B04 credential recovery entry. Implementation `a07afe2`. |
 | D096 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_extra_unit_uses_fleet_snapshot_and_host_specific_fence` verifies the secondary journal directory in roles/reconcile_controller/templates/aihost-reconcile.service.j2:14. The three-run check exercised both gates. Implementation `004a137`. |
 | D097 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_failed_snapshot_never_publishes_and_retry_rebuilds` preserves a legacy checkout and then a previous release on bootstrap and build failure. Helper lines 27–42 and 59–75 publish only after validation. Implementation `004a137`. |
 | D098 | [B05](2026-12-15-b05-controller.md) | Green locally. A replaced launcher now forces a fresh build before execution. The bootstrap variant of `test_failed_snapshot_never_publishes_and_retry_rebuilds` leaves an executable before failing. Retry rebuilds the same commit and subsequent deployment is unchanged. Implementation `004a137`. |
