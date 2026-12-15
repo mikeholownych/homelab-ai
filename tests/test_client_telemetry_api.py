@@ -747,3 +747,56 @@ def test_stopped_worker_withholds_recent_engine_stats(tmp_path):
     assert row["cache"]["kv_cache_usage_ratio"] is None
     assert row["freshness"]["stale"] and row["freshness"]["observed_at"]
     assert data["appliance"]["workers_summary"] == {"total": 1, "healthy": 0, "available": 0}
+
+
+def test_admin_reload_preserves_usage_and_rotates_http_access(tmp_path, monkeypatch):
+    from starlette.testclient import TestClient
+
+    from orchestrator_gateway.asgi import create_asgi_gateway
+
+    path = tmp_path / "clients.json"
+    state = tmp_path / "client-usage.json"
+    monkeypatch.setenv("ORCHESTRATOR_STATE_DIR", str(tmp_path))
+    monkeypatch.setenv("ORCHESTRATOR_CLIENTS_FILE", str(path))
+    monkeypatch.delenv("ORCHESTRATOR_ROUTES", raising=False)
+    monkeypatch.delenv("ORCHESTRATOR_POOL_QUALITY_WEIGHTS", raising=False)
+
+    def configure(digest: str) -> None:
+        path.write_text(json.dumps({"clients": [
+            {"client_id": "admin", "scopes": ["admin"], "token_sha256": token_digest("admin")},
+            {"client_id": "alice", "scopes": ["workload"], "token_sha256": digest,
+             "quota": {"requests_per_minute": 1}},
+        ]}))
+
+    configure(token_digest("old"))
+    adapter = InMemoryAdapter("ok")
+    runtime = OrchestratorRuntime(CapabilityRegistry([worker("w")]), {"w": adapter},
+                                  EvidenceStore(tmp_path / "events.jsonl"))
+    runtime.clients = registry = ClientRegistry.from_file(path, state_path=state)
+    registry.flush_interval_seconds = 3600
+    alice = registry.authenticate("Bearer old")
+    registry.admit(alice)
+    registry.charge_tokens(alice, 11, sync=True)
+    registry.charge_tokens(alice, 12)
+    admin = {"Authorization": "Bearer admin"}
+    old = {"Authorization": "Bearer old"}
+    new = {"Authorization": "Bearer new"}
+    with TestClient(create_asgi_gateway(runtime, clients=registry)) as http:
+        configure("short")
+        rejected = http.post("/v1/admin/reload", headers=admin)
+        assert rejected.status_code == 400
+        assert "token_sha256" in rejected.json()["message"]
+        assert http.get("/v1/models", headers=old).status_code == 200
+        assert http.get("/v1/models", headers=new).status_code == 401
+        configure(token_digest("new"))
+        assert http.post("/v1/admin/reload", headers=admin).status_code == 200
+        assert http.get("/v1/models", headers=old).status_code == 401
+        assert http.get("/v1/models", headers=new).status_code == 200
+        response = http.post("/v1/chat/completions", headers=new, json={
+            "model": "engineering/w", "messages": [{"role": "user", "content": "hello"}],
+        })
+        assert response.status_code == 429
+        assert adapter.calls == 0
+        assert runtime.clients.usage("alice")["tokens_today"] == 23
+        runtime.clients.save_state()
+        assert ClientRegistry.from_file(path, state_path=state).usage("alice")["tokens_today"] == 23
