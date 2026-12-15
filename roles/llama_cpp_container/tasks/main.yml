@@ -310,7 +310,7 @@
     - not ansible_check_mode
     - >-
       llama_cpp_container_units.changed | default(false) | bool
-      or (llama_cpp_container_pending_reloads.results | default([])
+      or ((llama_cpp_container_pending_reloads | default({})).results | default([])
           | selectattr('stat.isreg', 'defined') | selectattr('stat.isreg') | list | length > 0)
       or llama_cpp_container_removed_units.changed | default(false) | bool
       or (llama_cpp_container_removed_candidates | default({})).changed | default(false) | bool
