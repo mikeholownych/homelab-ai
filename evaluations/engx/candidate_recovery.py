@@ -68,6 +68,57 @@ def source_path(root: Path, name: str) -> Path:
     return path
 
 
+def production_verifier(root: Path, name: str) -> bool:
+    return "verify_candidate_restoration.yml" in (Path(name).name, source_path(root, name).name)
+
+
+def verified_evidence(path: Path) -> bool:
+    """Require the production verifier's decisions and restoration comparison inputs."""
+    if path.is_symlink() or not path.is_file():
+        return False
+    try:
+        data = json.loads(path.read_bytes())
+        if not isinstance(data, dict) or not all(data.get(key) is True for key in (
+                "appliance_verified", "tls_verified", "production_verified")):
+            return False
+        if not all(isinstance(data.get(key), str) and data[key].strip()
+                   for key in ("kernel", "gateway_release", "registry_sha256")):
+            return False
+        services = data.get("services")
+        probes = data.get("completions")
+        return (bool(re.fullmatch("[0-9a-f]{64}", data["registry_sha256"]))
+                and isinstance(services, dict) and bool(services)
+                and all(isinstance(service, dict) and service.get("ActiveState") == "active"
+                        and re.fullmatch(r"[1-9][0-9]*", str(service.get("MainPID", "")))
+                        for service in services.values())
+                and isinstance(probes, list) and bool(probes)
+                and all(isinstance(probe, dict) and probe.get("passed") is True for probe in probes))
+    except (OSError, ValueError, TypeError, OverflowError):
+        return False
+
+
+def executed_hosts(output) -> set[str]:
+    """Read only the last default Ansible recap, excluding skipped-only hosts."""
+    hosts = set()
+    in_recap = False
+    invalid = False
+    output.seek(0)
+    for line in output:
+        if line.startswith(b"PLAY RECAP"):
+            hosts.clear()
+            invalid = False
+            in_recap = True
+        elif in_recap and line.strip():
+            match = re.fullmatch(
+                rb"(\S+)\s+:\s+ok=(\d+)\s+changed=\d+\s+unreachable=0\s+failed=0\s+skipped=\d+"
+                rb"(?:\s+rescued=\d+\s+ignored=(\d+))?", line.strip())
+            if not match:
+                invalid = True
+            elif int(match[2]) > int(match[3] or 0):
+                hosts.add(os.fsdecode(match[1]))
+    return set() if invalid else hosts
+
+
 def execute(args) -> int:
     root = Path(args.source).resolve()
     inventory = source_path(root, args.inventory)
@@ -105,6 +156,8 @@ def execute(args) -> int:
                 source_path(root, name)
             if args.experiment_playbook:
                 source_path(root, args.experiment_playbook)
+            if production_verifier(root, args.verify_playbook) and not args.baseline_playbook:
+                raise RuntimeError("production restoration requires a baseline playbook")
             if args.baseline_playbook:
                 source_path(root, args.baseline_playbook)
             executable = Path(shutil.which(args.ansible) or args.ansible).resolve()
@@ -164,35 +217,54 @@ def execute(args) -> int:
             # Ansible inherits ownership. Killing this wrapper alone cannot
             # release the lock while its Ansible child continues mutating state.
             # Give every command its own process group for bounded timeout cleanup.
-            child = subprocess.Popen(command, cwd=root, pass_fds=(ownership.fileno(),),
-                                     start_new_session=True,
-                                     env={**os.environ, "ANSIBLE_CONFIG": str(root / "ansible.cfg"),
-                                          "ANSIBLE_LOCAL_TEMP": str(state / "ansible-temp")})
-            try:
-                return child.wait(timeout=record["timeout"])
-            except subprocess.TimeoutExpired:
-                import signal
+            with tempfile.TemporaryFile(dir=state) as output:
+                child = subprocess.Popen(command, cwd=root, stdout=output, pass_fds=(ownership.fileno(),),
+                                         start_new_session=True,
+                                         env={**os.environ, "ANSIBLE_STDOUT_CALLBACK": "default", "ANSIBLE_NOCOLOR": "1",
+                                              "ANSIBLE_CONFIG": str(root / "ansible.cfg"),
+                                              "ANSIBLE_LOCAL_TEMP": str(state / "ansible-temp")})
                 try:
-                    os.killpg(child.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                child.wait()
-                return 124
-            except BaseException:
-                # An interactive interrupt must not start restoration while
-                # the original Ansible child is still changing the same host.
-                import signal
-                try:
-                    os.killpg(child.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                child.wait()
-                raise
+                    rc = child.wait(timeout=record["timeout"])
+                except subprocess.TimeoutExpired:
+                    import signal
+                    try:
+                        os.killpg(child.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    child.wait()
+                    return 124
+                except BaseException:
+                    # An interactive interrupt must not start restoration while
+                    # the original Ansible child is still changing the same host.
+                    import signal
+                    try:
+                        os.killpg(child.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    child.wait()
+                    raise
+                finally:
+                    output.seek(0)
+                    shutil.copyfileobj(output, sys.stdout.buffer)
+                    sys.stdout.buffer.flush()
+                if rc == 0 and not executed_hosts(output):
+                    print("Ansible reported no executed hosts", file=sys.stderr)
+                    return 65
+                return rc
+
+        if args.action != "run" and record["phase"] in {"prepared", "baseline"}:
+            record["experiment_outcome"] = "not_started"
+            transition("baseline_rejected")
+            return 0
 
         transition("prepared" if args.action == "run" else "recovering")
         if args.action == "run" and record["baseline_playbook"]:
             transition("baseline")
             baseline_rc = play(record["baseline_playbook"], {"verification_stage": "baseline"})
+            if not baseline_rc and production_verifier(root, record["verify_playbook"]):
+                baseline = state / record["run_id"] / "baseline.json"
+                if not verified_evidence(baseline):
+                    baseline_rc = 65
             record["baseline_returncode"] = baseline_rc
             if baseline_rc:
                 # No candidate swap has begun. Preserve rejection without
@@ -226,7 +298,14 @@ def execute(args) -> int:
                 transition("restore_failed")
                 return 2
             transition("verifying")
+            production = production_verifier(root, record["verify_playbook"])
+            evidence = state / record["run_id"] / "restored.json"
+            if production and (evidence.exists() or evidence.is_symlink()):
+                # A successful recap must not reuse a previous recovery attempt's receipt.
+                evidence.rename(evidence.with_name(f"restored-{uuid.uuid4().hex}.json"))
             verified = play(record["verify_playbook"], {"candidate": record["candidate"]})
+            if production and not verified and not verified_evidence(evidence):
+                verified = 65
             record["verify_returncode"] = verified
             if verified:
                 transition("verification_failed")

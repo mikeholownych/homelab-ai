@@ -75,6 +75,153 @@ class DurableRecovery(unittest.TestCase):
     def record(self):
         return json.loads((self.journal / "active.json").read_text())
 
+    def production_fixture(self):
+        verify = self.root / "verify_candidate_restoration.yml"
+        verify.write_text("---\n- hosts: inference\n  tasks: []\n")
+        (self.root / "alias.yml").symlink_to(verify.name)
+        subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=Fixture", "-c",
+                        "user.email=fixture@localhost", "commit", "-qm", "production verifier fixture"], check=True)
+        runner = self.external / "ansible"
+        runner.write_text("""#!/usr/bin/env python3
+import json, sys
+from pathlib import Path
+args = json.loads(sys.argv[sys.argv.index('-e') + 1])
+stage = args.get('verification_stage', args.get('candidate_state', 'restored'))
+root = Path(__file__).parent
+with (root / 'calls').open('a') as log:
+    print(stage, file=log)
+source = root / stage
+if source.is_file():
+    (Path(args['candidate_evidence_root']) / (stage + '.json')).write_bytes(source.read_bytes())
+print('PLAY RECAP ***')
+print('fixture : ok=1 changed=0 unreachable=0 failed=0 skipped=0')
+""")
+        runner.chmod(0o700)
+        return ("--verify-playbook", verify.name, "--ansible", str(runner))
+
+    def test_direct_runner_requires_production_baseline_before_start(self):
+        args = self.production_fixture()
+        for name in (args[1], "alias.yml"):
+            with self.subTest(name=name):
+                result = self.run_tool("run", "--verify-playbook", name, *args[2:])
+                self.assertIn("production restoration requires a baseline playbook", result.stderr)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse((self.journal / "active.json").exists())
+                self.assertFalse((self.external / "calls").exists())
+
+    def test_production_evidence_requires_positive_decimal_pid(self):
+        path = self.external / "candidate-evidence.json"
+        for pid, valid in [(True, False), (1.5, False), (0, False), ("+1", False), ("12", True), (12, True)]:
+            with self.subTest(pid=pid):
+                path.write_text(json.dumps(dict(
+                    appliance_verified=True, tls_verified=True, production_verified=True,
+                    registry_sha256="a" * 64, kernel="fixture", gateway_release="/fixture",
+                    services={"fixture.service": {"ActiveState": "active", "MainPID": pid}},
+                    completions=[{"passed": True}])))
+                self.assertEqual(recovery.verified_evidence(path), valid)
+
+    def test_production_evidence_required_before_swap_and_after_restore(self):
+        args = self.production_fixture() + ("--baseline-playbook", "alias.yml")
+        baseline = self.external / "baseline"
+        calls = self.external / "calls"
+        for invalid in ("{", "{}", "null"):
+            baseline.write_text(invalid)
+            result = self.run_tool("run", *args)
+            self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
+            self.assertEqual(calls.read_text().splitlines(), ["baseline"])
+            calls.unlink()
+        baseline.write_text(json.dumps(dict(
+            appliance_verified=True, tls_verified=True, production_verified=True,
+            registry_sha256="a" * 64, kernel="fixture", gateway_release="/fixture",
+            services={"fixture.service": {"ActiveState": "active", "MainPID": "1"}},
+            completions=[{"passed": True}])))
+        result = self.run_tool("run", *args)
+        self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+        self.assertEqual(self.record()["phase"], "verification_failed")
+        self.assertEqual(calls.read_text().splitlines(), ["baseline", "present", "absent", "restored"])
+        evidence = self.journal / self.record()["run_id"]
+        (evidence / "restored.json").write_bytes(baseline.read_bytes())
+        result = self.run_tool("recover")
+        self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+        archived, = evidence.glob("restored-*.json")
+        self.assertEqual(archived.read_bytes(), baseline.read_bytes())
+        (self.external / "restored").write_bytes(baseline.read_bytes())
+        result = self.run_tool("recover")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.record()["phase"], "restored_verified")
+
+    def test_production_verifier_requires_baseline_artifact(self):
+        verify = self.root / "verify_candidate_restoration.yml"
+        verify.write_text("---\n- hosts: inference\n  gather_facts: false\n  tasks:\n    - debug: msg=ok\n")
+        subprocess.run(["git", "-C", str(self.root), "add", verify.name], check=True)
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=Fixture", "-c",
+                        "user.email=fixture@localhost", "commit", "-qm", "missing baseline fixture"], check=True)
+        result = self.run_tool("run", "--verify-playbook", verify.name, "--baseline-playbook", verify.name)
+        self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
+        self.assertEqual(self.record()["baseline_returncode"], 65)
+        self.assertEqual(list(self.fixture.state.iterdir()), [])
+
+    def test_skipped_only_recap_is_not_execution(self):
+        from io import BytesIO
+
+        self.assertFalse(recovery.executed_hosts(BytesIO(
+            b"PLAY RECAP ***\nfixture : ok=2 changed=1\nPLAY RECAP ***\nfixture : ok=0 skipped=1\n")))
+
+    def test_recap_requires_complete_successful_counters(self):
+        from io import BytesIO
+
+        def hosts(rows):
+            return recovery.executed_hosts(BytesIO(("PLAY RECAP ***\n" + rows).encode()))
+
+        good = "fixture : ok=2 changed=1 unreachable=0 failed=0 skipped=1 rescued=0 ignored=0\n"
+        self.assertEqual(hosts(good), {"fixture"})
+        for row in ("other : ok=1 changed=0\n",
+                    "other : ok=0 changed=0 unreachable=1 failed=0 skipped=0\n",
+                    "other : ok=1 changed=0 unreachable=0 failed=1 skipped=0\n"):
+            with self.subTest(row=row):
+                self.assertFalse(hosts(good + row))
+        self.assertFalse(hosts(good.replace("ignored=0", "ignored=2")))
+
+    def test_no_matching_hosts_cannot_verify_restoration(self):
+        inventory = self.root / "inventory.json"
+        data = json.loads(inventory.read_text())
+        data["all"]["hosts"] = {"outside": {"ansible_connection": "local"}}
+        inventory.write_text(json.dumps(data))
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=Fixture", "-c",
+                        "user.email=fixture@localhost", "commit", "-qam", "non-inference host"], check=True)
+        result = self.run_tool("run", "--limit", "outside")
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotEqual(self.record()["phase"], "restored_verified")
+        self.assertEqual(list(self.fixture.state.iterdir()), [])
+
+    def test_predeployment_recovery_never_runs_restoration(self):
+        self.journal.mkdir()
+        for phase in ("prepared", "baseline"):
+            record = {"schema": 1, "run_id": "fixture", "phase": phase, "events": [],
+                      "source": str(self.root), "inventory": "inventory.json", "lock": str(self.lock),
+                      "identity": recovery.identity(self.root, self.root / "inventory.json")}
+            recovery.atomic_record(self.journal / "active.json", record)
+            result = self.run_tool("recover")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(self.record()["phase"], "baseline_rejected")
+            self.assertEqual(self.record()["experiment_outcome"], "not_started")
+            self.assertEqual(list(self.fixture.state.iterdir()), [])
+
+    def test_controller_requires_baseline_for_run(self):
+        import yaml
+        from jinja2 import Environment
+
+        play = yaml.safe_load((ROOT / "playbooks/controller_candidate_transaction.yml").read_text())[0]
+        checks = play["tasks"][0]["ansible.builtin.assert"]["that"]
+        env = Environment()
+        for action, baseline, expected in [("run", "", False), ("run", "baseline.yml", True), ("recover", "", True)]:
+            values = dict(candidate_transaction_action=action, candidate_transaction_inventory="inventory",
+                          candidate_transaction_state="state", candidate_transaction_lock="lock",
+                          candidate_transaction_profile="fixture", candidate_transaction_verify_playbook="verify.yml",
+                          candidate_transaction_baseline_playbook=baseline)
+            self.assertEqual(all(env.compile_expression(expr)(**values) for expr in checks), expected)
+
     def test_contended_lock_returns_73_without_mutation_or_traceback(self):
         import fcntl
         with self.lock.open("a+") as owner:

@@ -19,6 +19,9 @@
           - candidate_transaction_lock is defined
           - candidate_transaction_action == 'recover' or candidate_transaction_profile is defined
           - candidate_transaction_action == 'recover' or candidate_transaction_verify_playbook is defined
+          - >-
+            candidate_transaction_action == 'recover' or
+            candidate_transaction_baseline_playbook | default('', true) | trim | length > 0
     - name: Execute the recorded transaction under the reconciliation lock
       ansible.builtin.command:
         argv:
