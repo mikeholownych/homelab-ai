@@ -172,9 +172,18 @@ class ObservabilityRoleContractTests(unittest.TestCase):
             self.assertIn("observability", host_vars["features"], host_file.name)
             self.assertFalse(host_vars["features"]["observability"], host_file.name)
 
-    def test_grafana_stack_fails_closed_without_remote_ingress_firewall(self) -> None:
+    def test_grafana_private_management_and_gateway_only_otlp(self) -> None:
         grafana = load_yaml(REPO_ROOT / "inventory/production/host_vars/grafana.yml")
-        self.assertFalse(grafana["security_firewall_enabled"])
+        private = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"]
+        self.assertTrue(grafana["security_firewall_enabled"])
+        self.assertEqual(private, grafana["security_management_cidrs"])
+        self.assertTrue(grafana["security_inference_api_firewall_enabled"])
+        self.assertEqual(private, grafana["security_inference_api_cidrs"])
+        self.assertEqual([3000], grafana["security_inference_api_ports"])
+        self.assertEqual(
+            [{"port": port, "cidrs": ["10.0.8.5/32", "10.0.8.6/32"]} for port in (4317, 4318)],
+            grafana["security_inference_api_port_cidrs"],
+        )
         self.assertFalse(grafana["observability_install_enabled"])
         self.assertEqual("pre_verification_fail_closed", grafana["observability_stack_status"])
         self.assertEqual("0.0.0.0", grafana["observability_server_bind_address"])

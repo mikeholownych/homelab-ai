@@ -75,7 +75,19 @@ storage_lvm:
 networking_manage_netplan: false
 networking_ethernets: {}
 
-security_firewall_enabled: false
+security_firewall_enabled: true
+security_management_cidrs: &private_networks
+  - "10.0.0.0/8"
+  - "172.16.0.0/12"
+  - "192.168.0.0/16"
+  - "fc00::/7"
+# The security role shares its TCP allowlist mechanism across services.
+security_inference_api_firewall_enabled: true
+security_inference_api_cidrs: *private_networks
+security_inference_api_ports: [3000]
+security_inference_api_port_cidrs:
+  - {port: 4317, cidrs: ["10.0.8.5/32", "10.0.8.6/32"]}
+  - {port: 4318, cidrs: ["10.0.8.5/32", "10.0.8.6/32"]}
 security_auditd_enabled: false
 
 # Observability stack installation & runtime parameters
