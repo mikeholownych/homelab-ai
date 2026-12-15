@@ -1510,8 +1510,14 @@ def test_auto_explicit_session_is_client_scoped(auto_runtime):
     assert other["route"]["pool"] == "minicpm5"
 
 
-@pytest.mark.parametrize("cancelled", [False, True])
-def test_nonstream_worker_finishes_during_poll(monkeypatch, cancelled):
+@pytest.mark.parametrize("arrival,cancelled", [
+    pytest.param(.014, False, id="before"),
+    pytest.param(.015, False, id="exact"),
+    pytest.param(.040, False, id="late"),
+    pytest.param(.014, True, id="cancelled"),
+    pytest.param(.015, True, id="cancelled-at-deadline"),
+])
+def test_nonstream_worker_finishes_during_poll(monkeypatch, arrival: float, cancelled: bool) -> None:
     from threading import Event
     from types import SimpleNamespace
     from unittest.mock import Mock
@@ -1524,10 +1530,9 @@ def test_nonstream_worker_finishes_during_poll(monkeypatch, cancelled):
     response.status = 200
 
     def read():
+        clock[0] = arrival
         if cancelled:
             cancel.set()
-        else:
-            clock[0] = .040
         return b"ok"
 
     polls = []
@@ -1550,8 +1555,13 @@ def test_nonstream_worker_finishes_during_poll(monkeypatch, cancelled):
     monkeypatch.setattr(stream_adapter, "time", SimpleNamespace(monotonic=lambda: clock[0]))
     monkeypatch.setattr(stream_adapter.http.client, "HTTPConnection", Mock(return_value=connection))
     adapter = OpenAIProviderAdapter("http://unused", "")
-    with pytest.raises(stream_adapter.RequestCancelled if cancelled else TimeoutError):
-        adapter._send("/v1/chat/completions", b"{}", {}, .015, cancel)
+    if cancelled or arrival >= .015:
+        with pytest.raises(stream_adapter.RequestCancelled if cancelled else TimeoutError):
+            adapter._send("/v1/chat/completions", b"{}", {}, .015, cancel)
+        connection.sock.shutdown.assert_called_once_with(2)
+    else:
+        assert adapter._send("/v1/chat/completions", b"{}", {}, .015, cancel) == (200, b"ok")
+        connection.sock.shutdown.assert_not_called()
     response.read.assert_called_once()
     assert len(polls) == 1 and 0 < polls[0] <= .015
     connection.close.assert_called_once()

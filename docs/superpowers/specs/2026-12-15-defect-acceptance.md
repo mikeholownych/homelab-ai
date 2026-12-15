@@ -500,6 +500,12 @@ At 6133646, `timeout 20 python -m pytest tests/test_streaming_backpressure.py -q
 
 At tests/test_streaming_backpressure.py:271–315 a full queue precedes callback failure, cancellation or simulated deadline expiry. Each case delivered only the first chunk, stayed within 36 reads, preserved the exception type, closed the response and connection once and left no reader running. Ten modules matched both B10 listener snapshots. In each isolated copy `python -m pytest tests/test_streaming_backpressure.py -q --tb=short -W error` passed 40 tests. These queue checks used simulated transports. Live backpressure and independent review remain open.
 
+### B10 non-streaming completion on 15 December 2026
+
+D428 and D429 at tests/test_orchestrator_runtime.py:1513–1567. At 6133646, `python -m pytest tests/test_orchestrator_runtime.py -q --tb=short -W error -k 'nonstream_worker_finishes or provider_completion_budget'` gave 15 failures and four passes. The five final-poll cases all failed. A valid early response used a 200 ms poll against a 15 ms budget. Expired and cancelled responses returned without the required exceptions.
+
+With a simulated clock, 14 ms succeeded, 15 and 40 ms timed out and cancellation won at both 14 and 15 ms. Each case closed the connection once. Only interrupted calls shut down the socket. Eight runtime modules matched both B10 listener snapshots. In each isolated copy `python -m pytest tests/test_orchestrator_runtime.py -q --tb=short -W error` passed 156 cases. Live provider timing and independent review remain open.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
