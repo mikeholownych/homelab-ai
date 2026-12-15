@@ -8,6 +8,20 @@ Each row identifies the implementation revision and, where different, the commit
 
 Controller runs from `8bb5db8` completed with 9 successful tasks for MS-S1 and 10 for T5820. The gateway activations completed with 105 and 110 successful tasks respectively, with no failed, unreachable or rescued tasks. The local play recaps are in `aihost-controller-8bb5db8/{ai-ms-s1-max-01,ai-5820-01,activate-ms,activate-t5820}.log` under temporary storage. Both gateways accepted the 48-file digest below. Authenticated health returned HTTP 200 after activation. The T5820 check showed all three workers active and healthy. This establishes startup and admission health only. Later monitoring, watchdog and canary changes require separate rollout evidence.
 
+### B22 installed evidence on 15 December 2026
+
+Grafana inventory revisions `c58a978` and `14995f0` restrict management access to private networks and OTLP to the two gateways. The production VM reported default deny inbound. Both peers reached TCP 4318. The provisioned inference dashboard stored the Workers healthy zero fallback. The live evaluator reported all 55 rules healthy after reload.
+
+The first three tasks of `roles/observability/tasks/aiops.yml` at `14995f0` installed the independent journal notifier on Grafana. The timer was active and the 13:44:02 UTC service invocation exited successfully with no current outage. Installed SHA-256 values matched the source and port-8880 render.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| aihost-notify-outages.py | `3a56a593cdb260ac820fb37efeb5e9bc041f93e3b39308610afca29129ff0d51` |
+| aihost-outages.service | `d1a93217c6b406a28d67f4d6b9151f7cfa4e371fca3dc45bd6df5c6408f70848` |
+| aihost-outages.timer | `8b987365d7bb5df8a83cb1f915cb653b9bb262001174b9fb26d91b7a3695fd78` |
+
+`.venv/bin/pytest tests/test_observability_as_code.py -q --tb=short` passed 18 tests. Replaying `test_gateway_outage_notifications_without_gateway` against the installed script with an isolated directory and four synthetic loopback replies verified firing, duplicate suppression, preservation on evaluator error and resolution. A real outage, external delivery and automated recovery were outside this replay.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
