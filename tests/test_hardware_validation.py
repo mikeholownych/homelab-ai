@@ -347,3 +347,141 @@ def test_d5820_healthy_still_uses_level_zero_path():
     result = classifier.classify(profile, observed)
     assert result["status"] == "pass"
     assert any(c["rule"] == "level_zero_detected" for c in result["checks"])
+
+
+@pytest.mark.parametrize("case", ["missing_flag", "numeric_flag", "duplicate", "uuid_conflict", "ordinal_missing",
+                                  "gpu_alias", "pci_alias", "raw_alias", "compact_duplicate",
+                                  "ordinal_alias", "ordinal_negative", "ordinal_range", "no_source", "low_confidence"])
+def test_incomplete_or_conflicting_observations_cannot_commission(case):
+    profile = yaml.safe_load((ROOT / "profiles/hardware/p620_dual_b65.yml").read_text())
+    observed = json.loads((ROOT / "tests/fixtures/hardware/healthy.json").read_text())
+    observed["simulated"] = False
+    devices = observed["level_zero_devices"]
+    if case == "missing_flag":
+        del observed["simulated"]
+    elif case == "numeric_flag":
+        observed["simulated"] = 0
+    elif case == "compact_duplicate":
+        duplicate = devices[0]["uuid"].replace("-", "")
+        for record in (devices[1], observed["gpus"][1], observed["pci"][1]):
+            record["level_zero_uuid"] = duplicate
+        devices[1]["uuid"] = duplicate
+    elif case == "duplicate":
+        for key in ("uuid", "level_zero_uuid"):
+            devices[1][key] = devices[0][key]
+    elif case == "uuid_conflict":
+        devices[1]["uuid"] = "different"
+    elif case in ("gpu_alias", "pci_alias", "raw_alias"):
+        record = {"gpu_alias": observed["gpus"], "pci_alias": observed["pci"], "raw_alias": devices}[case][0]
+        record.pop("level_zero_uuid", None)
+        record["deviceUUID"] = "different"
+    elif case == "ordinal_missing":
+        for device in observed["pci"] + observed["gpus"]:
+            device.pop("xpu_ordinal", None)
+    elif case == "ordinal_alias":
+        observed["gpus"][1]["xpu_ordinal"] = "xpu:0"
+    elif case == "ordinal_negative":
+        for group in ("gpus", "pci"):
+            for index, device in enumerate(observed[group]):
+                device["xpu_ordinal"] = -1 - index
+    elif case == "ordinal_range":
+        observed["gpus"][1]["xpu_ordinal"] = 2
+    elif case == "no_source":
+        observed["firmware"]["above_4g_decoding"] = {"value": True}
+    else:
+        observed["firmware"]["above_4g_decoding"]["confidence"] = "unknown"
+    result = load_classifier().classify(profile, observed)
+    assert result["physical_acceptance"] is False
+    assert result["status"] in ("blocking", "not_tested")
+
+
+def test_rebar_uses_all_current_sizes():
+    text = (ROOT / "tests/fixtures/hardware/lspci_b65.txt").read_text()
+    text = text.replace("BAR 2:", "BAR 0: current size: 256MB, supported: 32GB\n\t\tBAR 2:")
+    collector = load_collector()
+    assert collector.parse_lspci(text, "")[0]["rebar_enabled"] is True
+    assert collector.parse_lspci(text.replace("current size: 32GB", "current size: 8GB"), "")[0]["rebar_enabled"] is False
+
+
+def test_integrated_gpu_link_exemption():
+    collector = load_collector()
+    text = "0000:bd:00.0 VGA compatible controller [0300]: AMD [1002:1586]\n Kernel driver in use: amdgpu"
+    with pytest.raises(RuntimeError):
+        collector.parse_lspci(text, "")
+    profile = yaml.safe_load((ROOT / "profiles/hardware/ms_s1_max_strix_halo.yml").read_text())
+    pci = collector.parse_lspci(text, "", profile)
+    assert pci[0]["current_width"] is None
+    with pytest.raises(RuntimeError):
+        collector.parse_lspci(text.replace("1002:1586", "8086:e222"), "", profile)
+
+
+def test_driver_provenance_uses_bound_module(monkeypatch):
+    collector = load_collector()
+    pci = [{"kernel_driver": "amdgpu"}]
+    calls = []
+    monkeypatch.setattr(collector, "run", lambda command, required: calls.append(command) or "6.17\n")
+    assert collector.driver_provenance(pci) == {"name": "amdgpu", "version": "6.17"}
+    assert calls == [["modinfo", "-F", "version", "amdgpu"]]
+    assert collector.driver_provenance(pci + [{}]) == {"name": None, "version": None}
+    assert collector.driver_provenance([]) == {"name": None, "version": None}
+
+
+def test_level_zero_parser_preserves_identity_conflicts():
+    collector = load_collector()
+    device = {"pci_bdf": "0000:41:00.0", "global_memory_size": 32 << 30, "uuid": "first", "device_id": 0}
+    with pytest.raises(ValueError, match="conflicting"):
+        collector.parse_level_zero(json.dumps([device, dict(device, uuid="second")]))
+    with pytest.raises(ValueError, match="conflicting"):
+        collector.parse_level_zero(json.dumps([dict(device, device_uuid="second")]))
+    with pytest.raises(ValueError, match="ordinal"):
+        collector.parse_level_zero(json.dumps([dict(device, device_id=False)]))
+
+
+def test_warning_preserves_evidence_and_fails_cli(tmp_path):
+    profile = yaml.safe_load((ROOT / "profiles/hardware/d5820_dual_b65.yml").read_text())
+    observed = json.loads((ROOT / "tests/fixtures/hardware/d5820_p4000.json").read_text())
+    observed["simulated"] = False
+    (tmp_path / "profile").write_text(json.dumps(profile))
+    (tmp_path / "observed").write_text(json.dumps(observed))
+    result = subprocess.run([MODULE_PATH, "--profile", "profile", "--observed", "observed",
+                             "--output-dir", "."], cwd=tmp_path, capture_output=True, text=True, timeout=10)
+    report = json.loads(result.stdout)
+    assert report["status"] == "warning" and report["physical_acceptance"] is False
+    assert json.loads((tmp_path / "hardware.json").read_text())["severity"] == "warning"
+    assert result.returncode != 0
+
+
+def test_commission_requires_physical_result_before_writes(tmp_path):
+    plays = yaml.safe_load((ROOT / "playbooks/commission.yml").read_text())
+    tasks = next(play["tasks"] for play in plays if "gpu_validation" in play["tags"])
+    first_write = next(i for i, task in enumerate(tasks) if "ansible.builtin.copy" in task)
+    gate = next(task for task in tasks[:first_write] if "ansible.builtin.assert" in task)
+    accepted = dict(status="pass", simulated=False, physical_acceptance=True)
+    cases = [accepted, dict(accepted, simulated=True), dict(accepted, physical_acceptance=False),
+             dict(accepted, status="warning"), dict(accepted, simulated=0)]
+    results = [{"rc": 0, "stdout": json.dumps(case)} for case in cases]
+    for invalid in ({"rc": False}, {"rc": 1}, {"failed": True}, {"skipped": True}):
+        results.append({**results[0], **invalid})
+    check = {**gate, "loop": results, "register": "attempts", "ignore_errors": True,
+             "vars": {**gate["vars"], "hardware_validation_result": "{{ item }}"}}
+    verify = {"ansible.builtin.assert": {"that": [
+        "attempts.results | map(attribute='failed') | list == [false, true, true, true, true, true, true, true, true]"]}}
+    local = tmp_path / "gate.yml"
+    local.write_text(yaml.safe_dump([dict(hosts="localhost", gather_facts=False, tasks=[check, verify])]))
+    result = subprocess.run([ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", local],
+                            cwd=tmp_path, capture_output=True, text=True, timeout=20)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_missing_provenance_persists_blocking_hardware_evidence(tmp_path):
+    observed = json.loads((ROOT / "tests/fixtures/hardware/healthy.json").read_text())
+    del observed["simulated"]
+    (tmp_path / "observed").write_text(json.dumps(observed))
+    profile = yaml.safe_load((ROOT / "profiles/hardware/p620_dual_b65.yml").read_text())
+    (tmp_path / "profile").write_text(json.dumps(profile))
+    result = subprocess.run([MODULE_PATH, "--profile", "profile", "--observed", "observed",
+                             "--output-dir", "."], cwd=tmp_path, capture_output=True, text=True, timeout=10)
+    assert result.returncode == 2
+    evidence = json.loads((tmp_path / "hardware.json").read_text())
+    assert evidence["status"] == "fail" and evidence["severity"] == "blocking"
+    assert any(check["rule"] == "simulation_provenance" for check in evidence["checks"])
