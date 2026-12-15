@@ -698,3 +698,40 @@ def test_compaction_rejects_contradictory_stopped_summary(gateway, conflict):
     assert result.status_code == 502
     assert result.json()["error"]["code"] == "invalid_compaction_summary"
     assert "output" not in result.json()
+
+
+def test_runtime_shutdown_after_reasoning_emits_one_terminal_failure(tmp_path) -> None:
+    from orchestrator_runtime import CapabilityRegistry, EvidenceStore, OrchestratorRuntime
+    from orchestrator_runtime.stream_adapter import RequestCancelled
+    from tests.test_orchestrator_runtime import worker
+
+    class ShutdownProvider:
+        supports_streaming = True
+        supports_cancel = True
+
+        def complete(self, request, timeout, cancel, on_stream_start, on_stream_chunk, **kwargs):
+            on_stream_start()
+            on_stream_chunk({"choices": [{"index": 0, "delta": {"reasoning_content": "plan"}}]})
+            runtime.begin_shutdown()
+            assert not runtime.wait_idle(0)
+            assert cancel.is_set()
+            raise RequestCancelled()
+
+    runtime = OrchestratorRuntime(CapabilityRegistry([worker("w")]), {"w": ShutdownProvider()},
+                                  EvidenceStore(tmp_path / "events.jsonl"))
+    with TestClient(create_asgi_gateway(runtime, "fixture")) as client:
+        result = client.post(URL, headers=AUTH, json={
+            "model": "engineering/w", "input": "go", "stream": True, "store": False})
+    assert result.status_code == 200
+    events = [json.loads(line[6:]) for line in result.text.splitlines() if line.startswith("data: ")]
+    assert [event["type"] for event in events if event["type"] in
+            {"response.failed", "response.completed", "response.incomplete"}] == ["response.failed"]
+    assert events[-1]["type"] == "response.failed"
+    response = events[-1]["response"]
+    assert response["status"] == "failed"
+    assert response["error"]["code"] == "gateway_restarting"
+    assert response["error"]["execution_status"] == "generation_started"
+    item, = response["output"]
+    assert item["status"] == "incomplete"
+    assert item["summary"][0]["text"] == "plan"
+    assert runtime.inflight_count() == runtime.admission.inflight("w") == 0
