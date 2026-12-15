@@ -266,6 +266,8 @@ def test_expiry_during_queue_read(upstream, monkeypatch, frame, arrival):
         adapter.complete({"stream": True}, .01, None, lambda: None, chunks.append)
     assert not chunks
     assert 0 < waits[0] <= .01
+    connection.getresponse.return_value.close.assert_called_once()
+    connection.close.assert_called_once()
 
 
 @pytest.mark.parametrize("outcome", ["callback", "cancel", "deadline"])
@@ -347,7 +349,9 @@ def test_connected_responses_stream_ends_after_cancellation(tmp_path, signal):
                              json={"model": "engineering/w", "input": "hello", "stream": True, "store": False})
     assert result.status_code == 200
     events = [json.loads(line[6:]) for line in result.text.splitlines() if line.startswith("data: ")]
-    assert [event["type"] for event in events].count("response.failed") == 1
+    terminals = {"response.completed", "response.incomplete", "response.failed"}
+    assert [event["type"] for event in events if event["type"] in terminals] == ["response.failed"]
+    assert runtime.admission.inflight("w") == 0
     assert events[-1]["type"] == "response.failed"
     response = events[-1]["response"]
     assert response["status"] == "failed"
@@ -357,17 +361,21 @@ def test_connected_responses_stream_ends_after_cancellation(tmp_path, signal):
 
 
 @pytest.mark.parametrize("enabled", [True, False])
-def test_peer_preserves_effective_thinking_policy(upstream, enabled):
+@pytest.mark.parametrize("field", ["reasoning_content", "reasoning"])
+def test_peer_preserves_effective_thinking_policy(upstream, enabled, field):
     adapter, connection = upstream
     adapter.gateway_peer = True
     connection.getresponse.return_value.readline.side_effect = [
-        b'data: {"choices":[{"index":0,"delta":{"reasoning_content":"thoughts"}}]}', b"\n",
+        b"data: " + json.dumps({"choices": [{"index": 0, "delta": {field: "thoughts"}}]}).encode(), b"\n",
         b"data: [DONE]", b"\n", b""]
     chunks = []
-    adapter.complete({"stream": True, "chat_template_kwargs": {"enable_thinking": enabled}},
-                     1, None, lambda: None, chunks.append)
+    output = adapter.complete(
+        {"stream": True, "chat_template_kwargs": {"enable_thinking": enabled}},
+        1, None, lambda: None, chunks.append)
+    assert output["reasoning_content"] == "thoughts"
     delta = chunks[0]["choices"][0]["delta"]
-    assert delta == ({"reasoning_content": "thoughts"} if enabled else {})
+    visible = enabled and field == "reasoning_content"
+    assert delta == ({"reasoning_content": "thoughts"} if visible else {})
     assert "chat_template_kwargs" not in str(connection.request.call_args)
 
 
@@ -378,8 +386,19 @@ def test_reasoning_only_completion_accounting(tmp_path, usage, expected):
             on_stream_start()
             return {"reasoning_content": "abcdefghijkl", "provider_finish_reason": "length", "usage": usage}
 
+    from orchestrator_runtime.clients import Client, ClientRegistry
+
     runtime = streaming_runtime(tmp_path, Reasoning())
-    result = run_stream(runtime, [])
+    client = Client("reader", "0" * 64, frozenset({"workload"}))
+    runtime.clients = ClientRegistry([client])
+    result = runtime.complete(
+        {"model": "engineering/w", "messages": [{"role": "user", "content": "hello"}], "stream": True},
+        client=client, on_stream_start=lambda meta: None, on_stream_chunk=pytest.fail)
+    charged = runtime.clients.usage(client.client_id)
+    total = runtime.telemetry.record.call_args.args[0].prompt_tokens + expected
+    assert charged["tokens_today"] == total
+    assert charged["models"] == {"engineering/w": total}
+    assert charged["pools"] == {"lead": total}
     assert result["status"] == "ok"
     assert runtime.telemetry.record.call_args.args[0].completion_tokens == expected
     assert runtime.metrics.inference_completion_tokens_total.get(
