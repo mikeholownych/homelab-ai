@@ -6,6 +6,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ROOT / "roles" / "vault_platform_credentials" / "files"
@@ -336,3 +338,178 @@ class VaultPlatformCredentialContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_production_worker_roster():
+    import json
+    import jinja2
+    import yaml
+
+    settings = yaml.safe_load((FILES.parent / "defaults/main.yml").read_text())
+    settings.update(yaml.safe_load((ROOT / "inventory/production/host_vars/ai-5820-01.yml").read_text()))
+    env = jinja2.Environment(undefined=jinja2.StrictUndefined)
+    env.filters["to_json"] = json.dumps
+    template = env.from_string((FILES.parent / "templates/platform-credentials.json.j2").read_text())
+    workers = json.loads(template.render(**settings))["workers"]
+    settings["orchestrator_gateway_workers"].insert(0, {
+        "engine": "strata", "port": 8001, "state": "stopped", "credential_source": "/retired",
+    })
+    assert json.loads(template.render(**settings))["workers"] == workers
+    settings["llama_cpp_container_workers"]["worker2"] = {
+        "state": "stopped", "config_dir": "/retired", "service_name": "retired.service", "port": 8001,
+    }
+    assert json.loads(template.render(**settings))["workers"] == workers
+    helper = load_script("aihost-vault-apply-credentials.py", "roster")
+    assert [(w["name"], w["unit"], w["port"], str(helper.worker_key_file(w))) for w in workers] == [
+        ("worker1", "aihost-llama-gpu0.service", 8002, "/etc/local-ai/llama/minicpm5-gpu0/worker-api-key"),
+        ("worker2", "aihost-strata-worker.service", 8001, "/etc/local-ai/llama/worker2/worker-api-key"),
+    ]
+
+
+def test_rollback_uses_original_owner_and_mode(tmp_path):
+
+    helper = load_script("aihost-vault-apply-credentials.py", "rollback_owner")
+    target = tmp_path / "token"
+    target.write_text("previous")
+    target.chmod(0o400)
+    original = target.stat()
+    proposed = (original.st_uid + 1, original.st_gid + 1, 0o600)
+    with patch.object(helper, "_desired_owner", return_value=proposed), patch.object(helper.os, "fchown") as chown:
+        with pytest.raises(RuntimeError, match="previous state restored"):
+            helper.apply_transaction([(target, "next", "new", "new")], [], None,
+                                     lambda: (_ for _ in ()).throw(ValueError()), lambda: None)
+    assert chown.call_args.args[1:] == (original.st_uid, original.st_gid)
+    assert target.stat().st_mode == original.st_mode
+    assert target.read_text() == "previous"
+
+
+def test_rollback_replace_failure_cleans_private_stage(tmp_path):
+
+    helper = load_script("aihost-vault-apply-credentials.py", "rollback_cleanup")
+    target = tmp_path / "token"
+    target.write_text("previous")
+    replace = helper.os.replace
+
+    def publish(source, dest):
+        if Path(source).read_text() == "previous":
+            raise OSError("rollback failed")
+        replace(source, dest)
+
+    with patch.object(helper.os, "replace", side_effect=publish):
+        with pytest.raises(RuntimeError, match="rollback could not restore"):
+            helper.apply_transaction([(target, "next", None, None)], [], None,
+                                     lambda: (_ for _ in ()).throw(ValueError()), lambda: None)
+    assert list(tmp_path.iterdir()) == [target]
+
+
+def test_gateway_restart_uses_operator_credential():
+    helper = load_script("aihost-vault-apply-credentials.py", "gateway_auth")
+    with patch.object(helper, "http_status", return_value=200) as probe:
+        helper.wait_until_healthy("http://127.0.0.1:8010/health", "gateway", key="fixture")
+    assert probe.call_args.kwargs["key"] == "fixture"
+
+
+def test_metadata_failure_closes_private_file_descriptors(tmp_path):
+    import errno
+    import os
+
+    helper = load_script("aihost-vault-apply-credentials.py", "stage_metadata")
+    target = tmp_path / "token"
+    target.write_text("original")
+    for write in (lambda: helper.atomic_write(target, "next"),
+                  lambda: helper._stage_file(target, b"next", (0, 0, 0o400))):
+        with patch.object(helper.os, "fchown", side_effect=PermissionError) as assign:
+            with pytest.raises(PermissionError):
+                write()
+        fd = assign.call_args.args[0]
+        with pytest.raises(OSError) as failure:
+            os.fstat(fd)
+        assert failure.value.errno == errno.EBADF
+        assert list(tmp_path.iterdir()) == [target]
+        assert target.read_text() == "original"
+
+
+@pytest.mark.parametrize("drift", ["bytes", "mode", "link", "recreated"])
+def test_rollback_detects_restart_drift_despite_healthy_probe(tmp_path, drift):
+    helper = load_script("aihost-vault-apply-credentials.py", "rollback_drift")
+    target = tmp_path / "worker"
+    if drift != "recreated":
+        target.write_text("previous")
+        target.chmod(0o600)
+    calls = []
+
+    def restart(unit):
+        calls.append(unit)
+        if len(calls) == 1:
+            raise RuntimeError("restart failed")
+        if drift == "bytes":
+            target.write_text("altered")
+        elif drift == "mode":
+            target.chmod(0o400)
+        elif drift == "link":
+            target.rename(tmp_path / "other")
+            target.symlink_to("other")
+        else:
+            target.symlink_to("missing")
+
+    with patch.object(helper.os, "fchown"), pytest.raises(RuntimeError, match="rollback could not restore"):
+        helper.apply_transaction([(target, "next", None, None)], ["worker"], restart,
+                                 lambda: None, lambda: None)
+    assert calls == ["worker", "worker"]
+
+
+@pytest.mark.parametrize("drift", ["bytes", "mode", "link"])
+def test_migration_rechecks_promoted_files_after_healthy_restart(tmp_path, drift):
+    helper = load_script("aihost-vault-apply-credentials.py", "promotion_drift")
+    target = tmp_path / "worker"
+    target.write_text("previous")
+    target.chmod(0o600)
+    calls = []
+
+    def restart(unit):
+        calls.append(unit)
+        if len(calls) != 1:
+            return
+        if drift == "bytes":
+            target.write_text("altered")
+        elif drift == "mode":
+            target.chmod(0o400)
+        else:
+            target.rename(tmp_path / "other")
+            target.symlink_to("other")
+
+    with pytest.raises(RuntimeError, match="previous state restored"):
+        helper.apply_transaction([(target, "next", None, None)], ["worker"], restart,
+                                 lambda: None, lambda: None)
+    assert calls == ["worker", "worker"]
+    assert not target.is_symlink() and target.read_text() == "previous"
+    assert target.stat().st_mode & 0o777 == 0o600
+
+
+def test_migration_cleanup_preserves_reused_stage_names(tmp_path):
+    helper = load_script("aihost-vault-apply-credentials.py", "stage_reuse")
+    target = tmp_path / "worker"
+    target.write_text("previous")
+    replace = helper.os.replace
+    reused = []
+
+    def publish(source, dest):
+        replace(source, dest)
+        reused.append(Path(source))
+        Path(source).write_text("other writer")
+
+    with patch.object(helper.os, "replace", side_effect=publish), pytest.raises(RuntimeError, match="previous state restored"):
+        helper.apply_transaction([(target, "next", None, None)], [], None,
+                                 lambda: (_ for _ in ()).throw(ValueError()), lambda: None)
+    assert len(reused) == 2
+    assert all(path.is_file() and path.read_text() == "other writer" for path in reused)
+
+
+def test_migration_interruption_removes_unpublished_stage(tmp_path):
+    helper = load_script("aihost-vault-apply-credentials.py", "stage_interrupt")
+    target = tmp_path / "worker"
+    target.write_text("previous")
+    with patch.object(helper.os, "fsync", side_effect=KeyboardInterrupt), pytest.raises(RuntimeError, match="before promotion"):
+        helper.apply_transaction([(target, "next", None, None)], [], None, lambda: None, lambda: None)
+    assert list(tmp_path.iterdir()) == [target]
+    assert target.read_text() == "previous"

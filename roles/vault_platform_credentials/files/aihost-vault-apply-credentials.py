@@ -93,23 +93,11 @@ def atomic_write(path: Path, content: str, owner: str | None = None, group: str 
     before = path.stat() if path.exists() else None
     if before and path.read_text() == content:
         return False
-    uid = pwd.getpwnam(owner).pw_uid if owner else (before.st_uid if before else 0)
-    gid = grp.getgrnam(group).gr_gid if group else (before.st_gid if before else 0)
-    mode = stat.S_IMODE(before.st_mode) if before else 0o400
-    fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    temporary = _stage_file(path, content.encode("utf-8"), _desired_owner(owner, group, before))
     try:
-        os.fchmod(fd, mode)
-        os.fchown(fd, uid, gid)
-        with os.fdopen(fd, "w", encoding="utf-8") as output:
-            output.write(content)
-            output.flush()
-            os.fsync(output.fileno())
         os.replace(temporary, path)
-    except Exception:
-        try:
-            os.unlink(temporary)
-        except FileNotFoundError:
-            pass
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
         raise
     return True
 
@@ -138,13 +126,13 @@ def _stage_file(path: Path, content: bytes, metadata: tuple[int, int, int]) -> s
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
     try:
-        os.fchown(fd, metadata[0], metadata[1])
-        os.fchmod(fd, metadata[2])
         with os.fdopen(fd, "wb") as output:
+            os.fchown(fd, metadata[0], metadata[1])
+            os.fchmod(fd, metadata[2])
             output.write(content)
             output.flush()
             os.fsync(output.fileno())
-    except Exception:
+    except BaseException:
         try:
             os.unlink(temporary)
         except FileNotFoundError:
@@ -153,9 +141,24 @@ def _stage_file(path: Path, content: bytes, metadata: tuple[int, int, int]) -> s
     return temporary
 
 
+def _matches_snapshot(path: Path, previous: bytes | None, metadata: tuple[int, int, int] | None) -> bool:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return previous is None
+    return (
+        previous is not None
+        and stat.S_ISREG(info.st_mode)
+        and (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode)) == metadata
+        and path.read_bytes() == previous
+    )
+
+
 def apply_transaction(targets, restart_units, restart, verify_new, verify_old) -> None:
     """Stage a credential set, promote it, and restore the last working set on failure."""
     prepared = []
+    pending = set()
+    desired = {}
     snapshots = {}
     promoted = []
     try:
@@ -166,12 +169,15 @@ def apply_transaction(targets, restart_units, restart, verify_new, verify_old) -
                 raise RuntimeError(f"Refusing to replace a non-regular credential target: {path}")
             metadata = _desired_owner(owner, group, info)
             previous = path.read_bytes() if info else None
-            snapshots[path] = (previous, metadata)
+            original = (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode)) if info else None
+            snapshots[path] = (previous, original)
             content = text.encode("utf-8")
             if previous == content and info and (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode)) == metadata:
                 continue
             temporary = _stage_file(path, content, metadata)
+            pending.add(temporary)
             prepared.append((path, temporary))
+            desired[path] = (content, metadata)
             if Path(temporary).read_bytes() != content:
                 raise RuntimeError(f"Staged credential validation failed: {path.name}")
 
@@ -181,9 +187,14 @@ def apply_transaction(targets, restart_units, restart, verify_new, verify_old) -
         for path, temporary in prepared:
             os.replace(temporary, path)
             promoted.append(path)
+            pending.remove(temporary)
         for unit in restart_units:
             restart(unit)
         verify_new()
+        # A healthy process may be serving cached credentials after file drift.
+        for path in promoted:
+            if not _matches_snapshot(path, *desired[path]):
+                raise RuntimeError("Promoted credential mismatch")
         return
     except BaseException as failure:
         if not promoted:
@@ -197,7 +208,11 @@ def apply_transaction(targets, restart_units, restart, verify_new, verify_old) -
                     path.unlink(missing_ok=True)
                 else:
                     temporary = _stage_file(path, previous, metadata)
-                    os.replace(temporary, path)
+                    try:
+                        os.replace(temporary, path)
+                    except BaseException:
+                        Path(temporary).unlink(missing_ok=True)
+                        raise
             except Exception:
                 rollback_errors.append("file restoration")
 
@@ -210,24 +225,31 @@ def apply_transaction(targets, restart_units, restart, verify_new, verify_old) -
             verify_old()
         except Exception:
             rollback_errors.append("previous credential boundary validation")
+        # A healthy service may still be using credentials cached before restart.
+        for path in promoted:
+            try:
+                if not _matches_snapshot(path, *snapshots[path]):
+                    rollback_errors.append("restored file mismatch")
+            except OSError:
+                rollback_errors.append("restored file unreadable")
         if rollback_errors:
             raise RuntimeError(
                 "Credential migration failed and rollback could not restore the previous working state"
             ) from None
         raise RuntimeError("Credential migration failed; previous state restored") from None
     finally:
-        for _path, temporary in prepared:
+        for temporary in pending:
             try:
                 os.unlink(temporary)
             except FileNotFoundError:
                 pass
 
 
-def wait_until_healthy(url: str, label: str, timeout: float = 1500.0, interval: float = 5.0, user: str | None = None) -> None:
+def wait_until_healthy(url: str, label: str, timeout: float = 1500.0, interval: float = 5.0, user: str | None = None, key: str | None = None) -> None:
     """A restarted engine returns from systemctl long before its model is loaded; wait for /health."""
     deadline = time.monotonic() + timeout
     while True:
-        if http_status(url, user=user) == 200:
+        if http_status(url, key=key, user=user) == 200:
             return
         if time.monotonic() >= deadline:
             raise RuntimeError(f"{label} did not become healthy after restart")
@@ -235,6 +257,8 @@ def wait_until_healthy(url: str, label: str, timeout: float = 1500.0, interval: 
 
 
 def worker_key_file(worker: dict) -> Path:
+    if "key_file" in worker:
+        return Path(worker["key_file"])
     return Path(worker["key_dir"]) / "worker-api-key"
 
 
@@ -281,10 +305,11 @@ def main() -> None:
     paths = config["paths"]
     gateway_env = Path(config["gateway_env"])
     workers = {w["name"]: w for w in config["workers"]}
-    require(set(workers) == {"worker1", "worker2"}, "Worker roster must define exactly worker1 and worker2")
+    require(len(config["workers"]) == 2 and set(workers) == {"worker1", "worker2"}, "Worker roster must define exactly worker1 and worker2")
     gateway_unit = config.get("gateway_unit", "aihost-orchestrator-gateway.service")
     gateway_url = config.get("gateway_url", "http://127.0.0.1:8010")
     probe_user = config["probe_user"]
+    operator_file = next(Path(c["files"][0]) for c in clients if c["name"] == "operator_client")
     registry_path = Path(config["client_registry"])
     previous = {"vllm_compat": read_regular_file(Path(paths["vllm_compat"]), "vLLM compatibility credential").strip()}
     for client in clients:
@@ -333,7 +358,10 @@ def main() -> None:
         require(all(status in (200, "registry-match") for status in results.values()),
                 "A credential failed its live acceptance check (" + label + ")")
         try:
-            with urllib.request.urlopen(gateway_url + "/health", timeout=8) as response:
+            health_request = urllib.request.Request(
+                gateway_url + "/health", headers={"Authorization": "Bearer " + credentials["operator_client"]}
+            )
+            with urllib.request.urlopen(health_request, timeout=8) as response:
                 health = json.load(response)
         except Exception:
             health = {}
@@ -359,7 +387,12 @@ def main() -> None:
                 restarted.append(unit)
             health = {w["unit"]: f"http://127.0.0.1:{w['port']}/health" for w in workers.values()}
             health[gateway_unit] = gateway_url + "/health"
-            wait_until_healthy(health[unit], unit, user=None if unit == gateway_unit else probe_user)
+            if unit == gateway_unit:
+                # Rollback restores the previous operator credential before restarting.
+                key = read_regular_file(operator_file, "operator credential").strip()
+                wait_until_healthy(health[unit], unit, key=key)
+            else:
+                wait_until_healthy(health[unit], unit, user=probe_user)
 
         evidence = {}
         apply_transaction(
