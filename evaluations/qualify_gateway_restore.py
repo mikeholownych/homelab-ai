@@ -212,6 +212,13 @@ def validate_attachments(target: Path, manifest: dict) -> None:
 ALLOWED = re.compile(r'^(snapshot\.json|gateway-state\.json|client-usage\.json|evidence-chain\.jsonl(?:\.sealed-[0-9a-f]{64})?|legacy-evidence-[0-9a-f]{64}\.jsonl)$')
 
 
+def _inventory_object(pairs: list[tuple[str, object]]) -> dict:
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError('duplicate snapshot inventory key')
+    return obj
+
+
 def read_inventory(root: Path) -> dict:
     metadata = root / 'snapshot.json'
     if metadata.is_symlink() or not metadata.is_file():
@@ -219,13 +226,22 @@ def read_inventory(root: Path) -> dict:
     receipt = root / 'backup-receipt.json'
     if receipt.is_symlink() or (receipt.exists() and not receipt.is_file()):
         raise ValueError('invalid backup receipt path')
-    manifest = json.loads(metadata.read_text())
+    manifest = json.loads(metadata.read_text(), object_pairs_hook=_inventory_object)
+    if (not isinstance(manifest, dict) or type(manifest.get('schema_version')) is not int
+            or manifest['schema_version'] not in (1, 2)):
+        raise ValueError('unsupported snapshot inventory schema')
+    if type(manifest.get('evidence_records')) is not int or manifest['evidence_records'] < 0:
+        raise ValueError('invalid snapshot inventory continuity count')
     files = manifest.get('files')
     payload = {path.name for path in root.iterdir()} - {'snapshot.json', 'backup-receipt.json'}
     if not isinstance(files, dict) or 'evidence-chain.jsonl' not in files or set(files) != payload:
         raise ValueError('snapshot inventory does not cover the complete payload')
     if any(not ALLOWED.fullmatch(name) for name in files):
         raise ValueError('unexpected snapshot inventory member')
+    for entry in files.values():
+        if (not isinstance(entry, dict) or type(entry.get('bytes')) is not int
+                or entry['bytes'] < 0):
+            raise ValueError('invalid snapshot inventory byte count')
     return manifest
 
 

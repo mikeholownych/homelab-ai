@@ -337,3 +337,34 @@ def test_snapshot_cannot_trim_damage_from_sealed_segment(tmp_path, monkeypatch):
         stream.write(b'{"partial":')
     with pytest.raises(ValueError, match="digest mismatch"):
         snapshot(source, tmp_path / "copy")
+
+
+@pytest.mark.parametrize("invalid", ["boolean", "float", "schema", "duplicate", "nested"])
+def test_ambiguous_inventory_rejected_before_restore_and_retention(tmp_path, invalid):
+    from evaluations.backup_gateway_state import verify_snapshot
+
+    source = tmp_path / "source"
+    source.mkdir()
+    EvidenceStore(source / "evidence-chain.jsonl", anchor_stream=io.StringIO()).append("first")
+    backup = tmp_path / "backup"
+    manifest = snapshot(source, backup)
+    assert manifest["evidence_records"] == 1
+    if invalid == "boolean":
+        manifest["evidence_records"] = True
+    elif invalid == "float":
+        entry = manifest["files"]["evidence-chain.jsonl"]
+        entry["bytes"] = float(entry["bytes"])
+    elif invalid == "schema":
+        manifest["schema_version"] = 999
+    raw = json.dumps(manifest)
+    if invalid == "duplicate":
+        raw = '{"evidence_records": 9,' + raw[1:]
+    elif invalid == "nested":
+        raw = raw.replace('"bytes":', '"bytes": 0, "bytes":')
+    (backup / "snapshot.json").write_text(raw)
+    with pytest.raises(ValueError, match="inventory"):
+        verify_snapshot(backup)
+    target = tmp_path / "restore"
+    with pytest.raises(ValueError, match="inventory"):
+        restore(backup, target)
+    assert not target.exists()
