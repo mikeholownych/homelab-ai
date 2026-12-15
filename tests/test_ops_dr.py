@@ -489,3 +489,24 @@ def test_rotation_cannot_acknowledge_unverified_clients(tmp_path, monkeypatch, c
     assert capsys.readouterr().out == ""
     rotation.main([",".join(names), "", "B"])
     assert json.loads(capsys.readouterr().out)["pending"].endswith(":monitoring,workload")
+
+
+def test_rotation_requires_successful_credential_inspection(tmp_path):
+    import sys
+
+    play, = yaml.safe_load(Path("playbooks/rotate_tokens.yml").read_text())
+    inspect = next(task for task in play["tasks"] if task.get("register") == "credentials")
+    assert "LoadCredential" in inspect["ansible.builtin.command"]
+    assert inspect["no_log"]
+    tasks = []
+    for status, output, failed in [(1, "", True), (0, "monitoring:fixture", True), (0, "", False)]:
+        probe = dict(inspect, ignore_errors=True)
+        probe["ansible.builtin.command"] = {"argv": [
+            sys.executable, "-c", f"print({output!r}); raise SystemExit({status})"]}
+        tasks.extend([probe, {"ansible.builtin.assert": {"that": [f"(credentials is failed) == {failed}"]}}])
+    fixture = tmp_path / "inspect.yml"
+    fixture.write_text(yaml.safe_dump([dict(hosts="localhost", connection="local", gather_facts=False,
+        vars=dict(rotation_clients=["vmalert"], ansible_python_interpreter=sys.executable), tasks=tasks)]))
+    result = subprocess.run([str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,", fixture],
+                            cwd=tmp_path, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr

@@ -8,8 +8,10 @@
   vars:
     reboot_for_kernel_args: false
   tasks:
-    - name: Read effective service command
-      ansible.builtin.command: systemctl show aihost-hrx-loom.service --property=ExecStart --value
+    - name: Read effective service command  # noqa command-instead-of-module
+      # Read a single effective unit property without changing service state.
+      ansible.builtin.command: >-
+        systemctl show aihost-hrx-loom.service --property=ExecStart --value
       changed_when: false
       check_mode: false
       register: staged_loom

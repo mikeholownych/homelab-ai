@@ -17,6 +17,7 @@
       - "{{ networking_netplan_binary }}"
       - apply
   register: networking_apply_result
+  changed_when: networking_apply_result.rc == 0
   when: *apply_netplan
 
 - name: Record successfully applied netplan checksum

@@ -223,6 +223,7 @@
               - --
               - "{{ upgrade_evidence_dir }}/upgrade-transition.json"
               - "{{ upgrade_evidence_dir }}/upgrade-transition.previous.json"
+          changed_when: true
 
     - name: Apply the component-specific transition
       ansible.builtin.include_tasks: "{{ playbook_dir }}/upgrades/transition_{{ upgrade_component }}.yml"

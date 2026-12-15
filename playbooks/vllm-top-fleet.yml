@@ -64,11 +64,11 @@
         enabled: true
         daemon_reload: "{{ unit.changed }}"
         state: "{{ 'restarted' if publisher.changed or unit.changed or pins.changed else 'started' }}"
-      register: feed
+      notify: Allow the first bounded collection and delivery to complete
+  handlers:
     - name: Allow the first bounded collection and delivery to complete
       ansible.builtin.pause:
         seconds: 5
-      when: feed.changed
 
 - name: Switch managed consoles only with a healthy feed
   hosts: ai-5820-01:ai-ms-s1-max-01
