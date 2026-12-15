@@ -26,7 +26,8 @@
           - -c
           - "{{ lookup('file', playbook_dir ~ '/../evaluations/engx/verify_production_recovery.py') }}"
         stdin: >-
-          {{ {'workers': llama_cpp_container_workers,
+          {{ {'verification_stage': verification_stage,
+              'workers': llama_cpp_container_workers,
               'configured_gateway_workers': orchestrator_gateway_workers
                                             | map(attribute='state', default='running')
                                             | reject('equalto', 'stopped') | list | length,

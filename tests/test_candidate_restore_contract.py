@@ -226,11 +226,16 @@ def test_optimized_appliance_verification(monkeypatch, capsys):
     monkeypatch.setattr(Path, "read_bytes", lambda self: b"fixture")
     monkeypatch.setattr(urllib.request, "urlopen", lambda *args, **kwargs: io.StringIO(
         '{"scheduler":{"available_workers":1,"configured_workers":1}}'))
-    baseline = dict(registry_sha256=hashlib.sha256(b"fixture").hexdigest(), kernel="fixture",
+    baseline = dict(appliance_verified=True, tls_verified=True, production_verified=True,
+                    gateway_release="/release", registry_sha256=hashlib.sha256(b"fixture").hexdigest(), kernel="fixture",
                     services={"worker": {"ActiveState": "active", "MainPID": "42"}})
     params = dict(gateway_port=8010, workers={"a": {"service_name": "worker"}},
                   replaced_service="other", gateway_release="/release", baseline=baseline)
-    for case in ("inactive", "running", "registry", "worker", "kernel", "valid"):
+    damaged = {"empty": {}, "null": None, "wrong_release": dict(baseline, gateway_release="/other"),
+               "unverified": dict(baseline, production_verified=1),
+               "missing_worker": dict(baseline, services={})}
+    damaged["bad_pid"] = dict(baseline, services={"worker": {"ActiveState": "active", "MainPID": "0"}})
+    for case in ("inactive", "running", "registry", "worker", "kernel", "valid", "replaced", *damaged):
         def output(cmd, **kwargs):
             if cmd[0] == "uname":
                 return "changed" if case == "kernel" else "fixture"
@@ -238,14 +243,14 @@ def test_optimized_appliance_verification(monkeypatch, capsys):
                 return "candidate loaded active running fixture" if case == "running" else ""
             if cmd[2] == "worker":
                 state = "inactive" if case == "inactive" else "active"
-                return f"ActiveState={state}\nMainPID={43 if case == 'worker' else 42}"
+                return f"ActiveState={state}\nMainPID={43 if case in ('worker', 'replaced') else 42}"
             return "ActiveState=active\nWorkingDirectory=/release"
 
         monkeypatch.setattr(subprocess, "check_output", output)
-        params["replaced_service"] = "worker" if case == "inactive" else "other"
-        params["baseline"] = dict(baseline, registry_sha256="changed") if case == "registry" else baseline
+        params["replaced_service"] = "worker" if case in ("inactive", "missing_worker", "bad_pid", "replaced") else "other"
+        params["baseline"] = dict(baseline, registry_sha256="changed") if case == "registry" else damaged.get(case, baseline)
         monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(params)))
-        if case == "valid":
+        if case in ("valid", "replaced"):
             namespace["main"]()
             assert json.loads(capsys.readouterr().out)["appliance_verified"] is True
         else:

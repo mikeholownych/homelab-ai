@@ -163,3 +163,26 @@ After the change all 33 tests passed. The Ansible fixtures write temporary
 image references and promote local links with simulated vLLM restarts.
 Both roles passed lint and playbooks/upgrade.yml passed syntax checking.
 No live component switch was performed.
+
+### D047/D409 baseline integrity during restore
+
+XERJ cand408944521 production_verified located verify_production_gateway.py:47.
+At 3bcc0dd3 evaluations/engx/verify_production_recovery.py:57–66 skips
+comparison for falsey inputs and omits the recorded release. Only explicit
+baseline capture may proceed without prior evidence. On restoration require
+all three positive verdicts, the original release and the same service set,
+including the replaced worker. Allow its process identity to change. Reject
+missing or damaged evidence before claiming appliance verification.
+
+At 3bcc0dd3 the optimized verifier emitted appliance_verified=true for
+an empty baseline at tests/test_candidate_restore_contract.py:256.
+`.venv/bin/pytest tests/test_candidate_restore_contract.py -q --tb=short`
+passed 12 tests after the fix, including six damaged baselines and
+a legitimate PID change on the replaced service. Syntax and YAML checks
+passed for playbooks/verify_candidate_restoration.yml.
+
+An Ansible copy with retries removed and worker PID guards passed 12 tasks
+on ai-5820-01. Seven requests covered baseline health, TLS discovery,
+worker admission, three READY probes and a second appliance-only comparison
+against that baseline. GPU 0 and GPU 1 service PIDs remained 716962 and
+716954. This check involved no candidate swap and wrote no restoration receipt.

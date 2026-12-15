@@ -3,6 +3,7 @@ import datetime
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import urllib.request
@@ -55,14 +56,33 @@ def main():
         raise AssertionError("gateway release directory mismatch")
     kernel = subprocess.check_output(["uname", "-r"], text=True).strip()
     before = inputs.get("baseline")
-    if before:
-        if before["registry_sha256"] != registry_digest:
+    stage = inputs.get("verification_stage", "restored")
+    if stage == "baseline":
+        if before is not None:
+            raise AssertionError("unexpected prior evidence during baseline capture")
+    elif stage == "restored":
+        if not isinstance(before, dict) or not all(before.get(key) is True for key in (
+                "appliance_verified", "tls_verified", "production_verified")):
+            raise AssertionError("missing verified production baseline")
+        if before.get("gateway_release") != release:
+            raise AssertionError("gateway release changed since baseline")
+        prior = before.get("services")
+        if not isinstance(prior, dict) or prior.keys() != services.keys():
+            raise AssertionError("production service set changed")
+        for service in prior.values():
+            if (not isinstance(service, dict) or service.get("ActiveState") != "active"
+                    or not isinstance(service.get("MainPID"), str)
+                    or not re.fullmatch(r"[1-9][0-9]*", service["MainPID"])):
+                raise AssertionError("invalid baseline service identity")
+        if before.get("registry_sha256") != registry_digest:
             raise AssertionError("client registry changed")
         for name, state in services.items():
             if name != inputs["replaced_service"] and state != before["services"][name]:
                 raise AssertionError("unaffected worker changed")
-        if before["kernel"] != kernel:
+        if before.get("kernel") != kernel:
             raise AssertionError("kernel changed")
+    else:
+        raise AssertionError("invalid verification stage")
     print(json.dumps({"checked_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "services": services, "gateway_release": release,
         "registry_sha256": registry_digest, "scheduler": health["scheduler"],
