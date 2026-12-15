@@ -195,13 +195,17 @@ def test_stream_cancellation_is_terminal_and_attributed(tmp_path, mode):
     admission.acquire(admission.new_ticket("lead"), lambda: ["w"])
     admission.release("w", ok=False)
     assert admission.limit("w") == 4
+    cancelled_ids = []
     for _ in range(admission.aimd_increase_after):
         chunks = []
         result = run_stream(runtime, chunks)
         assert result["status"] == "cancelled"
-        assert len(chunks) == 1
+        assert chunks == [{"choices": [{"delta": {"content": "partial"}}]}]
+        assert admission.inflight("w") == runtime.inflight_count() == 0
+        cancelled_ids.append(result["request_id"])
         runtime.telemetry.record.assert_called_once()
         record = runtime.telemetry.record.call_args.args[0]
+        assert record.request_id == result["request_id"]
         assert record.status == "cancelled" and record.stream
         assert (record.worker_id, record.model, record.model_id) == ("w", "engineering/w", "model/w")
         assert record.pool == "lead" and record.duration_seconds > 0
@@ -209,7 +213,11 @@ def test_stream_cancellation_is_terminal_and_attributed(tmp_path, mode):
         runtime.telemetry.record.reset_mock()
     assert admission.limit("w") == 4
     assert admission.inflight("w") == runtime.inflight_count() == 0
-    assert not any(row["event"] == "response_validated" for row in runtime.evidence.records())
+    events = list(runtime.evidence.records())
+    cancelled = [row for row in events if row["event"] == "request_cancelled"]
+    assert [row["request_id"] for row in cancelled] == cancelled_ids
+    assert all(row["stage"] == "in_flight" and row["route_pool"] == "lead" for row in cancelled)
+    assert not any(row["event"] == "response_validated" for row in events)
 
 
 @pytest.fixture

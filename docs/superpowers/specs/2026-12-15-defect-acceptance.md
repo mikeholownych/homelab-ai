@@ -464,6 +464,12 @@ At tests/test_gateway_fast_admission.py:207–247 the test now compares restart 
 
 Baseline `timeout 30 python -m pytest tests/test_gateway_fast_admission.py -q --tb=short -W error -k 'fast_drain_and_undrain or fast_idle_worker or full_queue'` produced eight failures and one pass. Both systemd working directories matched inventory. Ansible compared runtime, admission, clients, routing, cache, ASGI and sync server with zero changes. In isolated copies with checkout fixtures, `python -m pytest tests/test_gateway_fast_admission.py -q --tb=short -W error` passed 46 cases per host. Production concurrency and independent review remain open.
 
+### B09 streaming cancellation on 15 December 2026
+
+At 6133646, `python -m pytest tests/test_streaming_backpressure.py -q --tb=short -W error -k 'stream_selection or unsupported_stream or stream_cancellation or stream_start_cancellation'` failed all nine selected cases. Selection leaked a slot (D236), unsupported streaming halved capacity (D238), and cancellation could return success or blocked, or lose stream attribution (D237, D239, D339). Tests at tests/test_streaming_backpressure.py:172–220 now compare exact output, check each release and match request IDs to telemetry and persisted cancellation events across six provider outcomes.
+
+Both systemd working directories matched inventory. Ansible verified ten modules including stream_adapter, evidence and telemetry against the checkout with zero changes. In isolated copies with checkout dependencies, `python -m pytest tests/test_streaming_backpressure.py -q --tb=short -W error` passed 38 cases per host. Providers were simulated and HTTP disconnects used loopback. Live provider cancellation and independent review remain open.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
@@ -1031,10 +1037,10 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D509 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:739–755 test_admin_reload_invalid_file (missing path) Implementation `345bf96`. Regression file `e953e11`. |
 | D009 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:908–920,1299–1312 test_duplicate_ids_remain_independently_cancellable (queued and concurrent) Implementation `345bf96`. Regression file `519cd33`. |
 | D023 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:819–858 test_failed_drain_publication (both actions and transports, retry and restart) Implementation `345bf96`. Regression file `cc8348a`. |
-| D236 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2155–2176 test_stream_selection_failure_returns_only_slot Implementation `345bf96`. Regression file `45dfcf9`. |
-| D237 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2260–2272,2299–2311 test_stream_start_cancellation_suppresses_first_chunk and test_stream_cancellation_is_terminal_and_attributed Implementation `345bf96`. Regression file `45dfcf9`. |
-| D238 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2213–2219 test_unsupported_stream_keeps_capacity Implementation `345bf96`. Regression file `45dfcf9`. |
-| D239 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2090–2116,2327–2336 test_stream_cancellation_is_terminal_and_attributed (worker, model, stream and timing) Implementation `345bf96`. Regression file `45dfcf9`. |
+| D236 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2184–2200 test_stream_selection_failure_returns_only_slot Implementation `345bf96`. Regression file `45dfcf9`. |
+| D237 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2304–2334,2344–2352 test_stream_start_cancellation_suppresses_first_chunk and test_stream_cancellation_is_terminal_and_attributed Implementation `345bf96`. Regression file `45dfcf9`. |
+| D238 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2256–2260 test_unsupported_stream_keeps_capacity Implementation `345bf96`. Regression file `45dfcf9`. |
+| D239 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2103–2138,2369–2377 test_stream_cancellation_is_terminal_and_attributed (worker, model, stream and timing) Implementation `345bf96`. Regression file `45dfcf9`. |
 | D264 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:819–858 test_failed_drain_publication (both actions and transports, retry and restart) Implementation `345bf96`. Regression file `cc8348a`. |
 | D265 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:659–699 test_concurrent_drain_writers and test_other_drain_does_not_hide_pending_change Implementation `345bf96`. Regression file `cc8348a`. |
 | D266 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:629–657 test_drain_restart_failure_boundaries Implementation `345bf96`. Regression file `dccd70b`. |
@@ -1049,7 +1055,7 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D336 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2184–2200,2338–2343 test_selection_evidence_failure_releases_capacity Implementation `345bf96`. Regression file `519cd33`. |
 | D337 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:1725–1735 test_waiting_request_rechecks_health and runtime.py:1791–1795 test_primary_replan_rechecks_drain Implementation `345bf96`. Regression file `519cd33`, `dccd70b`. |
 | D338 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:908–920,1299–1312 test_duplicate_ids_remain_independently_cancellable (queued and concurrent) Implementation `345bf96`. Regression file `519cd33`. |
-| D339 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2327–2336 test_stream_cancellation_is_terminal_and_attributed (six modes repeated to adaptive threshold) Implementation `345bf96`. Regression file `45dfcf9`. |
+| D339 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2369–2377 test_stream_cancellation_is_terminal_and_attributed (six modes repeated to adaptive threshold) Implementation `345bf96`. Regression file `45dfcf9`. |
 | D340 | [B09](2026-12-15-b09-admission.md) | Local pass admission.py:181–204 test_disjoint_waiter_can_use_idle_worker and test_priority_then_fair_share_then_arrival_order Implementation `345bf96`. Regression file `dccd70b`. |
 | D421 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:819–858 test_failed_drain_publication (both actions and transports, retry and restart) Implementation `345bf96`. Regression file `cc8348a`. |
 | D422 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:629–657 test_invalid_drain_state_stops_startup and test_invalid_state_during_drain Implementation `345bf96`. Regression file `cc8348a`. |
