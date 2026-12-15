@@ -140,3 +140,17 @@ Read-only inventory of /var/lib/local-ai/evidence/checkpoints showed T5820
 records dated September 9 and MS-S1 records dated November 21. Neither set
 included explicit physical_acceptance fields. These historical records do
 not demonstrate a current full commissioning run. They remain unchanged.
+
+### Dual-B65 contract consistency
+
+At 3e7ee1b6 tests/test_data_contracts.py:39 still expected 32 GiB of host
+memory after 607dbab0 updated profiles/hardware/d5820_dual_b65.yml:68–72.
+Require 64 GiB from four 16 GiB modules in both T5820 fixtures and preserve
+the P620 target of 48 GiB. Keep the independent per-GPU 32 GiB assertion.
+XERJ b13hw0796721 located classify_hardware.py:90. The host check reads
+the target and tolerance at roles/hardware_validation/files/classify_hardware.py:237–241.
+
+The original hardware profile subtest failed with 32 != 64 at line 91.
+`.venv/bin/pytest tests/test_data_contracts.py -q --tb=short` passed
+14 tests and 14 subtests after the expectation and fixture checks changed.
+The T5820 reconciliation snapshot profile matched the checkout byte for byte.

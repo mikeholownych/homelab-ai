@@ -36,7 +36,7 @@ PROFILE_EXPECTATIONS = {
         "machine_type_model": "Precision 5820 Tower",
         "cpu_pattern": "Intel(R) Xeon(R) W-2123",
         "pcie_max_generation": 5,
-        "memory_expected": 32,
+        "memory_expected": 64,
     },
 }
 
@@ -102,6 +102,18 @@ class DataContractTests(unittest.TestCase):
                 self.assertIn("level_zero_detected", profile["severity_rules"]["blocking"])
                 self.assertIn("dual_bdf_correlation", profile["severity_rules"]["blocking"])
                 self.assertIn("unexpected_gpu_devices", profile["severity_rules"]["warning"])
+
+    def test_t5820_fixture_memory_matches_installed_modules(self) -> None:
+        profile = load_yaml(REPO_ROOT / "profiles/hardware/d5820_dual_b65.yml")
+        target = profile["memory"]["installed_gib"]
+        self.assertEqual(4, target["tolerance_gib"])
+        for name in ("d5820_healthy.json", "d5820_p4000.json"):
+            with self.subTest(fixture=name):
+                memory = load_json(REPO_ROOT / "tests/fixtures/hardware" / name)["memory"]
+                sizes = [dimm["size_gib"] for dimm in memory["dimms"]]
+                self.assertEqual([16, 16, 16, 16], sizes)
+                self.assertEqual(sum(sizes), memory["total_gib"])
+                self.assertEqual(target["expected"], memory["total_gib"])
 
     def test_patching_and_upgrade_policies_separate_routine_and_high_risk_lifecycles(self) -> None:
         patching = load_yaml(PATCHING_POLICY)
