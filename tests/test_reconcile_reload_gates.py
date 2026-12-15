@@ -115,7 +115,8 @@ def test_gateway_restart_reloads_only_inside_verified_r5_handoff():
     assert idle["ansible.builtin.uri"]["url"].endswith("/health")
     assert 0 < idle["ansible.builtin.uri"]["timeout"] <= 5
     assert 0 < idle["retries"] <= 2 and 0 < idle["delay"] <= 2
-    for check in ("status == 200", "r5_idle(r5_targets, true)", "drain.since", "== r5_owned"):
+    assert idle["ansible.builtin.uri"]["status_code"] == [200, 503]
+    for check in ("r5_health_response(r5_owned)", "r5_idle(r5_targets, true)", "drain.since", "== r5_owned"):
         assert check in idle["until"]
     assert restart["ansible.builtin.systemd_service"] == {
         "name": "aihost-orchestrator-gateway.service", "daemon_reload": True, "state": "restarted",
@@ -361,7 +362,7 @@ def test_secondary_timer_lock_ready_at_activation(tmp_path):
 
 
 def test_readmission_predicate_uses_calling_role_scope():
-    from filter_plugins.r5 import r5_ready
+    from filter_plugins.r5 import FilterModule
 
     gateway = task("orchestrator_gateway", "Restore admission on the verified gateway", file="restart.yml")
     worker = task("strata_worker", "Readmit Strata only after API and gateway health checks", file="instance.yml")
@@ -369,7 +370,8 @@ def test_readmission_predicate_uses_calling_role_scope():
     assert gateway["ansible.builtin.include_tasks"] == worker["ansible.builtin.include_tasks"]["file"] == shared
     fresh, _ = yaml.safe_load((ROOT / "tasks/r5_restore.yml").read_text())
     env = NativeEnvironment(undefined=StrictUndefined)
-    env.filters["r5_ready"] = r5_ready
+    assert fresh["ansible.builtin.uri"]["status_code"] == [200, 503]
+    env.filters.update(FilterModule().filters())
     ready = env.compile_expression(fresh["until"], undefined_to_none=False)
     target = {"status": "healthy", "last_check_timestamp": "2026-12-15T00:00:01Z",
               "drain": {"state": "drained", "since": 123, "inflight": 0}}
@@ -383,6 +385,25 @@ def test_readmission_predicate_uses_calling_role_scope():
                 ready(**context, **worker["vars"]))
 
     assert decisions() == (True, True)
+    context["r5_fresh"]["status"] = 503
+    assert decisions() == (False, False)
+    view.update(status="unavailable", ready=False, can_route=False, gateway={"status": "alive"})
+    view["scheduler"]["available_workers"] = 0
+    assert decisions() == (True, True)
+    for obj, key, bad in (
+        (target, "last_check_timestamp", context["r5_before"]["w"]),
+        (target["drain"], "since", 124),
+        (view["scheduler"], "queued_work", 1),
+        (view["gateway"], "status", "down"),
+    ):
+        original = obj[key]
+        obj[key] = bad
+        assert decisions() == (False, False)
+        obj[key] = original
+    view["release_id"] = "previous"
+    assert decisions() == (False, True)
+    view["release_id"] = "current"
+    context["r5_fresh"]["status"] = 200
     view["workers"]["other"] = {"status": "healthy"}
     assert decisions() == (False, True)
     del view["workers"]["other"]

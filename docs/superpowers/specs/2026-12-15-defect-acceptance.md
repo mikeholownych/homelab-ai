@@ -107,6 +107,31 @@ python -m pytest tests/test_reliability_fence.py -q --tb=short -k 'maximum_lease
 
 The T5820 snapshot passed 37 cases with `PYTHONDONTWRITEBYTECODE=1 .venv/bin/pytest tests/test_reliability_fence.py -q --tb=short -p no:cacheprovider`. The tests used temporary state. No production lease, clock or pin was changed. Physical reboot and independent review remain unverified.
 
+### B05 controller pins and R5 readmission on 15 December 2026
+
+The installed snapshot test run had 21 passes and two stale checks. The restart
+test assumed HTTP 200 only and the readmission fixture omitted the health
+filter. The predicates at roles/orchestrator_gateway/tasks/restart.yml:30–36
+and tasks/r5_restore.yml:11–15 use filter_plugins/r5.py:37–74. The updated
+fixture exercises both caller scopes, including rejection of an unexplained
+503, stale health, lost drain ownership, queued work and a failed gateway.
+The gateway also rejects a previous release. The historical XERJ lookup
+for r5_ready under ahfix6133646recon96 missed, so these references were
+checked directly at 1b6b8b1.
+
+On 6133646 with schemas present, the isolated test_runner_rejects_clean_wrong_commit_before_playbook
+(-k runner_rejects) logged one fake playbook invocation despite the mismatched
+pin and then exited 66 during recap parsing. The corrected runner rejects it
+before invocation with 65. The current checkout passed all 23 cases with
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_reconcile_reload_gates.py -q --tb=short`.
+
+Both inactive user units supplied revision 1027fd7d0b7eddf174fe49cc10ec3c1b818e38ec
+and distinct working directories. For each, validate and readiness_record
+(roles/reconcile_controller/files/prepare_snapshot.py:16–37) confirmed a clean
+pinned checkout, executable version checks and both recorded hashes. The
+secondary lock directory had mode 0700. Concurrent live publication remains
+unverified.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
