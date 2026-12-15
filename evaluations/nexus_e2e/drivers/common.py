@@ -16,6 +16,20 @@ PIN_ALIASES = {
 }
 
 
+def reserve_packets(out_dir: Path, arm: str) -> Path:
+    """Claim one arm before dispatch, preserving partial and completed runs."""
+    for suffix in (".json", ".summary.json", ".partial.json"):
+        archive = out_dir / f"{arm}{suffix}"
+        if archive.exists() or archive.is_symlink():
+            raise SystemExit(f"evidence already exists for {arm} in {out_dir}")
+    packets = out_dir / "packets" / arm
+    try:
+        packets.mkdir(parents=True, exist_ok=False)
+    except FileExistsError:
+        raise SystemExit(f"packet directory already exists for {arm} in {out_dir}") from None
+    return packets
+
+
 def load_token(token_file: str) -> str:
     if token_file == "-":
         return sys.stdin.read().strip()

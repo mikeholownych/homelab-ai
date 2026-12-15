@@ -24,7 +24,7 @@ sys.path.insert(0, str(REPO / "evaluations" / "nexus_e2e" / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import capture_fleet_identity as fleet  # noqa: E402
-from common import stable_serving  # noqa: E402
+from common import reserve_packets, stable_serving  # noqa: E402
 
 PIN_ALIASES = {
     "deep": "engineering/deep",
@@ -215,14 +215,7 @@ def run(args: argparse.Namespace) -> int:
     }
     stamp = args.stamp or time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     out_dir = Path(args.out) if args.out else REPO / "evaluations" / "nexus_e2e" / "evidence" / stamp
-    out_dir.mkdir(parents=True, exist_ok=True)
-    packets_dir = out_dir / "packets" / arm
-    if any((out_dir / f"{arm}{suffix}").exists() for suffix in (".json", ".summary.json", ".partial.json")):
-        raise SystemExit(f"evidence already exists for {arm} in {out_dir}")
-    try:
-        packets_dir.mkdir(parents=True, exist_ok=False)
-    except FileExistsError:
-        raise SystemExit(f"packet directory already exists for {arm} in {out_dir}") from None
+    packets_dir = reserve_packets(out_dir, arm)
 
     fleet_path = out_dir / "fleet_identity.json"
     if not skip_fleet and not fleet_path.is_file():

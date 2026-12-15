@@ -188,3 +188,55 @@ def test_solo_summary_requires_continuous_identity(tmp_path, monkeypatch, stage)
             solo.main()
         assert not path.exists()
     assert len(dispatched) == (0 if stage == "initial" else 1)
+
+
+@pytest.mark.parametrize("driver,arm", [(dual, "dual-lead-deep"), (bon, "bon3-lead")])
+@pytest.mark.parametrize("existing", [".json", ".partial.json", ".summary.json", "packets"])
+def test_archive_collision_stops_before_dispatch(tmp_path, monkeypatch, driver, arm, existing):
+    for key in ("ENGX_CORPUS", "ENGX_MAX_TOKENS", "ENGX_TEMPERATURE", "ENGX_PYTHON"):
+        monkeypatch.setenv(key, "offline")
+    fake = SimpleNamespace(TASKS=[TASK], CORPORA={"hard": [TASK]}, corpus_digest=lambda tasks: "digest",
+                           MAX_TOKENS=100)
+    monkeypatch.setitem(sys.modules, "engx", fake)
+    monkeypatch.setattr(driver, "load_token", lambda path: "offline")
+    monkeypatch.setattr(driver, "check_lead_rocm_same_artifact", lambda *args: None)
+    monkeypatch.setattr(driver, "serving_snapshot", lambda base, headers, alias: dict(
+        alias=alias, worker_id=alias, artifact_digest=alias))
+    (tmp_path / "fleet_identity.json").write_text("{}")
+    if existing == "packets":
+        prior = tmp_path / "packets" / arm / "example-rep1.json"
+        prior.parent.mkdir(parents=True)
+    else:
+        prior = tmp_path / (arm + existing)
+    prior.write_bytes(b"prior evidence")
+    task = "run_dual_task" if driver is dual else "run_bon_task"
+    monkeypatch.setattr(driver, task, lambda *a, **kw: pytest.fail("dispatched despite prior evidence"))
+    with pytest.raises(SystemExit, match="already exists"):
+        driver.run(SimpleNamespace(max_tokens=100, pairing="lead-deep", pin="lead", token_file="",
+                                   base="", allow_digest_divergence=False, only="", max_attempts=3,
+                                   stamp="same", out=tmp_path, reps=1, n=3, temperature=0))
+    assert prior.read_bytes() == b"prior evidence"
+    if existing != "packets":
+        assert not (tmp_path / "packets" / arm).exists()
+
+
+def test_simultaneous_archive_claims_are_exclusive_per_arm(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    start = Barrier(2)
+
+    def claim():
+        start.wait(timeout=5)
+        try:
+            return dual.reserve_packets(tmp_path, "dual-lead-deep")
+        except SystemExit as exc:
+            assert "already exists" in str(exc)
+            return None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(claim) for _ in range(2)]
+        results = [future.result() for future in futures]
+    assert results.count(None) == 1
+    assert tmp_path / "packets" / "dual-lead-deep" in results
+    assert bon.reserve_packets(tmp_path, "bon3-lead").is_dir()

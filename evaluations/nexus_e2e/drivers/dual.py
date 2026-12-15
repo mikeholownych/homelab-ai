@@ -32,6 +32,7 @@ from common import (  # noqa: E402
     chat_completion,
     check_lead_rocm_same_artifact,
     load_token,
+    reserve_packets,
     serving_snapshot,
     stable_serving,
     usage_tokens,
@@ -450,9 +451,7 @@ def run(args: argparse.Namespace) -> int:
     }
     stamp = args.stamp or time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     out_dir = Path(args.out) if args.out else REPO / "evaluations" / "nexus_e2e" / "evidence" / stamp
-    out_dir.mkdir(parents=True, exist_ok=True)
-    packets_dir = out_dir / "packets" / arm
-    packets_dir.mkdir(parents=True, exist_ok=True)
+    packets_dir = reserve_packets(out_dir, arm)
 
     fleet_path = out_dir / "fleet_identity.json"
     if not fleet_path.is_file():

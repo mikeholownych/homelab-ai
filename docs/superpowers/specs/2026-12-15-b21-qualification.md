@@ -243,3 +243,18 @@ at tests/test_nexus_e2e_drivers.py:147–189 failed on 5c169a5 and two stable
 controls passed. All 39 cases passed offline with
 `.venv/bin/pytest tests/test_nexus_e2e_drivers.py -q --tb=short`.
 Snapshots cannot detect transient changes between observations.
+
+## D118 follow-up on dual and best-of-N evidence
+
+Reserve each arm's packet directory exclusively before evaluation. Refuse
+a prior packet directory or any existing partial, summary or full archive
+even if other files have been moved. Preserve all original bytes and allow
+a separate arm to use the same output directory.
+
+XERJ ahb07drain82173 had no packets_dir match. The shared reservation at
+evaluations/nexus_e2e/drivers/common.py:19–30 replaces the solo check at
+solo.py:218 and applies to best_of_n.py:173 and dual.py:454. On c3893fd,
+all eight cases at tests/test_nexus_e2e_drivers.py:195 reached the stub
+task despite existing evidence. The repeat includes concurrent claims
+and separate arms. All 48 cases passed offline with
+`.venv/bin/pytest tests/test_nexus_e2e_drivers.py -q --tb=short`.
