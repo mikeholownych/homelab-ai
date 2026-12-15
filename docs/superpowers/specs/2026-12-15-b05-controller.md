@@ -171,3 +171,18 @@ For ai-5820-01/2026-12-15T164325Z and ai-ms-s1-max-01/2026-12-15T163851Z,
 Both captured manifests matched parse_recap on their entire logs, including
 all host and total counters. T5820 recorded 241 ok, 5 changed and 182 skipped.
 MS-S1 recorded 169 ok, 4 changed and 202 skipped. All other counters were zero.
+
+### D402/D404 cancellation after legacy renewal
+
+XERJ ahfix6133646lease402 found Deployment.run at the original line 65.
+At 380df075 roles/reconcile_controller/files/deployment_fence.py:133–159
+converts a legacy expiry only for the new reservation. When preflight
+fails, restore the old owner with the remaining duration at renewal,
+regardless of subsequent wall-clock jumps. A malformed existing lease
+must block scheduled convergence without deleting the receipt.
+
+Both test_cancelled_legacy_renewal_preserves_original_boot_deadline cases
+and five test_invalid_lease_blocks_scheduled_writer cases failed at 380df075.
+The updated fence passed all 44 tests in tests/test_reliability_fence.py.
+The clock controls verify the restored owner at 49 seconds and release at
+50 seconds, independently of the 1800-second renewal.

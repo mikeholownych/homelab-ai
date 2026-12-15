@@ -419,3 +419,34 @@ def test_legacy_promotion_journal_still_recovers(state):
     assert state.run("check", now=102) == "skip"
     assert fence.read(state.lease) == lease
     assert not state.golden.exists() and fence.read(state.override) == PIN
+
+
+@pytest.mark.parametrize("wall", [1, 99999])
+def test_cancelled_legacy_renewal_preserves_original_boot_deadline(state, monkeypatch, wall):
+    owner = state.run("reserve", now=100, ttl=60)
+    state.run("manual", now=101, owner=owner, pins=PIN)
+    monkeypatch.setattr(fence.time, "time", lambda: 110)
+    monkeypatch.setattr(fence.time, "clock_gettime", lambda clock: 500)
+    retry = state.run("reserve", owner=owner, ttl=1800)
+    monkeypatch.setattr(fence.time, "time", lambda: wall)
+    state.run("cancel", owner=retry)
+    monkeypatch.setattr(fence.time, "clock_gettime", lambda clock: 549)
+    assert state.run("verify", owner=owner, pins=PIN) == PIN
+    with pytest.raises(ValueError, match="in progress"):
+        state.run("scheduled")
+    monkeypatch.setattr(fence.time, "clock_gettime", lambda clock: 550)
+    assert state.run("check") == "allow"
+
+
+@pytest.mark.parametrize("invalid", [{}, {"expires": False}, {"boot_deadline": False},
+                                     {"boot_deadline": float("inf")}, {"boot_deadline": -1}])
+def test_invalid_lease_blocks_scheduled_writer(state, invalid):
+    owner = state.run("reserve")
+    receipt = fence.read(state.lease)
+    assert receipt["owner"] == owner
+    fence.write(state.lease, {**receipt, **invalid} if invalid else {})
+    original = state.lease.read_bytes()
+    for operation in ("check", "scheduled"):
+        with pytest.raises(ValueError, match="Invalid deployment lease"):
+            state.run(operation)
+        assert state.lease.read_bytes() == original

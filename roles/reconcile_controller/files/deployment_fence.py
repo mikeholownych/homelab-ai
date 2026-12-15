@@ -5,6 +5,7 @@ import base64
 import fcntl
 import hashlib
 import json
+import math
 import os
 import re
 import secrets
@@ -54,6 +55,22 @@ def read(path: Path) -> dict:
         return {}
 
 
+def read_lease(path: Path) -> dict:
+    if path.is_symlink():
+        raise ValueError("Invalid deployment lease")
+    if not path.exists():
+        return {}
+    lease = read(path)
+    if (not isinstance(lease, dict) or not isinstance(lease.get("owner"), str)
+            or not lease["owner"] or type(lease.get("expires")) is not int or lease["expires"] <= 0):
+        raise ValueError("Invalid deployment lease")
+    if "boot_deadline" in lease:
+        deadline = lease["boot_deadline"]
+        if type(deadline) not in (int, float) or deadline <= 0 or not math.isfinite(deadline):
+            raise ValueError("Invalid deployment lease deadline")
+    return lease
+
+
 class Deployment:
     def __init__(self, runtime: Path, config: Path, host: str):
         self.schema = SCHEMA[host]
@@ -89,7 +106,7 @@ class Deployment:
         self.lease.parent.mkdir(mode=0o755, exist_ok=True)
         with (self.lease.parent / "manual-deploy.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            lease = read(self.lease)
+            lease = read_lease(self.lease)
             if self.journal.exists():
                 self.restore_promotion(read(self.journal))
             # Resume a boot-local journal left by an older helper.
@@ -137,6 +154,9 @@ class Deployment:
                         previous = lease.get("boot_deadline")
                         if previous is None:
                             previous = elapsed + (lease["expires"] - now)
+                            # A cancelled preflight must restore the original duration
+                            # on the same boot clock, without inheriting the renewal.
+                            lease["boot_deadline"] = previous
                         deadline = max(deadline, previous)
                     reservation["boot_deadline"] = deadline
                 if lease:
