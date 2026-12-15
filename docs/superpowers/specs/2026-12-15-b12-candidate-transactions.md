@@ -237,3 +237,22 @@ passed 22 tests. yamllint and ansible-lint passed for both R5 tasks.
 The candidate lender's pre-existing drain and changed membership across
 activation remain separate handoff issues. Do not infer a verified live
 swap from these fixed-membership tests.
+
+### Installed R5 HTTP receipt replay
+
+Controller release 1ba3fca6 deployed with 19 successful tasks, six changes
+and zero failures. Both reconciliation services and the watchdog referenced
+the pinned revision. Both installed R5 files matched the commit byte for
+byte and all three timers were active.
+
+With dir set to the controller working directory, the temporary command
+`"$dir/.venv/bin/python" /tmp/b12r5.hWap6LO9/replay.py "$dir"` passed.
+The fixture ran installed Ansible from the drain POST through readmission
+with retries disabled, synthetic health data, disposable runtime state
+and a loopback HTTP listener calling the installed drain and undrain methods.
+Each case used one drain POST, two health reads and one readmission POST.
+Both X-AIHost-Drain-Since headers exactly matched the original receipt.
+The unchanged case returned active and Ansible exited 0. Replacing the
+drain immediately before applying the POST returned HTTP 409 drain_changed,
+left the replacement intact and caused the expected Ansible exit 2.
+No production worker or live gateway was mutated by the replay.
