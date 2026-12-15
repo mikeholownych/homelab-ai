@@ -116,3 +116,120 @@ def test_t5820_minicpm5_is_gpu0_only_and_routed_explicitly():
     assert gateway_worker["max_concurrency"] == 2
     assert gateway_worker["runtime_image_digest"] == host["llama_cpp_container_digest"]
     assert all(entry.get("port") != 8001 for entry in workers.values())
+
+
+@pytest.mark.parametrize("bad", ["health", "models", "completion", "malformed", "oversized", "wrong_model",
+                                 "short", "interrupted", "duplicate_model", None])
+def test_sycl_readiness_never_certifies_hardware(monkeypatch, bad):
+    import io
+    import runpy
+    import urllib.request
+
+    validate = runpy.run_path(str(REPO_ROOT / "roles/llama_cpp_sycl/files/validate_llama.py"))["validate_llama"]
+    replies = {
+        "/health": {"status": "loading" if bad == "health" else "ok"},
+        "/v1/models": {"data": [{"id": "other" if bad == "models" else "fallback.gguf"}]},
+        "/v1/completions": {"model": "fallback.gguf", "choices": [{"text": "" if bad == "completion" else "ok"}]},
+    }
+    if bad == "wrong_model":
+        replies["/v1/completions"]["model"] = "other"
+    seen = []
+
+    def respond(request, timeout):
+        seen.append(request.selector)
+        assert timeout > 0
+        if request.data:
+            assert json.loads(request.data)["model"] == "fallback.gguf"
+        body = b"invalid" if bad == "malformed" else json.dumps(replies[request.selector]).encode()
+        if bad == "oversized":
+            body = body.ljust(1048577) + b"invalid"
+        if bad == "duplicate_model" and request.data:
+            body = b'{"model":"other",' + body[1:]
+        if bad == "interrupted":
+            from http.client import IncompleteRead
+            raise IncompleteRead(body, 1)
+        stream = io.BytesIO(body)
+        stream.headers = {"Content-Length": str(len(body) + (bad == "short"))}
+        stream.getcode = lambda: 200
+        return stream
+
+    monkeypatch.setattr(urllib.request, "urlopen", respond)
+    result = validate(dual_gpu=True, git_commit="a" * 40)
+    assert result["physical_acceptance"] is False
+    assert result["dual_gpu_supported"] is result["dual_gpu_tested"] is False
+    assert result["git_commit"] == "unknown"
+    assert result["status"] == ("FAIL" if bad else "PASS")
+    if not bad:
+        assert seen == list(replies)
+    assert not validate(simulated=True, dual_gpu=True)["dual_gpu_supported"]
+
+
+def test_sycl_fresh_install_creates_bin():
+    tasks = load_yaml("roles/llama_cpp_sycl/tasks/main.yml")
+    copy = next(i for i, t in enumerate(tasks) if t["name"].startswith("Install compiled"))
+    assert any(t.get("ansible.builtin.file", {}).get("path") == "{{ llama_cpp_sycl_install_dir }}/bin"
+               and t["ansible.builtin.file"]["state"] == "directory" for t in tasks[:copy])
+
+
+def test_sycl_default_model_and_alias():
+    from jinja2 import Environment
+
+    env = Environment()
+    env.filters["basename"] = lambda p: Path(p).name
+    unit = env.from_string((REPO_ROOT / "roles/llama_cpp_sycl/templates/llama-server.service.j2").read_text())
+    assert "-m /var/lib/local-ai/models/fallback.gguf --alias fallback.gguf " in unit.render(llama_cpp_sycl_model_path=None)
+
+
+def test_build_probe_requires_complete_matching_install(tmp_path):
+    import hashlib
+    import subprocess
+    import sys
+
+    tasks = load_yaml("roles/llama_cpp_sycl/tasks/main.yml")
+    probe = next(t for t in tasks if t["name"].startswith("Verify installed SYCL build"))
+    code = probe["ansible.builtin.command"]["argv"][2]
+    commit = "a" * 40
+    flags = ["-DGGML_SYCL=ON", "-DF16=ON"]
+    binary = tmp_path / "bin/llama-server"
+    binary.parent.mkdir()
+    binary.write_bytes(b"server")
+    binary.chmod(0o755)
+    stamp = tmp_path / "BUILD_STAMP.json"
+    plain = tmp_path / "BUILD_COMMIT"
+
+    def check(args=flags):
+        return subprocess.run([sys.executable, "-c", code, str(tmp_path), commit, json.dumps(args)]).returncode
+
+    assert check() == 3
+    stamp.write_text("broken")
+    plain.write_text(commit)
+    assert check() == 3
+    stamp.write_text(json.dumps({"git_commit": commit, "cmake_args": flags,
+                                 "sha256": hashlib.sha256(binary.read_bytes()).hexdigest()}))
+    assert check() == 0
+    assert check(flags[:1]) == 3
+    plain.write_text("old")
+    assert check() == 3
+    plain.write_text(commit)
+    binary.write_bytes(b"replacement")
+    assert check() == 3
+    binary.unlink()
+    assert check() == 3
+
+
+def test_build_activation_precedes_provenance_and_validation():
+    tasks = load_yaml("roles/llama_cpp_sycl/tasks/main.yml")
+
+    def index(prefix):
+        return next(i for i, t in enumerate(tasks) if t["name"].startswith(prefix))
+
+    configure = index("Configure llama.cpp")
+    install = index("Install compiled")
+    assert tasks[install]["notify"] == "Restart llama-server service"
+    flush = index("Apply pending llama")
+    stamp = index("Record the exact build")
+    assert index("Invalidate incomplete") < configure < install < flush
+    assert flush < index("Establish llama-server") < index("Write plain commit") < stamp < index("Run llama.cpp")
+    assert tasks[flush]["ansible.builtin.meta"] == "flush_handlers"
+    assert "llama_cpp_sycl_build is changed" in tasks[index("Write plain commit")]["when"]
+    assert "llama_cpp_sycl_rebuild" in " ".join(tasks[configure]["when"])

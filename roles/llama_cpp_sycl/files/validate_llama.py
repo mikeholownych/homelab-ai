@@ -5,12 +5,19 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
 import sys
 import urllib.error
 import urllib.request
+from http.client import HTTPException
 from pathlib import Path
 from typing import Any, Dict
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("duplicate JSON member")
+    return obj
 
 
 def validate_llama(
@@ -20,79 +27,81 @@ def validate_llama(
     dual_gpu: bool = False,
     api_key: str | None = None,
     simulated: bool = False,
+    model: str = "fallback.gguf",
 ) -> Dict[str, Any]:
-    if simulated:
-        return {
-            "schema_version": "1.0.0",
-            "service": "llama_cpp_sycl",
-            "git_commit": git_commit,
-            "status": "PASS",
-            "physical_acceptance": False,
-            "simulated": True,
-            "dual_gpu_tested": dual_gpu,
-            "dual_gpu_supported": dual_gpu,
-            "endpoint": f"http://{host}:{port}",
-            "inference_test": {"prompt_tokens": 12, "generation_tokens": 8, "tokens_per_sec": 45.2, "status": "PASS"},
-            "reason": "simulated validation run",
-        }
-
-    # Live check: attempt health/models request
-    url = f"http://{host}:{port}/health"
-    headers = {"User-Agent": "aihost-llama-validator"}
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
-    req = urllib.request.Request(url, headers=headers)
-    try:
-        with urllib.request.urlopen(req, timeout=5.0) as response:
-            status_code = response.getcode()
-            if status_code == 200:
-                return {
-                    "schema_version": "1.0.0",
-                    "service": "llama_cpp_sycl",
-                    "git_commit": git_commit,
-                    "status": "PASS",
-                    "physical_acceptance": True,
-                    "simulated": False,
-                    "dual_gpu_tested": dual_gpu,
-                    "dual_gpu_supported": dual_gpu,
-                    "endpoint": f"http://{host}:{port}",
-                    "health": {"code": 200, "status": "ok"},
-                    "reason": "llama.cpp SYCL health check passed on physical host",
-                }
-    except Exception as err:
-        return {
-            "schema_version": "1.0.0",
-            "service": "llama_cpp_sycl",
-            "git_commit": git_commit,
-            "status": "NOT_TESTED",
-            "physical_acceptance": False,
-            "simulated": False,
-            "dual_gpu_tested": dual_gpu,
-            "dual_gpu_supported": False,
-            "endpoint": f"http://{host}:{port}",
-            "reason": f"llama.cpp SYCL server not reachable: {err}",
-        }
-
-    return {
+    endpoint = f"http://{host}:{port}"
+    result: Dict[str, Any] = {
         "schema_version": "1.0.0",
         "service": "llama_cpp_sycl",
-        "git_commit": git_commit,
-        "status": "FAIL",
+        "git_commit": "unknown",
+        "requested_commit": git_commit,
+        "status": "NOT_TESTED",
         "physical_acceptance": False,
-        "simulated": False,
-        "dual_gpu_tested": dual_gpu,
+        "simulated": simulated,
+        "dual_gpu_requested": dual_gpu,
+        "dual_gpu_tested": False,
         "dual_gpu_supported": False,
-        "endpoint": f"http://{host}:{port}",
-        "reason": "llama.cpp validation check failed",
+        "endpoint": endpoint,
+        "expected_model": model,
+        "scope": "service_readiness",
     }
+    if simulated:
+        return {**result, "status": "PASS", "reason": "simulated validation run"}
+
+    headers = {"User-Agent": "aihost-llama-validator", "Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+
+    def fetch(path: str, payload: dict | None = None) -> dict:
+        data = json.dumps(payload).encode() if payload else None
+        request = urllib.request.Request(endpoint + path, data=data, headers=headers)
+        with urllib.request.urlopen(request, timeout=15 if data else 5) as response:
+            if response.getcode() != 200:
+                raise ValueError
+            limit = 1 << 20
+            raw = response.read(limit + 1)
+            if len(raw) > limit:
+                raise ValueError
+            length = response.headers.get("Content-Length")
+            if length is not None and (not length.isdecimal() or int(length) != len(raw)):
+                raise ValueError
+            body = json.loads(raw, object_pairs_hook=_unique_object)
+            if not isinstance(body, dict) or "error" in body:
+                raise ValueError
+            return body
+
+    stage = "health"
+    try:
+        if fetch("/health").get("status") != "ok":
+            raise ValueError
+        stage = "model discovery"
+        models = fetch("/v1/models").get("data")
+        if not model or not isinstance(models, list) or not any(
+            isinstance(entry, dict) and entry.get("id") == model for entry in models
+        ):
+            raise ValueError
+        stage = "inference"
+        reply = fetch("/v1/completions", {"model": model, "prompt": "Say hello", "max_tokens": 8})
+        choices = reply.get("choices")
+        if reply.get("model") != model or not isinstance(choices, list) or not choices:
+            raise ValueError
+        text = choices[0].get("text") if isinstance(choices[0], dict) else None
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError
+    except (ValueError, HTTPException, urllib.error.HTTPError, RecursionError):
+        return {**result, "status": "FAIL", "reason": f"invalid {stage} response"}
+    except OSError:
+        return {**result, "reason": f"server unreachable during {stage}"}
+    return {**result, "status": "PASS", "reason": "model inference ready, hardware and build unverified"}
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Validate llama.cpp SYCL service")
     parser.add_argument("--host", default="127.0.0.1", help="Server host")
     parser.add_argument("--port", type=int, default=8080, help="Server port")
+    parser.add_argument("--model", default="fallback.gguf")
     parser.add_argument("--commit", default="unknown", help="Git commit SHA")
-    parser.add_argument("--dual-gpu", action="store_true", help="Dual GPU mode tested")
+    parser.add_argument("--dual-gpu", action="store_true", help="Record requested dual GPU mode")
     parser.add_argument("--api-key", default=None, help="API key for authenticated endpoints")
     parser.add_argument("--simulated", action="store_true", help="Simulated run")
     parser.add_argument("--output", default=None, help="Output JSON path")
@@ -100,6 +109,7 @@ def main() -> int:
 
     result = validate_llama(
         host=args.host,
+        model=args.model,
         port=args.port,
         git_commit=args.commit,
         dual_gpu=args.dual_gpu,

@@ -151,6 +151,67 @@
   when: llama_cpp_sycl_install_enabled | bool
   tags: [inference, runtime, llama_cpp]
 
+- name: Verify installed SYCL build against requested inputs
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -c
+      - |
+        import hashlib, json, os, sys
+        from pathlib import Path
+
+        root = Path(sys.argv[1])
+        binary = root / "bin/llama-server"
+        try:
+            stamp = json.loads((root / "BUILD_STAMP.json").read_text())
+            commit = (root / "BUILD_COMMIT").read_text().strip()
+            valid = (isinstance(stamp, dict) and stamp.get("git_commit") == commit == sys.argv[2]
+                     and stamp.get("cmake_args") == json.loads(sys.argv[3])
+                     and binary.is_file() and os.access(binary, os.X_OK))
+            if valid:
+                digest = hashlib.sha256()
+                with binary.open("rb") as stream:
+                    for chunk in iter(lambda: stream.read(1048576), b""):
+                        digest.update(chunk)
+                valid = digest.hexdigest() == stamp.get("sha256")
+        except (FileNotFoundError, ValueError):
+            valid = False
+        sys.exit(0 if valid else 3)
+      - "{{ llama_cpp_sycl_install_dir }}"
+      - "{{ llama_cpp_sycl_git_commit }}"
+      - "{{ llama_cpp_sycl_cmake_args | to_json }}"
+  register: llama_cpp_sycl_probe
+  changed_when: false
+  failed_when: llama_cpp_sycl_probe.rc not in [0, 3]
+  when:
+    - llama_cpp_sycl_install_enabled | bool
+    - not ansible_check_mode
+  tags: [inference, runtime, llama_cpp]
+
+- name: Decide whether to rebuild the SYCL executable
+  ansible.builtin.set_fact:
+    llama_cpp_sycl_rebuild: >-
+      {{ llama_cpp_sycl_force_rebuild | bool or llama_cpp_sycl_clone is changed
+         or llama_cpp_sycl_probe.rc != 0 }}
+  when:
+    - llama_cpp_sycl_install_enabled | bool
+    - not ansible_check_mode
+  tags: [inference, runtime, llama_cpp]
+
+- name: Invalidate incomplete build evidence and cached CMake options
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ llama_cpp_sycl_install_dir }}/BUILD_STAMP.json"
+    - "{{ llama_cpp_sycl_install_dir }}/BUILD_COMMIT"
+    - "{{ llama_cpp_sycl_build_dir }}/build-sycl/CMakeCache.txt"
+  when: &sycl_rebuild
+    - llama_cpp_sycl_install_enabled | bool
+    - not ansible_check_mode
+    - llama_cpp_sycl_rebuild | bool
+  tags: [inference, runtime, llama_cpp]
+
 - name: Configure llama.cpp with the pinned SYCL flags
   async: "{{ 0 if ansible_check_mode else 1800 }}"
   poll: 10
@@ -159,9 +220,7 @@
               + llama_cpp_sycl_cmake_args }}"
   register: llama_cpp_sycl_configure
   changed_when: llama_cpp_sycl_configure.rc == 0
-  when:
-    - llama_cpp_sycl_install_enabled | bool
-    - llama_cpp_sycl_clone is changed or llama_cpp_sycl_force_rebuild | bool
+  when: *sycl_rebuild
   tags: [inference, runtime, llama_cpp]
 
 - name: Compile llama.cpp SYCL binaries
@@ -176,14 +235,23 @@
       - Release
       - -j
       - "{{ ansible_processor_vcpus | default(4) }}"
-    args:
-      chdir: "{{ llama_cpp_sycl_build_dir }}"
+    chdir: "{{ llama_cpp_sycl_build_dir }}"
   register: llama_cpp_sycl_build
   changed_when: llama_cpp_sycl_build.rc == 0
   when:
     - llama_cpp_sycl_install_enabled | bool
     - not ansible_check_mode
     - llama_cpp_sycl_configure is changed or llama_cpp_sycl_force_rebuild | bool
+  tags: [inference, runtime, llama_cpp]
+
+- name: Create the llama.cpp executable directory
+  ansible.builtin.file:
+    path: "{{ llama_cpp_sycl_install_dir }}/bin"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: llama_cpp_sycl_install_enabled | bool
   tags: [inference, runtime, llama_cpp]
 
 - name: Install compiled binaries into the service directory
@@ -194,34 +262,13 @@
     owner: root
     group: root
     mode: "0755"
+  # A retry after interrupted activation can copy identical bytes.
+  changed_when: llama_cpp_sycl_build is changed
+  notify: Restart llama-server service
   when:
     - llama_cpp_sycl_install_enabled | bool
     - not ansible_check_mode
     - llama_cpp_sycl_build is changed
-  tags: [inference, runtime, llama_cpp]
-
-- name: Record the exact build provenance stamp
-  ansible.builtin.copy:
-    content: "{{ {'git_commit': llama_cpp_sycl_git_commit,
-                   'cmake_args': llama_cpp_sycl_cmake_args,
-                   'built_at': now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ')} | to_nice_json }}\n"
-    dest: "{{ llama_cpp_sycl_install_dir }}/BUILD_STAMP.json"
-    owner: root
-    group: root
-    mode: "0644"
-  when:
-    - llama_cpp_sycl_install_enabled | bool
-    - not ansible_check_mode
-    - llama_cpp_sycl_build is changed
-
-- name: Write plain commit file for benchmark provenance reads
-  ansible.builtin.copy:
-    content: "{{ llama_cpp_sycl_git_commit }}\n"
-    dest: "{{ llama_cpp_sycl_install_dir }}/BUILD_COMMIT"
-    owner: root
-    group: root
-    mode: "0644"
-  when: llama_cpp_sycl_install_enabled | bool
   tags: [inference, runtime, llama_cpp]
 
 - name: Install llama.cpp systemd service unit
@@ -237,6 +284,13 @@
     - Restart llama-server service
   tags: [inference, runtime, llama_cpp]
 
+- name: Apply pending llama-server changes before validation
+  ansible.builtin.meta: flush_handlers
+  when:
+    - llama_cpp_sycl_install_enabled | bool
+    - not ansible_check_mode
+  tags: [inference, runtime, llama_cpp]
+
 - name: Establish llama-server service desired state
   ansible.builtin.systemd_service:
     name: llama-server.service
@@ -246,6 +300,46 @@
   when:
     - llama_cpp_sycl_install_enabled | bool
     - not ansible_check_mode
+  tags: [inference, runtime, llama_cpp]
+
+- name: Hash the installed SYCL executable for the completion stamp
+  ansible.builtin.stat:
+    path: "{{ llama_cpp_sycl_install_dir }}/bin/llama-server"
+    checksum_algorithm: sha256
+  register: llama_cpp_sycl_installed
+  when:
+    - llama_cpp_sycl_install_enabled | bool
+    - not ansible_check_mode
+    - llama_cpp_sycl_build is changed
+  tags: [inference, runtime, llama_cpp]
+
+- name: Write plain commit file for benchmark provenance reads
+  ansible.builtin.copy:
+    content: "{{ llama_cpp_sycl_git_commit }}\n"
+    dest: "{{ llama_cpp_sycl_install_dir }}/BUILD_COMMIT"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - llama_cpp_sycl_install_enabled | bool
+    - not ansible_check_mode
+    - llama_cpp_sycl_build is changed
+  tags: [inference, runtime, llama_cpp]
+
+- name: Record the exact build provenance stamp
+  ansible.builtin.copy:
+    content: "{{ {'git_commit': llama_cpp_sycl_git_commit,
+                   'sha256': llama_cpp_sycl_installed.stat.checksum,
+                   'cmake_args': llama_cpp_sycl_cmake_args,
+                   'built_at': now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ')} | to_nice_json }}\n"
+    dest: "{{ llama_cpp_sycl_install_dir }}/BUILD_STAMP.json"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - llama_cpp_sycl_install_enabled | bool
+    - not ansible_check_mode
+    - llama_cpp_sycl_build is changed
   tags: [inference, runtime, llama_cpp]
 
 - name: Install llama.cpp SYCL live validator
@@ -262,11 +356,12 @@
   ansible.builtin.command:
     argv: >-
       {{ [llama_cpp_sycl_validator, '--host', '127.0.0.1', '--port',
-          llama_cpp_sycl_port | string, '--commit', llama_cpp_sycl_git_commit]
+          llama_cpp_sycl_port | string, '--commit', llama_cpp_sycl_git_commit,
+          '--model', llama_cpp_sycl_model_path | default('/var/lib/local-ai/models/fallback.gguf', true) | basename]
           + (['--dual-gpu'] if (llama_cpp_sycl_split_mode != 'none') else [])
           + ['--output', llama_cpp_sycl_validation_path] }}
   environment:
-    LLAMA_API_KEY: "{{ llama_cpp_sycl_api_key | default('') }}"
+    LLAMA_API_KEY: "{{ llama_cpp_sycl_api_key | default('', true) }}"
   register: llama_cpp_sycl_live_validation_run
   until: llama_cpp_sycl_live_validation_run.rc == 0
   retries: 30
