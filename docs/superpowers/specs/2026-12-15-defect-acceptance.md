@@ -363,6 +363,26 @@ passed 84 cases with the controller interpreter and local fake workers.
 This exercised restart and dispatch boundaries without draining production
 workers or generating live shadow traffic.
 
+### B08 tiered quota replay on 15 December 2026
+
+D019–D022, D341–D345, D441–D446 and D500–D504 share the quota cases in
+tests/test_tiered_quotas.py. With the 5db1254 tests and 6133646 gateway,
+contract and runtime packages, `python -m pytest tests/test_tiered_quotas.py -q --tb=short -k 'alias_and_pool or tier_refill or completion_utc or save_retries or quota_saves or same_pool or fractional_refills or quota_generations or quota_publishers'`
+failed all 16 selected cases. The baseline rejected an eligible first call
+and a same-pool retry, charged 16 tokens to the worker model instead of the
+alias, lost credits on refill and restore, and lost charges on rollover and
+failed publication. Concurrent publishers retained 17 of 28 tokens in this
+run. The corrected cases check all 28 across global, alias and pool totals.
+
+Both active gateway directories matched inventory. Ansible reported an
+SFTP warning on MS-S1 but completed the fetch checks on both hosts with no
+failures. The runtime.py, admission.py, clients.py and routing.py checksums
+matched the staged source. The initial replay passed with a Starlette
+deprecation warning on each copy. With the controller virtual environment on
+PATH, `PYTHONPATH=/tmp/b23-red.oE82dzRt/deps python -m pytest tests/test_tiered_quotas.py -q --tb=short -W error`
+passed 42 cases per copy using httpx2 and httpcore2. This used disposable
+accounting state and synthetic clients. No live quotas were consumed.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
@@ -894,35 +914,35 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D369 | [B07](2026-12-15-b07-state.md) | Local pass runtime.py:1453–1454 test_explicit_session_tiers_across_gateways and test_auto_repairs_invalid_session_tier Implementation `345bf96`. Regression file `478f228`. |
 | D370 | [B07](2026-12-15-b07-state.md) | Local pass runtime.py:1848–1849 test_auto_unavailable_tier_storage, test_explicit_session_tiers_across_gateways and test_auto_repairs_invalid_session_tier Implementation `345bf96`. Regression file `478f228`. |
 | D371 | [B07](2026-12-15-b07-state.md) | Local pass asgi.py:370,520,670 test_history_io_off_event_loop_and_save_error Implementation `345bf96`. Regression file `a7c1fd6`. |
-| D019 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:1423,1792–1795 test_alias_and_pool_charge_once and test_same_pool_retry_consumes_one_admission Implementation `345bf96`. Regression file `cc8348a`. |
-| D020 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:2529 test_alias_and_pool_charge_once with global_limit=None Implementation `345bf96`. Regression file `cc8348a`. |
-| D021 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:61–64,279–319 test_tier_refill_and_restore and test_full_minute_after_fractional_refills Implementation `345bf96`. Regression file `cc8348a`. |
-| D022 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:398–425 test_save_retries_after_failure Implementation `345bf96`. Regression file `cc8348a`. |
+| D019 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:1449,1817–1821 test_alias_and_pool_charge_once and test_same_pool_retry_consumes_one_admission Implementation `345bf96`. Regression file `cc8348a`. |
+| D020 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:2577 test_alias_and_pool_charge_once with global_limit=None Implementation `345bf96`. Regression file `cc8348a`. |
+| D021 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:62–65,326–389 test_tier_refill_and_restore and test_full_minute_after_fractional_refills Implementation `345bf96`. Regression file `cc8348a`. |
+| D022 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:455–492 test_save_retries_after_failure Implementation `345bf96`. Regression file `cc8348a`. |
 | D260 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:1423,1794,2066–2069 test_pool_admission_consumes_one_global_request Implementation `345bf96`. Regression file `ec64e42`. |
 | D261 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:2529 test_alias_budget_survives_restart (17 tokens, zero additional dispatches) Implementation `345bf96`. Regression file `ec64e42`. |
 | D262 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:61–64,297,315 test_full_minute_refills_through_dispatch (model and pool) Implementation `345bf96`. Regression file `ec64e42`. |
 | D263 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:398–425 test_ordinary_quota_save_recovers_failed_replace (17 tokens) Implementation `345bf96`. Regression file `ec64e42`. |
-| D341 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:1423,1792–1795 test_alias_and_pool_charge_once and test_same_pool_retry_consumes_one_admission Implementation `345bf96`. Regression file `cc8348a`. |
-| D342 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:2529 test_alias_and_pool_charge_once with global_limit=None Implementation `345bf96`. Regression file `cc8348a`. |
-| D343 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:61–64,279–319 test_tier_refill_and_restore and test_full_minute_after_fractional_refills Implementation `345bf96`. Regression file `cc8348a`. |
-| D344 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:294–316,381–396 test_tier_refill_and_restore with restore=True Implementation `345bf96`. Regression file `cc8348a`. |
-| D345 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:398–425 test_save_retries_after_failure Implementation `345bf96`. Regression file `cc8348a`. |
+| D341 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:1449,1817–1821 test_alias_and_pool_charge_once and test_same_pool_retry_consumes_one_admission Implementation `345bf96`. Regression file `cc8348a`. |
+| D342 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:2577 test_alias_and_pool_charge_once with global_limit=None Implementation `345bf96`. Regression file `cc8348a`. |
+| D343 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:62–65,326–389 test_tier_refill_and_restore and test_full_minute_after_fractional_refills Implementation `345bf96`. Regression file `cc8348a`. |
+| D344 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:351–383,438–454 test_tier_refill_and_restore with restore=True Implementation `345bf96`. Regression file `cc8348a`. |
+| D345 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:455–492 test_save_retries_after_failure Implementation `345bf96`. Regression file `cc8348a`. |
 | D346 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:107–122,156–177 test_bad_client_record_preserves_live_configuration and test_reload_requires_explicit_client_list Implementation `345bf96`. Regression file `d40f0fe`. |
 | D347 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:397–406 test_admin_reload_retains_usage_and_updates_handler_registry Implementation `345bf96`. Regression file `d40f0fe`. |
 | D348 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:713–719 test_admin_reload_preserves_route_measurements and test_reload_explicit_quality_change_keeps_history Implementation `345bf96`. Regression file `d40f0fe`. |
 | D349 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:729–741 test_invalid_registry_keeps_routes_and_cache Implementation `345bf96`. Regression file `d40f0fe`. |
 | D350 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:740–760 test_in_place_reload_changes_cached_answer Implementation `345bf96`. Regression file `d40f0fe`. |
-| D441 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:1423,1792–1795 test_alias_and_pool_charge_once and test_same_pool_retry_consumes_one_admission Implementation `345bf96`. Regression file `cc8348a`. |
-| D442 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:2529 test_alias_and_pool_charge_once with global_limit=None Implementation `345bf96`. Regression file `cc8348a`. |
-| D443 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:61–64,279–319 test_tier_refill_and_restore and test_full_minute_after_fractional_refills Implementation `345bf96`. Regression file `cc8348a`. |
-| D444 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:294–316,381–396 test_tier_refill_and_restore with restore=True Implementation `345bf96`. Regression file `cc8348a`. |
-| D445 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:255–262,329–340 test_completion_utc_rollover Implementation `345bf96`. Regression file `cc8348a`. |
-| D446 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:398–425 test_save_retries_after_failure Implementation `345bf96`. Regression file `cc8348a`. |
-| D500 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:1423,1792–1795 test_alias_and_pool_charge_once and test_same_pool_retry_consumes_one_admission Implementation `345bf96`. Regression file `cc8348a`. |
-| D501 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:61–64,279–319 test_tier_refill_and_restore and test_full_minute_after_fractional_refills Implementation `345bf96`. Regression file `cc8348a`. |
-| D502 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:398–425 test_quota_saves_publish_coherent_totals Implementation `345bf96`. Regression file `cc8348a`. |
-| D503 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:398–425 test_save_retries_after_failure Implementation `345bf96`. Regression file `cc8348a`. |
-| D504 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:255–262,329–340 test_completion_utc_rollover Implementation `345bf96`. Regression file `cc8348a`. |
+| D441 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:1449,1817–1821 test_alias_and_pool_charge_once and test_same_pool_retry_consumes_one_admission Implementation `345bf96`. Regression file `cc8348a`. |
+| D442 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:2577 test_alias_and_pool_charge_once with global_limit=None Implementation `345bf96`. Regression file `cc8348a`. |
+| D443 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:62–65,326–389 test_tier_refill_and_restore and test_full_minute_after_fractional_refills Implementation `345bf96`. Regression file `cc8348a`. |
+| D444 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:351–383,438–454 test_tier_refill_and_restore with restore=True Implementation `345bf96`. Regression file `cc8348a`. |
+| D445 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:317–325,391–405 test_completion_utc_rollover Implementation `345bf96`. Regression file `cc8348a`. |
+| D446 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:455–492 test_save_retries_after_failure Implementation `345bf96`. Regression file `cc8348a`. |
+| D500 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:1449,1817–1821 test_alias_and_pool_charge_once and test_same_pool_retry_consumes_one_admission Implementation `345bf96`. Regression file `cc8348a`. |
+| D501 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:62–65,326–389 test_tier_refill_and_restore and test_full_minute_after_fractional_refills Implementation `345bf96`. Regression file `cc8348a`. |
+| D502 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:455–492 test_quota_saves_publish_coherent_totals Implementation `345bf96`. Regression file `cc8348a`. |
+| D503 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:455–492 test_save_retries_after_failure Implementation `345bf96`. Regression file `cc8348a`. |
+| D504 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:317–325,391–405 test_completion_utc_rollover Implementation `345bf96`. Regression file `cc8348a`. |
 | D505 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:397–405,425–451 test_admin_reload_pending_balance and test_sighup_during_provider_call Implementation `345bf96`. Regression file `e953e11`. |
 | D506 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:356–370 test_admin_reload_during_provider_call and test_sighup_during_provider_call Implementation `345bf96`. Regression file `e953e11`. |
 | D507 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:729–747 test_admin_reload_invalid_file (malformed JSON) Implementation `345bf96`. Regression file `e953e11`. |
