@@ -373,6 +373,8 @@ def test_selection_evidence_failure_releases_capacity(tmp_path, monkeypatch):
         for _ in range(runtime.admission.aimd_increase_after):
             with pytest.raises(OSError, match="selection evidence"):
                 runtime.complete(tracked_request("fail"))
+            assert runtime.admission.inflight("w") == runtime.inflight_count() == 0
+            assert runtime.admission.limit("w") == 2
     assert not runtime.adapters["w"].calls
     assert runtime.admission.inflight("w") == runtime.inflight_count() == 0
     assert runtime.admission.limit("w") == 2
