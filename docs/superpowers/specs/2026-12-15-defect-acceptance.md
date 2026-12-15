@@ -522,6 +522,12 @@ The enabled active controller publisher (PID 957311) needed no daemon reload. It
 
 D037–D039 used the environment loop located with XERJ d037workers20165 at main.yml:42. Replaying the worker and retirement subset of tests/test_single_host_qualification.py against roles/inference_service from 6133646 produced 16 failures and 11 passes. Failures include missing inspection tasks, an incorrect restart set and accepted HTTP redirects. With 34582b1 applied, all 62 tests in the file passed. The rotation test renders the systemd state for changed credentials, unchanged credentials and changed units. The readiness conditions at roles/inference_service/tasks/main.yml:245–246 also ran with wait omitted, true and false. Retirement uses simulated system manager actions. The role is disabled in inventory/production/host_vars/ai-5820-01.yml:205 and ai-ms-s1-max-01.yml:86. No live restart was exercised.
 
+### B11 Strata installed verification on 15 December 2026
+
+D160–D162. XERJ stratab11d16084512 located instance.yml:36. Running tests/test_strata_worker_contract.py against 6133646 produced seven failures and one pass, including disabled dispatch, 70 seconds of retry delays, failed drain preservation and acceptance of HTTP 302. All eight passed at 8b1c3d4. The interruption and drain tests simulate service actions in isolation.
+
+On ai-5820-01, a read-only Ansible play used the legacy mapping in roles/strata_worker/tasks/main.yml:22–41 and inventory/production/host_vars/ai-5820-01.yml:287–297. The service was active with MainPID 716954, process 717199 was strata, the CLI SHA-256 matched and no pending restart marker existed. The three check-mode previews from roles/strata_worker/tasks/instance.yml:68–96 reported no change. One execution of the readiness shell at lines 182–199 returned success, requiring HTTP 200 and the installed profile's exact model ID. Five tasks passed with zero changes. Cold startup timing and live drain recovery were not exercised.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
