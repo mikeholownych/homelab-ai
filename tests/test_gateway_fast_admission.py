@@ -289,20 +289,37 @@ def test_fast_idle_worker_bypasses_unrelated_queue(tmp_path, queue_max: int, cho
         close(r)
 
 
-@pytest.mark.parametrize("change", ["health", "expiry", "context", "second_shrink"])
-def test_grant_rechecks_worker_before_dispatch(tmp_path, monkeypatch, change):
+@pytest.fixture
+def releases(monkeypatch):
+    from orchestrator_runtime.admission import AdmissionController
+
+    outcomes = []
+    release = AdmissionController.release
+
+    def record(controller, worker_id, *, ok, **kwargs):
+        outcomes.append((worker_id, ok))
+        return release(controller, worker_id, ok=ok, **kwargs)
+
+    monkeypatch.setattr(AdmissionController, "release", record)
+    return outcomes
+
+
+@pytest.mark.parametrize("change", ["health", "expiry", "context", "second_shrink", "late_health", "late_expiry"])
+def test_grant_rechecks_worker_before_dispatch(tmp_path, monkeypatch, change, releases):
     from dataclasses import replace
 
     r = runtime(tmp_path)
     acquire = r.admission.acquire
     grants = []
-    if change == "second_shrink":
-        shrink_after_replan(r, monkeypatch, grants)
+    replanned = []
+    late = change in ("second_shrink", "late_health", "late_expiry")
+    if late:
+        change_after_replan(r, monkeypatch, grants, change, replanned)
 
     def change_at_grant(ticket, candidates):
         granted = acquire(ticket, candidates)
         grants.append(granted)
-        if change == "second_shrink":
+        if late:
             r.capacity._states[granted] = replace(r.capacity.state(granted), ctx_per_slot=256)
         elif change == "health":
             r.registry.update_health(granted, False)
@@ -318,6 +335,9 @@ def test_grant_rechecks_worker_before_dispatch(tmp_path, monkeypatch, change):
         result = r.complete({"model": "engineering/lead", "max_tokens": 512,
                              "messages": [{"role": "user", "content": "hello"}]})
         assert grants == ["lead"]
+        if late:
+            assert replanned == grants
+        assert releases == [("lead", None)]
         assert r.adapters["lead"].calls == r.adapters["deep"].calls == 0
         assert result["status"] != "ok"
         assert r.admission.inflight("lead") == 0
@@ -326,7 +346,7 @@ def test_grant_rechecks_worker_before_dispatch(tmp_path, monkeypatch, change):
 
 
 @pytest.mark.parametrize("fallback", [True, False])
-def test_changed_grant_still_serves_when_possible(tmp_path, monkeypatch, fallback):
+def test_changed_grant_still_serves_when_possible(tmp_path, monkeypatch, fallback, releases):
     from dataclasses import replace
 
     r = runtime(tmp_path)
@@ -353,8 +373,10 @@ def test_changed_grant_still_serves_when_possible(tmp_path, monkeypatch, fallbac
                              "messages": [{"role": "user", "content": "hello"}]}, task_class="interactive-fast")
         assert result["status"] == "ok"
         if fallback:
+            assert releases == [("lead", None), ("deep", True)]
             assert not forwarded and r.adapters["deep"].calls == 1
         else:
+            assert releases == [("lead", True)]
             assert len(forwarded) == 1 and 0 < forwarded[0] < 256
         assert r.admission.inflight("lead") == r.admission.inflight("deep") == 0
     finally:
@@ -403,8 +425,8 @@ def test_full_queue_reserves_capacity_only_for_live_waiters(state):
     assert controller.queue_depth() == controller.inflight("w") == 0
 
 
-@pytest.mark.parametrize("change", ["health", "expiry", "context", "second_shrink", "none"])
-def test_shadow_grant_rechecks_worker(tmp_path, monkeypatch, change):
+@pytest.mark.parametrize("change", ["health", "expiry", "context", "second_shrink", "late_health", "late_expiry", "none"])
+def test_shadow_grant_rechecks_worker(tmp_path, monkeypatch, change, releases):
     from dataclasses import replace
     from types import SimpleNamespace
     from orchestrator_runtime.reasoning import RoutePolicy
@@ -412,13 +434,15 @@ def test_shadow_grant_rechecks_worker(tmp_path, monkeypatch, change):
     r = runtime(tmp_path)
     acquire = r.admission.acquire
     grants = []
-    if change == "second_shrink":
-        shrink_after_replan(r, monkeypatch, grants)
+    replanned = []
+    late = change in ("second_shrink", "late_health", "late_expiry")
+    if late:
+        change_after_replan(r, monkeypatch, grants, change, replanned)
 
     def change_at_grant(ticket, candidates, **kwargs):
         granted = acquire(ticket, candidates, **kwargs)
         grants.append(granted)
-        if change == "second_shrink":
+        if late:
             r.capacity._states[granted] = replace(r.capacity.state(granted), ctx_per_slot=256)
         elif change == "health":
             r.registry.update_health(granted, False)
@@ -437,6 +461,9 @@ def test_shadow_grant_rechecks_worker(tmp_path, monkeypatch, change):
         r._shadow("deep", "shadow-test", request, primary, plan, SimpleNamespace(policy=policy))
         r._shadow_executor.shutdown()
         assert grants == ["deep"]
+        if late:
+            assert replanned == grants
+        assert releases == [("deep", True if change == "none" else None)]
         assert r.admission.inflight("deep") == 0
         assert r.adapters["deep"].calls == int(change == "none")
     finally:
@@ -468,7 +495,8 @@ def test_ticket_expires_during_candidate_enumeration(state, workers):
     assert controller.queue_depth() == controller.inflight("w") == 0
     assert controller._served.get(("pool", "first"), 0) == 0
 
-def shrink_after_replan(r, monkeypatch, grants):
+
+def change_after_replan(r, monkeypatch, grants, change, replanned):
     from dataclasses import replace
 
     plan = r._plan
@@ -477,7 +505,13 @@ def shrink_after_replan(r, monkeypatch, grants):
         sized = plan(*args, **kwargs)
         if grants:
             worker_id = grants[-1]
-            r.capacity._states[worker_id] = replace(r.capacity.state(worker_id), ctx_per_slot=64)
+            replanned.append(worker_id)
+            if change == "late_health":
+                r.registry.update_health(worker_id, False)
+            elif change == "late_expiry":
+                r.registry.register(replace(r.registry.record(worker_id), valid_until="2000-01-01T00:00:00Z"))
+            else:
+                r.capacity._states[worker_id] = replace(r.capacity.state(worker_id), ctx_per_slot=64)
         return sized
 
     monkeypatch.setattr(r, "_plan", resize)

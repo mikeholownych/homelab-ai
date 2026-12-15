@@ -630,6 +630,12 @@ D170–172. XERJ llama_cpp_sycl_configure under sycl170834917 returned the old c
 
 D173–179. XERJ model_stamp under reg173849621 located the earlier filter at aihost_validators.py:185. The managed stamp reader rejects linked artifact paths, but at 1fe0d91 a linked model parent redirected directory mode changes and retention deleted an unrelated fixture revision. roles/model_registry/tasks/check_model_root.yml:2–15 now checks the model parent without following links before staging or retention. The isolated test_model_parent_must_not_redirect_writes_or_retention also verified creation and subsequent retention on a real directory. All 27 tests in tests/test_model_registry_contract.py passed. All five inventory hosts have registry management disabled and zero declared registry models. No production model download or pruning was performed.
 
+### B15 grant verification on 15 December 2026
+
+D013–014 and D233–235 share the checks in orchestrator_runtime/runtime.py:1794–1813 and :2858–2886. XERJ ahb07drain82173 returned an older runtime.py:651. Verified the grant checks on disk at 08d4a79. tests/test_gateway_fast_admission.py:308, :349 and :429 now assert exact release outcomes for unused and served slots. The hook at :499 changes health, expiry or capacity after sizing and records the worker so an early rejection cannot pass the late-change cases.
+
+Replayed the updated file against 6133646 with python -m pytest tests/test_gateway_fast_admission.py -q --tb=short -k 'grant_rechecks or changed_grant'. Fourteen failures included stale dispatch, missing replanning and forwarding 512 tokens after a reduction to 256. The unchanged shadow control passed. The current file passed all 50 tests with .venv/bin/pytest tests/test_gateway_fast_admission.py -q --tb=short. Local verification only. No production artifact changed.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
