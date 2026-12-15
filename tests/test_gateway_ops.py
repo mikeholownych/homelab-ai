@@ -4,6 +4,7 @@ from pathlib import Path
 import runpy
 import subprocess
 
+import pytest
 import yaml
 
 
@@ -46,7 +47,7 @@ def test_dashboard_and_expiry():
 def test_status_cli(monkeypatch, capsys):
     cli = runpy.run_path("scripts/aihost-status")
     def fetch(host, ip):
-        return 200, {"scheduler": {"available_workers": 3, "total_workers": 3}}, [{"id": "private"}], (
+        return 200, {"ready": True, "scheduler": {"available_workers": 3, "total_workers": 3}}, [{"id": "private"}], (
             '# TYPE aihost_auto_route_selections_total counter\naihost_auto_route_selections_total{model="private"} 7'), []
     monkeypatch.setitem(cli["main"].__globals__, "fetch", fetch)
     assert cli["main"]() == 0
@@ -88,3 +89,116 @@ def test_leaf_expiry_metric(monkeypatch):
     monkeypatch.setenv("ORCHESTRATOR_TLS_CERT", "leaf.pem")
     monkeypatch.setattr("ssl._ssl._test_decode_cert", lambda path: {"notAfter": "Jan  1 00:00:00 2030 GMT"})
     assert MetricsRegistry().gateway_tls_not_after_seconds.get() == 1893456000
+
+
+def digest_scope(monkeypatch, tmp_path):
+    scope = runpy.run_path("scripts/aihost-status")["digest"].__globals__
+    monkeypatch.setitem(scope, "HOSTS", {"test": "127.0.0.1"})
+    monkeypatch.setitem(scope, "RCA_DIR", tmp_path)
+    monkeypatch.setitem(scope, "history", lambda: {"clamps": 0})
+    return scope
+
+
+def test_digest_draining_despite_available_workers(monkeypatch, tmp_path, capsys):
+    scope = digest_scope(monkeypatch, tmp_path)
+    health = {"scheduler": {"available_workers": 2, "total_workers": 2}, "status": "draining", "ready": False}
+    monkeypatch.setitem(scope, "fetch", lambda *_: (503, health, [], f'# TYPE {scope["COUNTER"]} counter', []))
+    assert scope["digest"]() == 1
+    output = capsys.readouterr().out
+    assert "draining" in output and "503" in output and "2/2" in output and "healthy now" not in output
+
+
+def test_digest_prioritizes_old_active_incidents(monkeypatch, tmp_path, capsys):
+    import time
+    scope = digest_scope(monkeypatch, tmp_path)
+    health = {"scheduler": {"available_workers": 2, "total_workers": 2}, "ready": True}
+    row = dict(start=time.time(), host="test", device="host", status="resolved", root_cause="host_memory")
+    rows = [row] * 5 + [dict(row, start=1, status="active", root_cause="gateway_down")]
+    monkeypatch.setitem(scope, "fetch", lambda *_: (200, health, [], f'# TYPE {scope["COUNTER"]} counter', rows))
+    assert scope["digest"]() == 0
+    output = capsys.readouterr().out
+    assert output.index("gateway_down") < output.index("host_memory")
+
+
+@pytest.mark.parametrize("metrics_status,valid,bad_value", [
+    (503, False, None), (200, False, None), (200, True, None),
+    (200, False, "NaN"), (200, False, "+Inf"), (200, False, "-1"), (200, False, "invalid"),
+])
+def test_digest_preserves_health_on_metrics_failure(monkeypatch, tmp_path, capsys, metrics_status, valid, bad_value):
+    scope = digest_scope(monkeypatch, tmp_path)
+
+    class Gateway:
+        def request(self, method, path, headers):
+            self.path = path
+
+        def getresponse(self):
+            self.status = metrics_status if self.path == "/metrics" else 200
+            return self
+
+        def read(self, limit):
+            if self.path == "/metrics" and bad_value:
+                counter = scope["COUNTER"]
+                return f'# TYPE {counter} counter\n{counter}{{model="test"}} {bad_value}\n'.encode()
+            if self.path == "/metrics" and valid:
+                from orchestrator_runtime.metrics import MetricsRegistry
+                return MetricsRegistry().render_prometheus_text().encode()
+            return json.dumps({
+                "/health?strict=true": {"ready": True, "scheduler": {"available_workers": 1, "total_workers": 2}},
+                "/v1/models": {"data": [{}]},
+                "/aiops/incidents": {"incidents": []},
+                "/metrics": {},
+            }[self.path]).encode()
+
+        def close(self):
+            pass
+
+    monkeypatch.setitem(scope, "gateway", lambda *_: (Gateway(), {}))
+    assert scope["digest"]() == int(not valid)
+    output = capsys.readouterr().out
+    assert "1/2" in output and "Incidents" in output
+    assert ("metrics unavailable" in output) is not valid
+    assert scope["main"]() == int(not valid)
+    assert "1/2" in capsys.readouterr().out
+
+
+def test_digest_missing_history_differs_from_idle(monkeypatch, tmp_path, capsys):
+    scope = digest_scope(monkeypatch, tmp_path)
+    health = {"scheduler": {"available_workers": 2, "total_workers": 2}, "ready": True}
+    monkeypatch.setitem(scope, "fetch", lambda *_: (200, health, [], f'# TYPE {scope["COUNTER"]} counter', []))
+    assert scope["digest"]() == 0
+    capsys.readouterr()
+    monkeypatch.setitem(scope, "history", lambda: {})
+    assert scope["digest"]() == 1
+    assert "history unavailable" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("sample", [[], [1, "NaN"], [1, "Inf"], "10", [1, False], [1, "-1"],
+                                    [None, "0"], [True, "0"], [1, "0", "extra"]])
+def test_digest_unusable_history(monkeypatch, tmp_path, capsys, sample):
+    scope = runpy.run_path("scripts/aihost-status")["digest"].__globals__
+    monkeypatch.setitem(scope, "HOSTS", {"test": "127.0.0.1"})
+    monkeypatch.setitem(scope, "RCA_DIR", tmp_path)
+    health = {"scheduler": {"available_workers": 1, "total_workers": 2}, "ready": True}
+    monkeypatch.setitem(scope, "fetch", lambda *_: (200, health, [], f'# TYPE {scope["COUNTER"]} counter', []))
+    reply = {"data": {"result": [{"metric": {"stat": "clamps"}, "value": sample}]}}
+    monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: json.dumps(reply))
+    assert scope["digest"]() == 1
+    output = capsys.readouterr().out
+    assert "1/2 workers available" in output and "history unavailable" in output
+
+
+def test_digest_history_preserves_zero_with_idle_histogram(monkeypatch):
+    history = runpy.run_path("scripts/aihost-status")["history"]
+    reply = {"data": {"result": [{"metric": {"stat": "clamps"}, "value": [1, "0"]},
+                                 {"metric": {"stat": "ttft"}, "value": [1.5, "NaN"]}]}}
+    monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: json.dumps(reply))
+    assert history() == {"clamps": 0}
+
+
+def test_status_rejects_draining_endpoint_despite_http_success(monkeypatch, tmp_path, capsys):
+    scope = digest_scope(monkeypatch, tmp_path)
+    health = {"scheduler": {"available_workers": 2, "total_workers": 2}, "status": "draining", "ready": True}
+    metrics = f'# TYPE {scope["COUNTER"]} counter\n'
+    monkeypatch.setitem(scope, "fetch", lambda *_: (200, health, [], metrics, []))
+    assert scope["main"]() == 1
+    assert "Client endpoint unavailable" in capsys.readouterr().out
