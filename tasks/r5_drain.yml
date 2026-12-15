@@ -34,6 +34,7 @@
   ansible.builtin.assert:
     that:
       - r5_targets | length > 0
+      - r5_allowed_memberships is not defined or (r5_targets | sort) in r5_allowed_memberships
       - r5_targets | difference(r5_initial.json | r5_members) | length == 0
       - >-
         r5_targets | map('extract', r5_initial.json.workers)

@@ -127,6 +127,15 @@
             _candidate_merge.ansible_facts.orchestrator_gateway_production_worker_count
         fail_msg: Candidate configuration was overridden. Remove conflicting extra variables.
       when: candidate_state == 'present'
+    - name: Fence gateway admission before the candidate transaction
+      ansible.builtin.include_tasks: ../tasks/candidate_fence.yml
+      vars:
+        candidate_destination: >-
+          {{ _candidate_profile.gateway_worker.worker_id if candidate_state == 'present'
+             else _candidate_profile.replaces_gateway_worker_id }}
+      when:
+        - orchestrator_gateway_enabled | default(false) | bool
+        - not ansible_check_mode
   tasks:
     # A swap can fail after the production worker is already stopped (2026-10-10: the lead pool stayed down until fixed
     # by hand). Any failure converges the production configuration again, then still fails the run.
@@ -161,6 +170,14 @@
             orchestrator_gateway_workers: "{{ _candidate_production.orchestrator_gateway_workers }}"
             orchestrator_gateway_model_aliases: "{{ _candidate_production.orchestrator_gateway_model_aliases }}"
             _candidate_failed_task: "{{ ansible_failed_task.name | default('unknown') }}"
+        - name: Fence gateway admission before production recovery
+          ansible.builtin.include_tasks: ../tasks/candidate_fence.yml
+          vars:
+            candidate_destination: >-
+              {{ _candidate_profile.replaces_gateway_worker_id }}
+          when:
+            - orchestrator_gateway_enabled | default(false) | bool
+            - not ansible_check_mode
         - name: Restore the production workers
           ansible.builtin.include_role:
             name: llama_cpp_container

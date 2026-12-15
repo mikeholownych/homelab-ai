@@ -305,3 +305,25 @@ verified ownership and freshness checks before readmission.
 passed 25 tests. Both task files passed yamllint and ansible-lint.
 The play still needs to acquire and pass the transaction's owned
 receipts and transfer identities before changing workers.
+
+### Candidate play acquisition and recovery
+
+At 85f06865 XERJ candswap413885 query replaces gateway worker locates
+playbooks/candidate.yml:7. Lines 134–169 start worker changes before
+gateway convergence. The preflight must own an idle drain for the exact
+production or selected candidate membership before touching the GPU.
+Pass the single change of ID to the handler in both directions. On a
+failed worker swap, recheck the live idle stamps before reusing the fence.
+After successful activation, reacquire the reverse fence during rescue.
+Unchanged membership needs no transfer but still requires verified
+readmission if the gateway handler did not run.
+
+At 85f06865 the worker fixture rejected both initial and rescue entry
+without an acquired fence. After integration, the post-swap drill passed
+lead to candidate-fixture and then candidate-fixture to lead. Failure
+before gateway activation reused the original fence without transferring
+membership. The fixture substituted acquisition, live telemetry and role
+effects. It did not exercise recovery of a durable fence after process loss.
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_candidate_failure_execution.py -q --tb=short`
+passed 15 tests and 14 subtests. The candidate syntax check, yamllint and
+ansible-lint passed. A live membership change remains unverified.

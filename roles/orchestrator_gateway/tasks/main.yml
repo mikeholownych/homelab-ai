@@ -913,6 +913,7 @@
   ansible.builtin.set_fact:
     orchestrator_gateway_r5_prepared: >-
       {{ not ansible_check_mode and orchestrator_gateway_enabled | bool
+         and not orchestrator_gateway_candidate_fenced | default(false) | bool
          and orchestrator_gateway_activation_required | default(false) | bool
          and orchestrator_gateway_previous_activation.results[0].content is defined }}
 
@@ -924,6 +925,11 @@
   vars:
     r5_gateway: true
   when: orchestrator_gateway_r5_prepared | bool
+
+- name: Reuse the pre-worker candidate drain for activation
+  ansible.builtin.set_fact:
+    orchestrator_gateway_r5_prepared: true
+  when: orchestrator_gateway_candidate_fenced | default(false) | bool
 
 - name: Activate and verify the staged gateway with rollback
   block:
@@ -1015,6 +1021,23 @@
 
     - name: Activate pending gateway changes before acceptance
       ansible.builtin.meta: flush_handlers
+
+    - name: Reject a missing restart during a candidate membership change
+      ansible.builtin.assert:
+        that: candidate_r5_transfer | length == 0
+      when: orchestrator_gateway_candidate_fenced | default(false) | bool
+
+    - name: Readmit verified unchanged membership when no handler ran
+      ansible.builtin.include_tasks: ../../../tasks/r5_restore.yml
+      vars:
+        r5_gateway: true
+      when: orchestrator_gateway_candidate_fenced | default(false) | bool
+
+    - name: Retire unchanged candidate admission receipts
+      ansible.builtin.set_fact:
+        orchestrator_gateway_candidate_fenced: false
+        orchestrator_gateway_r5_prepared: false
+      when: orchestrator_gateway_candidate_fenced | default(false) | bool
 
     - name: Verify the activated gateway identity and readiness
       ansible.builtin.uri:

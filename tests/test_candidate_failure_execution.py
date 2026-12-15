@@ -214,6 +214,49 @@ class CandidateFailureExecution(unittest.TestCase):
         self.assertIn("configuration was converged again", result.stdout)
         self.assert_restored()
 
+    def test_candidate_admission_fence_precedes_workers_and_reverses_on_rescue(self):
+        self.variables["orchestrator_gateway_enabled"] = True
+        self.play = self.root / "playbooks/candidate.yml"
+        self.play.parent.mkdir()
+        self.play.write_bytes((ROOT / "playbooks/candidate.yml").read_bytes())
+        tasks_dir = self.root / "tasks"
+        tasks_dir.mkdir()
+        source = ROOT / "tasks/candidate_fence.yml"
+        if source.exists():
+            fence = yaml.safe_load(source.read_text())
+            for i, step in enumerate(fence):
+                if "ansible.builtin.uri" in step:
+                    fence[i] = {"ansible.builtin.assert": {"that": ["orchestrator_gateway_candidate_fenced"]},
+                                "when": step["when"]}
+            (tasks_dir / source.name).write_text(yaml.safe_dump(fence))
+        (tasks_dir / "r5_drain.yml").write_text(yaml.safe_dump([{
+            "ansible.builtin.set_fact": {
+                "r5_targets": "{{ fixture_members | default(['lead', 'deep']) }}",
+                "r5_owned": "{{ dict((fixture_members | default(['lead', 'deep'])) | zip([123, 456])) }}",
+            }}]))
+        worker = self.root / "roles/llama_cpp_container/tasks/main.yml"
+        worker.write_text(yaml.safe_dump([{"ansible.builtin.assert": {"that": [
+            "orchestrator_gateway_candidate_fenced | default(false)", "r5_targets | sort == r5_owned.keys() | list | sort"]}}])
+                          + worker.read_text().removeprefix("---\n"))
+        gateway = self.root / "roles/orchestrator_gateway/tasks/main.yml"
+        gateway.write_text(gateway.read_text() + yaml.safe_dump([
+            {"ansible.builtin.copy": {"content": "{{ candidate_r5_transfer | to_json }}",
+                                      "dest": "{{ fixture_state }}/{{ 'swap' if 'candidate-fixture' in "
+                                              "llama_cpp_container_workers else 'restore' }}.json"}},
+            {"ansible.builtin.set_fact": {
+                "orchestrator_gateway_candidate_fenced": False,
+                "fixture_members": "{{ ['candidate-fixture', 'deep'] if 'candidate-fixture' in "
+                                   "llama_cpp_container_workers else ['lead', 'deep'] }}"}}]))
+        result = self.run_play(candidate_drill_fail_after_swap=True)
+        self.assertIn("candidate_drill_fail_after_swap is set", result.stdout)
+        self.assertIn("configuration was converged again", result.stdout)
+        self.assertEqual(self.read("swap"), {"outgoing": "lead", "incoming": "candidate-fixture"})
+        self.assertEqual(self.read("restore"), {"outgoing": "candidate-fixture", "incoming": "lead"})
+        result = self.run_play(candidate_drill_fail_after_workers=True)
+        self.assertIn("configuration was converged again", result.stdout)
+        self.assertEqual(self.read("restore"), {})
+        self.assert_restored()
+
     def test_successful_swap_and_explicit_restoration(self):
         result = self.run_play()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

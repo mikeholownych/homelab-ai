@@ -1,0 +1,65 @@
+---
+- name: Identify the two authorized gateway memberships
+  ansible.builtin.set_fact:
+    candidate_production_ids: >-
+      {{ (_candidate_production.orchestrator_gateway_workers | selectattr('state', 'undefined')
+          | map(attribute='worker_id') | list)
+         + (_candidate_production.orchestrator_gateway_workers | selectattr('state', 'defined')
+          | rejectattr('state', 'equalto', 'stopped') | map(attribute='worker_id') | list) }}
+    candidate_lender_id: "{{ _candidate_profile.replaces_gateway_worker_id }}"
+    candidate_borrower_id: "{{ _candidate_profile.gateway_worker.worker_id }}"
+
+- name: Validate the candidate replacement before draining
+  ansible.builtin.assert:
+    that:
+      - candidate_lender_id in candidate_production_ids
+      - candidate_borrower_id | length > 0
+      - candidate_borrower_id not in candidate_production_ids
+      - candidate_production_ids | unique | length == candidate_production_ids | length
+
+- name: Derive the selected live candidate membership
+  ansible.builtin.set_fact:
+    candidate_selected_ids: >-
+      {{ (candidate_production_ids | difference([candidate_lender_id])) + [candidate_borrower_id] }}
+
+- name: Acquire the gateway barrier before worker changes
+  ansible.builtin.include_tasks: r5_drain.yml
+  vars:
+    r5_gateway: true
+    r5_allowed_memberships: "{{ [candidate_production_ids | sort, candidate_selected_ids | sort] }}"
+  when: not orchestrator_gateway_candidate_fenced | default(false) | bool
+
+- name: Recheck retained ownership before recovery touches workers
+  ansible.builtin.uri:
+    url: "{{ r5_base }}/health"
+    headers:
+      Authorization: "Bearer {{ r5_token.content | b64decode | trim }}"
+    ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+    follow_redirects: none
+    use_proxy: false
+    timeout: 5
+    status_code: [200, 503]
+  register: candidate_recovery_view
+  failed_when: >-
+    not (candidate_recovery_view | r5_health_response(r5_owned)
+    and candidate_recovery_view.json | r5_idle(r5_targets, true)
+    and dict(r5_targets | zip(r5_targets | map('extract', candidate_recovery_view.json.workers)
+    | map(attribute='drain.since'))) == r5_owned)
+  delegate_to: localhost
+  become: false
+  no_log: true
+  when: orchestrator_gateway_candidate_fenced | default(false) | bool
+
+- name: Bind the worker change to the acquired receipts
+  ansible.builtin.assert:
+    that:
+      - r5_targets | sort in [candidate_production_ids | sort, candidate_selected_ids | sort]
+      - r5_targets | sort == r5_owned.keys() | list | sort
+
+- name: Describe only the membership change required for this direction
+  ansible.builtin.set_fact:
+    orchestrator_gateway_candidate_fenced: true
+    candidate_r5_transfer: >-
+      {{ {} if candidate_destination in r5_targets else
+         {'outgoing': candidate_lender_id if candidate_destination == candidate_borrower_id else candidate_borrower_id,
+          'incoming': candidate_destination} }}

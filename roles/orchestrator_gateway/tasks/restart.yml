@@ -67,3 +67,4 @@
 - name: Retire the completed handoff
   ansible.builtin.set_fact:
     orchestrator_gateway_r5_prepared: false
+    orchestrator_gateway_candidate_fenced: false
