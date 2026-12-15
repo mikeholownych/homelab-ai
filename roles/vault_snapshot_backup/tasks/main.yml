@@ -49,7 +49,7 @@
     owner: root
     group: root
     mode: "0400"
-  register: snapshot_role_id
+  register: vault_snapshot_backup_role_id
   no_log: true
   tags: [vault, backup]
 
@@ -60,7 +60,7 @@
     owner: root
     group: root
     mode: "0400"
-  register: snapshot_secret_id
+  register: vault_snapshot_backup_secret_id
   no_log: true
   tags: [vault, backup]
 
@@ -117,7 +117,9 @@
 
 - name: Check whether the installed snapshot credentials passed an export
   ansible.builtin.copy:
-    content: "{{ (snapshot_role_id.checksum ~ ':' ~ snapshot_secret_id.checksum) | hash('sha256') }}"
+    content: >-
+      {{ (vault_snapshot_backup_role_id.checksum ~ ':' ~
+      vault_snapshot_backup_secret_id.checksum) | hash('sha256') }}
     dest: "{{ vault_snapshot_backup_runtime_dir }}/credentials/.verified-pair"
     owner: root
     group: root
@@ -125,22 +127,25 @@
   no_log: true
   tags: [vault, backup]
   check_mode: true
-  register: snapshot_verification
+  register: vault_snapshot_backup_verification
 
 - name: Run and verify an encrypted snapshot export now
   ansible.builtin.systemd_service:
     name: vault-encrypted-raft-backup.service
     state: started
   when: >-
-    vault_snapshot_backup_run_now | bool or snapshot_role_id.changed or snapshot_secret_id.changed
-    or snapshot_verification.changed
+    vault_snapshot_backup_run_now | bool or vault_snapshot_backup_role_id.changed
+    or vault_snapshot_backup_secret_id.changed
+    or vault_snapshot_backup_verification.changed
   register: vault_snapshot_backup_run
   no_log: true
   tags: [vault, backup]
 
 - name: Record the snapshot credential pair only after a successful export
   ansible.builtin.copy:
-    content: "{{ (snapshot_role_id.checksum ~ ':' ~ snapshot_secret_id.checksum) | hash('sha256') }}"
+    content: >-
+      {{ (vault_snapshot_backup_role_id.checksum ~ ':' ~
+      vault_snapshot_backup_secret_id.checksum) | hash('sha256') }}
     dest: "{{ vault_snapshot_backup_runtime_dir }}/credentials/.verified-pair"
     owner: root
     group: root

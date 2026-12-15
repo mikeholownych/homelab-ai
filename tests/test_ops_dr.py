@@ -158,7 +158,7 @@ def test_post_init_retries_backup_install_without_reissuing_credentials():
     assert backup["vars"]["vault_snapshot_backup_run_now"] is False
     tasks = yaml.safe_load(Path("roles/vault_snapshot_backup/tasks/main.yml").read_text())
     condition = next(t["when"] for t in tasks if t.get("register") == "vault_snapshot_backup_run")
-    for name in ("snapshot_role_id", "snapshot_secret_id"):
+    for name in ("vault_snapshot_backup_role_id", "vault_snapshot_backup_secret_id"):
         assert any(task.get("register") == name for task in tasks)
         assert name + ".changed" in condition
 
@@ -278,8 +278,8 @@ def test_backup_approle_partial_install_resumes_locally(tmp_path):
     play = yaml.safe_load(Path("playbooks/vault-post-init.yml").read_text())[-1]
     backup, = play["roles"]
     role_tasks = yaml.safe_load(Path("roles/vault_snapshot_backup/tasks/main.yml").read_text())
-    copies = [task for task in role_tasks if task.get("register") in {"snapshot_role_id", "snapshot_secret_id"}]
-    assert [task["register"] for task in copies] == ["snapshot_role_id", "snapshot_secret_id"]
+    copies = [task for task in role_tasks if task.get("register") in {"vault_snapshot_backup_role_id", "vault_snapshot_backup_secret_id"}]
+    assert [task["register"] for task in copies] == ["vault_snapshot_backup_role_id", "vault_snapshot_backup_secret_id"]
     for task in copies:
         params = task["ansible.builtin.copy"]
         assert params.pop("owner") == params.pop("group") == "root"
@@ -299,14 +299,14 @@ def test_backup_approle_partial_install_resumes_locally(tmp_path):
                      vault_snapshot_backup_runtime_dir=str(credentials.parent),
                      ansible_python_interpreter=sys.executable)
     condition = next(t["when"] for t in role_tasks if t.get("register") == "vault_snapshot_backup_run")
-    variables["snapshot_verification"] = {"changed": False}
+    variables["vault_snapshot_backup_verification"] = {"changed": False}
     # Stop the first installation after RoleID. Resume with unchanged handoff files.
     tasks = [copies[0]]
     for changed in ("true", "false"):
         tasks.extend(copies)
         tasks.append({"ansible.builtin.assert": {"that": [
-            "not snapshot_role_id.changed",
-            f"snapshot_secret_id.changed == {changed}",
+            "not vault_snapshot_backup_role_id.changed",
+            f"vault_snapshot_backup_secret_id.changed == {changed}",
             f"({condition}) == {changed}",
         ]}})
     fixture = tmp_path / "retry.yml"
@@ -375,7 +375,7 @@ print(json.dumps({'snapshot_handoff_changed': new}))
         params.pop("owner")
         params.pop("group")
     export = next(t for t in tasks if t.get("register") == "vault_snapshot_backup_run")
-    verification = [t for t in tasks if t.get("register") == "snapshot_verification"]
+    verification = [t for t in tasks if t.get("register") == "vault_snapshot_backup_verification"]
     for t in verification + tasks[tasks.index(export)+1:]:
         t["ansible.builtin.copy"].pop("owner")
         t["ansible.builtin.copy"].pop("group")
@@ -388,6 +388,7 @@ print(json.dumps({'snapshot_handoff_changed': new}))
     def run(interrupt, export_mode="ok"):
         variables = dict(ansible_become=False, ansible_python_interpreter=sys.executable,
                          vault_post_init_enabled=True, interrupt_workload=interrupt, export_mode=export_mode,
+                         snapshot_verification={"changed": False},
                          vault_post_init_handoff_dir=str(handoff.parent),
                          vault_snapshot_backup_runtime_dir=str(runtime))
         return subprocess.run([str(Path(sys.executable).with_name("ansible-playbook")), "-i", str(inventory),
