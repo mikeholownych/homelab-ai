@@ -169,7 +169,19 @@ This covers non-secret gateway state only. Vault recovery is separate.
 
 The 00:01 UTC scheduled backup failed importing httpx. The currently installed
 helper passed `PYTHONPATH="$PWD" .venv/bin/python -W error evaluations/backup_gateway_state.py --help`.
-A new successful service run and verification of its output remain outstanding.
+At 14:02 UTC `systemctl --user start aihost-gateway-backup.service` ran the
+installed unit on demand. It exited 0 at 14:03:39 UTC. The last 50 journal
+entries and directory listing confirmed seven snapshots retained, with only
+20261208T000436Z-88ff1bf383c4 pruned. The timer remained active.
+
+For 20261215T140212Z-096329fbcdb5 the receipt matched the T5820 host, the
+installed runner SHA-256 and the full 48-file gateway release digest below.
+The installed verify_snapshot checked inventory, hashes, state, attachments
+and chain. Count and head matched the receipt. A temporary restore appended
+one probe to 103617 records, preserving continuity and valid state JSON.
+Two legacy attachments were present, one attested by genesis. This verifies
+the managed backup and restore path on demand. The next timer run was not
+observed.
 
 ## Acceptance audit
 
