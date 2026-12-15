@@ -422,3 +422,36 @@ def test_forwarder_http_switch_requires_full_replay(monkeypatch):
             peer.shutdown()
             for thread in threads:
                 thread.join(timeout=1)
+
+
+@pytest.mark.parametrize("status,expected", [("draining", False), ("healthy", True)])
+def test_forwarder_operator_readiness(monkeypatch, status, expected):
+    import json
+
+    helper = runpy.run_path("scripts/aihost-failover-endpoint")
+    conn = Mock()
+    response = conn.getresponse.return_value
+    response.status = 200
+    response.read.return_value = json.dumps({"ready": True, "status": status}).encode()
+    connect = Mock(return_value=(conn, {}))
+    monkeypatch.setitem(helper["ops"], "gateway", connect)
+    assert helper["healthy"]("ai-ms-s1-max-01", "10.0.8.6") is expected
+    assert not connect.call_args.kwargs.get("peer")
+    conn.close.assert_called_once()
+
+
+def test_forwarder_models_use_operator(monkeypatch):
+    from email.message import Message
+
+    module = runpy.run_path("scripts/aihost-local-failover")
+    monkeypatch.setitem(module["helper"], "select", lambda: {"host": "ai-ms-s1-max-01"})
+    conn = Mock()
+    conn.getresponse.return_value.read1.return_value = b""
+    connect = Mock(return_value=(conn, {}))
+    monkeypatch.setitem(module["ops"], "gateway", connect)
+    request = Mock(command="GET", path="/v1/models", headers=Message())
+    request.headers["Authorization"] = "Bearer local"
+    request.server.authorization = b"Bearer local"
+    module["Forwarder"].forward(request)
+    assert not connect.call_args.kwargs.get("peer")
+    conn.request.assert_called_once()

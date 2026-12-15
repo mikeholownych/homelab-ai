@@ -80,7 +80,7 @@ class Forwarder(BaseHTTPRequestHandler):
         upstream = None
         started = False
         try:
-            upstream, headers = ops["gateway"](host, ops["HOSTS"][host], 300, peer=True)
+            upstream, headers = ops["gateway"](host, ops["HOSTS"][host], 300, peer=self.command == "POST")
             headers["Content-Type"] = "application/json"
             for name in REQUEST_HEADERS:
                 value = self.headers.get(name)
