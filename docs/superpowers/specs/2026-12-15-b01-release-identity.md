@@ -158,3 +158,18 @@ tests/test_ops_guards.py::test_loom_staging_retries reproduced grep accepting
 600000 for 60000. All 38 file tests then passed including five boot lines
 and four reload decisions. The read-only systemctl query has a local lint
 exception because systemd_service requires an action parameter.
+
+### Fast gate package source isolation
+
+Job 152801290048 at 09dc0789 failed with HTTP 403 from a third-party
+repository while Ubuntu Noble indexes were reachable. XERJ ahfast09dc0789apt
+located Prometheus at .github/workflows/fast-gate.yml:42–45. On Ubuntu
+24.04 both APT commands must use only ubuntu.sources, retain signature
+checks, leave runner configuration intact and stop if update fails.
+
+The regression at tests/test_ops_dr.py:582 observed an unrestricted
+apt-get update before the change. With the scoped arguments,
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_ops_dr.py -q --tb=short`
+passed 18 tests including an injected update failure. Ubuntu 24.04
+apt-get --print-uris update listed only Ubuntu sources and apt-get -s
+resolved Prometheus. No local package or source changes were applied.

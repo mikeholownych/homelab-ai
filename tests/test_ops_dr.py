@@ -562,3 +562,26 @@ def test_rotation_stops_before_delivery_on_superseded_receipt():
     env.filters["b64decode"] = lambda value: value
     selected = {"results": [{"item": "operator", "content": "other"}, {"item": "vmalert", "content": "verified"}]}
     assert env.from_string(copy["content"]).render(selected=selected) == "verified"
+
+
+def test_fast_gate_prometheus_sources(tmp_path):
+    workflow = yaml.safe_load(Path(".github/workflows/fast-gate.yml").read_text())
+    script = next(step["run"] for step in workflow["jobs"]["fast"]["steps"]
+                  if step["name"] == "Install Prometheus tooling")
+    sudo = tmp_path / "sudo"
+    sudo.write_text('#!/bin/sh\necho "$@"\nexit "$RESULT"\n')
+    sudo.chmod(0o755)
+    for result in (0, 42):
+        run = subprocess.run(["/bin/bash", "-e", "-c", script], text=True, capture_output=True,
+                             env={"PATH": str(tmp_path), "RESULT": str(result)})
+        assert run.returncode == result
+        commands = run.stdout.splitlines()
+        assert len(commands) == (1 if result else 2)
+        for command in commands:
+            assert command.startswith("apt-get ")
+            assert "-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources" in command
+            assert "-o Dir::Etc::sourceparts=-" in command
+            assert "allow-unauthenticated" not in command
+        assert commands[0].endswith(" update")
+        if not result:
+            assert commands[1].endswith(" install -y --no-install-recommends prometheus")
