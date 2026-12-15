@@ -117,6 +117,10 @@ def rotate(names: list[str], managed: set[str], generation: str) -> bool:
             candidate = secrets.token_hex(32)
         if candidate != current or entries[name]["token_sha256"] != digest(candidate):
             updates[name] = (path, marker, current, candidate, history)
+    # Reserve the full recovery scope before the first client rename.
+    if updates:
+        scope = ",".join(sorted(set(names)))
+        replace(CLIENTS / ".reload-pending", f"{generation}:{uuid.uuid4().hex}:{scope}")
     for name, (path, marker, current, value, history) in updates.items():
         checksum = digest(value)
         replace(marker, json.dumps({"id": generation, "digest": checksum, "superseded": history}))
@@ -124,8 +128,6 @@ def rotate(names: list[str], managed: set[str], generation: str) -> bool:
             replace(path, value + "\n")
         entries[name]["token_sha256"] = checksum
     if updates:
-        scope = ",".join(sorted(set(names)))
-        replace(CLIENTS / ".reload-pending", f"{generation}:{uuid.uuid4().hex}:{scope}")
         replace(REGISTRY, json.dumps(registry, indent=4, sort_keys=True) + "\n")
     elif (CLIENTS / ".reload-pending").exists():
         # A prior run may have renamed the registry but failed its directory sync.
@@ -139,13 +141,16 @@ def complete_reload(expected: str) -> bool:
     pending = CLIENTS / ".reload-pending"
     if not pending.exists() or pending.read_text() != expected:
         return False
-    # A successor can stop between publishing a client marker and replacing
-    # the global receipt. The old nonce alone cannot establish ownership.
+    # Older writers could advance markers before the receipt. New writers
+    # reserve scope first. Neither ordering proves that staging finished.
     generation = expected.split(":", 1)[0]
     registry = json.loads(REGISTRY.read_text())
     entries = {entry["client_id"]: entry["token_sha256"] for entry in registry["clients"]}
     for name in pending_clients():
-        marker = json.loads((CLIENTS / (".rotation-" + name)).read_text())
+        marker_path = CLIENTS / (".rotation-" + name)
+        if not marker_path.is_file():
+            return False
+        marker = json.loads(marker_path.read_text())
         token = CLIENTS / (name + ".token")
         if marker.get("id") != generation or token.is_symlink() or not token.is_file():
             return False

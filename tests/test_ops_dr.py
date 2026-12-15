@@ -585,3 +585,53 @@ def test_fast_gate_prometheus_sources(tmp_path):
         assert commands[0].endswith(" update")
         if not result:
             assert commands[1].endswith(" install -y --no-install-recommends prometheus")
+
+
+def test_rotation_reserves_scope_before_first_token(tmp_path, monkeypatch):
+    import importlib.util
+    import json
+    import pytest
+
+    spec = importlib.util.spec_from_file_location("rotation", "playbooks/files/rotate_clients.py")
+    rotation = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rotation)
+    monkeypatch.setattr(rotation.os, "fchown", lambda *_: None)
+    names = ["workload", "monitoring"]
+    for case in ("fresh", "expanded"):
+        root = tmp_path / case
+        root.mkdir()
+        rotation.CLIENTS = root
+        rotation.REGISTRY = root / "registry"
+        for name in names:
+            token = root / (name + ".token")
+            token.write_text("fixture")
+            token.chmod(0o600)
+        rotation.REGISTRY.write_text(json.dumps({"clients": [
+            {"client_id": name, "token_sha256": rotation.digest("fixture")} for name in names
+        ]}))
+        pending = root / ".reload-pending"
+        if case == "expanded":
+            rotation.rotate(["monitoring"], set(), "A")
+            old = pending.read_text()
+        first = root / "workload.token"
+        replace = rotation.replace
+
+        def interrupt(path, data):
+            replace(path, data)
+            if path == first:
+                raise OSError("interrupted")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(rotation, "replace", interrupt)
+            with pytest.raises(OSError, match="interrupted"):
+                rotation.rotate(names, set(), "B")
+        published = first.read_bytes()
+        with pytest.raises(ValueError, match="pending"):
+            rotation.rotate(["monitoring"], set(), "C")
+        if case == "expanded":
+            assert not rotation.complete_reload(old)
+        assert not rotation.complete_reload(pending.read_text())
+        assert rotation.rotate(names, set(), "B")
+        assert first.read_bytes() == published
+        assert rotation.complete_reload(pending.read_text())
+        assert not pending.exists()
