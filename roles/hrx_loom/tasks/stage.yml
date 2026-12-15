@@ -4,14 +4,14 @@
     argv: [cat, /sys/class/drm/card1/device/mem_info_gtt_total]
   changed_when: false
   check_mode: false
-  register: loom_gtt_total
+  register: hrx_loom_gtt_total
 
 - name: Reserve at least 12 GiB and 18 percent of GTT
   ansible.builtin.assert:
     that:
       - 0 < hrx_loom_memory_bytes | int <= 52 * 1073741824
-      - hrx_loom_memory_bytes | int * 100 <= loom_gtt_total.stdout | int * 82
-      - hrx_loom_memory_bytes | int + 12 * 1073741824 <= loom_gtt_total.stdout | int
+      - hrx_loom_memory_bytes | int * 100 <= hrx_loom_gtt_total.stdout | int * 82
+      - hrx_loom_memory_bytes | int + 12 * 1073741824 <= hrx_loom_gtt_total.stdout | int
       - hrx_loom_lockup_timeout_ms | int == 60000
 
 - name: Stage AMD GPU lockup timeout for the next boot
@@ -21,19 +21,25 @@
     content: >
       GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT
       amdgpu.lockup_timeout={{ hrx_loom_lockup_timeout_ms | int }}"
-  register: loom_grub_args
+  register: hrx_loom_grub_args
 
 - name: Check generated boot entries for the staged timeout
   ansible.builtin.command:
-    argv: [grep, -q, 'amdgpu.lockup_timeout={{ hrx_loom_lockup_timeout_ms | int }}', /boot/grub/grub.cfg]
-  register: loom_grub_check
-  failed_when: loom_grub_check.rc not in [0, 1]
+    argv:
+      - grep
+      - -Eq
+      - '^[[:space:]]*linux(efi|16)?[[:space:]].*[[:space:]]amdgpu[.]lockup_timeout={{
+        hrx_loom_lockup_timeout_ms | int }}([[:space:]]|$)'
+      - /boot/grub/grub.cfg
+  register: hrx_loom_grub_check
+  failed_when: hrx_loom_grub_check.rc not in [0, 1]
   changed_when: false
   check_mode: false
 
 - name: Regenerate GRUB entries without changing the running kernel
   ansible.builtin.command: /usr/sbin/update-grub
-  when: loom_grub_args.changed or loom_grub_check.rc == 1
+  changed_when: true
+  when: hrx_loom_grub_args.changed or hrx_loom_grub_check.rc == 1
 
 # The regular takeover path owns activation. Explicit staging changes only the next start.
 - name: Stage the verified service template without a restart handler
@@ -42,9 +48,20 @@
     dest: "/etc/systemd/system/{{ hrx_loom_service }}"
     mode: "0644"
   when: "'gpu_stage' in ansible_run_tags"
-  register: loom_unit_staged
+  register: hrx_loom_unit_staged
+
+# systemd_service requires a mutation option, even for status queries.
+- name: Inspect pending Loom metadata after staging
+  ansible.builtin.command:  # noqa command-instead-of-module
+    argv: [systemctl, show, --property=NeedDaemonReload, --value, "{{ hrx_loom_service }}"]
+  changed_when: false
+  check_mode: false
+  register: hrx_loom_reload_needed
+  when: "'gpu_stage' in ansible_run_tags"
 
 - name: Reload staged service metadata
   ansible.builtin.systemd_service:
     daemon_reload: true
-  when: loom_unit_staged.changed
+  when:
+    - "'gpu_stage' in ansible_run_tags"
+    - hrx_loom_unit_staged.changed or hrx_loom_reload_needed.stdout == 'yes'

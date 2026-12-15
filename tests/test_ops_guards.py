@@ -245,3 +245,35 @@ def test_canary_peer_topology_requires_both_identities(tmp_path, missing):
     assert not canary.renew(route, tmp_path, datetime.now(timezone.utc), probe)
     probe.assert_not_called()
     assert receipt.read_text() == "prior"
+
+
+def test_loom_staging_retries(tmp_path):
+    import subprocess
+    from jinja2 import Environment, StrictUndefined
+
+    tasks = yaml.safe_load((ROLES / "hrx_loom/tasks/stage.yml").read_text())
+    env = Environment(undefined=StrictUndefined)
+    check = next(t for t in tasks if t.get("ansible.builtin.command", {}).get("argv", [""])[0] == "grep")
+    config = tmp_path / "grub.cfg"
+    argv = [env.from_string(arg).render(hrx_loom_lockup_timeout_ms=60000)
+            for arg in check["ansible.builtin.command"]["argv"][:-1]]
+    for line, rc in [
+        ("  linux /vmlinuz amdgpu.lockup_timeout=600000", 1),
+        ("# linux /vmlinuz amdgpu.lockup_timeout=60000", 1),
+        ("linux /vmlinuz amdgpuXlockup_timeout=60000", 1),
+        ("  linux /vmlinuz amdgpu.lockup_timeout=60000 quiet", 0),
+        ("linuxefi /vmlinuz amdgpu.lockup_timeout=60000", 0),
+    ]:
+        config.write_text(line + "\n")
+        assert subprocess.run([*argv, config]).returncode == rc
+
+    reload_task = next(t for t in tasks if "ansible.builtin.systemd_service" in t)
+    conditions = [env.compile_expression(expr) for expr in reload_task["when"]]
+    for tags, changed, pending, expected in [
+        (["gpu_stage"], False, "yes", True),
+        (["gpu_stage"], False, "no", False),
+        (["gpu_stage"], True, "no", True),
+        (["all"], False, "yes", False),
+    ]:
+        assert all(expr(ansible_run_tags=tags, hrx_loom_unit_staged={"changed": changed},
+                        hrx_loom_reload_needed={"stdout": pending}) for expr in conditions) == expected

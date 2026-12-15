@@ -145,3 +145,16 @@ at lines 60–63 followed a separate timer operation at lines 35–40.
 test_watchdog_reload_after_all_dropins failed with two systemd operations.
 All 53 tests in tests/test_worker_watchdog.py now pass including all eight
 change combinations. Role lint and YAML lint passed.
+
+### Loom staging retry contract
+
+XERJ search loom_grub_check under loomstage907626e located
+roles/hrx_loom/tasks/stage.yml:29. At 907626e lines 26–36 accepted substring
+matches even in comments. Require an exact timeout argument on a Linux
+boot entry. Lines 39–50 must retry pending systemd metadata on explicit
+staging even after the template has converged. Never restart Loom.
+
+tests/test_ops_guards.py::test_loom_staging_retries reproduced grep accepting
+600000 for 60000. All 38 file tests then passed including five boot lines
+and four reload decisions. The read-only systemctl query has a local lint
+exception because systemd_service requires an action parameter.
