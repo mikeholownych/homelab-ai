@@ -115,3 +115,19 @@ merge result. All four cases failed safely before file-backed role writes.
 The whole file passed 14 tests and 14 subtests, including controller loss,
 explicit return and post-swap rescue. Production inventory syntax passed.
 This operator-run playbook requires no host installation. No live swap was performed.
+
+### D192 registry provenance
+
+The effective lifecycle entry and policy must match the repository files
+before commissioning or dispatch. An overridden registry entry, raw registry
+or alternate lifecycle file cannot authorize an uncommitted rollback or
+upgrade. Preserve normal selection of either committed target.
+
+XERJ b12up192491 located the registry loader at indexed upgrade.yml:5.
+On 24bd0fa, `.venv/bin/pytest tests/test_lifecycle_workflows.py -q --tb=short -k registry_provenance`
+accepted three uncommitted targets through entry, raw and file overrides.
+Both normal controls passed. The comparison at playbooks/upgrade.yml:61
+rejects all three and a changed policy in tests/test_lifecycle_workflows.py:294.
+The file passed 33 tests. The first five tasks also ran on localhost against
+the repository policy and real vLLM entry without dispatch. This assumes a
+trusted checkout. No live transition or pin change occurred.

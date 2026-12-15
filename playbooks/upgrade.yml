@@ -57,6 +57,20 @@
         upgrade_registry_entry: "{{ upgrade_lifecycle_raw.runtime_profiles[upgrade_component] }}"
       tags: [upgrade, rollback]
 
+    # Extra variables take precedence over both include_vars and set_fact.
+    - name: Verify effective authorization against the repository files
+      ansible.builtin.assert:
+        that:
+          - >-
+            upgrade_policy == (lookup('ansible.builtin.file',
+            playbook_dir ~ '/../policies/upgrades.yml') | from_yaml)
+          - >-
+            upgrade_registry_entry == (lookup('ansible.builtin.file',
+            playbook_dir ~ '/../inventory/production/group_vars/gpu.yml')
+            | from_yaml).runtime_profiles[upgrade_component]
+        fail_msg: Lifecycle authorization differs from repository policy or registry.
+      tags: [upgrade, rollback]
+
     # Commissioning gate: readiness derives from on-host commissioning evidence,
     # never from hand-edited registry pins. Live validators auto-grant physical
     # acceptance on a physical pass; commission.yml persists phase checkpoints

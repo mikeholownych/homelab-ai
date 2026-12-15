@@ -285,3 +285,49 @@ def test_lifecycle_tag_promotes_pytorch_with_role_defaults(tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
     assert (tmp_path / "current").resolve() == target
     assert (tmp_path / "previous").resolve() == old
+
+
+@pytest.mark.parametrize("mode,override", [
+    ("rollback", "entry"), ("upgrade", "raw"), ("rollback", "file"),
+    ("upgrade", "policy"), ("upgrade", None), ("rollback", None),
+])
+def test_transition_registry_provenance(tmp_path, mode, override):
+    import subprocess
+    import sys
+
+    transition = load_yaml("playbooks/upgrade.yml")[0]
+    tasks = transition["tasks"]
+    # Run the actual registry and authorization tasks without host discovery or dispatch.
+    start = next(i for i, t in enumerate(tasks) if t["name"].startswith("Resolve on-host"))
+    end = next(i for i, t in enumerate(tasks) if t["name"].startswith("Resolve the transition"))
+    transition.update(hosts="localhost", connection="local", gather_facts=False, become=False,
+                      tasks=tasks[:start] + tasks[end:-1])
+    play = tmp_path / "playbooks/upgrade.yml"
+    play.parent.mkdir()
+    play.write_text(yaml.safe_dump([transition]))
+    (tmp_path / "policies").symlink_to(REPO_ROOT / "policies")
+    registry = tmp_path / "inventory/production/group_vars/gpu.yml"
+    registry.parent.mkdir(parents=True)
+
+    def profiles(version: str) -> dict:
+        return {"runtime_profiles": {"vllm": {"candidate": version, "previous_known_good": version}}}
+
+    registry.write_text(yaml.safe_dump(profiles("committed")))
+    alternate = tmp_path / "alternate.yml"
+    alternate.write_text(yaml.safe_dump(profiles("other")))
+    values = dict(upgrade_component="vllm", upgrade_mode=mode,
+                  upgrade_version="other" if override else "committed")
+    if override == "policy":
+        values["upgrade_policy"] = {"lifecycle_components": {"vllm": {}}}
+    elif override == "entry":
+        values["upgrade_registry_entry"] = profiles("other")["runtime_profiles"]["vllm"]
+    elif override == "raw":
+        values["upgrade_lifecycle_raw"] = profiles("other")
+    elif override == "file":
+        values["upgrade_lifecycle_file"] = str(alternate)
+    run = subprocess.run([str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,",
+                          str(play), "--tags", mode, "-e", json.dumps(values)],
+                         cwd=tmp_path, capture_output=True, text=True, timeout=30)
+    assert (run.returncode == 0) == (override is None), run.stdout + run.stderr
+    if override:
+        assert "Lifecycle authorization differs from repository" in run.stdout
