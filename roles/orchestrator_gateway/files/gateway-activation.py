@@ -195,9 +195,15 @@ class Activation:
 
     def target_files_intact(self, value):
         try:
-            return all(not Path(path).is_symlink() and hashlib.sha256(Path(path).read_bytes()).hexdigest() == expected
-                       for path, expected in value.get('target_files', {}).items()) and bool(value.get('target_files'))
-        except OSError:
+            hashes = value['target_files']
+            entries = value['files']
+            if (not isinstance(hashes, dict) or len(hashes) != 3 or len(entries) != 3
+                    or hashes.keys() != {entry['path'] for entry in entries}):
+                return False
+            return all(not Path(path).is_symlink() and Path(path).is_file()
+                       and hashlib.sha256(Path(path).read_bytes()).hexdigest() == expected
+                       for path, expected in hashes.items())
+        except (KeyError, OSError, TypeError, ValueError):
             return False
 
     def baseline_files_intact(self, value):
@@ -210,7 +216,8 @@ class Activation:
                 if path.is_symlink():
                     return False
                 if entry['exists']:
-                    if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != entry['sha256']:
+                    if (not path.is_file() or stat.S_IMODE(path.stat().st_mode) != entry['mode']
+                            or hashlib.sha256(path.read_bytes()).hexdigest() != entry['sha256']):
                         return False
                 elif path.exists():
                     return False
@@ -218,10 +225,24 @@ class Activation:
         except (KeyError, OSError, TypeError, ValueError):
             return False
 
+    def stable_health(self, value: dict, release: str, excluded: str | None) -> bool:
+        unit = value['unit']
+        invocation = self.control('show', unit, '-p', 'InvocationID', '--value')
+        return bool(invocation and invocation != excluded
+                    and self.control('show', unit, '-p', 'ActiveState', '--value') == 'active'
+                    and self.ready(value, release)
+                    and self.control('show', unit, '-p', 'ActiveState', '--value') == 'active'
+                    and self.control('show', unit, '-p', 'InvocationID', '--value') == invocation)
+
+    def baseline_ready(self, value):
+        return (self.stable_health(value, value['previous_release'], value.get('restart_from'))
+                and self.baseline_files_intact(value))
+
     def target_ready(self, value):
-        invocation = self.control('show', value['unit'], '-p', 'InvocationID', '--value')
-        return bool(invocation and invocation != value.get('armed_invocation', value['previous_invocation'])
-                    and self.target_files_intact(value) and self.ready(value, value['target_release']))
+        excluded = value.get('armed_invocation', value['previous_invocation'])
+        return (self.target_files_intact(value)
+                and self.stable_health(value, value['target_release'], excluded)
+                and self.target_files_intact(value))
 
     def commit(self, transaction_id=None):
         if not self.pending.exists():
@@ -246,6 +267,19 @@ class Activation:
         atomic_json(self.root / 'last.json', receipt)
         return receipt
 
+    @staticmethod
+    def can_finish(value, status):
+        """Match terminal receipts to the durable phase preceding cleanup."""
+        phase = value['phase']
+        if status == 'accepted':
+            return phase in ('activating', 'failed') and bool(value.get('target_files'))
+        if status == 'restored':
+            return bool(value.get('previous_release')) and (
+                phase == 'failed' or (phase == 'recovering' and value.get('step') == 'verify')
+            )
+        return (status == 'stopped_first_install' and phase == 'recovering'
+                and value.get('step') == 'start' and value.get('previous_release') is None)
+
     def recover(self, force=False):
         if not self.pending.exists():
             return {'status': 'idle'}
@@ -260,8 +294,17 @@ class Activation:
             return receipt
         last = self.root / 'last.json'
         if last.exists():
-            receipt = json.loads(last.read_text())
-            if receipt.get('id') == value['id'] and receipt.get('status') in ('accepted', 'restored', 'stopped_first_install'):
+            try:
+                receipt = json.loads(last.read_text())
+            except (ValueError, RecursionError):
+                # Historical output cannot supersede a readable pending transaction.
+                receipt = None
+            if (isinstance(receipt, dict)
+                    and all(key in receipt and receipt[key] == value[key]
+                            for key in ('id', 'target_release', 'previous_release'))
+                    and type(receipt.get('finished_at')) in (int, float)
+                    and 0 <= receipt["finished_at"] < float("inf")
+                    and self.can_finish(value, receipt.get('status'))):
                 shutil.rmtree(self.pending)
                 sync_dir(self.root)
                 return receipt
@@ -279,9 +322,7 @@ class Activation:
             try:
                 if self.target_ready(value):
                     return self.finish(value, 'accepted')
-                if (value.get('previous_release')
-                        and self.control('show', value['unit'], '-p', 'ActiveState', '--value') == 'active'
-                        and self.ready(value, value['previous_release'])):
+                if value.get('previous_release') and self.baseline_ready(value):
                     return self.finish(value, 'restored')
             except Exception:
                 pass
@@ -306,17 +347,24 @@ class Activation:
                 value.update(phase='recovering', step='files', recovery_deadline=self.clock() + value['activation_timeout'],
                              reload_needed=current_hash != old_hash or staged_hash != old_hash)
                 self.write(value)
-            if value['step'] == 'files':
+            if value['step'] in ('files', 'restore_files'):
                 # Validate the whole baseline before restoring any of it.
                 for entry in value['files']:
                     if entry['exists'] and hashlib.sha256((self.pending / entry['file']).read_bytes()).hexdigest() != entry['sha256']:
                         raise ValueError('activation baseline digest mismatch')
-                if not value['files'][0]['exists']:
+                if value['step'] == 'files' and not value['files'][0]['exists']:
                     # A first installation has nothing to roll back to. Stop before removing the new unit.
                     loaded = self.control('show', value['unit'], '-p', 'LoadState', '--value')
                     if loaded != 'not-found':
                         self.control('stop', '--no-block', value['unit'])
                         self.control('disable', value['unit'])
+                    value['step'] = 'restore_files'
+                    self.write(value)
+                if (not value['files'][0]['exists']
+                        and self.control('show', value['unit'], '-p', 'ActiveState', '--value') != 'inactive'):
+                    if self.clock() >= value['recovery_deadline']:
+                        raise RuntimeError('first installation did not stop within its recovery bound')
+                    return {'status': 'recovering', 'id': value['id']}
                 for entry in value['files']:
                     path = Path(entry['path'])
                     if path.is_symlink():
@@ -338,14 +386,21 @@ class Activation:
                 self.write(value)
             if value['step'] == 'start':
                 if not value['files'][0]['exists']:
+                    if (self.control('show', value['unit'], '-p', 'ActiveState', '--value') != 'inactive'
+                            or not self.baseline_files_intact(value)):
+                        raise RuntimeError('first installation rollback could not be verified')
                     return self.finish(value, 'stopped_first_install')
                 invocation = self.control('show', value['unit'], '-p', 'InvocationID', '--value')
                 if not (invocation == value['previous_invocation'] and self.ready(value, value['previous_release'])):
+                    value['restart_from'] = invocation
+                    self.write(value)
                     self.control('reset-failed', value['unit'])
                     self.control('restart', '--no-block', value['unit'])
                 value['step'] = 'verify'
                 self.write(value)
-            if self.ready(value, value['previous_release']):
+            if not self.baseline_files_intact(value):
+                raise ValueError('restored activation files have changed')
+            if self.baseline_ready(value):
                 return self.finish(value, 'restored')
             state = self.control('show', value['unit'], '-p', 'ActiveState', '--value')
             if state == 'failed' or self.clock() >= value['recovery_deadline']:

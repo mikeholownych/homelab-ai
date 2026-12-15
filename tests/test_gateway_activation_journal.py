@@ -286,3 +286,197 @@ def test_real_ansible_template_comparison_recognizes_an_unchanged_activation(tmp
     result = subprocess.run([str(Path(sys.executable).parent / 'ansible-playbook'), '-i', 'localhost,', '-c', 'local', str(play)],
                             cwd=ROOT, text=True, capture_output=True, timeout=45)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_first_install_waits_for_observed_stop(tmp_path):
+    f = Fixture(tmp_path)
+    for path in f.paths:
+        path.unlink()
+    f.begin()
+    f.write_target()
+    f.journal.arm()
+    assert f.journal.recover(force=True)['status'] == 'recovering'
+    assert all(path.exists() for path in f.paths)
+    f.state = 'deactivating'
+    assert f.journal.recover()['status'] == 'recovering'
+    assert sum(call[0] == 'stop' for call in f.calls) == 1
+    f.state = 'inactive'
+    assert f.journal.recover()['status'] == 'stopped_first_install'
+    assert not f.journal.pending.exists()
+    assert not any(path.exists() for path in f.paths)
+
+
+def test_first_install_stop_timeout_retains_journal(tmp_path):
+    f = Fixture(tmp_path)
+    for path in f.paths:
+        path.unlink()
+    f.begin()
+    f.write_target()
+    f.journal.recover(force=True)
+    f.now += 31
+    assert f.journal.recover()['status'] == 'manual_attention'
+    assert f.journal.pending.exists()
+
+
+def test_async_same_release_restart_requires_replacement_even_after_timeout(tmp_path):
+    f = Fixture(tmp_path)
+    f.begin('old')
+    f.write_target('old')
+    f.journal.arm()
+    f.invocation = 'bad-config'
+
+    def queued(*args):
+        if args[0] == 'restart':
+            f.calls.append(args)
+            return ''
+        return f.control(*args)
+
+    f.journal.control = queued
+    assert f.journal.recover(force=True)['status'] == 'recovering'
+    f.now += 31
+    assert f.journal.recover()['status'] == 'manual_attention'
+    assert f.journal.recover()['status'] == 'manual_attention'
+    f.invocation = 'restored-config'
+    assert f.journal.recover()['status'] == 'restored'
+    assert sum(call[0] == 'restart' for call in f.calls) == 1
+
+
+@pytest.mark.parametrize('drift', ['content', 'mode'])
+def test_delayed_restore_rechecks_baseline(tmp_path, drift):
+    f = Fixture(tmp_path)
+    f.begin()
+    f.write_target()
+    f.journal.arm()
+    f.invocation = 'bad'
+    f.delay_restart = True
+    assert f.journal.recover(force=True)['status'] == 'recovering'
+    if drift == 'content':
+        f.write_target()
+    else:
+        f.paths[1].chmod(0o666)
+    f.state = 'active'
+    assert f.journal.recover()['status'] == 'manual_attention'
+    assert f.journal.pending.exists()
+
+
+@pytest.mark.parametrize('receipt', ['{', 'null', '[]', pytest.param('[' * 20000, id='nested')])
+def test_malformed_history_does_not_block_valid_pending_recovery(tmp_path, receipt):
+    f = Fixture(tmp_path)
+    tx = f.begin()
+    f.write_target()
+    (f.journal.root / 'last.json').write_text(receipt)
+    assert f.journal.recover(force=True)['status'] == 'restored'
+    f.assert_restored()
+    assert json.loads((f.journal.root / 'last.json').read_text())['id'] == tx['id']
+
+
+def test_partial_receipt_cannot_discard_matching_pending_activation(tmp_path):
+    f = Fixture(tmp_path)
+    tx = f.begin()
+    f.write_target()
+    (f.journal.root / 'last.json').write_text(json.dumps({'id': tx['id'], 'status': 'accepted'}))
+    assert f.journal.recover(force=True)['status'] == 'restored'
+    f.assert_restored()
+
+
+def test_nonfinite_receipt_cannot_discard_pending_activation(tmp_path):
+    f = Fixture(tmp_path)
+    f.begin()
+    f.write_target()
+    receipt = dict(f.journal.read(), status='accepted', finished_at=float('nan'))
+    (f.journal.root / 'last.json').write_text(json.dumps(receipt))
+    assert f.journal.recover(force=True)['status'] == 'restored'
+    f.assert_restored()
+
+
+@pytest.mark.parametrize("armed,status", [
+    (False, "accepted"), (False, "restored"), (False, "stopped_first_install"),
+    (True, "restored"), (True, "stopped_first_install"),
+])
+def test_impossible_receipt_cannot_discard_pending_baseline(tmp_path, armed, status):
+    f = Fixture(tmp_path)
+    f.begin()
+    f.write_target()
+    if armed:
+        f.journal.arm()
+    pending = f.journal.read()
+    receipt = {key: pending[key] for key in ("id", "previous_release", "target_release")}
+    receipt.update(status=status, finished_at=f.now)
+    (f.journal.root / "last.json").write_text(json.dumps(receipt))
+    assert f.journal.recover(force=True)["status"] == "restored"
+    f.assert_restored()
+    assert f.journal.recover()["status"] == "idle"
+
+
+def test_restored_receipt_survives_interrupted_cleanup(tmp_path, monkeypatch):
+    f = Fixture(tmp_path)
+    f.begin()
+    f.write_target()
+    with monkeypatch.context() as patch:
+        patch.setattr(module.shutil, "rmtree", lambda _: (_ for _ in ()).throw(SystemExit()))
+        with pytest.raises(SystemExit):
+            f.journal.recover(force=True)
+    f.assert_restored()
+    f.calls.clear()
+    assert f.journal.recover()["status"] == "restored"
+    assert not f.calls
+    assert not f.journal.pending.exists()
+
+
+@pytest.mark.parametrize('drift', ['invocation', 'state', 'content', 'partial'])
+def test_target_rechecks_after_health(tmp_path, drift):
+    f = Fixture(tmp_path)
+    tx = f.begin()
+    f.write_target()
+    f.journal.arm()
+    f.invocation = f.release = 'new'
+    armed = f.journal.read()
+    if drift == 'partial':
+        f.journal.write(dict(armed, target_files=dict(list(armed['target_files'].items())[:1])))
+
+    def race(url):
+        response = f.health(url)
+        if drift == 'invocation':
+            f.invocation = 'replacement'
+        elif drift == 'state':
+            f.state = 'deactivating'
+        elif drift == 'content':
+            f.paths[1].write_text('changed')
+        return response
+
+    f.journal.check_health = race
+    with pytest.raises(ValueError, match='not strictly ready'):
+        f.journal.commit(tx['id'])
+    assert f.journal.pending.exists() and not (f.journal.root / 'last.json').exists()
+    f.journal.check_health = f.health
+    f.state = 'active'
+    f.write_target()
+    if drift == 'partial':
+        f.journal.write(armed)
+    assert f.journal.commit(tx['id'])['status'] == 'accepted'
+    assert f.journal.commit(tx['id'])['status'] == 'accepted'
+
+
+def test_restore_rechecks_after_health(tmp_path):
+    f = Fixture(tmp_path)
+    f.begin()
+    f.write_target()
+    f.journal.arm()
+    f.invocation = 'bad'
+    f.delay_restart = True
+    assert f.journal.recover(force=True)['status'] == 'recovering'
+
+    def race(url):
+        response = f.health(url)
+        f.state = 'deactivating'
+        return response
+
+    f.state = 'active'
+    f.journal.check_health = race
+    assert f.journal.recover()['status'] == 'recovering'
+    assert f.journal.pending.exists() and not (f.journal.root / 'last.json').exists()
+    f.state = 'active'
+    f.journal.check_health = f.health
+    assert f.journal.recover()['status'] == 'restored'
+    assert f.journal.recover()['status'] == 'idle'
+    assert sum(call[0] == 'restart' for call in f.calls) == 1
