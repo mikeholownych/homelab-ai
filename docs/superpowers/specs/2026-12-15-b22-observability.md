@@ -123,3 +123,31 @@ does not prove firing or recovery delivery. The notifier digest matched.
 `.venv/bin/pytest tests/test_observability_as_code.py -q --tb=short` passed
 19 tests. Evidence sync remains disabled without a configured destination
 (roles/monitoring/defaults/main.yml:17–19).
+
+### D462 installed notifier through Loki
+
+At 6401c2a, the Grafana-only Ansible replay ran the installed notifier
+(SHA-256 3a56a593cdb260ac820fb37efeb5e9bc041f93e3b39308610afca29129ff0d51)
+in a transient DynamicUser service with private temporary state, journal
+output, priority prefixes and loopback-only networking. The four evaluator
+replies followed tests/test_observability_as_code.py:247–289 for one
+synthetic gateway. Firing, repeated firing, evaluator error with an empty
+list, and successful empty list yielded saved set sizes 1, 1, 1, 0.
+The evaluator error returned nonzero. Only the first and fourth calls
+emitted transitions, at journal priorities 2 and 5.
+
+The installed Loki query_range endpoint returned exactly two events for
+the following LogQL query with limit 8.
+
+```logql
+{job="systemd-journal",unit="b22-synthetic-1797354935.service"} |= "instance=b22-synthetic.invalid"
+```
+
+| Loki timestamp (ns) | level | transition |
+| --- | --- | --- |
+| 1797354937683241000 | crit | FIRING OrchestratorGatewayDown |
+| 1797354938121917000 | notice | RESOLVED OrchestratorGatewayDown |
+
+This verifies the independent journal path through Alloy to Loki. The
+production timer and its state were untouched. No real gateway outage,
+VMAlert rule evaluation or external webhook delivery was exercised.
