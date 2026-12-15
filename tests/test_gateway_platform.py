@@ -990,6 +990,38 @@ def test_provider_send_enforces_budget(monkeypatch, cancelled):
         connection.request.assert_not_called()
 
 
+@pytest.mark.parametrize("outcome", ["cancel", "deadline", "active"])
+def test_provider_rechecks_budget_after_connection_setup(monkeypatch, outcome: str) -> None:
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from orchestrator_runtime import stream_adapter
+
+    cancel = threading.Event()
+    connection = Mock()
+    connection.getresponse.return_value.status = 200
+    connection.getresponse.return_value.read.return_value = b"ok"
+    clock = [0.0]
+
+    def connect(*args, **kwargs):
+        if outcome == "cancel":
+            cancel.set()
+        elif outcome == "deadline":
+            clock[0] = 1.0
+        return connection
+
+    monkeypatch.setattr(stream_adapter, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr("http.client.HTTPConnection", connect)
+    adapter = OpenAIProviderAdapter("http://localhost", "")
+    if outcome == "active":
+        assert adapter._send("/chat", b"{}", {}, 1.0, cancel) == (200, b"ok")
+        connection.request.assert_called_once()
+    else:
+        with pytest.raises(stream_adapter.RequestCancelled if outcome == "cancel" else TimeoutError):
+            adapter._send("/chat", b"{}", {}, 1.0, cancel)
+        connection.request.assert_not_called()
+    connection.close.assert_called_once()
+
+
 def test_unexpected_listener_exit_runs_cleanup_and_fails():
     script = """
 from orchestrator_gateway.__main__ import serve_until_stopped
