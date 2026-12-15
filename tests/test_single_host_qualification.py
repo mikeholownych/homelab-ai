@@ -135,7 +135,12 @@ def test_worker_rotation_restart_set(worker_tasks, tmp_path):
     run = subprocess.run(cmd, cwd=tmp_path, env=dict(os.environ, ANSIBLE_BECOME="false"),
                          text=True, capture_output=True, timeout=30)
     assert run.returncode == 0, run.stdout + run.stderr
-    assert "item.name in inference_service_changed" in start["state"]
+    from jinja2 import Environment, StrictUndefined
+
+    state = Environment(undefined=StrictUndefined).from_string(start["state"])
+    assert [state.render(item=w, inference_service_changed=["rotated", "unit"]) for w in workers] == [
+        "restarted", "started", "restarted"
+    ]
     for worker in workers:
         assert Path(worker["env_file"]).read_text() == "KEY=new\n"
     # Simulate an interrupted run with the environment already written.
@@ -190,6 +195,17 @@ def test_worker_probe_requires_exact_id(worker_tasks, body, ready, tmp_path, aut
     run = subprocess.run(["/bin/bash", "-c", stub + script], cwd=tmp_path, timeout=5,
                          env=dict(os.environ, REPLY_BODY=body), capture_output=True)
     assert (run.returncode == 0) == ready
+
+
+@pytest.mark.parametrize("worker,required", [({}, True), ({"wait": True}, True), ({"wait": False}, False)])
+def test_worker_probe_respects_wait_opt_out(worker_tasks, worker, required):
+    from jinja2 import Environment, StrictUndefined
+
+    probe = next(task for task in worker_tasks.values() if task["name"].startswith("Wait for the worker API"))
+    env = Environment(undefined=StrictUndefined)
+    env.filters["bool"] = bool
+    assert all(env.compile_expression(expr)(item=worker, inference_service_enabled=True)
+               for expr in probe["when"]) == required
 
 
 def test_retirement_propagates_stop_failure(worker_tasks):
