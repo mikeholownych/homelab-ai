@@ -196,3 +196,18 @@ D145–D149 offline replay against 6133646 failed all seven selected cases. Two 
 D481 and D482 must reject ambiguous JSON objects. A second finish_reason must never override a length termination in either probe.
 
 D481 and D482 offline replay against 6133646 produced 12 failures and two passes in the selected answer, ping termination and duplicate finish tests. Both conflicting finish cases still passed invalid responses before the decoder change at scripts/synthetic-canary:46–56. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_aiops.py -q --tb=short` passed 67 cases with one Starlette TestClient deprecation warning. No live canary was run.
+
+## D016 follow-up on ambiguous tool arguments
+
+Reject repeated object keys and non-JSON constants anywhere in a function's
+arguments. A valid final path must never conceal a contradictory earlier
+path. Reject the whole turn before executing even its first valid edit.
+
+XERJ ahb07drain82173 returned runtime telemetry at runtime.py:2337,
+so the local validation boundary governs. Five new cases at
+tests/test_engx_qualification.py:260 failed on ff7eda5. The first edit
+reached the stub writer despite the malformed second call.
+evaluations/engx/qualify.py:165 now applies the duplicate-key and
+constant checks at :529–545 before the loop dispatches any calls.
+`.venv/bin/pytest tests/test_engx_qualification.py -q --tb=short`
+passed all 67 cases offline, including single and parallel scoring.

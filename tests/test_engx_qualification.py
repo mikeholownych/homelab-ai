@@ -248,3 +248,24 @@ def test_structured_output_requires_no_tool_calls(calls, expected):
     response = reply(text='{"severity":"high","files":[],"summary":"wrong total"}')
     response[1]["choices"][0]["message"]["tool_calls"] = calls
     assert q.check_structured(gateway(response))["pass"] is expected
+
+
+@pytest.mark.parametrize("raw", [
+    '{"path":"other.py","path":"invoice.py"}',
+    '{"path":"invoice.py","meta":{"n":1,"n":2}}',
+    '{"path":"invoice.py","meta":NaN}',
+    '{"path":"invoice.py","meta":Infinity}',
+    '{"path":"invoice.py","meta":-Infinity}',
+])
+def test_ambiguous_arguments_reject_entire_turn(raw, monkeypatch):
+    bad = call("read_file", path="invoice.py")
+    bad["id"] = "second"
+    bad["function"]["arguments"] = raw
+    writes = []
+    monkeypatch.setattr(q, "write_tree", lambda root, files: writes.append(files))
+    monkeypatch.setattr(q, "sandbox_pytest", lambda *args: (True, "fixture"))
+    result = q.check_loop(gateway(reply(WRITE, bad), reply(text="Fixed.")), max_steps=2)
+    assert {"invoice.py": "fixture"} not in writes
+    assert not result["pass"]
+    assert not q.check_single(gateway(reply(bad)))["pass"]
+    assert not q.check_parallel(gateway(reply(TEST_READ, bad)))["pass"]

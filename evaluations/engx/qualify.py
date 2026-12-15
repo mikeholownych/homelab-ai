@@ -162,11 +162,8 @@ def well_formed(call, names, tools=TOOLS):
     raw = function.get("arguments")
     if schema is None or not isinstance(raw, str):
         return False
-    try:
-        args = json.loads(raw)
-    except (ValueError, RecursionError):
-        return False
-    if not isinstance(args, dict) or not all(key in args for key in schema["required"]):
+    args = _json_or_none(raw)
+    if args is None or not all(key in args for key in schema["required"]):
         return False
     for key, spec in schema["properties"].items():
         if key in args and spec.get("type") == "string" and not isinstance(args[key], str):
@@ -536,10 +533,13 @@ def _json_or_none(text: object) -> dict | None:
             raise ValueError("duplicate JSON key")
         return fields
 
+    def reject_constant(value: str) -> None:
+        raise ValueError(f"invalid JSON constant: {value}")
+
     if not isinstance(text, str):
         return None
     try:
-        parsed = json.loads(text, object_pairs_hook=unique_object)
+        parsed = json.loads(text, object_pairs_hook=unique_object, parse_constant=reject_constant)
         return parsed if isinstance(parsed, dict) else None
     except (ValueError, RecursionError):
         return None
