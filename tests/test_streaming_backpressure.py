@@ -43,7 +43,11 @@ class InfiniteStreamAdapter:
         return {"content": "done", "tool_calls": []}
 
 
-def test_asgi_streaming_client_disconnect_cancels_worker(tmp_path):
+@pytest.mark.parametrize(("endpoint", "payload"), [
+    ("/v1/chat/completions", {"messages": [{"role": "user", "content": "hi"}]}),
+    ("/v1/responses", {"input": "hi"}),
+])
+def test_asgi_streaming_client_disconnect_cancels_worker(tmp_path, endpoint, payload):
     """Verify that when a client abruptly closes its TCP socket mid-stream, the upstream worker is canceled immediately."""
     w1 = worker("w1")
     adapter = InfiniteStreamAdapter()
@@ -61,33 +65,39 @@ def test_asgi_streaming_client_disconnect_cancels_worker(tmp_path):
     while not wrapper.server.started and time.monotonic() < deadline:
         time.sleep(0.01)
 
-    port = wrapper.server.servers[0].sockets[0].getsockname()[1]
     try:
-        s = socket.socket()
-        s.connect(("127.0.0.1", port))
-        body = json.dumps({"model": "engineering/w1", "messages": [{"role": "user", "content": "hi"}], "stream": True})
+        assert wrapper.server.started
+        port = wrapper.server.servers[0].sockets[0].getsockname()[1]
+        body = json.dumps({"model": "engineering/w1", **payload, "stream": True})
         req = (
-            f"POST /v1/chat/completions HTTP/1.1\r\n"
+            f"POST {endpoint} HTTP/1.1\r\n"
             f"Host: 127.0.0.1:{port}\r\n"
             f"Authorization: Bearer test-secret-token\r\n"
             f"Content-Type: application/json\r\n"
             f"Content-Length: {len(body)}\r\n\r\n{body}"
         )
-        s.sendall(req.encode())
-        data = s.recv(512)
-        assert b"200 OK" in data
-        # Abruptly close socket mid-stream
-        s.close()
+        with socket.create_connection(("127.0.0.1", port), timeout=3) as client:
+            client.sendall(req.encode())
+            data = bytearray()
+            deadline = time.monotonic() + 3
+            while b"token " not in data:
+                remaining = deadline - time.monotonic()
+                assert remaining > 0 and len(data) < 65536
+                client.settimeout(remaining)
+                chunk = client.recv(4096)
+                assert chunk, "stream closed before first content token"
+                data.extend(chunk)
+            assert b"200 OK" in data and b"data:" in data
+            assert runtime.admission.inflight("w1") == 1
 
-        # Wait for cancellation signal to reach adapter
-        cancel_deadline = time.monotonic() + 3.0
-        while not adapter.cancelled and time.monotonic() < cancel_deadline:
-            time.sleep(0.05)
-
-        assert adapter.cancelled is True
+        assert runtime.wait_idle(3)
+        assert adapter.cancelled
+        assert runtime.admission.inflight("w1") == runtime.inflight_count() == 0
+        assert runtime.admission.queue_depth() == 0
     finally:
         wrapper.shutdown()
         thread.join(timeout=3.0)
+        assert not thread.is_alive()
 
 
 def test_asgi_streaming_normal_consumption(tmp_path):
