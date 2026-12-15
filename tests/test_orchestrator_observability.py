@@ -26,6 +26,8 @@ from http import HTTPStatus
 from http.client import HTTPConnection
 from typing import Any
 
+import pytest
+
 try:
     from prometheus_client.parser import text_string_to_metric_families
     HAS_PROMETHEUS_CLIENT = True
@@ -347,6 +349,7 @@ def test_gateway_health_and_metrics_endpoints(tmp_path):
         conn.close()
     finally:
         server.shutdown()
+        server.server_close()
         thread.join(timeout=2)
 
 
@@ -403,6 +406,7 @@ def test_gateway_monitoring_authentication_boundary(tmp_path):
         conn.close()
     finally:
         server.shutdown()
+        server.server_close()
         thread.join(timeout=2)
 
 
@@ -567,6 +571,7 @@ def test_concurrency_and_scrape_isolation(tmp_path):
         assert metrics.inference_requests_total.get(status="received") == 10.0
     finally:
         server.shutdown()
+        server.server_close()
         thread.join(timeout=2)
 
 
@@ -616,6 +621,7 @@ def test_security_no_credential_or_prompt_disclosure(tmp_path):
         assert secret_token not in metrics_text
     finally:
         server.shutdown()
+        server.server_close()
         thread.join(timeout=2)
 
 
@@ -654,3 +660,123 @@ def test_bounded_label_cardinality():
                 clean_v = v.strip('"')
                 assert len(clean_v) < 64
                 assert " " not in clean_v
+
+
+def single_worker_runtime(tmp_path, ttl=600):
+    return OrchestratorRuntime(CapabilityRegistry([make_worker("w1", ttl_seconds=ttl)]),
+                               {"w1": InMemoryAdapter("ok")}, EvidenceStore(tmp_path / "health.jsonl"))
+
+
+def test_stale_observation_blocks_dispatch_until_refreshed(tmp_path):
+    runtime = single_worker_runtime(tmp_path)
+    health = runtime.health
+    health._states["w1"].last_observed_timestamp -= health.max_freshness_seconds + 1
+    request = {"model": "engineering/w1", "messages": [{"role": "user", "content": "hello"}]}
+    assert health.check(strict=True)[0] == 503
+    assert runtime.complete(request)["status"] != "ok"
+    assert runtime.adapters["w1"].calls == 0
+    health.record_worker_observation("w1", True)
+    assert runtime.complete(request)["status"] == "ok"
+
+
+def test_expired_worker_is_not_a_ready_route(tmp_path):
+    runtime = single_worker_runtime(tmp_path, -1)
+    code, payload = runtime.health.check(strict=True)
+    assert code == 503
+    assert not payload["ready"] and not payload["can_route"]
+    assert payload["scheduler"]["available_workers"] == 0
+
+
+@pytest.mark.parametrize("latest", [True, False])
+def test_health_updates_cannot_overtake_registry_write(tmp_path, monkeypatch, latest):
+    runtime = single_worker_runtime(tmp_path)
+    entered, finished = threading.Event(), threading.Event()
+    update = runtime.registry.update_health
+
+    def delayed(wid, healthy):
+        if healthy != latest:
+            entered.set()
+            finished.wait(0.3)
+        update(wid, healthy)
+        if healthy == latest:
+            finished.set()
+
+    monkeypatch.setattr(runtime.registry, "update_health", delayed)
+    first = threading.Thread(target=runtime.health.record_worker_observation, args=("w1", not latest))
+    first.start()
+    assert entered.wait(2)
+    runtime.health.record_worker_observation("w1", latest)
+    first.join(2)
+    assert not first.is_alive()
+    assert runtime.registry.record("w1").healthy is latest
+    assert runtime.health.check()[1]["workers"]["w1"]["healthy"] is latest
+
+
+def test_capacity_mismatch_survives_evidence_failure(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    runtime = single_worker_runtime(tmp_path)
+    state = replace(runtime.capacity.state("w1"), source="observed", model_alias="other", limits_version="new")
+
+    def fail(*args, **kwargs):
+        raise OSError("offline")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(runtime.evidence, "append", fail)
+        with pytest.raises(OSError, match="offline"):
+            runtime.capacity._apply(runtime.registry.snapshot()[0], state)
+    request = {"model": "engineering/w1", "messages": [{"role": "user", "content": "hello"}]}
+    assert runtime.complete(request)["status"] != "ok"
+    assert runtime.adapters["w1"].calls == 0
+    assert runtime.capacity.blocked_reason("w1") == "model_identity_mismatch"
+    assert runtime.health.check(strict=True)[0] == 503
+
+
+def test_recovery_evidence_alone_is_not_an_action(tmp_path, monkeypatch):
+    monkeypatch.delenv("ORCHESTRATOR_AUTO_RECOVERY_COMMAND", raising=False)
+    runtime = single_worker_runtime(tmp_path)
+    assert runtime.health.recover_worker("w1")["triggered"] is False
+    runtime.health.recovery_hook = lambda wid, reason: None
+    assert runtime.health.recover_worker("w1")["triggered"] is True
+
+
+def test_last_worker_drain_and_return_change_readiness(tmp_path):
+    runtime = single_worker_runtime(tmp_path)
+    runtime.admission.drain("w1")
+    code, payload = runtime.health.check(strict=True)
+    assert code == 503 and payload["workers"]["w1"]["healthy"]
+    assert not payload["can_route"]
+    runtime.admission.undrain("w1")
+    assert runtime.health.check(strict=True)[0] == 200
+
+
+@pytest.mark.parametrize("clock_change", ["future", "elapsed"])
+def test_clock_adjustment_cannot_extend_health(tmp_path, clock_change):
+    runtime = single_worker_runtime(tmp_path)
+    health = runtime.health
+    state = health._states["w1"]
+    if clock_change == "future":
+        state.last_observed_timestamp += 60
+    else:
+        state.observed_monotonic = time.monotonic() - health.max_freshness_seconds - 1
+    code, payload = health.check(strict=True)
+    assert code == 503 and payload["workers"]["w1"]["status"] == "stale"
+    assert not health.is_fresh_and_healthy("w1")
+    request = {"model": "engineering/w1", "messages": [{"role": "user", "content": "hello"}]}
+    assert runtime.complete(request)["status"] != "ok"
+    assert runtime.adapters["w1"].calls == 0
+    health.record_worker_observation("w1", True)
+    assert health.check(strict=True)[0] == 200
+
+def test_blank_recovery_command_is_inactive(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    runtime = single_worker_runtime(tmp_path)
+    launch = Mock()
+    observer = Mock()
+    monkeypatch.setattr("subprocess.Popen", launch)
+    monkeypatch.setenv("ORCHESTRATOR_AUTO_RECOVERY_COMMAND", "  \t ")
+    runtime.health.recovery_observer = observer
+    assert runtime.health.recover_worker("w1")["triggered"] is False
+    launch.assert_not_called()
+    observer.assert_not_called()
