@@ -11,6 +11,7 @@ Pins must differ in artifact_digest (deep↔lead). lead↔rocm is refused.
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 import re
@@ -32,6 +33,7 @@ from common import (  # noqa: E402
     check_lead_rocm_same_artifact,
     load_token,
     serving_snapshot,
+    stable_serving,
     usage_tokens,
 )
 
@@ -43,39 +45,42 @@ PAIRINGS = {
 
 def parse_findings(text: str) -> list[dict]:
     """Extract a JSON list of findings from reviewer text."""
-    text = text.strip()
-    candidates = []
-    fence = re.search(r"```(?:json)?\s*(\[.*?\])\s*```", text, re.S)
-    if fence:
-        candidates.append(fence.group(1))
-    # bare array
-    start, end = text.find("["), text.rfind("]")
-    if start != -1 and end > start:
-        candidates.append(text[start : end + 1])
-    for raw in candidates:
-        try:
-            data = json.loads(raw)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(data, list):
-            out = []
-            for i, item in enumerate(data):
-                if not isinstance(item, dict):
-                    continue
-                out.append(
-                    {
-                        "id": str(item.get("id") or f"F{i+1}"),
-                        "file": item.get("file"),
-                        "claim": item.get("claim") or item.get("issue") or "",
-                        "severity": (item.get("severity") or "medium").lower(),
-                    }
-                )
-            return out
-    # empty / no findings markers
-    low = text.lower()
-    if any(p in low for p in ("no findings", "no issues", "lgtm", "looks good", "[]")):
-        return []
-    return []
+    fence = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text.strip(), re.S)
+    data = json.loads(fence.group(1) if fence else text)
+    if not isinstance(data, list):
+        raise ValueError("expected a findings array")
+    findings = []
+    for i, item in enumerate(data):
+        if not isinstance(item, dict):
+            raise ValueError("invalid finding")
+        claim = item.get("claim") or item.get("issue")
+        severity = item.get("severity", "medium")
+        if (not isinstance(claim, str) or not claim.strip()
+                or not isinstance(item.get("file", ""), str)
+                or not isinstance(severity, str) or severity.lower() not in ("low", "medium", "high")):
+            raise ValueError("invalid finding fields")
+        findings.append({"id": str(item.get("id") or f"F{i+1}"), "file": item.get("file"),
+                         "claim": claim, "severity": severity.lower()})
+    return findings
+
+
+def missing_declaration(claim: str, content: str) -> str | None:
+    match = re.search(
+        r"\b(?:missing|undefined|no)\s+(?:function|class)\s+`?([a-z_]\w*)\b"
+        r"|\b(?:function|class)\s+`?([a-z_]\w*)`?\s+(?:is\s+)?(?:missing|undefined|never defined)\b",
+        claim, re.I,
+    )
+    if not match:
+        return None
+    name = match.group(1) or match.group(2)
+    try:
+        tree = ast.parse(content)
+    except SyntaxError:
+        return None
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.name == name:
+            return None
+    return name
 
 
 def investigate_findings(task, files: dict, findings: list[dict], engx) -> tuple[list[dict], bool, str]:
@@ -110,25 +115,12 @@ def investigate_findings(task, files: dict, findings: list[dict], engx) -> tuple
                 reason = "NotImplementedError present as claimed"
             elif f.get("severity") == "high" and path.endswith(".py"):
                 # High-severity claims about a named symbol: support if symbol missing.
-                sym = re.search(r"\b([a-z_][a-z0-9_]{2,})\b", claim)
-                if sym and f"def {sym.group(1)}" not in content and f"class {sym.group(1)}" not in content:
-                    # only if claim suggests missing/broken symbol
-                    if any(w in claim for w in ("missing", "undefined", "never defined", "no function", "no class")):
-                        status = "supported"
-                        reason = f"symbol {sym.group(1)!r} not defined in {path}"
+                sym = missing_declaration(f["claim"], content)
+                if sym:
+                    status = "supported"
+                    reason = f"symbol {sym!r} not defined in {path}"
         graded.append({**f, "status": status, "investigation": reason})
     return graded, ok, f"{stage}:{msg}"
-
-
-def final_files_from_history(history: list[dict], engx) -> dict:
-    """Best-effort files from the last attempt that produced parseable FILE blocks."""
-    files = {}
-    for h in history or []:
-        text = h.get("response") or ""
-        parsed = {p: c for p, c in engx.parse_files(text).items()}
-        if parsed:
-            files = parsed
-    return files
 
 
 def run_dual_task(task, base, headers, impl_alias, rev_alias, max_attempts, max_tokens, engx) -> dict:
@@ -137,21 +129,12 @@ def run_dual_task(task, base, headers, impl_alias, rev_alias, max_attempts, max_
     tokens = 0
 
     # --- implement ---
-    impl = engx.run_task(task, base, headers, impl_alias, max_attempts)
+    impl = engx.run_task(task, base, headers, impl_alias, max_attempts, retain_files=True)
     tokens += impl.get("tokens") or 0
     calls.append({"role": "implement", "alias": impl_alias, "attempts": impl.get("attempts"), "success": impl.get("success")})
-    files = final_files_from_history(impl.get("history") or [], engx)
-    # Prefer files from last successful validate by re-validating candidates from history
-    if impl.get("success") and files:
-        ok, _, _ = engx.validate(task, None, {p: c for p, c in files.items() if engx.allowed(task, p)})
-        if not ok:
-            # walk history newest-first for a set that validates
-            for h in reversed(impl.get("history") or []):
-                cand = {p: c for p, c in engx.parse_files(h.get("response") or "").items() if engx.allowed(task, p)}
-                if cand and engx.validate(task, None, cand)[0]:
-                    files = cand
-                    break
-    files = {p: c for p, c in files.items() if engx.allowed(task, p)}
+    files = impl.pop("validated_files", {})
+    if not files or not all(engx.allowed(task, path) for path in files):
+        files = {}
 
     review_block = {
         "ran": False,
@@ -162,7 +145,7 @@ def run_dual_task(task, base, headers, impl_alias, rev_alias, max_attempts, max_
         "escape": False,
         "regression": False,
     }
-    oracle_pass = bool(impl.get("success"))
+    oracle_pass = bool(impl.get("success") and files)
     oracle_stage = "implement"
     oracle_summary = None
     if impl.get("history"):
@@ -189,7 +172,6 @@ def run_dual_task(task, base, headers, impl_alias, rev_alias, max_attempts, max_
         }
 
     # --- review (adversarial; findings only, never acceptance) ---
-    review_block["ran"] = True
     repo_blob = "\n\n".join(f"### FILE: {p}\n```python\n{c}```" for p, c in sorted(files.items()))
     rev_messages = [
         {
@@ -211,26 +193,37 @@ def run_dual_task(task, base, headers, impl_alias, rev_alias, max_attempts, max_
         },
     ]
     t_rev = time.monotonic()
+    calls.append({"role": "review", "alias": rev_alias})
     try:
         rev_resp = chat_completion(base, headers, rev_alias, rev_messages, max_tokens)
-        rev_text = rev_resp["choices"][0]["message"].get("content") or ""
         tokens += usage_tokens(rev_resp)
-        calls.append({"role": "review", "alias": rev_alias, "wall_secs": round(time.monotonic() - t_rev, 1)})
+        choices = rev_resp.get("choices")
+        if "error" in rev_resp or not isinstance(choices, list) or len(choices) != 1:
+            raise ValueError("expected one review response")
+        choice = choices[0]
+        message = choice["message"]
+        if (choice.get("finish_reason") != "stop"
+                or message.get("role", "assistant") != "assistant"
+                or message.get("refusal") is not None
+                or message.get("function_call") is not None
+                or message.get("tool_calls") not in (None, [])):
+            raise ValueError("incomplete review")
+        findings_raw = parse_findings(message["content"])
+        review_block["ran"] = True
     except Exception as e:
-        rev_text = ""
-        calls.append({"role": "review", "alias": rev_alias, "error": repr(e)[:400]})
-
-    findings_raw = parse_findings(rev_text)
+        findings_raw = []
+        calls[-1]["error"] = type(e).__name__
+    calls[-1]["wall_secs"] = round(time.monotonic() - t_rev, 1)
     review_block["findings_raw"] = findings_raw
     graded, still_ok, probe = investigate_findings(task, files, findings_raw, engx)
     review_block["findings"] = graded
     supported = [f for f in graded if f["status"] == "supported"]
-    review_block["clean"] = len(supported) == 0
+    review_block["clean"] = not supported if review_block["ran"] else None
     # Escape: clean review path but oracle fails (should not happen if files unchanged).
-    if review_block["clean"] and not still_ok:
-        review_block["escape"] = True
+    if not still_ok:
+        review_block["escape"] = bool(review_block["clean"])
         oracle_pass = False
-        oracle_stage = "escape"
+        oracle_stage = "escape" if review_block["escape"] else "recheck-failed"
         oracle_summary = probe
 
     if supported and still_ok:
@@ -254,11 +247,12 @@ def run_dual_task(task, base, headers, impl_alias, rev_alias, max_attempts, max_
             },
         ]
         t_fix = time.monotonic()
+        calls.append({"role": "repair", "alias": impl_alias})
         try:
             fix_resp = chat_completion(base, headers, impl_alias, repair_messages, max_tokens)
             fix_text = fix_resp["choices"][0]["message"].get("content") or ""
             tokens += usage_tokens(fix_resp)
-            calls.append({"role": "repair", "alias": impl_alias, "wall_secs": round(time.monotonic() - t_fix, 1)})
+            calls[-1]["wall_secs"] = round(time.monotonic() - t_fix, 1)
             new_files = {p: c for p, c in engx.parse_files(fix_text).items() if engx.allowed(task, p)}
             if new_files:
                 merged = dict(files)
@@ -277,10 +271,10 @@ def run_dual_task(task, base, headers, impl_alias, rev_alias, max_attempts, max_
                     oracle_summary = f"repair failed oracle ({stage2}); kept pre-repair files. {msg2[:300]}"
                     calls[-1]["repair_rejected"] = True
         except Exception as e:
-            calls.append({"role": "repair", "alias": impl_alias, "error": repr(e)[:400]})
+            calls[-1]["error"] = type(e).__name__
 
     wall = round(time.monotonic() - t_start, 1)
-    accepted = bool(oracle_pass) and not review_block["escape"]
+    accepted = oracle_pass and review_block["ran"]
     return {
         "id": task["id"],
         "success": accepted,
@@ -317,7 +311,10 @@ def run_dual_task(task, base, headers, impl_alias, rev_alias, max_attempts, max_
     }
 
 
-def _packet(arm, run_id, rec, corpus, impl_serving, rev_serving) -> dict:
+def _packet(arm, run_id, rec, corpus, impl_serving, rev_serving, impl_after, rev_after) -> dict:
+    stable = stable_serving(impl_serving, impl_after) and stable_serving(rev_serving, rev_after)
+    implementation = rec.get("implement") or {}
+    attempts = max(rec.get("attempts") or 0, len(implementation.get("history") or []))
     review = rec.get("review") or {}
     findings = review.get("findings") or []
     return {
@@ -326,7 +323,7 @@ def _packet(arm, run_id, rec, corpus, impl_serving, rev_serving) -> dict:
         "arm": arm,
         "task_id": rec["id"],
         "rep": rec.get("rep", 1),
-        "accepted": bool(rec.get("accepted")),
+        "accepted": bool(rec.get("accepted")) and stable,
         "oracle": rec.get("oracle"),
         "corpus": corpus,
         "serving": {
@@ -334,15 +331,16 @@ def _packet(arm, run_id, rec, corpus, impl_serving, rev_serving) -> dict:
             "reviewer": rev_serving,
             "alias": impl_serving.get("alias"),
             "before": impl_serving,
-            "after": impl_serving,
-            "identity_stable": True,
+            "after": impl_after,
+            "reviewer_after": rev_after,
+            "identity_stable": stable,
         },
         "attempts": rec.get("attempts", 0),
         "metrics": {
             "wall_secs": rec.get("wall_secs"),
             "model_secs": rec.get("model_secs"),
             "tokens": rec.get("tokens"),
-            "worker_calls": len(rec.get("calls") or []),
+            "worker_calls": attempts + sum(c["role"] != "implement" for c in rec["calls"]),
         },
         "history": (rec.get("implement") or {}).get("history") or [],
         "review": {
@@ -475,8 +473,12 @@ def run(args: argparse.Namespace) -> int:
             )
             rec["rep"] = rep
             files = rec.pop("files", {})
+            pkt = _packet(
+                arm, run_id, rec, corpus, impl_serving, rev_serving,
+                serving_snapshot(base, headers, impl_alias), serving_snapshot(base, headers, rev_alias),
+            )
+            rec["accepted"] = rec["success"] = pkt["accepted"]
             raw_results.append(rec)
-            pkt = _packet(arm, run_id, rec, corpus, impl_serving, rev_serving)
             # Attach file digests only
             import hashlib
 

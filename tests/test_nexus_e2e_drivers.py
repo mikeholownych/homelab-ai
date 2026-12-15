@@ -1,0 +1,142 @@
+"""Offline dual and best-of-N acceptance contracts."""
+import io
+import json
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+from evaluations.nexus_e2e.drivers import best_of_n as bon, dual
+from evaluations.engx import engx
+
+
+TASK = dict(id="example", instruction="example", visible=False, discipline="python")
+BODY = "# TODO " + "x" * 12500 + "\nasync def Fetch(): return 1\n"
+
+
+def response(text, finish="stop"):
+    return dict(choices=[dict(message=dict(content=text), finish_reason=finish)])
+
+
+def test_exact_submission(tmp_path, monkeypatch):
+    monkeypatch.setattr(engx, "fresh_repo", lambda task: tmp_path / "scratch")
+    monkeypatch.setattr(engx, "render_repo", lambda task: "")
+    monkeypatch.setattr(engx, "attempt_metrics", lambda *a: {})
+    data = response(f"### FILE: app.py\n```python\n{BODY}```")
+    monkeypatch.setattr(engx.urllib.request, "urlopen", lambda *a, **kw: io.BytesIO(json.dumps(data).encode()))
+    checked = []
+    prompts = []
+
+    def validate(task, root, files):
+        checked.append(files)
+        return True, "pass", ""
+
+    monkeypatch.setattr(engx, "validate", validate)
+    monkeypatch.setattr(dual, "chat_completion", lambda *a: prompts.append(a[3]) or response("[]"))
+    rec = dual.run_dual_task(TASK, "http://offline", {}, "i", "r", 3, 100, engx)
+    assert rec["accepted"] and checked == [rec["files"]] * 2
+    assert BODY.strip() in prompts[0][-1]["content"]
+
+
+def evaluate(monkeypatch, reply, ok=True):
+    fake = SimpleNamespace(
+        run_task=lambda *a, **kw: dict(success=True, attempts=3, history=[{}]*3,
+                                      validated_files={"app.py": BODY}),
+        allowed=engx.allowed, parse_files=lambda text: {"app.py": BODY},
+        validate=lambda *a: (ok, "test", ""),
+    )
+
+    def review(*args):
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    monkeypatch.setattr(dual, "chat_completion", review)
+    return dual.run_dual_task(TASK, "", {}, "i", "r", 3, 100, fake)
+
+
+@pytest.mark.parametrize("reply", [TimeoutError(), response("[]", "length"), response("[{}]"),
+                                   response('{"bad":[]}'), response("bad")])
+def test_incomplete_review(monkeypatch, reply):
+    rec = evaluate(monkeypatch, reply)
+    assert not rec["accepted"] and rec["review"]["clean"] is None
+    assert not rec["review"]["ran"] and rec["calls"][-1]["error"]
+
+
+def test_recheck(monkeypatch):
+    rec = evaluate(monkeypatch, response('[{"file":"app.py","claim":"TODO"}]'), False)
+    assert not rec["oracle"]["pass"] and not rec["accepted"]
+    assert rec["review"]["findings"][0]["status"] == "supported"
+
+
+@pytest.mark.parametrize("claim,supported", [("Missing function Fetch", False),
+                                              ("Missing function Get", True),
+                                              ("Missing important behavior", False)])
+def test_symbols(claim, supported):
+    finding = dict(file="app.py", claim=claim, severity="high")
+    graded, _, _ = dual.investigate_findings(TASK, {"app.py": BODY}, [finding],
+                                             SimpleNamespace(validate=lambda *a: (True, "", "")))
+    assert (graded[0]["status"] == "supported") == supported
+
+
+@pytest.mark.parametrize("driver,changed", [(dual, "lead"), (dual, "deep"), (bon, "lead"), (dual, None)])
+def test_serving(monkeypatch, tmp_path, driver, changed):
+    for key in ("ENGX_CORPUS", "ENGX_MAX_TOKENS", "ENGX_TEMPERATURE", "ENGX_PYTHON"):
+        monkeypatch.setenv(key, "offline")
+    fake = SimpleNamespace(TASKS=[TASK], CORPORA={"hard": [TASK]}, corpus_digest=lambda tasks: "digest", MAX_TOKENS=100)
+    monkeypatch.setitem(sys.modules, "engx", fake)
+    seen = set()
+
+    def snapshot(base, headers, alias):
+        drift = alias in seen and changed and alias == driver.PIN_ALIASES[changed]
+        seen.add(alias)
+        return dict(alias=alias, worker_id="changed" if drift else alias, artifact_digest=alias)
+
+    monkeypatch.setattr(driver, "serving_snapshot", snapshot)
+    monkeypatch.setattr(driver, "load_token", lambda path: "offline")
+    monkeypatch.setattr(driver, "check_lead_rocm_same_artifact", lambda *a: None)
+    (tmp_path / "fleet_identity.json").write_text("{}")
+    if driver is dual:
+        rec = evaluate(monkeypatch, response("[]"))
+        monkeypatch.setattr(driver, "run_dual_task", lambda *a: rec)
+    else:
+        rec = dict(id="example", accepted=True, selection_reason="ok", attempts=1, wall_secs=1,
+                   tokens=1, n_run=1, n_requested=1, samples=[], oracle_coverage=True, selected_sample=1)
+        monkeypatch.setattr(driver, "run_bon_task", lambda *a: rec)
+    driver.run(SimpleNamespace(max_tokens=100, pairing="lead-deep", pin="lead", token_file="",
+                               base="", allow_digest_divergence=False, only="", max_attempts=3,
+                               stamp="test", out=tmp_path, reps=1, n=1, temperature=0))
+    packet = json.loads(next((tmp_path / "packets").glob("*/*.json")).read_text())
+    assert packet["serving"]["identity_stable"] == packet["accepted"] == (changed is None)
+    summary = json.loads(next(tmp_path.glob("*.summary.json")).read_text())
+    assert summary["accepted_rate"] == (100 if changed is None else 0)
+    if driver is dual:
+        assert packet["metrics"]["worker_calls"] == 4
+        assert summary["mean_worker_calls"] == 4
+
+
+@pytest.mark.parametrize("field", ["alias", "worker_id", "artifact_digest"])
+@pytest.mark.parametrize("invalid", ["  ", True, ["worker"]])
+def test_invalid_serving_identity_cannot_establish_continuity(field, invalid):
+    snapshot = {"alias": "alias", "worker_id": "worker", "artifact_digest": "digest"}
+    snapshot[field] = invalid
+    assert not dual.stable_serving(snapshot, snapshot.copy())
+
+
+@pytest.mark.parametrize("problem", ["error", "multiple", "pending_tool", "refusal", "function_call", "role", "tool_calls"])
+def test_contradictory_clean_review_is_incomplete(monkeypatch, problem):
+    reply = response("[]")
+    if problem == "error":
+        reply["error"] = {"message": "review failed"}
+    elif problem == "multiple":
+        reply["choices"].append(response("bad")["choices"][0])
+    else:
+        message = reply["choices"][0]["message"]
+        if problem == "pending_tool":
+            message["tool_calls"] = [{"id": "pending"}]
+        else:
+            message[problem] = {"refusal": "declined", "function_call": {"name": "pending"},
+                                "role": "user", "tool_calls": {}}[problem]
+    rec = evaluate(monkeypatch, reply)
+    assert not rec["accepted"]
+    assert not rec["review"]["ran"] and rec["review"]["clean"] is None

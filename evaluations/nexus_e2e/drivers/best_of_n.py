@@ -26,6 +26,7 @@ from common import (  # noqa: E402
     check_lead_rocm_same_artifact,
     load_token,
     serving_snapshot,
+    stable_serving,
 )
 
 
@@ -187,6 +188,10 @@ def run(args: argparse.Namespace) -> int:
             t0 = time.monotonic()
             rec = run_bon_task(task, base, headers, alias, args.n, args.max_attempts, engx)
             rec["rep"] = rep
+            after = serving_snapshot(base, headers, alias)
+            stable = stable_serving(before, after)
+            oracle_pass = rec["accepted"]
+            rec["accepted"] = oracle_pass and stable
             raw.append(rec)
             pkt = {
                 "schema": "nexus-e2e-evidence-packet/v1",
@@ -197,7 +202,7 @@ def run(args: argparse.Namespace) -> int:
                 "accepted": rec["accepted"],
                 "oracle": {
                     "kind": "engx-hidden",
-                    "pass": rec["accepted"],
+                    "pass": oracle_pass,
                     "stage": "bon-select",
                     "summary": rec["selection_reason"],
                 },
@@ -205,8 +210,8 @@ def run(args: argparse.Namespace) -> int:
                 "serving": {
                     "alias": alias,
                     "before": before,
-                    "after": before,
-                    "identity_stable": True,
+                    "after": after,
+                    "identity_stable": stable,
                 },
                 "attempts": rec["attempts"],
                 "metrics": {

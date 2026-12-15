@@ -59,6 +59,14 @@ def serving_snapshot(base: str, headers: dict, alias: str) -> dict:
     }
 
 
+def stable_serving(before: dict, after: dict) -> bool:
+    """A missing worker or artifact cannot establish continuity."""
+    if not isinstance(before, dict) or before != after:
+        return False
+    return all(isinstance(before.get(key), str) and before[key].strip()
+               for key in ("alias", "worker_id", "artifact_digest"))
+
+
 def check_lead_rocm_same_artifact(base: str, headers: dict, allow: bool) -> None:
     lead = serving_snapshot(base, headers, PIN_ALIASES["lead"])
     rocm = serving_snapshot(base, headers, PIN_ALIASES["rocm"])
