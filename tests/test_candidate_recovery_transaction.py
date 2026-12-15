@@ -165,8 +165,12 @@ print('fixture : ok=1 changed=0 unreachable=0 failed=0 skipped=0')
     def test_skipped_only_recap_is_not_execution(self):
         from io import BytesIO
 
-        self.assertFalse(recovery.executed_hosts(BytesIO(
-            b"PLAY RECAP ***\nfixture : ok=2 changed=1\nPLAY RECAP ***\nfixture : ok=0 skipped=1\n")))
+        successful = b"PLAY RECAP ***\nfixture : ok=2 changed=1 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0\n"
+        skipped = b"fixture : ok=0 changed=0 unreachable=0 failed=0 skipped=1 rescued=0 ignored=0\n"
+        self.assertEqual(recovery.executed_hosts(BytesIO(successful)), {"fixture"})
+        for final in (b"", skipped):
+            with self.subTest(final=final):
+                self.assertFalse(recovery.executed_hosts(BytesIO(successful + b"PLAY RECAP ***\n" + final)))
 
     def test_recap_requires_complete_successful_counters(self):
         from io import BytesIO

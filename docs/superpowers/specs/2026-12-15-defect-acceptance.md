@@ -540,6 +540,12 @@ D030. XERJ loomfixd03082147 located the installation block at main.yml:37. Again
 
 A read-only ai-ms-s1-max-01 play verified active Loom PID 33717 and absence of the pending marker. Check-mode comparisons matched the lockfile and rendered unit at roles/hrx_loom/tasks/main.yml:160–167,259–269. The cached wheel matched its pinned SHA-256 and the virtual environment matched all 16 versions in roles/hrx_loom/files/requirements.lock. Four checks passed with zero changes. This did not exercise a live upgrade or establish scheduled reconciliation success.
 
+### B12 transaction recovery on 15 December 2026
+
+D043, D047, D048 and D405–D407. XERJ b12candidate043819 located execute at candidate_recovery.py:71 in the reference. The baseline, production evidence, predeployment and recap subset against the runner and controller play from 6133646 with the current candidate play yielded 14 pytest failures including subtests and missing helper functions. The baseline accepted missing production evidence and tried to access the candidate play during predeployment recovery. tests/test_candidate_recovery_transaction.py:165 now establishes a complete successful recap before testing empty and skipped-only final recaps independently. All 20 tests and 15 subtests passed with isolated Ansible role doubles, including interrupted deployment, verification failure and recovery.
+
+Both installed controller snapshots matched the checkout SHA-256 for evaluations/engx/candidate_recovery.py and playbooks/controller_candidate_transaction.yml. The T5820 reconciliation unit invokes recover-if-present before reconciliation and the active journal phase was restored_verified. No production candidate was deployed or interrupted during this replay.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
