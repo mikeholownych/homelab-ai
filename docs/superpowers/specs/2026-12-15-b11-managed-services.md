@@ -244,3 +244,32 @@ mutation, matching not_found permitted it, restart failure prevented
 readmission, the retry preserved the existing drain and a newly owned
 drain permitted return. All six assertions passed with 30 successful tasks,
 zero changes and three expected rescued failures. No live worker was drained.
+
+### D166–167 installed retirement and GPU placement
+
+At 1ed6476f, XERJ search for llama_cpp_container_stale_candidate_units
+in workerunit48179 located main.yml. The installed controller at 320d3b65
+executes roles/llama_cpp_container/tasks/main.yml:242–288 before worker
+startup and start_worker.yml:143–148 disables a stopped GPU lender.
+
+The temporary replay in /tmp/b11place.YmKGwbfq used the installed Python
+and `retire.py "$dir"` with dir set to the controller working directory.
+Installed Ansible ran the retirement tasks against a unique user unit
+running sleep. The fixture selected user scope and redirected unit removal
+to the temporary runtime unit. With RefuseManualStop=yes systemd refused
+the stop. Ansible failed at that task, never ran removal and left the
+service active with its file intact. After lifting the refusal, the lender
+task stopped and disabled the unit. Re-enabling and starting it for the
+retirement control yielded five successful tasks, two changes, an inactive
+service and no unit file. After daemon reload the repeat changed nothing.
+The journal recorded two starts. The fixture cleaned up the unit.
+
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml /tmp/b11place.YmKGwbfq/verify.yml --limit ai-5820-01`
+completed two tasks without changes. At observation time the services
+declared in inventory/production/host_vars/ai-5820-01.yml:186,291 were
+active and enabled. GPU0 service PID 716962 had llama-server PID 716986
+listening on loopback 8002 with renderD128. Strata service PID 716954
+listened on loopback 8001 with Strata PID 717199 using renderD129.
+The GPU1 llama unit was inactive with no main PID. Candidate unit and
+unit-file counts were both zero. This verifies current placement only.
+No production candidate swap or reboot was performed.
