@@ -139,6 +139,7 @@ def test_circuit_breaker_fast_failover_to_fallback(tmp_path):
     assert res2["status"] == "ok"
     assert res2["route"]["pool"] == "aux"
     assert res2["route"]["worker_id"] == "aux1"
+    assert res2["route"]["fallback_used"] is True
     assert "circuit breaker open; fast failover to 'aux'" in res2["route"]["reason"]
 
 
@@ -561,3 +562,130 @@ def test_least_latency_without_measurements_is_explicitly_configured_order():
     assert decision.pool == "lead" and decision.fallback == ("deep",)
     assert "data unavailable" in decision.reason
 
+
+
+@pytest.mark.parametrize("strategy", ["least_busy", "cost_optimized"])
+def test_open_pool_cannot_win_strategy(strategy):
+    breakers = CircuitBreakerRegistry(pool_failure_threshold=1)
+    breakers.pool_breaker("lead").record_failure()
+    router = Router.from_config([{"id": "default", "match": {}, "pool": "lead", "fallback": ["deep"],
+                                  "strategy": strategy}], circuit_breakers=breakers,
+                                cost_model=CostModel({"lead": 1.0, "deep": 4.0}))
+    decision = router.decide(model="test", task_class=None, has_tools=False, prompt_tokens=4,
+                             complexity_score=0.1, pool_load={"lead": {"active": 0, "capacity": 8}})
+    assert decision.pools == ("deep", "lead")
+
+
+def test_pool_breaker_blocks_dispatch_even_when_worker_is_closed(tmp_path):
+    lead = worker("lead")
+    object.__setattr__(lead, "pool", "lead")
+    adapter = InMemoryAdapter("unexpected")
+    breakers = CircuitBreakerRegistry(pool_failure_threshold=1)
+    router = Router.from_config([{"id": "default", "match": {}, "pool": "lead"}], circuit_breakers=breakers)
+    runtime = OrchestratorRuntime(CapabilityRegistry([lead]), {"lead": adapter},
+                                  EvidenceStore(tmp_path / "evidence.jsonl"), router=router)
+    breakers.pool_breaker("lead").record_failure()
+    result = runtime.complete({"model": "engineering/lead", "messages": [{"role": "user", "content": "hi"}]})
+    assert adapter.calls == 0 and result["status"] != "ok"
+
+
+def test_reset_closed_breaker_starts_new_failure_sequence():
+    breaker = CircuitBreaker("lead", failure_threshold=2)
+    breaker.record_failure()
+    breaker.reset()
+    breaker.record_failure()
+    assert breaker.state == CircuitState.CLOSED
+    assert breaker.describe()["consecutive_failures"] == 1
+
+
+@pytest.mark.parametrize("route_id", [0, 1, False, "  "])
+def test_invalid_explicit_route_id(route_id):
+    from orchestrator_runtime import RouteConfigError
+
+    with pytest.raises(RouteConfigError, match="id"):
+        Router.from_config([{"id": route_id, "match": {}, "pool": "lead"}])
+
+
+@pytest.mark.parametrize("scenario", ["invalid", "previous_interval", "valid"])
+def test_recovery_credit_requires_current_valid_probe(tmp_path, monkeypatch, scenario):
+    lead = worker("lead")
+    object.__setattr__(lead, "pool", "lead")
+    breakers = CircuitBreakerRegistry(worker_failure_threshold=1, pool_failure_threshold=1, recovery_timeout=0)
+    router = Router.from_config([{"match": {}, "pool": "lead"}], circuit_breakers=breakers)
+    adapter = InMemoryAdapter("ok")
+    runtime = OrchestratorRuntime(CapabilityRegistry([lead]), {"lead": adapter},
+                                  EvidenceStore(tmp_path / "evidence.jsonl"), router=router)
+    targets = (breakers.worker_breaker("lead"), breakers.pool_breaker("lead"))
+
+    def trip():
+        breakers.record_failure("lead", "lead")
+        assert all(b.state == CircuitState.HALF_OPEN for b in targets)
+
+    def complete(request, timeout):
+        if scenario == "previous_interval":
+            trip()
+        return {"content": "" if scenario == "invalid" else "ok", "tool_calls": []}
+
+    monkeypatch.setattr(adapter, "complete", complete)
+    if scenario != "previous_interval":
+        trip()
+    for _ in range(2):
+        result = runtime.complete({"model": "engineering/lead", "messages": [{"role": "user", "content": "hi"}]})
+        if scenario == "invalid":
+            assert result["failure_class"] == "invalid_provider_response"
+        else:
+            assert result["status"] == "ok"
+        if scenario != "valid":
+            assert all(b.describe()["successful_probes"] == 0 for b in targets)
+    expected = CircuitState.CLOSED if scenario == "valid" else CircuitState.HALF_OPEN
+    assert all(b.state == expected for b in targets)
+
+
+@pytest.mark.parametrize("late_failure", [False, True])
+def test_manual_reset_isolates_inflight_results(tmp_path, monkeypatch, late_failure):
+    lead = worker("lead")
+    object.__setattr__(lead, "pool", "lead")
+    breakers = CircuitBreakerRegistry(worker_failure_threshold=2, pool_failure_threshold=2)
+    router = Router.from_config([{"match": {}, "pool": "lead"}], circuit_breakers=breakers)
+    adapter = InMemoryAdapter("ok")
+    runtime = OrchestratorRuntime(CapabilityRegistry([lead]), {"lead": adapter},
+                                  EvidenceStore(tmp_path / "evidence.jsonl"), router=router)
+    targets = (breakers.worker_breaker("lead"), breakers.pool_breaker("lead"))
+
+    def complete(request, timeout):
+        for target in targets:
+            target.reset()
+            target.record_failure()
+        if late_failure:
+            raise ConnectionError("prior interval")
+        return {"content": "ok", "tool_calls": []}
+
+    monkeypatch.setattr(adapter, "complete", complete)
+    result = runtime.complete({"model": "engineering/lead", "messages": [{"role": "user", "content": "hi"}]})
+    assert (result["status"] == "ok") is not late_failure
+    for target in targets:
+        assert target.state == CircuitState.CLOSED
+        assert target.describe()["consecutive_failures"] == 1
+
+
+@pytest.mark.parametrize("recovered", [False, True])
+def test_late_pretrip_failure_cannot_restart_recovery(monkeypatch, recovered):
+    import time
+
+    now = 10.0
+    monkeypatch.setattr(time, "monotonic", lambda: now)
+    breaker = CircuitBreaker("lead", failure_threshold=1, recovery_timeout=5)
+    started = now
+    now += 1
+    breaker.record_failure()
+    now += 5
+    assert breaker.state == CircuitState.HALF_OPEN
+    breaker.record_success(started_at=now)
+    if recovered:
+        breaker.record_success(started_at=now)
+    expected = CircuitState.CLOSED if recovered else CircuitState.HALF_OPEN
+    assert breaker.state == expected
+    breaker.record_failure(started_at=started)
+    assert breaker.state == expected
+    breaker.record_failure(started_at=now)
+    assert breaker.state == CircuitState.OPEN
