@@ -2,7 +2,14 @@ import json,glob,os,sys
 out=sys.argv[1] if len(sys.argv)>1 else os.environ.get("ENGX_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "results"))
 rows=[]
 for f in sorted(glob.glob(os.path.join(out, "eng-*.json"))):
-    d=json.load(open(f)); s=d["summary"]; rows.append((d["label"],s,d.get("meta",{}).get("corpus_digest","legacy")))
+    if f.endswith(".partial.json"):
+        continue
+    with open(f, encoding="utf-8") as stream:
+        d = json.load(stream)
+    meta = d.get("meta", {})
+    if meta.get("partial"):
+        continue
+    rows.append((d["label"], d["summary"], meta.get("corpus_digest", "legacy")))
 print(f"{'model':18s} {'validated':>10s} {'1st-try':>8s} {'median s':>9s} {'s/task':>7s} {'tok/task':>9s}  per-rep  always-fail | flaky")
 digests={g for _,_,g in rows}
 if len(digests)>1: print("WARNING: mixed corpus versions", digests)

@@ -24,7 +24,7 @@ def attempt_class(h, bounded):
     valid = h.get("valid_final_answer", h.get("stage") != "format")
     if valid:
         return None if h.get("ok") else MC
-    if bounded and h.get("budget_reached"):
+    if bounded and h.get("budget_reached") is True:
         return RBE
     if h.get("finish") == "length" or h.get("termination") == "output_limit":
         return SCF
@@ -71,12 +71,17 @@ def run_section(d, cond):
             terminal[tclass] += 1
         rt = [h.get("reasoning_tokens") for h in hs]
         at = [h.get("answer_tokens") for h in hs]
-        br = [h.get("budget_reached") for h in hs if "budget_reached" in h]
+        br = [h.get("budget_reached") for h in hs]
+        budget = "n/r"
+        if any(value is True for value in br):
+            budget = "yes"
+        elif br and len(br) == r["attempts"] and all(value is False for value in br):
+            budget = "no"
         lines.append("| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |".format(
             r["id"], r.get("rep"), "PASS" if r["success"] else "FAIL", r["attempts"], fmt(r.get("wall_secs")),
             fmt(med([h.get("ttft_ms_est") for h in hs])),
             fmt(max([x for x in rt if x is not None], default=None)), fmt(max([x for x in at if x is not None], default=None)),
-            ("yes" if any(br) else "no") if br and None not in br else "n/r",
+            budget,
             "yes" if any(h.get("valid_final_answer", h.get("stage") != "format") for h in hs if "error" not in h) else "no",
             last.get("stage", "error"), last.get("termination") or last.get("finish") or last.get("error", "")[:30], tclass or "-"))
     n = len(res)
@@ -85,8 +90,8 @@ def run_section(d, cond):
               f"failed attempts by class: {dict(per_attempt)}", ""]
     return lines, {"label": d["label"], "cond": cond, "passed": passed, "n": n, "terminal": terminal,
                    "reasoning": [h.get("reasoning_tokens") for r in res for h in r["history"] if h.get("reasoning_tokens") is not None],
-                   "budget_hits": sum(1 for r in res for h in r["history"] if h.get("budget_reached")),
-                   "attempts": sum(len(r["history"]) for r in res),
+                   "budget_hits": sum(1 for r in res for h in r["history"] if h.get("budget_reached") is True),
+                   "attempts": sum(r["attempts"] for r in res),
                    "wall_med": med([r.get("wall_secs") for r in res])}
 
 

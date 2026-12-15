@@ -52,7 +52,11 @@ def load_arm_packets(spec: str) -> ArmPackets:
     for pkt in packets:
         task_id = str(pkt["task_id"])
         rep = int(pkt.get("rep", 1))
-        ok = bool(pkt.get("accepted"))
+        if (task_id, rep) in trials:
+            raise SystemExit(f"{path} has duplicate trial for {task_id!r} rep {rep}")
+        ok = pkt.get("accepted")
+        if not isinstance(ok, bool):
+            raise SystemExit(f"{path} requires boolean accepted for {task_id!r} rep {rep}")
         trials[(task_id, rep)] = ok
         per_task.setdefault(task_id, []).append(ok)
     return ArmPackets(label=label, path=path, trials=trials, per_task=per_task)
