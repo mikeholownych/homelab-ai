@@ -668,6 +668,10 @@ def test_auto_routing(auto_router, tokens, effort, pools):
 
 @pytest.fixture
 def auto_runtime(auto_router, tmp_path):
+    return _make_auto_runtime(auto_router, tmp_path)
+
+
+def _make_auto_runtime(auto_router, tmp_path):
     from dataclasses import replace
 
     records = [replace(worker(pool, status="qualified", capabilities=("navigation", "reasoning", "tools", "structured_output")),
@@ -1286,3 +1290,262 @@ def test_native_minicpm_schema(auto_runtime):
     request = {"messages": messages, "response_format": fmt}
     sent = auto_runtime._prepare_prompt(request, target, RoutePolicy(), None).request
     assert sent["response_format"] == fmt and sent["messages"] == messages
+
+
+def test_explicit_session_tiers_across_gateways(monkeypatch, tmp_path, auto_router):
+    import sqlite3
+
+    path = tmp_path / "tiers.db"
+    monkeypatch.setenv("AIHOST_GATEWAY_STATE_DB", str(path))
+    first = _make_auto_runtime(auto_router, tmp_path)
+    request = {"model": "engineering/auto", "messages": [{"role": "user", "content": "code"}]}
+    assert first.complete(request, affinity="a", reasoning_profile="max")["route"]["pool"] == "deep"
+    second = _make_auto_runtime(auto_router, tmp_path)
+    with sqlite3.connect(path) as writer:
+        writer.execute("BEGIN IMMEDIATE")
+        independent = second.complete(request, affinity="b", reasoning_profile="low")
+        assert independent["status"] == "ok"
+        assert independent["route"]["pool"] == "minicpm5"
+        request["messages"][0]["content"] = "follow up"
+        sticky = second.complete(request, affinity="a", reasoning_profile="low")
+        assert sticky["status"] == "ok"
+        assert sticky["route"]["pool"] == "deep"
+        assert sticky["headers"]["X-AIHost-Route-Reason"] == "session_sticky"
+
+
+def test_auto_unavailable_tier_storage(auto_runtime):
+    auto_runtime._sessions.cache.db.close()
+    request = {"model": "engineering/auto", "messages": [{"role": "user", "content": "hello"}]}
+    result = auto_runtime.complete(request, affinity="a", reasoning_profile="low")
+    assert result["status"] == "ok"
+    assert result["route"]["pool"] == "minicpm5"
+
+
+@pytest.mark.parametrize("phase", ["prepare", "read", "decode", "close", "stream_close", "chunk", "done"])
+@pytest.mark.parametrize("cancelled", [False, True])
+def test_provider_completion_budget(monkeypatch, phase, cancelled):
+    import threading
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from orchestrator_runtime import stream_adapter
+
+    clock = [0.0]
+    cancel = threading.Event()
+    connection = Mock()
+    response = connection.getresponse.return_value
+    response.status = 200
+    monkeypatch.setattr(stream_adapter, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(stream_adapter.http.client, "HTTPConnection", lambda *args, **kwargs: connection)
+
+    def expire():
+        if cancelled:
+            cancel.set()
+        else:
+            clock[0] = .040
+
+    def headers():
+        if phase == "prepare":
+            expire()
+        return {}
+
+    def read():
+        if phase == "read":
+            expire()
+        return b'{"choices":[{"index":0,"message":{"content":"late"}}]}'
+
+    def lines():
+        if phase in ("chunk", "done"):
+            expire()
+        if phase == "chunk":
+            yield b'data: {"choices":[{"index":0,"delta":{"content":"late"}}]}'
+            yield b"\n"
+        yield b"data: [DONE]"
+        yield b"\n"
+        yield b""
+
+    response.read.side_effect = read
+    response.readline.side_effect = lines()
+    if phase in ("close", "stream_close"):
+        connection.close.side_effect = expire
+    if phase == "decode":
+        def decode(data):
+            expire()
+            return json.loads(data)
+        monkeypatch.setattr(stream_adapter, "json", SimpleNamespace(loads=decode, dumps=json.dumps))
+
+    chunks = []
+    streaming = phase in ("chunk", "done", "stream_close")
+    adapter = OpenAIProviderAdapter("http://unused", "")
+    with pytest.raises(stream_adapter.RequestCancelled if cancelled else TimeoutError):
+        adapter.complete({"stream": streaming}, .015, cancel, lambda: None, chunks.append,
+                         trace_context=SimpleNamespace(to_headers=headers))
+    assert not chunks
+    if phase == "prepare":
+        connection.request.assert_not_called()
+    else:
+        connection.close.assert_called_once()
+
+
+def _stream_tools(runtime, finish, calls, *, interrupt=False, callback=None):
+    class Provider:
+        supports_streaming = True
+
+        def complete(self, request, timeout, **kwargs):
+            kwargs["on_stream_start"]()
+            kwargs["on_stream_chunk"]({"choices": [{"delta": {"tool_calls": [{"index": 0}]}}]})
+            if interrupt:
+                raise ConnectionResetError()
+            return {"content": "", "provider_finish_reason": finish, "tool_calls": calls}
+
+    runtime.adapters["minicpm5"] = Provider()
+    runtime.adapters["loom"] = _FailoverAdapter()
+    chunks = []
+    result = runtime.complete({"model": "engineering/auto", "stream": True,
+                               "messages": [{"role": "user", "content": "read"}]},
+                              on_stream_start=lambda meta: None, on_stream_chunk=callback or chunks.append)
+    assert not runtime.adapters["loom"].calls
+    assert not any(chunk["choices"][0]["delta"].get("tool_calls") for chunk in chunks)
+    return result
+
+
+def _provider_call(arguments="{}"):
+    return {"id": "one", "type": "function", "function": {"name": "read", "arguments": arguments}}
+
+
+@pytest.mark.parametrize("finish", ["stop", "tool_calls", "content_filter", "length", None, []])
+def test_malformed_calls_never_published(auto_runtime, finish):
+    result = _stream_tools(auto_runtime, finish, [_provider_call("{bad")])
+    assert result["failure_class"] == "invalid_provider_response" and result["http_status"] == 502
+
+
+@pytest.mark.parametrize("calls", [
+    [{"function": {"arguments": "{}"}}], [dict(_provider_call(), id="")],
+    [dict(_provider_call(), id=" ")], [dict(_provider_call(), type=None)],
+    [dict(_provider_call(), function={"arguments": "{}"})],
+    [dict(_provider_call(), function={"arguments": "{}", "name": " "})],
+    [_provider_call(), _provider_call()], [_provider_call("[]")], [_provider_call('{"x":NaN}')],
+])
+def test_unusable_call_identity_or_arguments(auto_runtime, calls):
+    chunks = []
+    result = _stream_tools(auto_runtime, "tool_calls", calls, callback=chunks.append)
+    assert result["status"] == "blocked"
+    assert result["http_status"] == 502
+    assert not chunks
+
+
+@pytest.mark.parametrize("finish", ["content_filter", "length"])
+def test_incomplete_tool_generation(auto_runtime, finish):
+    chunks = []
+    result = _stream_tools(auto_runtime, finish, [_provider_call()], callback=chunks.append)
+    choice = result["response"]["choices"][0]
+    assert choice["finish_reason"] == finish and not choice["message"]["tool_calls"]
+    assert result["headers"]["X-AIHost-Termination"] == ("output_limit" if finish == "length" else finish)
+    assert not chunks
+
+
+def test_tool_fragment_prevents_failover(auto_runtime):
+    assert _stream_tools(auto_runtime, None, [], interrupt=True)["status"] == "blocked"
+
+
+def test_authority_rejection_prevents_tool_delivery(auto_runtime):
+    auto_runtime.validator = lambda output: False
+    assert _stream_tools(auto_runtime, "tool_calls", [_provider_call()])["failure_class"] == "external_validation"
+
+
+def test_tool_delivery_disconnect_is_not_success(auto_runtime):
+    def disconnect(chunk):
+        raise BrokenPipeError()
+
+    result = _stream_tools(auto_runtime, "tool_calls", [_provider_call()], callback=disconnect)
+    assert result["status"] == "cancelled"
+    assert not auto_runtime.metrics.inference_completions_total.get(
+        worker_id="minicpm5", outcome="completed", failure_class="none")
+
+
+@pytest.mark.parametrize("value", ["{", '"retired"', "[]", "null", b"\xff"])
+def test_auto_repairs_invalid_session_tier(auto_runtime, value):
+    request = {"model": "engineering/auto", "messages": [{"role": "user", "content": "code"}]}
+    assert auto_runtime.complete(request, affinity="a", reasoning_profile="max")["route"]["pool"] == "deep"
+    db = auto_runtime._sessions.cache.db
+    with db:
+        db.execute("UPDATE cache SET value=CAST(? AS TEXT) WHERE namespace='tiers'", (value,))
+    result = auto_runtime.complete(request, affinity="a", reasoning_profile="low")
+    assert result["status"] == "ok"
+    assert result["route"]["pool"] == "minicpm5"
+    assert db.execute("SELECT value FROM cache WHERE namespace='tiers'").fetchall() == [('"minicpm5"',)]
+
+
+def test_auto_explicit_session_is_client_scoped(auto_runtime):
+    from orchestrator_runtime.clients import Client
+
+    first, second = [Client(name, "", frozenset({"workload"})) for name in ("first", "second")]
+    request = {"model": "engineering/auto", "messages": [{"role": "user", "content": "code"}]}
+    assert auto_runtime.complete(request, client=first, affinity="a", reasoning_profile="max")["route"]["pool"] == "deep"
+    other = auto_runtime.complete(request, client=second, affinity="a", reasoning_profile="low")
+    assert other["route"]["pool"] == "minicpm5"
+
+
+@pytest.mark.parametrize("cancelled", [False, True])
+def test_nonstream_worker_finishes_during_poll(monkeypatch, cancelled):
+    from threading import Event
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from orchestrator_runtime import stream_adapter
+
+    cancel = Event()
+    clock = [0.0]
+    connection = Mock()
+    response = connection.getresponse.return_value
+    response.status = 200
+
+    def read():
+        if cancelled:
+            cancel.set()
+        else:
+            clock[0] = .040
+        return b"ok"
+
+    polls = []
+
+    def worker(*, target, **kwargs):
+        thread = Mock()
+
+        def join(timeout):
+            if thread.is_alive.return_value:
+                polls.append(timeout)
+                target()
+                thread.is_alive.return_value = False
+
+        thread.is_alive.return_value = True
+        thread.join.side_effect = join
+        return thread
+
+    response.read.side_effect = read
+    monkeypatch.setattr(stream_adapter, "threading", SimpleNamespace(Thread=worker))
+    monkeypatch.setattr(stream_adapter, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(stream_adapter.http.client, "HTTPConnection", Mock(return_value=connection))
+    adapter = OpenAIProviderAdapter("http://unused", "")
+    with pytest.raises(stream_adapter.RequestCancelled if cancelled else TimeoutError):
+        adapter._send("/v1/chat/completions", b"{}", {}, .015, cancel)
+    response.read.assert_called_once()
+    assert len(polls) == 1 and 0 < polls[0] <= .015
+    connection.close.assert_called_once()
+
+
+@pytest.mark.parametrize("finish", [[], {"reason": "stop"}])
+def test_nonscalar_finish_blocks_otherwise_valid_tools(auto_runtime, finish):
+    chunks = []
+    result = _stream_tools(auto_runtime, finish, [_provider_call()], callback=chunks.append)
+    assert result["failure_class"] == "invalid_provider_response"
+    assert result["http_status"] == 502
+    assert not chunks
+
+
+@pytest.mark.parametrize("finish", ["stop", "content_filter"])
+def test_malformed_calls_rejected_despite_finish(auto_runtime, finish):
+    chunks = []
+    result = _stream_tools(auto_runtime, finish, [_provider_call("{bad")], callback=chunks.append)
+    assert result["status"] == "blocked"
+    assert result["http_status"] == 502
+    assert result["failure_class"] == "invalid_provider_response"
+    assert not chunks
