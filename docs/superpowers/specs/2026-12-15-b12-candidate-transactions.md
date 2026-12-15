@@ -86,3 +86,7 @@ D408 and D410–412 replay against 6133646 using the current host inventory reje
 D415 requires an explicit inactive state after stopping retired candidates. A failed stop, still-running service or missing state must prevent unit deletion and production startup.
 
 D413–415 replay on 6133646 failed the real gateway count assertion, referenced missing worker2 and deleted the fixture unit after a failed stop. Before the new check at roles/llama_cpp_container/tasks/main.yml:244–255, successful stops with active or empty state also allowed removal. Four focused tests and eight subtests passed with file-backed roles and simulated systemd commands. No managed units changed.
+
+### D408 and D412 registered worker correction
+
+The 3/5 fixture above counted inventory rows as registrations. The running T5820 returned three available and three configured workers. orchestrator_gateway/__main__.py:48–56 excludes stopped entries before registration. Derive configured count and exact admin membership from the same non-stopped inventory subset. Keep availability independently pinned. Reject an absent live worker or a registered stopped worker.

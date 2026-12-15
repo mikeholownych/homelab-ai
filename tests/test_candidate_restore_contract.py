@@ -50,8 +50,8 @@ def test_restoration_counts():
 
     params, _ = restoration_inputs()
     check = runpy.run_path("evaluations/engx/verify_production_recovery.py")["check_scheduler"]
-    check({"available_workers": 3, "configured_workers": 5}, params)
-    for available, configured in [(2, 5), (3, 3), (3, 5.0)]:
+    check({"available_workers": 3, "configured_workers": 3}, params)
+    for available, configured in [(2, 3), (3, 5), (3, 3.0)]:
         with pytest.raises(AssertionError):
             check({"available_workers": available, "configured_workers": configured}, params)
 
@@ -69,7 +69,7 @@ def gateway_fixture(monkeypatch):
     inventory = yaml.safe_load(Path("inventory/production/host_vars/ai-5820-01.yml").read_text())
     workers = {w["worker_id"]: {"registered": True, "expected_state": w.get("state"),
                                 "drain": {"state": "active", "since": None, "inflight": 0}}
-               for w in inventory["orchestrator_gateway_workers"]}
+               for w in inventory["orchestrator_gateway_workers"] if w.get("state") != "stopped"}
     for detail in workers.values():
         detail["blocked_reason"] = "operator_stopped" if detail["expected_state"] == "stopped" else None
     observed = expected.copy()
@@ -134,7 +134,7 @@ def test_incomplete_drain_is_rejected(gateway_fixture):
 @pytest.mark.parametrize("worker,reason", [
     ("b0-live-minicpm5-gpu0", "capacity_unknown"),
     ("b0-live-minicpm5-gpu0", "model_identity_mismatch"),
-    ("b0-live-vllm-worker1", None),
+
 ])
 def test_worker_admission_matches_inventory(gateway_fixture, worker, reason):
     verify, *_, workers = gateway_fixture
@@ -143,6 +143,28 @@ def test_worker_admission_matches_inventory(gateway_fixture, worker, reason):
         verify()
     del workers[worker]["blocked_reason"]
     with pytest.raises(AssertionError, match="admission"):
+        verify()
+
+
+def test_restoration_matches_boot_registration(gateway_fixture, monkeypatch, tmp_path):
+    from orchestrator_gateway.__main__ import worker_records
+
+    verify, params, *_, workers = gateway_fixture
+    specs = yaml.safe_load(Path("inventory/production/host_vars/ai-5820-01.yml").read_text())["orchestrator_gateway_workers"]
+    credential = tmp_path / "fixture"
+    credential.write_text("fixture")
+    for spec in specs:
+        spec["token_file"] = str(credential)
+    monkeypatch.setenv("ORCHESTRATOR_WORKER_SPECS", json.dumps(specs))
+    registered = {record.worker_id for record in worker_records()}
+    assert len(specs) == 5 and len(registered) == 3
+    assert set(params["workers"]) == registered == set(workers)
+    removed = workers.pop("b0-live-minicpm5-gpu0")
+    with pytest.raises(AssertionError, match="worker set"):
+        verify()
+    workers["b0-live-minicpm5-gpu0"] = removed
+    workers["b0-live-vllm-worker1"] = dict(removed, expected_state="stopped", blocked_reason="operator_stopped")
+    with pytest.raises(AssertionError, match="worker set"):
         verify()
 
 
@@ -167,7 +189,7 @@ def test_production_topology_in_appliance_verifier(monkeypatch, capsys):
     monkeypatch.setattr(Path, "read_text", lambda self: "fixture")
     monkeypatch.setattr(Path, "read_bytes", lambda self: b"fixture")
     monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **kw: io.StringIO(
-        '{"scheduler":{"available_workers":3,"configured_workers":5}}'))
+        '{"scheduler":{"available_workers":3,"configured_workers":3}}'))
 
     def output(cmd, **kwargs):
         if cmd[0] == "uname":

@@ -18,6 +18,7 @@
         mode: '0700'
       delegate_to: localhost
       become: false
+    # Match worker_records() which omits stopped inventory entries at startup.
     - name: Verify the actual production appliance
       ansible.builtin.command:
         argv:
@@ -26,7 +27,9 @@
           - "{{ lookup('file', playbook_dir ~ '/../evaluations/engx/verify_production_recovery.py') }}"
         stdin: >-
           {{ {'workers': llama_cpp_container_workers,
-              'configured_gateway_workers': orchestrator_gateway_workers | length,
+              'configured_gateway_workers': orchestrator_gateway_workers
+                                            | map(attribute='state', default='running')
+                                            | reject('equalto', 'stopped') | list | length,
               'expected_gateway_workers': orchestrator_gateway_production_worker_count
                                           | default(llama_cpp_container_workers | length) | int,
               'gateway_port': orchestrator_gateway_port,
@@ -54,7 +57,7 @@
           - "{{ lookup('file', playbook_dir ~ '/../evaluations/engx/verify_production_gateway.py') }}"
         stdin: >-
           {%- set ns = namespace(workers={}) -%}
-          {%- for w in orchestrator_gateway_workers -%}
+          {%- for w in orchestrator_gateway_workers if w.state | default('running') != 'stopped' -%}
           {%- set ns.workers = dict(ns.workers, **{w.worker_id:
                 {'pool': w.pool, 'model': w.public_model_id, 'stopped': w.state | default('started') == 'stopped'}}) -%}
           {%- endfor -%}
