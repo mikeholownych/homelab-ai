@@ -29,3 +29,11 @@ cases failed, including reload_configuration. The separate header test failed
 on X-AIHost-Context-Limit. In the current checkout
 `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_response_cache.py -q --tb=short`
 passed all 29 tests. This verifies local behavior only.
+
+### D438 late cache publication
+
+A completion dispatched before a route reload may finish normally. If its cache write arrives after publication, subsequent requests must still use the new pool. A rejected reload preserves both the active route and its cache. Verify the first request after reload and an actual hit on the next request.
+
+XERJ ahb07drain82173 located the earlier key at runtime.py:1330. At 525dd89, orchestrator_runtime/runtime.py:753–755 rotates the namespace before clearing entries, :1514 binds it to the key and :1896–1901 writes the result. In an isolated archive removing only line 753, tests/test_response_cache.py:289 returned lead after an accepted switch to deep. The rejected reload control passed. With the rotation intact both passed. Line 267 also verifies repeated hits after retry, feedback and reload before comparing with a cold request.
+
+PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_response_cache.py -q --tb=short passed all 31 tests. Read-only Ansible SHA-256 checks from the gateway MainPID working directories on both hosts matched local cache.py (5cb4ea7d68c7) and runtime.py (b471eb334fb1). The reload experiment ran locally only.

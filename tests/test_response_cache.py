@@ -277,9 +277,40 @@ def test_warm_cache_respects_escalation(tmp_path, change):
     else:
         runtime.reload_configuration(routes=[{"match": {}, "pool": "deep"}])
     warm = runtime.complete(question(), **kwargs)
+    repeated = runtime.complete(question(), **kwargs)
+    assert repeated["cached"]
+    assert repeated["response"]["model"] == "engineering/deep"
     runtime.cache.clear()
     cold = runtime.complete(question(), **kwargs)
     assert warm["response"]["model"] == cold["response"]["model"] == "engineering/deep"
+
+
+@pytest.mark.parametrize("accepted", [True, False])
+def test_cache_write_after_route_reload(tmp_path, monkeypatch, accepted):
+    runtime = routed_cache(tmp_path)
+    lead = runtime.adapters["lead"]
+    publish = runtime.cache.set
+
+    def reload_before_write(*args, **kwargs):
+        monkeypatch.setattr(runtime.cache, "set", publish)
+        if accepted:
+            runtime.reload_configuration(routes=[{"match": {}, "pool": "deep"}])
+        else:
+            with pytest.raises(ValueError, match="unregistered pools"):
+                runtime.reload_configuration(routes=[{"match": {}, "pool": "absent"}])
+        return publish(*args, **kwargs)
+
+    monkeypatch.setattr(runtime.cache, "set", reload_before_write)
+    first = runtime.complete(question())
+    assert first["response"]["model"] == "engineering/lead"
+    following = runtime.complete(question())
+    assert following["response"]["model"] == ("engineering/deep" if accepted else "engineering/lead")
+    assert following["headers"]["X-AIHost-Cache"] == ("MISS" if accepted else "HIT")
+    repeated = runtime.complete(question())
+    assert repeated["cached"]
+    assert repeated["response"]["model"] == following["response"]["model"]
+    assert lead.calls == 1
+    assert runtime.adapters["deep"].calls == int(accepted)
 
 
 def test_canary_cache_is_scoped_to_session(tmp_path):
