@@ -31,12 +31,12 @@
   tasks:
     - name: Fetch active service credentials for any missing Vault KV records
       block:
-        - name: Fetch each protected service credential into controller tmpfs
-          ansible.builtin.fetch:
-            src: "{{ item.source }}"
-            dest: "{{ hostvars['localhost']['vault_post_init_stage']['path'] }}/{{ item.name }}"
-            flat: true
-            validate_checksum: true
+        - name: Identify available bootstrap sources
+          ansible.builtin.stat:
+            path: "{{ item.source }}"
+            get_checksum: false
+            get_mime: false
+          register: vault_seed_sources
           loop:
             - { name: gateway_client, source: /etc/local-ai/orchestrator/client-token }
             - { name: opencode_client, source: /etc/local-ai/orchestrator/opencode-client-token }
@@ -48,13 +48,21 @@
             - { name: ansible_admin_client, source: /etc/local-ai/orchestrator/clients/ansible-admin.token }
           changed_when: false
           no_log: true
+        - name: Fetch each protected service credential into controller tmpfs
+          ansible.builtin.fetch:
+            src: "{{ item.source }}"
+            dest: "{{ hostvars['localhost']['vault_post_init_stage']['path'] }}/{{ item.name }}"
+            flat: true
+            validate_checksum: true
+          loop: "{{ vault_seed_sources.results | selectattr('stat.exists') | map(attribute='item') | list }}"
+          changed_when: false
+          no_log: true
         - name: Tighten in-memory staged service credential permissions
           ansible.builtin.file:
-            path: "{{ hostvars['localhost']['vault_post_init_stage']['path'] }}/{{ item }}"
+            path: "{{ hostvars['localhost']['vault_post_init_stage']['path'] }}/{{ item.name }}"
             state: file
             mode: "0400"
-          loop: [gateway_client, opencode_client, vllm_compat, worker1, worker2, operator_client, qualification_client,
-                 ansible_admin_client]
+          loop: "{{ vault_seed_sources.results | selectattr('stat.exists') | map(attribute='item') | list }}"
           delegate_to: localhost
           become: false
           changed_when: false

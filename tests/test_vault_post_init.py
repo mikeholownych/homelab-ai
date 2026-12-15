@@ -2,19 +2,21 @@
 import importlib.machinery
 import importlib.util
 import json
+import os
+import stat
 import tempfile
 import unittest
 import urllib.error
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "roles/vault_post_init/files/vault-post-init.py"
 
 
-def load_helper():
-    loader = importlib.machinery.SourceFileLoader("vault_post_init_helper", str(SCRIPT))
+def load_helper(script=SCRIPT):
+    loader = importlib.machinery.SourceFileLoader("vault_post_init_helper", str(script))
     spec = importlib.util.spec_from_loader("vault_post_init_helper", loader)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
@@ -154,6 +156,9 @@ class VaultPostInitTests(unittest.TestCase):
                 self.assertTrue(result["workload_handoff_changed"])
                 self.assertTrue(result["snapshot_handoff_changed"])
                 first_write_count = len(fake.writes)
+                for source in seed.iterdir():
+                    source.unlink()
+                seed.rmdir()
                 result = helper.converge("https://vault.invalid:8200", Path("ca"), Path("token"), handoff, seed)
             self.assertFalse(result["changed"])
             self.assertEqual(len(fake.writes), first_write_count)
@@ -287,6 +292,29 @@ class VaultPostInitTests(unittest.TestCase):
             self.assertTrue(fake.mounts)
             self.assertIn("file/", fake.audit)
 
+            with patch.object(helper, "VaultAPI", return_value=fake):
+                fake.sealed = True
+                args = ("https://vault.invalid:8200", Path("ca"), Path("token"), handoff, seed, key_file)
+                result = helper.converge(*args)
+                self.assertTrue(result["changed"])
+                self.assertEqual(result["changed_resources"], ["unseal"])
+                self.assertFalse(helper.converge(*args)["changed"])
+
+    def test_existing_records_need_no_bootstrap_files(self):
+        helper = load_helper()
+        fake = ExistingVault(helper)
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(helper.seed_missing_records(fake, Path(directory)), [])
+        self.assertFalse(fake.writes)
+
+    def test_missing_seed_required_for_absent_record(self):
+        helper = load_helper()
+        fake = FreshVault(helper)
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(FileNotFoundError):
+                helper.seed_missing_records(fake, Path(directory))
+        self.assertFalse(fake.writes)
+
     def test_unexpected_health_503_fails_closed(self):
         helper = load_helper()
         with tempfile.TemporaryDirectory() as directory:
@@ -412,6 +440,143 @@ class VaultRotationAndPolicyTests(unittest.TestCase):
 
 
 class VaultInitHandoffTests(unittest.TestCase):
+    def test_ambiguous_health_never_invokes_init(self):
+        helper = load_helper(SCRIPT.with_name("vault-init-handoff.py"))
+        with tempfile.TemporaryDirectory() as directory:
+            for health in ({"sealed": True}, {"sealed": True, "initialized": 0}, None):
+                run = Mock()
+                with patch.object(helper, "read_health", return_value=health), self.assertRaises(helper.InitError):
+                    helper.initialize("unused", Path("ca"), "vault", Path(directory), run=run)
+                run.assert_not_called()
+
+    def test_blank_recovery_values_are_never_published(self):
+        helper = load_helper(SCRIPT.with_name("vault-init-handoff.py"))
+        for share, token in (("", "token"), ("  ", "token"), ("share", "  ")):
+            with tempfile.TemporaryDirectory() as directory:
+                with self.assertRaises(helper.InitError):
+                    helper.persist_record({"unseal_keys_b64": [share], "root_token": token}, Path(directory))
+                self.assertFalse(list(Path(directory).iterdir()))
+
+    def test_recovery_publication_preserves_concurrent_record(self):
+        helper = load_helper(SCRIPT.with_name("vault-init-handoff.py"))
+        sync = os.fsync
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            record = root / "vault-init-record.json"
+
+            def publish_other(fd):
+                if stat.S_ISREG(os.fstat(fd).st_mode):
+                    record.write_bytes(b"other")
+                    record.chmod(0o400)
+                sync(fd)
+
+            with patch.object(helper.os, "fsync", side_effect=publish_other):
+                with self.assertRaises(helper.InitError):
+                    helper.atomic_private_write(record, b"new")
+            self.assertEqual(record.read_bytes(), b"other")
+            self.assertEqual(list(root.iterdir()), [record])
+
+    def test_failed_publication_sync_preserves_reused_temporary_name(self):
+        helper = load_helper(SCRIPT.with_name("vault-init-handoff.py"))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            destination = root / "record"
+            link = os.link
+            staged = []
+
+            def publish(source, target):
+                staged.append(Path(source))
+                link(source, target)
+
+            def fail_sync(parent):
+                staged[0].write_bytes(b"other writer")
+                raise OSError("sync failed")
+
+            with patch.object(helper.os, "link", side_effect=publish), patch.object(
+                helper, "sync_directory", side_effect=fail_sync
+            ), self.assertRaisesRegex(OSError, "sync failed"):
+                helper.atomic_private_write(destination, b"fixture")
+            self.assertEqual(destination.read_bytes(), b"fixture")
+            self.assertEqual(staged[0].read_bytes(), b"other writer")
+
+    def test_preflight_collision_preserves_other_writers_file(self):
+        helper = load_helper(SCRIPT.with_name("vault-init-handoff.py"))
+        link = os.link
+        run = Mock()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            occupied = []
+
+            def collide(source, destination):
+                target = Path(destination)
+                with target.open("xb") as stream:
+                    stream.write(b"other writer")
+                occupied.append(target)
+                link(source, destination)
+
+            with patch.object(helper, "read_health", return_value={"initialized": False, "sealed": True}), patch.object(
+                helper.os, "link", side_effect=collide
+            ), self.assertRaises(helper.InitError):
+                helper.initialize("unused", Path("ca"), "vault", root, run=run)
+            run.assert_not_called()
+            self.assertEqual(len(occupied), 1)
+            self.assertEqual(list(root.iterdir()), occupied)
+            self.assertEqual(occupied[0].read_bytes(), b"other writer")
+
+    def test_preflight_checks_exclusive_publication_before_init(self):
+        helper = load_helper(SCRIPT.with_name("vault-init-handoff.py"))
+        with tempfile.TemporaryDirectory() as directory:
+            health = {"initialized": False, "sealed": True}
+            with patch.object(helper, "read_health", return_value=health), patch.object(
+                helper.os, "link", side_effect=OSError("unsupported")
+            ), patch.object(helper.subprocess, "run") as run:
+                with self.assertRaises(helper.InitError):
+                    helper.initialize("unused", Path("ca"), "vault", Path(directory), run=run)
+                run.assert_not_called()
+            self.assertEqual(list(Path(directory).iterdir()), [])
+
+    def test_recovery_publication_syncs_directory_after_each_rename(self):
+        helper = load_helper(SCRIPT.with_name("vault-init-handoff.py"))
+        sync = os.fsync
+        events = []
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def observe(fd):
+                info = os.fstat(fd)
+                if stat.S_ISDIR(info.st_mode):
+                    self.assertTrue(os.path.samestat(root.stat(), info))
+                    events.append(len(list(root.iterdir())))
+                else:
+                    events.append("file")
+                sync(fd)
+
+            with patch.object(helper.os, "fsync", side_effect=observe):
+                helper.persist_record({"unseal_keys_b64": ["share"], "root_token": "token"}, root)
+            self.assertEqual(events, ["file", 1, "file", 2, "file", 3])
+
+    def test_resume_retries_failed_final_directory_sync(self):
+        helper = load_helper(SCRIPT.with_name("vault-init-handoff.py"))
+        record = {"unseal_keys_b64": ["share"], "root_token": "token"}
+        sync = os.fsync
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def fail_final(fd):
+                if stat.S_ISDIR(os.fstat(fd).st_mode) and len(list(root.iterdir())) == 3:
+                    raise OSError("directory sync failed")
+                sync(fd)
+
+            with patch.object(helper.os, "fsync", side_effect=fail_final):
+                with self.assertRaisesRegex(OSError, "directory sync failed"):
+                    helper.persist_record(record, root)
+                originals = {path: path.stat().st_ino for path in root.iterdir()}
+                self.assertEqual(len(originals), 3)
+                with self.assertRaisesRegex(OSError, "directory sync failed"):
+                    helper.persist_record(record, root)
+            self.assertFalse(helper.persist_record(record, root)["changed"])
+            self.assertEqual(originals, {path: path.stat().st_ino for path in root.iterdir()})
+
     def test_init_response_schema_is_saved_without_exposing_values(self):
         path = ROOT / "roles/vault_post_init/files/vault-init-handoff.py"
         loader = importlib.machinery.SourceFileLoader("vault_init_handoff", str(path))
@@ -514,7 +679,7 @@ class VaultInitHandoffTests(unittest.TestCase):
                 return type("Result", (), {"stdout": '{"unseal_keys_b64":["fixture-share"],"root_token":"fixture-root"}'})()
 
             with patch.object(helper, "read_health", return_value={"initialized": False, "sealed": True}), patch.object(
-                helper.os, "replace", side_effect=OSError("injected atomic rename failure")
+                helper, "sync_directory", side_effect=[None, OSError("injected publication sync failure")]
             ):
                 with self.assertRaisesRegex(helper.InitError, "persistence preflight"):
                     helper.initialize("https://vault.invalid:8200", Path("ca"), "vault", handoff, run=run)

@@ -18,6 +18,14 @@ class InitError(RuntimeError):
     pass
 
 
+def sync_directory(directory: Path) -> None:
+    directory_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(directory_fd)
+    finally:
+        os.close(directory_fd)
+
+
 def atomic_private_write(path: Path, content: bytes) -> bool:
     if path.is_symlink():
         raise InitError("Refusing to replace a recovery-material symlink")
@@ -29,18 +37,19 @@ def atomic_private_write(path: Path, content: bytes) -> bool:
         raise InitError("Refusing to overwrite existing recovery material")
     fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
     try:
-        os.fchmod(fd, 0o400)
         with os.fdopen(fd, "wb") as output:
+            os.fchmod(output.fileno(), 0o400)
             output.write(content)
             output.flush()
             os.fsync(output.fileno())
-        os.replace(temporary, path)
-    except Exception:
+        # Another operator may publish after the initial existence check.
         try:
-            os.unlink(temporary)
-        except FileNotFoundError:
-            pass
-        raise
+            os.link(temporary, path)
+        except FileExistsError:
+            raise InitError("Refusing to overwrite existing recovery material") from None
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+    sync_directory(path.parent)
     return True
 
 
@@ -66,16 +75,19 @@ def persist_record(record: dict, handoff: Path) -> dict:
     if not stat.S_ISDIR(info.st_mode) or stat.S_ISLNK(info.st_mode) or info.st_mode & 0o077:
         raise InitError("Recovery handoff directory must be a private, regular directory")
     shares = record.get("unseal_keys_b64")
-    if not isinstance(shares, list) or len(shares) != 1 or not isinstance(shares[0], str):
+    if not isinstance(shares, list) or len(shares) != 1 or not isinstance(shares[0], str) or not shares[0].strip():
         raise InitError("Vault init response did not contain the configured single unseal share")
     root_token = record.get("root_token")
-    if not isinstance(root_token, str) or not root_token:
+    if not isinstance(root_token, str) or not root_token.strip():
         raise InitError("Vault init response did not contain a root token")
     record_path = handoff / "vault-init-record.json"
     encoded = (json.dumps(record, separators=(",", ":")) + "\n").encode("utf-8")
     changed = atomic_private_write(record_path, encoded)
     changed = atomic_private_write(handoff / "vault-unseal.key", (shares[0] + "\n").encode()) or changed
     changed = atomic_private_write(handoff / "vault-root-token", (root_token + "\n").encode()) or changed
+    if not changed:
+        # A previous run may have published all files but failed the final directory sync.
+        sync_directory(handoff)
     return {"changed": changed, "recovery_material_saved": True}
 
 
@@ -98,28 +110,30 @@ def preflight_init_handoff(handoff: Path) -> None:
         fd, temporary_name = tempfile.mkstemp(prefix=".vault-init-preflight-", dir=handoff)
         temporary = Path(temporary_name)
         promoted = temporary.with_name(temporary.name + ".renamed")
-        directory_fd = None
+        published = False
+        staged = True
         try:
             with os.fdopen(fd, "wb") as stream:
                 os.fchmod(stream.fileno(), 0o400)
                 stream.write(b"vault recovery persistence preflight\n")
                 stream.flush()
                 os.fsync(stream.fileno())
-            if promoted.exists() or promoted.is_symlink():
-                raise InitError("Recovery preflight path unexpectedly exists")
-            directory_fd = os.open(handoff, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-            os.fsync(directory_fd)
-            os.replace(temporary, promoted)
-            os.fsync(directory_fd)
+            sync_directory(handoff)
+            # Exercise the same exclusive publication primitive before init.
+            os.link(temporary, promoted)
+            published = True
+            temporary.unlink()
+            staged = False
+            sync_directory(handoff)
             promoted.unlink()
-            os.fsync(directory_fd)
+            published = False
+            sync_directory(handoff)
         finally:
-            if temporary.exists():
-                temporary.unlink()
-            if promoted.exists():
-                promoted.unlink()
-            if directory_fd is not None:
-                os.close(directory_fd)
+            # A failed link leaves the destination owned by another writer.
+            if published:
+                promoted.unlink(missing_ok=True)
+            if staged:
+                temporary.unlink(missing_ok=True)
     except InitError:
         raise
     except Exception as error:
@@ -130,7 +144,9 @@ def preflight_init_handoff(handoff: Path) -> None:
 
 def initialize(address: str, ca_file: Path, vault_binary: str, handoff: Path, run=subprocess.run) -> dict:
     health = read_health(address, ca_file)
-    if health.get("initialized"):
+    if not isinstance(health, dict) or not isinstance(health.get("initialized"), bool):
+        raise InitError("Vault initialization state is ambiguous; refusing initialization")
+    if health["initialized"]:
         raise InitError("Vault is already initialized; refusing to initialize or reset it")
     if health.get("sealed") is not True:
         raise InitError("Vault uninitialized seal state is ambiguous; refusing initialization")

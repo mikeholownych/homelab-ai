@@ -253,14 +253,14 @@ def ensure_handoff_credentials(api: VaultAPI, name: str, directory: Path) -> boo
 def seed_missing_records(api: VaultAPI, seed_dir: Path) -> list[str]:
     created = []
     for name, (path, key) in SEEDS.items():
-        source = seed_dir / name
-        info = source.lstat()
-        if not stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode):
-            raise VaultError(f"Bootstrap source for {name} must be a regular file")
-        if info.st_mode & 0o077:
-            raise VaultError(f"Bootstrap source for {name} must be private")
         status, _ = api.request("GET", "secret/data/" + path, allow_missing=True)
         if status == 404:
+            source = seed_dir / name
+            info = source.lstat()
+            if not stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode):
+                raise VaultError(f"Bootstrap source for {name} must be a regular file")
+            if info.st_mode & 0o077:
+                raise VaultError(f"Bootstrap source for {name} must be private")
             value = source.read_text(encoding="utf-8").rstrip("\r\n")
             if not value:
                 raise VaultError(f"Bootstrap source for {name} is empty")
@@ -333,13 +333,14 @@ def converge(address: str, ca_file: Path, token_file: Path, handoff: Path, seed_
             raise VaultError("Vault health returned an unexpected HTTP 503 state")
     elif health_status != 200:
         raise VaultError(f"Vault health returned unexpected HTTP {health_status}")
-    if unseal_file is not None:
+    changed = []
+    if unseal_file is not None and health.get("sealed") is True:
         health = unseal_if_needed(api, health, unseal_file)
-    if not health.get("initialized") or health.get("sealed"):
+        changed.append("unseal")
+    if health.get("initialized") is not True or health.get("sealed") is not False:
         raise VaultError("Vault must already be initialized and unsealed; initialization is never performed here")
     api.request("GET", "sys/mounts")
 
-    changed = []
     status, audit = api.request("GET", "sys/audit")
     devices = audit.get("data", {}) if status == 200 else {}
     existing_audit = devices.get(AUDIT_PATH)
