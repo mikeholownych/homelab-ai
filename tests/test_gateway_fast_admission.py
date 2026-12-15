@@ -554,3 +554,43 @@ def test_ticket_on_wake_after_capacity_returns(cancel):
     assert controller.queue_depth() == controller.inflight("w") == 0
     assert controller.acquire(controller.new_ticket("pool"), lambda: ["w"]) == "w"
     controller.release("w", ok=True)
+
+
+@pytest.mark.parametrize("waiting_priority,new_priority,previous,expected", [
+    ("batch", "interactive", "new", "shared"),
+    ("interactive", "batch", "waiting", "fallback"),
+    ("interactive", "interactive", "waiting", "shared"),
+    ("interactive", "interactive", "new", "fallback"),
+    ("interactive", "interactive", "other", "fallback"),
+])
+def test_full_queue_orders_competing_grants(waiting_priority, new_priority, previous, expected):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    from orchestrator_runtime.admission import AdmissionController
+
+    controller = AdmissionController(queue_max=1, max_wait_seconds=3)
+    initial = controller.new_ticket("pool", client_id=previous)
+    assert controller.acquire(initial, lambda: ["shared"]) == "shared"
+    waiting = controller.new_ticket("pool", priority=waiting_priority, client_id="waiting")
+    ready = Event()
+
+    def candidates():
+        ready.set()
+        return ["shared"]
+
+    with ThreadPoolExecutor(1) as executor:
+        pending = executor.submit(controller.acquire, waiting, candidates)
+        assert ready.wait(1)
+        with controller._cond:
+            assert controller.queue_depth("pool") == 1
+            controller.release("shared", ok=True)
+            arrival = controller.new_ticket("pool", priority=new_priority, client_id="new")
+            granted = controller.acquire(arrival, lambda: ["shared", "fallback"])
+            controller.release(granted, ok=True)
+            assert granted == expected
+        assert pending.result(timeout=2) == "shared"
+        controller.release("shared", ok=True)
+    assert controller.queue_depth() == 0
+    assert controller.inflight("shared") == controller.inflight("fallback") == 0
+    for client in ("waiting", "new"):
+        assert controller._served[("pool", client)] == 1 + int(client == previous)
