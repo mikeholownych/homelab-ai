@@ -87,6 +87,10 @@ def copy_atomic(path, data, mode):
             temporary.unlink()
 
 
+class CleanupError(OSError):
+    """Terminal receipt is durable. Only journal cleanup may be retried."""
+
+
 class Activation:
     def __init__(self, root, *, check_health=health, control=systemctl, clock=time.time):
         self.root = Path(root)
@@ -95,6 +99,7 @@ class Activation:
         if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
             raise ValueError('activation directory must be private and owned by the caller')
         self.pending = self.root / 'pending'
+        self.completed = self.root / '.completed'
         self.check_health, self.control, self.clock = check_health, control, clock
 
     @contextmanager
@@ -122,6 +127,8 @@ class Activation:
     def begin(self, unit, paths, target, url, prepared_timeout=60, activation_timeout=2100):
         if self.pending.exists():
             raise ValueError('unresolved gateway activation; recover before deploying')
+        if self.completed.exists():
+            self.remove_completed()
         if not re.fullmatch(r'[A-Za-z0-9_.@:-]+\.service', unit) or not re.fullmatch(r'[A-Za-z0-9_.:-]{1,128}', target):
             raise ValueError('invalid unit or release identity')
         parsed = urllib.parse.urlparse(url)
@@ -189,9 +196,21 @@ class Activation:
         receipt = {'status': status, 'id': value['id'], 'target_release': value['target_release'],
                    'previous_release': value['previous_release'], 'finished_at': self.clock()}
         atomic_json(self.root / 'last.json', receipt)
-        shutil.rmtree(self.pending)
-        sync_dir(self.root)
+        self.retire_pending()
         return receipt
+
+    def remove_completed(self):
+        # Persist the rename before deleting any metadata, including on retry.
+        sync_dir(self.root)
+        shutil.rmtree(self.completed)
+        sync_dir(self.root)
+
+    def retire_pending(self):
+        try:
+            self.pending.rename(self.completed)
+            self.remove_completed()
+        except OSError as error:
+            raise CleanupError('activation cleanup interrupted') from error
 
     def target_files_intact(self, value):
         try:
@@ -301,6 +320,10 @@ class Activation:
 
     def recover(self, force=False):
         if not self.pending.exists():
+            if self.completed.exists():
+                receipt = self.read_receipt()
+                self.remove_completed()
+                return receipt
             return {'status': 'idle'}
         try:
             value = self.read()
@@ -322,8 +345,7 @@ class Activation:
                     and all(key in receipt and receipt[key] == value[key]
                             for key in ('id', 'target_release', 'previous_release'))
                     and self.can_finish(value, receipt.get('status'))):
-                shutil.rmtree(self.pending)
-                sync_dir(self.root)
+                self.retire_pending()
                 return receipt
         if not force and value['phase'] in ('prepared', 'activating'):
             pending_since = value.get('armed_at', value.get('created_at'))
@@ -341,6 +363,8 @@ class Activation:
                     return self.finish(value, 'accepted')
                 if value.get('previous_release') and self.baseline_ready(value):
                     return self.finish(value, 'restored')
+            except CleanupError:
+                raise
             except Exception:
                 pass
             return {'status': 'manual_attention', 'id': value['id']}
@@ -423,6 +447,8 @@ class Activation:
             if state == 'failed' or self.clock() >= value['recovery_deadline']:
                 raise RuntimeError('previous gateway did not recover within its startup bound')
             return {'status': 'recovering', 'id': value['id']}
+        except CleanupError:
+            raise
         except Exception as error:
             return self.fail(value, error)
 

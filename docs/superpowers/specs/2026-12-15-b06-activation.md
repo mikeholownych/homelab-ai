@@ -57,3 +57,18 @@ At 63a62a4e all nine cases selected by `-k 'commit_replay or duplicate_receipt'`
 failed because malformed output was accepted. After sharing the parser,
 `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_activation_journal.py -q --tb=short`
 passed 47 cases using temporary journals.
+
+### D517 interrupted deletion of terminal metadata
+
+XERJ ahfix6133646act514 located commit at gateway-activation.py:229.
+At ff65fe9c the cleanup at roles/orchestrator_gateway/files/gateway-activation.py:192,325
+can lose metadata.json before removing pending. Interrupt deletion after
+removing metadata for accepted and restored transactions. A fresh helper
+must preserve the terminal receipt, remove residual snapshots and perform
+no service actions. A subsequent recovery must be idle.
+
+All four test_partial_terminal_cleanup_preserves_receipt cases failed
+at ff65fe9c. Rename pending to .completed and sync its parent before
+deletion. Keep cleanup errors separate from service recovery failures.
+The four focused tests and all 51 tests in tests/test_gateway_activation_journal.py
+passed. SystemExit and OSError simulate interrupted cleanup with fixture services.

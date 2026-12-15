@@ -544,3 +544,36 @@ def test_duplicate_receipt_status(tmp_path, pending):
     else:
         with pytest.raises(ValueError):
             f.journal.commit(tx['id'])
+
+
+@pytest.mark.parametrize("status", ["accepted", "restored"])
+@pytest.mark.parametrize("error", [SystemExit, OSError])
+def test_partial_terminal_cleanup_preserves_receipt(tmp_path, monkeypatch, status, error):
+    f = Fixture(tmp_path)
+    f.begin()
+    f.write_target()
+    if status == "accepted":
+        f.journal.arm()
+        f.release = "new"
+        f.invocation = "new"
+
+    def interrupt(directory):
+        (directory / "metadata.json").unlink()
+        raise error("partial cleanup")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(module.shutil, "rmtree", interrupt)
+        with pytest.raises(error):
+            if status == "accepted":
+                f.journal.commit()
+            else:
+                f.journal.recover(force=True)
+    receipt = f.journal.root / "last.json"
+    before = receipt.read_bytes()
+    f.calls.clear()
+    fresh = module.Activation(f.journal.root, check_health=f.health, control=f.control)
+    assert fresh.recover()["status"] == status
+    assert receipt.read_bytes() == before
+    assert not any(p.is_dir() for p in fresh.root.iterdir())
+    assert fresh.recover()["status"] == "idle"
+    assert not f.calls
