@@ -30,12 +30,18 @@ OUT_DIR = os.environ.get("ENGX_OUT", os.path.join(os.path.dirname(os.path.abspat
 def corpus_digest(tasks):
     """Identity of the task corpus, so results from different corpus versions are never compared."""
     import hashlib
-    blob = json.dumps([{k: t[k] for k in ("id", "instruction", "files", "visible", "hidden")} for t in tasks], sort_keys=True)
+    blob = json.dumps(list(tasks), sort_keys=True)
     return hashlib.sha256(blob.encode()).hexdigest()[:16]
 
 
 def sandbox_pytest(root, target, timeout=90):
     """Run pytest on `target` inside `root` under bubblewrap. Returns (ok, output)."""
+    code, output = _pytest_result(root, target, timeout)
+    return code == 0, output
+
+
+def _pytest_result(root: str, target: str, timeout: int = 90) -> tuple[int | None, str]:
+    """Preserve the exit status for callers distinguishing failures from runner errors."""
     mounts = (["--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64"]
               if os.path.islink("/bin") else ["--ro-bind", "/bin", "/bin", "--ro-bind", "/lib", "/lib", "--ro-bind", "/lib64", "/lib64"])
     python = "python3"
@@ -55,16 +61,17 @@ def sandbox_pytest(root, target, timeout=90):
            "timeout", str(timeout), python, "-m", "pytest", "-q", "-x", "--no-header", "-p", "no:cacheprovider", "-rN", "--tb=short", target]
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout + 15)
-        return r.returncode == 0, (r.stdout + r.stderr)
+        return r.returncode, r.stdout + r.stderr
     except Exception as e:
-        return False, repr(e)
+        return None, repr(e)
 
 
 def write_tree(root, files):
     for rel, content in files.items():
         p = os.path.join(root, rel)
         os.makedirs(os.path.dirname(p) or root, exist_ok=True)
-        open(p, "w").write(content)
+        with open(p, "w", encoding="utf-8") as output:
+            output.write(content)
 
 
 def fresh_repo(task, extra=None):
@@ -125,8 +132,16 @@ def validate_mutation(task, model_files):
         d = tempfile.mkdtemp(prefix="eng_mut_", dir="/tmp")
         try:
             write_tree(d, {"lru.py": mutant, deliverable: tests})
-            if not sandbox_pytest(d, "tests")[0]:
-                killed += 1
+            code, output = _pytest_result(d, "tests")
+            if code == 0:
+                continue
+            summary = (
+                r"^[1-9]\d* failed(?:, \d+ (?:passed|skipped|xfailed|xpassed|warnings?|deselected))*"
+                r" in \d+(?:\.\d+)?s(?: \([\d:]+\))?\s*\Z"
+            )
+            if code != 1 or not re.search(summary, output, re.MULTILINE):
+                return False, "infrastructure", f"inconclusive mutation run (exit {code})"
+            killed += 1
         finally:
             shutil.rmtree(d, ignore_errors=True)
     need = 4
@@ -271,7 +286,7 @@ def classify_error(text):
     return "error"
 
 
-def run_task(task, base, headers, model, max_attempts):
+def run_task(task, base, headers, model, max_attempts, *, retain_files=False):
     d = fresh_repo(task)
     try:
         init_out = ""
@@ -291,21 +306,53 @@ def run_task(task, base, headers, model, max_attempts):
     for attempt in range(1, max_attempts + 1):
         body = {"model": model, "messages": messages, "max_tokens": MAX_TOKENS, "temperature": TEMPERATURE}
         if os.environ.get("NOTHINK"): body["chat_template_kwargs"] = {"enable_thinking": False}
-        t0 = time.monotonic()
-        try:
-            r = json.load(urllib.request.urlopen(urllib.request.Request(base + "/v1/chat/completions", json.dumps(body).encode(), headers), timeout=1500))
-        except urllib.error.HTTPError as e:
-            msg = e.read().decode()[:400]
-            rec["history"].append({"attempt": attempt, "error": msg, "termination": classify_error(msg), "wall_secs": round(time.monotonic() - t0, 1)}); break
-        except Exception as e:
-            rec["history"].append({"attempt": attempt, "error": repr(e)[:400], "termination": classify_error(repr(e)), "wall_secs": round(time.monotonic() - t0, 1)}); break
-        rec["model_secs"] += time.monotonic() - t0
-        usage = r.get("usage") or {}
-        rec["tokens"] += (usage.get("prompt_tokens") or 0) + (usage.get("completion_tokens") or 0)
         rec["attempts"] = attempt
-        text = r["choices"][0]["message"].get("content") or ""
-        reasoning = r["choices"][0]["message"].get("reasoning_content") or ""
-        attempt_secs = round(time.monotonic() - t0, 1)
+        t0 = time.monotonic()
+        error = None
+        try:
+            request = urllib.request.Request(base + "/v1/chat/completions", json.dumps(body).encode(), headers)
+            with urllib.request.urlopen(request, timeout=1500) as response:
+                r = json.load(response)
+            choices = r.get("choices")
+            if not isinstance(choices, list) or not choices:
+                raise ValueError("missing model choices")
+            message = choices[0]["message"]
+            text = message.get("content")
+            reasoning = message.get("reasoning_content")
+            if any(value is not None and not isinstance(value, str) for value in (text, reasoning)):
+                raise ValueError("invalid model message")
+            text, reasoning = text or "", reasoning or ""
+            usage = r.get("usage")
+            if usage is None:
+                usage = {}
+            if not isinstance(usage, dict):
+                raise ValueError("invalid model usage")
+            tokens = 0
+            for field in ("prompt_tokens", "completion_tokens"):
+                count = usage.get(field)
+                if count is not None:
+                    if type(count) is not int or count < 0:
+                        raise ValueError(f"invalid {field}")
+                    tokens += count
+            timings = r.get("timings")
+            if timings is not None:
+                if not isinstance(timings, dict) or any(
+                    timings.get(key) is not None and type(timings[key]) not in (int, float)
+                    for key in ("prompt_ms", "predicted_ms", "predicted_n")
+                ):
+                    raise ValueError("invalid model timings")
+        except urllib.error.HTTPError as e:
+            error = e.read(400).decode(errors="replace") or str(e)
+        except Exception as e:
+            error = repr(e)[:400]
+        elapsed = time.monotonic() - t0
+        rec["model_secs"] += elapsed
+        attempt_secs = round(elapsed, 1)
+        if error is not None:
+            rec["history"].append({"attempt": attempt, "error": error, "termination": classify_error(error),
+                                   "wall_secs": attempt_secs})
+            break
+        rec["tokens"] += tokens
         files = {p: c for p, c in parse_files(text).items() if allowed(task, p)}
         ignored = [p for p in parse_files(text) if p not in files]
         if not files:
@@ -317,6 +364,8 @@ def run_task(task, base, headers, model, max_attempts):
                                "feedback": feedback[:1500], "response": text[:12000], "reasoning_tail": reasoning[-2000:],
                                "wall_secs": attempt_secs, **attempt_metrics(r, base, headers, model, text, reasoning, files)})
         if ok:
+            if retain_files:
+                rec["validated_files"] = dict(files)
             rec["success"] = True; break
         messages += [{"role": "assistant", "content": text},
                      {"role": "user", "content": f"Validation failed ({stage} stage):\n```\n{feedback}\n```\nFix the problem and reply again with the complete changed files."}]
@@ -331,14 +380,33 @@ def run_meta(model, base, tasks, max_attempts, only):
             "reasoning_budget_message": REASONING_BUDGET_MESSAGE or None, "temperature": TEMPERATURE}
 
 
+def write_evidence(filename: str, data: dict) -> None:
+    """Publish only complete JSON in the same filesystem as the destination."""
+    os.makedirs(OUT_DIR, exist_ok=True)
+    stream = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=OUT_DIR, delete=False)
+    try:
+        with stream:
+            json.dump(data, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(stream.name, os.path.join(OUT_DIR, filename))
+    except BaseException:
+        os.unlink(stream.name)
+        raise
+
+
 def run(label, base, keyfile, model, max_attempts=3, only=None):
+    tasks = [t for t in TASKS if not only or any(t["id"].startswith(p) for p in only)]
+    reps = int(os.environ.get("ENGX_REPS", "1"))
+    if not tasks:
+        raise SystemExit("no tasks match the requested filter")
+    if reps < 1 or max_attempts < 1:
+        raise SystemExit("repetitions and attempts must be positive")
     # `-` reads a scoped client token from stdin so remote qualification can pipe it directly from
     # the protected provisioner without writing it to a file, argv, or captured task output.
     key = subprocess.run(["sudo", "cat", keyfile], capture_output=True, text=True).stdout.strip() if keyfile != "-" else sys.stdin.read().strip()
     headers = {"Content-Type": "application/json"}
     if key: headers["Authorization"] = "Bearer " + key
-    tasks = [t for t in TASKS if not only or any(t["id"].startswith(p) for p in only)]
-    reps = int(os.environ.get("ENGX_REPS", "1"))
     all_results = []
     for rep in range(1, reps + 1):
         results = []
@@ -347,9 +415,10 @@ def run(label, base, keyfile, model, max_attempts=3, only=None):
             results.append(r)
             print(f"{label} rep{rep} {t['id']:24s} {'PASS' if r['success'] else 'FAIL'} attempts={r['attempts']} wall={r['wall_secs']}s tokens={r['tokens']}", flush=True)
             # Partial results after every task, so an interrupted run keeps its per-attempt evidence.
-            os.makedirs(OUT_DIR, exist_ok=True)
-            json.dump({"label": label, "meta": {**run_meta(model, base, tasks, max_attempts, only), "partial": True},
-                       "results": all_results + results}, open(os.path.join(OUT_DIR, f"eng-{CORPUS}-{label}.partial.json"), "w"))
+            write_evidence(f"eng-{CORPUS}-{label}.partial.json", {
+                "label": label, "meta": {**run_meta(model, base, tasks, max_attempts, only), "partial": True},
+                "results": all_results + results,
+            })
         all_results += results
     n = len(all_results)
     ok = [r for r in all_results if r["success"]]
@@ -365,9 +434,8 @@ def run(label, base, keyfile, model, max_attempts=3, only=None):
                "always_fail": [k for k, v in per_task.items() if not any(v)], "flaky": [k for k, v in per_task.items() if any(v) and not all(v)]}
     print("RESULT", label, json.dumps(summary))
     meta = {**run_meta(model, base, tasks, max_attempts, only), "finished_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
-    os.makedirs(OUT_DIR, exist_ok=True)
-    json.dump({"label": label, "meta": meta, "summary": summary, "results": all_results},
-              open(os.path.join(OUT_DIR, f"eng-{CORPUS}-{label}.json"), "w"))
+    write_evidence(f"eng-{CORPUS}-{label}.json",
+                   {"label": label, "meta": meta, "summary": summary, "results": all_results})
 
 
 if __name__ == "__main__":
