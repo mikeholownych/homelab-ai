@@ -62,3 +62,148 @@ def test_gateway_metric_capture_aggregates_only_latency_histograms() -> None:
     assert metrics["aihost_scheduler_queue_wait_seconds"] == {
         "buckets": {"0.1": 5.0}, "sum": 0.04, "count": 2.0}
     assert all("private_prompt_text" not in name for name in metrics)
+
+
+def test_production_release_requires_exact_directory():
+    import io
+    import json
+    import pytest
+    import verify_production_recovery as verify
+
+    params = {"gateway_port": 8010, "workers": {}, "gateway_release": "/releases/a"}
+    health = b'{"scheduler":{"available_workers":0,"configured_workers":0}}'
+    for suffix in ("", "-other"):
+        responses = ["", f"ActiveState=active\nWorkingDirectory=/releases/a{suffix}\n", "kernel"]
+        with patch.object(sys, "stdin", io.StringIO(json.dumps(params))), \
+                patch.object(Path, "read_text", return_value="fixture"), \
+                patch.object(Path, "read_bytes", return_value=b"fixture"), \
+                patch.object(verify.urllib.request, "urlopen", return_value=io.BytesIO(health)), \
+                patch.object(verify.subprocess, "check_output", side_effect=responses):
+            if suffix:
+                with pytest.raises(AssertionError, match="release"):
+                    verify.main()
+            else:
+                verify.main()
+
+
+def test_idle_baseline_requires_integer_counters():
+    import json
+    import yaml
+    from jinja2 import Environment
+
+    plays = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_probe.yml").read_text())
+    gate = next(t for play in plays for t in play.get("tasks", [])
+                if t.get("name", "").startswith("Require exact ready idle"))
+    env = Environment()
+    env.filters["from_json"] = json.loads
+    checks = [env.compile_expression(expr) for expr in gate["ansible.builtin.assert"]["that"]
+              if ".health.active" in expr or ".health.queued" in expr]
+    assert checks
+    for key in ("active", "queued"):
+        health = {"active": 0, "queued": 0}
+        for value in (0, None, False, "0", 1):
+            health = {"active": 0, "queued": 0, key: value}
+            data = {"stdout": json.dumps({"health": health})}
+            assert all(check(gateway_sustained_baseline_result=data) for check in checks) == (
+                type(value) is int and value == 0)
+
+        del health[key]
+        missing = {"stdout": json.dumps({"health": health})}
+        assert not all(check(gateway_sustained_baseline_result=missing) for check in checks)
+
+
+def test_late_recovery_is_rejected_and_sleep_is_capped():
+    clock = [0]
+    sample = {"health": {"ready": True, "active": 0, "queued": 0}, "unit": {"ActiveState": "active"}}
+
+    def observe():
+        clock[0] += 625
+        return sample
+
+    with patch.object(observer.time, "monotonic", side_effect=lambda: clock[0]), \
+            patch.object(observer.time, "sleep", side_effect=lambda seconds: clock.__setitem__(0, clock[0] + seconds)), \
+            patch.object(observer, "snapshot", side_effect=observe) as snapshot:
+        assert not observer.recovery("2026-01-01T00:00:00Z", 600, 10, 1)["recovered"]
+        clock[0] = 0
+        snapshot.side_effect = lambda: sample
+        assert observer.recovery("2026-01-01T00:00:00Z", 2, 10, 1)["recovered"]
+        assert not observer.recovery("2026-01-01T00:00:00Z", 2, 10, 3)["recovered"]
+        assert clock[0] == 2
+
+
+def test_journal_failure_preserved_in_snapshot():
+    with patch.object(observer, "run", return_value=subprocess.CompletedProcess([], 1, "", "")), \
+            patch.object(Path, "read_text", return_value=""), \
+            patch("urllib.request.urlopen", side_effect=OSError), \
+            patch.object(observer, "monitoring_read", create=True, side_effect=OSError), \
+            patch.object(observer, "gpu_metrics"), patch.object(observer, "gateway_metrics"), \
+            patch.object(observer, "release_metadata"):
+        assert observer.snapshot("today")["kernel_oom_message_count_since_test_start"] is None
+
+
+def test_journal_failure_is_not_zero_oom():
+    import yaml
+
+    for code, output, expected in [(1, "", None), (0, "", 0), (0, "Killed process 42", 1)]:
+        with patch.object(observer, "run", return_value=subprocess.CompletedProcess([], code, output, "")):
+            assert observer.kernel_oom_count("today") == expected
+    with patch.object(observer, "run", side_effect=subprocess.TimeoutExpired("journalctl", 20)):
+        assert observer.kernel_oom_count("today") is None
+    tasks = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_sample.yml").read_text())
+    assert "kernel_oom_message_count_since_test_start is not integer" in str(tasks)
+
+
+def test_authenticated_loopback_observations():
+    from unittest.mock import Mock
+    import pytest
+
+    connection = Mock()
+    response = connection.getresponse.return_value
+    response.status = 200
+    response.read.return_value = b'{"ready":true,"scheduler":{"active_work":0,"queued_work":0}}'
+    with patch.object(Path, "read_text", return_value="fixture\n"),             patch("http.client.HTTPConnection", return_value=connection) as factory:
+        for path in ("/health?strict=true", "/metrics"):
+            assert observer.monitoring_read(path) == response.read.return_value
+            factory.assert_called_with("127.0.0.1", 8010, timeout=3)
+            connection.request.assert_called_with("GET", path, headers={"Authorization": "Bearer fixture"})
+        response.status = 302
+        assert observer.gateway_metrics()["available"] is False
+        assert connection.request.call_count == connection.close.call_count == 3
+    with patch.object(Path, "read_text", return_value="  "), patch("http.client.HTTPConnection") as factory:
+        with pytest.raises(ValueError):
+            observer.monitoring_read("/health?strict=true")
+        factory.assert_not_called()
+
+
+def test_idle_gates_reject_coerced_scheduler_values():
+    import json
+    import yaml
+    from jinja2 import Environment
+
+    env = Environment()
+    env.filters["from_json"] = json.loads
+    for playbook, variable, group in (
+        ("sustained_probe", "gateway_sustained_post_smoke_state", "sustained"),
+        ("breakpoint_recovery", "gateway_breakpoint_post_smoke_state", "breakpoint"),
+        ("sustained_probe", "gateway_sustained_baseline_result", "sustained"),
+    ):
+        plays = yaml.safe_load((REPO_ROOT / f"playbooks/gateway_{playbook}.yml").read_text())
+        checks = [env.compile_expression(expr) for play in plays for task in play.get("tasks", [])
+                  for expr in task.get("ansible.builtin.assert", {}).get("that", [])
+                  if variable in expr and ".health." in expr and ".release_id" not in expr]
+        context = {"inventory_hostname": "fixture", f"gateway_{group}_worker_counts": {"fixture": 1}}
+
+        def passed(**changes):
+            health = dict(ready=True, active=0, queued=0, workers=1)
+            health.update(changes)
+            context[variable] = {"stdout": json.dumps({"health": health})}
+            return all(check(**context) for check in checks)
+
+        assert checks and passed()
+        for field in ("active", "queued"):
+            for value in (False, 0.0, "0", None, 1):
+                assert not passed(**{field: value}), (variable, field, value)
+        for value in (True, "1", 1.2, 1.0):
+            assert not passed(workers=value)
+        for value in (1, "false", False, None):
+            assert not passed(ready=value)

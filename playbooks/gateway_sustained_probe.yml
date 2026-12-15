@@ -90,12 +90,15 @@
     - name: Require exact ready idle release and resource baseline
       ansible.builtin.assert:
         that:
-          - (gateway_sustained_baseline_result.stdout | from_json).health.ready
+          - (gateway_sustained_baseline_result.stdout | from_json).health.ready is true
           - (gateway_sustained_baseline_result.stdout | from_json).health.release_id == orchestrator_gateway_release_id
-          - (gateway_sustained_baseline_result.stdout | from_json).health.workers | int ==
+          - (gateway_sustained_baseline_result.stdout | from_json).health.workers is integer
+          - (gateway_sustained_baseline_result.stdout | from_json).health.workers ==
             gateway_sustained_worker_counts[inventory_hostname]
-          - (gateway_sustained_baseline_result.stdout | from_json).health.active | int == 0
-          - (gateway_sustained_baseline_result.stdout | from_json).health.queued | int == 0
+          - (gateway_sustained_baseline_result.stdout | from_json).health.active is integer
+          - (gateway_sustained_baseline_result.stdout | from_json).health.active == 0
+          - (gateway_sustained_baseline_result.stdout | from_json).health.queued is integer
+          - (gateway_sustained_baseline_result.stdout | from_json).health.queued == 0
           - (gateway_sustained_baseline_result.stdout | from_json).release.artifact_verification_passed
           - (gateway_sustained_baseline_result.stdout | from_json).recovery_timer == 'active'
           - (gateway_sustained_baseline_result.stdout | from_json).host_memory_kib.MemAvailable | int >= 8388608
@@ -281,13 +284,16 @@
         that:
           - (gateway_sustained_recovery.stdout | from_json).recovered
           - gateway_sustained_recovery_smoke.rc | default(1) == 0
-          - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).health.ready | default(false)
+          - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).health.ready is true
           - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).health.release_id ==
             orchestrator_gateway_release_id
-          - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).health.workers | int ==
+          - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).health.workers is integer
+          - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).health.workers ==
             gateway_sustained_worker_counts[inventory_hostname]
-          - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).health.active | default(-1) == 0
-          - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).health.queued | default(-1) == 0
+          - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).health.active is integer
+          - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).health.active == 0
+          - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).health.queued is integer
+          - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).health.queued == 0
           - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).release.artifact_verification_passed
           - (gateway_sustained_post_smoke_state.stdout | default('{}') | from_json).recovery_timer == 'active'
         fail_msg: "Sustained phase ended without three stable ready/idle samples; stop before testing another host."

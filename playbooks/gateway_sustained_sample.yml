@@ -37,7 +37,7 @@
       \n   'recovery_timer_inactive' if gateway_sustained_sample_record.recovery_timer != 'active' else\
       \n   'resource_observability_lost' if gateway_sustained_sample_record.host_memory_kib is not mapping or\
       \n     gateway_sustained_sample_record.host_memory_kib.MemAvailable is not defined or\
-      \n     gateway_sustained_sample_record.kernel_oom_message_count_since_test_start is not defined or\
+      \n     gateway_sustained_sample_record.kernel_oom_message_count_since_test_start is not integer or\
       \n     gateway_sustained_sample_record.gateway_cgroup_events is not mapping or\
       \n     gateway_sustained_sample_record.gateway_metrics is not mapping or\
       \n     gateway_sustained_sample_record.gpu is not mapping or\

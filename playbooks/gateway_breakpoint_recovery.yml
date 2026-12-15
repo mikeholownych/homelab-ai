@@ -147,13 +147,16 @@
     - name: Require the verified release and idle post-smoke state before continuing
       ansible.builtin.assert:
         that:
-          - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.ready | default(false)
+          - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.ready is true
           - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.release_id ==
             orchestrator_gateway_release_id
-          - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.workers | int ==
+          - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.workers is integer
+          - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.workers ==
             gateway_breakpoint_worker_counts[inventory_hostname]
-          - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.active | default(-1) == 0
-          - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.queued | default(-1) == 0
+          - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.active is integer
+          - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.active == 0
+          - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.queued is integer
+          - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).health.queued == 0
           - (gateway_breakpoint_post_smoke_state.stdout | default('{}') |
             from_json).release.artifact_verification_passed
           - (gateway_breakpoint_post_smoke_state.stdout | default('{}') | from_json).recovery_timer == 'active'

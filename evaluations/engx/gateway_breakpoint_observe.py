@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import pathlib
@@ -11,7 +12,6 @@ import re
 import shutil
 import subprocess
 import time
-import urllib.request
 from datetime import datetime, timezone
 
 
@@ -122,15 +122,40 @@ def parse_gateway_metrics(text: str) -> dict:
     return selected
 
 
+def monitoring_read(path: str) -> bytes:
+    """Keep the monitoring credential on the loopback connection, including on redirects."""
+    token = pathlib.Path("/etc/local-ai/orchestrator/clients/operator.token").read_text().strip()
+    if not token:
+        raise ValueError("missing monitoring credential")
+    connection = http.client.HTTPConnection("127.0.0.1", 8010, timeout=3)
+    try:
+        connection.request("GET", path, headers={"Authorization": "Bearer " + token})
+        response = connection.getresponse()
+        if response.status != 200:
+            raise OSError("gateway observation unavailable")
+        return response.read(2_000_000) if path == "/metrics" else response.read()
+    finally:
+        connection.close()
+
+
 def gateway_metrics() -> dict:
     """Read only bounded gateway histograms from its local management listener."""
     try:
-        with urllib.request.urlopen("http://127.0.0.1:8010/metrics", timeout=3) as response:
-            text = response.read(2_000_000).decode("utf-8", errors="replace")
-            return {"available": response.status == 200, "status": response.status,
-                    "histograms": parse_gateway_metrics(text)}
+        text = monitoring_read("/metrics").decode("utf-8", errors="replace")
+        return {"available": True, "status": 200, "histograms": parse_gateway_metrics(text)}
     except Exception as error:
         return {"available": False, "error": type(error).__name__, "histograms": {}}
+
+
+def kernel_oom_count(since: str) -> int | None:
+    try:
+        logs = run(["journalctl", "-k", "--since", since, "--no-pager"], timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if logs.returncode != 0:
+        return None
+    return sum(any(term in line.lower() for term in ("out of memory", "oom-kill", "killed process"))
+               for line in logs.stdout.splitlines())
 
 
 def snapshot(since: str | None = None) -> dict:
@@ -140,8 +165,7 @@ def snapshot(since: str | None = None) -> dict:
     unit = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
     health, health_error = None, None
     try:
-        with urllib.request.urlopen("http://127.0.0.1:8010/health?strict=true", timeout=3) as response:
-            raw = json.load(response)
+        raw = json.loads(monitoring_read("/health?strict=true"))
         scheduler = raw.get("scheduler", {})
         health = {"ready": raw.get("ready"), "release_id": raw.get("release_id"),
                   "workers": scheduler.get("total_workers"), "active": scheduler.get("active_work"),
@@ -175,11 +199,7 @@ def snapshot(since: str | None = None) -> dict:
             except ValueError:
                 continue
     timer = run(["systemctl", "is-active", "aihost-gateway-activation-recovery.timer"])
-    oom_matches = 0
-    if since:
-        logs = run(["journalctl", "-k", "--since", since, "--no-pager"], timeout=20).stdout
-        oom_matches = sum(any(term in line.lower() for term in ("out of memory", "oom-kill", "killed process"))
-                          for line in logs.splitlines())
+    oom_matches = kernel_oom_count(since) if since else None
     return {"captured_utc": datetime.now(timezone.utc).isoformat(), "host": os.uname().nodename,
             "unit": unit, "health": health, "health_error": health_error,
             "release": release_metadata(),
@@ -197,19 +217,27 @@ def recovery(failure_time: str, timeout_seconds: int, interval_seconds: int, sta
         failure_epoch = time.time()
     samples: list[dict] = []
     consecutive = 0
-    while time.monotonic() - started <= timeout_seconds:
+    deadline = started + timeout_seconds
+    while time.monotonic() < deadline:
         sample = snapshot()
         samples.append(sample)
+        observed = time.monotonic()
+        if observed > deadline:
+            break
         health = sample.get("health") or {}
         unit = sample.get("unit") or {}
-        ok = (health.get("ready") is True and health.get("active") == 0 and health.get("queued") == 0
+        ok = (health.get("ready") is True
+              and all(type(health.get(key)) is int and health[key] == 0 for key in ("active", "queued"))
               and unit.get("ActiveState") == "active")
         consecutive = consecutive + 1 if ok else 0
         if consecutive >= stable_samples:
             return {"host": os.uname().nodename, "recovered": True, "stable_samples_required": stable_samples,
                     "stable_samples_observed": consecutive, "recovery_seconds": round(time.time() - failure_epoch, 3),
-                    "observation_seconds": round(time.monotonic() - started, 3), "samples": samples}
-        time.sleep(interval_seconds)
+                    "observation_seconds": round(observed - started, 3), "samples": samples}
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        time.sleep(min(interval_seconds, remaining))
     return {"host": os.uname().nodename, "recovered": False, "stable_samples_required": stable_samples,
             "stable_samples_observed": consecutive, "recovery_seconds": None,
             "observation_seconds": round(time.monotonic() - started, 3), "samples": samples}
