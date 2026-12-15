@@ -5,6 +5,8 @@ import os
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from tests.test_orchestrator_metrics_contract import validate_exposition
 
 SCRIPT = Path(__file__).resolve().parents[1] / "roles/monitoring/files/write-textfile-metrics.sh"
@@ -349,3 +351,103 @@ def test_gpu_vram_total_and_worker_resident_metrics(tmp_path):
     assert 'aihost_llama_worker_vram_resident_bytes{port="8001",bdf="0000:93:00.0"} 33712934912' in text
     assert 'aihost_gpu_vram_used_bytes{gpu="1",bdf="0000:93:00.0"} 33712934912' in text
 
+
+
+@pytest.fixture(autouse=True)
+def offline_metrics(tmp_path, monkeypatch):
+    monkeypatch.setenv("AIHOST_PROC_ROOT", str(tmp_path / "empty-proc"))
+    stub = tmp_path / "curl"
+    stub.write_text("#!/bin/sh\nexit 22\n")
+    stub.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+
+
+def collect(tmp_path, enabled=True):
+    import yaml
+    from jinja2 import Environment, StrictUndefined
+
+    role = SCRIPT.parents[1]
+    settings = yaml.safe_load((role / "defaults/main.yml").read_text())
+    settings.update(monitoring_metrics_textfile_dir=tmp_path / "out", monitoring_log_dir=tmp_path / "log",
+                    monitoring_alert_log_dir=tmp_path / "alerts", monitoring_gpu_temp_state_dir=tmp_path / "state",
+                    monitoring_gpu_temp_alert_enabled=enabled)
+    template = Environment(undefined=StrictUndefined).from_string((role / "templates/monitoring.env.j2").read_text())
+    config = tmp_path / "monitoring.env"
+    config.write_text(template.render(**settings))
+    env = dict(os.environ, AIHOST_MONITORING_ENV=str(config), AIHOST_HWMON_ROOT=str(tmp_path / "hwmon"),
+               AIHOST_PCI_ROOT=str(tmp_path / "pci"))
+    subprocess.run(["sh", str(SCRIPT)], check=True, env=env, capture_output=True, timeout=10)
+    text = (tmp_path / "out/gpu.prom").read_text()
+    validate_exposition(text)
+    return text
+
+
+def test_sensor_loss_preserves_critical_until_real_recovery(tmp_path):
+    state = tmp_path / "state/gpu-temp.state"
+    state.parent.mkdir()
+    state.write_text("critical\n")
+    missing = collect(tmp_path)
+    assert state.read_text().strip() == "critical"
+    assert "aihost_gpu_thermal_severity 2" in missing
+    assert "aihost_gpu_temperature_available 0" in missing
+    log = tmp_path / "alerts/alerts.log"
+    assert not log.exists()
+    _gpu(tmp_path / "hwmon", tmp_path / "pci", "hwmon1", "0000:51:00.0", {"pkg": 30000}, 1, 1, 1)
+    assert "aihost_gpu_temperature_available 1" in collect(tmp_path)
+    assert state.read_text().strip() == "ok"
+    assert log.read_text().count("state=recovered") == 1
+
+
+def test_disabled_notifications_preserve_temperature_metrics(tmp_path):
+    _gpu(tmp_path / "hwmon", tmp_path / "pci", "hwmon1", "0000:51:00.0", {"pkg": 80000}, 1, 1, 1)
+    assert "aihost_gpu_thermal_severity 1" in collect(tmp_path, enabled=False)
+    log = tmp_path / "alerts/alerts.log"
+    assert not log.exists()
+    collect(tmp_path)
+    assert "state=warning" in log.read_text()
+
+
+def test_failed_gateway_scrape_replaces_old_samples(tmp_path):
+    stub = tmp_path / "curl"
+    sample = "aihost_gateway_requests_total 42"
+    stub.write_text(f"#!/bin/sh\necho '{sample}'\n")
+    collect(tmp_path)
+    path = tmp_path / "out/gateway.prom"
+    assert sample in path.read_text()
+    for command in ("echo partial; exit 22", "exit 0", "echo unavailable", "echo aihost_bad",
+                    "echo aihost_valid 1; echo aihost_bad invalid"):
+        stub.write_text(f"#!/bin/sh\n{command}\n")
+        collect(tmp_path)
+        failed = path.read_text()
+        assert sample not in failed and "partial" not in failed
+        assert "aihost_gateway_metrics_scrape_success 0" in failed
+        validate_exposition(failed)
+    stub.write_text(f"#!/bin/sh\necho '{sample}'\n")
+    collect(tmp_path)
+    assert "aihost_gateway_metrics_scrape_success 1" in path.read_text()
+
+
+@pytest.mark.parametrize("temperature,expected", [(90000, "2"), (30000, None)])
+def test_sensor_loss_after_muted_measurement(tmp_path, temperature, expected):
+    state = tmp_path / "state/gpu-temp.state"
+    state.parent.mkdir()
+    state.write_text("critical\n" if expected is None else "ok\n")
+    hwmon = tmp_path / "hwmon"
+    _gpu(hwmon, tmp_path / "pci", "hwmon1", "0000:51:00.0", {"pkg": temperature}, 1, 1, 1)
+    collect(tmp_path, enabled=False)
+    hwmon.rename(tmp_path / "offline")
+    missing = collect(tmp_path)
+    assert "aihost_gpu_temperature_available 0" in missing
+    samples = [line for line in missing.splitlines() if line.startswith("aihost_gpu_thermal_severity ")]
+    assert samples == ([] if expected is None else [f"aihost_gpu_thermal_severity {expected}"])
+    assert not (tmp_path / "alerts/alerts.log").exists()
+
+
+def test_invalid_gpu_limit_uses_configured_thresholds(tmp_path):
+    hwmon = tmp_path / "hwmon"
+    _gpu(hwmon, tmp_path / "pci", "hwmon1", "0000:51:00.0", {"pkg": 90000}, 1, 1, 1)
+    (hwmon / "hwmon1/temp1_crit").write_text("unavailable\n")
+    text = collect(tmp_path)
+    assert "aihost_gpu_thermal_severity 2" in text
+    assert "aihost_gpu_temperature_limit_celsius{" not in text
+    assert "state=critical" in (tmp_path / "alerts/alerts.log").read_text()

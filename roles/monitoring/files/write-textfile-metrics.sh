@@ -18,6 +18,7 @@ OUT_FILE="$OUT_DIR/gpu.prom"
 LOG_DIR="${MONITORING_LOG_DIR:-/var/log/local-ai/monitoring}"
 ALERT_LOG_DIR="${MONITORING_ALERT_LOG_DIR:-/var/log/local-ai/alerts}"
 STATE_DIR="${MONITORING_GPU_TEMP_STATE_DIR:-/var/lib/local-ai/monitoring}"
+ALERT_ENABLED="${MONITORING_GPU_TEMP_ALERT_ENABLED:-true}"
 WARN_C="${MONITORING_GPU_TEMP_WARN_C:-75}"
 CRIT_C="${MONITORING_GPU_TEMP_CRIT_C:-85}"
 # A sensor that publishes its own kernel limit (hwmon tempN_crit) is judged against
@@ -166,13 +167,15 @@ aihost_gpu_info{gpu=\"$ord\",bdf=\"$(lbl "$bdf")\",driver=\"$drv\"} 1"
         elif [ "$drv" = "amdgpu" ] && [ "$(basename "$base")" = "temp1" ]; then
             sensor="edge"
         fi
-        c="$(awk "BEGIN{print $(cat "$t")/1000}")"
+        c="$(awk 'NR == 1 && /^-?[0-9]+$/ {print $1/1000}' "$t" 2>/dev/null)" || continue
+        [ -n "$c" ] || continue
         temp_lines="$temp_lines
 aihost_gpu_temperature_celsius{gpu=\"$ord\",bdf=\"$(lbl "$bdf")\",sensor=\"$(lbl "$sensor")\"} $c"
         gpu_max="$(awk -v a="${gpu_max:-$c}" -v b="$c" 'BEGIN{print (b>a)?b:a}')"
         w="$WARN_C"; k="$CRIT_C"
-        if [ -f "${base}_crit" ]; then
-            lim="$(awk "BEGIN{print $(cat "${base}_crit")/1000}")"
+        if [ -f "${base}_crit" ] && \
+            lim="$(awk 'NR == 1 && /^[0-9]+$/ && $1 > 0 {print $1/1000}' "${base}_crit" 2>/dev/null)" && \
+            [ -n "$lim" ]; then
             limit_lines="$limit_lines
 aihost_gpu_temperature_limit_celsius{gpu=\"$ord\",bdf=\"$(lbl "$bdf")\",sensor=\"$(lbl "$sensor")\"} $lim"
             w="$(awk -v a="$WARN_C" -v l="$lim" -v m="$WARN_MARGIN_C" 'BEGIN{x=l-m; print (x<a)?x:a}')"
@@ -340,7 +343,25 @@ prev=""
 if [ -f "$STATE_FILE" ]; then
     prev="$(cat "$STATE_FILE")"
 fi
-if [ "$severity" != "$prev" ]; then
+measurement_file="$STATE_DIR/gpu-temp.measured"
+available=1
+if [ -z "$max_c" ]; then
+    # Missing telemetry cannot clear a previous alarm or establish a healthy reading.
+    available=0
+    # Fall back to notification state on upgrade until the first reading.
+    measured="$prev"
+    if [ -f "$measurement_file" ]; then
+        measured="$(cat "$measurement_file")"
+    fi
+    case "$measured" in
+        warning|critical) severity="$measured" ;;
+        *) severity=unknown ;;
+    esac
+else
+    printf '%s\n' "$severity" >"$measurement_file.$$"
+    mv "$measurement_file.$$" "$measurement_file"
+fi
+if [ "$ALERT_ENABLED" = true ] && [ "$available" = 1 ] && [ "$severity" != "$prev" ]; then
     ts="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     if [ "$severity" = "critical" ]; then
         printf '%s unit=aihost-gpu-thermal state=critical temperature_c=%s sensor=%s\n' "$ts" "$max_c" "$trigger" >>"$ALERT_LOG_DIR/alerts.log"
@@ -398,7 +419,8 @@ family() { # family <name> <type> <help> <lines>: a family is emitted only when 
     family aihost_gpu_vram_used_bytes gauge "Current resident GPU memory in bytes (discrete: worker DRM VRAM; amdgpu APU: mem_info_gtt_used)." "$vram_used_lines"
     family aihost_llama_worker_vram_resident_bytes gauge "Current resident GPU memory allocated by a llama.cpp worker in bytes (DRM fdinfo: vram or gtt)." "$worker_vram_lines"
 
-    echo "# HELP aihost_gpu_thermal_severity Cross-device peak severity (0=ok, 1=warning, 2=critical) vs monitoring thresholds."
+    family aihost_gpu_temperature_available gauge "Whether a GPU temperature reading is available." "aihost_gpu_temperature_available $available"
+    echo "# HELP aihost_gpu_thermal_severity Peak severity (0=ok, 1=warning, 2=critical). Alarms are held during sensor loss."
     echo "# TYPE aihost_gpu_thermal_severity gauge"
     case "$severity" in
         ok)       echo "aihost_gpu_thermal_severity 0" ;;
@@ -424,14 +446,30 @@ mv "$TMP" "$OUT_FILE"
 # Bridge local orchestrator gateway metrics into textfile collection when available.
 GATEWAY_METRICS_URL="${MONITORING_GATEWAY_METRICS_URL:-http://127.0.0.1:8010/metrics}"
 GATEWAY_FILE="$OUT_DIR/gateway.prom"
-if [ -n "$GATEWAY_METRICS_URL" ] && command -v curl >/dev/null 2>&1; then
-    TMP_GW="$GATEWAY_FILE.$$"
-    if curl -s -f -m 3 "$GATEWAY_METRICS_URL" >"$TMP_GW" 2>/dev/null; then
-        mv "$TMP_GW" "$GATEWAY_FILE"
-    else
-        rm -f "$TMP_GW"
-    fi
+TMP_GW="$GATEWAY_FILE.$$"
+# Publish the scrape result and its samples together. Discard partial responses.
+if command -v curl >/dev/null 2>&1 && curl -s -f -m 3 "$GATEWAY_METRICS_URL" >"$TMP_GW" 2>/dev/null \
+    && awk '
+        /^[[:space:]]*(#|$)/ {next}
+        /^aihost_/ {seen=1}
+        !/^[a-zA-Z_:][a-zA-Z0-9_:]*(\{.*\})?[[:space:]]+([-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?|[-+]?Inf|NaN)[[:space:]]*$/ {
+            invalid=1
+            exit
+        }
+        END {exit (invalid || !seen)}
+    ' "$TMP_GW"; then
+    gateway_success=1
+else
+    gateway_success=0
+    : >"$TMP_GW"
 fi
+{
+    echo
+    echo "# HELP aihost_gateway_metrics_scrape_success Whether the local gateway returned metrics."
+    echo "# TYPE aihost_gateway_metrics_scrape_success gauge"
+    echo "aihost_gateway_metrics_scrape_success $gateway_success"
+} >>"$TMP_GW"
+mv "$TMP_GW" "$GATEWAY_FILE"
 
 # Loom binds to loopback and has no built-in remote auth/TLS. Scrape its metrics locally and expose
 # the same Prometheus families through node_exporter's existing, firewall-restricted textfile path.
