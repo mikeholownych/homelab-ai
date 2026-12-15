@@ -53,6 +53,10 @@
     - model_entry.value.auth_required | default(false) | bool or (model_registry_require_auth | default(false) | bool)
   tags: [models]
 
+- name: Check model directory before changing the cache
+  ansible.builtin.import_tasks: check_model_root.yml
+  tags: [models]
+
 - name: Create the model cache parent
   ansible.builtin.file:
     path: "{{ model_registry_cache_root }}/{{ model_entry.key }}"

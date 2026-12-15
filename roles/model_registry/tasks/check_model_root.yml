@@ -1,0 +1,15 @@
+---
+- name: Inspect revision directories for {{ model_entry.key }}
+  ansible.builtin.stat:
+    path: "{{ model_registry_cache_root }}/{{ model_entry.key }}"
+    follow: false
+    get_checksum: false
+  register: model_registry_model_root
+  tags: [models]
+
+- name: Require a real directory for model cache operations
+  ansible.builtin.assert:
+    that:
+      - not model_registry_model_root.stat.exists or model_registry_model_root.stat.isdir
+    fail_msg: "Model {{ model_entry.key }} requires a real directory under the cache root."
+  tags: [models]

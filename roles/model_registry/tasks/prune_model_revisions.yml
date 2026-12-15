@@ -1,11 +1,8 @@
 ---
 # Retention inside one declared model: cache_root/<model>/<revision>/ directories,
 # selected revision first, then newest by mtime; everything older than keep_revisions_per_model is removed.
-- name: Inspect revision directories for {{ model_entry.key }}
-  ansible.builtin.stat:
-    path: "{{ model_registry_cache_root }}/{{ model_entry.key }}"
-    get_checksum: false
-  register: model_registry_model_root
+- name: Check model directory before changing the cache
+  ansible.builtin.import_tasks: check_model_root.yml
   tags: [models]
 
 - name: List cached revisions for {{ model_entry.key }}

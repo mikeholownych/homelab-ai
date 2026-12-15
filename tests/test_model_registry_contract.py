@@ -338,3 +338,43 @@ def test_download_requires_observed_capacity():
                                ({"model_registry_cache_free_gib": 120}, True)]:
         assert all(condition(model_entry={"value": {"size_gib": 1}}, **capacity)
                    for condition in conditions) is expected
+
+
+def test_model_parent_must_not_redirect_writes_or_retention(tmp_path: Path) -> None:
+    import os
+    import subprocess
+
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    outside = tmp_path / "unmanaged"
+    for revision in ("selected", "other"):
+        (outside / revision).mkdir(parents=True)
+    outside.chmod(0o700)
+    (cache / "m").symlink_to(outside, target_is_directory=True)
+    download = load_yaml(ROLE_DIR / "tasks/download_model.yml")
+    start = next(i for i, task in enumerate(download) if task["name"].startswith("Verify credential"))
+    stop = next(i for i, task in enumerate(download) if "ansible.builtin.tempfile" in task)
+    (tmp_path / "check_model_root.yml").write_text((ROLE_DIR / "tasks/check_model_root.yml").read_text())
+
+    def run(phase: list[dict]) -> subprocess.CompletedProcess[str]:
+        play = dict(hosts="localhost", connection="local", gather_facts=False, tasks=phase,
+                    vars=dict(model_registry_cache_root=str(cache), model_registry_keep_revisions_per_model=1,
+                              model_entry=dict(key="m", value=dict(revision="selected"))))
+        local = tmp_path / "guard.yml"
+        local.write_text(yaml.safe_dump([play]))
+        return subprocess.run([REPO_ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", local],
+                              cwd=tmp_path, capture_output=True, text=True, timeout=30,
+                              env={**os.environ, "ANSIBLE_BECOME": "false", "ANSIBLE_CACHE_PLUGIN": "memory"})
+
+    phases = (load_yaml(ROLE_DIR / "tasks/prune_model_revisions.yml"), download[start:stop])
+    for phase in phases:
+        result = run(phase)
+        assert outside.stat().st_mode & 0o777 == 0o700
+        assert (outside / "other").is_dir()
+        assert result.returncode != 0 and "real directory" in result.stdout, result.stdout + result.stderr
+
+    (cache / "m").unlink()
+    for phase in reversed(phases):
+        result = run(phase)
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert (cache / "m").is_dir()
