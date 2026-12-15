@@ -165,3 +165,176 @@ class ModelRegistryIntegrationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_model_paths_and_hashes_form_pairs():
+    stamp = load_filters()["aihost_model_stamp"]
+    items = [{"path": "a/x", "sha256": "a"*64}, {"path": "b/x", "sha256": "b"*64}]
+    original = stamp({"artifacts": items})
+    items[0]["path"], items[1]["path"] = items[1]["path"], items[0]["path"]
+    assert stamp({"artifacts": items}) != original
+
+
+def test_registry_relative_paths():
+    safe = load_filters()["aihost_safe_model_paths"]
+    assert safe(["a/x", "b/x", ".config/data"])
+    for paths in [["../x"], ["/x"], ["a//x"], ["a/./x"], ["x", "x"], ["a", "a/x"], [""]]:
+        assert not safe(paths)
+
+
+def test_registry_download_rendering():
+    from jinja2 import Environment
+
+    tasks = load_yaml(ROLE_DIR / "tasks/download_model.yml")
+    block = next(t for t in tasks if "block" in t)
+    download = next(t for t in block["block"] if "ansible.builtin.get_url" in t)
+    assert download["loop_control"]["loop_var"] == "artifact"
+    assert block["always"][0]["ansible.builtin.file"]["state"] == "absent"
+    env = Environment()
+    for path in ("a/x", "b/x"):
+        context = dict(model_registry_hf_endpoint="https://example.org",
+                       model_entry={"value": {"repo_id": "org/model", "revision": "abc"}},
+                       artifact={"path": path}, model_registry_stage={"path": "/stage"})
+        args = download["ansible.builtin.get_url"]
+        assert env.from_string(args["url"]).render(context) == f"https://example.org/org/model/resolve/abc/{path}"
+        assert env.from_string(args["dest"]).render(context) == f"/stage/{path}"
+
+
+def test_atomic_model_directory_replacement(tmp_path):
+    import subprocess
+
+    tasks = load_yaml(ROLE_DIR / "tasks/download_model.yml")
+    block = next(t["block"] for t in tasks if "block" in t)
+    cmd = next(t["ansible.builtin.command"]["argv"] for t in block if t["name"].startswith("Promote"))
+    target = tmp_path / "rev"
+    for name in ("old", "new"):
+        stage = tmp_path / name
+        stage.mkdir()
+        (stage / name).write_text(name)
+        subprocess.run([*cmd[:3], str(stage), str(target)], check=True)
+        assert list(target.iterdir()) == [target / name]
+    assert (stage / "old").read_text() == "old"
+
+
+def test_cache_capacity_uses_actual_path(monkeypatch):
+    import os
+    import sys
+    from types import SimpleNamespace
+
+    tasks = load_yaml(ROLE_DIR / "tasks/disk_budget.yml")
+    argv = tasks[0]["ansible.builtin.command"]["argv"]
+    assert argv[-1] == "{{ model_registry_cache_root }}"
+    seen = []
+
+    def capacity(path):
+        seen.append(str(path))
+        return SimpleNamespace(f_bavail=5 if str(path) == "/cache" else 500, f_frsize=1024**3)
+
+    monkeypatch.setattr(sys, "argv", ["probe", "/cache"])
+    monkeypatch.setattr(Path, "exists", lambda self: True)
+    monkeypatch.setattr(os, "statvfs", capacity)
+    output = []
+    exec(argv[2], {"print": output.append})
+    assert float(output[0]) == 5 and seen == ["/cache"]
+
+
+def test_rollback_reserves_slot_for_selected_revision():
+    from jinja2.nativetypes import NativeEnvironment
+
+    task = load_yaml(ROLE_DIR / "tasks/prune_model_revisions.yml")[-1]
+    env = NativeEnvironment()
+    files = [{"path": "/cache/m/" + name, "mtime": n} for n, name in enumerate(["selected", "middle", "latest"])]
+    paths = env.from_string(task["vars"]["sorted_revision_paths"]).render(
+        model_registry_revisions={"files": files}, model_registry_cache_root="/cache/",
+        model_entry={"key": "m", "value": {"revision": "selected"}})
+    assert paths == ["/cache/m/selected", "/cache/m/latest", "/cache/m/middle"]
+
+
+def test_managed_stamps_require_complete_revision(tmp_path):
+    import subprocess
+    import json
+
+    for name in ["materialize", "evidence"]:
+        tasks = load_yaml(ROLE_DIR / f"tasks/{name}.yml")
+        assert tasks[0].get("ansible.builtin.include_tasks") == "read_stamps.yml"
+        assert "lookup(" not in str(tasks)
+    probe = load_yaml(ROLE_DIR / "tasks/read_stamps.yml")[0]["ansible.builtin.command"]
+    model = {"repo_id": "org/m", "revision": "old", "artifacts": [{"path": "a/x", "sha256": "a"*64}]}
+    stamp = load_filters()["aihost_model_stamp"](model)
+    root = tmp_path / "cache/m/old/a"
+    root.mkdir(parents=True)
+
+    def inspect():
+        return json.loads(subprocess.check_output(
+            [*probe["argv"][:3], str(tmp_path), str(tmp_path / "cache")],
+            input=json.dumps({"m": model}), text=True))
+
+    assert inspect() == {}
+    (tmp_path / "m.stamp").write_text(stamp + "\n")
+    assert inspect() == {}
+    (root / "x").write_text("fixture")
+    assert inspect() == {"m": stamp}
+    (root / "x").rename(tmp_path / "outside")
+    (root / "x").symlink_to(tmp_path / "outside")
+    assert inspect() == {}
+    root.rename(tmp_path / "external_dir")
+    (tmp_path / "external_dir/x").unlink()
+    (tmp_path / "external_dir/x").write_text("fixture")
+    root.symlink_to(tmp_path / "external_dir", target_is_directory=True)
+    assert inspect() == {}
+    root.unlink()
+    (tmp_path / "external_dir").rename(root)
+    (tmp_path / "m.stamp").rename(tmp_path / "other.stamp")
+    (tmp_path / "m.stamp").symlink_to(tmp_path / "other.stamp")
+    assert inspect() == {}
+
+
+def test_stage_preserves_case_distinct_directories():
+    import posixpath
+    from jinja2.nativetypes import NativeEnvironment
+
+    tasks = load_yaml(ROLE_DIR / "tasks/download_model.yml")
+    prepare = next(t["block"][0] for t in tasks if "block" in t)
+    env = NativeEnvironment()
+    env.filters["dirname"] = posixpath.dirname
+    artifacts = [{"path": path} for path in ("Weights/x", "weights/x", "weights/y")]
+    parents = env.from_string(prepare["loop"]).render(model_entry={"value": {"artifacts": artifacts}})
+    assert parents == [".", "Weights", "weights"]
+
+
+def test_fractional_cache_headroom():
+    from jinja2.nativetypes import NativeEnvironment
+
+    tasks = load_yaml(ROLE_DIR / "tasks/disk_budget.yml")
+    env = NativeEnvironment()
+    env.filters["dict2items"] = lambda models: [dict(value=m) for m in models.values()]
+    demand = env.from_string(tasks[2]["ansible.builtin.set_fact"]["model_registry_declared_demand_gib"])
+    fits = env.compile_expression(tasks[3]["ansible.builtin.assert"]["that"][0])
+    for size, reserve, free, expected in [(120.004, 1, 121, False), (120, 1.5, 121, False),
+                                          (120.25, 1.5, 121.75, True)]:
+        total = demand.render(model_registry_models={"m": {"size_gib": size}})
+        assert fits(model_registry_declared_demand_gib=total, model_registry_min_free_disk_gib=reserve,
+                    model_registry_cache_free_gib=free) is expected
+
+
+def test_rollback_preserves_revision_with_redundant_separators():
+    from jinja2.nativetypes import NativeEnvironment
+
+    task = load_yaml(ROLE_DIR / "tasks/prune_model_revisions.yml")[-1]
+    files = [{"path": "/cache//m/" + name, "mtime": n} for n, name in enumerate(["rev", "REV", "latest"])]
+    paths = NativeEnvironment().from_string(task["vars"]["sorted_revision_paths"]).render(
+        model_registry_revisions={"files": files}, model_registry_cache_root="/cache/",
+        model_entry={"key": "m", "value": {"revision": "rev"}})
+    assert paths == [files[i]["path"] for i in (0, 2, 1)]
+
+
+def test_download_requires_observed_capacity():
+    from jinja2 import Environment
+
+    tasks = load_yaml(ROLE_DIR / "tasks/download_model.yml")
+    gate = next(t for t in tasks if t["name"].startswith("Verify disk budget"))
+    conditions = [Environment().compile_expression(expr) for expr in gate["ansible.builtin.assert"]["that"]]
+    for capacity, expected in [({}, False), ({"model_registry_cache_free_gib": 119}, False),
+                               ({"model_registry_cache_free_gib": 120}, True)]:
+        assert all(condition(model_entry={"value": {"size_gib": 1}}, **capacity)
+                   for condition in conditions) is expected

@@ -1,0 +1,43 @@
+---
+- name: Read managed stamps for complete cached revisions
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -c
+      - |
+        import json, sys
+        from pathlib import Path
+
+        work, cache = map(Path, sys.argv[1:])
+        def cached_file(path):
+            try:
+                return path.is_file() and path.resolve(strict=True) == path.absolute()
+            except (OSError, RuntimeError):
+                return False
+
+        work, cache = work.resolve(), cache.resolve()
+        stamps = {}
+        for key, model in json.load(sys.stdin).items():
+            revision = cache / key / model["revision"]
+            marker = work / (key + ".stamp")
+            if not cached_file(marker):
+                continue
+            try:
+                stamp = marker.read_text().strip()
+            except (FileNotFoundError, UnicodeDecodeError):
+                continue
+            if all(cached_file(revision / artifact["path"]) for artifact in model["artifacts"]):
+                stamps[key] = stamp
+        print(json.dumps(stamps))
+      - "{{ model_registry_work_dir }}"
+      - "{{ model_registry_cache_root }}"
+    stdin: "{{ model_registry_models | to_json }}"
+  register: model_registry_stamp_probe
+  changed_when: false
+  check_mode: false
+  tags: [models]
+
+- name: Refresh the managed stamp map
+  ansible.builtin.set_fact:
+    model_registry_remote_stamps: "{{ model_registry_stamp_probe.stdout | from_json }}"
+  tags: [models]

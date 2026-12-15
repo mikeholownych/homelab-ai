@@ -1,0 +1,27 @@
+# B14 model artifacts
+
+D168–172 SYCL evidence is recorded in 2026-12-15-b11-managed-services.md. D173–175 and D179 require exact URLs, safe nested paths, distinct equal basenames and stamps binding paths to hashes. Each attempt must use a new directory on the destination filesystem. Publish the complete verified directory in one rename or exchange, preserving the previous revision on failure and cleaning only this attempt's staging path.
+
+D168 readiness must reject responses over the 1 MiB body limit even if the bounded read contains a complete JSON prefix followed by whitespace.
+
+XERJ prefix reg173849621 located model_stamp at aihost_validators.py:185 before edits. filter_plugins/aihost_validators.py:188–204 validates paths and hashes ordered pairs. roles/model_registry/tasks/download_model.yml:63,85,114,142 isolates attempts, renders the URL and exchanges directories before cleanup. Four tests failed before implementation and all 19 tests in tests/test_model_registry_contract.py passed afterward. An isolated local Ansible fixture used file URLs, current-user ownership, disabled privilege escalation and shorter polling. Equal basenames, replacement without stale files, and checksum rejection preserving the previous tree passed. Existing directory replacement requires Linux renameat2 exchange support.
+
+D176–178 require free space measured at the managed cache path, retention counting the selected revision first even during rollback, and a fresh managed-host stamp and artifact existence check for both planning and evidence. Missing stamps and incomplete revisions remain pending.
+
+Case-distinct artifact directories must both be staged. A symlink in the managed revision or stamp path cannot establish that this revision owns the observed files.
+
+XERJ prefix model176512903 located materialize.yml:6 before edits. roles/model_registry/tasks/disk_budget.yml:15 measures available blocks. prune_model_revisions.yml:34–36 reserves the selected revision. read_stamps.yml:13–21 checks target files for materialize.yml:18 and evidence.yml:20. Three regressions failed initially and all 22 tests in tests/test_model_registry_contract.py passed after implementation. A temporary localhost play verified planning, rollback retention and refreshed evidence after stamp removal. The 5 GiB versus 500 GiB case used simulated filesystem statistics.
+
+### D176 fractional disk headroom
+
+XERJ model176512903 located disk_budget.yml:17. The budget in roles/model_registry/tasks/disk_budget.yml:27–40 must preserve fractional model demand and reserve through the comparison. Reject a shortfall in either component and accept equality.
+
+tests/test_model_registry_contract.py:305–317 reproduced acceptance of 120.004 GiB of demand plus a 1 GiB reserve on 121 GiB free. Removing premature rounding and integer truncation passed all 24 local tests, including the fractional reserve and exact fit cases.
+
+D168 requires a complete HTTP response at each stage. A short body, interrupted chunk, or duplicate JSON member must never qualify the service. D169 and D172 must fail independently when the binary directory or the model fallback is absent.
+
+D168–D172 replay against 6133646 failed all 14 selected cases. The original validator granted physical acceptance from HTTP 200, the executable directory and rebuild probe were absent, the binary copy lacked a restart notification and the null model rendered incorrectly. XERJ located validate_llama.py:16. Before the follow-up change the working tree accepted a short response and conflicting model fields, and an interrupted transfer raised IncompleteRead. roles/llama_cpp_sycl/files/validate_llama.py:16–95 now rejects all three. All 23 tests passed with `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_llama_contract.py -q --tb=short`. Evidence covers mocked HTTP, a temporary build probe, rendered unit and task ordering. No installed build, restart or GPU behavior was exercised.
+
+D176 requires the download task to reject missing capacity observations before staging. D177 must identify the selected revision by its exact directory name among immediate children even when the cache path contains redundant separators.
+
+D173–D179 replay against 6133646 failed nine selected tests. Direct rendering reproduced the space before /resolve/ and the shared destination /stage/m/x for a/x and b/x. Two additional tests reproduced missing capacity defaulting to 1000 GiB and incorrect retention ordering for redundant separators. The download gate now defaults missing capacity to zero. The pruning task compares immediate directory names case-sensitively. A temporary localhost Ansible run retained only the selected rev, removing newer REV and latest with retention set to one. All 26 tests passed with `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_model_registry_contract.py -q --tb=short`. Production caches were untouched.

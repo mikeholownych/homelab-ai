@@ -1,6 +1,6 @@
 ---
 # Retention inside one declared model: cache_root/<model>/<revision>/ directories,
-# newest by mtime wins; everything older than keep_revisions_per_model is removed.
+# selected revision first, then newest by mtime; everything older than keep_revisions_per_model is removed.
 - name: Inspect revision directories for {{ model_entry.key }}
   ansible.builtin.stat:
     path: "{{ model_registry_cache_root }}/{{ model_entry.key }}"
@@ -29,7 +29,15 @@
     - revision_index >= (model_registry_keep_revisions_per_model | int)
   vars:
     sorted_revision_paths: >-
-      {{ (model_registry_revisions.files | default([])
-          | sort(attribute='mtime', reverse=True)
-          | map(attribute='path') | list) }}
+      {%- set paths = model_registry_revisions.files | default([])
+          | sort(attribute='mtime', reverse=True) | map(attribute='path') | list -%}
+      {%- set ordered = namespace(selected=[], remaining=[]) -%}
+      {%- for path in paths -%}
+        {%- if path.rsplit('/', 1)[-1] == model_entry.value.revision -%}
+          {%- set _ = ordered.selected.append(path) -%}
+        {%- else -%}
+          {%- set _ = ordered.remaining.append(path) -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ ordered.selected + ordered.remaining }}
   tags: [models]

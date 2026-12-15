@@ -1,6 +1,10 @@
 ---
 # Machine-readable registry state: what is declared, what is materialized, and
 # where each revision lives. Written to the work dir and the evidence directory.
+- name: Refresh materialization state on the managed host
+  ansible.builtin.include_tasks: read_stamps.yml
+  tags: [models]
+
 - name: Build model registry manifest
   ansible.builtin.set_fact:
     model_registry_manifest: >-
@@ -11,17 +15,16 @@
           'models': registry_entries} }}
   vars:
     registry_entries: >-
-      {% set entries = {} %}
-      {% for entry in model_registry_models | dict2items %}
-        {% set stamp_path = model_registry_work_dir ~ '/' ~ entry.key ~ '.stamp' %}
-        {% set existing = lookup('ansible.builtin.file', stamp_path, errors='ignore') %}
-        {% set _ = entries.update({entry.key: {
+      {%- set entries = {} -%}
+      {%- for entry in model_registry_models | dict2items -%}
+        {%- set existing = model_registry_remote_stamps.get(entry.key) -%}
+        {%- set _ = entries.update({entry.key: {
             'repo_id': entry.value.repo_id,
             'revision': entry.value.revision,
             'materialized': existing == (entry.value | aihost_model_stamp),
             'cache_path': model_registry_cache_root ~ '/' ~ entry.key ~ '/' ~ entry.value.revision,
-            'artifact_count': entry.value.artifacts | length}}) %}
-      {% endfor %}
+            'artifact_count': entry.value.artifacts | length}}) -%}
+      {%- endfor -%}
       {{ entries }}
   tags: [models]
 

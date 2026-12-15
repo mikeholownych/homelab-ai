@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import ipaddress
+import math
 import posixpath
 import re
 import stat
@@ -168,6 +171,7 @@ class FilterModule:
             "aihost_path_is_strictly_within": path_is_strictly_within,
             "aihost_boot_param_allowed": self.boot_param_allowed,
             "aihost_model_stamp": model_stamp,
+            "aihost_safe_model_paths": safe_model_paths,
             "aihost_catalog_invalid_entries": catalog_invalid_entries,
             "aihost_catalog_excess_variants": catalog_excess_variants,
             "aihost_drift_classify": drift_classify,
@@ -182,16 +186,39 @@ class FilterModule:
         return any(re.match(str(pattern), string_value) for pattern in patterns)
 
 
+def safe_model_paths(paths: Iterable[str]) -> bool:
+    """Require distinct relative files with no file/directory collisions."""
+    seen: set[str] = set()
+    for path in paths:
+        if not isinstance(path, str) or not path.isprintable() or path in seen:
+            return False
+        if any(part in ("", ".", "..") for part in path.split("/")):
+            return False
+        seen.add(path)
+    return not any(str(parent) in seen for path in seen for parent in PurePosixPath(path).parents)
+
+
 def model_stamp(model: dict) -> str:
-    """Stable stamp identifying a pinned model revision and its artifact hashes."""
-    hashes = ",".join(sorted(str(artifact["sha256"]) for artifact in model.get("artifacts", [])))
-    return f"{model.get('repo_id', '')}|{model.get('revision', '')}|{hashes}"
+    """Bind each artifact digest to its relative path, independent of order."""
+    pairs = sorted((item.get("path", ""), item["sha256"]) for item in model.get("artifacts", []))
+    digest = hashlib.sha256(json.dumps(pairs, separators=(",", ":")).encode()).hexdigest()
+    return f"{model.get('repo_id', '')}|{model.get('revision', '')}|{digest}"
 
 
-def as_positive_float(value: object) -> float | None:
+def as_positive_float(value: object, *, allow_zero: bool = False) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    return float(value)
+    try:
+        number = float(value)
+    except OverflowError:
+        return None
+    if not math.isfinite(number) or number < 0 or (number == 0 and not allow_zero):
+        return None
+    return number
+
+
+def _valid_tensor_parallel(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value in (1, 2)
 
 
 def catalog_invalid_entries(catalog: dict) -> list[str]:
@@ -201,7 +228,7 @@ def catalog_invalid_entries(catalog: dict) -> list[str]:
     reserve = catalog.get("model_catalog_kv_cache_reserve_gib")
     if per_device is None:
         problems.append("model_catalog_per_device_vram_gib must be a positive number")
-    if as_positive_float(reserve) is None or (isinstance(reserve, (int, float)) and reserve < 0):
+    if as_positive_float(reserve, allow_zero=True) is None:
         problems.append("model_catalog_kv_cache_reserve_gib must be a non-negative number")
     entries = catalog.get("model_catalog_entries", [])
     if not entries:
@@ -229,7 +256,7 @@ def catalog_invalid_entries(catalog: dict) -> list[str]:
             if as_positive_float(variant.get("size_gib")) is None:
                 problems.append(f"{label}: size_gib must be a positive number")
             tp = variant.get("recommended_tensor_parallel")
-            if tp is not None and tp not in (1, 2):
+            if tp is not None and not _valid_tensor_parallel(tp):
                 problems.append(f"{label}: recommended_tensor_parallel must be 1, 2, or null")
     return problems
 
@@ -263,7 +290,7 @@ def catalog_excess_variants(catalog: dict) -> list[str]:
     KV-cache/runtime reserve inside one card's memory.
     """
     per_device = as_positive_float(catalog.get("model_catalog_per_device_vram_gib"))
-    reserve = as_positive_float(catalog.get("model_catalog_kv_cache_reserve_gib"))
+    reserve = as_positive_float(catalog.get("model_catalog_kv_cache_reserve_gib"), allow_zero=True)
     if per_device is None or reserve is None:
         return []
     excess: list[str] = []
@@ -272,7 +299,7 @@ def catalog_excess_variants(catalog: dict) -> list[str]:
         for variant in entry.get("variants", []):
             tp = variant.get("recommended_tensor_parallel")
             size = as_positive_float(variant.get("size_gib"))
-            if tp is None or size is None:
+            if not _valid_tensor_parallel(tp) or size is None:
                 continue
             share = size / float(tp)
             if share + reserve > per_device:

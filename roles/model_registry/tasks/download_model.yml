@@ -2,15 +2,6 @@
 # Single-model materialization: per-artifact downloads with native checksum
 # enforcement, atomic promotion into the cache, then a stamp recording exactly
 # what landed. get_url is idempotent; the stamp gates whole-revision rework.
-- name: Prepare staging area for {{ model_entry.key }}
-  ansible.builtin.file:
-    path: "{{ model_registry_staging_dir }}/{{ model_entry.key }}"
-    state: directory
-    owner: root
-    group: root
-    mode: "0750"
-  tags: [models]
-
 - name: Read optional HuggingFace token from Vault for gated repositories
   ansible.builtin.include_role:
     name: vault_integration
@@ -39,8 +30,8 @@
 - name: Verify disk budget headroom and minimum 120GB available space prior to downloading model weights
   ansible.builtin.assert:
     that:
-      - (model_registry_cache_free_gib | default(1000) | float) >= 120.0
-      - (model_entry.value.size_gib | default(0) | float) <= (model_registry_cache_free_gib | default(1000) | float)
+      - (model_registry_cache_free_gib | default(0) | float) >= 120.0
+      - (model_entry.value.size_gib | default(0) | float) <= (model_registry_cache_free_gib | default(0) | float)
     fail_msg: >-
       Insufficient disk space for model '{{ model_entry.key }}': minimum 120 GiB required on partition (observed
       {{ model_registry_cache_free_gib | default('unknown') }} GiB) and model requires
@@ -62,48 +53,96 @@
     - model_entry.value.auth_required | default(false) | bool or (model_registry_require_auth | default(false) | bool)
   tags: [models]
 
-- name: Download pinned artifacts with checksum enforcement
-  async: "{{ 0 if ansible_check_mode else 1800 }}"
-  poll: 10
-  ansible.builtin.get_url:
-    url: >-
-      {{ model_registry_hf_endpoint }}/{{ model_entry.value.repo_id }}
-      /resolve/{{ model_entry.value.revision }}/{{ artifact.path }}
-    dest: "{{ model_registry_staging_dir }}/{{ model_entry.key }}/{{ artifact.path | basename }}"
-    checksum: "sha256:{{ artifact.sha256 }}"
-    mode: "0640"
-    owner: root
-    group: root
-    timeout: "{{ model_registry_http_timeout_sec }}"
-    headers: >-
-      {{
-        {'Authorization': 'Bearer ' ~ _model_registry_effective_hf_token}
-        if (_model_registry_effective_hf_token is not none and _model_registry_effective_hf_token | length > 0)
-        else omit
-      }}
-  loop: "{{ model_entry.value.artifacts }}"
-  loop_control:
-    label: "{{ artifact.path }}"
-  when: not ansible_check_mode
-  no_log: "{{ _model_registry_effective_hf_token is not none and _model_registry_effective_hf_token | length > 0 }}"
+- name: Create the model cache parent
+  ansible.builtin.file:
+    path: "{{ model_registry_cache_root }}/{{ model_entry.key }}"
+    state: directory
+    mode: "0750"
   tags: [models]
 
-- name: Promote verified revision into the cache atomically
-  ansible.builtin.copy:
-    src: "{{ model_registry_staging_dir }}/{{ model_entry.key }}/"
-    dest: "{{ model_registry_cache_root }}/{{ model_entry.key }}/{{ model_entry.value.revision }}/"
-    remote_src: true
-    owner: root
-    group: root
-    mode: preserve
-    directory_mode: "0750"
+- name: Prepare staging area on the destination filesystem
+  ansible.builtin.tempfile:
+    state: directory
+    path: "{{ model_registry_cache_root }}/{{ model_entry.key }}"
+    prefix: .stage-
+  register: model_registry_stage
   tags: [models]
 
-- name: Record materialization stamp
-  ansible.builtin.copy:
-    content: "{{ model_entry.value | aihost_model_stamp }}\n"
-    dest: "{{ model_registry_work_dir }}/{{ model_entry.key }}.stamp"
-    owner: root
-    group: root
-    mode: "0644"
+- name: Materialize an isolated revision
   tags: [models]
+  block:
+    - name: Prepare artifact parent directories
+      ansible.builtin.file:
+        path: "{{ model_registry_stage.path }}/{{ item }}"
+        state: directory
+        mode: "0750"
+      loop: >-
+        {{ ['.'] + (model_entry.value.artifacts | map(attribute='path')
+           | map('dirname') | unique(case_sensitive=true) | list) }}
+
+    - name: Download pinned artifacts with checksum enforcement
+      async: "{{ 0 if ansible_check_mode else 1800 }}"
+      poll: 10
+      ansible.builtin.get_url:
+        url: >-
+          {{ model_registry_hf_endpoint.rstrip('/') ~ '/' ~ model_entry.value.repo_id
+             ~ '/resolve/' ~ model_entry.value.revision ~ '/' ~ (artifact.path | urlencode) }}
+        dest: "{{ model_registry_stage.path }}/{{ artifact.path }}"
+        checksum: "sha256:{{ artifact.sha256 }}"
+        mode: "0640"
+        owner: root
+        group: root
+        timeout: "{{ model_registry_http_timeout_sec }}"
+        unredirected_headers: [Authorization]
+        headers: >-
+          {{
+            {'Authorization': 'Bearer ' ~ _model_registry_effective_hf_token}
+            if (_model_registry_effective_hf_token is not none and _model_registry_effective_hf_token | length > 0)
+            else omit
+          }}
+      loop: "{{ model_entry.value.artifacts }}"
+      loop_control:
+        loop_var: artifact
+        label: "{{ artifact.path }}"
+      when: not ansible_check_mode
+      no_log: "{{ _model_registry_effective_hf_token is not none and _model_registry_effective_hf_token | length > 0 }}"
+      tags: [models]
+
+    - name: Invalidate the previous stamp before changing the selected revision
+      ansible.builtin.file:
+        path: "{{ model_registry_work_dir }}/{{ model_entry.key }}.stamp"
+        state: absent
+
+    - name: Promote verified revision into the cache atomically
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - |
+            import ctypes, os, sys
+            source, target = map(os.fsencode, sys.argv[1:])
+            if os.path.lexists(target):
+                # Linux renameat2 with AT_FDCWD and RENAME_EXCHANGE keeps both trees intact.
+                libc = ctypes.CDLL(None, use_errno=True)
+                if libc.renameat2(-100, source, -100, target, 2):
+                    error = ctypes.get_errno()
+                    raise OSError(error, os.strerror(error))
+            else:
+                os.rename(source, target)
+          - "{{ model_registry_stage.path }}"
+          - "{{ model_registry_cache_root }}/{{ model_entry.key }}/{{ model_entry.value.revision }}"
+      changed_when: true
+
+    - name: Record materialization stamp
+      ansible.builtin.copy:
+        content: "{{ model_entry.value | aihost_model_stamp }}\n"
+        dest: "{{ model_registry_work_dir }}/{{ model_entry.key }}.stamp"
+        owner: root
+        group: root
+        mode: "0644"
+      tags: [models]
+  always:
+    - name: Clean this attempt's staging directory or exchanged revision
+      ansible.builtin.file:
+        path: "{{ model_registry_stage.path }}"
+        state: absent
