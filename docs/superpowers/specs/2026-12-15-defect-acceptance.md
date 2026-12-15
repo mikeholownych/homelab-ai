@@ -1764,3 +1764,34 @@ remaining checks failed independently. All fixed runs used the intact file.
 
 The replay used synthetic files. Controller retention, Vault restoration
 and independent review require separate evidence.
+
+### B03 controller retention replay through b0d26538
+
+Use the isolated B03 restore layout with tests/test_gateway_backup.py from
+b0d26538. On 6133646, the initial-retention fixture substituted local
+`tar -C <fixture> -cf - .` for SSH at Popen because transfer_snapshot
+did not yet exist. No controller or remote production storage participated.
+
+`python -m pytest test_gateway_backup.py -q --tb=short -k 'manifest_must_cover_payload or damage_blocks_pruning or controller_initial_retention or cleanup_failure_preserves_primary_error'`
+reproduced seven failures on 6133646.
+
+- D015/D279/D393 accepted omitted evidence, omitted gateway state and empty
+  inventories (line 79). D278/D392 allowed pruning with a damaged newer
+  snapshot in the four-copy fixture (line 96).
+- D280 rejected the MS-S1 path. D396 reported seven retained copies after
+  publishing only one T5820 snapshot (line 105).
+- D394 surfaced the cleanup timeout instead of the source failure (line 124).
+- D395 was tested separately on a temporary baseline copy. Shortening only
+  the archive communicate timeout from 180 to 0.2 seconds and delaying the
+  local tar producer by 0.6 seconds still produced success in 0.631 seconds.
+  The corrected transfer test at line 142 expects TimeoutExpired for a
+  three-second silent producer with the same 0.2-second budget.
+
+`python -m pytest test_gateway_backup.py -q --tb=short` passed 32 cases
+each on 345bf96 and b0d26538, including the timestamp tie at line 265.
+The working directory of aihost-gateway-backup.service resolved to 24db6472.
+Both controller scripts, evidence.py and the test file matched b0d26538
+byte for byte. In that directory the repository venv ran
+`python -B -m pytest tests/test_gateway_backup.py -q --tb=short -p no:cacheprovider`
+with 32 passes. This exercised installed source with synthetic snapshots
+and simulated SSH. Independent review remains open.
