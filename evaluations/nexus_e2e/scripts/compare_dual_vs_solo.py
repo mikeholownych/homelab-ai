@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
+
+if __package__:
+    from .comparison_summary import read_summary
+else:
+    from comparison_summary import read_summary
 
 
 def load_summary(evidence: Path, name: str) -> dict | None:
     p = evidence / f"{name}.summary.json"
     if not p.is_file():
         return None
-    return json.loads(p.read_text(encoding="utf-8"))
+    return read_summary(p, expected_arm=name)
 
 
 def main() -> int:
@@ -95,30 +99,17 @@ def main() -> int:
             "build triple without a new decision.",
             "",
         ]
-        finished = [dual[k] for k in dual if dual[k] is not None]
-        any_improve = any(s["accepted_rate"] > best_rate for s in finished)
-        any_worth = any(
-            s["accepted_rate"] > best_rate
-            or (s.get("escape_rate", 0) < 0 and s["accepted_rate"] >= best_rate)
-            or s["accepted_rate"] >= best_rate
-            for s in finished
-        )
-        # clearer verdict
         beats_best = [k for k, s in dual.items() if s and s["accepted_rate"] > best_rate]
-        matches_best = [k for k, s in dual.items() if s and s["accepted_rate"] >= best_rate]
+        matches_best = [k for k, s in dual.items() if s and s["accepted_rate"] == best_rate]
+        zero_escapes = [k for k in matches_best if dual[k].get("escape_rate") == 0]
         if beats_best:
-            lines.append(f"**Verdict:** dual improves on best solo via {', '.join(beats_best)}.")
-        elif matches_best and any((dual[k] or {}).get("escape_rate", 1) == 0 for k in matches_best):
-            lines.append(
-                f"**Verdict:** dual matches best solo on {', '.join(matches_best)} with zero escapes; "
-                "check call/time cost before promoting."
-            )
+            lines.append(f"**Verdict** — {', '.join(beats_best)} exceeded the best solo acceptance rate.")
+        elif zero_escapes:
+            lines.append(f"**Verdict** — {', '.join(zero_escapes)} matched best solo with zero escapes.")
+        elif matches_best:
+            lines.append(f"**Verdict** — {', '.join(matches_best)} matched the best solo acceptance rate.")
         else:
-            lines.append(
-                "**Verdict:** dual does **not** beat best solo on accepted rate; "
-                "do not build Stage 3 triple unless operator overrides."
-            )
-            _ = any_improve, any_worth
+            lines.append("**Verdict** — All completed dual arms scored below the best solo acceptance rate.")
 
     dest = evid / "dual_vs_solo.md"
     dest.write_text("\n".join(lines) + "\n", encoding="utf-8")

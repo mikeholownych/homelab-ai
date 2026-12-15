@@ -23,18 +23,17 @@ PY
 LOG="$EVID/bon_vs_solo.run.log"
 {
   echo "stamp=$STAMP pin=$PIN reps=$REPS started=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  echo "=== solo-$PIN max_attempts=1 ==="
+  echo "=== solo-$PIN-1 max_attempts=1 ==="
   TOKEN | "$REPO/.venv/bin/python" "$REPO/evaluations/nexus_e2e/drivers/solo.py" \
     --pin "$PIN" --base https://10.0.8.5:8443 --token-file - \
     --reps "$REPS" --max-attempts 1 --max-tokens 8192 \
     --stamp "$STAMP" --out "$EVID"
-  # Rewrite arm label note: solo.py writes solo-$PIN; keep as matched baseline
   echo "=== bon3-$PIN n=3 temp=0.2 max_attempts=1 ==="
   TOKEN | "$REPO/.venv/bin/python" "$REPO/evaluations/nexus_e2e/drivers/best_of_n.py" \
     --pin "$PIN" --n 3 --temperature 0.2 --base https://10.0.8.5:8443 --token-file - \
     --reps "$REPS" --max-attempts 1 --max-tokens 8192 \
     --stamp "$STAMP" --out "$EVID"
   "$REPO/.venv/bin/python" "$REPO/evaluations/nexus_e2e/scripts/compare_bon_vs_solo.py" \
-    --evidence-dir "$EVID" --solo-arm "solo-$PIN" --bon-arm "bon3-$PIN"
+    --evidence-dir "$EVID" --solo-arm "solo-$PIN-1" --bon-arm "bon3-$PIN"
   echo "done=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 } 2>&1 | tee -a "$LOG"

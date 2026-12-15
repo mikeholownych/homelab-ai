@@ -186,6 +186,8 @@ def run(args: argparse.Namespace) -> int:
         raise SystemExit("empty token")
     alias = args.alias or PIN_ALIASES[args.pin]
     arm = args.arm or (ARM[args.pin] if args.pin else alias.replace("candidate/", "cand-").replace("/", "-"))
+    if not args.arm and args.max_attempts != 3:
+        arm = f"{arm}-{args.max_attempts}"
     headers = {
         "Content-Type": "application/json",
         "Authorization": f"Bearer {token}",
@@ -212,7 +214,12 @@ def run(args: argparse.Namespace) -> int:
     out_dir = Path(args.out) if args.out else REPO / "evaluations" / "nexus_e2e" / "evidence" / stamp
     out_dir.mkdir(parents=True, exist_ok=True)
     packets_dir = out_dir / "packets" / arm
-    packets_dir.mkdir(parents=True, exist_ok=True)
+    if any((out_dir / f"{arm}{suffix}").exists() for suffix in (".json", ".summary.json", ".partial.json")):
+        raise SystemExit(f"evidence already exists for {arm} in {out_dir}")
+    try:
+        packets_dir.mkdir(parents=True, exist_ok=False)
+    except FileExistsError:
+        raise SystemExit(f"packet directory already exists for {arm} in {out_dir}") from None
 
     fleet_path = out_dir / "fleet_identity.json"
     if not skip_fleet and not fleet_path.is_file():
