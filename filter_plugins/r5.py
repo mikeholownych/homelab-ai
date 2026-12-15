@@ -79,6 +79,8 @@ def r5_matches_receipt(saved: dict, identity: dict, response: dict) -> bool:
     view = response.get("json", {})
     if not r5_health_response(response, owned) or not r5_idle(view, list(owned), True):
         return False
+    if not identity.get("release") or view.get("release_id") != identity["release"]:
+        return False
     for name, stamp in owned.items():
         if isinstance(stamp, bool) or not isinstance(stamp, (float, int)) or not isfinite(stamp):
             return False

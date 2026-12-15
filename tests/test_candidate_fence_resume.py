@@ -50,6 +50,7 @@ def test_resume_completed_fence(tmp_path):
         },
         "initial": {"workers": {"lead": {**worker, "drain": {"state": "active"}}}},
         "proof": {
+            "release_id": "{{ live_release | default('fixture-release') }}",
             "scheduler": {"active_work": 0, "queued_work": 0},
             "workers": {
                 "lead": {
@@ -73,8 +74,8 @@ def test_resume_completed_fence(tmp_path):
             {
                 "ansible.builtin.assert": {
                     "that": [
-                        "r5_owned == {'lead': 42}",
-                        "r5_before.lead == initial.workers.lead.last_check_timestamp",
+                        "r5_owned == {expected_worker | default('lead'): 42}",
+                        "r5_before[expected_worker | default('lead')] == initial.workers.lead.last_check_timestamp",
                     ]
                 }
             },
@@ -112,3 +113,50 @@ def test_resume_completed_fence(tmp_path):
     assert "synthetic-secret" not in receipt.read_text()
     assert run("absent", 43)[0] != 0
     assert run("absent", candidate_run_id="b" * 32)[0] != 0
+
+    # Replace only remote HTTP and state mutation. Inspect the actual controller
+    # receipt at the point the gateway would retire the outgoing drain.
+    barrier = yaml.safe_load((ROOT / "tasks/r5_candidate_barrier.yml").read_text())
+    for task in barrier:
+        if "ansible.builtin.uri" in task:
+            task.clear()
+            task.update(
+                {
+                    "ansible.builtin.assert": {
+                        "that": ["candidate_next_owned == {'test': 42}"]
+                    }
+                }
+            )
+        elif "ansible.builtin.command" in task:
+            task.clear()
+            task.update(
+                {
+                    "ansible.builtin.assert": {
+                        "that": [
+                            (
+                                "(lookup('file', candidate_fence_file) | from_json).owned == "
+                                "({'lead': 42} if candidate_barrier_phase == 'prepare' else {'test': 42})"
+                            )
+                        ]
+                    }
+                }
+            )
+    (tmp_path / "barrier.yml").write_text(yaml.safe_dump(barrier))
+    variables["orchestrator_gateway_workers"] = [{"worker_id": "test"}]
+    for phase in ("prepare", "commit"):
+        play["tasks"].append(
+            {
+                "ansible.builtin.include_tasks": "barrier.yml",
+                "vars": {"candidate_barrier_phase": phase},
+                "when": "candidate_state == 'present'",
+            }
+        )
+    path.write_text(yaml.safe_dump([play]))
+    code, log = run("present", candidate_destination="test")
+    assert code == 0, log
+    workers = variables["proof"]["workers"]
+    workers["test"] = workers.pop("lead")
+    path.write_text(yaml.safe_dump([play]))
+    code, log = run("absent", expected_worker="test")
+    assert code == 0, log
+    assert run("absent", expected_worker="test", live_release="wrong")[0] != 0

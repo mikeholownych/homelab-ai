@@ -346,3 +346,20 @@ transaction before acquisition. PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest
 tests/test_candidate_fence_resume.py -q --tb=short passed one test with
 simulated HTTP and separate Ansible processes including changed run and
 stamp controls. Partial drain and membership transfer recovery remain open.
+
+### Recovery after verified membership replacement
+
+Given a verified replacement behind the dual barrier, persist the new
+membership and its original ownership and freshness bounds before retiring
+the outgoing drain. On a controller restart after retirement require the
+live release to match the saved release as well as the inventory. Never
+publish a replacement receipt on prepare alone or failed health proof.
+
+XERJ r5stampfb2645 query r5_owned found r5_restore.yml:14, where
+readmission requires matching receipts. At afbb20f9 the commit assertion
+in tests/test_candidate_fence_resume.py failed with the old worker still
+recorded. tasks/r5_candidate_barrier.yml:46 saves replacement stamps after
+health proof and filter_plugins/r5.py:82 rejects changed live releases.
+PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_candidate_fence_resume.py -q --tb=short
+passed one test with remote health and gateway state changes simulated.
+Recovery while both barriers remain on disk still needs separate proof.

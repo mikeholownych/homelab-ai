@@ -43,6 +43,19 @@
   no_log: true
   when: candidate_barrier_phase == 'commit'
 
+- name: Persist verified replacement ownership before retiring the outgoing drain
+  ansible.builtin.copy:
+    dest: "{{ candidate_fence_file }}"
+    mode: "0600"
+    content: >-
+      {{ dict(identity=candidate_fence_identity, owned=candidate_next_owned,
+              before=candidate_next_before) | to_json }}
+  delegate_to: localhost
+  become: false
+  when:
+    - candidate_barrier_phase == 'commit'
+    - candidate_fence_file is defined
+
 - name: Apply the candidate barrier under the gateway writer lock
   ansible.builtin.command:
     argv:
