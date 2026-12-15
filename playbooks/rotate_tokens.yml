@@ -97,6 +97,7 @@
       args:
         executable: /usr/bin/python3
       register: completed
+      failed_when: completed.rc != 0 or completed.stdout | trim != 'completed'
       changed_when: completed.stdout | trim == 'completed'
       when: not ansible_check_mode and (rotated.stdout | from_json).pending | length > 0
 
@@ -104,14 +105,10 @@
       when: "'vmalert' in rotation_clients and not ansible_check_mode"
       no_log: true
       block:
-        - name: Read notifier credential
-          ansible.builtin.slurp:
-            src: /etc/local-ai/orchestrator/clients/vmalert.token
-          register: notifier
-
         - name: Install notifier credential
           ansible.builtin.copy:
-            content: "{{ notifier.content | b64decode }}"
+            content: >-
+              {{ (selected.results | selectattr('item', 'equalto', 'vmalert') | first).content | b64decode }}
             dest: /etc/local-ai/observability/vmalert/monitoring.token
             owner: root
             group: root

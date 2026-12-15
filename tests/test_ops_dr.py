@@ -510,3 +510,55 @@ def test_rotation_requires_successful_credential_inspection(tmp_path):
     result = subprocess.run([str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,", fixture],
                             cwd=tmp_path, capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_rotation_completion_rechecks_partial_successor(tmp_path, monkeypatch, capsys):
+    import importlib.util
+    import json
+
+    spec = importlib.util.spec_from_file_location("rotation", "playbooks/files/rotate_clients.py")
+    rotation = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rotation)
+    rotation.CLIENTS = tmp_path
+    rotation.REGISTRY = tmp_path / "registry"
+    monkeypatch.setattr(rotation.os, "fchown", lambda *_: None)
+    token = tmp_path / "vmalert.token"
+    token.write_text("fixture")
+    token.chmod(0o600)
+    rotation.REGISTRY.write_text(json.dumps({"clients": [
+        {"client_id": "vmalert", "token_sha256": rotation.digest("fixture")}
+    ]}))
+    rotation.main(["vmalert", "", "A"])
+    expected = json.loads(capsys.readouterr().out)["pending"]
+    pending = tmp_path / ".reload-pending"
+    marker = tmp_path / ".rotation-vmalert"
+    for path, replacement in [
+        (marker, json.dumps(dict(json.loads(marker.read_text()), id="B"))),
+        (token, "different"),
+        (rotation.REGISTRY, json.dumps({"clients": [{"client_id": "vmalert", "token_sha256": "different"}]})),
+    ]:
+        original = path.read_bytes()
+        path.write_text(replacement)
+        rotation.main(["--complete", expected])
+        assert capsys.readouterr().out.strip() == "superseded"
+        assert pending.read_text() == expected
+        path.write_bytes(original)
+    rotation.main(["--complete", expected])
+    assert capsys.readouterr().out.strip() == "completed"
+    assert not pending.exists()
+
+
+def test_rotation_stops_before_delivery_on_superseded_receipt():
+    import jinja2
+
+    play, = yaml.safe_load(Path("playbooks/rotate_tokens.yml").read_text())
+    task = next(t for t in play["tasks"] if t.get("register") == "completed")
+    failed = jinja2.Environment().compile_expression(task["failed_when"])
+    for rc, output, expected in [(0, "superseded", True), (1, "completed", True), (0, "completed\n", False)]:
+        assert failed(completed=dict(rc=rc, stdout=output)) == expected
+    delivery = next(t for t in play["tasks"] if t["name"].startswith("Deliver rotated"))
+    copy = next(t["ansible.builtin.copy"] for t in delivery["block"] if "ansible.builtin.copy" in t)
+    env = jinja2.Environment(undefined=jinja2.StrictUndefined)
+    env.filters["b64decode"] = lambda value: value
+    selected = {"results": [{"item": "operator", "content": "other"}, {"item": "vmalert", "content": "verified"}]}
+    assert env.from_string(copy["content"]).render(selected=selected) == "verified"

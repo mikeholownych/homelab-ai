@@ -139,6 +139,19 @@ def complete_reload(expected: str) -> bool:
     pending = CLIENTS / ".reload-pending"
     if not pending.exists() or pending.read_text() != expected:
         return False
+    # A successor can stop between publishing a client marker and replacing
+    # the global receipt. The old nonce alone cannot establish ownership.
+    generation = expected.split(":", 1)[0]
+    registry = json.loads(REGISTRY.read_text())
+    entries = {entry["client_id"]: entry["token_sha256"] for entry in registry["clients"]}
+    for name in pending_clients():
+        marker = json.loads((CLIENTS / (".rotation-" + name)).read_text())
+        token = CLIENTS / (name + ".token")
+        if marker.get("id") != generation or token.is_symlink() or not token.is_file():
+            return False
+        checksum = digest(token.read_text().strip())
+        if marker.get("digest") != checksum or entries.get(name) != checksum:
+            return False
     sync_directory(CLIENTS)
     sync_directory(REGISTRY.parent)
     pending.unlink()
