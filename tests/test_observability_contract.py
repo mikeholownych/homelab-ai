@@ -185,7 +185,10 @@ class ObservabilityRoleContractTests(unittest.TestCase):
             grafana["security_inference_api_port_cidrs"],
         )
         self.assertFalse(grafana["observability_install_enabled"])
-        self.assertEqual("pre_verification_fail_closed", grafana["observability_stack_status"])
+        self.assertEqual("commissioned", grafana["observability_stack_status"])
+        self.assertEqual(5, len(grafana["observability_verification_checklist"]))
+        self.assertFalse(grafana["observability_vllm_scrape_enabled"])
+        self.assertFalse(grafana["observability_vllm_recording_rules_enabled"])
         self.assertEqual("0.0.0.0", grafana["observability_server_bind_address"])
 
     def test_group_vars_follow_vault_secret_path_convention(self) -> None:

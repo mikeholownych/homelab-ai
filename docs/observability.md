@@ -123,7 +123,7 @@ check is recorded in `observability_verification_checklist`; host-level series
 **Verification checklist (run at commissioning, before enabling install):**
 1. Physical dual-B65 host is present with runtime account and filesystems.
 2. Grafana admin secret exists in Vault at `secret/local-ai/observability/grafana-admin`.
-3. vLLM `/metrics` endpoint responds on the configured port; validate recording-rule expressions.
+3. Validate recording rules against the deployed backends. Verify worker health and engine request series for both gateway hosts. If enabling vLLM, verify its `/metrics` endpoint and series first.
 4. Verify that VM `/api/v1/status/tsdb` returns `status=success` and a positive `data.totalSeries` after the first scrape cycle. Check textfile series in VM for each Alloy target.
 5. Recording rule output `aihost:gpu_temperature_celsius:peak` present in VM.
 
