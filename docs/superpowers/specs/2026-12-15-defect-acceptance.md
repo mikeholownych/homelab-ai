@@ -584,6 +584,12 @@ B13 follow-up for D033 and D214–216. XERJ search vg_free under storb133298 loc
 
 D035 follow-up. XERJ search netplan under storb133298 located the SSH safety check (roles/networking/tasks/main.yml:38–49). At e6ff671 test_staged_netplan_applies_once left an old checksum after simulated apply failure. roles/networking/handlers/main.yml:2–32 now invalidate it before authorized application. The focused replay and all 14 tests in tests/test_storage_contract.py passed. The temporary executable recorded one failed attempt and one successful retry. The persisted checksum matched the file and the unchanged run made no further attempt. All five production inventory hosts have management and apply disabled (roles/networking/defaults/main.yml:2–3). No live network changes.
 
+### B13 compute evidence on 15 December 2026
+
+D077–078. XERJ search pytorch_xpu under ahb13agg77413 located aggregate_validation.py:417. The six cases selected by `-k "rocm_classifier or rocm_ambiguous or independent_validation"` failed against 6133646. ROCm consumed Intel evidence, the collector was absent and ambiguous reports produced missing checks or exceptions. At cd16b44 all 49 tests in tests/test_validation_aggregation.py passed, including synthetic missing NPU, stale XPU and malformed evidence cases.
+
+Both hosts had the 6133646 aggregator (d48e417e). The scoped copy from roles/validation/tasks/main.yml:26–33 installed 4e74ca94 on both. On ai-5820-01 the installed XPU validator (960903ee) differed only by missing roles/pytorch_xpu/files/validate_xpu.py:52, leaving physical_acceptance false on success. Applied only the Install XPU validator task with the commissioning flag on that host (017f2b5e). Ansible backed up each previous file and verified full SHA-256 and CLI startup. No runtime installation, worker changes or physical accelerator execution.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
