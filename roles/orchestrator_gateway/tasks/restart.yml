@@ -27,9 +27,10 @@
     follow_redirects: none
     use_proxy: false
     timeout: 5
+    status_code: [200, 503]
   register: orchestrator_gateway_r5_final
   until: >-
-    orchestrator_gateway_r5_final.status == 200
+    orchestrator_gateway_r5_final | r5_health_response(r5_owned)
     and orchestrator_gateway_r5_final.json | r5_idle(r5_targets, true)
     and dict(r5_targets | zip(r5_targets | map('extract', orchestrator_gateway_r5_final.json.workers)
     | map(attribute='drain.since'))) == r5_owned

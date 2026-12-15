@@ -69,6 +69,9 @@ def test_gateway_requires_global_idle_and_unchanged_ownership():
          "drain": {"state": "drained", "since": 123, "inflight": 0}}
     view = {"workers": {"w": w}, "scheduler": {"active_work": 0, "queued_work": 1}}
     assert not r5_idle(view, ["w"], True)
+    before = {"w": "2026-12-13T00:00:01Z"}
+    assert not r5_ready(view, {"w": 123}, before, gateway=True)
+    assert r5_ready(view, {"w": 123}, before, gateway=False)
     view["scheduler"]["queued_work"] = 0
     assert r5_idle(view, ["w"], True)
     assert r5_ready(view, {"w": 123}, {"w": "2026-12-13T00:00:01Z"})
@@ -97,3 +100,108 @@ def test_deployed_release_names_the_runtime_that_preserves_drain_stamps():
 
     for host, prefix in (("ai-5820-01", "t5820-gateway"), ("ai-ms-s1-max-01", "ms-s1-gateway")):
         test_release_id_names_a_commit_or_exact_content_addressed_artifact(host, prefix)
+
+
+def test_gateway_restart_handler_replay(tmp_path):
+    import json
+    import os
+    import subprocess
+    import sys
+
+    role = tmp_path / "roles/gateway"
+    for folder in (role / "handlers", role / "tasks", tmp_path / "tasks"):
+        folder.mkdir(parents=True)
+    source = Path("roles/orchestrator_gateway")
+    handler = next(t for t in tasks(source / "handlers/main.yml") if t["name"] == "Restart gateway service")
+    (role / "handlers/main.yml").write_text(yaml.safe_dump([handler]))
+    restart = tasks(source / "tasks/restart.yml")
+    restore = tasks("tasks/r5_restore.yml")
+    events = tmp_path / "events"
+
+    def event(name):
+        return {"ansible.builtin.shell": f"echo {name} >> {{{{ events | quote }}}}"}
+
+    # Keep the role's predicates and include paths. Substitute only local effects and responses.
+    for step in restart + restore:
+        if "ansible.builtin.systemd_service" in step:
+            assert step["ansible.builtin.systemd_service"]["state"] == "restarted"
+            step.clear()
+            step.update(event("restart"))
+        elif "ansible.builtin.uri" in step:
+            if step["ansible.builtin.uri"].get("method") == "POST":
+                assert step["ansible.builtin.uri"]["url"].endswith("/undrain")
+                step.clear()
+                step.update(event("readmit"))
+            else:
+                predicate = step["until"]
+                step.clear()
+                step["ansible.builtin.assert"] = {"that": [predicate]}
+    (role / "tasks/restart.yml").write_text(yaml.safe_dump(restart))
+    (tmp_path / "tasks/r5_restore.yml").write_text(yaml.safe_dump(restore))
+    flush = next(t for group in tasks(source / "tasks/main.yml") for t in group.get("block", [])
+                 if t["name"] == "Activate pending gateway changes before acceptance")
+    change = {"ansible.builtin.copy": {"content": "release", "dest": "{{ stage }}/{{ item }}"},
+              "loop": ["source", "unit"], "notify": handler["name"]}
+    (role / "tasks/main.yml").write_text(yaml.safe_dump([change, flush]))
+    worker_view = {"status": "healthy", "last_check_timestamp": "2026-12-15T00:00:01Z",
+                   "drain": {"state": "drained", "since": 123, "inflight": 0}}
+    view = {"workers": {"w": worker_view}, "release_id": "test",
+            "scheduler": {"active_work": 0, "queued_work": 0}}
+    drained = {**view, "status": "unavailable", "ready": False, "can_route": False,
+               "gateway": {"status": "alive"}, "scheduler": {**view["scheduler"], "available_workers": 0}}
+    play = tmp_path / "play.yml"
+    for case in ("valid", "unchanged", "mismatch", "extra"):
+        if case != "unchanged":
+            (tmp_path / "unit").unlink(missing_ok=True)
+        events.write_text("")
+        (tmp_path / "gateway-state.json").write_text(json.dumps({"drained": {"w": 124 if case == "mismatch" else 123}}))
+        fresh = {**drained, "workers": {**view["workers"]}}
+        if case == "extra":
+            fresh["workers"]["other"] = {"status": "healthy"}
+        play.write_text(yaml.safe_dump([{
+            "hosts": "localhost", "connection": "local", "gather_facts": False,
+            "roles": ["gateway"], "vars": {
+                "ansible_python_interpreter": sys.executable, "events": str(events), "stage": str(tmp_path),
+                "orchestrator_gateway_previous_activation": {"results": [{"content": "old"}]},
+                "orchestrator_gateway_r5_prepared": True, "orchestrator_gateway_state_dir": str(tmp_path),
+                "orchestrator_gateway_release_id": "test", "r5_targets": ["w"], "r5_owned": {"w": 123},
+                "r5_before": {"w": "2026-12-15T00:00:00Z"},
+                "orchestrator_gateway_r5_final": {"status": 503, "json": drained},
+                "r5_fresh": {"status": 503, "json": fresh},
+            },
+        }]))
+        run = subprocess.run(
+            [str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,", str(play)],
+            cwd=tmp_path, capture_output=True, text=True, timeout=40,
+            env=dict(os.environ, ANSIBLE_BECOME="false", ANSIBLE_FILTER_PLUGINS=str(Path("filter_plugins").resolve())),
+        )
+        expected = {"valid": ["restart", "readmit"], "unchanged": [], "mismatch": [], "extra": ["restart"]}
+        assert events.read_text().splitlines() == expected[case], run.stdout + run.stderr
+        assert run.returncode == (2 if case in ("mismatch", "extra") else 0), run.stdout + run.stderr
+
+
+def test_fully_drained_health_allows_owned_handoff(tmp_path):
+    from filter_plugins.r5 import FilterModule, r5_ready
+
+    runtime = OrchestratorRuntime(CapabilityRegistry([worker("w")]), {"w": InMemoryAdapter("ok")},
+                                  EvidenceStore(tmp_path / "e.jsonl"), state_path=tmp_path / "state")
+    runtime.health.probe_all()
+    assert runtime.health.check()[0] == 200
+    runtime.drain("w")
+    runtime.health.probe_all()
+    status, view = runtime.health.check()
+    assert status == 503 and view["workers"]["w"]["healthy"]
+    owned = runtime.admission.drained()
+    assert r5_ready(view, owned, {"w": "2000-01-01T00:00:00Z"}, True)
+    for path in ("roles/orchestrator_gateway/tasks/restart.yml", "tasks/r5_restore.yml"):
+        task = next(t for t in tasks(path) if "ansible.builtin.uri" in t)
+        assert 503 in task["ansible.builtin.uri"].get("status_code", [200])
+        assert "r5_health_response" in task["until"]
+    accepts = FilterModule().filters()["r5_health_response"]
+    assert accepts({"status": 503, "json": view}, owned)
+    assert not accepts({"status": 503, "json": {**view, "status": "draining"}}, owned)
+    assert not accepts({"status": 503, "json": view}, {"other": 1})
+    assert not accepts({"status": 503}, owned)
+    assert not accepts({"status": 500, "json": view}, owned)
+    runtime.undrain("w")
+    assert runtime.health.check()[0] == 200

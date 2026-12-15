@@ -34,6 +34,25 @@ def r5_idle(view: dict, targets: list[str], gateway: bool) -> bool:
     return True
 
 
+def r5_health_response(response: dict[str, Any], owned: dict) -> bool:
+    """A fully drained gateway has no routable workers until readmission."""
+    view = response.get("json")
+    if not isinstance(view, dict):
+        return False
+    if response.get("status") == 200:
+        return True
+    scheduler = view.get("scheduler")
+    return (
+        response.get("status") == 503
+        and view.get("status") == "unavailable"
+        and view.get("ready") is False and view.get("can_route") is False
+        and isinstance(view.get("gateway"), dict) and view["gateway"].get("status") == "alive"
+        and isinstance(scheduler, dict) and _zero(scheduler.get("available_workers"))
+        and r5_idle(view, list(owned), True)
+        and all(view["workers"][name]["drain"]["since"] == stamp for name, stamp in owned.items())
+    )
+
+
 def r5_ready(view: dict, owned: dict, before: dict, gateway: bool = False) -> bool:
     if not r5_idle(view, list(owned), gateway):
         return False
@@ -51,4 +70,5 @@ def r5_ready(view: dict, owned: dict, before: dict, gateway: bool = False) -> bo
 
 class FilterModule:
     def filters(self) -> dict:
-        return {"r5_members": r5_members, "r5_idle": r5_idle, "r5_ready": r5_ready}
+        return {"r5_members": r5_members, "r5_idle": r5_idle, "r5_ready": r5_ready,
+                "r5_health_response": r5_health_response}
