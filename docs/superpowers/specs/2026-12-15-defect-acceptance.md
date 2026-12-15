@@ -22,6 +22,14 @@ The first three tasks of `roles/observability/tasks/aiops.yml` at `14995f0` inst
 
 `.venv/bin/pytest tests/test_observability_as_code.py -q --tb=short` passed 18 tests. Replaying `test_gateway_outage_notifications_without_gateway` against the installed script with an isolated directory and four synthetic loopback replies verified firing, duplicate suppression, preservation on evaluator error and resolution. A real outage, external delivery and automated recovery were outside this replay.
 
+### D295 controller watchdog replay on 15 December 2026
+
+The scheduled controller invokes `playbooks/recover.yml` and the inference health role. The 13:44:57 UTC journal recorded `lease-skip` before execution. No production restart or readmission was exercised.
+
+Using the same test file from `0d4bb52` in an isolated directory, run `python -m pytest tests/test_reliability_health.py -q --tb=short -k 'defers_busy or invalid_drain_receipt'`. With `roles/inference_health/files/watchdog.py` from `34582b1`, both busy stages raised an idle-proof error and three invalid receipts returned a restart candidate. All five passed after substituting the deployed code containing `07d33ae`. The installed watchdog SHA-256 was `a5871e2e6a620377319b003b5d59059780f1edaff003bf0ba1a554b9750e6258`.
+
+In the T5820 controller snapshot, `PYTHONDONTWRITEBYTECODE=1 .venv/bin/pytest tests/test_reliability_health.py -q --tb=short -p no:cacheprovider` passed 38 tests with simulated gateway replies. Independent review and live recovery acceptance remain open.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
