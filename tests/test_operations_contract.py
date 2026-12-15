@@ -56,7 +56,7 @@ class FailureVisibilityContractTests(unittest.TestCase):
         self.assertIn("monitoring_evidence_sync_destination", joined)
 
     def test_evidence_mirror_is_append_only(self) -> None:
-        script = (MONITORING_DIR / "files" / "sync-evidence.sh").read_text(encoding="utf-8")
+        script = (MONITORING_DIR / "templates" / "sync-evidence.sh.j2").read_text(encoding="utf-8")
         command_lines = [ln for ln in script.splitlines() if ln.strip().startswith("rsync")]
         self.assertTrue(command_lines, "expected an rsync invocation")
         for line in command_lines:
@@ -209,3 +209,55 @@ class DriftClassifierContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_rendered_evidence_sync_arguments(tmp_path):
+    import subprocess
+
+    from ansible.plugins.filter.core import quote
+    from jinja2 import Environment, StrictUndefined
+
+    tasks = load_yaml(MONITORING_DIR / "tasks/evidence_sync.yml")
+    install = next(t for t in tasks if t["name"] == "Install evidence sync script")
+    assert "ansible.builtin.template" in install
+    source = install["ansible.builtin.template"]["src"]
+    env = Environment(undefined=StrictUndefined)
+    env.filters["quote"] = quote
+    template = env.from_string((MONITORING_DIR / "templates" / source).read_text())
+    recorder = tmp_path / "rsync"
+    recorder.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\" >args\n")
+    recorder.chmod(0o700)
+    log_dir = tmp_path / "log's $dir"
+    settings = load_yaml(MONITORING_DIR / "defaults/main.yml")
+    settings.update(monitoring_log_dir=str(log_dir), monitoring_evidence_source_dir="/srv/source dir///")
+    script = tmp_path / "sync"
+
+    def run():
+        script.write_text(template.render(**settings))
+        return subprocess.run(["/bin/sh", script], cwd=tmp_path, env={"PATH": f"{tmp_path}:/usr/bin:/bin"},
+                              capture_output=True, timeout=5)
+
+    assert run().returncode == 1
+    assert not (tmp_path / "args").exists()
+    assert "destination-not-configured" in (log_dir / "evidence-sync.log").read_text()
+    destination = "archive:/host's data/$HOME"
+    settings.update(monitoring_evidence_sync_enabled=True, monitoring_evidence_sync_destination=destination)
+    for key in ("monitoring_evidence_source_dir", "monitoring_evidence_sync_destination"):
+        configured = settings[key]
+        for blank in (None, "", "  \t"):
+            settings[key] = blank
+            assert run().returncode == 1, (key, blank)
+            assert not (tmp_path / "args").exists()
+        settings[key] = configured
+    result = run()
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "args").read_text().splitlines() == [
+        "-a", "--timeout=600", "--", "/srv/source dir/", destination,
+    ]
+    assert "sync-complete" in (log_dir / "evidence-sync.log").read_text()
+
+    log = log_dir / "evidence-sync.log"
+    before = log.read_text()
+    recorder.write_text("#!/bin/sh\nexit 23\n")
+    assert run().returncode == 23
+    assert log.read_text() == before

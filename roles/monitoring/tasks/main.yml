@@ -4,7 +4,11 @@
     that:
       - monitoring_enabled is boolean
       - monitoring_log_dir is string
-      - not (monitoring_evidence_sync_enabled | bool) or (monitoring_evidence_sync_destination is string)
+      - monitoring_evidence_source_dir is string
+      - monitoring_evidence_source_dir | trim | length > 0
+      - >-
+        not (monitoring_evidence_sync_enabled | bool) or
+        (monitoring_evidence_sync_destination is string and monitoring_evidence_sync_destination | trim | length > 0)
       - monitoring_gpu_temp_alert_enabled is boolean
       - monitoring_gpu_temp_warn_threshold_c is number
       - monitoring_gpu_temp_crit_threshold_c is number
@@ -14,7 +18,7 @@
       monitoring role requires valid configuration flags; evidence sync needs a
       destination before it can be enabled, and GPU thermal thresholds must
       satisfy 0 < warn < crit.
-  tags: [monitoring, telemetry]
+  tags: [monitoring, telemetry, evidence_sync]
 
 - name: Create monitoring log and thermal guard state directories
   ansible.builtin.file:

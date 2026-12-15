@@ -3,8 +3,9 @@
 # storage. Disabled until an operator configures a destination; the mirror is
 # pull-safe (rsync archive, no deletions) so the source of record stays intact.
 - name: Install evidence sync script
-  ansible.builtin.copy:
-    src: sync-evidence.sh
+  ansible.builtin.template:
+    src: sync-evidence.sh.j2
+    validate: /bin/sh -n %s
     dest: "{{ monitoring_evidence_sync_script_path }}"
     owner: root
     group: root
