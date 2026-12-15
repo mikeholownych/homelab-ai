@@ -183,6 +183,28 @@ Two legacy attachments were present, one attested by genesis. This verifies
 the managed backup and restore path on demand. The next timer run was not
 observed.
 
+### B03 Vault exporter deployment on 15 December 2026
+
+D036/D218/D281 and D217/D282 use d644d6b. The installed controller still had
+609e7387abcd17493d30490fb8c76faca4b7087eb82415ccccbf8ac7c7b15fec.
+The default environment rendered byte-identically to the installed file
+(D283). `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_vault_snapshot_backup.py -q --tb=short`
+passed 15 tests. With reconciliation inactive, the localhost backup-tagged
+Ansible task from roles/vault_snapshot_backup/tasks/main.yml:27–34 ran
+in check mode, applied once and reported zero changes on repeat. The task
+added syntax validation and backup for this deployment. The sibling rollback
+copy ending in 14:04:40~ matched the old hash. The installed script matched
+d3d4d8839edd91836a17986c0cf829229b20c0881d432ac6221e83f375759890.
+No credentials, units or Vault server configuration changed.
+
+`sudo -n systemctl start vault-encrypted-raft-backup.service` exited 0.
+Status and the last 50 journal entries showed uploaded_verified at 14:04 UTC
+for vault-raft-20261215-c1b1bd8ec2e24f459855833b1571c44c.snap.gpg
+(44499 bytes), distinct from the earlier daily object. The timer was active.
+The exporter validated the Raft archive, encrypted it, downloaded the NAS
+copy, decrypted it and compared its digest. Isolated Vault restoration and
+sealed checksum verification remain open.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
