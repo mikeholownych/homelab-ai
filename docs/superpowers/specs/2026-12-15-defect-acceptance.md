@@ -1692,3 +1692,39 @@ pull disabled and no network. Directing the child CLI to an absent socket
 raised HarnessError and left the original ID intact. Restoring the normal
 socket and retrying cleanup removed that ID and set cleaned. Repeating
 cleanup succeeded. The daemon and other containers were unchanged.
+
+### B02 paired replay at 24db6472
+
+Each isolated directory contained tests/test_evidence_continuity.py from
+24db6472 at its root, an empty orchestrator_runtime/__init__.py and
+orchestrator_runtime/evidence.py from the indicated revision. The repository
+venv ran `python -m pytest test_evidence_continuity.py -q --tb=short` in each.
+At 6133646 ten failed and two blocked-writer read controls passed.
+At 345bf96 and 24db6472 all twelve passed. The two fixed modules have
+the installed SHA-256 recorded in the B02 specification.
+
+- D027, D268 and D384 failed byte separation at line 19.
+- D269 and D384 failed separation or raised UnicodeDecodeError on a torn tail
+  in the two cases at line 25.
+- D270 and D383 exposed stale heads after directory sync failure at lines
+  39 and 125, including both handoff variants. The higher-limit reopen
+  at line 152 also failed the sealed-byte check.
+- D271 and D386 failed chain verification across threads and processes
+  at lines 66 and 85.
+- D385 omitted chain_genesis from the retry stream at line 100.
+
+Independent review remains open.
+
+### B23 installed gauge verification at 24db6472
+
+The controller snapshot publication alone left the timer's service bound
+to the previous MS-S1 snapshot. After reconciliation released the lock,
+playbooks/reconcile-controller.yml with localhost limit, worker_watchdog tag,
+both inference hosts and the explicit shared release directory passed six
+tasks with two changed. The loaded watchdog working directory matched the
+reconciliation directory and watchdog.py matched source byte for byte.
+The timer was active and the legacy worker watchdog stayed disabled.
+The snapshot interpreter replayed MetricsRegistry output for three worker
+IDs at 0, 119 and 120 seconds. Only the last met the stall threshold.
+A second series for that worker suppressed its evidence while preserving
+the other readings. No live worker failure was induced.
