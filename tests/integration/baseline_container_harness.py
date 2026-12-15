@@ -67,7 +67,6 @@ class DockerBaselineHarness:
     def cleanup(self) -> None:
         if self.cleaned:
             return
-        self.cleaned = True
         subprocess.run(
             ["docker", "rm", "-f", self.container_name],
             check=False,
@@ -84,6 +83,17 @@ class DockerBaselineHarness:
         )
         if inspect_result.returncode == 0:
             raise HarnessError(f"Expected harness container {self.container_name} to be deleted during cleanup.")
+        # A failed inspect can also mean that the daemon is unreachable.
+        missing = re.fullmatch(
+            rf"Error(?: response from daemon)?: No such (?:object|container): {re.escape(self.container_name)}",
+            inspect_result.stderr.strip(),
+        )
+        if inspect_result.returncode != 1 or not missing:
+            raise HarnessError(
+                f"Could not verify removal of {self.container_name}: "
+                f"docker inspect exited {inspect_result.returncode}: {inspect_result.stderr.strip()}"
+            )
+        self.cleaned = True
 
     def remaining_seconds(self) -> int:
         remaining = int(self.deadline - time.monotonic())
