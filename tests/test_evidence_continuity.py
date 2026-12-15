@@ -175,3 +175,41 @@ def test_interrupted_rotation_survives_higher_limit_on_reopen(tmp_path, monkeypa
     assert [row["event"] for row in streamed] == ["chain_genesis", "second"]
     assert streamed == [json.loads(line) for line in path.read_bytes().splitlines()]
     assert verify_file(path) == (True, 3, resumed.head, [])
+
+
+@pytest.mark.parametrize("delay", ["storage", "stream"])
+def test_head_remains_readable_during_append(tmp_path, monkeypatch, delay):
+    from threading import Event
+
+    path = tmp_path / "events"
+    store = EvidenceStore(path)
+    store.append("first")
+    original = store.head
+    entered, release = Event(), Event()
+
+    def pause(*args):
+        entered.set()
+        release.wait(timeout=10)
+
+    if delay == "storage":
+        rotate = store._rotate_if_needed
+
+        def delayed_rotation():
+            pause()
+            rotate()
+
+        monkeypatch.setattr(store, "_rotate_if_needed", delayed_rotation)
+    else:
+        store.add_streamer(pause)
+
+    with ThreadPoolExecutor(2) as pool:
+        writer = pool.submit(store.append, "second")
+        try:
+            assert entered.wait(timeout=3)
+            head, valid = pool.submit(lambda: (store.head, store.chain_valid)).result(timeout=2)
+            assert valid and not writer.done()
+            assert head == (original if delay == "storage" else verify_file(path)[2])
+        finally:
+            release.set()
+        writer.result(timeout=3)
+    assert verify_file(path) == (True, 2, store.head, [])
