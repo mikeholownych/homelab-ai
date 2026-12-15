@@ -269,20 +269,19 @@ def test_repair_preserves_valid_and_quoted_punctuation():
 
 def test_sse_cancel_during_send_closes_iterator():
     import asyncio
-    from unittest.mock import AsyncMock
     from orchestrator_gateway.asgi import GatewayStream
 
     async def run():
+        closed = Mock()
+
         async def events():
-            yield b"data: {}\\n\\n"
+            try:
+                yield b"data: {}\n\n"
+            finally:
+                closed()
 
         cleanup = Mock()
         response = GatewayStream(events(), cleanup=cleanup)
-        original = response.body_iterator
-        iterator = Mock()
-        iterator.__aiter__ = lambda self: original
-        iterator.aclose = AsyncMock(side_effect=original.aclose)
-        response.body_iterator = iterator
 
         async def send(event):
             if event["type"] == "http.response.body":
@@ -290,7 +289,7 @@ def test_sse_cancel_during_send_closes_iterator():
 
         with pytest.raises(asyncio.CancelledError):
             await response.stream_response(send)
-        iterator.aclose.assert_awaited_once()
+        closed.assert_called_once_with()
         cleanup.assert_called_once()
 
     asyncio.run(run())
