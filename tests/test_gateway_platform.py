@@ -1022,14 +1022,32 @@ def test_provider_rechecks_budget_after_connection_setup(monkeypatch, outcome: s
     connection.close.assert_called_once()
 
 
-def test_unexpected_listener_exit_runs_cleanup_and_fails():
+@pytest.mark.parametrize("failed_index", [0, 1])
+def test_unexpected_listener_exit_runs_cleanup_and_fails(failed_index: int) -> None:
     script = """
+import sys
+from threading import Event
 from orchestrator_gateway.__main__ import serve_until_stopped
 from types import SimpleNamespace
-serve_until_stopped([SimpleNamespace(serve_forever=lambda: None)], lambda: print("cleanup"), poll_seconds=.01)
+
+started, stopped = Event(), Event()
+
+def survivor():
+    started.set()
+    assert stopped.wait(3)
+    print("peer stopped")
+
+def cleanup():
+    print("cleanup")
+    stopped.set()
+
+listeners = [SimpleNamespace(serve_forever=survivor)]
+listeners.insert(int(sys.argv[1]), SimpleNamespace(serve_forever=lambda: started.wait(2)))
+serve_until_stopped(listeners, cleanup, poll_seconds=.01)
 """
-    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=5)
-    assert result.stdout.splitlines() == ["cleanup"]
+    result = subprocess.run([sys.executable, "-c", script, str(failed_index)],
+                            capture_output=True, text=True, timeout=6)
+    assert result.stdout.splitlines() == ["cleanup", "peer stopped"]
     assert "terminated unexpectedly" in result.stderr
     assert result.returncode == 1
 
