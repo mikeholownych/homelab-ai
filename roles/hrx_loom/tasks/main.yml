@@ -192,6 +192,17 @@
       changed_when: "'Successfully installed' in hrx_loom_pip.stdout"
       when: not ansible_check_mode
 
+    # A later fetch or validation failure must not lose an already applied upgrade.
+    - name: Remember installed Loom dependencies until restart succeeds
+      ansible.builtin.file:
+        path: "{{ hrx_loom_restart_marker }}"
+        state: touch
+        mode: "0600"
+        follow: false
+      when:
+        - not ansible_check_mode
+        - hrx_loom_pip is changed
+
     - name: Fetch the pinned Loom Qwen4 chat package and SHA-verified model artifacts
       ansible.builtin.command:
         argv:
@@ -254,12 +265,38 @@
         mode: "0644"
       notify:
         - Reload systemd for HRX Loom
-        - Restart HRX Loom after unit changes
+        - Restart HRX Loom after dependency or unit changes
       when: not ansible_check_mode
+
+    # Forced handlers must never restart Loom before its artifacts are verified.
+    - name: Check for a pending Loom dependency restart
+      ansible.builtin.stat:
+        path: "{{ hrx_loom_restart_marker }}"
+        follow: false
+        get_checksum: false
+      register: hrx_loom_pending
+      when: not ansible_check_mode
+
+    - name: Schedule restart for verified Loom dependency changes
+      ansible.builtin.debug:
+        msg: Loom dependencies changed
+      changed_when: true
+      notify: Restart HRX Loom after dependency or unit changes
+      when:
+        - not ansible_check_mode
+        - hrx_loom_pending.stat.isreg | default(false)
 
     - name: Load the Loom service definition
       ansible.builtin.meta: flush_handlers
       when: not ansible_check_mode
+
+    - name: Clear the dependency restart request after successful handlers
+      ansible.builtin.file:
+        path: "{{ hrx_loom_restart_marker }}"
+        state: absent
+      when:
+        - not ansible_check_mode
+        - hrx_loom_pending.stat.isreg | default(false)
 
     - name: Start Loom with the full integrated GPU available
       ansible.builtin.systemd_service:

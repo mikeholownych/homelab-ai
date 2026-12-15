@@ -385,9 +385,9 @@ cloud is Nexus's decision. The gateway never routes outside the cluster.
 Outcomes reach the gateway through the existing `POST /v1/outcomes`:
 - They are attributed to the client, keyed by request id (only the client that was served can report on it), and
   joined to route, pool and artifact in evidence.
-- **Gap:** reports are not deduplicated. A repeated report for the same request increments the outcome totals again,
-  and contradictory reports are not reconciled. This is the existing endpoint's behaviour and was left unchanged
-  (AC-01).
+- The first recorded outcome counts once per client and request ID while the completion remains in the in-memory
+  index. Matching retries succeed without changing totals. Conflicting reports are rejected. Cache hits have their
+  own request IDs and retain the original serving identity.
 - They are **never** read by eligibility. They are review input: an operator may suspend on them.
 - They are circular when Nexus's acceptance was itself judged by the same model. Only build/test results that Nexus
   executed are worth weighing.

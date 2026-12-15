@@ -6,6 +6,7 @@ hrx_loom_user: "{{ host_runtime_account.name | default('aihost-runtime') }}"
 hrx_loom_group: "{{ host_runtime_account.group | default(hrx_loom_user) }}"
 hrx_loom_home: "{{ host_runtime_account.home | default('/var/lib/aihost-runtime') }}"
 hrx_loom_python: /usr/bin/python3
+hrx_loom_restart_marker: /var/lib/aihost-hrx-loom-restart.pending
 hrx_loom_root: /var/lib/local-ai/hrx-loom
 hrx_loom_cache_dir: "{{ hrx_loom_root }}/cache"
 hrx_loom_hf_home: "{{ hrx_loom_cache_dir }}/huggingface"

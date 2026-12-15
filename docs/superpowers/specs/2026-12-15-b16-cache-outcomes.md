@@ -1,0 +1,31 @@
+# B16 cache and outcome contracts
+
+D025, D256, D319–320, D372–374 and D437–438 require warm and cold routing to agree for retries, previous outcomes, canary affinity, retired model aliases and route reloads. D376 permits custom automatic rule IDs. D255, D375 and D439 prohibit storing provider actions. D258 expires entries before LRU eviction.
+
+D028–029, D257, D321–325 and D440 require fresh correlation IDs on cache hits with original serving headers and attribution. Only the first durable report per retained client/request pair counts. Repeated matching reports are idempotent and conflicting reports rejected. Failed evidence writes must leave counters and subsequent routing unchanged.
+
+XERJ ahb07drain82173 located the older cache lookup at runtime.py:1335. Current orchestrator_runtime/runtime.py:1428–1475 and :1833–1841 bind request context and serving metadata. Lines 873–912 serialize client-scoped reports after evidence acknowledgement. Lines 701–703 already invalidate the cache on reload. Line 1030 supplies a default reason for custom automatic rules. orchestrator_runtime/cache.py:279–311 rejects actions and purges expired entries before LRU eviction. docs/design/07-capability-aware-scheduling.md:385–390 documents the bounded deduplication scope. Ten regressions failed initially. All 21 tests in tests/test_response_cache.py passed, including simultaneous matching and contradictory reports with one evidence event. No live requests.
+
+Replaying a completion with the same client and request ID must preserve its first serving attribution and recorded outcome while retained, including on cache hits.
+
+### D255, D375 and D439 legacy function transcripts
+
+The cache exclusion at orchestrator_runtime/cache.py:108–116 must cover legacy functions and function_call requests, assistant function proposals and function or function_call_output results even with forced caching. These result roles also appear at orchestrator_runtime/runtime.py:1433. A forced cache lookup must still accept an ordinary deterministic request with function_call set to none and no declarations.
+
+XERJ ahb07drain82173 returned runtime.py:767 for report_outcome and missed is_cacheable. Verified the current implementation on disk. Five new forced-cache regressions failed before the change. All 28 tests in tests/test_response_cache.py passed after updating orchestrator_runtime/cache.py:109–119, including the cases at tests/test_response_cache.py:40–59.
+
+XERJ ahb07drain82173 located the cache eligibility call at runtime.py:1298 in its snapshot. Extend tests/test_gateway_release_identity.py:234–276 to require both production IDs to end in the staged SHA-256 and reject cache.py drift during preflight and sealed verification.
+
+## B16 regression replay
+
+A hit must preserve serving headers independently of feedback registration.
+After a failed evidence write, a fresh request referencing the original ID
+must still route to lead with the cache cleared.
+
+Replayed the current tests against an isolated archive of 6133646 using
+`PYTHONPATH="$base" PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_response_cache.py -q --tb=short -k 'not loom_dependency'`.
+19 failed, 9 passed and one dependency test was deselected. All three escalation
+cases failed, including reload_configuration. The separate header test failed
+on X-AIHost-Context-Limit. In the current checkout
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_response_cache.py -q --tb=short`
+passed all 29 tests. This verifies local behavior only.
