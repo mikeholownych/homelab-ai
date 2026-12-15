@@ -274,6 +274,30 @@ The root-owned helper and rendered config had modes 0750 and 0600.
 GPU0 and Strata main PIDs matched 716962 and 716954. Rollback was exercised
 with disposable files only. No live credential change or restart was needed.
 
+### B04 initialization and recovery replay on 15 December 2026
+
+For D284–D288, `python -m pytest tests/test_vault_post_init.py -q --tb=short`
+with the 434d3bf test file and 6133646 role returned 12 failures and 15 passes.
+Two missing helper attributes were excluded as baseline evidence. The old
+implementation called the mocked initializer on ambiguous health, accepted
+blank material, missed parent syncs, allowed concurrent publication to be
+overwritten, required bootstrap files for existing records and reported no
+change after unseal. XERJ def initialize under ahfix6133646init284 located
+the old entry point at vault-init-handoff.py:131. See the corrected checks
+at roles/vault_post_init/files/vault-init-handoff.py:73–91,145–153 and
+vault-post-init.py:253–268.
+
+Both controller working directories matched 434d3bf for the two helpers,
+post-init playbook and tests. In each directory
+`PYTHONDONTWRITEBYTECODE=1 PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_vault_post_init.py -q --tb=short -p no:cacheprovider`
+passed 27 cases. Each installed vault-init-handoff.py was also run twice with
+`--resume-record --vault-addr unused --vault-bin /nonexistent --ca-cert unused`
+and a private temporary handoff containing only a synthetic record. Both
+reconstructed the expected files with mode 0400, preserved the record inode,
+returned only the two status fields and reported no change on retry.
+These checks exercised offline recovery only. No Vault initialization or
+unseal was attempted.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
