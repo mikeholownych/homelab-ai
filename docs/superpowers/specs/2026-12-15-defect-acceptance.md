@@ -618,6 +618,10 @@ XERJ _classify_rocm under b13hw0796721 found the earlier definition at classify_
 
 Applied playbooks/validate.yml with hardware_install to both hosts, changing only the collector. Both installed hashes matched the collector (bd0555c9) and classifier (f8514dbd). Fresh temporary reports from both returned pass, simulated false and physical_acceptance true. T5820 PSU information remains unavailable. No commissioning checkpoints were written.
 
+### B14 SYCL readiness and fresh installation on 15 December 2026
+
+D168–169. XERJ validate_llama under sycl16893317 located validate_llama.py:16. At 91ca572 three malformed completions containing NaN or signed infinities passed readiness. roles/llama_cpp_sycl/files/validate_llama.py:16–17,72 now rejects those constants. The temporary installation in test_sycl_install_and_identical_rebuild failed on 6133646 because install/bin was absent. With roles/llama_cpp_sycl/tasks/main.yml:247–272 it installed the fixture at mode 0755 and notified a substitute handler on both builds including identical bytes. All 13 readiness cases and all 27 tests in tests/test_llama_contract.py passed. Inventory and role defaults disable SYCL fallback installation and service on all five hosts. No live service was enabled or restarted.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.

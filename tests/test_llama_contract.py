@@ -119,7 +119,7 @@ def test_t5820_minicpm5_is_gpu0_only_and_routed_explicitly():
 
 
 @pytest.mark.parametrize("bad", ["health", "models", "completion", "malformed", "oversized", "wrong_model",
-                                 "short", "interrupted", "duplicate_model", None])
+                                 "short", "interrupted", "duplicate_model", "NaN", "Infinity", "-Infinity", None])
 def test_sycl_readiness_never_certifies_hardware(monkeypatch, bad):
     import io
     import runpy
@@ -143,6 +143,8 @@ def test_sycl_readiness_never_certifies_hardware(monkeypatch, bad):
         body = b"invalid" if bad == "malformed" else json.dumps(replies[request.selector]).encode()
         if bad == "oversized":
             body = body.ljust(1048577) + b"invalid"
+        if bad in ("NaN", "Infinity", "-Infinity") and request.data:
+            body = b'{"score":' + bad.encode() + b"," + body[1:]
         if bad == "duplicate_model" and request.data:
             body = b'{"model":"other",' + body[1:]
         if bad == "interrupted":
@@ -233,3 +235,35 @@ def test_build_activation_precedes_provenance_and_validation():
     assert tasks[flush]["ansible.builtin.meta"] == "flush_handlers"
     assert "llama_cpp_sycl_build is changed" in tasks[index("Write plain commit")]["when"]
     assert "llama_cpp_sycl_rebuild" in " ".join(tasks[configure]["when"])
+
+
+def test_sycl_install_and_identical_rebuild(tmp_path: Path) -> None:
+    import os
+    import subprocess
+
+    source = tmp_path / "build-sycl/bin/llama-server"
+    source.parent.mkdir(parents=True)
+    source.write_bytes(b"fixture")
+    prefix = tmp_path / "install"
+    log = tmp_path / "notifications"
+    tasks = [t for t in load_yaml("roles/llama_cpp_sycl/tasks/main.yml")
+             if t["name"].startswith(("Create the llama.cpp executable", "Install compiled"))]
+    for task in tasks:
+        module = task.get("ansible.builtin.file") or task["ansible.builtin.copy"]
+        module.pop("owner")
+        module.pop("group")
+    play = dict(hosts="localhost", connection="local", gather_facts=False, tasks=tasks,
+                vars=dict(llama_cpp_sycl_install_enabled=True, llama_cpp_sycl_build_dir=str(tmp_path),
+                          llama_cpp_sycl_install_dir=str(prefix), llama_cpp_sycl_build={"changed": True}),
+                handlers=[{"name": "Restart llama-server service",
+                           "ansible.builtin.shell": f'echo restart >> "{log}"'}])
+    local = tmp_path / "install.yml"
+    local.write_text(yaml.safe_dump([play, play]))
+    result = subprocess.run([REPO_ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", local],
+                            cwd=tmp_path, capture_output=True, text=True, timeout=30,
+                            env={**os.environ, "ANSIBLE_BECOME": "false", "ANSIBLE_CACHE_PLUGIN": "memory"})
+    assert result.returncode == 0, result.stdout + result.stderr
+    installed = prefix / "bin/llama-server"
+    assert installed.read_bytes() == source.read_bytes()
+    assert installed.stat().st_mode & 0o777 == 0o755
+    assert log.read_text().splitlines() == ["restart", "restart"]

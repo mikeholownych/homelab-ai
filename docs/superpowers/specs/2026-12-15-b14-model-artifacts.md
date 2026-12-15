@@ -3,6 +3,7 @@
 D168–172 SYCL evidence is recorded in 2026-12-15-b11-managed-services.md. D173–175 and D179 require exact URLs, safe nested paths, distinct equal basenames and stamps binding paths to hashes. Each attempt must use a new directory on the destination filesystem. Publish the complete verified directory in one rename or exchange, preserving the previous revision on failure and cleaning only this attempt's staging path.
 
 D168 readiness must reject responses over the 1 MiB body limit even if the bounded read contains a complete JSON prefix followed by whitespace.
+D168 also rejects nonstandard NaN and infinity constants anywhere in a response. D169 must install into an empty prefix and notify activation again on a rebuilt executable with identical bytes.
 
 XERJ prefix reg173849621 located model_stamp at aihost_validators.py:185 before edits. filter_plugins/aihost_validators.py:188–204 validates paths and hashes ordered pairs. roles/model_registry/tasks/download_model.yml:63,85,114,142 isolates attempts, renders the URL and exchanges directories before cleanup. Four tests failed before implementation and all 19 tests in tests/test_model_registry_contract.py passed afterward. An isolated local Ansible fixture used file URLs, current-user ownership, disabled privilege escalation and shorter polling. Equal basenames, replacement without stale files, and checksum rejection preserving the previous tree passed. Existing directory replacement requires Linux renameat2 exchange support.
 

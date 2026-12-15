@@ -10,7 +10,11 @@ import urllib.error
 import urllib.request
 from http.client import HTTPException
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, NoReturn
+
+
+def _reject_constant(_value: str) -> NoReturn:
+    raise ValueError("nonstandard JSON constant")
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -65,7 +69,7 @@ def validate_llama(
             length = response.headers.get("Content-Length")
             if length is not None and (not length.isdecimal() or int(length) != len(raw)):
                 raise ValueError
-            body = json.loads(raw, object_pairs_hook=_unique_object)
+            body = json.loads(raw, object_pairs_hook=_unique_object, parse_constant=_reject_constant)
             if not isinstance(body, dict) or "error" in body:
                 raise ValueError
             return body
