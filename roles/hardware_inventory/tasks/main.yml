@@ -29,6 +29,10 @@
 - name: Collect required hardware sources without mutation
   ansible.builtin.command:
     argv: ["{{ hardware_inventory_collector_path }}"]
+  environment:
+    AIHOST_HARDWARE_PROFILE: >-
+      {{ lookup('ansible.builtin.file', role_path ~ '/../../profiles/hardware/' ~ hardware_profile ~ '.yml')
+         | from_yaml | to_json if hardware_profile is defined else '{}' }}
   register: hardware_inventory_collection
   changed_when: false
   failed_when: hardware_inventory_collection.rc != 0

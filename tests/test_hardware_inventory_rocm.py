@@ -1,5 +1,9 @@
 import importlib.util
+import json
 from pathlib import Path
+
+import pytest
+import yaml
 
 ROOT = Path(__file__).parents[1]
 COLLECTOR_PATH = ROOT / "roles/hardware_inventory/files/collect_hardware.py"
@@ -133,3 +137,84 @@ def test_nothing_added_when_rocm_and_npu_absent(tmp_path):
 
 def test_parse_rocminfo_empty_text():
     assert load_collector().parse_rocminfo("") == []
+
+
+def strix_profile():
+    return yaml.safe_load((ROOT / "profiles/hardware/ms_s1_max_strix_halo.yml").read_text())
+
+
+@pytest.mark.parametrize("controller", ["Display controller", "3D controller"])
+def test_integrated_gpu_without_link_fields(monkeypatch, controller):
+    collector = load_collector()
+    monkeypatch.setattr(collector, "collect_drm_nodes", lambda bdf: (None, None))
+    monkeypatch.setattr(collector, "collect_aer", lambda bdf: {})
+    monkeypatch.setattr(collector, "run", fake_run({"modinfo": "6.17"}))
+    text = f"""0000:ff:00.0 {controller} [0302]: AMD [1002:1586]
+    Kernel driver in use: amdgpu
+    BAR 0: current size: 256MB
+    BAR 2: current size: 16GB"""
+    pci = collector.parse_lspci(text, "", strix_profile())
+    assert len(pci) == 1 and pci[0]["current_width"] is None
+    assert pci[0]["rebar_enabled"] is True
+    assert collector.driver_provenance(pci) == {"name": "amdgpu", "version": "6.17"}
+    with pytest.raises(RuntimeError, match="PCIe link"):
+        collector.parse_lspci(text.replace("1586", "1234"), "", strix_profile())
+
+
+@pytest.mark.parametrize("kind", ["DSP", "CPU", "GPU", None, "mixed", "missing_type", "conflicting_types", "spaced_types"])
+def test_npu_identity_requires_dsp(kind):
+    path = ROOT / "roles/hardware_validation/files/classify_hardware.py"
+    spec = importlib.util.spec_from_file_location("classify_hardware", path)
+    classifier = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(classifier)
+    observed = json.loads((ROOT / "tests/fixtures/hardware/ms_s1_max_healthy.json").read_text())
+    observed["simulated"] = False
+    agent = next(a for a in observed["rocm"]["agents"] if a["name"] == "aie2p")
+    if kind in ("missing_type", "conflicting_types", "spaced_types"):
+        raw = ROCMINFO_STRIX_HALO + "*******\nAgent 4\n*******\n  Name: aie2p\n"
+        if kind == "spaced_types":
+            raw += "  Device Type: DSP\n  Device Type : CPU\n"
+        if kind == "conflicting_types":
+            raw += "  Device Type: DSP\n  Device Type: CPU\n"
+        observed["rocm"]["agents"] = load_collector().parse_rocminfo(raw)
+    elif kind == "mixed":
+        observed["rocm"]["agents"].append(dict(agent, device_type="CPU"))
+    else:
+        agent["device_type"] = kind
+    result = classifier.classify(strix_profile(), observed)
+    assert result["physical_acceptance"] is (kind == "DSP")
+    check = next(c for c in result["checks"] if c["rule"] == "rocm_npu_agent")
+    assert check["status"] == ("pass" if kind == "DSP" else "fail")
+
+
+def linked_gpu(controller="Display controller", details=""):
+    return f"""0000:ff:00.0 {controller} [0302]: AMD [1002:1586]
+    LnkCap: Speed 16GT/s, Width x16
+    LnkSta: Speed 16GT/s, Width x16
+    {details}"""
+
+
+def test_linked_3d_controller_is_discovered():
+    pci = load_collector().parse_lspci(linked_gpu("3D controller"), "")
+    assert [item["device_id"] for item in pci] == ["1586"]
+
+
+def test_later_bar_current_size_counts():
+    pci = load_collector().parse_lspci(linked_gpu(details=(
+        "BAR 0: current size: 256MB, supported: 32GB\n    BAR 2: current size: 16384MB")), "")
+    assert pci[0]["rebar_enabled"] is True
+
+
+@pytest.mark.parametrize("fields, expected", [
+    ("Kernel driver in use: amdgpu", "amdgpu"),
+    ("Kernel driver in use: \n    Kernel modules: amdgpu", None),
+    ("Kernel driver in use: amdgpu\n    Kernel driver in use: xe", None),
+])
+def test_bound_driver_evidence(monkeypatch, fields, expected):
+    collector = load_collector()
+    calls = []
+    monkeypatch.setattr(collector, "run", lambda command, required: calls.append(command) or "6.17")
+    pci = collector.parse_lspci(linked_gpu(details=fields), "")
+    assert pci[0]["kernel_driver"] == expected
+    assert collector.driver_provenance(pci)["name"] == expected
+    assert calls == ([["modinfo", "-F", "version", expected]] if expected else [])
