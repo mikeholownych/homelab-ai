@@ -21,3 +21,25 @@ at roles/orchestrator_gateway/files/gateway-activation.py:291–385.
 D515–D516 require an active, unchanged invocation across strict health checks and a complete file comparison before issuing acceptance or restoration receipts. A retry after a transient transition must finish without another restart.
 
 Five regression cases failed before the change at gateway-activation.py:196–245. All 38 activation tests passed after the change, including repeated commit and recovery with simulated systemd transitions.
+
+## Recovery across helper invocations
+
+D514–D517 require a fresh helper reading the same journal to leave terminal
+receipts unchanged without repeating service mutations. Unrepaired file drift
+must remain latched across invocations. After exact manual repair, verify
+restoration before returning idle on a further invocation.
+
+XERJ ahfix6133646act514 located gateway-activation.py:249. The helper installed
+by roles/orchestrator_gateway/tasks/main.yml:837–843 matched the tested file
+on ai-5820-01 and ai-ms-s1-max-01 by SHA-256
+`207d204f67ee2cd9bb5c37f309f74f160c78316018b5122a76f1442cde2019b2`.
+Read-only Ansible checks on each host found an active recovery timer,
+an accepted last.json and no pending journal. This establishes installed
+identity and normal state. Service interruption was simulated locally.
+
+With the updated test file and the helper from 6133646,
+`python -m pytest tests/test_gateway_activation_journal.py -q --tb=short -k 'first_install_waits or async_same_release or delayed_restore or malformed_history'`
+failed all eight selected cases. With the matching installed revision,
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_activation_journal.py -q --tb=short`
+passed 38 cases. The fresh helper at tests/test_gateway_activation_journal.py:43
+checked receipt bytes, pending state and absence of repeated service mutations.

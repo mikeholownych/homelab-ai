@@ -40,6 +40,17 @@ class Fixture:
             self.state = 'failed' if self.fail_restart else 'activating' if self.delay_restart else 'active'
         return ''
 
+    def assert_recovery_replay(self, expected='idle'):
+        root = self.journal.root
+        receipt = root / 'last.json'
+        before = receipt.read_bytes() if receipt.exists() else None
+        offset = len(self.calls)
+        fresh = module.Activation(root, check_health=self.health, control=self.control, clock=lambda: self.now)
+        assert fresh.recover()['status'] == expected
+        assert all(call[0] == 'show' for call in self.calls[offset:])
+        assert (receipt.read_bytes() if receipt.exists() else None) == before
+        assert fresh.pending.exists() == (expected == 'manual_attention')
+
     def begin(self, target='new'):
         return self.journal.begin('gateway.service', self.paths, target, 'http://127.0.0.1:8010/health?strict=true', 5, 30)
 
@@ -304,6 +315,7 @@ def test_first_install_waits_for_observed_stop(tmp_path):
     assert f.journal.recover()['status'] == 'stopped_first_install'
     assert not f.journal.pending.exists()
     assert not any(path.exists() for path in f.paths)
+    f.assert_recovery_replay()
 
 
 def test_first_install_stop_timeout_retains_journal(tmp_path):
@@ -339,6 +351,7 @@ def test_async_same_release_restart_requires_replacement_even_after_timeout(tmp_
     f.invocation = 'restored-config'
     assert f.journal.recover()['status'] == 'restored'
     assert sum(call[0] == 'restart' for call in f.calls) == 1
+    f.assert_recovery_replay()
 
 
 @pytest.mark.parametrize('drift', ['content', 'mode'])
@@ -357,6 +370,13 @@ def test_delayed_restore_rechecks_baseline(tmp_path, drift):
     f.state = 'active'
     assert f.journal.recover()['status'] == 'manual_attention'
     assert f.journal.pending.exists()
+    f.assert_recovery_replay('manual_attention')
+    for path, data, mode in zip(f.paths, f.original, [0o644, 0o640, 0o755]):
+        path.write_bytes(data)
+        path.chmod(mode)
+    assert f.journal.recover()['status'] == 'restored'
+    f.assert_restored()
+    f.assert_recovery_replay()
 
 
 @pytest.mark.parametrize('receipt', ['{', 'null', '[]', pytest.param('[' * 20000, id='nested')])
@@ -368,6 +388,7 @@ def test_malformed_history_does_not_block_valid_pending_recovery(tmp_path, recei
     assert f.journal.recover(force=True)['status'] == 'restored'
     f.assert_restored()
     assert json.loads((f.journal.root / 'last.json').read_text())['id'] == tx['id']
+    f.assert_recovery_replay()
 
 
 def test_partial_receipt_cannot_discard_matching_pending_activation(tmp_path):
