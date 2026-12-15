@@ -1868,3 +1868,20 @@ the journal, override and lease. All eight combinations of two host schemas,
 two interruption points and two initial golden states passed on both runs.
 These were repeated runs on one controller, with simulated runtime loss.
 No physical reboot, production lease change or independent review occurred.
+
+### D517 partial cleanup deployment at 2ed43cc0
+
+The scoped Ansible play /tmp/b06deploy.YNTT3vE1/install.yml checked
+accepted inventory release IDs, absence of pending and retired journals,
+active gateway units and unchanged GPU and Loom service PIDs before and
+after installing the helper with backup enabled. Both gateways passed
+six tasks with one change each and returned idle. Both helper hashes
+changed from a7598272f8bff6e9939f4f19b1f04998c58d67e97964ad32f402f0bb8c708434
+to 2e4e7d41642857111aee8a9820f8630820e0bae6637df8a8f83ba66cafb6eed9.
+
+The controller play passed 19 tasks with seven changes. Both reconciliation
+units and the watchdog resolved to 2ed43cc0 with byte-identical helpers
+and active timers. All 51 tests in tests/test_gateway_activation_journal.py
+passed in the checkout and again in the installed controller snapshot.
+Failures were simulated in disposable journals. No live rollback or
+gateway restart was triggered.
