@@ -105,6 +105,27 @@ def test_rollback_requires_committed_nonempty_target():
                          upgrade_registry_entry={"previous_known_good": None}) for check in checks)
 
 
+@pytest.mark.parametrize("mode,field", [("upgrade", "candidate"), ("rollback", "previous_known_good")])
+def test_registry_authorization_rejects_overridden_targets(mode, field):
+    from jinja2 import Environment
+
+    gate = next(task for task in load_yaml("playbooks/upgrade.yml")[0]["tasks"]
+                if task["name"].startswith("Enforce that the request"))
+    checks = [Environment().compile_expression(expr) for expr in gate["ansible.builtin.assert"]["that"]]
+
+    def allowed(**overrides):
+        values = dict(upgrade_mode=mode, upgrade_target_version="1.2.3", upgrade_version="1.2.3",
+                      upgrade_registry_entry={field: "1.2.3"})
+        return all(check(**(values | overrides)) for check in checks)
+
+    assert allowed()
+    assert not allowed(transition_target_version="1.2.4")
+    assert not allowed(upgrade_registry_entry={field: "1.2.4"})
+    assert not allowed(upgrade_registry_entry={field: None})
+    if mode == "upgrade":
+        assert not allowed(upgrade_version="1.2.4")
+
+
 def test_tagged_transition_requires_validation_before_completion():
     _, validation, completion = load_yaml("playbooks/upgrade.yml")
     assert {"upgrade", "rollback"} <= set(validation.get("tags", []))
@@ -145,9 +166,18 @@ def test_tagged_completion_evidence(tmp_path, mode, result, accepted):
     import sys
 
     _, validation, completion = load_yaml("playbooks/upgrade.yml")
-    # Keep the real import tags and completion tasks, with a local validation double.
+    # Exercise import tags through the actual post-task include and aggregator tags.
     local = dict(hosts="localhost", connection="local", become=False, gather_facts=False)
-    stub = dict(local, tags=["validation"], tasks=[{"ansible.builtin.set_fact": {"validation_run": result}}])
+    validate = load_yaml("playbooks/validate.yml")[0]
+    include = next(task for task in validate["post_tasks"]
+                   if task.get("ansible.builtin.include_role", {}).get("name") == "validation")
+    aggregate = next(task for task in load_yaml("roles/validation/tasks/main.yml")
+                     if task.get("register") == "validation_run")
+    role = tmp_path / "roles/validation/tasks"
+    role.mkdir(parents=True)
+    (role / "main.yml").write_text(yaml.safe_dump([
+        {"ansible.builtin.set_fact": {"validation_run": result}, "tags": aggregate["tags"]}]))
+    stub = dict(local, tags=validate["tags"], post_tasks=[include])
     (tmp_path / "validate.yml").write_text(yaml.safe_dump([stub]))
     completion.update(local)
     for task in completion["tasks"]:
