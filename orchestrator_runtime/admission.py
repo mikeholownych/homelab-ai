@@ -48,6 +48,7 @@ class Ticket:
     max_wait_seconds: float | None = None
     enqueued_at: float = field(default_factory=time.monotonic)
     granted_at: float | None = None
+    eligible_workers: frozenset[str] = field(default_factory=frozenset, init=False, compare=False)
     wait_seconds: float = 0.0
     cancelled: threading.Event = field(default_factory=threading.Event)
 
@@ -143,12 +144,22 @@ class AdmissionController:
     def _order_key(self, ticket: Ticket) -> tuple[int, int, int]:
         return (PRIORITIES[ticket.priority], self._served.get((ticket.pool, ticket.client_id), 0), ticket.seq)
 
+    def _wait_limit(self, ticket: Ticket) -> float:
+        if ticket.max_wait_seconds is None:
+            return self.max_wait_seconds
+        return min(self.max_wait_seconds, ticket.max_wait_seconds)
+
+    def _still_waiting(self, ticket: Ticket, now: float) -> bool:
+        return (not ticket.cancelled.is_set()
+                and (ticket.deadline is None or now < ticket.deadline)
+                and now - ticket.enqueued_at < self._wait_limit(ticket))
+
     def _retry_after(self, pool: str, position: int) -> int:
         durations = [d for slot in self._workers.values() for d in slot.durations]
         typical = statistics.median(durations) if durations else 30.0
         return int(min(120, max(1, round(typical * (position + 1)))))
 
-    def acquire(self, ticket: Ticket, candidates: Callable[[], Iterable[str]]) -> str:
+    def acquire(self, ticket: Ticket, candidates: Callable[[], Iterable[str]], *, wait: bool = True) -> str:
         """Block until a slot on one of ``candidates()`` (ordered by preference) is granted to this ticket.
 
         ``candidates`` is re-evaluated on every wake so health, drain and capacity changes are honoured while waiting.
@@ -157,55 +168,75 @@ class AdmissionController:
         """
         with self._cond:
             queue = self._queues.setdefault(ticket.pool, [])
-            if len(queue) >= self.queue_max:
-                raise AdmissionRejected("capacity_exhausted", 429, f"pool '{ticket.pool}' queue is full",
-                                        self._retry_after(ticket.pool, len(queue)))
-            queue.append(ticket)
-            self._metric_queue(ticket.pool)
+            # A full waiting queue still permits an immediate grant on idle capacity.
+            queued = wait and len(queue) < self.queue_max
+            if queued:
+                queue.append(ticket)
+                self._metric_queue(ticket.pool)
+
+            def check_ticket() -> tuple[float, float]:
+                if ticket.cancelled.is_set():
+                    raise AdmissionCancelled()
+                now = time.monotonic()
+                if ticket.deadline is not None and now >= ticket.deadline:
+                    raise AdmissionRejected("deadline_exceeded", 504, "deadline passed while queued")
+                wait_limit = self._wait_limit(ticket)
+                if now - ticket.enqueued_at >= wait_limit:
+                    raise AdmissionRejected("capacity_exhausted", 429, f"no capacity in pool '{ticket.pool}' within "
+                                            f"{wait_limit:.3f}s",
+                                            self._retry_after(ticket.pool, queue.index(ticket) if queued else len(queue)))
+                return now, wait_limit
+
             try:
                 while True:
-                    if ticket.cancelled.is_set():
-                        raise AdmissionCancelled()
-                    now = time.monotonic()
-                    if ticket.deadline is not None and now >= ticket.deadline:
-                        raise AdmissionRejected("deadline_exceeded", 504, "deadline passed while queued")
-                    wait_limit = self.max_wait_seconds if ticket.max_wait_seconds is None else min(self.max_wait_seconds, ticket.max_wait_seconds)
-                    if now - ticket.enqueued_at >= wait_limit:
-                        raise AdmissionRejected("capacity_exhausted", 429, f"no capacity in pool '{ticket.pool}' within "
-                                                f"{wait_limit:.3f}s",
-                                                self._retry_after(ticket.pool, queue.index(ticket)))
+                    check_ticket()
                     eligible = [w for w in candidates() if w not in self._drained]
+                    # Eligibility callbacks can outlast a deadline or observe a disconnect.
+                    now, wait_limit = check_ticket()
                     if not eligible:
                         raise PoolUnavailable(ticket.pool)
-                    if min(queue, key=self._order_key) is ticket:
-                        for worker_id in eligible:
-                            slot = self._workers.setdefault(worker_id, _WorkerSlots())
-                            if slot.inflight < slot.limit:
-                                slot.inflight += 1
-                                self._served[(ticket.pool, ticket.client_id)] = self._served.get((ticket.pool, ticket.client_id), 0) + 1
-                                wait_seconds = max(0.0, time.monotonic() - ticket.enqueued_at)
-                                ticket.wait_seconds = wait_seconds
-                                ticket.granted_at = time.monotonic()
-                                if self.metrics is not None and hasattr(self.metrics, "scheduler_queue_wait_seconds"):
-                                    self.metrics.scheduler_queue_wait_seconds.observe(wait_seconds, worker_id=worker_id)
-                                return worker_id
+                    # Preserve queue order only where tickets compete for the same worker.
+                    ticket.eligible_workers = frozenset(eligible)
+                    rank = self._order_key(ticket)
+                    reserved = {worker for other in queue
+                                if self._order_key(other) < rank and self._still_waiting(other, now)
+                                for worker in other.eligible_workers}
+                    for worker_id in eligible:
+                        if worker_id in reserved:
+                            continue
+                        slot = self._workers.setdefault(worker_id, _WorkerSlots())
+                        if slot.inflight < slot.limit:
+                            slot.inflight += 1
+                            self._served[(ticket.pool, ticket.client_id)] = self._served.get((ticket.pool, ticket.client_id), 0) + 1
+                            wait_seconds = max(0.0, time.monotonic() - ticket.enqueued_at)
+                            ticket.wait_seconds = wait_seconds
+                            ticket.granted_at = time.monotonic()
+                            if self.metrics is not None and hasattr(self.metrics, "scheduler_queue_wait_seconds"):
+                                self.metrics.scheduler_queue_wait_seconds.observe(wait_seconds, worker_id=worker_id)
+                            return worker_id
+                    if not wait:
+                        raise AdmissionRejected("capacity_exhausted", 429, "no idle capacity")
+                    if not queued:
+                        raise AdmissionRejected("capacity_exhausted", 429, f"pool '{ticket.pool}' queue is full",
+                                                self._retry_after(ticket.pool, len(queue)))
                     remaining = max(0.001, wait_limit - (time.monotonic() - ticket.enqueued_at))
                     if ticket.deadline is not None:
                         remaining = min(remaining, max(0.001, ticket.deadline - time.monotonic()))
                     self._cond.wait(min(0.25, remaining))
             finally:
-                if ticket in queue:
+                if queued:
                     queue.remove(ticket)
-                self._metric_queue(ticket.pool)
-                self._cond.notify_all()
+                    self._metric_queue(ticket.pool)
+                    self._cond.notify_all()
 
     def _metric_queue(self, pool: str) -> None:
         if self.metrics is not None:
             self.metrics.scheduler_queue_depth.set(len(self._queues.get(pool, [])), pool=pool)
 
-    def release(self, worker_id: str, *, ok: bool, duration: float | None = None, distress: bool = False) -> None:
+    def release(self, worker_id: str, *, ok: bool | None, duration: float | None = None, distress: bool = False) -> None:
         """Free the slot and adapt the limit: halve on explicit distress or failure; add one after healthy completions.
 
+        Pass ok=None when no provider outcome was observed.
         Whole-call duration is deliberately not a distress signal: prompt and output lengths change it even when the
         engine is healthy. Timeouts and provider failures pass ``distress=True``; successful long generations remain
         healthy and can use the capacity ceiling supplied by the tracker.
@@ -215,10 +246,10 @@ class AdmissionController:
             slot.inflight = max(0, slot.inflight - 1)
             if duration is not None and ok:
                 slot.durations.append(duration)
-            if distress or not ok:
+            if distress or ok is False:
                 slot.limit = max(1, slot.limit // 2)
                 slot.healthy_streak = 0
-            else:
+            elif ok:
                 slot.healthy_streak += 1
                 if slot.healthy_streak >= self.aimd_increase_after and slot.limit < slot.ceiling:
                     slot.limit += 1

@@ -225,6 +225,7 @@ class RouteDecision:
     complexity: ComplexityReport | None = None
     pinned_alias: bool = False
     intent: str | None = None
+    breaker_failover: bool = False
 
     def in_maintenance(self, members: set[str], drained: set[str]) -> bool:
         """R5 maintenance requires an explicit drain of every serving pool member."""
@@ -352,7 +353,9 @@ class Router:
         for index, raw in enumerate(rules_cfg):
             if not isinstance(raw, dict):
                 raise RouteConfigError(f"rule #{index} must be an object")
-            rule_id = raw.get("id") or f"rule-{index}"
+            rule_id = raw.get("id", f"rule-{index}")
+            if not isinstance(rule_id, str) or not rule_id.strip():
+                raise RouteConfigError(f"rule #{index}: id must be a nonempty string")
             unknown = set(raw) - RULE_KEYS
             if unknown:
                 raise RouteConfigError(f"rule '{rule_id}': unknown keys {sorted(unknown)}")
@@ -490,26 +493,30 @@ class Router:
                             fallback_pools = [p for p in fallback_pools if p != "minicpm5"]
 
                 # 2. Circuit Breaker Fast-Failover: if target pool is OPEN, immediately promote first healthy fallback
-                if self.circuit_breakers is not None and not self.circuit_breakers.is_pool_available(target_pool):
-                    available_fallback = None
-                    for fb in fallback_pools:
-                        if self.circuit_breakers.is_pool_available(fb):
-                            available_fallback = fb
-                            break
-                    if available_fallback:
-                        fallback_pools.remove(available_fallback)
-                        fallback_pools.append(target_pool)
-                        reason = f"matched rule '{rule.rule_id}' (pool '{target_pool}' circuit breaker open; fast failover to '{available_fallback}')"
-                        target_pool = available_fallback
+                breaker_failover = False
+                deferred = []
+                if self.circuit_breakers is not None:
+                    available = []
+                    for candidate in [target_pool, *fallback_pools]:
+                        if self.circuit_breakers.is_pool_available(candidate):
+                            available.append(candidate)
+                        else:
+                            deferred.append(candidate)
+                    if available:
+                        breaker_failover = available[0] != target_pool
+                        if breaker_failover:
+                            reason = (f"matched rule '{rule.rule_id}' (pool '{target_pool}' circuit breaker open; "
+                                      f"fast failover to '{available[0]}')")
+                        target_pool, *fallback_pools = available
+                    else:
+                        # Keep the configured order for diagnostics. Admission rejects open pools.
+                        deferred = fallback_pools
+                        fallback_pools = []
 
                 # 3. Strategy Optimization
                 if rule.strategy == "least_latency" and self.latency_tracker is not None:
                     all_candidate_pools = [target_pool, *fallback_pools]
-                    if self.circuit_breakers is not None:
-                        healthy_candidates = [p for p in all_candidate_pools if self.circuit_breakers.is_pool_available(p)]
-                    else:
-                        healthy_candidates = all_candidate_pools
-
+                    healthy_candidates = all_candidate_pools
                     latency_pools = self.latency_tracker.snapshot().get("pools", {})
                     measured = [pool for pool in healthy_candidates
                                 if (latency_pools.get(pool) or {}).get("samples", 0) > 0]
@@ -542,12 +549,7 @@ class Router:
                     reason += "; cost_optimized model or complexity unavailable; configured order retained"
 
                 elif rule.strategy == "quality_first":
-                    all_candidate_pools = [target_pool, *fallback_pools]
-                    if self.circuit_breakers is not None:
-                        healthy = [p for p in all_candidate_pools if self.circuit_breakers.is_pool_available(p)]
-                        unhealthy = [p for p in all_candidate_pools if p not in healthy]
-                    else:
-                        healthy, unhealthy = list(all_candidate_pools), []
+                    healthy = [target_pool, *fallback_pools]
                     bands = preferred_pool_bands(complexity, has_tools=has_tools)
                     order = [p for band in bands for p in band]
                     healthy.sort(
@@ -558,7 +560,7 @@ class Router:
                             latency_tracker=self.latency_tracker,
                         )
                     )
-                    ranked = healthy + unhealthy
+                    ranked = healthy
                     if ranked:
                         target_pool = ranked[0]
                         fallback_pools = ranked[1:]
@@ -589,7 +591,8 @@ class Router:
                 return RouteDecision(
                     rule_id=rule.rule_id,
                     pool=target_pool,
-                    fallback=tuple(fallback_pools),
+                    fallback=tuple(fallback_pools + deferred),
+                    breaker_failover=breaker_failover,
                     reason=reason,
                     policy=policy,
                     fallback_on_saturation=rule.fallback_on_saturation,

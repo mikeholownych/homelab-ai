@@ -73,6 +73,7 @@ class CacheEntry:
     tools_hash: str = ""
     reasoning_effort: str | None = None
     request_key: str = ""
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 
 class ResponseCache:
@@ -105,13 +106,16 @@ class ResponseCache:
 
         # Replaying an action proposal or a stateful tool transcript can repeat stale side effects.
         # Apply this before transport overrides so `X-AIHost-Cache: force` cannot bypass the rule.
-        if request.get("tools") or request.get("tool_choice") not in (None, "none") \
-                or request.get("parallel_tool_calls") is True:
+        if (request.get("tools") or request.get("functions")
+                or request.get("tool_choice") not in (None, "none")
+                or request.get("function_call") not in (None, "none")
+                or request.get("parallel_tool_calls") is True):
             return False
         for message in request.get("messages") or []:
             if not isinstance(message, dict):
                 continue
-            if message.get("role") == "tool" or message.get("tool_calls"):
+            if (message.get("role") in ("tool", "function", "function_call_output")
+                    or message.get("tool_calls") or message.get("function_call") is not None):
                 return False
 
         # Streaming responses are not cached directly in current version
@@ -168,7 +172,7 @@ class ResponseCache:
         serialized = _canonical_json(payload)
         return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 
-    def get(self, key: str) -> dict[str, Any] | None:
+    def get(self, key: str, *, metadata: dict[str, Any] | None = None) -> dict[str, Any] | None:
         """Retrieve a cached response if present and not expired (LRU access)."""
         if not self.enabled:
             return None
@@ -181,7 +185,7 @@ class ResponseCache:
                 return None
 
             # Check TTL
-            if (now - entry.created_at) > entry.ttl:
+            if (now - entry.created_at) >= entry.ttl:
                 del self._entries[key]
                 self._misses += 1
                 return None
@@ -193,6 +197,8 @@ class ResponseCache:
             self._hits += 1
 
             # Produce clean copy with fresh completion ID and timestamp
+            if metadata is not None:
+                metadata.update(copy.deepcopy(entry.metadata))
             cached_copy = copy.deepcopy(entry.response)
             cached_copy["id"] = "chatcmpl-cache-" + uuid.uuid4().hex[:20]
             cached_copy["created"] = int(time.time())
@@ -237,7 +243,7 @@ class ResponseCache:
                     continue
                 if entry.reasoning_effort is not None and entry.reasoning_effort != reasoning_effort:
                     continue
-                if (now - entry.created_at) > entry.ttl:
+                if (now - entry.created_at) >= entry.ttl:
                     continue
                 if not entry.shingles:
                     continue
@@ -269,12 +275,17 @@ class ResponseCache:
         request: dict[str, Any] | None = None,
         model_id: str | None = None,
         reasoning_effort: str | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> None:
         """Store a response in cache with LRU eviction and semantic shingle indexing."""
         if not self.enabled:
             return
 
         now = time.monotonic()
+        for choice in response.get("choices") or []:
+            message = choice.get("message") or {}
+            if choice.get("finish_reason") in ("tool_calls", "function_call") or message.get("tool_calls") or message.get("function_call"):
+                return
         effective_ttl = float(ttl) if ttl is not None else self.default_ttl
 
         shingles: set[str] = set()
@@ -290,12 +301,17 @@ class ResponseCache:
             if key in self._entries:
                 self._entries.move_to_end(key)
             else:
+                if len(self._entries) >= self.max_entries:
+                    expired = [k for k, entry in self._entries.items() if now - entry.created_at >= entry.ttl]
+                    for expired_key in expired:
+                        del self._entries[expired_key]
                 while len(self._entries) >= self.max_entries:
                     self._entries.popitem(last=False)  # Evict least-recently used
 
             self._entries[key] = CacheEntry(
                 key=key,
                 response=copy.deepcopy(response),
+                metadata=copy.deepcopy(metadata or {}),
                 created_at=now,
                 ttl=effective_ttl,
                 hit_count=0,

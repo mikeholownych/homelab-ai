@@ -6,7 +6,7 @@ bounded ingress, cancellation and the supported OpenAI-compatible chat API.
 from __future__ import annotations
 
 import asyncio
-from orchestrator_runtime.aiops import Correlator
+from orchestrator_runtime.aiops import Correlator, public_incident
 import hmac
 import json
 import os
@@ -34,7 +34,7 @@ from .asgi_limits import BoundedExecutor, ExecutionBusy, IngressError, read_obje
 from .server import MONITORING_ROUTES, _is_local, _route_headers, cais_admin_call, host_addresses
 from . import responses
 from .chat_contract import (ChatContractError, execution_status_for, resolve_reasoning_profile,
-                            retryable_for, validate_chat_request)
+                            observe_stream_delta, retryable_for, validate_chat_request)
 
 _EXECUTOR_LOCK = threading.Lock()
 SSE_HEARTBEAT_SECONDS = 10.0
@@ -213,7 +213,8 @@ def create_asgi_gateway(
                 alerts = payload["alerts"] if isinstance(payload, dict) else payload
                 if not isinstance(alerts, list) or len(alerts) > 256:
                     return Response(status_code=400)
-            rows = await asyncio.to_thread(incidents.update, alerts)
+            now = time.time()
+            rows = await asyncio.to_thread(incidents.update, alerts, now)
         except IngressError as error:
             return ingress_response(error)
         except (KeyError, TypeError, ValueError, AttributeError, OverflowError, RecursionError):
@@ -222,7 +223,7 @@ def create_asgi_gateway(
             return Response(status_code=503)
         if request.method == "POST":
             return Response(status_code=200)
-        return JSONResponse({"incidents": [{k: v for k, v in row.items() if k != "events"} for row in rows]})
+        return JSONResponse({"incidents": [public_incident(row, now) for row in rows]})
 
     async def handle_health(request: Request) -> Response:
         t0 = time.monotonic()
@@ -366,10 +367,14 @@ def create_asgi_gateway(
             if is_compact:
                 body, adapter = responses.compact(body)
             elif is_responses:
-                body, adapter = response_store.prepare(body, client.client_id)
+                body, adapter = await asyncio.to_thread(response_store.prepare, body, client.client_id)
             else:
                 adapter = None
             validate_chat_request(body)
+        except responses.HistoryUnavailable:
+            return JSONResponse(status_code=503, headers={"X-Request-ID": req_id}, content={"error": {
+                "message": "Response history unavailable", "type": "server_error",
+                "code": "response_history_unavailable", "execution_status": "not_dispatched", "retryable": True}})
         except ChatContractError as error:
             return JSONResponse(status_code=error.status, headers={"X-Request-ID": req_id}, content={"error": {
                 "message": error.message, "type": "invalid_request_error" if error.status == 400 else "unsupported_feature",
@@ -425,29 +430,8 @@ def create_asgi_gateway(
                 meta = stream_state.get("meta")
                 now = time.monotonic()
                 choices = event.get("choices", [])
-                if any((choice.get("delta") or {}).get("content") or
-                       (choice.get("delta") or {}).get("tool_calls") for choice in choices):
-                    stream_state["output_started"] = True
                 worker_id = meta.get("worker_id") if meta else None
-
-                if not stream_state.get("first_token_observed") and (
-                    stream_state.get("output_started") or any(
-                        (choice.get("delta") or {}).get("reasoning_content") for choice in choices
-                    )
-                ):
-                    stream_state["first_token_observed"] = True
-                    ttft = max(0.0, now - t0)
-                    stream_timing["ttft"] = ttft
-                    if worker_id:
-                        runtime.metrics.inference_ttft_seconds.observe(ttft, worker_id=worker_id)
-                    stream_state["last_chunk_time"] = now
-                elif stream_state.get("first_token_observed") and choices:
-                    last_time = stream_state.get("last_chunk_time")
-                    if last_time is not None:
-                        delta = max(0.0, now - last_time)
-                        if worker_id:
-                            runtime.metrics.inference_inter_token_latency_seconds.observe(delta, worker_id=worker_id)
-                    stream_state["last_chunk_time"] = now
+                observe_stream_delta(choices, stream_state, stream_timing, runtime.metrics, worker_id, t0, now)
 
                 chunk = {
                     "id": meta["id"] if meta else "chatcmpl-" + req_id[:24],
@@ -519,7 +503,17 @@ def create_asgi_gateway(
                             last_activity = time.monotonic()
                             if adapter:
                                 for choice in item["choices"]:
-                                    for event in adapter.delta(choice.get("delta") or {}):
+                                    delta = choice.get("delta")
+                                    if delta is not None and not responses.valid_stream_delta(delta):
+                                        sync_cancel.set()
+                                        yield adapter.failed({
+                                            "code": "invalid_provider_response",
+                                            "message": "Invalid provider stream delta",
+                                            "execution_status": "generation_started" if adapter.items else "dispatch_unknown",
+                                            "retryable": False,
+                                        })
+                                        return
+                                    for event in adapter.delta(delta or {}):
                                         yield event
                                 continue
                             yield f"data: {json.dumps(item, separators=(',', ':'))}\n\n".encode("utf-8")
@@ -537,7 +531,7 @@ def create_asgi_gateway(
                     if res.get("status") == "ok":
                         response = res.get("response", {})
                         if adapter:
-                            for event in adapter.finish(response):
+                            for event in await asyncio.to_thread(list, adapter.finish(response)):
                                 yield event
                             return
                         choice = (response.get("choices") or [{}])[0]
@@ -553,14 +547,16 @@ def create_asgi_gateway(
                         finish["x_aihost"] = {"termination": (res.get("headers") or {}).get("X-AIHost-Termination")}
                         yield f"data: {json.dumps(finish, separators=(',', ':'))}\n\n".encode("utf-8")
                         yield b"data: [DONE]\n\n"
-                    elif res.get("status") != "cancelled" and not sync_cancel.is_set():
+                    else:
+                        # Cancellation can originate upstream while the client is still connected.
+                        # GatewayStream handles a disconnected transport during send.
                         status = res.get("status", "blocked")
                         err_payload = {"error": {
                             "message": res.get("message") or res.get("failure_class", "stream failed"),
                             "code": res.get("failure_class", "stream_failed"),
                             "execution_status": execution_status_for(
                                 status, res.get("failure_class"),
-                                output_started=bool(stream_state.get("output_started"))),
+                                output_started=bool(stream_state.get("first_token_observed"))),
                             "retryable": retryable_for(status, res),
                         }}
                         if adapter:
@@ -683,7 +679,14 @@ def create_asgi_gateway(
             return JSONResponse(status_code=status_code, content={"error": err_dict}, headers=headers)
 
         response = result["response"]
-        return JSONResponse(status_code=200, content=adapter.render(response, "".join(summaries)) if adapter else response, headers=headers)
+        if adapter:
+            try:
+                response = await asyncio.to_thread(adapter.render, response, "".join(summaries))
+            except responses.InvalidCompactionSummary:
+                return JSONResponse(status_code=502, headers=headers, content={"error": {
+                    "code": "invalid_compaction_summary", "type": "server_error",
+                    "message": "No complete summary was returned. Keep the original conversation."}})
+        return JSONResponse(status_code=200, content=response, headers=headers)
 
     async def handle_admin_workers(request: Request) -> Response:
         req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
@@ -710,8 +713,11 @@ def create_asgi_gateway(
         if action not in ("drain", "undrain"):
             return JSONResponse({"status": "not_found"}, status_code=404, headers={"X-Request-ID": req_id})
         handler = runtime.drain if action == "drain" else runtime.undrain
-        result = handler(request.path_params["worker_id"], actor=client.client_id)
-        return JSONResponse(result, status_code=404 if result["status"] == "not_found" else 200,
+        options = {"actor": client.client_id}
+        if action == "undrain" and "X-AIHost-Drain-Since" in request.headers:
+            options["expected_since"] = request.headers["X-AIHost-Drain-Since"]
+        result = await asyncio.to_thread(handler, request.path_params["worker_id"], **options)
+        return JSONResponse(result, status_code=404 if result["status"] == "not_found" else result.get("http_status", 200),
                             headers={"X-Request-ID": req_id})
 
     async def handle_admin_worker_slot(request: Request) -> Response:
@@ -724,7 +730,8 @@ def create_asgi_gateway(
         if "admin" not in client.scopes:
             return forbidden_response(req_id, "admin scope required")
         result = runtime.worker_slot(request.path_params["worker_id"], request.path_params["action"], actor=client.client_id)
-        code = {"not_found": 404, "unsupported": 422}.get(result["status"], 200)
+        code = {"saved": 200, "restored": 200, "not_found": 404, "unsupported": 422,
+                "unavailable": 503}.get(result["status"], 502)
         return JSONResponse(result, status_code=code, headers={"X-Request-ID": req_id})
 
     async def handle_admin_reload(request: Request) -> Response:

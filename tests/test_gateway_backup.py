@@ -73,3 +73,249 @@ def test_verification_rejects_missing_legacy_attachment(tmp_path):
     (backup / 'snapshot.json').write_text(json.dumps(manifest))
     with pytest.raises(ValueError, match='attachment missing'):
         verify_snapshot(backup)
+
+
+@pytest.mark.parametrize("omit", ["evidence-chain.jsonl", "gateway-state.json", "all"])
+def test_manifest_must_cover_payload(tmp_path, omit):
+    import json
+    source = tmp_path / 'live'
+    source.mkdir()
+    EvidenceStore(source / 'evidence-chain.jsonl').append('probe')
+    (source / 'gateway-state.json').write_text('{}')
+    backup = tmp_path / 'backup'
+    manifest = snapshot(source, backup)
+    if omit == "all":
+        manifest['files'].clear()
+    else:
+        del manifest['files'][omit]
+    (backup / 'snapshot.json').write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match='inventory'):
+        verify_snapshot(backup)
+
+
+def test_damage_blocks_pruning_before_any_deletion(tmp_path):
+    copies = [make_backup(tmp_path, f'20261031T0{i}0000Z-aaaaaaaaaaaa') for i in range(4)]
+    (copies[2] / 'evidence-chain.jsonl').write_bytes(b'bad')
+    with pytest.raises(ValueError, match='hash/size'):
+        prune(tmp_path, 2)
+    assert all(p.exists() for p in copies)
+
+
+@pytest.mark.parametrize("prefix", ["ms-s1", "t5820"])
+def test_controller_initial_retention_and_release(tmp_path, monkeypatch, capsys, prefix):
+    import json
+    import shutil
+    import subprocess
+    from evaluations import backup_gateway_state as controller
+    backup = make_backup(tmp_path, "template")
+    root = tmp_path / "backups"
+    release = f"/var/lib/aihost/releases/{prefix}-gateway-sha256-" + "a" * 64
+    monkeypatch.setattr(controller.sys, "argv", ["backup", "--backup-root", str(root)])
+    monkeypatch.setattr(controller.subprocess, "run",
+                        lambda *a, **kw: subprocess.CompletedProcess([], 0, release))
+    monkeypatch.setattr(controller, "transfer_snapshot",
+                        lambda argv, pending: shutil.copytree(backup, pending, dirs_exist_ok=True))
+    assert controller.main() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["retained"] == 1
+    verify_snapshot(root / result["snapshot"])
+
+
+def test_cleanup_failure_preserves_primary_error(tmp_path, monkeypatch):
+    import subprocess
+    from evaluations import backup_gateway_state as controller
+
+    def remote(argv, **kwargs):
+        if "systemctl" in argv[-1]:
+            return subprocess.CompletedProcess([], 0, "/var/lib/aihost/releases/t5820-gateway-fixture")
+        if "rm -rf" in argv[-1]:
+            raise subprocess.TimeoutExpired("cleanup", 180)
+        raise subprocess.CalledProcessError(1, argv, stderr="source unavailable")
+
+    monkeypatch.setattr(controller.sys, "argv", ["backup", "--backup-root", str(tmp_path)])
+    monkeypatch.setattr(controller.subprocess, "run", remote)
+    with pytest.raises(RuntimeError, match="source unavailable"):
+        controller.main()
+    assert not list(tmp_path.glob(".pending-*"))
+
+
+def test_timeout_interrupts_blocked_archive_read(tmp_path):
+    import subprocess
+    import sys
+    from evaluations import backup_gateway_state as controller
+    with pytest.raises(subprocess.TimeoutExpired):
+        controller.transfer_snapshot([sys.executable, "-c", "import time; time.sleep(3)"], tmp_path, timeout=0.2)
+
+
+def test_local_archive_transfer_round_trip(tmp_path):
+    from evaluations.backup_gateway_state import transfer_snapshot
+    source = make_backup(tmp_path, "snapshot")
+    pending = tmp_path / "pending"
+    pending.mkdir()
+    transfer_snapshot(["tar", "-C", str(source), "-cf", "-", "."], pending, timeout=5)
+    assert verify_snapshot(pending) == verify_snapshot(source)
+
+
+def test_controller_rejects_unrecognized_release(tmp_path, monkeypatch):
+    import subprocess
+    from evaluations import backup_gateway_state as controller
+    monkeypatch.setattr(controller.sys, "argv", ["backup", "--backup-root", str(tmp_path)])
+    monkeypatch.setattr(controller.subprocess, "run", lambda *a, **kw: subprocess.CompletedProcess(
+        [], 0, "/var/lib/aihost/releases/unknown-gateway-fixture"))
+    with pytest.raises(ValueError, match="unexpected gateway release"):
+        controller.main()
+    assert not list(tmp_path.glob(".pending-*"))
+
+
+@pytest.mark.parametrize('name,bad', [
+    ('gateway-state.json', b'{"drained":{"worker":0}}'),
+    ('gateway-state.json', b'{"drain_revisions":{"worker":false}}'),
+    ('client-usage.json', b'[]'),
+])
+def test_unrestorable_state_blocks_retention_until_corrected(tmp_path, name, bad):
+    import hashlib
+    import json
+
+    copies = [make_backup(tmp_path, f'20261031T0{i}0000Z-aaaaaaaaaaaa') for i in range(3)]
+    metadata = copies[1] / 'snapshot.json'
+    manifest = json.loads(metadata.read_text())
+
+    def replace_state(raw):
+        (copies[1] / name).write_bytes(raw)
+        manifest['files'][name] = dict(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
+        metadata.write_text(json.dumps(manifest))
+
+    replace_state(bad)
+    with pytest.raises(ValueError, match='state'):
+        prune(tmp_path, 2)
+    assert all(copy.exists() for copy in copies)
+    replace_state(b'{}')
+    assert prune(tmp_path, 2) == [copies[0].name]
+
+
+@pytest.mark.parametrize('schema', [1, 2])
+def test_controller_rejects_inconsistent_legacy_attestation(tmp_path, schema):
+    import json
+
+    source = tmp_path / 'live'
+    source.mkdir()
+    old = source / 'old.jsonl'
+    old.write_bytes(b'old')
+    EvidenceStore(source / 'evidence-chain.jsonl', anchor_stream=io.StringIO()).genesis(
+        sealed_predecessors=[{'path': str(old)}])
+    backup = tmp_path / 'backup'
+    manifest = snapshot(source, backup)
+    verify_snapshot(backup)
+    manifest['schema_version'] = schema
+    manifest['legacy_attachments'][0]['genesis_attested'] = True
+    (backup / 'snapshot.json').write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match='attachment'):
+        verify_snapshot(backup)
+
+
+@pytest.mark.parametrize("index", [0, 3])
+@pytest.mark.parametrize("kind", ["directory", "link", "dangling"])
+def test_receipt_path_cannot_hide_unverified_payload(tmp_path, index, kind):
+    copies = [make_backup(tmp_path, f'20261031T0{i}0000Z-aaaaaaaaaaaa') for i in range(4)]
+    receipt = copies[index] / "backup-receipt.json"
+    if kind == "directory":
+        receipt.mkdir()
+        (receipt / "unlisted").write_text("preserve")
+    else:
+        receipt.symlink_to("snapshot.json" if kind == "link" else "missing")
+    with pytest.raises(ValueError, match="receipt"):
+        prune(tmp_path, 2)
+    assert all(copy.exists() for copy in copies)
+
+
+@pytest.mark.parametrize("extra", [
+    "unapproved.txt",
+    "evidence-chain.jsonl.sealed-" + "a" * 64,
+    "legacy-evidence-" + "b" * 64 + ".jsonl",
+])
+def test_pruning_rejects_manifested_but_unreferenced_payload(tmp_path, extra):
+    import json
+
+    copies = [make_backup(tmp_path, f'20261031T0{i}0000Z-aaaaaaaaaaaa') for i in range(4)]
+    backup = copies[-1]
+    metadata = backup / "snapshot.json"
+    manifest = json.loads(metadata.read_text())
+    active = "evidence-chain.jsonl"
+    (backup / extra).write_bytes((backup / active).read_bytes())
+    manifest["files"][extra] = manifest["files"][active]
+    metadata.write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="inventory"):
+        prune(tmp_path, 2)
+    assert all(copy.exists() for copy in copies)
+
+
+def test_controller_accepts_referenced_segments_after_rotation(tmp_path, monkeypatch):
+    monkeypatch.setenv("ORCHESTRATOR_EVIDENCE_SEGMENT_BYTES", "1024")
+    source = tmp_path / "live"
+    source.mkdir()
+    store = EvidenceStore(source / "evidence-chain.jsonl", anchor_stream=io.StringIO())
+    for index in range(3):
+        store.append("probe", index=index, data="x" * 1100)
+    backup = tmp_path / "copy"
+    manifest = snapshot(source, backup)
+    assert sum(".sealed-" in name for name in manifest["files"]) == 2
+    assert verify_snapshot(backup) == manifest
+
+
+def test_controller_preserves_new_snapshot_on_timestamp_tie(tmp_path, monkeypatch, capsys):
+    import json
+    import shutil
+    import subprocess
+    import sys
+    from datetime import datetime, timezone
+    from unittest.mock import Mock
+    from evaluations import backup_gateway_state as controller
+
+    root = tmp_path / "backups"
+    root.mkdir()
+    for suffix in ("b", "c"):
+        make_backup(root, "20261031T010000Z-" + suffix * 12)
+    live = tmp_path / "live"
+    live.mkdir()
+    monkeypatch.setenv("ORCHESTRATOR_EVIDENCE_SEGMENT_BYTES", "1024")
+    path = live / "evidence-chain.jsonl"
+    store = EvidenceStore(path, anchor_stream=io.StringIO())
+    store.append("first", data="x" * 1100)
+    store.append("second", data="y" * (1024**2 + 1))
+    path.write_bytes(path.read_bytes().rstrip(b"\n"))
+    scratch = tmp_path / "scratch"
+    local_run = subprocess.run
+
+    def remote(argv, **kwargs):
+        if "input" in kwargs:
+            return local_run([sys.executable, "-W", "error", "-", "snapshot",
+                              "--source", str(live), "--target", str(scratch)], **kwargs)
+        if "rm -rf" in argv[-1]:
+            shutil.rmtree(scratch)
+            return subprocess.CompletedProcess(argv, 0)
+        return subprocess.CompletedProcess(argv, 0, "/var/lib/aihost/releases/t5820-gateway-abcdef1")
+
+    clock = Mock()
+    clock.now.return_value = datetime(2026, 10, 31, 1, tzinfo=timezone.utc)
+    monkeypatch.setattr(controller, "datetime", clock)
+    monkeypatch.setattr(controller.uuid, "uuid4", Mock(side_effect=[Mock(hex=c * 32) for c in "ad"]))
+    monkeypatch.setattr(sys, "argv", ["backup", "--backup-root", str(root), "--keep", "2"])
+    monkeypatch.setattr(controller.subprocess, "run", remote)
+    monkeypatch.setattr(controller, "transfer_snapshot",
+                        lambda argv, pending: shutil.copytree(scratch, pending, dirs_exist_ok=True))
+    assert controller.main() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["snapshot"] not in result["pruned_snapshots"]
+    published = root / result["snapshot"]
+    assert verify_snapshot(published)["evidence_head"] == store.head
+    retained = controller.snapshot_directories(root)
+    assert len(retained) == result["retained"] == 2
+    with next(live.glob("*.sealed-*")).open("ab") as stream:
+        stream.write(b'{"partial":')
+    with pytest.raises(RuntimeError, match="digest mismatch"):
+        controller.main()
+    assert not capsys.readouterr().out
+    assert controller.snapshot_directories(root) == retained
+    assert not scratch.exists() and not list(root.glob(".pending-*"))
+    for retained_copy in retained:
+        verify_snapshot(retained_copy)

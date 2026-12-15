@@ -7,16 +7,17 @@ Guarantees fail-closed evaluation, bounded freshness, and zero inference side ef
 from __future__ import annotations
 
 import json
+import math
 import os
 import socket
 import threading
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Callable
 
 from . import engine_stats
 from .engines import GatewayPeerAdapter
@@ -24,6 +25,12 @@ from .watchdog import StallTracker
 
 # Engine stats older than this are not published (they would look current but be stale).
 ENGINE_STATS_MAX_AGE_SECONDS = 15.0
+
+
+def engine_stats_fresh(age: float) -> bool:
+    """Reject future readings after clock changes as well as expired readings."""
+    return 0 <= age <= ENGINE_STATS_MAX_AGE_SECONDS
+
 
 # neutral engine-stat name -> registry attribute that exports it (all labelled worker_id, pool, engine)
 _ENGINE_METRICS = {
@@ -61,6 +68,12 @@ class WorkerHealthState:
     check_duration_seconds: float = 0.0
     error_message: str | None = None
     consecutive_failures: int = 0
+    observed_monotonic: float = field(default_factory=time.monotonic)
+
+    def age(self, now: float) -> float:
+        """Keep future wall timestamps invalid and bound freshness across clock adjustments."""
+        elapsed = now - self.last_observed_timestamp
+        return elapsed if elapsed < 0 else max(elapsed, time.monotonic() - self.observed_monotonic)
 
 
 class HealthManager:
@@ -103,6 +116,8 @@ class HealthManager:
         self.auto_recovery_cooldown = float(os.environ.get("ORCHESTRATOR_AUTO_RECOVERY_COOLDOWN_SECONDS", "120.0"))
         self._last_recovery_time: dict[str, float] = {}
         self.recovery_hook: Any = None
+        self.recovery_observer: Callable[[str, str], Any] | None = None
+        self.eligible_workers: Callable[[], set[str]] | None = None
 
         # Initialize health states for all workers currently registered
         self._sync_registered_workers()
@@ -142,9 +157,10 @@ class HealthManager:
         error: str | None = None,
     ) -> None:
         """Record the outcome of an inference execution or background probe."""
-        now = time.time()
-        now_iso = datetime.now(timezone.utc).isoformat()
         with self._lock:
+            now = time.time()
+            now_iso = datetime.now(timezone.utc).isoformat()
+            self.registry.update_health(worker_id, healthy)
             prev = self._states.get(worker_id)
             consecutive = (0 if healthy else (prev.consecutive_failures + 1 if prev else 1))
             status = "healthy" if healthy else "unhealthy"
@@ -159,41 +175,40 @@ class HealthManager:
                 consecutive_failures=consecutive,
             )
 
-        # Synchronize capability registry and metrics
-        try:
-            self.registry.update_health(worker_id, healthy)
-        except Exception:
-            pass
+            if self.metrics:
+                self.metrics.worker_health_status.set(1.0 if healthy else 0.0, worker_id=worker_id)
+                self.metrics.worker_last_check_timestamp_seconds.set(now, worker_id=worker_id)
+                self.metrics.worker_check_duration_seconds.set(duration, worker_id=worker_id)
+                self.metrics.scheduler_worker_available.set(1.0 if healthy else 0.0, worker_id=worker_id)
+                if not healthy and error:
+                    err_type = "timeout" if ("timeout" in error.lower() or "timed out" in error.lower()) else "connection_error"
+                    self.metrics.provider_errors_total.inc(worker_id=worker_id, error_type=err_type)
 
-        if self.metrics:
-            self.metrics.worker_health_status.set(1.0 if healthy else 0.0, worker_id=worker_id)
-            self.metrics.worker_last_check_timestamp_seconds.set(now, worker_id=worker_id)
-            self.metrics.worker_check_duration_seconds.set(duration, worker_id=worker_id)
-            self.metrics.scheduler_worker_available.set(1.0 if healthy else 0.0, worker_id=worker_id)
-            if not healthy and error:
-                err_type = "timeout" if ("timeout" in error.lower() or "timed out" in error.lower()) else "connection_error"
-                self.metrics.provider_errors_total.inc(worker_id=worker_id, error_type=err_type)
+            worker = next((w for w in self.registry.snapshot() if w["worker_id"] == worker_id), None)
+            # A peer gateway owns its recovery. Never pass a remote worker id to this host's local
+            # recovery command; it could target an unrelated unit.
+            remote_gateway_peer = bool(worker and worker.get("remote_gateway_worker_id"))
+            if not healthy and not remote_gateway_peer and consecutive >= self.auto_recovery_threshold:
+                last_rec = self._last_recovery_time.get(worker_id, 0.0)
+                if now - last_rec >= self.auto_recovery_cooldown:
+                    self._last_recovery_time[worker_id] = now
+                    threading.Thread(
+                        target=self.recover_worker,
+                        args=(worker_id, f"consecutive_failures_{consecutive}"),
+                        name=f"auto-recover-{worker_id}",
+                        daemon=True,
+                    ).start()
 
-        worker = next((w for w in self.registry.snapshot() if w["worker_id"] == worker_id), None)
-        # A peer gateway owns its recovery. Never pass a remote worker id to this host's local
-        # recovery command; it could target an unrelated unit.
-        remote_gateway_peer = bool(worker and worker.get("remote_gateway_worker_id"))
-        if not healthy and not remote_gateway_peer and consecutive >= self.auto_recovery_threshold:
-            last_rec = self._last_recovery_time.get(worker_id, 0.0)
-            if now - last_rec >= self.auto_recovery_cooldown:
-                self._last_recovery_time[worker_id] = now
-                threading.Thread(
-                    target=self.recover_worker,
-                    args=(worker_id, f"consecutive_failures_{consecutive}"),
-                    name=f"auto-recover-{worker_id}",
-                    daemon=True,
-                ).start()
+    def is_fresh_and_healthy(self, worker_id: str) -> bool:
+        with self._lock:
+            state = self._states.get(worker_id)
+            return bool(state and state.healthy and 0 <= state.age(time.time()) <= self.max_freshness_seconds)
 
     def recover_worker(self, worker_id: str, reason: str = "manual") -> dict[str, Any]:
         """Trigger worker recovery action via configured command or handler."""
         result = {"worker_id": worker_id, "triggered": False, "reason": reason, "timestamp": time.time()}
         recovery_cmd = os.environ.get("ORCHESTRATOR_AUTO_RECOVERY_COMMAND")
-        if recovery_cmd:
+        if recovery_cmd and recovery_cmd.strip():
             cmd = recovery_cmd.replace("{worker_id}", worker_id)
             import subprocess
             try:
@@ -208,6 +223,11 @@ class HealthManager:
                 result["triggered"] = True
             except Exception as e:
                 result["error"] = str(e)
+        if result["triggered"] and self.recovery_observer is not None:
+            try:
+                self.recovery_observer(worker_id, reason)
+            except Exception as e:
+                result["error"] = str(e)
         if result["triggered"] and self.metrics and hasattr(self.metrics, "worker_auto_recoveries_total"):
             try:
                 self.metrics.worker_auto_recoveries_total.inc(worker_id=worker_id)
@@ -220,11 +240,10 @@ class HealthManager:
 
         Does NOT make downstream network calls during evaluation.
         """
-        now = time.time()
-        now_iso = datetime.now(timezone.utc).isoformat()
-
         with self._lock:
             self._sync_registered_workers()
+            now = time.time()
+            now_iso = datetime.now(timezone.utc).isoformat()
             registered_workers = {w["worker_id"]: w for w in self.registry.snapshot()}
             active_workers = {
                 wid: worker for wid, worker in registered_workers.items()
@@ -254,11 +273,6 @@ class HealthManager:
                         "last_check_timestamp": None,
                         "consecutive_failures": 0,
                     }
-                    if self.worker_detail is not None:
-                        try:
-                            worker_summaries[wid].update(self.worker_detail(wid))
-                        except Exception:  # noqa: BLE001 - detail is additive; health must still answer
-                            pass
                     continue
                 state = self._states.get(wid)
                 if state is None:
@@ -274,11 +288,11 @@ class HealthManager:
                     unhealthy_count += 1
                     continue
 
-                age = max(0.0, now - state.last_observed_timestamp)
+                age = state.age(now)
                 if age > max_age:
                     max_age = age
 
-                is_stale = age > self.max_freshness_seconds
+                is_stale = not 0 <= age <= self.max_freshness_seconds
                 if is_stale:
                     status_str = "stale"
                     stale_count += 1
@@ -293,7 +307,7 @@ class HealthManager:
                     effective_healthy = True
 
                 published_stats = self._engine_stats.get(wid)
-                if published_stats is not None and now - published_stats["observed_at"] > ENGINE_STATS_MAX_AGE_SECONDS:
+                if published_stats is not None and not engine_stats_fresh(now - published_stats["observed_at"]):
                     published_stats = None
                 worker_summaries[wid] = {
                     "status": status_str,
@@ -303,18 +317,25 @@ class HealthManager:
                     "engine_stats": published_stats,
                     "public_model_id": worker_record.get("public_model_id", "unknown"),
                     "model_id": worker_record.get("model_id", "unknown"),
-                    "last_observed_seconds_ago": round(age, 3),
+                    "last_observed_seconds_ago": round(max(0.0, age), 3),
                     "last_check_timestamp": state.last_observed_iso,
                     "consecutive_failures": state.consecutive_failures,
                 }
-                if self.worker_detail is not None:
-                    try:
-                        worker_summaries[wid].update(self.worker_detail(wid))
-                    except Exception:  # noqa: BLE001 - detail is additive; health must still answer
-                        pass
+
+        # Admission checks freshness while holding its own lock. Never call back
+        # into admission for details or readiness while holding the health lock.
+        if self.worker_detail is not None:
+            for wid, summary in worker_summaries.items():
+                try:
+                    summary.update(self.worker_detail(wid))
+                except Exception:  # detail is additive; health must still answer
+                    pass
+        eligible = (self.eligible_workers() if self.eligible_workers is not None else
+                    {w.worker_id for w in self.registry.candidates(frozenset(), include_candidates=False)})
+        available = sum(wid in eligible and summary["healthy"] for wid, summary in worker_summaries.items())
 
         # Deterministic status resolution
-        if total_registered == 0:
+        if available == 0:
             overall_status = "unavailable"
             ready = False
             can_route = False
@@ -324,18 +345,12 @@ class HealthManager:
             ready = True
             can_route = True
             http_status = HTTPStatus.OK
-        elif healthy_count > 0:
+        else:
             # At least one worker available: degraded but functional
             overall_status = "degraded"
             ready = True
             can_route = True
             http_status = HTTPStatus.SERVICE_UNAVAILABLE if strict else HTTPStatus.OK
-        else:
-            # Zero healthy workers
-            overall_status = "unavailable"
-            ready = False
-            can_route = False
-            http_status = HTTPStatus.SERVICE_UNAVAILABLE
 
         queued_work = 0
         active_work = 0
@@ -359,7 +374,7 @@ class HealthManager:
                 "scheduling_mode": self.scheduling_mode,
                 "queued_work": queued_work,
                 "active_work": active_work,
-                "available_workers": healthy_count,
+                "available_workers": available,
                 "total_workers": total_registered,
                 "configured_workers": len(registered_workers),
                 "stopped_workers": len(registered_workers) - total_registered,
@@ -601,10 +616,16 @@ class HealthManager:
 
     def _export_stall(self, worker_id: str, stats: dict[str, Any], labels: dict[str, str]) -> None:
         """Watchdog input: how long the engine has been running work without progress or stalled on PCIe/NVMe I/O."""
-        values = [stats.get(k) for k in self._PROGRESS_KEYS]
-        known = [float(v) for v in values if isinstance(v, (int, float)) and not isinstance(v, bool)]
+        def counter(value: Any) -> bool:
+            return type(value) in (int, float) and math.isfinite(value) and value >= 0
+
+        known = [float(stats[k]) for k in self._PROGRESS_KEYS if counter(stats.get(k))]
         running = stats.get("requests_running")
-        running = float(running) if isinstance(running, (int, float)) and not isinstance(running, bool) else None
+        if not counter(running) or (running > 0 and not known):
+            # A partial scrape cannot prove progress. Keep the last good baseline
+            # so an unchanged counter on the next scrape cannot look like recovery.
+            self.metrics.engine_stalled_seconds.remove(**labels)
+            return
         raw_io_wait = stats.get("nvme_io_wait_ratio")
         io_wait = float(raw_io_wait) if isinstance(raw_io_wait, (int, float)) and not isinstance(raw_io_wait, bool) else None
         stalled = self._stalls.update(
@@ -645,7 +666,7 @@ class HealthManager:
             # A reading that has aged out must disappear from the scrape instead of freezing at its last value.
             with self._lock:
                 published = self._engine_stats.get(w["worker_id"])
-                stale = published is not None and time.time() - published["observed_at"] > ENGINE_STATS_MAX_AGE_SECONDS
+                stale = published is not None and not engine_stats_fresh(time.time() - published["observed_at"])
             if stale:
                 self._retire_engine_metrics(w)
 

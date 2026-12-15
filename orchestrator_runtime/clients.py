@@ -7,6 +7,7 @@ token budget; exceeding either is a 429 with Retry-After. Counters persist acros
 """
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import hmac
 import json
@@ -58,6 +59,12 @@ class QuotaExceeded(Exception):
         self.retry_after = retry_after
 
 
+def _refill(credits: float, elapsed: float, rpm: int) -> float:
+    available = min(float(rpm), credits + max(0.0, elapsed) * rpm / 60.0)
+    # Fractional refills can fall just short of a whole request at the boundary.
+    return 1.0 if 1.0 - 1e-12 <= available < 1.0 else available
+
+
 @dataclass
 class _Usage:
     bucket: float = 0.0
@@ -70,6 +77,29 @@ class _Usage:
     model_buckets: dict[str, float] = field(default_factory=dict)
     model_refilled_at: dict[str, float] = field(default_factory=dict)
     model_tokens_today: dict[str, int] = field(default_factory=dict)
+
+    def snapshot(self) -> dict[str, Any]:
+        return {"day": self.day, "tokens_today": self.tokens_today,
+                "models": dict(self.model_tokens_today), "pools": dict(self.pool_tokens_today)}
+
+
+def _merge_daily(local: dict[str, Any], base: dict[str, Any], shared: dict[str, Any]) -> dict[str, Any]:
+    """Add only charges since the last snapshot, keeping the newest UTC day."""
+    if shared.get("day", "") != local["day"]:
+        return shared if shared.get("day", "") > local["day"] else local
+    if base.get("day") != local["day"]:
+        base = {}
+
+    def combine(field: str) -> dict[str, int]:
+        totals = dict(shared.get(field, {}))
+        prior = base.get(field, {})
+        for key, count in local[field].items():
+            totals[key] = totals.get(key, 0) + count - prior.get(key, 0)
+        return totals
+
+    return {"day": local["day"],
+            "tokens_today": shared.get("tokens_today", 0) + local["tokens_today"] - base.get("tokens_today", 0),
+            "models": combine("models"), "pools": combine("pools")}
 
 
 _JWT_HMAC_ALGORITHMS = frozenset({"HS256", "HS384", "HS512"})
@@ -98,6 +128,24 @@ def _resolve_jwt_algorithms(
     return algorithms
 
 
+def _validate_quota(quota: Any) -> None:
+    def validate_limits(limits: Any) -> None:
+        if not isinstance(limits, dict):
+            raise ValueError("quota limits must be an object")
+        for name in ("requests_per_minute", "tokens_per_day"):
+            value = limits.get(name)
+            if value is not None and (type(value) is not int or value < 0):
+                raise ValueError(f"{name} must be a nonnegative integer")
+
+    validate_limits(quota)
+    for tier in ("models", "pools"):
+        entries = quota.get(tier, {})
+        if not isinstance(entries, dict):
+            raise ValueError(f"quota {tier} must be an object")
+        for limits in entries.values():
+            validate_limits(limits)
+
+
 class ClientRegistry:
     def __init__(
         self,
@@ -121,35 +169,57 @@ class ClientRegistry:
         self.jwt_audience = jwt_audience
         self.jwt_algorithms = _resolve_jwt_algorithms(jwt_secret, jwt_public_key, jwt_algorithms)
         self.flush_interval_seconds = max(0.1, float(flush_interval_seconds))
+        self._save_lock = threading.Lock()
+        self._revision = 0
         self._dirty = False
         self._last_saved = time.monotonic()
         self._load_state()
+        self._saved = {cid: u.snapshot() for cid, u in self._usage.items()}
 
     # ------------------------------------------------------------------ construction
     @classmethod
     def from_file(cls, path: str | Path, *, state_path: str | Path | None = None) -> "ClientRegistry":
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            raise ValueError("client registry must be an object")
+        entries = raw.get("clients", [] if raw.get("jwt_secret") or raw.get("jwt_public_key") else None)
+        if not isinstance(entries, list):
+            raise ValueError("expected a clients array")
         clients = []
-        for entry in raw.get("clients", []):
+        for entry in entries:
+            if not isinstance(entry, dict):
+                raise ValueError("client record must be an object")
+            client_id = entry.get("client_id")
+            if not isinstance(client_id, str) or not client_id.strip():
+                raise ValueError("client_id must be a nonblank string")
+            for field_name in ("scopes", "allowed_models", "allowed_pools"):
+                values = entry.get(field_name, [])
+                if not isinstance(values, list) or any(not isinstance(v, str) or not v.strip() for v in values):
+                    raise ValueError(f"{field_name} must be an array of nonblank strings")
+            context_limit = entry.get("max_context_tokens")
+            if context_limit is not None and (type(context_limit) is not int or context_limit < 0):
+                raise ValueError("max_context_tokens must be a nonnegative integer")
             scopes = frozenset(entry.get("scopes", []))
             unknown = scopes - set(SCOPES)
             if unknown:
                 raise ValueError(f"client {entry.get('client_id')!r}: unknown scopes {sorted(unknown)}")
-            digest = str(entry["token_sha256"]).lower()
-            if len(digest) != 64:
+            digest = entry.get("token_sha256")
+            if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdefABCDEF" for c in digest):
                 raise ValueError(f"client {entry.get('client_id')!r}: token_sha256 must be a sha256 hex digest")
-            quota = entry.get("quota") or {}
+            digest = digest.lower()
+            quota = entry.get("quota", {})
+            _validate_quota(quota)
             allowed_models = frozenset(entry["allowed_models"]) if "allowed_models" in entry else None
             allowed_pools = frozenset(entry["allowed_pools"]) if "allowed_pools" in entry else None
             model_quotas = quota.get("models") or {}
             pool_quotas = quota.get("pools") or {}
             clients.append(Client(
-                str(entry["client_id"]), digest, scopes, entry.get("default_priority", "interactive"),
+                client_id, digest, scopes, entry.get("default_priority", "interactive"),
                 entry.get("max_priority", entry.get("default_priority", "interactive")),
                 quota.get("requests_per_minute"), quota.get("tokens_per_day"),
                 allowed_models=allowed_models,
                 allowed_pools=allowed_pools,
-                max_context_tokens=entry.get("max_context_tokens"),
+                max_context_tokens=context_limit,
                 model_quotas=model_quotas,
                 pool_quotas=pool_quotas,
             ))
@@ -176,7 +246,11 @@ class ClientRegistry:
         token_str = authorization[len("Bearer "):].strip()
         presented = token_digest(token_str)
         match = None
-        for client in self._clients.values():
+        with self._lock:
+            clients = self._clients
+            verification_key = self.jwt_public_key or self.jwt_secret
+            algorithms, issuer, audience = self.jwt_algorithms, self.jwt_issuer, self.jwt_audience
+        for client in clients.values():
             # compare every entry (constant work regardless of which one matches)
             if hmac.compare_digest(presented, client.token_sha256):
                 match = client
@@ -184,7 +258,6 @@ class ClientRegistry:
             return match
 
         # Attempt JWT validation if configured
-        verification_key = self.jwt_public_key or self.jwt_secret
         if verification_key and token_str.count(".") == 2:
             try:
                 import jwt
@@ -192,13 +265,13 @@ class ClientRegistry:
                 return None
             try:
                 kwargs: dict[str, Any] = {
-                    "algorithms": list(self.jwt_algorithms),
+                    "algorithms": list(algorithms),
                     "options": {"require": ["exp"]},  # a token that never expires is refused
                 }
-                if self.jwt_issuer:
-                    kwargs["issuer"] = self.jwt_issuer
-                if self.jwt_audience:
-                    kwargs["audience"] = self.jwt_audience
+                if issuer:
+                    kwargs["issuer"] = issuer
+                if audience:
+                    kwargs["audience"] = audience
                 payload = jwt.decode(token_str, verification_key, **kwargs)
                 client_id = str(payload.get("sub") or payload.get("client_id") or "jwt-client")
                 scopes_raw = payload.get("scopes") or payload.get("roles") or ["workload"]
@@ -241,28 +314,32 @@ class ClientRegistry:
             self._usage[client.client_id] = usage
         return usage
 
-    def admit(self, client: Client, *, model: str | None = None, pool: str | None = None) -> None:
-        """Charge one request; raise QuotaExceeded (429) when global, per-model, or per-pool limits are spent."""
-        with self._lock:
-            usage = self._usage_for(client)
-            today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-            if usage.day != today:
-                usage.day, usage.tokens_today = today, 0
-                usage.model_tokens_today.clear()
-                usage.pool_tokens_today.clear()
+    def _daily_usage(self, client: Client, now: datetime) -> _Usage:
+        usage = self._usage_for(client)
+        today = now.strftime("%Y-%m-%d")
+        if usage.day != today:
+            usage.day, usage.tokens_today = today, 0
+            usage.model_tokens_today.clear()
+            usage.pool_tokens_today.clear()
+        return usage
 
+    def admit(self, client: Client, *, model: str | None = None, pool: str | None = None,
+              pool_only: bool = False) -> None:
+        """Use pool_only for dispatch after global and model admission."""
+        with self._lock:
             now_dt = datetime.now(timezone.utc)
+            usage = self._daily_usage(client, now_dt)
             seconds_left = max(1, 86400 - (now_dt.hour * 3600 + now_dt.minute * 60 + now_dt.second))
             now = time.monotonic()
 
             # Global daily tokens
-            if client.tokens_per_day is not None and usage.tokens_today >= client.tokens_per_day:
+            if not pool_only and client.tokens_per_day is not None and usage.tokens_today >= client.tokens_per_day:
                 raise QuotaExceeded("daily token budget exhausted", seconds_left)
 
             # Global RPM
-            if client.requests_per_minute:
+            if not pool_only and client.requests_per_minute:
                 rate = client.requests_per_minute / 60.0
-                usage.bucket = min(float(client.requests_per_minute), usage.bucket + (now - usage.refilled_at) * rate)
+                usage.bucket = _refill(usage.bucket, now - usage.refilled_at, client.requests_per_minute)
                 usage.refilled_at = now
                 if usage.bucket < 1.0:
                     raise QuotaExceeded("request rate limit exceeded", max(1, int((1.0 - usage.bucket) / rate) + 1))
@@ -279,7 +356,8 @@ class ClientRegistry:
                     m_rate = m_rpm / 60.0
                     m_bucket = usage.model_buckets.get(model, float(m_rpm))
                     m_refilled = usage.model_refilled_at.get(model, now)
-                    m_bucket = min(float(m_rpm), m_bucket + (now - m_refilled) * m_rate)
+                    m_bucket = _refill(m_bucket, now - m_refilled, m_rpm)
+                    usage.model_buckets[model] = m_bucket
                     usage.model_refilled_at[model] = now
                     if m_bucket < 1.0:
                         raise QuotaExceeded(f"request rate limit for model '{model}' exceeded", max(1, int((1.0 - m_bucket) / m_rate) + 1))
@@ -296,28 +374,30 @@ class ClientRegistry:
                     p_rate = p_rpm / 60.0
                     p_bucket = usage.pool_buckets.get(pool, float(p_rpm))
                     p_refilled = usage.pool_refilled_at.get(pool, now)
-                    p_bucket = min(float(p_rpm), p_bucket + (now - p_refilled) * p_rate)
+                    p_bucket = _refill(p_bucket, now - p_refilled, p_rpm)
+                    usage.pool_buckets[pool] = p_bucket
                     usage.pool_refilled_at[pool] = now
                     if p_bucket < 1.0:
                         raise QuotaExceeded(f"request rate limit for pool '{pool}' exceeded", max(1, int((1.0 - p_bucket) / p_rate) + 1))
 
             # Deduct from buckets only after all checks pass
-            if client.requests_per_minute:
+            if not pool_only and client.requests_per_minute:
                 usage.bucket -= 1.0
             if model and model in client.model_quotas and client.model_quotas[model].get("requests_per_minute"):
-                usage.model_buckets[model] = usage.model_buckets.get(model, 0.0) - 1.0
+                usage.model_buckets[model] -= 1.0
             if pool and pool in client.pool_quotas and client.pool_quotas[pool].get("requests_per_minute"):
-                usage.pool_buckets[pool] = usage.pool_buckets.get(pool, 0.0) - 1.0
+                usage.pool_buckets[pool] -= 1.0
 
     def charge_tokens(self, client: Client, tokens: int, *, model: str | None = None, pool: str | None = None, sync: bool = False) -> None:
         with self._lock:
-            usage = self._usage_for(client)
+            usage = self._daily_usage(client, datetime.now(timezone.utc))
             qty = max(0, int(tokens))
             usage.tokens_today += qty
             if model:
                 usage.model_tokens_today[model] = usage.model_tokens_today.get(model, 0) + qty
             if pool:
                 usage.pool_tokens_today[pool] = usage.pool_tokens_today.get(pool, 0) + qty
+            self._revision += 1
             self._dirty = True
         now = time.monotonic()
         if sync or (now - self._last_saved >= self.flush_interval_seconds):
@@ -328,12 +408,7 @@ class ClientRegistry:
             usage = self._usage.get(client_id)
             if not usage:
                 return {"day": "", "tokens_today": 0, "models": {}, "pools": {}}
-            return {
-                "day": usage.day,
-                "tokens_today": usage.tokens_today,
-                "models": dict(usage.model_tokens_today),
-                "pools": dict(usage.pool_tokens_today),
-            }
+            return usage.snapshot()
 
     # ------------------------------------------------------------------ dynamic reload
     def reload_clients(self, clients: Iterable[Client]) -> None:
@@ -347,8 +422,17 @@ class ClientRegistry:
 
     def reload_from_file(self, path: str | Path) -> None:
         """Hot-reload registered clients from configuration file."""
-        new_reg = self.from_file(path, state_path=self.state_path)
-        self.reload_clients(new_reg.clients())
+        self.apply_configuration(self.from_file(path))
+
+    def apply_configuration(self, staged: ClientRegistry) -> None:
+        """Publish validated identities together while retaining the live usage ledger."""
+        with self._lock:
+            self._clients = dict(staged._clients)
+            self.jwt_secret = staged.jwt_secret
+            self.jwt_public_key = staged.jwt_public_key
+            self.jwt_issuer = staged.jwt_issuer
+            self.jwt_audience = staged.jwt_audience
+            self.jwt_algorithms = staged.jwt_algorithms
 
     # ------------------------------------------------------------------ persistence
     def _load_state(self) -> None:
@@ -371,28 +455,41 @@ class ClientRegistry:
     def save_state(self, force: bool = False) -> None:
         if not self.state_path:
             return
-        with self._lock:
-            if not self._dirty and not force:
+        with self._save_lock:
+            with self._lock:
+                if not self._dirty and not force:
+                    return
+                snapshot = {cid: u.snapshot() for cid, u in self._usage.items()}
+                revision = self._revision
+            path = self.state_path
+            tmp = path.with_name(path.name + ".tmp")
+            try:
+                with path.with_name(path.name + ".lock").open("a") as lock:
+                    fcntl.flock(lock, fcntl.LOCK_EX)
+                    try:
+                        shared = json.loads(path.read_text(encoding="utf-8")).get("usage", {})
+                    except FileNotFoundError:
+                        shared = {}
+                    for cid, local in snapshot.items():
+                        shared[cid] = _merge_daily(local, self._saved.get(cid, {}), shared.get(cid, {}))
+                    tmp.write_text(json.dumps({"usage": shared}), encoding="utf-8")
+                    tmp.replace(path)
+            except (OSError, ValueError, TypeError, AttributeError):
                 return
-            payload = {
-                "usage": {
-                    cid: {
-                        "day": u.day,
-                        "tokens_today": u.tokens_today,
-                        "models": u.model_tokens_today,
-                        "pools": u.pool_tokens_today,
-                    }
-                    for cid, u in self._usage.items()
-                }
-            }
-            self._dirty = False
-            self._last_saved = time.monotonic()
-        tmp = self.state_path.with_suffix(".tmp")
-        try:
-            tmp.write_text(json.dumps(payload), encoding="utf-8")
-            tmp.replace(self.state_path)
-        except OSError:
-            pass
+            with self._lock:
+                # Charges may have arrived while the file was being written.
+                for cid, prior in snapshot.items():
+                    usage = self._usage.get(cid)
+                    if usage is None:
+                        continue
+                    merged = _merge_daily(usage.snapshot(), prior, shared[cid])
+                    usage.day = merged["day"]
+                    usage.tokens_today = merged["tokens_today"]
+                    usage.model_tokens_today = dict(merged["models"])
+                    usage.pool_tokens_today = dict(merged["pools"])
+                self._saved = {cid: shared[cid] for cid in snapshot if cid in self._usage}
+                self._dirty = self._revision != revision
+                self._last_saved = time.monotonic()
 
 
 def clamp_priority(requested: str | None, client: Client, order: dict[str, int]) -> tuple[str, bool]:

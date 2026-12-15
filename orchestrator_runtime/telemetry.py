@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from typing import Any, Iterable
 
 from .clients import Client
+from .health import engine_stats_fresh
 
 API_VERSION = "2026-10-09"
 
@@ -315,7 +316,7 @@ UNAVAILABLE_CAPABILITIES: list[dict[str, str]] = [
 ]
 
 
-@dataclass
+@dataclass(frozen=True)
 class RequestTelemetryRecord:
     request_id: str
     client_id: str
@@ -354,29 +355,29 @@ class RequestTelemetryRecord:
 class RequestTelemetryBuffer:
     """Thread-safe bounded in-memory buffer of recent request-level telemetry records.
 
-    Enforces strict max capacity (FIFO eviction) and client isolation.
+    Evicts the least recently recorded entry and isolates client request IDs.
     """
 
     def __init__(self, max_size: int = 10_000) -> None:
         self.max_size = max(1, max_size)
-        self._records: OrderedDict[str, RequestTelemetryRecord] = OrderedDict()
+        self._records: OrderedDict[tuple[str, str], RequestTelemetryRecord] = OrderedDict()
         self._lock = threading.Lock()
 
     def record(self, entry: RequestTelemetryRecord) -> None:
         with self._lock:
-            self._records[entry.request_id] = entry
+            key = (entry.client_id, entry.request_id)
+            self._records[key] = entry
+            self._records.move_to_end(key)
             while len(self._records) > self.max_size:
                 self._records.popitem(last=False)
 
     def get_by_id(self, request_id: str, client_id: str | None = None) -> RequestTelemetryRecord | None:
         with self._lock:
-            entry = self._records.get(request_id)
-            if entry is None:
-                return None
-            if client_id is not None and entry.client_id != client_id:
+            if client_id is not None:
                 # Disallow cross-client discovery: do not reveal that another client's request exists
-                return None
-            return entry
+                return self._records.get((client_id, request_id))
+            return next((entry for entry in reversed(self._records.values())
+                         if entry.request_id == request_id), None)
 
     def query(
         self,
@@ -530,18 +531,27 @@ class TelemetryService:
                 data["requests"] = [self._filter_record_metrics(r.to_dict(), metric) for r in records]
 
         # -------------------------------------------------------------
+        # Use the same population and routing decision for both aggregate views.
+        workers = []
+        if can_view_aggregates and effective_scope in ("worker", "appliance", "all"):
+            health = self.runtime.health
+            eligible = health.eligible_workers() if health.eligible_workers is not None else set()
+            for worker in self.runtime.registry.snapshot():
+                wid = worker["worker_id"]
+                healthy = worker.get("status") != "stopped" and health.is_fresh_and_healthy(wid)
+                workers.append({**worker, "healthy": healthy, "available": healthy and wid in eligible})
+
         # 2. Worker scope
         # -------------------------------------------------------------
         if can_view_aggregates and effective_scope in ("worker", "all"):
             workers_out = []
-            snapshot = self.runtime.registry.snapshot()
+            snapshot = workers
             if worker_id:
                 snapshot = [w for w in snapshot if w["worker_id"] == worker_id]
                 if not snapshot:
                     raise KeyError(f"worker_id {worker_id!r} not found")
 
             for w in snapshot:
-                wid = w["worker_id"]
                 w_telemetry = self._build_worker_telemetry(w, metric)
                 if w_telemetry:
                     workers_out.append(w_telemetry)
@@ -551,7 +561,7 @@ class TelemetryService:
         # 3. Appliance scope
         # -------------------------------------------------------------
         if can_view_aggregates and effective_scope in ("appliance", "all"):
-            data["appliance"] = self._build_appliance_telemetry(metric)
+            data["appliance"] = self._build_appliance_telemetry(metric, workers)
 
         return {
             "object": "telemetry_inference",
@@ -606,7 +616,7 @@ class TelemetryService:
             "gpu_assignment": list(worker_meta.get("gpu_assignment", ())),
             "status": worker_meta.get("status", "unknown"),
             "healthy": bool(worker_meta.get("healthy", False)),
-            "available": bool(self.runtime.metrics.scheduler_worker_available.get(worker_id=wid) == 1.0),
+            "available": worker_meta["available"],
             "context_limit": worker_meta.get("context_limit"),
             "max_concurrency": worker_meta.get("max_concurrency"),
             "inflight_requests": int(self.runtime.metrics.worker_inflight.get(worker_id=wid)),
@@ -616,6 +626,24 @@ class TelemetryService:
         engine_stats = None
         if hasattr(self.runtime, "health") and hasattr(self.runtime.health, "_engine_stats"):
             engine_stats = self.runtime.health._engine_stats.get(wid)
+
+        # Freshness
+        observed_at = None
+        age_seconds = None
+        stale = False
+        if engine_stats and "observed_at" in engine_stats:
+            observed_at = datetime.fromtimestamp(engine_stats["observed_at"], timezone.utc).isoformat()
+            age = time.time() - engine_stats["observed_at"]
+            age_seconds = round(age, 2)
+            stale = worker_meta.get("status") == "stopped" or not engine_stats_fresh(age)
+            if stale:
+                engine_stats = None
+
+        freshness_dict = {
+            "observed_at": observed_at,
+            "age_seconds": age_seconds,
+            "stale": stale,
+        }
 
         cache_dict = {
             "kv_cache_usage_ratio": round(engine_stats["kv_cache_usage"], 4)
@@ -657,21 +685,6 @@ class TelemetryService:
             "duration_seconds": dur_dist,
         }
 
-        # Freshness
-        observed_at = None
-        age_seconds = None
-        stale = False
-        if engine_stats and "observed_at" in engine_stats:
-            observed_at = datetime.fromtimestamp(engine_stats["observed_at"], timezone.utc).isoformat()
-            age_seconds = round(time.time() - engine_stats["observed_at"], 2)
-            stale = age_seconds > 30.0
-
-        freshness_dict = {
-            "observed_at": observed_at,
-            "age_seconds": age_seconds,
-            "stale": stale,
-        }
-
         if metric_filter:
             if metric_filter in cache_dict:
                 return {**out, metric_filter: cache_dict[metric_filter], "freshness": freshness_dict}
@@ -688,19 +701,17 @@ class TelemetryService:
         out["freshness"] = freshness_dict
         return out
 
-    def _build_appliance_telemetry(self, metric_filter: str | None) -> dict[str, Any]:
+    def _build_appliance_telemetry(self, metric_filter: str | None, workers: list[dict[str, Any]]) -> dict[str, Any]:
         now = time.time()
         start = getattr(self.runtime.metrics, "start_time", now)
         uptime = round(now - start, 2)
 
         active = int(self.runtime.metrics.scheduler_active_work.get())
-        queued = int(self.runtime.metrics.scheduler_queued_work.get())
         blocked = int(self.runtime.metrics.scheduler_dependency_blocked_work.get())
 
-        workers = self.runtime.registry.snapshot()
         total_workers = len(workers)
         healthy_workers = sum(1 for w in workers if w.get("healthy"))
-        available_workers = sum(1 for w in workers if self.runtime.metrics.scheduler_worker_available.get(worker_id=w["worker_id"]) == 1.0)
+        available_workers = sum(1 for w in workers if w["available"])
 
         # Queue depth by pool
         pools = {w.get("pool", "lead") for w in workers}
@@ -723,7 +734,7 @@ class TelemetryService:
                 "available": available_workers,
             },
             "admission": {
-                "queued_work": queued,
+                "queued_work": sum(queue_by_pool.values()),
                 "active_work": active,
                 "dependency_blocked_work": blocked,
                 "queue_depth_by_pool": queue_by_pool,

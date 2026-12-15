@@ -116,18 +116,20 @@ class Ladder:
             w.restarts.popleft()
         return len(w.restarts)
 
-    def decide(self, worker_id: str, stalled_s: float, now: float) -> Action | None:
+    def decide(self, worker_id: str, stalled_s: float | None, now: float) -> Action | None:
         w, p = self._w(worker_id), self.policy
         if w.phase == "healthy":
-            if stalled_s < p.stuck_after_s:
+            if stalled_s is None or stalled_s < p.stuck_after_s:
                 return None
-            if self._restarts_last_hour(w, now) >= p.max_restarts_per_hour:
-                w.phase, w.since = "abandoned", now
-                return Action.ALERT
             return Action.DRAIN
         if w.phase == "draining":
-            if stalled_s < p.stuck_after_s:  # the engine moved again: it recovered, put it back
+            # The restart limit never exempts a stalled worker from isolation.
+            if self._restarts_last_hour(w, now) >= p.max_restarts_per_hour:
+                return Action.ALERT
+            if stalled_s == 0:
                 return Action.UNDRAIN
+            if stalled_s is None or stalled_s < p.stuck_after_s:
+                return None
             return Action.STOP if now - w.since >= p.drain_wait_s else None
         if w.phase == "killing":
             return Action.KILL
@@ -143,6 +145,8 @@ class Ladder:
         w = self._w(worker_id)
         if action is Action.DRAIN:
             w.phase, w.since = ("draining", now) if ok else ("healthy", now)
+        elif action is Action.ALERT:
+            self.abandon(worker_id, now)
         elif action is Action.STOP:
             w.phase = "restarting" if ok else "killing"
         elif action is Action.KILL:

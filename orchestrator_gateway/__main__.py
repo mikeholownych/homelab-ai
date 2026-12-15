@@ -227,13 +227,14 @@ def main() -> None:
     local_mode = os.environ.get("ORCHESTRATOR_LOCAL_LISTENER_MODE", "local")
     remote_host = os.environ.get("ORCHESTRATOR_REMOTE_HOST")
 
+    max_body_bytes = int(os.environ.get("ORCHESTRATOR_MAX_BODY_BYTES", "1000000"))
     if engine == "asgi":
         from orchestrator_gateway.asgi import AsgiServerWrapper, create_asgi_gateway
         local_app = create_asgi_gateway(
             runtime, clients=runtime.clients, monitoring_token=monitoring_token,
             require_monitoring_auth=os.environ.get("ORCHESTRATOR_REQUIRE_MONITORING_AUTH") == "true",
             allow_worker_pinning=allow_worker_pinning, listener=local_mode,
-            max_body_bytes=int(os.environ.get("ORCHESTRATOR_MAX_BODY_BYTES", "1000000")))
+            max_body_bytes=max_body_bytes)
         servers.append(AsgiServerWrapper(local_app, local_host, local_port))
 
         if remote_host:
@@ -248,7 +249,7 @@ def main() -> None:
                 runtime, clients=runtime.clients, monitoring_token=monitoring_token,
                 require_monitoring_auth=True, allow_worker_pinning=allow_worker_pinning,
                 listener="remote",
-                max_body_bytes=int(os.environ.get("ORCHESTRATOR_MAX_BODY_BYTES", "1000000")))
+                max_body_bytes=max_body_bytes)
             servers.append(AsgiServerWrapper(
                 remote_app, remote_host, remote_port,
                 ssl_keyfile=key, ssl_certfile=cert,
@@ -259,13 +260,13 @@ def main() -> None:
             runtime, clients=runtime.clients, monitoring_token=monitoring_token,
             require_monitoring_auth=os.environ.get("ORCHESTRATOR_REQUIRE_MONITORING_AUTH") == "true",
             allow_worker_pinning=allow_worker_pinning, listener=local_mode,
-            max_body_bytes=int(os.environ.get("ORCHESTRATOR_MAX_BODY_BYTES", "1000000")))))
+            max_body_bytes=max_body_bytes)))
 
         # Remote listener: the only workload entry point (TLS; requests from the host's own addresses are refused).
         if remote_host:
             remote = GatewayServer((remote_host, int(os.environ.get("ORCHESTRATOR_REMOTE_PORT", "8443"))), create_gateway(
                 runtime, clients=runtime.clients, monitoring_token=monitoring_token, require_monitoring_auth=True,
-                allow_worker_pinning=allow_worker_pinning, listener="remote"))
+                allow_worker_pinning=allow_worker_pinning, listener="remote", max_body_bytes=max_body_bytes))
             cert, key = os.environ.get("ORCHESTRATOR_TLS_CERT"), os.environ.get("ORCHESTRATOR_TLS_KEY")
             if not cert or not key:
                 raise RuntimeError("the remote listener requires ORCHESTRATOR_TLS_CERT and ORCHESTRATOR_TLS_KEY")
@@ -302,31 +303,19 @@ def main() -> None:
         health.stop()
 
     def reload_sequence() -> None:
-        reloaded_clients = None
-        registry_file = os.environ.get("ORCHESTRATOR_CLIENTS_FILE")
-        if registry_file and runtime.clients is not None:
-            try:
-                runtime.clients.reload_from_file(registry_file)
-                reloaded_clients = len(runtime.clients.clients())
-            except Exception as e:
-                print(f"Failed to hot-reload clients from {registry_file}: {e}", file=sys.stderr, flush=True)
-
-        reloaded_rules = None
-        raw_routes = os.environ.get("ORCHESTRATOR_ROUTES")
-        if raw_routes and runtime.router is not None:
-            try:
-                new_router = load_router(workers)
-                if new_router is not None:
-                    runtime.router.update_rules(list(new_router.rules), new_router.alias_specs)
-                    reloaded_rules = len(runtime.router.rules)
-            except Exception as e:
-                print(f"Failed to hot-reload routes: {e}", file=sys.stderr, flush=True)
+        try:
+            result = runtime.reload_config()
+        except Exception as exc:
+            print(f"Failed to hot-reload gateway configuration: {exc}", file=sys.stderr, flush=True)
+            result = None
 
         if runtime.cais is not None and runtime.cais.enabled:
             # never raises: a failed load leaves CAIS failing closed, legacy routing untouched. Going through the
             # runtime also cancels in-flight work whose qualification the delivered ledger withdrew.
             runtime.cais_reload()
-        evidence.append("configuration_reloaded", clients_count=reloaded_clients, rules_count=reloaded_rules)
+        if result is not None:
+            evidence.append("configuration_reloaded", clients_count=result["clients_count"],
+                            rules_count=result["rules_count"])
 
     serve_until_stopped(servers, stop_sequence, reload_sequence=reload_sequence)
     sys.exit(0)
@@ -359,12 +348,14 @@ def serve_until_stopped(servers: list, stop_sequence, reload_sequence=None, poll
                 except Exception as ex:
                     print(f"Error executing hot configuration reload: {ex}", file=sys.stderr, flush=True)
         time.sleep(poll_seconds)
-    if not all(thread.is_alive() for thread in threads) and not received:
+    unexpected = not received
+    if unexpected:
         print("One or more listener threads terminated unexpectedly, shutting down gateway", file=sys.stderr, flush=True)
-    if received or not all(thread.is_alive() for thread in threads):
-        stop_sequence()
+    stop_sequence()
     for thread in threads:
         thread.join()
+    if unexpected:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

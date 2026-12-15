@@ -96,6 +96,18 @@ jobs:
             -r requirements-gateway-test.lock
       - name: Run gateway checks with every warning treated as an error
         run: sh scripts/check-gateway-quality
+      - name: Set up production gateway Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.14"
+      - name: Verify RS256 with only production gateway dependencies
+        run: |
+          python -m venv "$RUNNER_TEMP/gateway-production"
+          runtime="$RUNNER_TEMP/gateway-production/bin/python"
+          "$runtime" -m pip install --require-hashes --only-binary=:all: \
+            -r roles/orchestrator_gateway/files/gateway-requirements.lock
+          "$runtime" -m pip check
+          "$runtime" -B -m tests.gateway_production_auth_probe
 
   secret-scan:
     name: working-tree secret scan (gitleaks)

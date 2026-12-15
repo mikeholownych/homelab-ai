@@ -5,6 +5,44 @@ import json
 from typing import Any
 
 
+def _has_tool_output(calls: Any) -> bool:
+    if not isinstance(calls, list):
+        return False
+    for call in calls:
+        if not isinstance(call, dict):
+            continue
+        function = call.get("function")
+        if call.get("id") or (isinstance(function, dict) and (function.get("name") or function.get("arguments"))):
+            return True
+    return False
+
+
+def observe_stream_delta(choices: list[dict[str, Any]], state: dict[str, Any], timing: dict[str, float],
+                         metrics: Any, worker_id: str | None, started: float, now: float) -> None:
+    """Measure intervals between output deltas, skipping protocol-only frames."""
+    deltas = [choice.get("delta") or {} for choice in choices]
+    if any(delta.get("content") or _has_tool_output(delta.get("tool_calls")) for delta in deltas):
+        state["output_started"] = True
+    elif not any(delta.get("reasoning_content") for delta in deltas):
+        return
+
+    previous = state.get("last_chunk_time")
+    state["last_chunk_time"] = now
+    if previous is None:
+        state["first_token_observed"] = True
+        timing["ttft"] = max(0.0, now - started)
+        if worker_id:
+            metrics.inference_ttft_seconds.observe(timing["ttft"], worker_id=worker_id)
+        return
+
+    interval = max(0.0, now - previous)
+    state["itl_sum"] = state.get("itl_sum", 0.0) + interval
+    state["itl_count"] = state.get("itl_count", 0) + 1
+    timing["avg_itl"] = state["itl_sum"] / state["itl_count"]
+    if worker_id:
+        metrics.inference_inter_token_latency_seconds.observe(interval, worker_id=worker_id)
+
+
 def repair_tool_call_arguments(raw_args: str) -> str:
     """Repair only unambiguous formatting mistakes and require a successful reparse."""
     try:

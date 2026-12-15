@@ -127,8 +127,8 @@ class GatewayMetricsMiddleware:
             raise
         finally:
             failures.current.reset(token)
-            if status >= 400 and status != failure.recorded_status:
-                failure.record(status)
             metrics.http_requests_in_flight.dec(route=route)
             metrics.http_requests_total.inc(route=route, method=method, status_class=f"{status // 100}xx")
             metrics.http_request_duration_seconds.observe(time.monotonic() - started, route=route, method=method)
+            if 400 <= status < 600:
+                await asyncio.to_thread(failure.finish_error, status, int(time.time()))

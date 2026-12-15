@@ -124,6 +124,8 @@ def classify(output: dict[str, Any], *, budget: int, budget_message: str = DEFAU
     )
     if finish == "length":
         return "output_limit", exhausted
+    if finish == "content_filter":
+        return "content_filter", exhausted
     if output.get("tool_calls"):
         return "tool_calls", exhausted
     return "stop", exhausted

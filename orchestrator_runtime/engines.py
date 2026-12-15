@@ -36,6 +36,8 @@ def effective_expiry(worker: Any) -> str:
         if any(record[key] != getattr(worker, key) for key in (
                 "worker_id", "model_id", "revision", "artifact_digest", "runtime_image_digest", "endpoint")):
             return original
+        if any(record[key] != getattr(worker, key, None) for key in ("remote_gateway_worker_id", "remote_model_id")):
+            return original
         checked = datetime.fromisoformat(record["checked_at"])
         expiry = datetime.fromisoformat(record["valid_until"])
         if (checked <= datetime.now(timezone.utc) and expiry == checked + timedelta(days=14)

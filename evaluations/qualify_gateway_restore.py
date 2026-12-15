@@ -11,8 +11,10 @@ import hashlib
 import io
 import json
 import os
+import re
 from pathlib import Path
 import shutil
+import sys
 import time
 
 from orchestrator_runtime.evidence import EvidenceStore, verify_file
@@ -45,16 +47,49 @@ def copy_prefix(source: Path, target: Path, budget: int, *, trim_partial: bool =
     if not trim_partial:
         return size
     with target.open('r+b') as stream:
-        end = stream.seek(0, 2)
-        if end:
-            stream.seek(max(0, end - 1024**2))
-            tail = stream.read()
-            if not tail.endswith(b'\n'):
-                last = tail.rfind(b'\n')
-                if last < 0:
-                    raise ValueError('no complete final record within one MiB')
-                stream.truncate(max(0, end - 1024**2) + last + 1)
+        # Find the start of the last record even when it spans multiple blocks.
+        cursor = size
+        while cursor:
+            start = max(0, cursor - 1024**2)
+            stream.seek(start)
+            last = stream.read(cursor - start).rfind(b'\n')
+            if last >= 0:
+                cursor = start + last + 1
+                break
+            cursor = start
+        if cursor < size:
+            stream.seek(cursor)
+            try:
+                json.loads(stream.read())
+            except ValueError as error:
+                if not cursor:
+                    raise ValueError('no complete evidence record') from error
+                stream.truncate(cursor)
     return size
+
+
+def legacy_name(path: str) -> str:
+    return 'legacy-evidence-' + hashlib.sha256(path.encode()).hexdigest() + '.jsonl'
+
+
+def validate_state(name: str, raw: bytes) -> None:
+    if len(raw) > 1024**2:
+        raise ValueError('oversized state')
+    state = json.loads(raw)
+    if not isinstance(state, dict):
+        raise ValueError('invalid state')
+    if name != 'gateway-state.json':
+        return
+    # Match OrchestratorRuntime._read_drains without importing the runtime on the controller.
+    drained = state.get('drained', {})
+    if not isinstance(drained, dict) or any(
+        type(stamp) not in (int, float) or not 0 < stamp <= sys.float_info.max
+        for stamp in drained.values()
+    ):
+        raise ValueError('invalid gateway drain state')
+    revisions = state.get('drain_revisions', {})
+    if not isinstance(revisions, dict) or any(type(n) is not int or n < 0 for n in revisions.values()):
+        raise ValueError('invalid gateway state revisions')
 
 
 def snapshot(source: Path, target: Path) -> dict:
@@ -72,7 +107,7 @@ def snapshot(source: Path, target: Path) -> dict:
         name = previous.get('file')
         if not name or Path(name).name != name or name in names:
             raise ValueError('invalid predecessor')
-        used += copy_prefix(source / name, target / name, MAX_BYTES - used)
+        used += copy_prefix(source / name, target / name, MAX_BYTES - used, trim_partial=False)
         names.append(name)
         current = target / name
     valid, count, head, problems = verify_file(target / active)
@@ -87,14 +122,20 @@ def snapshot(source: Path, target: Path) -> dict:
             genesis = json.loads(stream.readline())
         for anchor in genesis.get('sealed_predecessors', []):
             legacy = Path(anchor.get('path', ''))
-            if (not legacy.is_absolute() or legacy.is_symlink() or legacy.suffix != '.jsonl'
-                    or legacy.resolve().parent not in (source.resolve(), Path('/var/lib/aihost/evidence').resolve())):
-                raise ValueError('legacy evidence path outside allowed evidence roots')
             if str(legacy) in referenced:
                 continue
             referenced.add(str(legacy))
-            name = 'legacy-evidence-' + hashlib.sha256(str(legacy).encode()).hexdigest() + '.jsonl'
-            used += copy_prefix(legacy, target / name, MAX_BYTES - used, trim_partial=False)
+            name = legacy_name(str(legacy))
+            # A restored chain keeps its original hashed path. Prefer its local immutable copy.
+            local = source / name
+            if local.is_symlink():
+                raise ValueError('invalid local legacy attachment')
+            if not local.is_file():
+                if (not legacy.is_absolute() or legacy.is_symlink() or legacy.suffix != '.jsonl'
+                        or legacy.resolve().parent not in (source.resolve(), Path('/var/lib/aihost/evidence').resolve())):
+                    raise ValueError('legacy evidence path outside allowed evidence roots')
+                local = legacy
+            used += copy_prefix(local, target / name, MAX_BYTES - used, trim_partial=False)
             actual = digest(target / name)
             if anchor.get('sha256') and actual != anchor['sha256']:
                 raise ValueError('legacy evidence differs from genesis anchor')
@@ -109,8 +150,7 @@ def snapshot(source: Path, target: Path) -> dict:
             for attempt in range(3):
                 try:
                     raw = path.read_bytes()
-                    if len(raw) > 1024**2 or not isinstance(json.loads(raw), dict):
-                        raise ValueError('invalid state')
+                    validate_state(name, raw)
                     break
                 except ValueError:
                     if attempt == 2:
@@ -127,21 +167,102 @@ def snapshot(source: Path, target: Path) -> dict:
     return manifest
 
 
+def validate_attachments(target: Path, manifest: dict) -> None:
+    """Compare legacy declarations with the verified files and their genesis records."""
+    files = manifest['files']
+    active = 'evidence-chain.jsonl'
+    attachments = {}
+    referenced = set()
+    name = active
+    while True:
+        if name not in files or name in referenced:
+            raise ValueError('invalid chain inventory')
+        referenced.add(name)
+        with (target / name).open() as stream:
+            first = json.loads(stream.readline())
+        for anchor in first.get('sealed_predecessors', []):
+            original = anchor['path']
+            local = legacy_name(original)
+            if local not in files:
+                raise ValueError('legacy attachment missing')
+            referenced.add(local)
+            actual = files[local]['sha256']
+            if anchor.get('sha256') and anchor['sha256'] != actual:
+                raise ValueError('legacy attachment differs from genesis')
+            attachments[original] = dict(source_path=original, snapshot_file=local, sha256=actual,
+                                         genesis_sha256=anchor.get('sha256'), genesis_attested=bool(anchor.get('sha256')))
+        previous = first.get('sealed_predecessor')
+        if not previous:
+            break
+        name = previous['file']
+        if not name.startswith(active + '.sealed-'):
+            raise ValueError('invalid predecessor inventory')
+    if set(files) - {'gateway-state.json', 'client-usage.json'} != referenced:
+        raise ValueError('unreferenced evidence in snapshot inventory')
+    declared = manifest.get('legacy_attachments', [])
+    if attachments and not declared:
+        raise ValueError('legacy attachment missing from manifest')
+    if (not isinstance(declared, list) or len(declared) != len(attachments)
+            or any(not isinstance(a, dict) or not isinstance(a.get('source_path'), str)
+                   or not isinstance(a.get('genesis_attested'), bool) for a in declared)
+            or {a['source_path']: a for a in declared} != attachments):
+        raise ValueError('legacy attachment metadata mismatch')
+
+
+ALLOWED = re.compile(r'^(snapshot\.json|gateway-state\.json|client-usage\.json|evidence-chain\.jsonl(?:\.sealed-[0-9a-f]{64})?|legacy-evidence-[0-9a-f]{64}\.jsonl)$')
+
+
+def read_inventory(root: Path) -> dict:
+    metadata = root / 'snapshot.json'
+    if metadata.is_symlink() or not metadata.is_file():
+        raise ValueError('invalid snapshot manifest')
+    receipt = root / 'backup-receipt.json'
+    if receipt.is_symlink() or (receipt.exists() and not receipt.is_file()):
+        raise ValueError('invalid backup receipt path')
+    manifest = json.loads(metadata.read_text())
+    files = manifest.get('files')
+    payload = {path.name for path in root.iterdir()} - {'snapshot.json', 'backup-receipt.json'}
+    if not isinstance(files, dict) or 'evidence-chain.jsonl' not in files or set(files) != payload:
+        raise ValueError('snapshot inventory does not cover the complete payload')
+    if any(not ALLOWED.fullmatch(name) for name in files):
+        raise ValueError('unexpected snapshot inventory member')
+    return manifest
+
+
 def restore(source: Path, target: Path) -> dict:
-    manifest = json.loads((source / 'snapshot.json').read_text())
+    manifest = read_inventory(source)
+    files = manifest['files']
+    active = 'evidence-chain.jsonl'
     target.mkdir(mode=0o700, parents=False, exist_ok=False)
-    for name, expected in manifest['files'].items():
-        if Path(name).name != name or digest(source / name) != expected['sha256']:
+    for name, expected in files.items():
+        member = source / name
+        if (Path(name).name != name or member.is_symlink() or not member.is_file()
+                or member.stat().st_size != expected['bytes'] or digest(member) != expected['sha256']):
             raise ValueError('backup digest mismatch')
-        shutil.copyfile(source / name, target / name)
+        shutil.copyfile(member, target / name)
         (target / name).chmod(0o600)
-    valid, count, head, problems = verify_file(target / 'evidence-chain.jsonl')
-    assert valid and count == manifest['evidence_records'] and head == manifest['evidence_head'], problems
-    store = EvidenceStore(target / 'evidence-chain.jsonl', anchor_stream=io.StringIO())
-    assert store.chain_valid and store.head == head
-    store.append('qualification_restore_probe', source_head=head)
-    valid, restored_count, _, problems = verify_file(target / 'evidence-chain.jsonl')
-    assert valid and restored_count == count + 1, problems
+        if (target / name).stat().st_size != expected['bytes'] or digest(target / name) != expected['sha256']:
+            raise ValueError('restored payload digest mismatch')
+        if name in ('gateway-state.json', 'client-usage.json'):
+            validate_state(name, (target / name).read_bytes())
+    valid, count, head, problems = verify_file(target / active)
+    if not valid or count != manifest['evidence_records'] or head != manifest['evidence_head']:
+        raise ValueError('backup continuity mismatch: ' + str(problems[:3]))
+    validate_attachments(target, manifest)
+    store = EvidenceStore(target / active, anchor_stream=io.StringIO())
+    if not store.chain_valid or store.head != head:
+        raise ValueError('restored chain continuity mismatch')
+    probe_id = store.append('qualification_restore_probe', source_head=head)
+    valid, restored_count, restored_head, problems = verify_file(target / active)
+    probe = store.records()[-1]
+    with (target / active).open() as stream:
+        first = json.loads(stream.readline())
+    rotated = (first.get('event') == 'chain_genesis' and head is not None
+               and first.get('sealed_predecessor', {}).get('head') == head)
+    predecessor = first['record_hash'] if rotated else head
+    if (not valid or restored_count != count + 1 + int(rotated) or restored_head != probe['record_hash']
+            or probe['evidence_id'] != probe_id or probe['previous_hash'] != predecessor):
+        raise ValueError('probe continuity mismatch: ' + str(problems[:3]))
     return {'passed': True, 'backup_records': count, 'restored_records': restored_count,
             'continuity_preserved': True,
             'legacy_attachments': len(manifest.get('legacy_attachments', [])),

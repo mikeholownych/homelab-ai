@@ -45,7 +45,7 @@ def _token_counts(output: dict[str, Any], context_tokens: int) -> tuple[int, int
     """Prompt and completion token counts plus where each came from.
 
     The engine's own ``usage`` is exact and wins. Only when it is missing do we estimate: the prompt from the
-    gateway's pre-flight count, the completion from the characters of the content *and* tool-call arguments
+    gateway's pre-flight count, the completion from content, reasoning and tool calls
     (a tool-call-only reply still generated tokens).
     """
     usage = output.get("usage") if isinstance(output.get("usage"), dict) else {}
@@ -57,6 +57,9 @@ def _token_counts(output: dict[str, Any], context_tokens: int) -> tuple[int, int
     prompt, completion = exact("prompt_tokens"), exact("completion_tokens")
     if completion is None:
         text = str(output.get("content", "") or "")
+        reasoning = output.get("reasoning_content")
+        if isinstance(reasoning, str):
+            text += reasoning
         for call in output.get("tool_calls") or []:
             function = call.get("function", {}) if isinstance(call, dict) else {}
             text += str(function.get("name", "")) + str(function.get("arguments", ""))

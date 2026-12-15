@@ -2,15 +2,43 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import time
 from typing import Any, Callable, Iterator
 from uuid import uuid4
 
 from orchestrator_runtime.state import StateCache
 
-from .chat_contract import ChatContractError
+from .chat_contract import ChatContractError, validate_chat_request
 
 Object = dict[str, Any]
+
+
+def valid_stream_delta(delta: Any) -> bool:
+    """Validate a whole fragment before publishing any of its output items."""
+    if not isinstance(delta, dict):
+        return False
+    for key in ("content", "reasoning_content"):
+        if delta.get(key) is not None and not isinstance(delta[key], str):
+            return False
+    calls = delta.get("tool_calls")
+    if calls is None:
+        return True
+    if not isinstance(calls, list):
+        return False
+    for pos, call in enumerate(calls):
+        if not isinstance(call, dict):
+            return False
+        index = call.get("index", pos)
+        if type(index) is not int or index < 0:
+            return False
+        if call.get("id") is not None and not isinstance(call["id"], str):
+            return False
+        fn = call.get("function")
+        if fn is not None and (not isinstance(fn, dict) or any(
+                fn.get(key) is not None and not isinstance(fn[key], str) for key in ("name", "arguments"))):
+            return False
+    return True
 
 
 def _invalid(message: str) -> ChatContractError:
@@ -90,6 +118,10 @@ def _messages(body: Object) -> list[Object]:
     return messages
 
 
+class HistoryUnavailable(RuntimeError):
+    """The requested conversation could not be safely replayed."""
+
+
 class ResponseStore:
     """Gateway-local LRU with fixed expiry from completion and client-scoped keys."""
 
@@ -98,7 +130,11 @@ class ResponseStore:
         self.cache = StateCache("responses", 256)
 
     def get(self, client: str, response_id: str) -> list[Object] | None:
-        return self.cache.access(json.dumps([client, response_id]), self.clock())
+        try:
+            history = self.cache.access(json.dumps([client, response_id]), self.clock())
+        except (sqlite3.Error, OSError, ValueError, TypeError, RecursionError):
+            raise HistoryUnavailable from None
+        return history
 
     def put(self, client: str, response_id: str, history: list[Object]) -> None:
         self.cache.access(json.dumps([client, response_id]), self.clock(), history)
@@ -110,18 +146,32 @@ class ResponseStore:
             raise _invalid("store must be a boolean")
         previous = fields.pop("previous_response_id", None)
         chat = to_chat(fields)
+        offset = 1 if fields.get("instructions") is not None else 0
         if previous is not None:
             if not store or not isinstance(previous, str):
                 raise _invalid("previous_response_id requires a string ID and store enabled")
             history = self.get(client, previous)
             if history is None:
                 raise _invalid("previous_response_id not found or expired")
-            chat["messages"] = history + chat["messages"]
+            try:
+                validate_chat_request({"messages": history})
+            except ChatContractError:
+                raise HistoryUnavailable from None
+            for message in history:
+                calls = message.get("tool_calls")
+                if message.get("content") is None and not calls:
+                    raise HistoryUnavailable
+                if calls and (message["role"] != "assistant" or any("id" not in call for call in calls)):
+                    raise HistoryUnavailable
+                if message["role"] == "tool" and "tool_call_id" not in message:
+                    raise HistoryUnavailable
+            # Request instructions must precede replay, including pending tool calls.
+            chat["messages"][offset:offset] = history
 
         def save(response: Object) -> None:
             output = response["output"]
             prior = _messages({"input": output}) if output else []
-            self.put(client, response["id"], chat["messages"] + prior)
+            self.put(client, response["id"], chat["messages"][offset:] + prior)
 
         return chat, Response(chat["model"], save if store else None)
 
@@ -163,7 +213,7 @@ def to_chat(body: Object) -> Object:
         chat["tool_choice"] = choice
     if not chat.get("tools"):
         chat.pop("parallel_tool_calls", None)
-    text = body.get("text") or {}
+    text = body.get("text", {})
     if not isinstance(text, dict):
         raise _invalid("text must be an object")
     fmt = text.get("format")
@@ -174,6 +224,28 @@ def to_chat(body: Object) -> Object:
     if chat.get("stream"):
         chat["stream_options"] = {"include_usage": True}
     return chat
+
+
+def _response_usage(usage: Any) -> Object | None:
+    """Only report a breakdown when both nonnegative counts are known or derivable."""
+    if not isinstance(usage, dict):
+        return None
+
+    def count(key: str) -> int | None:
+        value = usage.get(key)
+        return value if type(value) is int and value >= 0 else None
+
+    prompt = count("prompt_tokens")
+    generated = count("completion_tokens")
+    total = count("total_tokens")
+    if total is not None:
+        if prompt is None and generated is not None:
+            prompt = total - generated
+        elif generated is None and prompt is not None:
+            generated = total - prompt
+    if prompt is None or generated is None or min(prompt, generated) < 0:
+        return None
+    return {"input_tokens": prompt, "output_tokens": generated, "total_tokens": prompt + generated}
 
 
 class Response:
@@ -262,17 +334,20 @@ class Response:
                                  **ref, text=part["text"])
                 yield self.event("reasoning_summary_part.done" if reasoning else "content_part.done", **ref, part=part)
             yield self.event("output_item.done", output_index=index, item=item)
-        usage = chat.get("usage")
-        if usage:
-            prompt, generated = usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0)
-            self.data["usage"] = {"input_tokens": prompt, "output_tokens": generated,
-                                  "total_tokens": usage.get("total_tokens", prompt + generated)}
+        self.data["usage"] = _response_usage(chat.get("usage"))
         self.data["status"] = status
         if self.save is not None:
-            self.save(self.data)
+            try:
+                self.save(self.data)
+            except (sqlite3.Error, OSError):
+                # The provider already completed. Do not promise replay after a failed write.
+                self.data["store"] = False
         yield self.event(status, response=self.data)
 
     def failed(self, error: Object) -> bytes:
+        for item in self.items:
+            if item.get("status") == "in_progress":
+                item["status"] = "incomplete"
         self.data.update(status="failed", error=error)
         return self.event("failed", response=self.data)
 
@@ -288,6 +363,10 @@ class Response:
         return self.data
 
 
+class InvalidCompactionSummary(ValueError):
+    """The provider did not produce a replayable summary."""
+
+
 class Compaction(Response):
     """Return replayable items without storing the summarizer's private prompt."""
 
@@ -296,6 +375,17 @@ class Compaction(Response):
         self.recent = recent
 
     def render(self, chat: Object, summary: str) -> Object:
+        choices = chat.get("choices")
+        if (chat.get("error") is not None or not isinstance(choices, list)
+                or len(choices) != 1 or not isinstance(choices[0], dict)):
+            raise InvalidCompactionSummary
+        choice = choices[0]
+        message = choice.get("message")
+        if (choice.get("finish_reason") != "stop" or not isinstance(message, dict)
+                or message.get("role", "assistant") != "assistant" or message.get("refusal") is not None
+                or message.get("tool_calls") not in (None, []) or message.get("function_call") is not None
+                or not isinstance(message.get("content"), str) or not message["content"].strip()):
+            raise InvalidCompactionSummary
         data = super().render(chat, "")
         output = [item for item in data["output"] if item["type"] == "message"]
         return {"id": "cmp_" + uuid4().hex, "object": "response.compaction",
@@ -313,20 +403,29 @@ def compact(body: Object) -> tuple[Object, Compaction]:
     if not isinstance(items, list):
         raise _invalid("compaction requires an input array")
     # Keep the last turn together, including any tool calls and results.
-    split = next((i for i in range(len(items) - 1, 0, -1) if items[i].get("role") == "user"), 0)
-    if not split:
-        split = len(items)
-    pending = set()
-    for index in range(len(items) - 1, -1, -1):
-        if index < split and not pending:
+    turn = 0
+    calls: dict[str, int] = {}
+    pairs: list[tuple[int, int]] = []
+    for index, item in enumerate(items):
+        kind = item.get("type", "message")
+        if kind == "message" and item.get("role") == "user":
+            turn = index
+        elif kind == "function_call":
+            if item["call_id"] in calls:
+                raise _invalid("duplicate pending function call")
+            calls[item["call_id"]] = turn
+        elif kind == "function_call_output":
+            if item["call_id"] not in calls:
+                raise _invalid("unmatched function call output")
+            pairs.append((calls.pop(item["call_id"]), index))
+    # Pending calls need their originating turn. Walk results backwards so moving
+    # the boundary also retains any other calls whose results are now in scope.
+    split = min(turn, min(calls.values(), default=turn))
+    for origin, result in reversed(pairs):
+        if result < split:
             break
-        item = items[index]
-        if item.get("type") == "function_call_output":
-            pending.add(item["call_id"])
-        elif item.get("type") == "function_call":
-            pending.discard(item["call_id"])
-        split = min(split, index)
-    if pending or not split:
+        split = min(split, origin)
+    if not any(item.get("type", "message") == "message" and item.get("role") == "user" for item in items[:split]):
         raise _invalid("no complete history to compact")
     instruction = "Summarize the conversation as concise context. Preserve decisions, constraints and open tasks."
     if body.get("instructions"):

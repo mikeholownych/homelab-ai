@@ -120,6 +120,16 @@ def test_commit_identity_checks_shipped_files(tmp_path, monkeypatch, change):
         test_release_id_names_a_commit_or_exact_content_addressed_artifact("test", "test")
 
 
+def test_production_lock_includes_rs256_backend_and_dependencies():
+    lock = ROOT / "roles/orchestrator_gateway/files/gateway-requirements.lock"
+    pins = {
+        line.partition("==")[0].lower()
+        for line in lock.read_text().splitlines()
+        if re.fullmatch(r"[\w.-]+==\S+ --hash=sha256:[0-9a-f]{64}", line)
+    }
+    assert {"pyjwt", "cryptography", "cffi", "pycparser"} <= pins
+
+
 def test_gateway_staging_resumes_matching_files_and_preserves_seals(tmp_path):
     import json
 

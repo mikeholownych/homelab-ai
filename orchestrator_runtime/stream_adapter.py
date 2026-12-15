@@ -13,6 +13,45 @@ from typing import Any, Callable
 from .failover import ProviderError
 
 
+def _merge_usage(usage: dict[str, Any], update: dict[str, Any]) -> None:
+    """Merge partial usage frames without erasing earlier exact token counts."""
+    for key, value in update.items():
+        if key.endswith("_tokens_details"):
+            if isinstance(value, dict):
+                details = usage.setdefault(key, {})
+                for field, count in value.items():
+                    if not field.endswith("_tokens") or (type(count) is int and count >= 0):
+                        details[field] = count
+        elif not key.endswith("_tokens") or (type(value) is int and value >= 0):
+            usage[key] = value
+
+
+def _merge_tool_fragment(calls: dict[int, dict[str, Any]], fragment: Any) -> None:
+    if not isinstance(fragment, dict) or fragment.get("type") not in (None, "function"):
+        raise ProviderError("invalid provider tool fragment")
+    index = fragment.get("index")
+    if type(index) is not int or index < 0:
+        raise ProviderError("invalid provider tool index")
+    current = calls.setdefault(index, {"id": "", "type": "function", "function": {"name": "", "arguments": ""}})
+    identifier = fragment.get("id")
+    if identifier is not None:
+        if not isinstance(identifier, str) or (identifier and current["id"] and identifier != current["id"]):
+            raise ProviderError("invalid or conflicting provider tool ID")
+        if identifier:
+            current["id"] = identifier
+    function = fragment.get("function")
+    if function is None:
+        return
+    if not isinstance(function, dict):
+        raise ProviderError("invalid provider tool function")
+    for key in ("name", "arguments"):
+        part = function.get(key)
+        if part is not None:
+            if not isinstance(part, str):
+                raise ProviderError("invalid provider tool function field")
+            current["function"][key] += part
+
+
 def reasoning_of(value: dict[str, Any]) -> str:
     """The reasoning text from a worker message or delta.
 
@@ -65,6 +104,15 @@ class RequestCancelled(RuntimeError):
     """The gateway closed the worker connection because the client left or the deadline passed (R1/R7)."""
 
 
+def _remaining(deadline: float, cancel: threading.Event | None) -> float:
+    if cancel is not None and cancel.is_set():
+        raise RequestCancelled()
+    budget = deadline - time.monotonic()
+    if budget <= 0:
+        raise TimeoutError("worker call exceeded its deadline")
+    return budget
+
+
 @dataclass
 class InMemoryAdapter:
     content: str
@@ -88,6 +136,9 @@ class OpenAIProviderAdapter:
 
     def _send(self, path: str, payload: bytes, headers: dict[str, str], timeout: float,
               cancel: threading.Event | None) -> tuple[int, bytes]:
+        deadline = time.monotonic() + timeout
+
+        _remaining(deadline, cancel)
         parts = urllib.parse.urlsplit(self.endpoint.rstrip("/") + path)
         connection_cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
         connection = connection_cls(parts.hostname, parts.port, timeout=timeout)
@@ -95,6 +146,7 @@ class OpenAIProviderAdapter:
 
         def call() -> None:
             try:
+                connection.timeout = _remaining(deadline, cancel)
                 connection.request("POST", parts.path, body=payload, headers=headers)
                 response = connection.getresponse()
                 outcome["status"] = response.status
@@ -104,16 +156,10 @@ class OpenAIProviderAdapter:
 
         worker = threading.Thread(target=call, daemon=True, name="worker-call")
         worker.start()
-        deadline = time.monotonic() + timeout
         try:
             while worker.is_alive():
-                worker.join(0.2)
-                if not worker.is_alive():
-                    break
-                if cancel is not None and cancel.is_set():
-                    raise RequestCancelled()
-                if time.monotonic() >= deadline:
-                    raise TimeoutError("worker call exceeded its deadline")
+                worker.join(min(0.2, _remaining(deadline, cancel)))
+            _remaining(deadline, cancel)
         except (RequestCancelled, TimeoutError):
             # Closing the socket is what makes the engine stop generating and free its slot.
             try:
@@ -121,10 +167,17 @@ class OpenAIProviderAdapter:
                     connection.sock.shutdown(2)
             except OSError:
                 pass
-            connection.close()
+            try:
+                connection.close()
+            except OSError:
+                # Keep the original cancellation or deadline and still join the worker.
+                pass
             worker.join(2.0)
             raise
-        connection.close()
+        try:
+            connection.close()
+        finally:
+            _remaining(deadline, cancel)
         error = outcome.get("error")
         if isinstance(error, ConnectionRefusedError) and "status" not in outcome:
             raise ProviderError(f"provider connection failed: {error}", pre_generation=True) from error
@@ -138,6 +191,9 @@ class OpenAIProviderAdapter:
                  on_stream_start: Callable[[], None] | None = None,
                  on_stream_chunk: Callable[[dict[str, Any]], None] | None = None,
                  trace_context: Any = None) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout
+        template = request.get("chat_template_kwargs")
+        thinking = isinstance(template, dict) and template.get("enable_thinking") is True
         provider_request = dict(request)
         # `cache` is a gateway extension that controls response-cache eligibility; providers must never receive it.
         provider_request.pop("cache", None)
@@ -164,7 +220,10 @@ class OpenAIProviderAdapter:
         if streaming:
             if on_stream_start is None or on_stream_chunk is None:
                 raise ProviderError("streaming requires gateway stream callbacks")
-            return self._complete_stream(provider_request, timeout, cancel, on_stream_start, on_stream_chunk, trace_context=trace_context)
+            output = self._complete_stream(provider_request, _remaining(deadline, cancel), cancel,
+                                           on_stream_start, on_stream_chunk, trace_context=trace_context, thinking=thinking)
+            _remaining(deadline, cancel)
+            return output
         provider_request.pop("stream_options", None)
         payload = json.dumps(provider_request).encode()
         headers = {"Content-Type": "application/json"}
@@ -172,7 +231,8 @@ class OpenAIProviderAdapter:
             headers["Authorization"] = f"Bearer {self.auth_token}"
         if trace_context is not None and hasattr(trace_context, "to_headers"):
             headers.update(trace_context.to_headers())
-        status, raw = self._send("/v1/chat/completions", payload, headers, timeout, cancel)
+        status, raw = self._send("/v1/chat/completions", payload, headers, _remaining(deadline, cancel), cancel)
+        _remaining(deadline, cancel)
         if status >= 400:
             body = raw.decode(errors="replace")[:512]
             # An HTTP response proves the provider received the request; 503 does not prove it
@@ -186,7 +246,7 @@ class OpenAIProviderAdapter:
         if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
             raise ProviderError("provider returned a choice count outside the gateway n=1 contract")
         choice = choices[0]
-        if choice.get("index") != 0:
+        if type(choice.get("index")) is not int or choice["index"] != 0:
             raise ProviderError("provider returned a missing or non-zero choice index for the gateway n=1 contract")
         message = choice.get("message") or {}
         content = message.get("content")
@@ -203,13 +263,19 @@ class OpenAIProviderAdapter:
             output["usage"] = body["usage"]
         if isinstance(body.get("timings"), dict):
             output["timings"] = body["timings"]
+        _remaining(deadline, cancel)
         return output
 
     def _complete_stream(self, provider_request: dict[str, Any], timeout: float,
                          cancel: threading.Event | None, on_start: Callable[[], None],
                          on_chunk: Callable[[dict[str, Any]], None],
-                         trace_context: Any = None) -> dict[str, Any]:
+                         trace_context: Any = None, *, thinking: bool = False) -> dict[str, Any]:
         """Read real OpenAI-compatible SSE while forwarding deltas and retaining the full response for validation."""
+        deadline = time.monotonic() + timeout
+
+        def remaining() -> float:
+            return _remaining(deadline, cancel)
+
         parts = urllib.parse.urlsplit(self.endpoint.rstrip("/") + "/v1/chat/completions")
         connection_cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
         connection = connection_cls(parts.hostname, parts.port, timeout=timeout)
@@ -220,17 +286,30 @@ class OpenAIProviderAdapter:
             headers.update(trace_context.to_headers())
         payload = json.dumps(provider_request).encode()
         reader: threading.Thread | None = None
-        messages: queue.Queue[tuple[str, Any]] = queue.Queue()
-        deadline = time.monotonic() + timeout
+        messages: queue.Queue[tuple[str, Any]] = queue.Queue(maxsize=16)
+        stopped = threading.Event()
+
+        def publish(item: tuple[str, Any]) -> None:
+            # A callback can fail while the reader is waiting for queue space.
+            while not stopped.is_set():
+                try:
+                    messages.put(item, timeout=0.05)
+                    return
+                except queue.Full:
+                    continue
+
         upstream_socket = None
         response = None
         try:
             try:
+                connection.timeout = remaining()
                 connection.request("POST", parts.path, body=payload, headers=headers)
                 upstream_socket = connection.sock
                 if isinstance(cancel, StreamCancellation):
                     cancel.bind(upstream_socket)
+                remaining()
                 response = connection.getresponse()
+                remaining()
             except ConnectionRefusedError as error:
                 # A refused connection is authoritative evidence no HTTP request was dispatched.
                 raise ProviderError(f"provider connection failed: {error}", pre_generation=True) from error
@@ -246,21 +325,21 @@ class OpenAIProviderAdapter:
             def read_events() -> None:
                 data_lines: list[bytes] = []
                 try:
-                    while True:
+                    while not stopped.is_set():
                         line = response.readline()
                         if not line:
                             if data_lines:
-                                messages.put(("data", b"\n".join(data_lines)))
-                            messages.put(("eof", None))
+                                publish(("data", b"\n".join(data_lines)))
+                            publish(("eof", None))
                             return
                         if line in (b"\n", b"\r\n"):
                             if data_lines:
-                                messages.put(("data", b"\n".join(data_lines)))
+                                publish(("data", b"\n".join(data_lines)))
                                 data_lines.clear()
                         elif line.startswith(b"data:"):
                             data_lines.append(line[5:].strip())
                 except BaseException as error:  # forwarded to the consumer thread
-                    messages.put(("error", error))
+                    publish(("error", error))
 
             reader = threading.Thread(target=read_events, daemon=True, name="provider-sse-reader")
             reader.start()
@@ -269,20 +348,13 @@ class OpenAIProviderAdapter:
             tool_calls: dict[int, dict[str, Any]] = {}
             finish_reason: str | None = None
             usage: dict[str, Any] | None = None
-            template = provider_request.get("chat_template_kwargs")
-            thinking = isinstance(template, dict) and template.get("enable_thinking") is True
             saw_done = False
             while True:
-                if cancel is not None and cancel.is_set():
-                    raise RequestCancelled()
-                if time.monotonic() >= deadline:
-                    raise TimeoutError("streaming worker call exceeded its deadline")
                 try:
-                    kind, value = messages.get(timeout=0.1)
+                    kind, value = messages.get(timeout=min(0.1, remaining()))
                 except queue.Empty:
                     continue
-                if cancel is not None and cancel.is_set():
-                    raise RequestCancelled()
+                remaining()
                 if kind == "error":
                     raise ProviderError(f"provider stream failed: {type(value).__name__}") from value
                 if kind == "eof":
@@ -295,38 +367,53 @@ class OpenAIProviderAdapter:
                     event = json.loads(raw)
                 except ValueError as error:
                     raise ProviderError("provider returned malformed SSE data") from error
+                if not isinstance(event, dict):
+                    raise ProviderError("invalid provider SSE event")
                 if event.get("error"):
                     raise ProviderError("provider SSE error", body=raw)
-                choices = event.get("choices") or []
+                choices = event.get("choices", [])
+                if not isinstance(choices, list):
+                    raise ProviderError("invalid provider stream choices")
                 if choices:
+                    if finish_reason is not None:
+                        raise ProviderError("provider sent a choice after terminal finish")
                     if len(choices) != 1 or not isinstance(choices[0], dict):
                         raise ProviderError("provider stream returned multiple choices for the gateway n=1 contract")
                     choice = choices[0]
-                    if choice.get("index") != 0:
+                    if type(choice.get("index")) is not int or choice["index"] != 0:
                         raise ProviderError("provider stream returned a missing or non-zero choice index for the gateway n=1 contract")
-                    delta = choice.get("delta") or {}
+                    delta = choice.get("delta")
+                    if delta is None:
+                        delta = {}
+                    if not isinstance(delta, dict):
+                        raise ProviderError("invalid provider stream delta")
                     if isinstance(delta.get("content"), str):
                         content.append(delta["content"])
                     reasoning_text = reasoning_of(delta)
                     if reasoning_text:
                         reasoning.append(reasoning_text)
-                    for call in delta.get("tool_calls") or []:
-                        index = int(call.get("index", 0))
-                        current = tool_calls.setdefault(index, {"id": "", "type": "function", "function": {"name": "", "arguments": ""}})
-                        if call.get("id"):
-                            current["id"] = call["id"]
-                        function = call.get("function") or {}
-                        current["function"]["name"] += function.get("name", "")
-                        current["function"]["arguments"] += function.get("arguments", "")
+                    fragments = delta.get("tool_calls")
+                    if fragments is not None:
+                        if not isinstance(fragments, list):
+                            raise ProviderError("invalid provider tool fragments")
+                        for fragment in fragments:
+                            _merge_tool_fragment(tool_calls, fragment)
                     if choice.get("finish_reason") is not None:
+                        if not isinstance(choice["finish_reason"], str) or not choice["finish_reason"].strip():
+                            raise ProviderError("invalid provider stream finish reason")
                         finish_reason = choice["finish_reason"]
-                if isinstance(event.get("usage"), dict):
-                    usage = event["usage"]
+                if isinstance(event.get("usage"), dict) and event["usage"]:
+                    if usage is None:
+                        usage = {}
+                    _merge_usage(usage, event["usage"])
                 # A normalized frame: the gateway owns its response id/model and sends its own final frame.
                 if choices:
-                    on_chunk({"choices": [{"index": choices[0].get("index", 0),
-                                            "delta": normalize_reasoning_delta(choices[0].get("delta") or {}, thinking=thinking),
-                                            "finish_reason": None}]})
+                    chunk = {"choices": [{"index": choices[0].get("index", 0),
+                                          "delta": normalize_reasoning_delta(delta, thinking=thinking),
+                                          "finish_reason": None}]}
+                    remaining()
+                    on_chunk(chunk)
+            remaining()
             if not saw_done and finish_reason is None:
                 # The connection ended with neither a finish chunk nor [DONE]: the worker died or was killed mid-generation.
                 # Reporting that as a normal "stop" would hand the client a truncated answer as if it were complete.
@@ -339,6 +426,7 @@ class OpenAIProviderAdapter:
                 raise RequestCancelled() from error
             raise
         finally:
+            stopped.set()
             if isinstance(cancel, StreamCancellation):
                 cancel.bind(None)
             # Wake the reader before closing its buffered file, even on a callback exception.
@@ -348,9 +436,13 @@ class OpenAIProviderAdapter:
                 except OSError:
                     pass
             try:
-                if response is not None:
-                    response.close()
+                try:
+                    if response is not None:
+                        response.close()
+                finally:
+                    connection.close()
             finally:
-                connection.close()
-            if reader is not None:
-                reader.join(1.0)
+                if reader is not None and reader.ident is not None:
+                    reader.join(1.0)
+                # Closing the transport can itself trigger cancellation or exhaust the budget.
+                remaining()

@@ -106,12 +106,6 @@ class CapacityTracker:
 
     def _apply(self, record: dict[str, Any], state: CapacityState) -> None:
         worker_id = state.worker_id
-        with self._lock:
-            previous = self._states.get(worker_id)
-            self._states[worker_id] = state
-        if previous is not None and previous.limits_version != state.limits_version and self.evidence is not None:
-            self.evidence.append("worker_capacity_changed", worker_id=worker_id,
-                                 previous=previous.as_dict(), current=state.as_dict())
         mismatch: dict[str, Any] = {}
         if state.source == "observed":
             if int(record["context_limit"]) != state.ctx_per_slot:
@@ -122,8 +116,13 @@ class CapacityTracker:
             if state.model_alias and expected_model_id and state.model_alias != expected_model_id:
                 mismatch["model_identity"] = {"inventory": expected_model_id, "observed": state.model_alias}
         with self._lock:
+            previous = self._states.get(worker_id)
+            self._states[worker_id] = state
             before = self._mismatch.get(worker_id)
             self._mismatch[worker_id] = mismatch
+        if previous is not None and previous.limits_version != state.limits_version and self.evidence is not None:
+            self.evidence.append("worker_capacity_changed", worker_id=worker_id,
+                                 previous=previous.as_dict(), current=state.as_dict())
         if mismatch != (before or {}) and mismatch and self.evidence is not None:
             self.evidence.append("worker_inventory_mismatch", worker_id=worker_id, fields=mismatch)
         if self.metrics is not None:

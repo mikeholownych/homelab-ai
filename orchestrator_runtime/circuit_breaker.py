@@ -54,6 +54,7 @@ class CircuitBreaker:
         self._consecutive_failures = 0
         self._successful_probes = 0
         self._last_state_change = time.monotonic()
+        self._interval_start: float | None = None
         self._tripped_at: float | None = None
         self._recent_events: deque[FailureEvent] = deque()
 
@@ -87,6 +88,8 @@ class CircuitBreaker:
             self._consecutive_failures = 0
             self._successful_probes = 0
         elif new_state == CircuitState.HALF_OPEN:
+            # Pre-trip failures are not failed probes, even if they arrive after recovery.
+            self._interval_start = self._last_state_change
             self._successful_probes = 0
 
         if self.on_state_change:
@@ -105,10 +108,13 @@ class CircuitBreaker:
                 return True
             return False
 
-    def record_success(self) -> None:
+    def record_success(self, *, started_at: float | None = None) -> None:
         """Records a successful upstream call."""
         now = time.monotonic()
         with self._lock:
+            # Late completions from a previous state cannot prove recovery.
+            if started_at is not None and started_at < self._last_state_change:
+                return
             self._recent_events.append(FailureEvent(now, is_failure=False))
             self._purge_old_events(now)
 
@@ -122,11 +128,14 @@ class CircuitBreaker:
             elif self._state == CircuitState.CLOSED:
                 self._consecutive_failures = 0
 
-    def record_failure(self, error: Any = None, is_fatal: bool = True) -> None:
+    def record_failure(self, error: Any = None, is_fatal: bool = True, *,
+                       started_at: float | None = None) -> None:
         """Records a failed upstream call (connection error, 5xx, or timeout)."""
         now = time.monotonic()
         error_desc = str(error) if error else "unknown upstream failure"
         with self._lock:
+            if started_at is not None and self._interval_start is not None and started_at < self._interval_start:
+                return
             self._recent_events.append(FailureEvent(now, is_failure=True))
             self._purge_old_events(now)
             self._consecutive_failures += 1
@@ -166,7 +175,11 @@ class CircuitBreaker:
 
     def reset(self) -> None:
         with self._lock:
+            # A closed-to-closed reset has no state transition but still separates requests.
+            self._interval_start = time.monotonic()
+            self._last_state_change = self._interval_start
             self._recent_events.clear()
+            self._consecutive_failures = 0
             self._transition_to(CircuitState.CLOSED, "manual reset")
 
     def describe(self) -> dict[str, Any]:
@@ -267,15 +280,17 @@ class CircuitBreakerRegistry:
     def is_pool_available(self, pool_name: str) -> bool:
         return self.pool_breaker(pool_name).allow_request()
 
-    def record_success(self, worker_id: str, pool_name: str | None = None) -> None:
-        self.worker_breaker(worker_id).record_success()
+    def record_success(self, worker_id: str, pool_name: str | None = None, *,
+                       started_at: float | None = None) -> None:
+        self.worker_breaker(worker_id).record_success(started_at=started_at)
         if pool_name:
-            self.pool_breaker(pool_name).record_success()
+            self.pool_breaker(pool_name).record_success(started_at=started_at)
 
-    def record_failure(self, worker_id: str, pool_name: str | None = None, error: Any = None) -> None:
-        self.worker_breaker(worker_id).record_failure(error)
+    def record_failure(self, worker_id: str, pool_name: str | None = None, error: Any = None, *,
+                       started_at: float | None = None) -> None:
+        self.worker_breaker(worker_id).record_failure(error, started_at=started_at)
         if pool_name:
-            self.pool_breaker(pool_name).record_failure(error)
+            self.pool_breaker(pool_name).record_failure(error, started_at=started_at)
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:

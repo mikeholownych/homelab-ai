@@ -32,7 +32,7 @@ def plan(row: dict) -> tuple[str, str, str] | None:
 
 
 def remediate(row: dict, path: Path, execute: Callable, health: Callable, *,
-              apply: bool = False, now: float | None = None) -> dict:
+              apply: bool = False, now: float | None = None, available: Callable[[], bool] | None = None) -> dict:
     uid = row.get("id", "")
     valid = isinstance(uid, str) and bool(re.fullmatch("[a-f0-9]{64}", uid))
     choice = plan(row) if valid else None
@@ -53,6 +53,25 @@ def remediate(row: dict, path: Path, execute: Callable, health: Callable, *,
             os.fsync(fd)
             return item
 
+        # Repair only an interrupted final append. Never skip corruption inside the audit.
+        audit.seek(0)
+        while True:
+            offset = audit.tell()
+            line = audit.readline()
+            if not line:
+                break
+            if not line.endswith("\n"):
+                try:
+                    json.loads(line)
+                except json.JSONDecodeError:
+                    audit.seek(offset)
+                    audit.truncate()
+                    record("truncated_tail")
+                else:
+                    audit.write("\n")
+                    audit.flush()
+                break
+
         if not choice:
             return record("rejected")
         host, verb, unit = choice
@@ -70,6 +89,8 @@ def remediate(row: dict, path: Path, execute: Callable, health: Callable, *,
             return record("rate_limited")
         if not apply:
             return record("dry_run")
+        if available is not None and not available():
+            return record("controller_busy")
         # Charge before dispatch so a timeout or crash cannot bypass either limit.
         record("reserved")
         try:

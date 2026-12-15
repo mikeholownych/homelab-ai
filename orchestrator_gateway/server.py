@@ -19,7 +19,7 @@ from orchestrator_runtime import OrchestratorRuntime
 from orchestrator_runtime.cais import CaisConflict, CaisRequirement
 from orchestrator_runtime.clients import Client, ClientRegistry, token_digest
 from .chat_contract import (ChatContractError, execution_status_for, resolve_reasoning_profile,
-                            retryable_for, validate_chat_request)
+                            observe_stream_delta, retryable_for, validate_chat_request)
 
 # Endpoints that only read gateway state (allowed on the loopback monitoring listener).
 def cais_admin_call(action: Callable[[], dict[str, Any]]) -> tuple[int, dict[str, Any]]:
@@ -422,8 +422,11 @@ def create_gateway(
                 self._send(HTTPStatus.NOT_FOUND, {"error": {"message": "unsupported endpoint", "type": "not_found"}}, request_id)
                 return HTTPStatus.NOT_FOUND
             action = runtime.drain if parts[3] == "drain" else runtime.undrain
-            result = action(parts[2], actor=client.client_id)
-            status = HTTPStatus.NOT_FOUND if result["status"] == "not_found" else HTTPStatus.OK
+            options = {"actor": client.client_id}
+            if parts[3] == "undrain" and "X-AIHost-Drain-Since" in self.headers:
+                options["expected_since"] = self.headers["X-AIHost-Drain-Since"]
+            result = action(parts[2], **options)
+            status = HTTPStatus.NOT_FOUND if result["status"] == "not_found" else result.get("http_status", HTTPStatus.OK)
             self._send(status, result, request_id)
             return status
 
@@ -512,29 +515,7 @@ def create_gateway(
                 now = time.monotonic()
                 worker_id = meta.get("worker_id")
                 choices = event.get("choices", [])
-                if any((choice.get("delta") or {}).get("content") or
-                       (choice.get("delta") or {}).get("tool_calls") for choice in choices):
-                    stream_state["output_started"] = True
-
-                if not stream_state.get("first_token_observed") and choices:
-                    stream_state["first_token_observed"] = True
-                    ttft = max(0.0, now - t0)
-                    stream_timing["ttft"] = ttft
-                    if worker_id:
-                        runtime.metrics.inference_ttft_seconds.observe(ttft, worker_id=worker_id)
-                    stream_state["last_chunk_time"] = now
-                    stream_state["itl_sum"] = 0.0
-                    stream_state["itl_count"] = 0
-                elif stream_state.get("first_token_observed") and choices:
-                    last_time = stream_state.get("last_chunk_time")
-                    if last_time is not None:
-                        delta = max(0.0, now - last_time)
-                        stream_state["itl_sum"] = stream_state.get("itl_sum", 0.0) + delta
-                        stream_state["itl_count"] = stream_state.get("itl_count", 0) + 1
-                        stream_timing["avg_itl"] = stream_state["itl_sum"] / stream_state["itl_count"]
-                        if worker_id:
-                            runtime.metrics.inference_inter_token_latency_seconds.observe(delta, worker_id=worker_id)
-                    stream_state["last_chunk_time"] = now
+                observe_stream_delta(choices, stream_state, stream_timing, runtime.metrics, worker_id, t0, now)
 
                 chunk = {"id": meta["id"], "object": "chat.completion.chunk", "created": meta["created"],
                          "model": meta["model"], "choices": choices}

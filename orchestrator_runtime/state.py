@@ -38,9 +38,22 @@ def _initialize(db: sqlite3.Connection) -> None:
         UNIQUE(namespace, key))""")
 
 
+def _decode_cached(raw: Any, ranks: dict[str, int] | None) -> Any:
+    if ranks is None:
+        return json.loads(raw)
+    # A stale or malformed advisory tier must not block routing or its replacement.
+    try:
+        tier = json.loads(raw.decode("utf-8") if isinstance(raw, bytes) else raw)
+    except (TypeError, ValueError, RecursionError):
+        return None
+    return tier if isinstance(tier, str) and tier in ranks else None
+
+
 class StateCache:
     def __init__(self, namespace: str, limit: int):
         self.db = _connect()
+        # Cache maintenance must never wait for a different gateway writer.
+        self.db.execute("PRAGMA busy_timeout=0")
         self.lock = threading.Lock()
         self.namespace = namespace
         self.limit = limit
@@ -48,20 +61,30 @@ class StateCache:
     def access(self, key: str, now: float, value: Any = None,
                ranks: dict[str, int] | None = None) -> Any:
         """Touch on read without extending TTL. Serialize tier upgrades across processes."""
+        args = (self.namespace, key)
+        if value is None:
+            with self.lock:
+                row = self.db.execute(
+                    "SELECT seq,CAST(value AS BLOB) FROM cache WHERE namespace=? AND key=? AND expires>?",
+                    (*args, now),
+                ).fetchone()
+                # LRU and expiry maintenance are optional when another writer owns the WAL.
+                try:
+                    with self.db as db:
+                        db.execute("DELETE FROM cache WHERE expires<=?", (now,))
+                        if row is not None:
+                            db.execute("UPDATE cache SET seq=(SELECT MAX(seq)+1 FROM cache) "
+                                       "WHERE namespace=? AND key=? AND seq=?", (*args, row[0]))
+                except sqlite3.OperationalError:
+                    pass
+                return _decode_cached(row[1], ranks) if row is not None else None
         with self.lock, self.db as db:
-            db.execute("DELETE FROM cache WHERE namespace=? AND expires<=?", (self.namespace, now))
-            args = (self.namespace, key)
-            if value is None:
-                row = db.execute("SELECT value FROM cache WHERE namespace=? AND key=?", args).fetchone()
-                if row is None:
-                    return None
-                db.execute("UPDATE cache SET seq=(SELECT MAX(seq)+1 FROM cache) "
-                           "WHERE namespace=? AND key=?", args)
-                return json.loads(row[0])
+            db.execute("DELETE FROM cache WHERE expires<=?", (now,))
             if ranks:
-                prior = db.execute("SELECT value FROM cache WHERE namespace=? AND key=?", args).fetchone()
-                if prior:
-                    value = max(value, json.loads(prior[0]), key=ranks.__getitem__)
+                prior = db.execute("SELECT CAST(value AS BLOB) FROM cache WHERE namespace=? AND key=?", args).fetchone()
+                previous = _decode_cached(prior[0], ranks) if prior else None
+                if previous is not None:
+                    value = max(value, previous, key=ranks.__getitem__)
             db.execute("INSERT OR REPLACE INTO cache(namespace,key,expires,value) VALUES(?,?,?,?)",
                        (*args, now + 1800, json.dumps(value, separators=(",", ":"))))
             db.execute("DELETE FROM cache WHERE seq IN (SELECT seq FROM cache WHERE namespace=? "

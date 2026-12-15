@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import fcntl
 import json
 import os
+import sys
 import threading
 import time
 import urllib.error
@@ -32,6 +34,7 @@ from .stream_adapter import (InMemoryAdapter, OpenAIProviderAdapter, RequestCanc
                              StreamCancellation, normalize_reasoning_delta, reasoning_of)
 from .token_budget import (_AUTO_PIECES, _auto_prompt_estimate, _conservative_prompt_estimate,
                            _token_counts, _cached_prompt_tokens)
+from .smart_router import QualityModel
 from .clients import Client, ClientRegistry, QuotaExceeded, clamp_priority
 from .engines import LlamaCppAdapter, adapter_for, effective_expiry
 from .evidence import EvidenceStore, scrub
@@ -51,6 +54,7 @@ AUTO_MIN_HEADROOM = 1024
 AUTO_PROMPT_LIMIT = 115000
 # Remembered requests for outcome reporting (R10) and escalation lookups (R3).
 _OUTCOME_INDEX_SIZE = 10_000
+_PROVIDER_FINISH_REASONS = (None, "stop", "length", "tool_calls", "content_filter")
 
 
 # Qualification state found at dispatch time -> the CAIS failure the client receives.
@@ -59,6 +63,48 @@ _CAIS_LAPSED = {"revoked": "qualification_revoked", "suspended": "qualification_
 
 
 AUTO_CONTEXT_LIMIT = min(131072, int(os.getenv("ORCHESTRATOR_AUTO_CONTEXT_LIMIT", "131072")))
+
+
+def _reject_json_constant(value: str) -> None:
+    raise ValueError(f"invalid JSON constant {value}")
+
+
+def _validate_provider_calls(calls: Any) -> None:
+    if not isinstance(calls, list):
+        raise ValueError("expected a tool call array")
+    seen: set[str] = set()
+    for call in calls:
+        if not isinstance(call, dict) or call.get("type") != "function":
+            raise ValueError("invalid tool type")
+        identifier = call.get("id")
+        if not isinstance(identifier, str) or not identifier.strip() or identifier in seen:
+            raise ValueError("invalid tool ID")
+        seen.add(identifier)
+        function = call.get("function")
+        if not isinstance(function, dict):
+            raise ValueError("missing tool function")
+        name = function.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("invalid function name")
+        arguments = function.get("arguments")
+        if not isinstance(arguments, str) or not isinstance(
+                json.loads(arguments, parse_constant=_reject_json_constant), dict):
+            raise ValueError("expected tool arguments as a JSON object")
+
+
+def _valid_shadow_output(output: Any) -> bool:
+    if not isinstance(output, dict):
+        return False
+    finish = output.get("provider_finish_reason")
+    content = output.get("content")
+    if finish not in _PROVIDER_FINISH_REASONS or (content is not None and not isinstance(content, str)):
+        return False
+    calls = output.get("tool_calls")
+    if calls is not None:
+        _validate_provider_calls(calls)
+    if finish == "tool_calls":
+        return bool(calls)
+    return bool((content and content.strip()) or calls or finish in ("length", "content_filter"))
 
 
 def _completion_headers(plan: Any, worker: Any, route: dict[str, Any]) -> dict[str, str]:
@@ -454,7 +500,8 @@ class OrchestratorRuntime:
             max_wait_seconds=float(os.environ.get("ORCHESTRATOR_QUEUE_MAX_WAIT_SECONDS", "120")),
             metrics=self.metrics,
         )
-        self.circuit_breakers = CircuitBreakerRegistry(evidence=self.evidence, metrics=self.metrics)
+        self.circuit_breakers = (getattr(self.router, "circuit_breakers", None)
+                                 or CircuitBreakerRegistry(evidence=self.evidence, metrics=self.metrics))
         if self.router is not None and getattr(self.router, "circuit_breakers", None) is None:
             self.router.circuit_breakers = self.circuit_breakers
         for record in self.registry.snapshot():
@@ -485,7 +532,9 @@ class OrchestratorRuntime:
         if self.router is not None and hasattr(self.router, "route_table") and getattr(self.router.route_table, "pools", None):
             for pool_name in self.router.route_table.pools.keys():
                 self.circuit_breakers.pool_breaker(pool_name)
-        self._shadow_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="shadow-worker")
+        shadow_workers = 2
+        self._shadow_slots = threading.BoundedSemaphore(shadow_workers)
+        self._shadow_executor = ThreadPoolExecutor(max_workers=shadow_workers, thread_name_prefix="shadow-worker")
         if engines is None:
             engines = {}
             for record in self.registry.snapshot():
@@ -502,13 +551,14 @@ class OrchestratorRuntime:
                     engines[record["worker_id"]] = adapter
         self.capacity = CapacityTracker(self.registry.snapshot, engines, evidence=self.evidence, metrics=self.metrics,
                                         verified=capability_evidence)
+        self._state_save_lock = threading.Lock()
         self.state_path = Path(state_path) if state_path else None
         self.shutting_down = threading.Event()
         self._lock = threading.RLock()
-        self._inflight: dict[str, dict[str, Any]] = {}
+        self._inflight: dict[int, dict[str, Any]] = {}
         self._warming_since: dict[str, float] = {}
         self._inflight_lock = threading.Lock()
-        self._outcome_index: OrderedDict[str, dict[str, Any]] = OrderedDict()
+        self._outcome_index: OrderedDict[tuple[str, str], dict[str, Any]] = OrderedDict()
         self._outcome_totals: dict[tuple[str, str, str], dict[str, int]] = {}
         self._outcome_lock = threading.Lock()
         self.telemetry = RequestTelemetryBuffer(max_size=10_000)
@@ -519,7 +569,7 @@ class OrchestratorRuntime:
         setattr(self.registry, "_prefix_affinity", self._worker_prefix_affinity)
         if self.health is not None:
             self.health.cache_stats_supplier = self.cache.stats if self.cache else None
-            self.health.recovery_hook = (
+            self.health.recovery_observer = (
                 lambda wid, reason: self.evidence.append("worker_auto_recovery", worker_id=wid, reason=reason)
                 if self.evidence else None
             )
@@ -528,39 +578,27 @@ class OrchestratorRuntime:
         if hasattr(self.health, "cycle_hooks"):
             self.health.cycle_hooks.append(self.refresh_capacity)
             self.health.worker_detail = self.worker_detail
+            self.health.eligible_workers = lambda: {
+                w.worker_id for w in self._eligible(None, frozenset(), None, frozenset(), False, set())
+                if w.worker_id in self.adapters
+            }
 
     def reload_config(self) -> dict[str, Any]:
         """Hot-reload route rules, model aliases, and client registries in-memory without restarting."""
         reloaded = {"timestamp": time.time(), "rules_count": 0, "aliases_count": 0, "clients_count": 0}
         with self._lock:
             raw_routes = os.environ.get("ORCHESTRATOR_ROUTES")
-            raw_aliases = os.environ.get("ORCHESTRATOR_MODEL_ALIASES", "{}")
-            if raw_routes:
-                routes_data = json.loads(raw_routes)
-                aliases_data = json.loads(raw_aliases)
-                new_router = Router.from_config(routes_data, aliases_data)
-                known_pools = {w["pool"] for w in self.registry.snapshot()}
-                missing = new_router.referenced_pools() - known_pools
-                if missing:
-                    raise ValueError(f"new route table references unregistered pools: {sorted(missing)}")
-                new_router.circuit_breakers = self.circuit_breakers
-                self.router = new_router
-                reloaded["rules_count"] = len(new_router.rules)
-                reloaded["aliases_count"] = len(new_router.alias_specs)
-
-            clients_file = os.environ.get("ORCHESTRATOR_CLIENTS_FILE")
-            state_dir = os.environ.get("ORCHESTRATOR_STATE_DIR")
-            state_path = Path(state_dir) / "client-usage.json" if state_dir else None
-            if clients_file and Path(clients_file).exists():
-                new_clients = ClientRegistry.from_file(clients_file, state_path=state_path)
-                self.clients = new_clients
-                reloaded["clients_count"] = len(new_clients.clients())
-            elif getattr(self, "clients", None) is not None:
+            raw_weights = os.environ.get("ORCHESTRATOR_POOL_QUALITY_WEIGHTS")
+            reloaded.update(self._apply_reload(
+                os.environ.get("ORCHESTRATOR_CLIENTS_FILE") or None,
+                json.loads(raw_routes) if raw_routes else None,
+                json.loads(os.environ.get("ORCHESTRATOR_MODEL_ALIASES", "{}")) if raw_routes else None,
+                QualityModel(json.loads(raw_weights)) if raw_weights else None,
+            ))
+            if getattr(self, "clients", None) is not None:
                 reloaded["clients_count"] = len(self.clients.clients())
-
-            self._cache_namespace = uuid.uuid4().hex
-            if self.cache is not None:
-                self.cache.clear()
+            if raw_routes:
+                reloaded["aliases_count"] = len(self.router.alias_specs)
 
             if self.evidence is not None:
                 try:
@@ -588,29 +626,134 @@ class OrchestratorRuntime:
                 self.admission.set_slots(record["worker_id"], state.slots_total)
             self.metrics.worker_drained.set(1.0 if record["worker_id"] in drained else 0.0, worker_id=record["worker_id"])
 
-    def _load_state(self) -> None:
-        if not self.state_path or not self.state_path.exists():
-            return
+    def _read_drains(self) -> tuple[dict[str, float], dict[str, int]]:
+        if self.state_path is None:
+            return {}, {}
         try:
             state = json.loads(self.state_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return
-        for worker_id, since in state.get("drained", {}).items():
+        except RecursionError as exc:
+            raise ValueError("excessive nesting in gateway drain state") from exc
+        except FileNotFoundError:
+            if self.state_path.is_symlink():
+                raise
+            return {}, {}
+        drained = state.get("drained", {}) if isinstance(state, dict) else None
+        if not isinstance(drained, dict) or any(
+            type(stamp) not in (int, float) or not 0 < stamp <= sys.float_info.max
+            for stamp in drained.values()
+        ):
+            raise ValueError("invalid gateway drain state")
+        revisions = state.get("drain_revisions", {})
+        if not isinstance(revisions, dict) or any(type(n) is not int or n < 0 for n in revisions.values()):
+            raise ValueError("invalid gateway drain revisions")
+        return drained, revisions
+
+    def _load_state(self) -> None:
+        drained, self._drain_revisions = self._read_drains()
+        for worker_id, since in drained.items():
             if self.registry.record(worker_id) is not None:
                 # Keep the R5 ownership stamp across a gateway process replacement.
-                stamp = since if type(since) in (int, float) and since > 0 else None
-                self.admission.drain(worker_id, since=stamp)
+                self.admission.drain(worker_id, since=since)
+        self._saved_drains = self.admission.drained()
 
-    def save_state(self) -> None:
-        if self.state_path:
-            tmp = self.state_path.with_suffix(".tmp")
-            try:
-                tmp.write_text(json.dumps({"drained": self.admission.drained()}), encoding="utf-8")
-                tmp.replace(self.state_path)
-            except OSError:
-                pass
+    def _persist_drains(self, target: dict[str, float], worker_id: str | None = None,
+                        *, expected_since: str | None = None) -> bool | None:
+        """Merge under the writer lock. None signals an ownership conflict, False a storage failure."""
+        if self.state_path is None:
+            return True
+        path = self.state_path
+        try:
+            with path.with_suffix(".lock").open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                latest, revisions = self._read_drains()
+                # Retain a revision even after reactivation. A timestamp alone cannot
+                # distinguish a newer drain/undrain cycle from no change at all.
+                if worker_id is not None:
+                    # Another gateway may have changed ownership since our in-memory check.
+                    if expected_since is not None and (
+                            worker_id not in latest or str(latest[worker_id]) != expected_since):
+                        return None
+                    if worker_id in target and worker_id in latest and latest[worker_id] != target[worker_id]:
+                        return None
+                    changed = {worker_id}
+                else:
+                    changed = {
+                        key for key in self._saved_drains.keys() | target.keys()
+                        if target.get(key) != self._saved_drains.get(key)
+                        and latest.get(key) == self._saved_drains.get(key)
+                        and revisions.get(key) == self._drain_revisions.get(key)
+                    }
+                for key in changed:
+                    if key in target:
+                        latest[key] = target[key]
+                    else:
+                        latest.pop(key, None)
+                    revisions[key] = revisions.get(key, 0) + 1
+                tmp = path.with_suffix(".tmp")
+                state = {"drained": latest, "drain_revisions": revisions}
+                tmp.write_text(json.dumps(state), encoding="utf-8")
+                tmp.replace(path)
+        except (OSError, ValueError):
+            return False
+        for key in changed:
+            self._drain_revisions[key] = revisions[key]
+        if worker_id is None:
+            self._saved_drains = target
+        elif worker_id in target:
+            self._saved_drains[worker_id] = target[worker_id]
+        else:
+            self._saved_drains.pop(worker_id, None)
+        return True
+
+    def save_state(self) -> bool:
+        with self._state_save_lock:
+            saved = self._persist_drains(self.admission.drained())
         if getattr(self, "clients", None) is not None:
             self.clients.save_state()
+        return saved is True
+
+    def _apply_reload(
+        self, clients_file: str | Path | None, routes: list[dict[str, Any]] | None,
+        aliases: dict[str, Any] | None, quality: QualityModel | None = None,
+    ) -> dict[str, int]:
+        """Validate both inputs before publishing either under the runtime lock."""
+        current = self.router
+        staged = None
+        if routes is not None:
+            staged = Router.from_config(
+                routes, aliases, circuit_breakers=self.circuit_breakers,
+                latency_tracker=current.latency_tracker if current else None,
+                cost_model=current.cost_model if current else None,
+                quality_model=quality or (current.quality_model if current else None),
+            )
+            workers = self.registry.snapshot()
+            missing = staged.referenced_pools() - {w["pool"] for w in workers}
+            if missing:
+                raise ValueError(f"new route table references unregistered pools: {sorted(missing)}")
+            candidates = {w["pool"] for w in workers if w["role"] == "candidate"}
+            if any({rule.pool, *rule.fallback} & candidates for rule in staged.rules):
+                raise ValueError("ordinary routes cannot target candidate pools")
+            if any(a.pool in candidates and a.scope != "qualification" for a in staged.alias_specs.values()):
+                raise ValueError("candidate aliases require qualification scope")
+
+        counts = {}
+        if clients_file is not None:
+            live = getattr(self, "clients", None)
+            state_dir = os.environ.get("ORCHESTRATOR_STATE_DIR")
+            path = Path(state_dir) / "client-usage.json" if state_dir and live is None else None
+            prepared = ClientRegistry.from_file(clients_file, state_path=path)
+            if live is None:
+                self.clients = prepared
+            else:
+                live.apply_configuration(prepared)
+            counts["clients_count"] = len(prepared.clients())
+        if staged is not None:
+            self.router = staged
+            counts["rules_count"] = len(staged.rules)
+        self._cache_namespace = uuid.uuid4().hex
+        if self.cache is not None:
+            self.cache.clear()
+        return counts
 
     def reload_configuration(
         self,
@@ -620,17 +763,8 @@ class OrchestratorRuntime:
         aliases: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Hot-reload client registry and routing table in-place without dropping in-flight requests."""
-        reloaded: dict[str, Any] = {}
-        if clients_file is not None and getattr(self, "clients", None) is not None:
-            self.clients.reload_from_file(clients_file)
-            reloaded["clients_count"] = len(self.clients.clients())
-        if routes is not None:
-            new_router = Router.from_config(routes, aliases or {})
-            if self.router is not None:
-                self.router.update_rules(list(new_router.rules), new_router.alias_specs)
-            else:
-                self.router = new_router
-            reloaded["rules_count"] = len(self.router.rules)
+        with self._lock:
+            reloaded = self._apply_reload(clients_file, routes, aliases)
         self.evidence.append(
             "configuration_reloaded",
             clients_count=reloaded.get("clients_count"),
@@ -685,20 +819,45 @@ class OrchestratorRuntime:
     def drain(self, worker_id: str, *, actor: str = "admin") -> dict[str, Any]:
         if self.registry.record(worker_id) is None:
             return {"status": "not_found", "worker_id": worker_id}
-        self.admission.drain(worker_id)
-        self.save_state()
-        self.metrics.worker_drained.set(1.0, worker_id=worker_id)
-        self.evidence.append("worker_drained", worker_id=worker_id, actor=actor, inflight=self.admission.inflight(worker_id))
-        return {"status": "drained", "worker_id": worker_id, "inflight": self.admission.inflight(worker_id)}
+        with self._state_save_lock:
+            created = worker_id not in self.admission.drained()
+            self.admission.drain(worker_id)
+            since = self.admission.drained()[worker_id]
+            self.metrics.worker_drained.set(1.0, worker_id=worker_id)
+            saved = self._persist_drains(self.admission.drained(), worker_id)
+            if saved is None:
+                return {"status": "drain_changed", "worker_id": worker_id, "http_status": 409}
+            if not saved:
+                return self._drain_failure(worker_id, actor, "drain")
+            if getattr(self, "clients", None) is not None:
+                self.clients.save_state()
+            inflight = self.admission.inflight(worker_id)
+            self.evidence.append("worker_drained", worker_id=worker_id, actor=actor, inflight=inflight)
+        return {"status": "drained", "worker_id": worker_id, "inflight": inflight, "since": since, "created": created}
 
-    def undrain(self, worker_id: str, *, actor: str = "admin") -> dict[str, Any]:
+    def undrain(self, worker_id: str, *, actor: str = "admin", expected_since: str | None = None) -> dict[str, Any]:
         if self.registry.record(worker_id) is None:
             return {"status": "not_found", "worker_id": worker_id}
-        self.admission.undrain(worker_id)
-        self.save_state()
-        self.metrics.worker_drained.set(0.0, worker_id=worker_id)
-        self.evidence.append("worker_undrained", worker_id=worker_id, actor=actor)
+        with self._state_save_lock:
+            target = self.admission.drained()
+            if expected_since is not None and (worker_id not in target or str(target[worker_id]) != expected_since):
+                return {"status": "drain_changed", "worker_id": worker_id, "http_status": 409}
+            target.pop(worker_id, None)
+            saved = self._persist_drains(target, worker_id, expected_since=expected_since)
+            if saved is None:
+                return {"status": "drain_changed", "worker_id": worker_id, "http_status": 409}
+            if not saved:
+                return self._drain_failure(worker_id, actor, "undrain")
+            self.admission.undrain(worker_id)
+            self.metrics.worker_drained.set(0.0, worker_id=worker_id)
+            if getattr(self, "clients", None) is not None:
+                self.clients.save_state()
+            self.evidence.append("worker_undrained", worker_id=worker_id, actor=actor)
         return {"status": "active", "worker_id": worker_id}
+
+    def _drain_failure(self, worker_id: str, actor: str, action: str) -> dict[str, Any]:
+        self.evidence.append("worker_state_persistence_failed", worker_id=worker_id, actor=actor, action=action)
+        return {"status": "persistence_failed", "worker_id": worker_id, "http_status": 503}
 
     # ================================================================== slot-state persistence (llama.cpp --slot-save-path)
     def slot_state_name(self, record: "WorkerRecord") -> str:
@@ -755,12 +914,14 @@ class OrchestratorRuntime:
         while time.monotonic() < deadline:
             if self.inflight_count() == 0:
                 return True
-            time.sleep(0.2)
+            time.sleep(max(0.0, min(0.2, deadline - time.monotonic())))
         with self._inflight_lock:
             entries = list(self._inflight.values())
+        if not entries:
+            return True
         for entry in entries:
-            entry["cancel"].set()
             entry["cancel_reason"] = "gateway_shutdown"
+            entry["cancel"].set()
         return False
 
     # ================================================================== R10 outcomes
@@ -769,18 +930,22 @@ class OrchestratorRuntime:
             return {"status": "rejected", "message": "outcome must be pass|fail|partial"}
         client_id = client.client_id if client else "default"
         with self._outcome_lock:
-            served = self._outcome_index.get(request_id)
+            served = self._outcome_index.get((client_id, request_id))
             if served is None or served["client_id"] != client_id:
                 return {"status": "not_found", "message": "unknown request id for this client"}
+            if served["outcome"] is not None:
+                if served["outcome"] != outcome:
+                    return {"status": "rejected", "message": "outcome already recorded for this request"}
+                return {"status": "recorded", "request_id": request_id, "outcome": outcome}
+            self.evidence.append("outcome_reported", request_id=request_id, client_id=client_id, outcome=outcome,
+                                 route_rule=served["rule"], route_pool=served["pool"], worker_id=served["worker_id"],
+                                 model_artifact=served["artifact"], source="client_reported",
+                                 detail=scrub(detail, self.prompt_policy) if detail else None)
             served["outcome"] = outcome
             key = (served["rule"], served["pool"], served["model"])
             totals = self._outcome_totals.setdefault(key, {"pass": 0, "fail": 0, "partial": 0})
             totals[outcome] += 1
         self.metrics.outcomes_total.inc(rule=served["rule"], pool=served["pool"], model=served["model"], outcome=outcome)
-        self.evidence.append("outcome_reported", request_id=request_id, client_id=client_id, outcome=outcome,
-                             route_rule=served["rule"], route_pool=served["pool"], worker_id=served["worker_id"],
-                             model_artifact=served["artifact"], source="client_reported",
-                             detail=scrub(detail, self.prompt_policy) if detail else None)
         return {"status": "recorded", "request_id": request_id, "outcome": outcome}
 
     def outcome_summary(self) -> list[dict[str, Any]]:
@@ -795,7 +960,7 @@ class OrchestratorRuntime:
 
     def _remember(self, request_id: str, entry: dict[str, Any]) -> None:
         with self._outcome_lock:
-            self._outcome_index[request_id] = entry
+            self._outcome_index.setdefault((entry["client_id"], request_id), entry)
             while len(self._outcome_index) > _OUTCOME_INDEX_SIZE:
                 self._outcome_index.popitem(last=False)
 
@@ -803,7 +968,7 @@ class OrchestratorRuntime:
         if not request_id:
             return None
         with self._outcome_lock:
-            entry = self._outcome_index.get(request_id)
+            entry = self._outcome_index.get((client_id, request_id))
             return entry.get("outcome") if entry and entry["client_id"] == client_id else None
 
     # ================================================================== client-facing views
@@ -922,7 +1087,7 @@ class OrchestratorRuntime:
         """Apply the session floor only to authorized candidates. Admission owns the final reservation."""
         rule = decision.rule_id
         reason = {"engineering-auto": "interactive", "engineering-auto-deep": "high_effort",
-                  "engineering-auto-prefill": "prefill", "engineering-auto-long": "long_context"}[rule]
+                  "engineering-auto-prefill": "prefill", "engineering-auto-long": "long_context"}.get(rule, "interactive")
         if decision.intent == "intent_debug_review":
             reason = decision.intent
         elif decision.intent == "intent_fast" and rule == "engineering-auto-prefill":
@@ -950,12 +1115,15 @@ class OrchestratorRuntime:
         out = []
         for worker in self.registry.candidates(required, pool=pool, public_model_id=public_model,
                                                include_candidates=include_candidates):
+            if not self.health.is_fresh_and_healthy(worker.worker_id):
+                continue
             if worker.worker_id in drained or self.capacity.blocked_reason(worker.worker_id):
                 continue
             if (
                 pinned_worker_id != worker.worker_id
                 and self.circuit_breakers is not None
-                and not self.circuit_breakers.is_worker_available(worker.worker_id)
+                and (not self.circuit_breakers.is_worker_available(worker.worker_id)
+                     or (worker.pool and not self.circuit_breakers.is_pool_available(worker.pool)))
             ):
                 continue
             lacking = self._requirements_ok(worker.worker_id, needs)
@@ -1007,6 +1175,15 @@ class OrchestratorRuntime:
             if prefix:
                 forwarded.update(id_slot=int(prefix, 16) % 2, cache_prompt=True)
         return applied
+
+    def _plan_limits_current(self, plan: _Plan, request: dict[str, Any]) -> bool:
+        state = self.capacity.state(plan.worker.worker_id)
+        if state is None or state.limits_version != plan.limits_version:
+            return False
+        context = state.ctx_per_slot
+        if request.get("model") == "engineering/auto":
+            context = min(context, AUTO_CONTEXT_LIMIT)
+        return context == plan.context_length
 
     def _plan(self, request: dict[str, Any], worker: WorkerRecord, policy: reasoning_policy.RoutePolicy,
               profile: str | None, counts: dict[str, int | None] | None = None) -> _Plan | _ContextReject:
@@ -1116,6 +1293,34 @@ class OrchestratorRuntime:
         cache_headers: dict[str, str] | None = None,
         cais_requirement: "cais_policy.CaisRequirement | None" = None,
     ) -> dict[str, Any]:
+        # The public correlation ID can be reused by simultaneous callers.
+        cancel = cancel or threading.Event()
+        entry = {"cancel": cancel, "cancel_reason": None}
+        with self._inflight_lock:
+            self._inflight[id(entry)] = entry
+        try:
+            return self._complete_tracked(
+                request, entry, capabilities=capabilities, timeout=timeout, worker_id=worker_id,
+                affinity=affinity, task_class=task_class, client=client, priority=priority, deadline_ms=deadline_ms,
+                attempt=attempt, previous_request=previous_request, reasoning_profile=reasoning_profile,
+                cancel=cancel, on_stream_start=on_stream_start, on_stream_chunk=on_stream_chunk,
+                stream_timing=stream_timing, trace_context=trace_context, cache_headers=cache_headers,
+                cais_requirement=cais_requirement,
+            )
+        finally:
+            with self._inflight_lock:
+                self._inflight.pop(id(entry))
+
+    def _complete_tracked(
+        self, request: dict[str, Any], entry: dict[str, Any], *,
+        capabilities: frozenset[str], timeout: float | None, worker_id: str | None,
+        affinity: str | None, task_class: str | None, client: Client | None, priority: str | None,
+        deadline_ms: int | None, attempt: int, previous_request: str | None, reasoning_profile: str | None,
+        cancel: threading.Event, on_stream_start: Callable[[dict[str, Any]], None] | None,
+        on_stream_chunk: Callable[[dict[str, Any]], None] | None, stream_timing: dict[str, Any] | None,
+        trace_context: TraceContext | None, cache_headers: dict[str, str] | None,
+        cais_requirement: "cais_policy.CaisRequirement | None",
+    ) -> dict[str, Any]:
         if request.get("reasoning_effort") in ("none", "minimal"):
             reasoning_profile = "off"
         trace_context = trace_context or TraceContext.new_root()
@@ -1123,7 +1328,6 @@ class OrchestratorRuntime:
         timeout = self.upstream_timeout if timeout is None else timeout
         request_id = request.get("request_id") or str(uuid.uuid4())
         client_id = client.client_id if client else "default"
-        cancel = cancel or threading.Event()
         if type(request.get("n", 1)) is not int or request.get("n", 1) != 1:
             return {"status": "unsupported", "failure_class": "unsupported_feature", "request_id": request_id,
                     "http_status": 422, "message": "this gateway contract supports n=1 only"}
@@ -1288,8 +1492,10 @@ class OrchestratorRuntime:
             if deadline_ms is not None:
                 deadline_ms = max(0, deadline_ms - int(elapsed * 1000))
 
-        session_key = _session_key(messages, client_id) if public_model == "engineering/auto" else None
+        session_key = _session_key(messages, client_id, affinity) if public_model == "engineering/auto" else None
         sticky = self._sessions.get(session_key) if session_key else None
+        affinity_key = _affinity_key(request, affinity)
+        prior_outcome = self.previous_outcome(previous_request, client_id)
         # Deterministic Response Cache lookup
         cache_key = None
         # Never serve a qualified request from cache: the entry may predate a suspension or revocation.
@@ -1299,9 +1505,11 @@ class OrchestratorRuntime:
                 and self.cache.is_cacheable(request, cache_headers):
             identities = [{k: w.get(k) for k in (
                 "worker_id", "revision", "artifact_digest", "runtime_image_digest",
-                "model_id", "context_limit", "reasoning_budget", "pool",
+                "model_id", "public_model_id", "context_limit", "reasoning_budget", "pool",
+                "role", "remote_gateway_worker_id", "remote_model_id",
             )} for w in self.registry.snapshot()]
             cache_key = self.cache.compute_key(request, public_model, reasoning_profile, scope={
+                "attempt": attempt, "previous_outcome": prior_outcome, "affinity": affinity_key or request_id,
                 "session_tier": sticky if sticky in ("deep", "loom") else None,
                 "runtime": self._cache_namespace, "client": client_id, "worker": worker_id,
                 "client_context_limit": client.max_context_tokens if client else None,
@@ -1309,11 +1517,13 @@ class OrchestratorRuntime:
                 "capabilities": sorted(capabilities), "task_class": task_class,
                 "identities": sorted(identities, key=lambda w: w["worker_id"]),
             })
-            cached_resp = self.cache.get(cache_key)
+            metadata: dict[str, Any] = {}
+            cached_resp = self.cache.get(cache_key, metadata=metadata)
             if cached_resp is not None:
                 self.metrics.gateway_cache_hits_total.inc(model=public_model or "unknown")
                 self.metrics.inference_requests_total.inc(status="cached")
                 headers = {
+                    **metadata["headers"],
                     "X-AIHost-Cache": "HIT",
                     "X-Request-ID": request_id,
                 }
@@ -1331,6 +1541,7 @@ class OrchestratorRuntime:
                     trace_id=trace_context.trace_id if trace_context else None,
                     span_id=trace_context.span_id if trace_context else None,
                 )
+                self._remember(request_id, {**metadata["served"], "client_id": client_id, "outcome": None})
                 if self.tracer is not None:
                     self.tracer.record_span(Span("cache", trace_context.trace_id, os.urandom(8).hex(), trace_context.span_id, attributes={"aihost.cache.status": "HIT", "model": public_model or "unknown"}))
                     self.tracer.record_span(Span("request", trace_context.trace_id, trace_context.span_id, trace_context.parent_span_id, start_time_ns=t0_ns, end_time_ns=time.time_ns(), attributes={"gen_ai.system": "aihost", "client.id": client_id, "aihost.cache.status": "HIT", "status": "ok"}, kind=2))
@@ -1358,7 +1569,6 @@ class OrchestratorRuntime:
             deadline = time.monotonic() + max(0, deadline_ms) / 1000.0
             timeout = min(timeout, max(0.001, deadline_ms / 1000.0))
 
-        affinity_key = _affinity_key(request, affinity)
         include_candidates = False
         policy = reasoning_policy.RoutePolicy()
         decision: RouteDecision | None = None
@@ -1408,7 +1618,7 @@ class OrchestratorRuntime:
                                           prompt_tokens=estimate, attempt=attempt,
                                           reasoning_effort="high" if reasoning_profile == "max" else (
                                               reasoning_profile if public_model == "engineering/auto" else None),
-                                          previous_outcome=self.previous_outcome(previous_request, client_id),
+                                          previous_outcome=prior_outcome,
                                           request=request, pool_load=self._pool_load_snapshot())
             if getattr(decision, "complexity", None) is not None:
                 self.metrics.requests_by_complexity_tier_total.inc(tier=decision.complexity.tier)
@@ -1474,6 +1684,7 @@ class OrchestratorRuntime:
         retried = False
         retry_failure = None
         index = 0
+        admitted_pools: set[str] = set()
         while index < len(pools):
             pool = pools[index]
             ordered_all = self._eligible(pool, capabilities,
@@ -1531,24 +1742,28 @@ class OrchestratorRuntime:
             ticket = self.admission.new_ticket(pool or "default", priority=priority, client_id=client_id, deadline=deadline,
                                                max_wait_seconds=(decision.max_queue_wait_ms / 1000.0
                                                                  if decision and decision.max_queue_wait_ms is not None else None))
+            if self.shutting_down.is_set():
+                return self._cancelled(request_id, client_id, pool, "gateway_shutdown", queued=True)
             ticket.cancelled = cancel
-            entry = {"cancel": cancel, "client_id": client_id, "started": time.monotonic(), "cancel_reason": None}
-            with self._inflight_lock:
-                self._inflight[request_id] = entry
+
+            def still_eligible() -> list[str]:
+                current = self._eligible(
+                    pool, capabilities, public_model if pool is None and worker_id is None and cais_eval is None else None,
+                    needs, include_candidates or (pool is not None and route.get("canary") == pool), set(),
+                    pinned_worker_id=worker_id,
+                )
+                available = {w.worker_id: w for w in current}
+                return [w.worker_id for w in same_model if available.get(w.worker_id) == w]
+
             try:
-                granted_id = self.admission.acquire(ticket, lambda: [w.worker_id for w in same_model
-                                                                     if w.worker_id not in self.admission.drained()
-                                                                     and not self.capacity.blocked_reason(w.worker_id)])
+                granted_id = self.admission.acquire(ticket, still_eligible)
             except PoolUnavailable:
-                self._forget(request_id)
                 index += 1
                 continue
             except AdmissionCancelled:
-                self._forget(request_id)
                 return self._cancelled(request_id, client_id, pool, entry.get("cancel_reason") or
                                        ("gateway_shutdown" if self.shutting_down.is_set() else "client_disconnect"), queued=True)
             except AdmissionRejected as rejection:
-                self._forget(request_id)
                 if rejection.code == "capacity_exhausted" and decision is not None and decision.fallback_on_saturation \
                         and index + 1 < len(pools):
                     self.evidence.append("saturation_fallback", request_id=request_id, client_id=client_id, from_pool=pool)
@@ -1560,7 +1775,7 @@ class OrchestratorRuntime:
                 return {"status": "limited" if rejection.status == 429 else "deadline", "failure_class": rejection.code,
                         "request_id": request_id, "http_status": rejection.status, "retry_after": rejection.retry_after,
                         "message": rejection.message, "route": route}
-            worker = self.registry.record(granted_id) or plan.worker
+            worker = next(w for w in same_model if w.worker_id == granted_id)
             if cais_eval is not None:
                 # Re-check after queueing: a suspension/revocation/expiry while queued must not be executed, and the
                 # worker granted must still BE the qualified profile. The id is registered first, so a suspension
@@ -1570,29 +1785,42 @@ class OrchestratorRuntime:
                 lapsed = (self.cais.admits(candidate, self.registry.record(worker.worker_id), cais_eval.required_context)
                           if candidate is not None else cais_policy.INVALID)
                 if lapsed is not None:
-                    self.admission.release(worker.worker_id, ok=True)
-                    self._forget(request_id)
+                    self.admission.release(worker.worker_id, ok=None)
                     return self._cais_deny(request_id, client_id, cais_eval, trace_context,
                                            failure_class=_CAIS_LAPSED.get(lapsed, "no_qualified_model"),
                                            message=f"qualification check failed while the request was queued ({lapsed})",
                                            worker_id=worker.worker_id)
-            if worker.worker_id != plan.worker.worker_id:
-                replanned = self._plan(request, worker, self._cais_route_policy(cais_by_worker, worker, policy),
-                                       reasoning_profile)
-                if isinstance(replanned, _ContextReject):
-                    self.admission.release(worker.worker_id, ok=True)
-                    self._forget(request_id)
-                    context_reject = replanned
-                    index += 1
+            # A grant reserves a slot only. Health, qualification and capacity can change
+            # between the last queue callback and the caller receiving that slot.
+            try:
+                if granted_id not in still_eligible() or self.capacity.state(granted_id) is None:
+                    self.admission.release(granted_id, ok=None)
+                    excluded.add(granted_id)
                     continue
-                plan = replanned
+                if granted_id != plan.worker.worker_id or not self._plan_limits_current(plan, request):
+                    replanned = self._plan(request, worker, self._cais_route_policy(cais_by_worker, worker, policy),
+                                           reasoning_profile)
+                    if isinstance(replanned, _ContextReject):
+                        self.admission.release(granted_id, ok=None)
+                        context_reject = replanned
+                        excluded.add(granted_id)
+                        continue
+                    # Prompt counting may have blocked while the granted worker drained.
+                    if granted_id not in still_eligible() or not self._plan_limits_current(replanned, request):
+                        self.admission.release(granted_id, ok=None)
+                        excluded.add(granted_id)
+                        continue
+                    plan = replanned
+            except Exception:
+                self.admission.release(granted_id, ok=None)
+                raise
             target_pool = pool if pool is not None else worker.pool
-            if client is not None and client.pool_quotas and target_pool in client.pool_quotas:
+            if client is not None and target_pool in client.pool_quotas and target_pool not in admitted_pools:
                 try:
                     self.registry_clients_admit(client, pool=target_pool)
+                    admitted_pools.add(target_pool)
                 except QuotaExceeded as error:
-                    self.admission.release(worker.worker_id, ok=True)
-                    self._forget(request_id)
+                    self.admission.release(worker.worker_id, ok=None)
                     self.metrics.admission_rejections_total.inc(code="pool_quota_exceeded", pool=target_pool)
                     self.evidence.append("admission_rejected", request_id=request_id, client_id=client_id, failure_class="pool_quota_exceeded",
                                          trace_id=trace_context.trace_id if trace_context else None, span_id=trace_context.span_id if trace_context else None)
@@ -1605,6 +1833,8 @@ class OrchestratorRuntime:
                     route_now["auto_reason"] = "inflight_failover"
                 elif index and route_now["auto_reason"] != "context_fit":
                     route_now["auto_reason"] = "eligible_fallback"
+            if decision is not None and decision.breaker_failover and not route.get("canary"):
+                route_now["fallback_used"] = True
             stream_start = on_stream_start
             if cais_eval is not None and on_stream_start is not None:
                 # Streamed headers leave before generation ends, so the qualification identity travels with them.
@@ -1669,6 +1899,13 @@ class OrchestratorRuntime:
                         self.cache.set(
                             cache_key,
                             resp_obj,
+                            metadata={
+                                "headers": {k: v for k, v in outcome.get("headers", {}).items()
+                                            if k.startswith("X-AIHost-")},
+                                "served": {"rule": str(route_now["rule_id"]), "pool": str(target_pool or worker.pool),
+                                           "model": worker.model_id, "worker_id": worker.worker_id,
+                                           "artifact": worker.artifact_digest},
+                            },
                             request=request,
                             model_id=public_model,
                             reasoning_effort=reasoning_profile,
@@ -1855,7 +2092,7 @@ class OrchestratorRuntime:
     def registry_clients_admit(self, client: Client, *, model: str | None = None, pool: str | None = None) -> None:
         clients = getattr(self, "clients", None)
         if clients is not None:
-            clients.admit(client, model=model, pool=pool)
+            clients.admit(client, model=model, pool=pool, pool_only=pool is not None)
 
     def _capability_reject(self, request_id: str, client_id: str) -> dict[str, Any]:
         self.metrics.scheduler_dispatch_decisions_total.inc(worker_id="none", decision="rejected_capability")
@@ -1863,11 +2100,12 @@ class OrchestratorRuntime:
         self.evidence.append("routing_rejected", request_id=request_id, client_id=client_id, failure_class="capability")
         return {"status": "unsupported", "failure_class": "capability", "request_id": request_id}
 
-    def _forget(self, request_id: str) -> None:
-        with self._inflight_lock:
-            self._inflight.pop(request_id, None)
-
-    def _cancelled(self, request_id: str, client_id: str, pool: Any, reason: str, *, queued: bool) -> dict[str, Any]:
+    def _cancelled(
+        self, request_id: str, client_id: str, pool: Any, reason: str, *, queued: bool,
+        plan: _Plan | None = None, stream: bool = False, priority: str = "unknown",
+        duration: float = 0.0, queue_wait: float | None = None,
+    ) -> dict[str, Any]:
+        worker = plan.worker if plan else None
         self.metrics.requests_cancelled_total.inc(reason=reason, pool=str(pool))
         self.evidence.append("request_cancelled", request_id=request_id, client_id=client_id, reason=reason,
                              stage="queued" if queued else "in_flight", route_pool=pool)
@@ -1876,25 +2114,25 @@ class OrchestratorRuntime:
                 self.telemetry.record(RequestTelemetryRecord(
                     request_id=request_id,
                     client_id=client_id,
-                    worker_id="none",
+                    worker_id=worker.worker_id if worker else "none",
                     pool=str(pool),
-                    model="none",
-                    model_id="none",
-                    artifact_digest="none",
-                    stream=False,
-                    priority="unknown",
+                    model=worker.public_model_id if worker else "none",
+                    model_id=worker.model_id if worker else "none",
+                    artifact_digest=worker.artifact_digest if worker else "none",
+                    stream=stream,
+                    priority=priority,
                     status="cancelled",
                     termination=None,
                     finish_reason=None,
-                    prompt_tokens=0,
+                    prompt_tokens=plan.prompt_tokens if plan else 0,
                     completion_tokens=0,
                     cached_prompt_tokens=None,
-                    queue_duration_seconds=None,
+                    queue_duration_seconds=queue_wait,
                     ttft_seconds=None,
                     ttft_provenance=None,
                     inter_token_latency_seconds=None,
                     itl_provenance=None,
-                    duration_seconds=0.0,
+                    duration_seconds=duration,
                     timestamp=datetime.now(timezone.utc).isoformat(),
                     error_message=reason,
                 ))
@@ -1928,7 +2166,6 @@ class OrchestratorRuntime:
         adapter = self.adapters.get(worker.worker_id)
         if adapter is None:
             self.admission.release(worker.worker_id, ok=False, distress=True)
-            self._forget(request_id)
             self.metrics.scheduler_dispatch_decisions_total.inc(worker_id=worker.worker_id, decision="rejected_unhealthy")
             self.metrics.inference_completions_total.inc(worker_id=worker.worker_id, outcome="failed", failure_class="adapter_unavailable")
             self.health.record_worker_observation(worker.worker_id, healthy=False, error="adapter_unavailable")
@@ -1939,26 +2176,28 @@ class OrchestratorRuntime:
             return {"status": "blocked", "failure_class": "adapter_unavailable", "request_id": request_id,
                     "trace_context": trace_context}
 
-        self.metrics.scheduler_dispatch_decisions_total.inc(worker_id=worker.worker_id, decision="dispatched")
-        self.metrics.inference_dispatches_total.inc(worker_id=worker.worker_id, model=worker.public_model_id)
-        if "auto_reason" in route:
-            self.metrics.auto_route_selections_total.inc(model=worker.public_model_id, reason=route["auto_reason"])
-        if "max_tokens" in clamped:
-            self.metrics.max_tokens_clamped_total.inc()
-        self.metrics.route_decisions_total.inc(rule=str(route["rule_id"]), pool=str(route["pool"]))
-        self.evidence.append(
-            "worker_selected", request_id=request_id, client_id=client_id, worker_id=worker.worker_id,
-            worker_identity=worker.identity_hash, route_rule=route["rule_id"], route_pool=route["pool"],
-            route_reason=route.get("auto_reason", route.get("reason_code")),
-            route_fallback=route["fallback_used"], priority=priority, prompt_tokens=plan.prompt_tokens,
-            prompt_tokens_source=plan.token_source, max_completion=plan.max_completion, context_length=plan.context_length,
-            limits_version=plan.limits_version, thinking=plan.thinking, reasoning_budget=plan.reasoning_budget,
-            clamped=list(clamped), request_hash=_hash({k: original.get(k) for k in ("messages", "tools")}),
-            message_count=len(original.get("messages") or []), tools=[(t.get("function") or {}).get("name")
-                                                                       for t in original.get("tools") or [] if isinstance(t, dict)],
-            trace_id=trace_context.trace_id if trace_context else None,
-            span_id=trace_context.span_id if trace_context else None,
-        )
+        try:
+            if "auto_reason" in route:
+                self.metrics.auto_route_selections_total.inc(model=worker.public_model_id, reason=route["auto_reason"])
+            if "max_tokens" in clamped:
+                self.metrics.max_tokens_clamped_total.inc()
+            self.metrics.route_decisions_total.inc(rule=str(route["rule_id"]), pool=str(route["pool"]))
+            self.evidence.append(
+                "worker_selected", request_id=request_id, client_id=client_id, worker_id=worker.worker_id,
+                worker_identity=worker.identity_hash, route_rule=route["rule_id"], route_pool=route["pool"],
+                route_reason=route.get("auto_reason", route.get("reason_code")),
+                route_fallback=route["fallback_used"], priority=priority, prompt_tokens=plan.prompt_tokens,
+                prompt_tokens_source=plan.token_source, max_completion=plan.max_completion, context_length=plan.context_length,
+                limits_version=plan.limits_version, thinking=plan.thinking, reasoning_budget=plan.reasoning_budget,
+                clamped=list(clamped), request_hash=_hash({k: original.get(k) for k in ("messages", "tools")}),
+                message_count=len(original.get("messages") or []), tools=[(t.get("function") or {}).get("name")
+                                                                           for t in original.get("tools") or [] if isinstance(t, dict)],
+                trace_id=trace_context.trace_id if trace_context else None,
+                span_id=trace_context.span_id if trace_context else None,
+            )
+        except BaseException:
+            self.admission.release(worker.worker_id, ok=None)
+            raise
 
         started = time.monotonic()
         self.metrics.scheduler_active_work.inc()
@@ -1969,11 +2208,29 @@ class OrchestratorRuntime:
         auto_dispatch = "auto_reason" in route
         committed = False
 
-        def release(ok: bool, distress: bool = False, duration: float | None = None) -> None:
+        def release(ok: bool | None, distress: bool = False, duration: float | None = None) -> None:
             nonlocal released
             if not released:
                 released = True
                 self.admission.release(worker.worker_id, ok=ok, duration=duration, distress=distress)
+
+        def record_failure(message: str, call_duration: float) -> None:
+            if hasattr(self, "telemetry"):
+                try:
+                    self.telemetry.record(RequestTelemetryRecord(
+                        request_id=request_id, client_id=client_id, worker_id=worker.worker_id,
+                        pool=str(route.get("pool") or worker.pool), model=worker.public_model_id,
+                        model_id=worker.model_id, artifact_digest=worker.artifact_digest,
+                        stream=bool(original.get("stream")), priority=priority,
+                        status="failed", termination=None, finish_reason=None,
+                        prompt_tokens=plan.prompt_tokens, completion_tokens=0, cached_prompt_tokens=None,
+                        queue_duration_seconds=round(ticket.wait_seconds, 6) if ticket else 0.0,
+                        ttft_seconds=None, ttft_provenance=None, inter_token_latency_seconds=None,
+                        itl_provenance=None, duration_seconds=round(call_duration, 6),
+                        timestamp=datetime.now(timezone.utc).isoformat(), error_message=message,
+                    ))
+                except Exception:
+                    pass
 
         try:
             child_trace = trace_context.child_span() if trace_context is not None else None
@@ -1992,12 +2249,12 @@ class OrchestratorRuntime:
                 # Queue time shares the same budget as generation, including helper passes.
                 timeout = min(timeout, deadline - time.monotonic())
                 if timeout <= 0:
-                    release(True)
+                    release(None)
                     return self._cancelled(request_id, client_id, route["pool"], "deadline", queued=True)
 
             if original.get("stream"):
                 if not getattr(adapter, "supports_streaming", False) or on_stream_start is None or on_stream_chunk is None:
-                    release(False)
+                    release(None)
                     return {"status": "unsupported", "failure_class": "streaming_unavailable", "request_id": request_id,
                             "http_status": 422, "message": "the selected worker adapter does not support streaming",
                             "trace_context": trace_context}
@@ -2044,17 +2301,25 @@ class OrchestratorRuntime:
 
                 def commit_stream(*args: Any, **kwargs: Any) -> None:
                     nonlocal committed
+                    if cancel.is_set():
+                        raise RequestCancelled()
                     if not committed:
                         committed = True
                         start_stream()
+                        if cancel.is_set():
+                            raise RequestCancelled()
                         if pending_role is not None:
                             stream_chunk_handler(pending_role)
+                            if cancel.is_set():
+                                raise RequestCancelled()
 
                 def forward_chunk(chunk: dict[str, Any]) -> None:
                     nonlocal pending_role
                     # Tool fragments cannot be repaired until the complete JSON string is known.
                     choices = chunk.get("choices") or []
                     delta = (choices[0].get("delta") or {}) if choices else {}
+                    if delta.get("tool_calls"):
+                        commit_stream()
                     if "tool_calls" in delta:
                         delta = {k: v for k, v in delta.items() if k != "tool_calls"}
                         if not delta:
@@ -2070,12 +2335,23 @@ class OrchestratorRuntime:
 
                 adapter_kwargs["on_stream_start"] = (lambda *args, **kwargs: None) if auto_dispatch else commit_stream
                 adapter_kwargs["on_stream_chunk"] = forward_chunk
+            if cancel.is_set() or self.shutting_down.is_set():
+                raise RequestCancelled()
+            self.metrics.scheduler_dispatch_decisions_total.inc(worker_id=worker.worker_id, decision="dispatched")
+            self.metrics.inference_dispatches_total.inc(worker_id=worker.worker_id, model=worker.public_model_id)
+            try:
                 output = adapter.complete(plan.forwarded, timeout, **adapter_kwargs)
+            except RequestCancelled:
+                raise
+            except Exception as error:
+                # Closing a cancelled stream may surface as a transport or provider error.
+                if cancel.is_set():
+                    raise RequestCancelled() from error
+                raise
+            if cancel.is_set():
+                raise RequestCancelled()
+            if original.get("stream"):
                 commit_stream()
-            elif adapter_kwargs:
-                output = adapter.complete(plan.forwarded, timeout, **adapter_kwargs)
-            else:
-                output = adapter.complete(plan.forwarded, timeout)
             calls = output.get("tool_calls")
             if isinstance(calls, list) and calls:
                 from orchestrator_gateway.chat_contract import repair_tool_call_arguments
@@ -2084,23 +2360,21 @@ class OrchestratorRuntime:
                     fn = call.get("function") if isinstance(call, dict) else None
                     if isinstance(fn, dict) and isinstance(fn.get("arguments"), str):
                         fn["arguments"] = repair_tool_call_arguments(fn["arguments"])
-                if original.get("stream") and all(isinstance(call, dict) for call in calls):
-                    delta = {"tool_calls": [dict(call, index=i) for i, call in enumerate(calls)]}
-                    stream_chunk_handler({"choices": [{"index": 0, "delta": delta, "finish_reason": None}]})
+            if cancel.is_set():
+                raise RequestCancelled()
             call_duration = time.monotonic() - started
-            if self.circuit_breakers is not None:
-                with self._inflight_lock:
-                    self._warming_since.pop(worker.worker_id, None)
-                self.circuit_breakers.record_success(worker.worker_id, pool_name=route.get("pool"))
             if self.router is not None and getattr(self.router, "latency_tracker", None) is not None:
                 self.router.latency_tracker.record(worker.worker_id, route.get("pool") or worker.pool, duration=call_duration)
             self.health.record_worker_observation(worker.worker_id, healthy=True, duration=call_duration)
-            release(True, duration=call_duration)
         except RequestCancelled:
-            release(True)
+            release(None)
             reason = entry.get("cancel_reason") or ("deadline" if deadline is not None and time.monotonic() >= deadline
                                                     else "gateway_shutdown" if self.shutting_down.is_set() else "client_disconnect")
-            return self._cancelled(request_id, client_id, route["pool"], reason, queued=False)
+            return self._cancelled(
+                request_id, client_id, route.get("pool") or worker.pool, reason, queued=False,
+                plan=plan, stream=bool(original.get("stream")), priority=priority,
+                duration=time.monotonic() - started, queue_wait=ticket.wait_seconds if ticket else None,
+            )
         except TimeoutError:
             call_duration = time.monotonic() - started
             # A request exhausting its time budget is not a worker liveness
@@ -2149,7 +2423,7 @@ class OrchestratorRuntime:
             if malformed_history or (error.status is not None and 400 <= error.status < 500 and error.status not in (401, 403, 408, 429)):
                 # The worker answered correctly; the request was invalid for it (e.g. context overflow, or an
                 # assistant tool call in the history whose arguments are not valid JSON: llama.cpp reports that as 500).
-                release(True)
+                release(None)
                 self.health.record_worker_observation(worker.worker_id, healthy=True, duration=call_duration)
                 failure_class = "context_length_exceeded" if ("maximum context length" in error.body or "context size" in error.body) else "invalid_request"
                 self.metrics.inference_completions_total.inc(worker_id=worker.worker_id, outcome="rejected", failure_class=failure_class)
@@ -2179,28 +2453,15 @@ class OrchestratorRuntime:
                 return {"status": "rejected", "failure_class": failure_class, "request_id": request_id, "message": str(message)[:1000]}
             release(False, distress=True)
             if self.circuit_breakers is not None:
-                self.circuit_breakers.record_failure(worker.worker_id, pool_name=route.get("pool"), error=error)
+                self.circuit_breakers.record_failure(
+                    worker.worker_id, pool_name=route.get("pool"), error=error, started_at=started,
+                )
             self.metrics.inference_completions_total.inc(worker_id=worker.worker_id, outcome="failed", failure_class="provider")
             self.health.record_worker_observation(worker.worker_id, healthy=False, duration=call_duration, error=str(error))
             self.evidence.append("execution_failed", request_id=request_id, client_id=client_id, worker_id=worker.worker_id,
                                  failure_class="provider", error=type(error).__name__,
                                  detail=scrub(str(error)[:512], self.prompt_policy), pre_generation=error.pre_generation)
-            if hasattr(self, "telemetry"):
-                try:
-                    self.telemetry.record(RequestTelemetryRecord(
-                        request_id=request_id, client_id=client_id, worker_id=worker.worker_id,
-                        pool=str(route.get("pool") or worker.pool), model=worker.public_model_id,
-                        model_id=worker.model_id, artifact_digest=worker.artifact_digest,
-                        stream=bool(original.get("stream")), priority=priority,
-                        status="failed", termination=None, finish_reason=None,
-                        prompt_tokens=plan.prompt_tokens, completion_tokens=0, cached_prompt_tokens=None,
-                        queue_duration_seconds=round(ticket.wait_seconds, 6) if ticket else 0.0,
-                        ttft_seconds=None, ttft_provenance=None, inter_token_latency_seconds=None,
-                        itl_provenance=None, duration_seconds=round(call_duration, 6),
-                        timestamp=datetime.now(timezone.utc).isoformat(), error_message=str(error)[:200],
-                    ))
-                except Exception:
-                    pass
+            record_failure(str(error)[:200], call_duration)
             if can_failover(error, auto=auto_dispatch, committed=committed):
                 return {"status": "blocked", "failure_class": "provider", "request_id": request_id,
                         "http_status": 503, "_failover": True}
@@ -2211,57 +2472,51 @@ class OrchestratorRuntime:
         except Exception as error:
             call_duration = time.monotonic() - started
             if self.circuit_breakers is not None:
-                self.circuit_breakers.record_failure(worker.worker_id, pool_name=route.get("pool"), error=error)
+                self.circuit_breakers.record_failure(
+                    worker.worker_id, pool_name=route.get("pool"), error=error, started_at=started,
+                )
             release(False, distress=True)
             self.metrics.inference_completions_total.inc(worker_id=worker.worker_id, outcome="failed", failure_class="worker")
             self.health.record_worker_observation(worker.worker_id, healthy=False, duration=call_duration, error=str(error))
             self.evidence.append("execution_failed", request_id=request_id, client_id=client_id, worker_id=worker.worker_id,
                                  failure_class="worker", error=type(error).__name__)
+            record_failure(type(error).__name__, call_duration)
             if can_failover(error, auto=auto_dispatch, committed=committed):
                 return {"status": "blocked", "failure_class": "worker", "request_id": request_id,
                         "http_status": 503, "_failover": True}
             return {"status": "blocked", "failure_class": "worker", "request_id": request_id}
-        finally:
-            if not released:
-                release(False, distress=True)
-            self.metrics.scheduler_active_work.dec()
-            self.metrics.worker_inflight.dec(worker_id=worker.worker_id)
-            self._forget(request_id)
-
-        if self.validator is not None:
-            is_valid = bool(self.validator(output))
-            self.metrics.authority_validations_total.inc(outcome="accepted" if is_valid else "rejected")
-            if not is_valid:
-                self.metrics.inference_completions_total.inc(worker_id=worker.worker_id, outcome="failed", failure_class="external_validation")
-                self.evidence.append("response_rejected", request_id=request_id, client_id=client_id, worker_id=worker.worker_id,
-                                     failure_class="external_validation")
-                return {"status": "blocked", "failure_class": "external_validation", "request_id": request_id}
         else:
-            self.metrics.authority_validations_total.inc(outcome="accepted")
+            # A responsive provider earns capacity only after its output passes validation.
+            if self.validator is not None:
+                is_valid = bool(self.validator(output))
+                self.metrics.authority_validations_total.inc(outcome="accepted" if is_valid else "rejected")
+                if not is_valid:
+                    self.metrics.inference_completions_total.inc(worker_id=worker.worker_id, outcome="failed", failure_class="external_validation")
+                    self.evidence.append("response_rejected", request_id=request_id, client_id=client_id, worker_id=worker.worker_id,
+                                         failure_class="external_validation")
+                    return {"status": "blocked", "failure_class": "external_validation", "request_id": request_id}
+            else:
+                self.metrics.authority_validations_total.inc(outcome="accepted")
 
-        # A provider may return extensions, but an unknown terminal reason cannot be
-        # represented faithfully by the gateway's public Chat Completions subset.
-        provider_finish = output.get("provider_finish_reason")
-        known_finish_reasons = {None, "stop", "length", "tool_calls", "content_filter"}
-        if provider_finish not in known_finish_reasons:
-            self.metrics.inference_completions_total.inc(
-                worker_id=worker.worker_id, outcome="failed", failure_class="invalid_provider_response")
-            self.evidence.append("response_rejected", request_id=request_id, client_id=client_id,
-                                 worker_id=worker.worker_id, failure_class="invalid_provider_response")
-            return {"status": "blocked", "failure_class": "invalid_provider_response",
-                    "http_status": 502, "request_id": request_id}
+            # A provider may return extensions, but an unknown terminal reason cannot be
+            # represented faithfully by the gateway's public Chat Completions subset.
+            provider_finish = output.get("provider_finish_reason")
+            if provider_finish not in _PROVIDER_FINISH_REASONS:
+                self.metrics.inference_completions_total.inc(
+                    worker_id=worker.worker_id, outcome="failed", failure_class="invalid_provider_response")
+                self.evidence.append("response_rejected", request_id=request_id, client_id=client_id,
+                                     worker_id=worker.worker_id, failure_class="invalid_provider_response")
+                return {"status": "blocked", "failure_class": "invalid_provider_response",
+                        "http_status": 502, "request_id": request_id}
 
-        provider_tool_calls = output.get("tool_calls") or []
-        if provider_finish == "tool_calls" or (provider_finish is None and provider_tool_calls):
+            provider_tool_calls = output.get("tool_calls")
+            if provider_tool_calls is None:
+                provider_tool_calls = []
             try:
-                if not isinstance(provider_tool_calls, list) or not provider_tool_calls:
+                _validate_provider_calls(provider_tool_calls)
+                if provider_finish == "tool_calls" and not provider_tool_calls:
                     raise ValueError("tool_calls terminal reason without tool calls")
-                for call in provider_tool_calls:
-                    arguments = call["function"]["arguments"]
-                    if not isinstance(arguments, str):
-                        raise ValueError("tool arguments are not a string")
-                    json.loads(arguments)
-            except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+            except (ValueError, RecursionError):
                 self.metrics.inference_completions_total.inc(
                     worker_id=worker.worker_id, outcome="failed", failure_class="invalid_provider_response")
                 self.evidence.append("response_rejected", request_id=request_id, client_id=client_id,
@@ -2270,22 +2525,31 @@ class OrchestratorRuntime:
                 return {"status": "blocked", "failure_class": "invalid_provider_response",
                         "http_status": 502, "request_id": request_id}
 
-        content = output.get("content")
-        if provider_finish in (None, "stop") and not provider_tool_calls \
-                and (not isinstance(content, str) or not content.strip()):
-            self.metrics.inference_completions_total.inc(
-                worker_id=worker.worker_id, outcome="failed", failure_class="invalid_provider_response")
-            self.evidence.append("response_rejected", request_id=request_id, client_id=client_id,
-                                 worker_id=worker.worker_id, failure_class="invalid_provider_response",
-                                 reason="empty_user_facing_completion")
-            return {"status": "blocked", "failure_class": "invalid_provider_response",
-                    "http_status": 502, "request_id": request_id,
-                    "message": "provider completed without user-facing content"}
+            if provider_finish in ("length", "content_filter"):
+                provider_tool_calls = []
+
+            content = output.get("content")
+            if provider_finish in (None, "stop") and not provider_tool_calls \
+                    and (not isinstance(content, str) or not content.strip()):
+                self.metrics.inference_completions_total.inc(
+                    worker_id=worker.worker_id, outcome="failed", failure_class="invalid_provider_response")
+                self.evidence.append("response_rejected", request_id=request_id, client_id=client_id,
+                                     worker_id=worker.worker_id, failure_class="invalid_provider_response",
+                                     reason="empty_user_facing_completion")
+                return {"status": "blocked", "failure_class": "invalid_provider_response",
+                        "http_status": 502, "request_id": request_id,
+                        "message": "provider completed without user-facing content"}
+
+            release(True, duration=call_duration)
+        finally:
+            if not released:
+                release(None)
+            self.metrics.scheduler_active_work.dec()
+            self.metrics.worker_inflight.dec(worker_id=worker.worker_id)
 
         total_duration = time.monotonic() - started
         pool_label = str(route["pool"] or worker.pool)
         self.metrics.inference_duration_seconds.observe(total_duration, worker_id=worker.worker_id, model=worker.public_model_id, pool=pool_label)
-        self.metrics.inference_completions_total.inc(worker_id=worker.worker_id, outcome="completed", failure_class="none")
 
         timings = output.get("timings")
         if not original.get("stream") and isinstance(timings, dict):
@@ -2310,7 +2574,7 @@ class OrchestratorRuntime:
             self.metrics.inference_prompt_tokens_cached_total.inc(
                 cached_prompt_tokens, worker_id=worker.worker_id, model=worker.public_model_id)
         if client is not None and getattr(self, "clients", None) is not None:
-            self.clients.charge_tokens(client, prompt_tokens + completion_tokens, model=worker.public_model_id, pool=worker.pool)
+            self.clients.charge_tokens(client, prompt_tokens + completion_tokens, model=original.get("model") or worker.public_model_id, pool=worker.pool)
         if self.tracer is not None:
             self.tracer.record_span(Span(
                 "inference",
@@ -2331,12 +2595,9 @@ class OrchestratorRuntime:
         if exhausted:
             self.metrics.reasoning_budget_exhausted_total.inc(worker_id=worker.worker_id, pool=pool_label)
 
-        tool_calls = output.get("tool_calls", [])
-        provider_finish = output.get("provider_finish_reason")
-        # N1: the provider's finish_reason is passed through. A truncated generation is never reported as "stop".
-        finish_reason = "length" if provider_finish == "length" else ("tool_calls" if tool_calls else (provider_finish or "stop"))
-        if finish_reason not in ("stop", "length", "tool_calls", "content_filter"):
-            finish_reason = "stop"
+        tool_calls = provider_tool_calls
+        # Incomplete generations must retain their provider termination reason.
+        finish_reason = "tool_calls" if tool_calls else (provider_finish or "stop")
         message = {"role": "assistant", "content": output.get("content", ""), "tool_calls": tool_calls}
         response = {
             "id": "chatcmpl-" + request_id.replace("-", "")[:24],
@@ -2414,6 +2675,28 @@ class OrchestratorRuntime:
                     trace_id=trace_context.trace_id if trace_context else None,
                     span_id=trace_context.span_id if trace_context else None,
                 )
+        if original.get("stream") and tool_calls:
+            # Publish only the inspected response, including any egress redactions.
+            tool_calls = response["choices"][0]["message"]["tool_calls"]
+            try:
+                _validate_provider_calls(tool_calls)
+            except (ValueError, RecursionError):
+                return {"status": "blocked", "failure_class": "invalid_provider_response",
+                        "http_status": 502, "request_id": request_id}
+            try:
+                if cancel.is_set():
+                    raise RequestCancelled()
+                delta = {"tool_calls": [dict(call, index=i) for i, call in enumerate(tool_calls)]}
+                stream_chunk_handler({"choices": [{"index": 0, "delta": delta, "finish_reason": None}]})
+                if cancel.is_set():
+                    raise RequestCancelled()
+            except (RequestCancelled, OSError):
+                return self._cancelled(
+                    request_id, client_id, pool_label, entry.get("cancel_reason") or "client_disconnect",
+                    queued=False, plan=plan, stream=True, priority=priority,
+                    duration=time.monotonic() - started, queue_wait=ticket.wait_seconds if ticket else None,
+                )
+
         if self.diagnostic_lineage:
             self.evidence.append(
                 "response_lineage",
@@ -2429,9 +2712,14 @@ class OrchestratorRuntime:
                 ],
                 normalized_finish_reason=finish_reason,
             )
+        self.metrics.inference_completions_total.inc(worker_id=worker.worker_id, outcome="completed", failure_class="none")
         self.evidence.append("response_validated", request_id=request_id, client_id=client_id, worker_id=worker.worker_id,
                              elapsed_ms=round((time.monotonic() - started) * 1000, 3), response_hash=_hash(response),
                              termination=termination, reasoning_budget_exhausted=exhausted, finish_reason=finish_reason)
+        if self.circuit_breakers is not None:
+            with self._inflight_lock:
+                self._warming_since.pop(worker.worker_id, None)
+            self.circuit_breakers.record_success(worker.worker_id, pool_name=route.get("pool"), started_at=started)
         self._remember(request_id, {"client_id": client_id, "rule": str(route["rule_id"]), "pool": pool_label,
                                     "model": worker.model_id, "worker_id": worker.worker_id,
                                     "artifact": worker.artifact_digest, "outcome": None})
@@ -2532,52 +2820,116 @@ class OrchestratorRuntime:
                 decision: RouteDecision) -> None:
         """Replay the request on a candidate pool in the background; never returned, only compared and evidenced."""
 
+        cancel = threading.Event()
+
         def run() -> None:
+            if self.shutting_down.is_set():
+                return
+            replay = dict(original, stream=False)
+            replay.pop("stream_options", None)
             missing: set[str] = set()
             workers = self._eligible(pool, frozenset(), None, frozenset(), True, missing)
             if not workers:
                 self.metrics.shadow_comparisons_total.inc(pool=pool, result="no_capacity")
                 return
-            shadow_plan = self._plan(original, workers[0], decision.policy, None)
-            if isinstance(shadow_plan, _ContextReject):
+            plans: dict[str, _Plan] = {}
+            for worker in workers:
+                candidate = self._plan(replay, worker, decision.policy, None)
+                if isinstance(candidate, _Plan):
+                    plans[worker.worker_id] = candidate
+            if not plans:
                 self.metrics.shadow_comparisons_total.inc(pool=pool, result="context")
                 return
-            ticket = self.admission.new_ticket(pool, priority="background", client_id="shadow",
-                                               deadline=time.monotonic() + 5.0)
+            ticket = self.admission.new_ticket(pool, priority="background", client_id="shadow")
             try:
-                granted = self.admission.acquire(ticket, lambda: [w.worker_id for w in workers])
+                granted = self.admission.acquire(ticket, lambda: list(plans), wait=False)
             except (AdmissionRejected, AdmissionCancelled, PoolUnavailable):
                 self.metrics.shadow_comparisons_total.inc(pool=pool, result="no_capacity")
                 return
             adapter = self.adapters.get(granted)
             started = time.monotonic()
+            ok: bool | None = False
             try:
-                output = adapter.complete(shadow_plan.forwarded, self.upstream_timeout) if adapter else None
-                ok = output is not None
+                if self.shutting_down.is_set() or cancel.is_set():
+                    ok = None
+                    return
+                replay_plan = plans[granted]
+                current = self._eligible(pool, frozenset(), None, frozenset(), True, set())
+                state = self.capacity.state(granted)
+                if replay_plan.worker not in current or state is None:
+                    ok = None
+                    self.metrics.shadow_comparisons_total.inc(pool=pool, result="no_capacity")
+                    return
+                if not self._plan_limits_current(replay_plan, replay):
+                    updated = self._plan(replay, replay_plan.worker, decision.policy, None)
+                    if isinstance(updated, _ContextReject):
+                        ok = None
+                        self.metrics.shadow_comparisons_total.inc(pool=pool, result="context")
+                        return
+                    replay_plan = updated
+                    # Prompt counting can block while the worker drains or shutdown starts.
+                    if (replay_plan.worker not in self._eligible(pool, frozenset(), None, frozenset(), True, set())
+                            or not self._plan_limits_current(replay_plan, replay)):
+                        ok = None
+                        self.metrics.shadow_comparisons_total.inc(pool=pool, result="no_capacity")
+                        return
+                if self.shutting_down.is_set() or cancel.is_set():
+                    ok = None
+                    return
+                kwargs = {"cancel": cancel} if getattr(adapter, "supports_cancel", False) else {}
+                output = adapter.complete(replay_plan.forwarded, self.upstream_timeout, **kwargs) if adapter else None
+                ok = _valid_shadow_output(output)
             except Exception:  # noqa: BLE001
                 output, ok = None, False
             finally:
-                self.admission.release(granted, ok=True, duration=time.monotonic() - started)
+                self.admission.release(granted, ok=None if cancel.is_set() else ok, duration=time.monotonic() - started)
             primary_message = primary["choices"][0]["message"]
+            if cancel.is_set():
+                return
             if not ok:
                 self.metrics.shadow_comparisons_total.inc(pool=pool, result="error")
                 return
-            names = lambda calls: [(c.get("function") or {}).get("name") for c in calls or []]  # noqa: E731
-            same_tools = names(primary_message.get("tool_calls")) == names(output.get("tool_calls"))
-            same_content = _hash(primary_message.get("content")) == _hash(output.get("content"))
-            result = "identical" if same_tools and same_content else ("same_tools" if same_tools else "different")
+
+            def comparable(message: dict[str, Any], finish: str | None) -> dict[str, Any]:
+                functions = [call["function"] for call in message.get("tool_calls") or []]
+                return {
+                    "content": message.get("content"),
+                    "tools": [(fn.get("name"), fn.get("arguments")) for fn in functions],
+                    "finish": finish or ("tool_calls" if functions else "stop"),
+                }
+
+            left = comparable(primary_message, primary["choices"][0].get("finish_reason"))
+            right = comparable(output, output.get("provider_finish_reason"))
+            same_names = [name for name, _ in left["tools"]] == [name for name, _ in right["tools"]]
+            result = "identical" if left == right else ("same_tools" if same_names else "different")
             self.metrics.shadow_comparisons_total.inc(pool=pool, result=result)
             self.evidence.append("shadow_compared", request_id=request_id, shadow_pool=pool, shadow_worker=granted,
-                                 primary_hash=_hash(primary_message), shadow_hash=_hash({"content": output.get("content"),
-                                                                                         "tool_calls": output.get("tool_calls")}),
-                                 tool_call_names_equal=same_tools, content_equal=same_content,
-                                 shadow_finish=output.get("provider_finish_reason"),
+                                 primary_hash=_hash(left), shadow_hash=_hash(right),
+                                 tool_call_names_equal=same_names, content_equal=left["content"] == right["content"],
+                                 primary_finish=left["finish"], shadow_finish=right["finish"],
                                  shadow_latency_ms=round((time.monotonic() - started) * 1000, 1))
 
-        if hasattr(self, "_shadow_executor"):
-            self._shadow_executor.submit(run)
-        else:
-            threading.Thread(target=run, daemon=True, name="shadow").start()
+        # ThreadPoolExecutor accepts unlimited pending jobs. Drop excess replays.
+        if self.shutting_down.is_set() or not self._shadow_slots.acquire(blocking=False):
+            self.metrics.shadow_comparisons_total.inc(pool=pool, result="no_capacity")
+            return
+        entry = {"cancel": cancel, "cancel_reason": None}
+        with self._inflight_lock:
+            self._inflight[id(entry)] = entry
+
+        def finished(_: object = None) -> None:
+            with self._inflight_lock:
+                self._inflight.pop(id(entry))
+            self._shadow_slots.release()
+
+        try:
+            future = self._shadow_executor.submit(run)
+        except RuntimeError:
+            # Shutdown may close the executor after the primary has succeeded.
+            finished()
+            self.metrics.shadow_comparisons_total.inc(pool=pool, result="error")
+            return
+        future.add_done_callback(finished)
 
     def execute_tool(self, task: Task, authority: Authority, tool_name: str, arguments: dict[str, Any], executor: Any) -> dict[str, Any]:
         if not tool_name or not isinstance(arguments, dict) or not authority.allows(task, "execute"):

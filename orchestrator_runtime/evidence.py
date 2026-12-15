@@ -12,8 +12,10 @@ Data policy (default ``hash``): evidence never stores prompt text unless explici
 from __future__ import annotations
 
 from collections import deque
-from typing import Iterable
+from contextlib import contextmanager
+from typing import Iterable, Iterator
 
+import fcntl
 import hashlib
 import json
 import os
@@ -43,7 +45,7 @@ def record_hash(record: dict[str, Any]) -> str:
     return hashlib.sha256(canonical(body).encode()).hexdigest()
 
 
-def verify_lines(lines: Iterable[str]) -> tuple[bool, int, str | None, list[str]]:
+def verify_lines(lines: Iterable[str | bytes]) -> tuple[bool, int, str | None, list[str]]:
     """(intact, records, head_hash, problems). A link record (event=chain_break_detected) legitimately restarts linkage."""
     previous: str | None = None
     problems = deque(maxlen=50)
@@ -88,9 +90,10 @@ def verify_file(path: Path) -> tuple[bool, int, str | None, list[str]]:
     total, final_head = 0, None
     problems = deque(maxlen=50)
     visited = set()
+    expected_head = None
     while current not in visited:
         visited.add(current)
-        with current.open(encoding="utf-8") as stream:
+        with current.open("rb") as stream:
             first_line = stream.readline()
             try:
                 first = json.loads(first_line) if first_line.strip() else {}
@@ -98,13 +101,19 @@ def verify_file(path: Path) -> tuple[bool, int, str | None, list[str]]:
                 first = {}
             stream.seek(0)
             intact, count, head, faults = verify_lines(stream)
-        if final_head is None:
+        if current == path:
             final_head = head
+        elif not expected_head or head != expected_head:
+            problems.append("sealed predecessor head mismatch")
         total += count
         problems.extend(faults)
         previous = first.get("sealed_predecessor") if isinstance(first, dict) else None
         if not previous:
             return not problems, total, final_head, list(problems)
+        if not isinstance(previous, dict):
+            problems.append("invalid sealed predecessor")
+            break
+        expected_head = previous.get("head")
         name = previous.get("file", "")
         if not name or Path(name).name != name:
             problems.append("invalid sealed predecessor path")
@@ -222,15 +231,20 @@ class EvidenceStore:
         self._head_lock = threading.Lock()
         self._anchor_stream = anchor_stream if anchor_stream is not None else sys.stderr
         self._head: str | None = None
+        self._total_records = 0
         self._since_anchor = 0
         self._anchored_at = time.monotonic()
+        self._fingerprint = None
+        self._needs_separator = False
+        self._sync_pending = False
         self.chain_valid = True
         self.chain_problems: list[str] = []
         env_streamer = SyslogEvidenceStreamer.from_env()
         if env_streamer:
             self.add_streamer(env_streamer)
         if self.path and self.path.exists():
-            self._resume()
+            with self._transaction():
+                pass
 
     def add_streamer(self, streamer: Callable[[dict[str, Any]], None]) -> None:
         """Register an external streamer (e.g. SyslogEvidenceStreamer or SIEM forwarder)."""
@@ -239,10 +253,51 @@ class EvidenceStore:
 
     def genesis(self, **fields: Any) -> str:
         """Start a new chain explicitly (e.g. after sealing a legacy file); only valid on an empty store."""
-        with self._lock:
+        with self._transaction():
             if self._head is not None:
                 raise ValueError("chain_genesis is only valid at the start of an empty chain")
-        return self.append("chain_genesis", **fields)
+            return self._append_locked("chain_genesis", **fields)
+
+    def _identity(self) -> tuple[int, int, int, int, int]:
+        info = self.path.stat()
+        return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+    @contextmanager
+    def _transaction(self) -> Iterator[None]:
+        with self._lock:
+            self._pending_stream = []
+            try:
+                if not self.path:
+                    yield
+                    return
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                # The data inode changes on rotation. Lock a stable sibling instead.
+                lock_path = self.path.with_name("." + self.path.name + ".lock")
+                fd = os.open(lock_path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+                with os.fdopen(fd, "r+b"):
+                    fcntl.flock(fd, fcntl.LOCK_EX)
+                    if self._sync_pending:
+                        self._sync_directory()
+                    if self.path.exists():
+                        identity = self._identity()
+                        if identity != self._fingerprint:
+                            # A different writer may have failed after rename. Its
+                            # pending sync flag cannot survive a process handoff.
+                            if self._fingerprint is None or identity[:2] != self._fingerprint[:2]:
+                                self._sync_directory()
+                            self._resume()
+                    elif self._fingerprint is not None:
+                        raise OSError("active evidence file disappeared")
+                    yield
+            finally:
+                # External callbacks must not hold the cross-process lock.
+                for record in self._pending_stream:
+                    for streamer in self._streamers:
+                        try:
+                            streamer(record)
+                        except Exception:
+                            pass
+                self._pending_stream.clear()
 
     def _resume(self) -> None:
         try:
@@ -251,17 +306,26 @@ class EvidenceStore:
             # Never append with a fresh head when an existing chain cannot be read. That would create a
             # disconnected suffix while making the gateway look healthy.
             raise OSError(f"cannot read existing evidence chain at {self.path}") from error
-        self._head = head
+        identity = self._identity()
+        self._needs_separator = False
+        if identity[2]:
+            with self.path.open("rb") as stream:
+                stream.seek(-1, os.SEEK_END)
+                self._needs_separator = stream.read(1) != b"\n"
+        self._fingerprint = identity
+        with self._head_lock:
+            self._head = head
+        self._total_records = count
         self.chain_valid = intact
         self.chain_problems = problems[:20]
         if not intact:
-            self.append("chain_break_detected", problems=problems[:20], records=count, resumed_from=head)
+            self._append_locked("chain_break_detected", problems=problems[:20], records=count, resumed_from=head)
         else:
-            self._emit_anchor(count)
+            self._emit_anchor()
 
-    def _emit_anchor(self, count: int) -> None:
+    def _emit_anchor(self) -> None:
         try:
-            self._anchor_stream.write(f"evidence_anchor head={self._head} records={count} "
+            self._anchor_stream.write(f"evidence_anchor head={self._head} records={self._total_records} "
                                       f"at={datetime.now(timezone.utc).isoformat()}\n")
             self._anchor_stream.flush()
         except (OSError, ValueError):
@@ -271,9 +335,16 @@ class EvidenceStore:
 
     def _rotate_if_needed(self) -> None:
         limit = max(1024, int(os.environ.get("ORCHESTRATOR_EVIDENCE_SEGMENT_BYTES", str(64 * 1024 * 1024))))
-        if not self.path or not self._head or not self.path.exists() or self.path.stat().st_size < limit:
+        if not self.path or not self._head or not self.path.exists():
             return
         sealed = self.path.with_name(self.path.name + ".sealed-" + self._head)
+        active = self.path.stat()
+        # A previous writer may have linked the seal before stopping. Finish
+        # that rotation even if this writer uses a larger segment limit.
+        if active.st_size < limit and not (
+            active.st_nlink > 1 and sealed.exists() and sealed.samefile(self.path)
+        ):
+            return
         with self.path.open("rb") as previous:
             os.fsync(previous.fileno())
         digest = file_digest(self.path)
@@ -297,46 +368,56 @@ class EvidenceStore:
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(temporary, self.path)
-            descriptor = os.open(self.path.parent, os.O_RDONLY | os.O_DIRECTORY)
-            try:
-                os.fsync(descriptor)
-            finally:
-                os.close(descriptor)
+            # Replacement publishes the genesis even when directory fsync fails.
+            self._sync_pending = True
+            self._needs_separator = False
+            self._publish(genesis)
+            self._emit_anchor()
+            self._sync_directory()
         finally:
             if temporary and temporary.exists():
                 temporary.unlink()
+
+    def _sync_directory(self) -> None:
+        descriptor = os.open(self.path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(descriptor)
+            self._sync_pending = False
+        finally:
+            os.close(descriptor)
+
+    def _publish(self, record: dict[str, Any]) -> None:
+        self._total_records += 1
+        self._records.append(record)
         with self._head_lock:
-            self._head = genesis["record_hash"]
-        self._records.append(genesis)
-        self._emit_anchor(1)
+            self._head = record["record_hash"]
+        self._pending_stream.append(record)
+        if self.path:
+            self._fingerprint = self._identity()
 
     def append(self, event: str, **fields: Any) -> str:
-        with self._lock:
-            self._rotate_if_needed()
-            record = {
-                "evidence_id": str(uuid.uuid4()),
-                "event": event,
-                "recorded_at": datetime.now(timezone.utc).isoformat(),
-                "previous_hash": self._head,
-                **fields,
-            }
-            record["record_hash"] = record_hash(record)
-            if self.path:
-                self.path.parent.mkdir(parents=True, exist_ok=True)
-                with self.path.open("a", encoding="utf-8") as stream:
-                    stream.write(canonical(record) + "\n")
-            self._records.append(record)
-            with self._head_lock:
-                self._head = record["record_hash"]
-            for streamer in self._streamers:
-                try:
-                    streamer(record)
-                except Exception:
-                    pass
-            self._since_anchor += 1
-            if self._since_anchor >= ANCHOR_EVERY or time.monotonic() - self._anchored_at >= ANCHOR_SECONDS:
-                self._emit_anchor(self._since_anchor)
-            return record["evidence_id"]
+        with self._transaction():
+            return self._append_locked(event, **fields)
+
+    def _append_locked(self, event: str, **fields: Any) -> str:
+        self._rotate_if_needed()
+        record = {
+            "evidence_id": str(uuid.uuid4()),
+            "event": event,
+            "recorded_at": datetime.now(timezone.utc).isoformat(),
+            "previous_hash": self._head,
+            **fields,
+        }
+        record["record_hash"] = record_hash(record)
+        if self.path:
+            with self.path.open("a", encoding="utf-8") as stream:
+                stream.write(("\n" if self._needs_separator else "") + canonical(record) + "\n")
+        self._needs_separator = False
+        self._publish(record)
+        self._since_anchor += 1
+        if self._since_anchor >= ANCHOR_EVERY or time.monotonic() - self._anchored_at >= ANCHOR_SECONDS:
+            self._emit_anchor()
+        return record["evidence_id"]
 
     @property
     def head(self) -> str | None:

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sqlite3
 import time
 from typing import Any
 
@@ -18,7 +19,7 @@ def _hash(value: Any) -> str:
 
 
 class _SessionTiers:
-    """Track the highest successful auto tier per client and conversation prefix."""
+    """Track the highest successful auto tier per client and conversation."""
 
     ranks = {"minicpm5": 0, "deep": 1, "loom": 2}
 
@@ -26,14 +27,25 @@ class _SessionTiers:
         self.cache = StateCache("tiers", 512)
 
     def get(self, key: str, *, now: float | None = None) -> str | None:
-        return self.cache.access(key, time.time() if now is None else now)
+        try:
+            return self.cache.access(key, time.time() if now is None else now, ranks=self.ranks)
+        except (sqlite3.Error, OSError):
+            return None
 
     def record(self, key: str, pool: str, *, now: float | None = None) -> None:
         if pool in self.ranks:
-            self.cache.access(key, time.time() if now is None else now, pool, self.ranks)
+            try:
+                self.cache.access(key, time.time() if now is None else now, pool, self.ranks)
+            except (sqlite3.Error, OSError):
+                # Sticky routing is advisory and must not discard a validated answer.
+                return
 
 
-def _session_key(messages: list[dict[str, Any]], client_id: str | None = None) -> str | None:
+def _session_key(
+    messages: list[dict[str, Any]], client_id: str | None = None, explicit: str | None = None,
+) -> str | None:
+    if explicit:
+        return _hash({"client": client_id, "session": explicit})
     system = []
     for message in messages:
         if message.get("role") in ("system", "developer"):

@@ -18,19 +18,20 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import threading
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from evaluations.qualify_gateway_restore import ALLOWED, read_inventory, validate_attachments, validate_state  # noqa: E402
 from orchestrator_runtime.evidence import verify_file  # noqa: E402
 
 NAME = re.compile(r'^\d{8}T\d{6}Z-[0-9a-f]{12}$')
-ALLOWED = re.compile(r'^(snapshot\.json|gateway-state\.json|client-usage\.json|evidence-chain\.jsonl(?:\.sealed-[0-9a-f]{64})?|legacy-evidence-[0-9a-f]{64}\.jsonl)$')
 
 
 def verify_snapshot(root: Path) -> dict:
-    manifest = json.loads((root / 'snapshot.json').read_text())
+    manifest = read_inventory(root)
     for name, expected in manifest['files'].items():
-        if not ALLOWED.fullmatch(name) or (root / name).is_symlink():
+        if not ALLOWED.fullmatch(name) or (root / name).is_symlink() or not (root / name).is_file():
             raise ValueError('invalid snapshot member')
         digest = hashlib.sha256()
         with (root / name).open('rb') as stream:
@@ -38,23 +39,13 @@ def verify_snapshot(root: Path) -> dict:
                 digest.update(chunk)
         if digest.hexdigest() != expected['sha256'] or (root / name).stat().st_size != expected['bytes']:
             raise ValueError('snapshot hash/size mismatch')
+        if name in ('gateway-state.json', 'client-usage.json'):
+            with (root / name).open('rb') as state:
+                validate_state(name, state.read(1024**2 + 1))
     valid, count, head, problems = verify_file(root / 'evidence-chain.jsonl')
     if not valid or count != manifest['evidence_records'] or head != manifest['evidence_head']:
         raise ValueError('snapshot evidence invalid: ' + str(problems[:3]))
-    if manifest.get('schema_version', 1) >= 2:
-        attached = {a['source_path']: a for a in manifest.get('legacy_attachments', [])}
-        for name in manifest['files']:
-            if not name.startswith('evidence-chain.jsonl'):
-                continue
-            with (root / name).open() as stream:
-                genesis = json.loads(stream.readline())
-            for anchor in genesis.get('sealed_predecessors', []):
-                entry = attached.get(anchor.get('path'))
-                if not entry or entry['snapshot_file'] not in manifest['files']:
-                    raise ValueError('legacy attachment missing')
-                actual = manifest['files'][entry['snapshot_file']]['sha256']
-                if actual != entry['sha256'] or (anchor.get('sha256') and actual != anchor['sha256']):
-                    raise ValueError('legacy attachment differs from genesis anchor')
+    validate_attachments(root, manifest)
     return manifest
 
 
@@ -79,15 +70,52 @@ def extract_snapshot(archive: tarfile.TarFile, destination: Path) -> None:
         (destination / name).chmod(0o600)
 
 
-def prune(root: Path, keep: int) -> list[str]:
-    snapshots = sorted(p for p in root.iterdir() if NAME.fullmatch(p.name) and p.is_dir() and not p.is_symlink())
+def snapshot_directories(root: Path) -> list[Path]:
+    return sorted(p for p in root.iterdir() if NAME.fullmatch(p.name) and p.is_dir() and not p.is_symlink())
+
+
+def prune(root: Path, keep: int, *, published: Path | None = None) -> list[str]:
+    snapshots = snapshot_directories(root)
+    if published is not None:
+        # The random suffix cannot order snapshots made in the same second.
+        # Preserve the copy named in this run's receipt even after clock rollback.
+        snapshots.remove(published)
+        snapshots.append(published)
+    # Validate the retained set and deletion candidates before the first deletion.
+    for candidate in snapshots:
+        verify_snapshot(candidate)
     deleted = []
     for old in snapshots[:-keep]:
-        # Never silently discard a damaged snapshot; investigate it instead.
-        verify_snapshot(old)
         shutil.rmtree(old)
         deleted.append(old.name)
     return deleted
+
+
+def transfer_snapshot(argv: list[str], pending: Path, timeout: float = 180) -> None:
+    # A timeout on wait() alone cannot interrupt a blocked streaming tar read.
+    with subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
+        expired = threading.Event()
+
+        def interrupt() -> None:
+            expired.set()
+            process.kill()
+
+        timer = threading.Timer(timeout, interrupt)
+        timer.start()
+        try:
+            with process.stdout as stream, tarfile.open(fileobj=stream, mode='r|') as archive:
+                extract_snapshot(archive, pending)
+            if process.wait():
+                raise RuntimeError('SSH archive transfer failed: ' + str(process.returncode))
+        except BaseException:
+            process.kill()
+            process.wait(timeout=10)
+            if expired.is_set():
+                raise subprocess.TimeoutExpired(argv, timeout) from None
+            raise
+        finally:
+            timer.cancel()
+            timer.join()
 
 
 def main() -> int:
@@ -117,7 +145,7 @@ def main() -> int:
         try:
             result = remote(['sudo', '-n', 'systemctl', 'show', 'aihost-orchestrator-gateway.service', '-p', 'WorkingDirectory', '--value'], capture_output=True, text=True)
             release = result.stdout.strip()
-            if not re.fullmatch(r'/var/lib/aihost/releases/t5820-gateway-[A-Za-z0-9_-]+', release):
+            if not re.fullmatch(r'/var/lib/aihost/releases/(?:t5820|ms-s1)-gateway-[A-Za-z0-9_-]+', release):
                 raise ValueError('unexpected gateway release path')
             helper = Path(__file__).with_name('qualify_gateway_restore.py').read_text()
             remote_created = True
@@ -128,36 +156,31 @@ def main() -> int:
             except subprocess.CalledProcessError as error:
                 diagnostic = (error.stderr or 'no diagnostic').strip().splitlines()[-1]
                 raise RuntimeError('appliance snapshot failed: ' + diagnostic[:300]) from None
-            with subprocess.Popen([*ssh, shlex.join(['sudo', '-n', 'tar', '-C', remote_path, '-cf', '-', '.'])],
-                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
-                assert process.stdout is not None
-                try:
-                    with tarfile.open(fileobj=process.stdout, mode='r|') as archive:
-                        extract_snapshot(archive, pending)
-                    process.stdout.close()
-                    process.communicate(timeout=180)
-                    if process.returncode:
-                        raise RuntimeError('SSH archive transfer failed: ' + str(process.returncode))
-                except BaseException:
-                    process.kill()
-                    process.communicate(timeout=10)
-                    raise
+            transfer_snapshot([*ssh, shlex.join(['sudo', '-n', 'tar', '-C', remote_path, '-cf', '-', '.'])], pending)
             manifest = verify_snapshot(pending)
             (pending / 'backup-receipt.json').write_text(json.dumps({'created_at': datetime.now(timezone.utc).isoformat(),
                 'source_host': args.host, 'release_directory': release, 'verified': True,
                 'records': manifest['evidence_records'], 'head': manifest['evidence_head'],
                 'runner_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}, indent=2) + '\n')
             (pending / 'backup-receipt.json').chmod(0o600)
-            pending.rename(root / identity)
-            removed = prune(root, args.keep)
-            print(json.dumps({'passed': True, 'snapshot': identity, 'records': manifest['evidence_records'],
-                              'retained': args.keep, 'pruned_snapshots': removed}))
+            published = pending.rename(root / identity)
+            removed = prune(root, args.keep, published=published)
+            retained = len(snapshot_directories(root))
         finally:
-            if remote_created:
-                # This exact, generated scratch directory is the only remote deletion target.
-                remote(['sudo', '-n', 'rm', '-rf', '--', remote_path], capture_output=True)
-            if pending.exists():
-                shutil.rmtree(pending)
+            primary = sys.exc_info()[1]
+            try:
+                if remote_created:
+                    # This exact, generated scratch directory is the only remote deletion target.
+                    remote(['sudo', '-n', 'rm', '-rf', '--', remote_path], capture_output=True)
+            except (OSError, subprocess.SubprocessError) as error:
+                if primary is None:
+                    raise
+                primary.add_note(f'Remote backup cleanup failed: {type(error).__name__}')
+            finally:
+                if pending.exists():
+                    shutil.rmtree(pending)
+        print(json.dumps({'passed': True, 'snapshot': identity, 'records': manifest['evidence_records'],
+                          'retained': retained, 'pruned_snapshots': removed}))
     return 0
 
 
