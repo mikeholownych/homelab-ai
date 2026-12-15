@@ -232,3 +232,15 @@ passed. With identity, state and boolean checks all eight passed.
 passed 25 tests. The receipt cases evaluate role expressions with synthetic
 replies. They include the created=false retry and current-run ownership.
 Both yamllint and ansible-lint passed for start_worker.yml.
+
+Controller 320d3b65 deployed with 19 successful tasks and zero failures.
+Both reconciliation services and the watchdog referenced the pinned
+revision with identical start_worker.yml files and active timers.
+The temporary /tmp/b11identity.28bA9Iue/check.py replay ran installed
+Ansible with `-i localhost, -c local check.yml`. It used the installed
+receipt facts, drain assertion and readmission conditions with synthetic
+responses and simulated service actions. Both wrong-worker replies blocked
+mutation, matching not_found permitted it, restart failure prevented
+readmission, the retry preserved the existing drain and a newly owned
+drain permitted return. All six assertions passed with 30 successful tasks,
+zero changes and three expected rescued failures. No live worker was drained.
