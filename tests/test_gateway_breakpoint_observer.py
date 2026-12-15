@@ -131,6 +131,24 @@ def test_late_recovery_is_rejected_and_sleep_is_capped():
         assert clock[0] == 2
 
 
+def test_last_stable_observation_must_finish_by_deadline():
+    sample = {"health": {"ready": True, "active": 0, "queued": 0}, "unit": {"ActiveState": "active"}}
+    for finish, expected in [(600, True), (600.001, False)]:
+        clock = [0]
+
+        def observe():
+            if clock[0] > 0:
+                clock[0] = finish
+            return sample
+
+        with patch.object(observer.time, "monotonic", side_effect=lambda: clock[0]), \
+                patch.object(observer.time, "sleep", side_effect=lambda delay: clock.__setitem__(0, clock[0] + delay)), \
+                patch.object(observer, "snapshot", side_effect=observe):
+            result = observer.recovery("2026-01-01T00:00:00Z", 600, 10, 2)
+        assert result["recovered"] is expected
+        assert result["stable_samples_observed"] == (2 if expected else 1)
+
+
 def test_journal_failure_preserved_in_snapshot():
     with patch.object(observer, "run", return_value=subprocess.CompletedProcess([], 1, "", "")), \
             patch.object(Path, "read_text", return_value=""), \
@@ -150,7 +168,24 @@ def test_journal_failure_is_not_zero_oom():
     with patch.object(observer, "run", side_effect=subprocess.TimeoutExpired("journalctl", 20)):
         assert observer.kernel_oom_count("today") is None
     tasks = yaml.safe_load((REPO_ROOT / "playbooks/gateway_sustained_sample.yml").read_text())
-    assert "kernel_oom_message_count_since_test_start is not integer" in str(tasks)
+    from jinja2 import Environment, StrictUndefined
+
+    key = "gateway_sustained_sample_stop_reason"
+    expression = next(task["ansible.builtin.set_fact"][key] for task in tasks
+                      if key in task.get("ansible.builtin.set_fact", {}))
+    render = Environment(undefined=StrictUndefined).from_string(expression).render
+    events = dict(max=0, oom=0, oom_kill=0, oom_group_kill=0)
+    sample = dict(health=dict(ready=True, workers=3), recovery_timer="active",
+                  host_memory_kib=dict(MemAvailable=10000000), gateway_cgroup_events=events,
+                  gateway_metrics=dict(available=True), gpu=dict(metrics={"temperature": 42}),
+                  host_cpu_stat="cpu 1 2 3")
+    for value, reason in [(None, "resource_observability_lost"), (False, "resource_observability_lost"),
+                          ("0", "resource_observability_lost"), (0, "none"), (1, "oom_or_cgroup_limit_event")]:
+        sample["kernel_oom_message_count_since_test_start"] = value
+        assert render(gateway_sustained_sample_record=sample, gateway_sustained_sample={"rc": 0},
+                      gateway_sustained_worker_counts={"fixture": 3}, inventory_hostname="fixture",
+                      gateway_sustained_baseline={"gateway_cgroup_events": events},
+                      gateway_sustained_gpu_temperature_c=42, gateway_sustained_abort_temperature_c=90) == reason
 
 
 def test_authenticated_loopback_observations():
