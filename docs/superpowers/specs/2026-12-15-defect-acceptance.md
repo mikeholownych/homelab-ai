@@ -423,6 +423,29 @@ With the controller virtual environment on PATH,
 passed 39 cases per tree. These isolated adapter calls did not signal or
 reload either live service.
 
+### B08 in-flight reload after B19 on 15 December 2026
+
+With 96cfa25 tests against the 6133646 runtime, contract and gateway packages,
+`python -m pytest tests/test_resilience_reload_egress.py -q --tb=short -k admin_reload`
+failed all five cases. The pending balance fell from 28 to 11 (D505).
+A subsequent admission erased 17 tokens (D506). Malformed JSON changed
+the route from lead to deep (D507), weight 9 became 2 (D508), and a missing
+registry was silently accepted (D509).
+
+Both active gateway directories matched inventory. Ansible fetch checksum
+checks matched runtime, clients, admission, routing, cache, ASGI and the
+gateway entry point to the staged trees. With the controller environment
+on PATH, `PYTHONPATH=/tmp/b23-red.oE82dzRt/deps python -m pytest tests/test_resilience_reload_egress.py -q --tb=short -W error`
+passed 14 cases per copy. The child process in
+tests/test_resilience_reload_egress.py:296–355 sent itself SIGHUP while
+the adapter was running. The gateway signal loop ran the test reload
+callback on the main thread. After the next admission and save, a new
+registry recovered 45 tokens (11 persisted, 17 pending and 17 in flight).
+The last 17 remained assigned to engineering/w1 and lead. The new route
+was deep and retained a 45 ms latency measurement and lead weight 9.
+Only test processes received signals. This did not exercise production
+listeners or the separate CAIS reload callback.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
@@ -983,11 +1006,11 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D502 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:455–492 test_quota_saves_publish_coherent_totals Implementation `345bf96`. Regression file `cc8348a`. |
 | D503 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:455–492 test_save_retries_after_failure Implementation `345bf96`. Regression file `cc8348a`. |
 | D504 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:317–325,391–405 test_completion_utc_rollover Implementation `345bf96`. Regression file `cc8348a`. |
-| D505 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:397–405,425–451 test_admin_reload_pending_balance and test_sighup_during_provider_call Implementation `345bf96`. Regression file `e953e11`. |
-| D506 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:356–370 test_admin_reload_during_provider_call and test_sighup_during_provider_call Implementation `345bf96`. Regression file `e953e11`. |
-| D507 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:729–747 test_admin_reload_invalid_file (malformed JSON) Implementation `345bf96`. Regression file `e953e11`. |
-| D508 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:712–719 test_admin_reload_learned_state and test_sighup_during_provider_call Implementation `345bf96`. Regression file `e953e11`. |
-| D509 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:729–737 test_admin_reload_invalid_file (missing path) Implementation `345bf96`. Regression file `e953e11`. |
+| D505 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:427–437,455–492 test_admin_reload_pending_balance and test_sighup_during_provider_call Implementation `345bf96`. Regression file `e953e11`. |
+| D506 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:317–325,391–405 test_admin_reload_during_provider_call and test_sighup_during_provider_call Implementation `345bf96`. Regression file `e953e11`. |
+| D507 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:739–755 test_admin_reload_invalid_file (malformed JSON) Implementation `345bf96`. Regression file `e953e11`. |
+| D508 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:720–728 test_admin_reload_learned_state and test_sighup_during_provider_call Implementation `345bf96`. Regression file `e953e11`. |
+| D509 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:739–755 test_admin_reload_invalid_file (missing path) Implementation `345bf96`. Regression file `e953e11`. |
 | D009 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:895–907,1270–1286 test_duplicate_ids_remain_independently_cancellable (queued and concurrent) Implementation `345bf96`. Regression file `519cd33`. |
 | D023 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:812–845 test_failed_drain_publication (both actions and transports, retry and restart) Implementation `345bf96`. Regression file `cc8348a`. |
 | D236 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2155–2176 test_stream_selection_failure_returns_only_slot Implementation `345bf96`. Regression file `45dfcf9`. |
