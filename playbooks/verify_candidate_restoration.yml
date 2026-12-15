@@ -26,6 +26,7 @@
           - "{{ lookup('file', playbook_dir ~ '/../evaluations/engx/verify_production_recovery.py') }}"
         stdin: >-
           {{ {'workers': llama_cpp_container_workers,
+              'configured_gateway_workers': orchestrator_gateway_workers | length,
               'expected_gateway_workers': orchestrator_gateway_production_worker_count
                                           | default(llama_cpp_container_workers | length) | int,
               'gateway_port': orchestrator_gateway_port,
@@ -52,11 +53,19 @@
           - -c
           - "{{ lookup('file', playbook_dir ~ '/../evaluations/engx/verify_production_gateway.py') }}"
         stdin: >-
+          {%- set ns = namespace(workers={}) -%}
+          {%- for w in orchestrator_gateway_workers -%}
+          {%- set ns.workers = dict(ns.workers, **{w.worker_id:
+                {'pool': w.pool, 'model': w.public_model_id, 'stopped': w.state | default('started') == 'stopped'}}) -%}
+          {%- endfor -%}
           {{ {'qualification': verification_credentials.results[0].content | b64decode | trim,
               'admin': verification_credentials.results[1].content | b64decode | trim,
               'base': 'https://' ~ orchestrator_gateway_remote_host ~ ':' ~ orchestrator_gateway_remote_port,
               'ca': '/home/mike/.config/nexus/t5820-gateway-ca.crt',
-              'worker_ids': orchestrator_gateway_workers | map(attribute='worker_id') | list,
+              'workers': ns.workers,
+              'replaced': llama_cpp_container_candidate_profiles[candidate].replaces_gateway_worker_id,
+              'probe_pools': {'engineering/lead': orchestrator_gateway_model_aliases['engineering/lead'].pool,
+                              'engineering/deep': orchestrator_gateway_model_aliases['engineering/deep'].pool},
               'probe_id': candidate_run_id | default('standalone-recovery-verification'),
               'appliance': production_verification.stdout | from_json} | to_json }}
       delegate_to: localhost

@@ -9,6 +9,14 @@ import urllib.request
 import uuid
 
 
+def check_scheduler(scheduler: dict, inputs: dict) -> None:
+    active = int(inputs.get("expected_gateway_workers", len(inputs["workers"])))
+    configured = int(inputs.get("configured_gateway_workers", active))
+    for field, expected in (("available_workers", active), ("configured_workers", configured)):
+        if type(scheduler.get(field)) is not int or scheduler[field] != expected:
+            raise AssertionError(f"unexpected {field}, expected {expected}")
+
+
 def main():
     inputs = json.load(sys.stdin)
     base = "http://127.0.0.1:" + str(inputs["gateway_port"])
@@ -27,32 +35,38 @@ def main():
         output = subprocess.check_output(["systemctl", "show", worker["service_name"],
             "--property=ActiveState,SubState,MainPID,NRestarts,ActiveEnterTimestamp,ExecMainStartTimestamp"], text=True)
         state = dict(line.split("=", 1) for line in output.splitlines())
-        assert state["ActiveState"] == "active" and int(state["MainPID"]) > 0, worker["service_name"]
+        if state["ActiveState"] != "active" or int(state["MainPID"]) <= 0:
+            raise AssertionError(worker["service_name"])
         services[worker["service_name"]] = state
     candidates = subprocess.check_output(["systemctl", "list-units", "--all", "--plain", "--no-legend",
                                           "aihost-llama-candidate*.service"], text=True)
-    assert not any(" running " in line or " activating " in line for line in candidates.splitlines()), candidates
+    if any(" running " in line or " activating " in line for line in candidates.splitlines()):
+        raise AssertionError(candidates)
     health = request("/health?strict=true")
-    expected_workers = int(inputs.get("expected_gateway_workers", len(inputs["workers"])))
-    assert health["scheduler"]["available_workers"] == expected_workers, health["scheduler"]
-    assert health["scheduler"]["configured_workers"] == expected_workers
+    check_scheduler(health["scheduler"], inputs)
     registry_digest = hashlib.sha256(Path("/etc/local-ai/orchestrator/clients.json").read_bytes()).hexdigest()
     gateway = subprocess.check_output(["systemctl", "show", "aihost-orchestrator-gateway.service",
                                        "--property=ActiveState,WorkingDirectory"], text=True)
-    assert "ActiveState=active" in gateway
-    expected_release = inputs["gateway_release"]
-    assert "WorkingDirectory=" + expected_release in gateway
+    properties = dict(line.split("=", 1) for line in gateway.splitlines() if "=" in line)
+    if properties.get("ActiveState") != "active":
+        raise AssertionError("gateway is not active")
+    release = properties.get("WorkingDirectory")
+    if not release or release != inputs["gateway_release"]:
+        raise AssertionError("gateway release directory mismatch")
+    kernel = subprocess.check_output(["uname", "-r"], text=True).strip()
     before = inputs.get("baseline")
     if before:
-        assert before["registry_sha256"] == registry_digest, "client registry changed"
+        if before["registry_sha256"] != registry_digest:
+            raise AssertionError("client registry changed")
         for name, state in services.items():
-            if name != inputs["replaced_service"]:
-                assert state == before["services"][name], "unaffected worker changed"
-        assert before["kernel"] == subprocess.check_output(["uname", "-r"], text=True).strip()
+            if name != inputs["replaced_service"] and state != before["services"][name]:
+                raise AssertionError("unaffected worker changed")
+        if before["kernel"] != kernel:
+            raise AssertionError("kernel changed")
     print(json.dumps({"checked_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        "services": services, "gateway_release": expected_release,
+        "services": services, "gateway_release": release,
         "registry_sha256": registry_digest, "scheduler": health["scheduler"],
-        "kernel": subprocess.check_output(["uname", "-r"], text=True).strip(),
+        "kernel": kernel,
         "appliance_verified": True}, sort_keys=True))
 
 

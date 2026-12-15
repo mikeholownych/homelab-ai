@@ -8,6 +8,9 @@ import urllib.request
 
 def main():
     inputs = json.load(sys.stdin)
+    appliance = inputs.get("appliance")
+    if not isinstance(appliance, dict) or appliance.get("appliance_verified") is not True:
+        raise AssertionError("missing successful appliance verification")
     context = ssl.create_default_context(cafile=inputs["ca"])
 
     def request(path, key, body=None):
@@ -19,31 +22,64 @@ def main():
             return json.load(response)
     models = request("/v1/models", inputs["qualification"])["data"]
     ids = [model["id"] for model in models]
-    assert not any(model.startswith("candidate/") for model in ids), ids
+    if any(model.startswith("candidate/") for model in ids):
+        raise AssertionError("candidate model still advertised")
     workers = request("/admin/workers", inputs["admin"])["workers"]
-    assert set(workers) == set(inputs["worker_ids"]), list(workers)
-    assert all(w.get("drain", {}).get("state") != "drained" for w in workers.values())
+    inventory = inputs["workers"]
+    if set(workers) != set(inventory):
+        raise AssertionError("gateway worker set mismatch")
+    active = {}
+    for worker_id, detail in workers.items():
+        drain = detail.get("drain") if isinstance(detail, dict) else None
+        if (not isinstance(drain, dict) or detail.get("registered") is not True
+                or drain.get("state") != "active" or drain.get("since", False) is not None
+                or type(drain.get("inflight")) is not int or drain["inflight"] < 0):
+            raise AssertionError(f"invalid registration or drain status for {worker_id}")
+        worker = inventory[worker_id]
+        if (detail.get("expected_state") == "stopped") != worker["stopped"]:
+            raise AssertionError(f"unexpected worker state for {worker_id}")
+        expected_reason = "operator_stopped" if worker["stopped"] else None
+        if "blocked_reason" not in detail or detail["blocked_reason"] != expected_reason:
+            raise AssertionError(f"unexpected admission status for {worker_id}")
+        if not worker["stopped"]:
+            active[worker_id] = worker
+
+    replaced = active[inputs["replaced"]]
+    if not {"engineering/lead", "engineering/deep"}.issubset(inputs["probe_pools"]):
+        raise AssertionError("missing production alias")
+    probes = {}
+    for alias, pool in inputs["probe_pools"].items():
+        models_in_pool = {w["model"] for w in active.values() if w["pool"] == pool}
+        if len(models_in_pool) != 1:
+            raise AssertionError(f"ambiguous or missing production model for {alias}")
+        probes[alias] = models_in_pool.pop()
+    probes[replaced["model"]] = replaced["model"]
     completions = []
     probe_id = inputs["probe_id"]
-    for model in ["engineering/lead", "engineering/deep"]:
-        assert model in ids, ids
+    for model, expected in probes.items():
+        if model not in ids:
+            raise AssertionError(f"missing production model {model}")
         payload = {
             "model": model, "cache": False, "messages": [
                 {"role": "system", "content": "Reply with exactly READY."},
                 {"role": "user", "content": "Recovery verifier " + probe_id + ". Reply with exactly READY."}],
             "temperature": 0, "max_tokens": 128, "grammar": 'root ::= "READY"'}
         response = request("/v1/chat/completions", inputs["qualification"], payload)
-        choice = response["choices"][0]
+        choices = response.get("choices")
+        if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
+            raise RuntimeError("expected a single choice from the production gateway")
+        choice = choices[0]
         content = choice["message"].get("content") or ""
-        evidence = {"model": model, "finish_reason": choice.get("finish_reason"),
+        evidence = {"model": model, "observed_model": response.get("model"),
+            "finish_reason": choice.get("finish_reason"),
             "content_chars": len(content), "content_sha256": hashlib.sha256(content.encode()).hexdigest(),
             "reasoning_chars": len(choice["message"].get("reasoning_content") or ""),
             "request_sha256": hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest(),
-            "passed": content.strip() == "READY" and choice.get("finish_reason") == "stop"}
+            "passed": response.get("model") == expected and content.strip() == "READY" and choice.get("finish_reason") == "stop"}
         if not evidence["passed"]:
             raise RuntimeError(json.dumps(evidence, sort_keys=True))
         completions.append(evidence)
-    print(json.dumps({**inputs["appliance"], "gateway_workers": workers,
+    print(json.dumps({**appliance, "gateway_workers": workers,
                       "completions": completions, "tls_verified": True, "production_verified": True}))
 
 

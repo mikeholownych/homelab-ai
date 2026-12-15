@@ -1,6 +1,8 @@
 """R4 candidate swaps restore production capacity when they fail part-way (2026-10-10: the lead pool stayed down)."""
+import json
 from pathlib import Path
 
+import pytest
 import yaml
 
 PLAY = yaml.safe_load((Path(__file__).resolve().parents[1] / "playbooks/candidate.yml").read_text())[0]
@@ -26,3 +28,197 @@ def test_production_configuration_is_remembered_before_the_merge_and_restored_on
     assert [t["ansible.builtin.include_role"]["name"] for t in rescue if "ansible.builtin.include_role" in t] == [
         "llama_cpp_container", "orchestrator_gateway"]
     assert "ansible.builtin.fail" in rescue[-1]  # the run still fails: a restored abort is not a success
+
+
+def restoration_inputs():
+    from jinja2 import Environment
+
+    inventory = yaml.safe_load(Path("inventory/production/host_vars/ai-5820-01.yml").read_text())
+    tasks = yaml.safe_load(Path("playbooks/verify_candidate_restoration.yml").read_text())[0]["tasks"]
+    env = Environment()
+    env.filters.update(to_json=json.dumps, from_json=json.loads, b64decode=str)
+    inventory.update(candidate=next(iter(inventory["llama_cpp_container_candidate_profiles"])),
+                     verification_stage="baseline", production_verification={"stdout": '{"appliance_verified":true}'},
+                     verification_credentials={"results": [{"content": "test"}] * 2},
+                     orchestrator_gateway_port=8010, orchestrator_gateway_release_dir="/release")
+    return [json.loads(env.from_string(task["ansible.builtin.command"]["stdin"]).render(inventory))
+            for task in tasks if "ansible.builtin.command" in task]
+
+
+def test_restoration_counts():
+    import runpy
+
+    params, _ = restoration_inputs()
+    check = runpy.run_path("evaluations/engx/verify_production_recovery.py")["check_scheduler"]
+    check({"available_workers": 3, "configured_workers": 5}, params)
+    for available, configured in [(2, 5), (3, 3), (3, 5.0)]:
+        with pytest.raises(AssertionError):
+            check({"available_workers": available, "configured_workers": configured}, params)
+
+
+@pytest.fixture
+def gateway_fixture(monkeypatch):
+    import io
+    import runpy
+
+    _, params = restoration_inputs()
+    main = runpy.run_path("evaluations/engx/verify_production_gateway.py")["main"]
+    monkeypatch.setattr("ssl.create_default_context", lambda **kwargs: None)
+    expected = {"engineering/lead": "engineering/qwen4-loom", "engineering/deep": "engineering/deep",
+                "engineering/minicpm5": "engineering/minicpm5"}
+    inventory = yaml.safe_load(Path("inventory/production/host_vars/ai-5820-01.yml").read_text())
+    workers = {w["worker_id"]: {"registered": True, "expected_state": w.get("state"),
+                                "drain": {"state": "active", "since": None, "inflight": 0}}
+               for w in inventory["orchestrator_gateway_workers"]}
+    for detail in workers.values():
+        detail["blocked_reason"] = "operator_stopped" if detail["expected_state"] == "stopped" else None
+    observed = expected.copy()
+    extra_choices = []
+
+    def respond(req, **kwargs):
+        if req.data:
+            response = {"model": observed[json.loads(req.data)["model"]],
+                        "choices": [{"message": {"content": "READY"}, "finish_reason": "stop"}] + extra_choices}
+        elif req.full_url.endswith("/workers"):
+            response = {"workers": workers}
+        else:
+            response = {"data": [{"id": model} for model in expected]}
+        return io.BytesIO(json.dumps(response).encode())
+
+    monkeypatch.setattr("urllib.request.urlopen", respond)
+
+    def verify():
+        monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(params)))
+        main()
+
+    return verify, params, expected, observed, extra_choices, workers
+
+
+def test_replaced_model_is_probed(gateway_fixture, capsys):
+    verify, _, expected, *_ = gateway_fixture
+    verify()
+    results = json.loads(capsys.readouterr().out)["completions"]
+    assert {row["model"] for row in results} == set(expected)
+    assert {row["model"]: row["observed_model"] for row in results} == expected
+
+
+def test_wrong_identity_is_rejected(gateway_fixture):
+    verify, _, expected, observed, *_ = gateway_fixture
+    for model in expected:
+        observed[model] = "wrong"
+        with pytest.raises(RuntimeError):
+            verify()
+        observed[model] = expected[model]
+
+
+def test_restoration_gateway(gateway_fixture):
+    verify, params, _, _, extra_choices, _ = gateway_fixture
+    for alias in ("engineering/lead", "engineering/deep"):
+        pool = params["probe_pools"].pop(alias)
+        with pytest.raises(AssertionError, match="missing production alias"):
+            verify()
+        params["probe_pools"][alias] = pool
+    extra_choices.append({"message": {"content": "wrong"}, "finish_reason": "stop"})
+    with pytest.raises(RuntimeError, match="single choice"):
+        verify()
+
+
+def test_incomplete_drain_is_rejected(gateway_fixture):
+    verify, *_, workers = gateway_fixture
+    for detail in [{}, {"registered": True, "drain": {"state": "active"}}]:
+        workers["b0-live-minicpm5-gpu0"] = detail
+        with pytest.raises(AssertionError):
+            verify()
+
+
+@pytest.mark.parametrize("worker,reason", [
+    ("b0-live-minicpm5-gpu0", "capacity_unknown"),
+    ("b0-live-minicpm5-gpu0", "model_identity_mismatch"),
+    ("b0-live-vllm-worker1", None),
+])
+def test_worker_admission_matches_inventory(gateway_fixture, worker, reason):
+    verify, *_, workers = gateway_fixture
+    workers[worker]["blocked_reason"] = reason
+    with pytest.raises(AssertionError, match="admission"):
+        verify()
+    del workers[worker]["blocked_reason"]
+    with pytest.raises(AssertionError, match="admission"):
+        verify()
+
+
+def test_gateway_requires_appliance_verdict(gateway_fixture):
+    verify, params, *_ = gateway_fixture
+    for verdict in ({}, {"appliance_verified": False}, {"appliance_verified": 1}):
+        params["appliance"] = verdict
+        with pytest.raises(AssertionError, match="appliance"):
+            verify()
+
+
+def test_production_topology_in_appliance_verifier(monkeypatch, capsys):
+    import io
+    import runpy
+    import subprocess
+    import sys
+    import urllib.request
+
+    params, _ = restoration_inputs()
+    main = runpy.run_path("evaluations/engx/verify_production_recovery.py")["main"]
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(params)))
+    monkeypatch.setattr(Path, "read_text", lambda self: "fixture")
+    monkeypatch.setattr(Path, "read_bytes", lambda self: b"fixture")
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **kw: io.StringIO(
+        '{"scheduler":{"available_workers":3,"configured_workers":5}}'))
+
+    def output(cmd, **kwargs):
+        if cmd[0] == "uname":
+            return "kernel"
+        if cmd[1] == "list-units":
+            return ""
+        return "ActiveState=active\nMainPID=42\nWorkingDirectory=/release"
+
+    monkeypatch.setattr(subprocess, "check_output", output)
+    main()
+    assert json.loads(capsys.readouterr().out)["appliance_verified"] is True
+
+
+def test_optimized_appliance_verification(monkeypatch, capsys):
+    import hashlib
+    import io
+    import subprocess
+    import sys
+    import urllib.request
+
+
+    source = Path("evaluations/engx/verify_production_recovery.py")
+    namespace = {"__name__": "fixture"}
+    exec(compile(source.read_text(), str(source), "exec", optimize=1), namespace)
+    monkeypatch.setattr(Path, "read_text", lambda self: "fixture")
+    monkeypatch.setattr(Path, "read_bytes", lambda self: b"fixture")
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *args, **kwargs: io.StringIO(
+        '{"scheduler":{"available_workers":1,"configured_workers":1}}'))
+    baseline = dict(registry_sha256=hashlib.sha256(b"fixture").hexdigest(), kernel="fixture",
+                    services={"worker": {"ActiveState": "active", "MainPID": "42"}})
+    params = dict(gateway_port=8010, workers={"a": {"service_name": "worker"}},
+                  replaced_service="other", gateway_release="/release", baseline=baseline)
+    for case in ("inactive", "running", "registry", "worker", "kernel", "valid"):
+        def output(cmd, **kwargs):
+            if cmd[0] == "uname":
+                return "changed" if case == "kernel" else "fixture"
+            if cmd[1] == "list-units":
+                return "candidate loaded active running fixture" if case == "running" else ""
+            if cmd[2] == "worker":
+                state = "inactive" if case == "inactive" else "active"
+                return f"ActiveState={state}\nMainPID={43 if case == 'worker' else 42}"
+            return "ActiveState=active\nWorkingDirectory=/release"
+
+        monkeypatch.setattr(subprocess, "check_output", output)
+        params["replaced_service"] = "worker" if case == "inactive" else "other"
+        params["baseline"] = dict(baseline, registry_sha256="changed") if case == "registry" else baseline
+        monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(params)))
+        if case == "valid":
+            namespace["main"]()
+            assert json.loads(capsys.readouterr().out)["appliance_verified"] is True
+        else:
+            with pytest.raises(AssertionError):
+                namespace["main"]()
+            assert not capsys.readouterr().out
