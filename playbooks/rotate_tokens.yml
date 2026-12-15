@@ -20,7 +20,9 @@
         that:
           - rotation_clients | type_debug == 'list'
           - rotation_clients | difference(supported_clients) | length == 0
-          - rotation_clients | difference(orchestrator_gateway_clients | map(attribute='client_id') | list) | length == 0
+          - >-
+            rotation_clients | difference(orchestrator_gateway_clients |
+            map(attribute='client_id') | list) | length == 0
           - rotation_clients | intersect(managed_clients) | difference(['operator']) | length == 0
           - ansible_check_mode or rotation_clients | length > 0
           - ansible_check_mode or (rotation_id is string and rotation_id is match('^[A-Za-z0-9_-]{1,64}$'))

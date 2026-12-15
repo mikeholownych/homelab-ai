@@ -20,14 +20,18 @@
 - name: Merge the routing row and certificate rule group by name
   vars:
     live_board: "{{ gateway_dashboard.content | b64decode | from_json }}"
-    source_board: "{{ lookup('ansible.builtin.file', role_path ~ '/../../observability/grafana/dashboards/aihost-inference.json') | from_json }}"
+    source_board: >-
+      {{ lookup('ansible.builtin.file', role_path ~
+      '/../../observability/grafana/dashboards/aihost-inference.json') | from_json }}
     additions: "{{ source_board.panels[-4:] }}"
     retained: "{{ live_board.panels | rejectattr('title', 'in', additions | map(attribute='title') | list) | list }}"
     live_rules: "{{ gateway_rules.content | b64decode | from_yaml }}"
     source_rules: "{{ lookup('ansible.builtin.template', 'vmalert-recording-rules.yml.j2') | from_yaml }}"
     tls_group: "{{ source_rules.groups | selectattr('name', 'equalto', 'aihost_gateway_tls') | list }}"
     other_groups: "{{ live_rules.groups | rejectattr('name', 'equalto', 'aihost_gateway_tls') | list }}"
-    merged_rules: "{{ live_rules | combine({'groups': other_groups + tls_group}) | to_nice_yaml(indent=2, sort_keys=false) }}"
+    merged_rules: >-
+      {{ live_rules | combine({'groups': other_groups + tls_group}) |
+      to_nice_yaml(indent=2, sort_keys=false) }}
   block:
     - name: Guard against panel ID collisions and missing rules
       ansible.builtin.assert:
@@ -61,6 +65,8 @@
 
     - name: Update the provisioned inference dashboard
       ansible.builtin.copy:
-        content: "{{ live_board | combine({'panels': retained + additions, 'description': source_board.description}) | to_nice_json }}"
+        content: >-
+          {{ live_board | combine({'panels': retained + additions, 'description':
+          source_board.description}) | to_nice_json }}
         dest: "{{ observability_config_dir }}/grafana/dashboards/aihost-inference.json"
         mode: "0640"

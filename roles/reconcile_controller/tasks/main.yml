@@ -68,7 +68,9 @@
   async: "{{ 0 if ansible_check_mode else 1800 }}"
   poll: 10
   register: reconcile_controller_publication
-  changed_when: reconcile_controller_publication.rc == 0 and (reconcile_controller_publication.stdout | from_json).changed
+  changed_when: >-
+    reconcile_controller_publication.rc == 0 and
+    (reconcile_controller_publication.stdout | from_json).changed
   when: not ansible_check_mode
   tags: [reconcile, controller_tools_bootstrap, controller_vllm_top_build]
 

@@ -25,5 +25,6 @@ scrape_configs:
     # gateway.prom mirrors the direct scrape. Keep exporter and host textfile metrics only.
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: '(node_.*|go_.*|process_.*|promhttp_.*|loom_.*|aihost_(gpu|hrx|llama|metrics|reconciliation)_.*|aihost_gateway_metrics_scrape_success)'
+        regex: "(node_.*|go_.*|process_.*|promhttp_.*|loom_.*|\
+          aihost_(gpu|hrx|llama|metrics|reconciliation)_.*|aihost_gateway_metrics_scrape_success)"
         action: keep

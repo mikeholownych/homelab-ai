@@ -376,7 +376,9 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, instance: a, job: node}
             exp_annotations:
-              summary: Host GPU metrics have not been refreshed for over 5 minutes (aihost-metrics.timer runs every minute)
+              summary: >-
+                Host GPU metrics have not been refreshed for over 5 minutes
+                (aihost-metrics.timer runs every minute)
       - alertname: AihostGpuNearKernelTemperatureLimit
         eval_time: 8m
         exp_alerts:

@@ -105,3 +105,29 @@ The review baseline is `6133646`. The following revisions identify the implement
 | D158 | `cacfbb1` | Gateway staging, sealing and retry |
 
 For D156, replaying the final tests on `334b2c9` yielded five failures and one pass. On `043e6db` all six passed with warnings treated as errors. The test uses simulated subprocess results. See tests/test_ci_harness_images.py:31–74 and tests/integration/baseline_container_harness.py:67–96.
+
+### D005, D157–159 installed and replay checks at 0ea1821
+
+XERJ def manifest and search "manifest digest" under ahfix6133646stage158
+both returned gateway-artifact.py:11. On T5820 and MS-S1, a read-only
+Ansible play selected the working directory of the running gateway PID,
+checked the basename against the inventory release ID and ran
+`venv/bin/python3 -B -` with tests/gateway_production_auth_probe.py on stdin.
+Both Python 3.14.4 installations accepted the valid ephemeral RS256 client
+and rejected its expired token. Both matched the checkout SHA-256 values
+for orchestrator_runtime/clients.py
+`b54797ca040d3ceba4355fc0f9e93104e852eaa0240231815dcaa218b0bdb52c`
+and gateway-requirements.lock
+`0b35e5da3a2a2be9721e6bff52be0e275ef3bfa2a7870918458d3cb93f0069a9`.
+The gateway PIDs remained 2699269 and 2050059 respectively. This validates
+the installed authentication library with synthetic credentials.
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_release_identity.py -q --tb=short`
+passed 47 cases including interrupted staging in temporary storage.
+
+### Hosted quality gate follow-up
+
+GitHub Actions job 152740014690 at 6401c2a failed Makefile:48.
+Local yamllint reproduced all 11 line-length errors across seven files.
+After folding the scalars, yaml.safe_load returned identical documents for
+each file. Promtool checked 44 rules and passed the rule fixtures. No live
+configuration changed. Hosted quality acceptance remains pending.

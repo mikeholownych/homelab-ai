@@ -85,7 +85,9 @@ groups:
           / (sum by (worker_id, instance) (rate(aihost_engine_generation_tokens_total[15m])) > 0)
       - record: aihost:gpu_temperature_headroom_celsius:min
         # Smallest gap between any sensor and its kernel-reported critical limit, per GPU.
-        expr: min by (instance, gpu) (aihost_gpu_temperature_limit_celsius - on (instance, gpu, bdf, sensor) aihost_gpu_temperature_celsius)
+        expr: >-
+          min by (instance, gpu) (aihost_gpu_temperature_limit_celsius - on (instance,
+          gpu, bdf, sensor) aihost_gpu_temperature_celsius)
       - record: aihost:gpu_vram_usage_ratio:ratio
         # Aggregate resident GPU memory as a share of the device pool (VRAM or APU GTT) per host GPU.
         expr: >-
@@ -251,9 +253,12 @@ groups:
           (histogram_quantile(0.95, sum by (instance, model, le) (rate(aihost_ttft_seconds_bucket[5m]))) >= 0)
           or sum by (instance, model) (0 * aihost_worker_info) or on() vector(0)
       - record: aihost:failover_clamp:rate5m
-        expr: |
-          (sum by (instance) (rate(aihost_auto_route_selections_total{reason=~"inflight_failover|eligible_fallback"}[5m])
+        expr: >
+          (sum by (instance)
+          (rate(aihost_auto_route_selections_total{reason=~"inflight_failover|eligible_fallback"}[5m])
+
           or rate(aihost_max_tokens_clamped_total[5m])))
+
           or sum by (instance) (0 * aihost_worker_info) or on() vector(0)
       - alert: AIHostHighTTFTAnomaly
         expr: |
@@ -279,9 +284,12 @@ groups:
         annotations:
           summary: ai-5820-01 GPU VRAM usage projected to reach 100% within six hours
       - alert: AIHostGTTHeadroomPredicted
-        expr: |
-          ((predict_linear(aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"}[2h], 21600) or vector(0)) >= 0.9)
+        expr: >
+          ((predict_linear(aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"}[2h], 21600)
+          or vector(0)) >= 0.9)
+
           and deriv(aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"}[2h]) > 0
+
           and count_over_time(aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"}[2h]) >= 120
         for: 15m
         labels: {severity: warning}

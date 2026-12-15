@@ -18,8 +18,9 @@
   ansible.builtin.copy:
     dest: /etc/default/grub.d/90-aihost-amdgpu.cfg
     mode: "0644"
-    content: |
-      GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT amdgpu.lockup_timeout={{ hrx_loom_lockup_timeout_ms | int }}"
+    content: >
+      GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT
+      amdgpu.lockup_timeout={{ hrx_loom_lockup_timeout_ms | int }}"
   register: loom_grub_args
 
 - name: Check generated boot entries for the staged timeout
