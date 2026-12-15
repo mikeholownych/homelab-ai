@@ -94,6 +94,8 @@ with (root / 'calls').open('a') as log:
 source = root / stage
 if source.is_file():
     (Path(args['candidate_evidence_root']) / (stage + '.json')).write_bytes(source.read_bytes())
+if stage == 'restored' and (root / 'substitute').exists():
+    (Path(args['candidate_evidence_root']) / 'baseline.json').write_bytes((root / 'substitute').read_bytes())
 print('PLAY RECAP ***')
 print('fixture : ok=1 changed=0 unreachable=0 failed=0 skipped=0')
 """)
@@ -147,6 +149,23 @@ print('fixture : ok=1 changed=0 unreachable=0 failed=0 skipped=0')
         archived, = evidence.glob("restored-*.json")
         self.assertEqual(archived.read_bytes(), baseline.read_bytes())
         (self.external / "restored").write_bytes(baseline.read_bytes())
+        original = evidence / "baseline.json"
+        replacement = json.dumps(dict(json.loads(baseline.read_bytes()), kernel="different"))
+        original.write_text(replacement)
+        calls.unlink()
+        result = self.run_tool("recover")
+        self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+        self.assertEqual(self.record()["phase"], "verification_failed")
+        self.assertEqual(calls.read_text().splitlines(), ["absent"])
+        original.write_bytes(baseline.read_bytes())
+        substitute = self.external / "substitute"
+        substitute.write_text(replacement)
+        result = self.run_tool("recover")
+        self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+        self.assertEqual(self.record()["phase"], "verification_failed")
+        self.assertEqual(original.read_text(), replacement)
+        substitute.unlink()
+        original.write_bytes(baseline.read_bytes())
         result = self.run_tool("recover")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.record()["phase"], "restored_verified")

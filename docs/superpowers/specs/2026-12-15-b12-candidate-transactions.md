@@ -186,3 +186,22 @@ on ai-5820-01. Seven requests covered baseline health, TLS discovery,
 worker admission, three READY probes and a second appliance-only comparison
 against that baseline. GPU 0 and GPU 1 service PIDs remained 716962 and
 716954. This check involved no candidate swap and wrote no restoration receipt.
+
+### D047/D407 baseline continuity across recovery attempts
+
+XERJ b12candidate043819 execute located candidate_recovery.py:71.
+At 7b50d058 evaluations/engx/candidate_recovery.py:261–276,292–313
+validates evidence separately. Persist the digest of the accepted baseline
+before deployment. If a different valid receipt replaces it, still run
+restoration but refuse verification. Require the same bytes after the
+verification play. An unpinned production transaction cannot certify
+restoration. Returning the original bytes permits an explicit retry.
+
+At 7b50d058 tests/test_candidate_recovery_transaction.py:157 observed
+exit 0 instead of 3 after replacing baseline.json with another valid
+receipt. The focused case passed after the fix, including substitution
+during verification and recovery after restoring the original bytes.
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_candidate_recovery_transaction.py -q --tb=short`
+passed 20 tests and 15 subtests, including SIGINT and wrapper death
+against isolated file-backed Ansible roles. Production receipt substitution
+used a simulated runner. No production candidate was installed.

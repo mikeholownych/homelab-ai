@@ -72,29 +72,35 @@ def production_verifier(root: Path, name: str) -> bool:
     return "verify_candidate_restoration.yml" in (Path(name).name, source_path(root, name).name)
 
 
-def verified_evidence(path: Path) -> bool:
+def evidence_digest(path: Path) -> str | None:
     """Require the production verifier's decisions and restoration comparison inputs."""
     if path.is_symlink() or not path.is_file():
-        return False
+        return None
     try:
-        data = json.loads(path.read_bytes())
+        raw = path.read_bytes()
+        data = json.loads(raw)
         if not isinstance(data, dict) or not all(data.get(key) is True for key in (
                 "appliance_verified", "tls_verified", "production_verified")):
-            return False
+            return None
         if not all(isinstance(data.get(key), str) and data[key].strip()
                    for key in ("kernel", "gateway_release", "registry_sha256")):
-            return False
+            return None
         services = data.get("services")
         probes = data.get("completions")
-        return (bool(re.fullmatch("[0-9a-f]{64}", data["registry_sha256"]))
+        valid = (bool(re.fullmatch("[0-9a-f]{64}", data["registry_sha256"]))
                 and isinstance(services, dict) and bool(services)
                 and all(isinstance(service, dict) and service.get("ActiveState") == "active"
                         and re.fullmatch(r"[1-9][0-9]*", str(service.get("MainPID", "")))
                         for service in services.values())
                 and isinstance(probes, list) and bool(probes)
                 and all(isinstance(probe, dict) and probe.get("passed") is True for probe in probes))
-    except (OSError, ValueError, TypeError, OverflowError):
-        return False
+        return hashlib.sha256(raw).hexdigest() if valid else None
+    except (OSError, ValueError, TypeError, OverflowError, RecursionError):
+        return None
+
+
+def verified_evidence(path: Path) -> bool:
+    return evidence_digest(path) is not None
 
 
 def executed_hosts(output) -> set[str]:
@@ -263,7 +269,8 @@ def execute(args) -> int:
             baseline_rc = play(record["baseline_playbook"], {"verification_stage": "baseline"})
             if not baseline_rc and production_verifier(root, record["verify_playbook"]):
                 baseline = state / record["run_id"] / "baseline.json"
-                if not verified_evidence(baseline):
+                record["baseline_sha256"] = evidence_digest(baseline)
+                if not record["baseline_sha256"]:
                     baseline_rc = 65
             record["baseline_returncode"] = baseline_rc
             if baseline_rc:
@@ -303,9 +310,15 @@ def execute(args) -> int:
             if production and (evidence.exists() or evidence.is_symlink()):
                 # A successful recap must not reuse a previous recovery attempt's receipt.
                 evidence.rename(evidence.with_name(f"restored-{uuid.uuid4().hex}.json"))
-            verified = play(record["verify_playbook"], {"candidate": record["candidate"]})
-            if production and not verified and not verified_evidence(evidence):
+            baseline = evidence.with_name("baseline.json")
+            expected = record.get("baseline_sha256")
+            if production and (not expected or evidence_digest(baseline) != expected):
                 verified = 65
+            else:
+                verified = play(record["verify_playbook"], {"candidate": record["candidate"]})
+                if production and not verified and (
+                        not verified_evidence(evidence) or evidence_digest(baseline) != expected):
+                    verified = 65
             record["verify_returncode"] = verified
             if verified:
                 transition("verification_failed")
