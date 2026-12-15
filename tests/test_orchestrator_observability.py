@@ -712,24 +712,35 @@ def test_health_updates_cannot_overtake_registry_write(tmp_path, monkeypatch, la
     assert runtime.health.check()[1]["workers"]["w1"]["healthy"] is latest
 
 
-def test_capacity_mismatch_survives_evidence_failure(tmp_path, monkeypatch):
+@pytest.mark.parametrize("failed_event", ["worker_capacity_changed", "worker_inventory_mismatch"])
+def test_capacity_mismatch_survives_evidence_failure(tmp_path, monkeypatch, failed_event):
     from dataclasses import replace
 
     runtime = single_worker_runtime(tmp_path)
     state = replace(runtime.capacity.state("w1"), source="observed", model_alias="other", limits_version="new")
 
-    def fail(*args, **kwargs):
-        raise OSError("offline")
+    record = runtime.registry.snapshot()[0]
+    readiness = []
+
+    def fail(event, **kwargs):
+        if event == failed_event:
+            readiness.append(runtime.health.check(strict=True)[0])
+            raise OSError("offline")
 
     with monkeypatch.context() as patch:
         patch.setattr(runtime.evidence, "append", fail)
         with pytest.raises(OSError, match="offline"):
-            runtime.capacity._apply(runtime.registry.snapshot()[0], state)
+            runtime.capacity._apply(record, state)
     request = {"model": "engineering/w1", "messages": [{"role": "user", "content": "hello"}]}
     assert runtime.complete(request)["status"] != "ok"
     assert runtime.adapters["w1"].calls == 0
     assert runtime.capacity.blocked_reason("w1") == "model_identity_mismatch"
     assert runtime.health.check(strict=True)[0] == 503
+    assert readiness == [503]
+    runtime.capacity._apply(record, replace(state, model_alias=record["model_id"], limits_version="correct"))
+    assert runtime.health.check(strict=True)[0] == 200
+    assert runtime.complete(request)["status"] == "ok"
+    assert runtime.adapters["w1"].calls == 1
 
 
 def test_recovery_evidence_alone_is_not_an_action(tmp_path, monkeypatch):
