@@ -274,3 +274,20 @@ on 0b9fabd. With evaluations/engx/report.py:51–65,85–90,137–144,
 `.venv/bin/pytest tests/test_evaluation_reporting.py -q --tb=short`
 passed all 28 tests. The comparison's terminal class column now has
 a fourth count for unavailable evidence.
+
+## D146 and D148 terminal ordering
+
+A single-choice probe must reject data after DONE, additional choices
+after a finish, ambiguous JSON fields and invalid choice indexes. Permit
+a usage-only trailer before DONE. Invalid streams retain HTTP status but
+contribute no latency samples.
+
+XERJ ahb07drain82173 returned runtime.py:2337 telemetry. Local decoders at
+evaluations/engx/gateway_load.py:64 and gateway_sustained_probe.py:137
+now use probe_stream.py:15 onward. At 5e2034c the sustained probe accepted
+content following DONE. A string completion count also raised TypeError
+during latency calculation before usage validation. The offline matrix in
+tests/test_gateway_sustained_probe.py:426 covers both consumers and the
+latency summary. All 27 cases passed with
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_sustained_probe.py -q --tb=short`.
+No live workload was issued.

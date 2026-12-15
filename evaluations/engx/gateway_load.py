@@ -19,6 +19,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from controlled_probe import Gateway  # noqa: E402
 
+if __package__:
+    from .probe_stream import decode_frame
+else:
+    from probe_stream import decode_frame
+
 LEVELS = (1, 2, 4)
 PER_LEVEL = 3
 MAX_REQUESTS = 40
@@ -56,7 +61,8 @@ def stream_request(gateway, prompt, max_tokens=128, messages=None, tools=None, r
                     continue
                 if not line.startswith("data:"):
                     continue
-                chunk = json.loads(line[5:])
+                chunk = decode_frame(line[5:], finished=row["finish_reason"] is not None,
+                                     done=bool(row["done_count"]))
                 if "error" in chunk:
                     row["failure_class"] = "stream_error"
                     continue

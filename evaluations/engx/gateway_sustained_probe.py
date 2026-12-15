@@ -19,6 +19,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+if __package__:
+    from .probe_stream import decode_frame
+else:
+    from probe_stream import decode_frame
+
 
 # Leave a small margin because the deadline is established before the summary's duration clock starts.
 DURATION_SECONDS = 1810
@@ -129,7 +134,7 @@ def request_once(base: str, context: ssl.SSLContext, token: str, model: str, req
                     if payload == "[DONE]":
                         done_count += 1
                         continue
-                    chunk = json.loads(payload)
+                    chunk = decode_frame(payload, finished=bool(finish_reasons), done=bool(done_count))
                     if "error" in chunk:
                         row["failure_class"] = "stream_error"
                         continue

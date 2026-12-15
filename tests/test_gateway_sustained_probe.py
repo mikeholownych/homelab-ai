@@ -421,3 +421,39 @@ def test_empty_text_stream_excluded_from_load_latency():
     summary = load.summarize([empty, tool])
     assert summary["statuses"] == {"200": 2}
     assert summary["wall_p95"] == 1
+
+
+def test_probe_terminal_order_and_identity(monkeypatch):
+    import io
+    from types import SimpleNamespace
+    import gateway_load as load
+    import gateway_breakpoint_probe as breakpoint
+
+    gateway = SimpleNamespace(model="test", headers={}, base="https://offline", context=None, timeout=1)
+    final = '{"choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":"stop"}]}'
+    usage = '{"choices":[],"usage":{"completion_tokens":2}}'
+    for frames, valid in [
+        ([final, usage, "[DONE]"], True),
+        (["[DONE]", final], False),
+        ([final, "[DONE]", usage], False),
+        ([final, final, "[DONE]"], False),
+        ([final, usage.replace(":2", ":\"two\""), "[DONE]"], False),
+        ([final.replace('"stop"', '["stop"]'), "[DONE]"], False),
+        ([final.replace('"stop"', '"error","finish_reason":"stop"'), "[DONE]"], False),
+        ([final.replace('"index":0', '"index":false'), "[DONE]"], False),
+        ([final.replace('"index":0,', ''), final, "[DONE]"], False),
+    ]:
+        def response(*args, **kwargs):
+            stream = io.BytesIO("".join(f"data: {frame}\n\n" for frame in frames).encode())
+            stream.status = 200
+            stream.headers = {"X-AIHost-Route": "worker=a;fallback=false"}
+            return stream
+
+        monkeypatch.setattr(probe.urllib.request, "urlopen", response)
+        sustained = probe.request_once(gateway.base, None, "", "test", "id", probe.profiles()[0], True, "a")
+        graded = breakpoint.grade_response(load.stream_request(gateway, "test"), "a")
+        assert sustained["passed"] is valid, frames
+        assert graded["passed"] is valid, frames
+        summary = load.summarize([graded])
+        assert summary["statuses"] == {"200": 1}
+        assert (summary["wall_p50"] is not None) is valid
