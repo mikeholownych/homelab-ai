@@ -987,3 +987,32 @@ def test_runner_interruption_before_exit_cannot_certify_recap(tmp_path):
     assert "exit_code" not in metadata
     write_json(tmp_path / "ansible-run.json", dict(metadata, exit_code=0))
     assert finalize_run(*args)[0] == 0
+
+
+def test_null_runner_recap_requires_current_log(tmp_path):
+    from scripts.finalize_evidence import finalize_run
+
+    metadata = execution_fixture(tmp_path)
+    runner = tmp_path / "ansible-run.json"
+    write_json(runner, dict(metadata, recap=None))
+    raw = runner.read_bytes()
+    log = tmp_path / "ansible.log"
+    original = log.read_text()
+    for ok in (12, 13, None):
+        if ok is None:
+            log.unlink()
+        else:
+            log.write_text(original.replace("ok=12", f"ok={ok}"))
+        code, _ = finalize_run(tmp_path, REPO_ROOT, REPO_ROOT / "schemas")
+        manifest = load_json(tmp_path / "manifest.json")
+        recap = manifest["run"]["ansible"]["recap"]
+        if ok is None:
+            assert code == 1
+            assert manifest["status"] == "incomplete"
+            assert recap is None
+        else:
+            assert code == 0
+            counts = dict(ok=ok, changed=3, unreachable=0, failed=0, skipped=2, rescued=0, ignored=0)
+            assert recap == {"hosts": {"ai-p620-01": counts}, "totals": counts}
+        assert runner.read_bytes() == raw
+        subprocess.run(["sha256sum", "--quiet", "-c", "SHA256SUMS"], cwd=tmp_path, check=True)
