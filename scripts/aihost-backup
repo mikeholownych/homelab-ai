@@ -15,8 +15,24 @@ ROOT = HOME / ".local/share/aihost"
 SOURCES = [ROOT / "pki", Path("/var/log/local-ai/rca"), Path("/var/log/local-ai/remediation")]
 
 
-def encrypt(sources: list[Path], dest: Path, key: Path) -> None:
+def is_archive(path: Path, key_info: os.stat_result | None = None) -> bool:
+    candidate = path.lstat()
+    if not stat.S_ISREG(candidate.st_mode):
+        return False
+    # An archive-shaped name is never sufficient authority to prune the key.
+    if key_info is not None and os.path.samestat(candidate, key_info):
+        return False
+    pattern = "aihost-%Y%m%dT%H%M%S%fZ.tar.gz.enc"
+    try:
+        stamp = datetime.strptime(path.name, pattern)
+    except ValueError:
+        return False
+    return stamp.strftime(pattern) == path.name
+
+
+def encrypt(sources: list[Path], dest: Path, key: Path, directory_fd: int) -> None:
     command = ["openssl", "enc", "-aes-256-cbc", "-pbkdf2", "-salt", "-pass"]
+    info = None
     if not os.environ.get("AIHOST_BACKUP_KEY_FILE") and os.environ.get("AIHOST_BACKUP_PASSPHRASE"):
         command.append("env:AIHOST_BACKUP_PASSPHRASE")
     else:
@@ -37,8 +53,13 @@ def encrypt(sources: list[Path], dest: Path, key: Path) -> None:
         if proc.returncode:
             raise ValueError("encryption failed")
         os.fsync(output.fileno())
-        os.link(output.name, dest / f"aihost-{stamp}.tar.gz.enc")
-    for old in sorted(dest.glob("aihost-????????T????????????Z.tar.gz.enc"))[:-8]:
+        current = dest / f"aihost-{stamp}.tar.gz.enc"
+        os.link(output.name, current)
+    # Persist the new name before pruning any previous recovery point.
+    os.fsync(directory_fd)
+    # Reserve one slot for this run even if the controller clock moved backwards.
+    previous = (path for path in dest.glob("aihost-*.tar.gz.enc") if path != current and is_archive(path, info))
+    for old in sorted(previous)[:-7]:
         old.unlink()
 
 
@@ -65,7 +86,7 @@ def main() -> None:
     fd = os.open(args.dest_dir, os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        encrypt(sources, args.dest_dir, key)
+        encrypt(sources, args.dest_dir, key, fd)
     finally:
         os.close(fd)
 

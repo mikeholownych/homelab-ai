@@ -48,21 +48,14 @@
       args:
         executable: /usr/bin/python3
       register: rotated
-      changed_when: rotated.stdout | trim == 'changed'
+      changed_when: (rotated.stdout | from_json).changed
       when: not ansible_check_mode
       no_log: true
       diff: false
 
-    - name: Detect an interrupted reload
-      ansible.builtin.stat:
-        path: /etc/local-ai/orchestrator/clients/.reload-pending
-        get_checksum: false
-      register: pending
-      when: not ansible_check_mode
-
     - name: Signal SIGHUP to reload the digest registry
       ansible.builtin.command: systemctl reload aihost-orchestrator-gateway
-      when: not ansible_check_mode and pending.stat.exists
+      when: not ansible_check_mode and (rotated.stdout | from_json).pending | length > 0
 
     - name: Read selected credentials for post-reload checks
       ansible.builtin.slurp:
@@ -93,10 +86,13 @@
       when: not ansible_check_mode
 
     - name: Complete verified reload
-      ansible.builtin.file:
-        path: /etc/local-ai/orchestrator/clients/.reload-pending
-        state: absent
-      when: not ansible_check_mode and pending.stat.exists
+      ansible.builtin.script: >-
+        files/rotate_clients.py --complete {{ (rotated.stdout | from_json).pending | quote }}
+      args:
+        executable: /usr/bin/python3
+      register: completed
+      changed_when: completed.stdout | trim == 'completed'
+      when: not ansible_check_mode and (rotated.stdout | from_json).pending | length > 0
 
     - name: Deliver rotated notifier authentication to Grafana
       when: "'vmalert' in rotation_clients and not ansible_check_mode"

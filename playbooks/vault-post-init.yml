@@ -117,7 +117,7 @@
         vault_platform_credentials_secret_id_source: "{{ vault_post_init_handoff_dir }}/approle/secret-id"
         vault_platform_credentials_opencode_env_path: /home/mike/.config/opencode/t5820-vault.env
 
-- name: Install backup AppRole handoff only when post-init created a new one
+- name: Reconcile backup AppRole handoff after workload delivery
   hosts: localhost
   connection: local
   gather_facts: false
@@ -131,5 +131,4 @@
         vault_snapshot_backup_role_id_source: "{{ vault_post_init_handoff_dir }}/snapshot-approle/role-id"
         vault_snapshot_backup_secret_id_source: "{{ vault_post_init_handoff_dir }}/snapshot-approle/secret-id"
         vault_snapshot_backup_passphrase_source: "{{ vault_post_init_handoff_dir }}/vault-backup-passphrase"
-      when: >-
-        (hostvars['localhost']['vault_post_init_result']['stdout'] | from_json).snapshot_handoff_changed
+        vault_snapshot_backup_run_now: false
