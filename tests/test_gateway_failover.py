@@ -197,12 +197,33 @@ def test_no_capacity_recovery_without_success(gateway, monkeypatch, reason):
         }[reason]
         if reason == "quota":
             assert result["failure_class"] == "pool_quota_exceeded"
-        assert admission.inflight("lead") == 0
-    assert admission.limit("lead") == 1
+        assert admission.inflight("lead") == gateway.inflight_count() == 0
+        assert admission.limit("lead") == 1
     monkeypatch.undo()
-    for _ in range(admission.aimd_increase_after):
+    threshold = admission.aimd_increase_after
+    for successes in range(1, threshold + 1):
+        assert gateway.complete(shared_request())["status"] == "ok"
+        assert admission.limit("lead") == (2 if successes == threshold else 1)
+
+
+def test_cancellation_preserves_partial_capacity_recovery(gateway, monkeypatch) -> None:
+    from orchestrator_runtime.stream_adapter import RequestCancelled
+    from tests.test_gateway_fast_admission import hold
+
+    admission = gateway.admission
+    admission.set_slots("lead", 4)
+    hold(gateway, "lead")
+    admission.release("lead", ok=False)
+    for _ in range(admission.aimd_increase_after - 1):
         assert gateway.complete(shared_request())["status"] == "ok"
     assert admission.limit("lead") == 2
+    with monkeypatch.context() as patch:
+        patch.setattr(gateway.adapters["lead"], "complete", Mock(side_effect=RequestCancelled()))
+        assert gateway.complete(shared_request())["status"] == "cancelled"
+    assert admission.inflight("lead") == gateway.inflight_count() == 0
+    assert admission.limit("lead") == 2
+    assert gateway.complete(shared_request())["status"] == "ok"
+    assert admission.limit("lead") == 3
 
 
 @pytest.fixture
