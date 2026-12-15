@@ -328,3 +328,150 @@ def test_admin_api_endpoints_and_web_console(tmp_path):
     # A token in the query string is never accepted for admin auth
     res_query = client.get(f"/admin?token={admin_token}")
     assert res_query.status_code == 401
+
+
+@pytest.fixture
+def reload_gateway(tmp_path, monkeypatch):
+    path = tmp_path / "clients.json"
+    path.write_text(json.dumps({"clients": [{"client_id": "app", "token_sha256": "a" * 64,
+                                             "scopes": ["workload"]}]}))
+    monkeypatch.setenv("ORCHESTRATOR_CLIENTS_FILE", str(path))
+    monkeypatch.setenv("ORCHESTRATOR_ROUTES", json.dumps([{"id": "new", "pool": "aux"}]))
+    monkeypatch.setenv("ORCHESTRATOR_MODEL_ALIASES", "{}")
+    monkeypatch.delenv("ORCHESTRATOR_POOL_QUALITY_WEIGHTS", raising=False)
+    rt = OrchestratorRuntime(
+        CapabilityRegistry([make_worker("one"), make_worker("two", "aux")]),
+        {"one": InMemoryAdapter("lead"), "two": InMemoryAdapter("aux")},
+        EvidenceStore(tmp_path / "events.jsonl"), router=Router([RouteRule("old", "lead")]))
+    rt.clients = ClientRegistry.from_file(path)
+    return rt, path
+
+
+@pytest.mark.parametrize("missing", [True, False])
+def test_invalid_registry_keeps_routes_and_cache(reload_gateway, missing):
+    rt, path = reload_gateway
+    router, generation = rt.router, rt._cache_namespace
+    if missing:
+        path.unlink()
+    else:
+        path.write_text("{")
+    with pytest.raises((FileNotFoundError, ValueError)):
+        rt.reload_config()
+    assert rt.router is router and rt.router.rules[0].pool == "lead"
+    assert rt._cache_namespace == generation
+
+
+def test_admin_reload_retains_usage_and_updates_handler_registry(reload_gateway):
+    rt, path = reload_gateway
+    handlers = rt.clients
+    client = handlers.clients()[0]
+    handlers.admit(client)
+    handlers.charge_tokens(client, 73)
+    path.write_text(path.read_text().replace("a" * 64, "b" * 64))
+    rt.reload_config()
+    assert rt.clients.usage("app")["tokens_today"] == 73
+    assert handlers.clients()[0].token_sha256 == "b" * 64
+
+
+def test_admin_reload_preserves_route_measurements(reload_gateway):
+    rt, _ = reload_gateway
+    rt.router.quality_model.weights["aux"] = 9
+    rt.router.latency_tracker.record("two", "aux", 0.045)
+    rt.reload_config()
+    assert rt.router.quality_model.quality_weight("aux") == 9
+    assert rt.router.latency_tracker.snapshot()["pools"]["aux"]["samples"] == 1
+
+
+def test_in_place_reload_changes_cached_answer(reload_gateway):
+    rt, _ = reload_gateway
+    body = {"model": "engineering/shared", "temperature": 0, "messages": [{"role": "user", "content": "hi"}]}
+    assert rt.complete(body)["response"]["choices"][0]["message"]["content"] == "lead"
+    assert rt.complete(body)["headers"]["X-AIHost-Cache"] == "HIT"
+    rt.reload_configuration(routes=[{"id": "next", "pool": "aux"}])
+    result = rt.complete(body)
+    assert result["response"]["choices"][0]["message"]["content"] == "aux"
+    assert result["headers"]["X-AIHost-Cache"] == "MISS"
+
+
+def test_route_failure_keeps_existing_clients(reload_gateway):
+    rt, path = reload_gateway
+    path.write_text(path.read_text().replace("a" * 64, "b" * 64))
+    with pytest.raises(ValueError, match="unregistered"):
+        rt.reload_configuration(clients_file=path, routes=[{"id": "missing", "pool": "unknown"}])
+    assert rt.clients.clients()[0].token_sha256 == "a" * 64
+    assert rt.router.rules[0].pool == "lead"
+
+
+def test_reload_explicit_quality_change_keeps_history(reload_gateway, monkeypatch):
+    rt, _ = reload_gateway
+    rt.router.latency_tracker.record("two", "aux", 0.1)
+    monkeypatch.setenv("ORCHESTRATOR_POOL_QUALITY_WEIGHTS", '{"aux": 7}')
+    rt.reload_config()
+    assert rt.router.quality_model.quality_weight("aux") == 7
+    assert rt.router.latency_tracker.snapshot()["pools"]["aux"]["samples"] == 1
+
+
+@pytest.mark.parametrize("invalid", [
+    {"token_sha256": "z" * 64},
+    {"client_id": None}, {"client_id": "  "}, {"client_id": 7},
+    {"scopes": {"workload": True}}, {"scopes": [None]},
+    {"allowed_models": "shared"}, {"allowed_models": [1]},
+    {"allowed_pools": {"aux": True}}, {"allowed_pools": [" "]},
+    {"max_context_tokens": "128"}, {"max_context_tokens": True}, {"max_context_tokens": -1},
+    {"quota": []},
+    {"quota": {"requests_per_minute": "60"}},
+    {"quota": {"models": {"shared": {"tokens_per_day": False}}}},
+    {"quota": {"pools": {"aux": -1}}},
+    {"quota": {"pools": []}},
+])
+def test_bad_client_record_preserves_live_configuration(reload_gateway, invalid):
+    rt, path = reload_gateway
+    body = {"model": "engineering/shared", "temperature": 0, "messages": [{"role": "user", "content": "hi"}]}
+    assert rt.complete(body)["headers"]["X-AIHost-Cache"] == "MISS"
+    client = rt.clients.clients()[0]
+    rt.clients.charge_tokens(client, 73)
+    config = json.loads(path.read_text())
+    config["clients"][0].update(invalid)
+    path.write_text(json.dumps(config))
+    with pytest.raises(ValueError):
+        rt.reload_config()
+    assert rt.router.rules[0].pool == "lead"
+    assert rt.clients.clients()[0] is client
+    assert rt.clients.usage("app")["tokens_today"] == 73
+    result = rt.complete(body)
+    assert result["headers"]["X-AIHost-Cache"] == "HIT"
+    assert result["response"]["choices"][0]["message"]["content"] == "lead"
+
+
+@pytest.mark.parametrize("config", [{}, {"clients": {}}, {"clients": [None]}, {"clients": []}])
+def test_reload_requires_explicit_client_list(reload_gateway, config):
+    rt, path = reload_gateway
+    path.write_text(json.dumps(config))
+    if config == {"clients": []}:
+        assert rt.reload_config()["clients_count"] == 0
+        assert rt.clients.clients() == []
+    else:
+        with pytest.raises(ValueError):
+            rt.reload_config()
+        assert rt.clients.clients()[0].client_id == "app"
+        assert rt.router.rules[0].pool == "lead"
+
+
+def test_reload_accepts_jwt_only_registry(reload_gateway):
+    rt, path = reload_gateway
+    path.write_text(json.dumps({"jwt_secret": "fixture-only" * 4}))
+    assert rt.reload_config()["clients_count"] == 0
+    assert rt.clients.jwt_secret == "fixture-only" * 4
+
+
+def test_reload_preserves_explicit_empty_allowlists_and_zero_context(reload_gateway):
+    rt, path = reload_gateway
+    original = rt.clients.clients()[0]
+    assert original.permits_model("shared") and original.permits_pool("aux")
+    config = json.loads(path.read_text())
+    config["clients"][0].update(allowed_models=[], allowed_pools=[], max_context_tokens=0)
+    path.write_text(json.dumps(config))
+    rt.reload_config()
+    updated = rt.clients.clients()[0]
+    assert not updated.permits_model("shared") and not updated.permits_pool("aux")
+    assert updated.max_context_tokens == 0
