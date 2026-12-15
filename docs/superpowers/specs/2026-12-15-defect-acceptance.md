@@ -93,6 +93,20 @@ python -m pytest tests/test_gateway_activation_journal.py -q --tb=short -k 'firs
 
 The interrupted restored-receipt cleanup control passed on both revisions. All 22 selected cases passed with the installed bytes. In the checkout, `TMPDIR=/dev/shm PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_activation_journal.py -q --tb=short` passed 38 tests. Service operations were simulated. Production journals were read only. Independent review remains open.
 
+### B05 fencing replay on 15 December 2026
+
+Both installed controller snapshots matched `ba546b5` for deployment_fence.py, lease_condition.py, tasks/reliability_fence.yml and tests/test_reliability_fence.py. In an isolated export of the first three files from `6133646` with the current test file, run:
+
+```sh
+python -m pytest tests/test_reliability_fence.py -q --tb=short -k 'maximum_lease or promotion_failure or failed_preflight or interrupted_promotion'
+```
+
+- D402 and D046 describe the identical 7200-second lease with a one-second backward clock step. The baseline returned allow at 99 after reservation at 100. The current test at tests/test_reliability_fence.py:251–256 verifies skip, rejects scheduled access and allows expiry at 7300. The additional live-clock fixture requires a newer API and contributes no baseline failure.
+- D403 reproduced four failed promotion attempts that changed golden pins and four interrupted promotions that lost the old state when the simulated runtime directory disappeared. The current tests check restoration, including original absence, and successful retry.
+- D404 reproduced incorrect ownership after cancelling a renewal. A separate local Ansible replay used a temporary inventory alias, local connection, disposable runtime and configuration paths, and a systemctl stub reporting active. Both plays exited 2 without staging pins. The baseline left its reservation. The installed version ran the rescue once and removed its reservation before failing.
+
+The T5820 snapshot passed 37 cases with `PYTHONDONTWRITEBYTECODE=1 .venv/bin/pytest tests/test_reliability_fence.py -q --tb=short -p no:cacheprovider`. The tests used temporary state. No production lease, clock or pin was changed. Physical reboot and independent review remain unverified.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
