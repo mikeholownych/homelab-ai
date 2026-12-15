@@ -2,7 +2,7 @@
 - name: Require fresh healthy telemetry with unchanged drain ownership
   ansible.builtin.uri:
     url: "{{ r5_base }}/health"
-    headers: &auth
+    headers:
       Authorization: "Bearer {{ r5_token.content | b64decode | trim }}"
     ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
     follow_redirects: none
@@ -21,7 +21,9 @@
 
 - name: Readmit only the verified R5 targets
   ansible.builtin.uri:
-    headers: *auth
+    headers:
+      Authorization: "Bearer {{ r5_token.content | b64decode | trim }}"
+      X-AIHost-Drain-Since: "{{ r5_owned[item] | string }}"
     ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
     follow_redirects: none
     use_proxy: false

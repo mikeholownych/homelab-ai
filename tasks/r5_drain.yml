@@ -52,7 +52,11 @@
     status_code: 200
   loop: "{{ r5_targets }}"
   register: r5_closed
-  failed_when: r5_closed.status != 200 or r5_closed.json.status != 'drained' or r5_closed.json.worker_id != item
+  failed_when: >-
+    r5_closed.status != 200 or r5_closed.json.status != 'drained' or r5_closed.json.worker_id != item
+    or r5_closed.json.created | default(false) is not true
+    or r5_closed.json.since | default(none) is not number
+    or r5_closed.json.since is boolean or r5_closed.json.since <= 0
   delegate_to: localhost
   become: false
   retries: 0
@@ -62,7 +66,10 @@
 - name: Require every target drained and idle within the R5 budget
   ansible.builtin.uri: *health
   register: r5_proof
-  until: r5_proof.json | default({}) | r5_idle(r5_targets, r5_gateway)
+  until: >-
+    r5_proof.json | default({}) | r5_idle(r5_targets, r5_gateway)
+    and (r5_targets | map('extract', r5_proof.json.workers) | map(attribute='drain.since') | list)
+    == (r5_closed.results | map(attribute='json.since') | list)
   retries: 55
   delay: 10
   delegate_to: localhost
@@ -72,8 +79,7 @@
 - name: Retain only drain ownership and health timestamps
   ansible.builtin.set_fact:
     r5_owned: >-
-      {{ dict(r5_targets | zip(r5_targets | map('extract', r5_proof.json.workers)
-         | map(attribute='drain.since'))) }}
+      {{ dict(r5_targets | zip(r5_closed.results | map(attribute='json.since'))) }}
     r5_before: >-
       {{ dict(r5_targets | zip(r5_targets | map('extract', r5_proof.json.workers)
          | map(attribute='last_check_timestamp'))) }}

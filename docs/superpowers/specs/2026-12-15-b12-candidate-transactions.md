@@ -216,3 +216,24 @@ defaults to restored verification. Capture appliance evidence explicitly,
 supply simulated TLS and production confirmations for restoration and
 require both stages to reject a suffixed directory at lines 54–56.
 Restoration without prior evidence must still fail.
+
+### R5 prerequisite for candidate restoration, D164/D420 follow-up
+
+At fb2645d7 XERJ search for r5_owned under r5stampfb2645 located
+tasks/r5_restore.yml:14. tasks/r5_drain.yml:55–76 accepts an existing
+drain and derives ownership from a later health response. A restart may
+only retain a drain it created. The idle observation must match its POST
+receipt. If ownership changes after verification, the readmission POST
+must carry the original stamp for orchestrator_runtime/runtime.py:838–847
+to reject stale ownership. Matching receipts must still allow readmission.
+
+At fb2645d7 five of seven controls failed with
+`-k 'own_receipt or adopt_replacement or operator_replacement'`.
+Missing, false and string creation flags were accepted, a changed idle
+stamp passed and stale readmission cleared the replacement. After binding
+the idle proof and conditional POST to the original receipt, all seven
+passed. `.venv/bin/pytest tests/test_r5_activation.py -q --tb=short`
+passed 22 tests. yamllint and ansible-lint passed for both R5 tasks.
+The candidate lender's pre-existing drain and changed membership across
+activation remain separate handoff issues. Do not infer a verified live
+swap from these fixed-membership tests.

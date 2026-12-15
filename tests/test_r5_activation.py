@@ -205,3 +205,50 @@ def test_fully_drained_health_allows_owned_handoff(tmp_path):
     assert not accepts({"status": 500, "json": view}, owned)
     runtime.undrain("w")
     assert runtime.health.check()[0] == 200
+
+
+@pytest.mark.parametrize("created", [False, None, "true", True])
+def test_r5_requires_own_receipt(created):
+    from jinja2 import Environment
+
+    step = next(t for t in tasks("tasks/r5_drain.yml") if t.get("register") == "r5_closed")
+    failed = Environment().compile_expression(step["failed_when"])
+    reply = dict(status="drained", worker_id="w", since=123)
+    if created is not None:
+        reply["created"] = created
+    assert failed(item="w", r5_closed={"status": 200, "json": reply}) is (created is not True)
+
+
+@pytest.mark.parametrize("observed", [123, 124])
+def test_r5_idle_cannot_adopt_replacement(observed):
+    from jinja2 import Environment
+    from filter_plugins.r5 import r5_idle
+
+    step = next(t for t in tasks("tasks/r5_drain.yml") if t.get("register") == "r5_proof")
+    env = Environment()
+    env.filters.update(r5_idle=r5_idle, extract=lambda key, data: data[key])
+    view = {"workers": {"w": {"drain": {"state": "drained", "inflight": 0, "since": observed}}}}
+    receipts = {"results": [{"item": "w", "json": {"since": 123}}]}
+    assert env.compile_expression(step["until"])(r5_proof={"json": view}, r5_targets=["w"],
+                                                  r5_gateway=False, r5_closed=receipts) is (observed == 123)
+
+
+def test_r5_readmission_after_operator_replacement(tmp_path):
+    from jinja2 import Environment
+
+    gateway = OrchestratorRuntime(CapabilityRegistry([worker("w")]), {"w": InMemoryAdapter("ok")},
+                                  EvidenceStore(tmp_path / "e.jsonl"), state_path=tmp_path / "state")
+    owned = gateway.drain("w")["since"]
+    step = next(t for t in tasks("tasks/r5_restore.yml") if t.get("register") == "r5_open")
+    header = step["ansible.builtin.uri"]["headers"].get("X-AIHost-Drain-Since")
+
+    def readmit(stamp):
+        value = Environment().from_string(header).render(r5_owned={"w": stamp}, item="w") if header else None
+        return gateway.undrain("w", expected_since=value)
+
+    gateway.undrain("w")
+    gateway.admission.drain("w", since=123.5)
+    assert gateway.save_state()
+    assert readmit(owned).get("http_status") == 409
+    assert gateway.admission.drained() == {"w": 123.5}
+    assert readmit(123.5)["status"] == "active"
