@@ -172,6 +172,35 @@
   when: llama_cpp_container_enabled | bool
   register: llama_cpp_container_key_files
 
+- name: Preview llama.cpp worker service units
+  ansible.builtin.template:
+    src: llama-worker.service.j2
+    dest: "/etc/systemd/system/{{ item.value.service_name }}"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    llama_worker: "{{ item.value }}"
+  loop: "{{ llama_cpp_container_workers | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  check_mode: true
+  register: llama_cpp_container_unit_preview
+  when: llama_cpp_container_enabled | bool
+
+- name: Persist worker restart intent before replacing a changed unit
+  ansible.builtin.file:
+    path: "{{ llama_cpp_container_restart_dir }}/aihost-llama-{{ item.item.key | hash('sha256') }}.restart-pending"
+    state: touch
+    follow: false
+    mode: "0600"
+  loop: "{{ llama_cpp_container_unit_preview.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  when:
+    - llama_cpp_container_enabled | bool
+    - item.changed | default(false) | bool
+
 - name: Install llama.cpp worker service units
   ansible.builtin.template:
     src: llama-worker.service.j2

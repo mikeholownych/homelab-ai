@@ -2,7 +2,7 @@
 # R5 drain-and-swap: a worker whose unit or API key changed (or stopping for a candidate) is drained through the
 # gateway first, so no in-flight request is cut off. The admin calls go from the controller to the gateway's remote
 # listener; a configured but unreachable gateway requires an explicit force override.
-- name: Check pending worker credential restart
+- name: Check pending worker restart
   ansible.builtin.stat:
     path: "{{ llama_cpp_container_restart_dir }}/aihost-llama-{{ llama_item.key | hash('sha256') }}.restart-pending"
     get_checksum: false
@@ -146,6 +146,8 @@
   ansible.builtin.systemd_service:
     name: "{{ llama_item.value.service_name }}"
     enabled: true
+    # A previous run may have installed the unit without reloading systemd.
+    daemon_reload: "{{ llama_cpp_container_pending.stat.isreg | default(false) | bool }}"
     state: "{{ 'restarted' if (llama_cpp_container_unit_changed | bool) else 'started' }}"
   when: llama_cpp_container_target_state != 'stopped'
 
@@ -174,7 +176,7 @@
     - llama_cpp_container_target_state != 'stopped'
     - llama_item.value.health_check | default(true) | bool
 
-- name: Clear pending credential restart after healthy start or confirmed stop
+- name: Clear pending worker restart after healthy start or confirmed stop
   ansible.builtin.file:
     path: "{{ llama_cpp_container_pending.stat.path }}"
     state: absent

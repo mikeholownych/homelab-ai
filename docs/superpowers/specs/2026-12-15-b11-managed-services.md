@@ -163,3 +163,25 @@ request must stop activation immediately. Only the post-activation check
 at lines 81–90 waits for readiness. The initial run of
 `.venv/bin/pytest tests/test_reliability_workers.py -q --tb=short -k bounded_operations`
 failed at `tests/test_reliability_workers.py:117` on the missing explicit retry policy.
+
+### B11 follow-up to D165, interrupted worker unit installation
+
+At ffb81436, XERJ search for llama_cpp_container_units in workerunit48179
+located main.yml. The index command reached catalog finalization before
+the 20 second observation limit. On disk, roles/llama_cpp_container/tasks/main.yml:149–175
+persists a credential restart but installs units without equivalent intent.
+start_worker.yml:11–17 determines whether to drain and restart.
+
+Given an unchanged credential and a changed worker unit, interruption
+after installation must leave a restart pending for that worker alone.
+An unchanged retry must require drain, daemon reload and restart. Clear
+the marker after health or confirmed stop. A third run must converge.
+
+At ffb81436, `test_unit_restart_survives_interrupted_install` failed on
+the unchanged retry because llama_cpp_container_unit_changed was false.
+Previewing the template before installation and using the pending marker
+to request daemon reload on start passed that test. The second worker
+remained unchanged. Local Ansible ran file operations in a temporary
+directory and evaluated the service arguments without restarting workers.
+`.venv/bin/pytest tests/test_worker_drain_contract.py -q --tb=short`
+passed all 17 tests. Both role task files passed yamllint and ansible-lint.

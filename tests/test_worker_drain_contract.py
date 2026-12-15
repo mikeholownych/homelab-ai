@@ -315,3 +315,49 @@ def test_key_restart_survives_interruption(tmp_path):
     result = subprocess.run([str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,",
                              "-c", "local", str(play)], capture_output=True, text=True, timeout=45)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_unit_restart_survives_interrupted_install(tmp_path):
+    """Replay the role across an interruption before daemon reload."""
+    import subprocess
+    import sys
+
+    main = yaml.safe_load(Path("roles/llama_cpp_container/tasks/main.yml").read_text())
+    first = next(i for i, step in enumerate(main) if step["name"].startswith("Install per-worker"))
+    last = next(i for i, step in enumerate(main) if step["name"].startswith("Install llama.cpp worker service"))
+    install = main[first + 1:last + 1]
+    template = tmp_path / "worker.j2"
+    template.write_text("new unit for {{ llama_worker.service_name }}\n")
+    for step in install:
+        if "ansible.builtin.template" in step:
+            args = step["ansible.builtin.template"]
+            args.update(src=str(template), dest=str(tmp_path / "{{ item.value.service_name }}"))
+            args.pop("owner")
+            args.pop("group")
+    workers = {key: {"service_name": f"{key}.service"} for key in ("a", "b")}
+    (tmp_path / "a.service").write_text("old unit\n")
+    (tmp_path / "b.service").write_text("new unit for b.service\n")
+    (tmp_path / "b.service").chmod(0o644)
+    decide = TASKS[:TASKS.index(task("Decide the start")) + 1]
+    action = task("Ensure the worker")["ansible.builtin.systemd_service"]
+    tasks = []
+    for attempt in range(3):
+        tasks.extend(install)
+        for key, worker in workers.items():
+            restart = key == "a" and attempt < 2
+            tasks.append({"ansible.builtin.set_fact": {"llama_item": {"key": key, "value": worker}}})
+            tasks.extend(decide)
+            tasks.append({"name": f"Restart decision {attempt} for {key}", "ansible.builtin.assert": {
+                "that": ["llama_cpp_container_unit_changed" if restart else "not llama_cpp_container_unit_changed"]}})
+            if attempt == 1 and restart:
+                tasks.append({"ansible.builtin.set_fact": {"service_action": action}})
+                tasks.append({"ansible.builtin.assert": {"that": [
+                    "service_action.state == 'restarted'", "service_action.daemon_reload | default(false) | bool"]}})
+                tasks.append(task("Clear pending"))
+    play = tmp_path / "play.yml"
+    play.write_text(yaml.safe_dump([dict(hosts="localhost", gather_facts=False, tasks=tasks, vars=dict(
+        llama_cpp_container_workers=workers, llama_cpp_container_enabled=True,
+        llama_cpp_container_key_files={"results": []}, llama_cpp_container_restart_dir=str(tmp_path)))]))
+    result = subprocess.run([str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,",
+                             "-c", "local", str(play)], capture_output=True, text=True, timeout=45)
+    assert result.returncode == 0, result.stdout + result.stderr
