@@ -47,3 +47,23 @@ def test_openapi_method_paths_match_asgi_route_declarations(tmp_path):
             implementation[path] = methods
     documented = {path: set(item) for path, item in spec["paths"].items()}
     assert documented == implementation
+
+
+def test_compaction_and_alert_contracts():
+    spec = json.loads((ROOT / "schemas/gateway-provider.openapi.json").read_text())
+    paths = spec["paths"]
+    ids = [operation["operationId"] for item in paths.values() for operation in item.values()]
+    assert len(ids) == len(set(ids))
+    for path, valid, invalid in [
+        ("/v1/responses/compact",
+         [{"model": "m", "input": [{"role": "user", "content": word} for word in ("one", "two")]}],
+         [{"input": []}, {"model": "m", "input": "one"}, {"model": "m", "input": [{}, {}], "stream": True}]),
+        *[(path, [[], {"alerts": []}], [{}, {"alerts": None}, [{}] * 257, {"alerts": [{}] * 257}])
+          for path in ("/aiops/webhook", "/aiops/webhook/api/v2/alerts")],
+    ]:
+        body = paths[path]["post"]["requestBody"]
+        assert body["required"]
+        schema = body["content"]["application/json"]["schema"]
+        validator = jsonschema.Draft202012Validator(dict(schema, components=spec["components"]))
+        assert all(validator.is_valid(value) for value in valid)
+        assert not any(validator.is_valid(value) for value in invalid)

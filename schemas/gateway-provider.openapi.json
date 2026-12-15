@@ -36,6 +36,76 @@
         }
       }
     },
+    "/v1/responses/compact": {
+      "post": {
+        "operationId": "compactResponse",
+        "summary": "Summarize earlier turns and preserve recent messages and pending calls",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+          "type": "object", "required": ["model", "input"], "additionalProperties": false,
+          "properties": {
+            "model": {"type": "string", "pattern": "\\S"},
+            "input": {"type": "array", "minItems": 2, "items": {"type": "object"}},
+            "instructions": {"type": "string"}, "prompt_cache_key": {"type": "string"}
+          }
+        }}}},
+        "responses": {
+          "200": {"description": "Compacted conversation", "content": {"application/json": {"schema": {
+            "type": "object", "required": ["object", "output"],
+            "properties": {"object": {"const": "response.compaction"}, "output": {"type": "array", "items": {"type": "object"}}}
+          }}}},
+          "400": {"$ref": "#/components/responses/InvalidRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "422": {"$ref": "#/components/responses/Unsupported"},
+          "429": {"$ref": "#/components/responses/Overloaded"},
+          "502": {"$ref": "#/components/responses/InvalidProviderResponse"},
+          "503": {"$ref": "#/components/responses/Unavailable"},
+          "504": {"$ref": "#/components/responses/Deadline"}
+        }
+      }
+    },
+    "/aiops/incidents": {
+      "get": {
+        "operationId": "listIncidents",
+        "summary": "List incidents with monitoring or admin authorization",
+        "responses": {
+          "200": {"description": "Current incidents", "content": {"application/json": {"schema": {
+            "type": "object", "required": ["incidents"],
+            "properties": {"incidents": {"type": "array", "items": {"type": "object"}}}
+          }}}},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "503": {"description": "Incident storage unavailable"}
+        }
+      }
+    },
+    "/aiops/webhook": {
+      "post": {
+        "operationId": "receiveIncidentWebhook",
+        "summary": "Update incidents with monitoring or admin authorization",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/IncidentWebhook"}}}},
+        "responses": {
+          "200": {"description": "Alerts processed"},
+          "400": {"description": "Invalid alert payload"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "413": {"description": "Payload exceeds the configured limit or 256 KiB"},
+          "503": {"description": "Incident storage unavailable"}
+        }
+      }
+    },
+    "/aiops/webhook/api/v2/alerts": {
+      "post": {
+        "operationId": "receiveAlertmanagerAlerts",
+        "summary": "Update incidents with monitoring or admin authorization",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/IncidentWebhook"}}}},
+        "responses": {
+          "200": {"description": "Alerts processed"},
+          "400": {"description": "Invalid alert payload"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "413": {"description": "Payload exceeds the configured limit or 256 KiB"},
+          "503": {"description": "Incident storage unavailable"}
+        }
+      }
+    },
     "/v1/chat/completions": {
       "post": {
         "operationId": "createChatCompletion",
@@ -77,6 +147,13 @@
   "components": {
     "securitySchemes": {"BearerAuth": {"type": "http", "scheme": "bearer"}},
     "schemas": {
+      "IncidentAlerts": {"type": "array", "maxItems": 256, "items": {"type": "object"}},
+      "IncidentWebhook": {
+        "oneOf": [
+          {"$ref": "#/components/schemas/IncidentAlerts"},
+          {"type": "object", "required": ["alerts"], "properties": {"alerts": {"$ref": "#/components/schemas/IncidentAlerts"}}}
+        ]
+      },
       "Error": {"type": "object", "required": ["error"], "properties": {"error": {"type": "object", "required": ["message", "type"], "properties": {"message": {"type": "string"}, "type": {"type": "string"}, "code": {"type": "string"}, "execution_status": {"enum": ["not_dispatched", "dispatch_unknown", "generation_started", "completed"]}, "retryable": {"type": "boolean"}, "details": {}, "missing_capabilities": {"type": "array", "items": {"type": "string"}}, "request_id": {"type": "string"}}, "additionalProperties": true}}, "additionalProperties": false},
       "ChatCompletionRequest": {
         "type": "object", "required": ["messages"], "additionalProperties": false,
