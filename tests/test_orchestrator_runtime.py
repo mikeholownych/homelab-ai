@@ -1610,3 +1610,40 @@ def test_parallel_tool_delivery_requires_every_call(auto_runtime, finish, valid)
     assert chunk["choices"][0]["delta"]["tool_calls"] == [
         dict(call, index=index) for index, call in enumerate(delivered)
     ]
+
+
+def test_session_tier_writer_across_processes(tmp_path, monkeypatch):
+    import subprocess
+    import sys
+    from contextlib import closing
+    from orchestrator_runtime.runtime import _SessionTiers
+
+    monkeypatch.setenv("AIHOST_GATEWAY_STATE_DB", str(tmp_path / "tiers.db"))
+    first = _SessionTiers()
+    first.record("session", "deep", now=100)
+    child = """
+from orchestrator_runtime.runtime import _SessionTiers
+tiers = _SessionTiers()
+print(tiers.get("session", now=101))
+tiers.record("session", "loom", now=102)
+print(tiers.get("session", now=103))
+"""
+
+    def read_and_upgrade():
+        result = subprocess.run([sys.executable, "-c", child], stdout=subprocess.PIPE,
+                                text=True, timeout=8, check=True)
+        return result.stdout.splitlines()
+
+    with closing(first.cache.db) as writer:
+        writer.execute("UPDATE cache SET value=? WHERE namespace='tiers'", ('"minicpm5"',))
+        try:
+            assert read_and_upgrade() == ["deep", "deep"]
+        finally:
+            writer.rollback()
+        assert first.get("session", now=101) == "deep"
+        assert read_and_upgrade() == ["deep", "loom"]
+    reopened = _SessionTiers()
+    with closing(reopened.cache.db):
+        reopened.record("session", "minicpm5", now=104)
+        assert reopened.get("session", now=1903) == "loom"
+        assert reopened.get("session", now=1904) is None
