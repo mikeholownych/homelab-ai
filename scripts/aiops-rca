@@ -2,6 +2,7 @@
 """Produce an advisory RCA brief. Model suggestions are never executed."""
 import argparse
 import http.client
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -21,17 +22,15 @@ ERRORS = (ValueError, KeyError, TypeError, IndexError, OSError, http.client.HTTP
 
 # Only aggregate counts and systemd states cross the SSH boundary.
 CONTEXT = """
-import collections, json, pathlib, subprocess, time
-counts = collections.Counter()
-for file in sorted(pathlib.Path('/var/log/local-ai/failures').glob('failure-*.json'),
-                   key=lambda p: p.stat().st_mtime, reverse=True)[:50]:
-    try:
-        if time.time() - file.stat().st_mtime <= 3600 and file.stat().st_size <= 4096:
-            code = int(json.loads(file.read_text())['status_code'])
-            if 400 <= code < 600:
-                counts[str(code)] += 1
-    except (OSError, ValueError, TypeError, KeyError):
-        continue
+import json, sqlite3, subprocess, time
+now = int(time.time())
+try:
+    with sqlite3.connect('file:/var/log/local-ai/failures/http-errors.sqlite?mode=ro', uri=True, timeout=1) as db:
+        counts = {str(code): total for code, total in db.execute(
+            'SELECT status, SUM(total) FROM errors WHERE second > ? AND second <= ? GROUP BY status',
+            (now - 3600, now))}
+except sqlite3.Error:
+    counts = None
 units = ['aihost-orchestrator-gateway.service', *WORKERS]
 states = subprocess.run(['systemctl', 'is-active', *units], capture_output=True, text=True, timeout=4)
 print(json.dumps(dict(last_hour_http_errors=counts, services=dict(zip(units, states.stdout.splitlines())))))
@@ -44,7 +43,7 @@ def request(host: str, path: str, payload: dict | None = None) -> dict:
         headers["Content-Type"] = "application/json"
         conn.request("POST" if payload else "GET", path, json.dumps(payload) if payload else None, headers)
         response = conn.getresponse()
-        if response.status != 200:
+        if response.status != 200 and not (path == "/health" and payload is None and response.status == 503):
             raise ValueError("gateway rejected request")
         return json.loads(response.read(262144))
     finally:
@@ -58,6 +57,10 @@ def context(host: str, uid: str | None) -> dict:
         (r for r in eligible if r["status"] == "active"), eligible[0] if eligible else None)
     if not row or not re.fullmatch("[0-9a-f]{64}", row["id"]):
         raise ValueError("incident unavailable")
+    # Incident storage and the affected machine can be on different gateways.
+    host = row["host"]
+    if host not in ops["HOSTS"]:
+        raise ValueError("unknown incident host")
     workers = ["aihost-llama-gpu0.service", "aihost-strata-worker.service"] if host == PRIMARY else [
         "aihost-hrx-loom.service"]
     raw = subprocess.check_output([*ops["SSH"], ops["HOSTS"][host], "sudo -n python3 -"],
@@ -69,6 +72,15 @@ def context(host: str, uid: str | None) -> dict:
         value = row[name]
         result["incident"][name] = value if not ops["UNSAFE"].search(value) else "withheld"
     return result
+
+
+def incident_key(row: dict) -> str:
+    identity = [row[k] for k in ("id", "host", "device", "root_cause")]
+    return sha256(json.dumps(identity).encode()).hexdigest()
+
+
+def report_header(row: dict) -> str:
+    return f"# Incident {row['id']}\nEvidence binding {incident_key(row)}\n"
 
 
 def validate(data: dict) -> dict:
@@ -125,7 +137,8 @@ def main() -> int:
             evidence = context(args.host, args.incident_id)
             uid = evidence["incident"]["id"]
             data = generate({**evidence, "incident": {k: v for k, v in evidence["incident"].items() if k != "id"}})
-        text = f"# Incident {uid}\n\nAdvisory only. No command was executed.\n"
+        header = f"# Incident {uid}\n" if args.mock_response or args.dry_run else report_header(evidence["incident"])
+        text = header + "\nAdvisory only. No command was executed.\n"
         for key in FIELDS:
             text += f"\n## {key.replace('_', ' ').capitalize()}\n{data[key]}\n"
         if args.dry_run:

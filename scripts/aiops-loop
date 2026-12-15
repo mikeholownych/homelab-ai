@@ -55,46 +55,81 @@ def command(name: str, *args: str) -> str:
     if name == "aiops-rca":
         result.check_returncode()
         return "generated"
-    return json.loads(result.stdout.splitlines()[-1])["outcome"]
+    outcome = json.loads(result.stdout.splitlines()[-1])["outcome"]
+    if result.returncode and outcome == "executed":
+        return "failed"
+    return outcome
 
 
 def deliver(pending: Path) -> None:
     notify(pending.read_text())
-    pending.replace(pending.with_suffix(".done"))
+    if pending.name.endswith(".retry.pending"):
+        pending.unlink()
+    else:
+        pending.replace(pending.with_suffix(".done"))
 
 
-def handle(host: str, row: dict, apply: bool) -> None:
-    uid = row["id"]
-    if row["status"] != "active" or not re.fullmatch("[0-9a-f]{64}", uid):
-        return
-    report = REPORTS / f"RCA-{uid}.md"
-    pending = STATE / f"{host}-{uid}.pending"
-    if pending.with_suffix(".done").exists() or pending.exists():
-        return
-    if not apply:
-        print(host, uid[:12], "existing RCA" if report.exists() else "would generate RCA")
-        return
-    STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
-    args = ("--host", host, "--incident-id", uid)
-    if not report.exists():
-        command("aiops-rca", *args)
+def marker(host: str, row: dict) -> Path:
+    return STATE / f"{host}-{cli['rca']['incident_key'](row)}"
+
+
+def eligible(key: Path) -> bool:
+    return not any(key.with_suffix(s).exists() for s in (".done", ".pending"))
+
+
+def read_report(report: Path) -> str:
     if report.is_symlink() or report.stat().st_size > 8192:
         raise ValueError("invalid report")
-    text = report.read_text()
-    # Only the final typed field can veto a policy action. Never parse a suggested command.
-    approved = (text.startswith(f"# Incident {uid}\n") and text.count("## Auto remediable\n") == 1
-                and text.rstrip().endswith("\n## Auto remediable\nTrue"))
-    action = cli["policy"]["plan"](row)
-    outcome = "manual review"
-    if approved and action:
-        outcome = command("aiops-remediate", "--apply", *args, "--expected-action", ":".join(action),
-                          "--expected-cause", row["root_cause"])
-        if outcome in ("cooldown", "rate_limited"):
-            return
+    return report.read_text()
+
+
+def handle(host: str, row: dict, apply: bool) -> bool:
+    uid = row["id"]
+    if row["status"] != "active" or not re.fullmatch("[0-9a-f]{64}", uid):
+        return True
+    report = REPORTS / f"RCA-{uid}.md"
+    key = marker(host, row)
+    if not eligible(key):
+        return True
+    header = cli["rca"]["report_header"](row)
+    if not apply:
+        valid = report.exists() and read_report(report).startswith(header)
+        print(host, uid[:12], "existing RCA" if valid else "would generate RCA")
+        return True
+    STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
+    args = ("--host", host, "--incident-id", uid)
+    outcome = "rca_failed"
+    try:
+        text = read_report(report) if report.exists() else ""
+        if not text.startswith(header):
+            command("aiops-rca", *args)
+            text = read_report(report)
+        if not text.startswith(header):
+            raise ValueError("incident changed during RCA")
+        # Only the final typed field can veto a policy action. Never parse a suggested command.
+        approved = (text.count("## Auto remediable\n") == 1
+                    and text.rstrip().endswith("\n## Auto remediable\nTrue"))
+        action = cli["policy"]["plan"](row)
+        outcome = "manual review"
+        if approved and action:
+            outcome = "failed"
+            result = command("aiops-remediate", "--apply", *args, "--expected-action", ":".join(action),
+                             "--expected-cause", row["root_cause"], "--expected-binding", cli["rca"]["incident_key"](row))
+            if result in ("cooldown", "rate_limited"):
+                return True
+            if result in ("executed", "unhealthy", "health_unavailable", "unconfirmed", "controller_busy"):
+                outcome = result
+    except ERRORS:
+        pass  # Preserve the failing stage for notification without forwarding exception text.
+    complete = outcome in ("executed", "manual review")
     cause = row["root_cause"] if row["root_cause"] in cli["policy"]["CAUSES"] else "other"
     message = f"AIHost {host} incident {uid[:12]} ({cause}): {outcome}"
+    pending = key.with_suffix(".pending" if complete else ".retry.pending")
     pending.write_text(message)
+    if complete:
+        key.with_suffix(".retry.pending").unlink(missing_ok=True)
     deliver(pending)
+    return complete
 
 
 def main() -> int:
@@ -103,11 +138,17 @@ def main() -> int:
     flags.add_argument("--apply", action="store_true")
     flags.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
-    failed = False
-    if args.apply:
-        STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
-        lock = (STATE / "lock").open("a")
+    if not args.apply:
+        return run_triage(False)
+    STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with (STATE / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return run_triage(True)
+
+
+def run_triage(apply: bool) -> int:
+    failed = False
+    if apply:
         for pending in sorted(STATE.glob("*.pending"))[:4]:
             try:
                 deliver(pending)
@@ -123,18 +164,17 @@ def main() -> int:
                 uid = row["id"]
                 if not re.fullmatch("[a-f0-9]{64}", uid):
                     continue
-                key = STATE / f"{host}-{uid}"
-                if not key.with_suffix(".done").exists() and not key.with_suffix(".pending").exists():
+                if eligible(marker(host, row)):
                     candidates.append((host, row))
         except ERRORS:
             print(host, "triage unavailable", file=sys.stderr)
             failed = True
     # Bound each activation to one RCA and one action. Rotate past deferred or failing incidents.
-    if candidates and args.apply:
+    if candidates and apply:
         index = int(time.time() // 120) % len(candidates)
         candidates = [candidates[index]]
     for host, row in candidates:
-        handle(host, row, args.apply)
+        failed |= not handle(host, row, apply)
     return int(failed)
 
 

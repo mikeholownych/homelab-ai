@@ -38,9 +38,21 @@ def history() -> dict[str, float]:
     raw = subprocess.check_output([*SSH, "10.0.8.2", command], timeout=15, stderr=subprocess.DEVNULL)
     stats = {}
     for row in json.loads(raw)["data"]["result"]:
-        value = float(row["value"][1])
-        if math.isfinite(value):
-            stats[row["metric"].get("model", row["metric"]["stat"])] = value
+        sample = row["value"]
+        if not isinstance(sample, list) or len(sample) != 2:
+            raise ValueError("invalid history sample")
+        timestamp, raw_value = sample
+        if type(timestamp) not in (int, float) or not math.isfinite(timestamp) or timestamp < 0:
+            raise ValueError("invalid history timestamp")
+        if isinstance(raw_value, bool):
+            raise ValueError("invalid history value")
+        value = float(raw_value)
+        metric = row["metric"]
+        if metric["stat"] == "ttft" and math.isnan(value):
+            continue  # An idle histogram has no quantile.
+        if not math.isfinite(value) or value < 0:
+            raise ValueError("invalid history value")
+        stats[metric.get("model", metric["stat"])] = value
     return stats
 
 
@@ -49,17 +61,47 @@ def incident_line(row: dict) -> str:
     return "    " + "  ".join("withheld" if UNSAFE.search(s) else s for s in fields)
 
 
+def gateway_ready(status: int, health: dict) -> bool:
+    return status == 200 and health.get("ready") is True and health.get("status") != "draining"
+
+
+def route_count(metrics: str | None) -> int | None:
+    lines = (metrics or "").splitlines()
+    if f"# TYPE {COUNTER} counter" not in lines:
+        return None
+    count = 0
+    for line in lines:
+        if not line.startswith(COUNTER + "{"):
+            continue
+        try:
+            value = float(line.rsplit(maxsplit=1)[-1])
+        except ValueError:
+            return None
+        if not math.isfinite(value) or value < 0 or not value.is_integer():
+            return None
+        count += int(value)
+    return count
+
+
 def digest() -> int:
     print("Cluster digest  |  Last 24 hours")
     failed = False
     cutoff = time.time() - 86400
     for host, ip in HOSTS.items():
         try:
-            status, health, _, _, rows = fetch(host, ip)
+            status, health, _, metrics, rows = fetch(host, ip)
             scheduler = health["scheduler"]
-            print(f'{host}  {int(scheduler["available_workers"])}/{int(scheduler["total_workers"])} healthy now')
-            failed |= status != 200
-            recent = [r for r in rows if r["start"] >= cutoff or r["status"] == "active"]
+            workers = f'{int(scheduler["available_workers"])}/{int(scheduler["total_workers"])}'
+            draining = health.get("status") == "draining"
+            ready = gateway_ready(status, health)
+            state = "draining" if draining else "ready" if ready else "not ready"
+            print(f"{host}  HTTP {status}  {state}  {workers} workers available")
+            failed |= not ready
+            if route_count(metrics) is None:
+                print("  Current metrics unavailable")
+                failed = True
+            recent = [r for r in rows if r["status"] == "active" or r["start"] >= cutoff]
+            recent.sort(key=lambda r: r["status"] != "active")
             print(f"  Incidents (active or opened in window)  {len(recent)}")
             for row in recent[:5]:
                 print(incident_line(row))
@@ -68,8 +110,11 @@ def digest() -> int:
             failed = True
     try:
         stats = history()
-    except (OSError, subprocess.SubprocessError, KeyError, ValueError, TypeError):
+    except (OSError, subprocess.SubprocessError, KeyError, ValueError, TypeError, IndexError, AttributeError, OverflowError):
         stats = {}
+        failed = True
+    if not any(key in stats for key in (*MODELS, "ttft", "failovers", "clamps")):
+        print("T5820 ingress history unavailable")
         failed = True
     print("T5820 ingress  |  Dispatches by model")
     for model in MODELS:
@@ -102,7 +147,7 @@ def gateway(host: str, ip: str, timeout: float = 10, *, peer: bool = False) -> t
     return http.client.HTTPSConnection(ip, 8443, context=context, timeout=timeout), {"Authorization": "Bearer " + token}
 
 
-def fetch(host: str, ip: str) -> tuple[int, dict, list, str, list]:
+def fetch(host: str, ip: str) -> tuple[int, dict, list, str | None, list]:
     conn, headers = gateway(host, ip)
 
     def get(path: str) -> tuple[int, str]:
@@ -116,7 +161,13 @@ def fetch(host: str, ip: str) -> tuple[int, dict, list, str, list]:
     try:
         status, health = get("/health?strict=true")
         models = json.loads(get("/v1/models")[1])
-        return status, json.loads(health), models["data"], get("/metrics")[1], json.loads(get("/aiops/incidents")[1])["incidents"]
+        incidents = json.loads(get("/aiops/incidents")[1])["incidents"]
+        # Read optional metrics last so a broken connection cannot discard other evidence.
+        try:
+            metrics = get("/metrics")[1]
+        except (OSError, http.client.HTTPException, ValueError):
+            metrics = None
+        return status, json.loads(health), models["data"], metrics, incidents
     finally:
         conn.close()
 
@@ -133,12 +184,11 @@ def main(argv: list[str] | None = None) -> int:
         try:
             status, health, models, metrics, incidents = fetch(host, ip)
             scheduler = health["scheduler"]
-            if not selected and status == 200 and health.get("ready"):
+            if not selected and gateway_ready(status, health):
                 selected = f"https://{ip}:8443"
             workers = f"{int(scheduler['available_workers'])}/{int(scheduler['total_workers'])}"
-            count = sum(int(float(line.rsplit(' ', 1)[1])) for line in metrics.splitlines()
-                        if line.startswith(COUNTER + "{"))
-            exposed = f"# TYPE {COUNTER} counter" in metrics
+            count = route_count(metrics)
+            exposed = count is not None
             release = health.get("release_id", "")
             aligned = bool(release and f"orchestrator_gateway_release_id: {release}" in
                            (ROOT / f"inventory/production/host_vars/{host}.yml").read_text().splitlines())
@@ -148,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  Incidents   {len(active)} active, {len(incidents) - len(active)} resolved")
             for row in (active + [r for r in incidents if r["status"] == "resolved"])[:5]:
                 print(incident_line(row))
-            failed |= status != 200 or not exposed
+            failed |= not gateway_ready(status, health) or not exposed
         except (OSError, subprocess.SubprocessError, http.client.HTTPException, ValueError, KeyError,
                 TypeError, AttributeError, OverflowError):
             print(f"{host:18} unavailable")

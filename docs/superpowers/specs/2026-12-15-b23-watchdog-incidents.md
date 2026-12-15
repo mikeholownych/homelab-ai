@@ -1,0 +1,30 @@
+# B23 Watchdog and incidents
+
+## D007, D008, D010 and D011
+Enforce isolation before the single restart-budget alert (orchestrator_runtime/watchdog.py:121–134). A failed drain ends the current worker pass and retries on the next poll. Missing stall readings never authorize readmission. Require fresh recovery and readiness (scripts/worker_watchdog.py:119–137,165–168). A one-shot exception must exit nonzero while continuous operation waits for the next interval (scripts/worker_watchdog.py:222–233).
+
+At the producer (orchestrator_runtime/health.py:605–620), withdraw the gauge for missing or invalid running counts and for busy workers with no valid progress. Explicit idle is valid without progress counters. Verify through the Prometheus renderer, watchdog parser and fake executor.
+
+Existing protections for isolation, retries and CLI exits were reverified (tests/test_worker_watchdog.py:447–470,492–522). Four new producer-to-executor fixtures initially readmitted the worker. The exporter now withdraws incomplete readings without losing the last good progress baseline. All 37 tests in tests/test_worker_watchdog.py passed including unchanged counters following a gap and explicit idle recovery.
+
+## D220–226, D473–476 and D480
+Recheck the full report binding at dispatch, including devices that map to the same action. Failed delivery of a retryable outcome must not block the next attempt. A completed action supersedes a queued failure notice and remains protected against repeat dispatch.
+Resolved event identities must resist delayed firing (orchestrator_runtime/aiops.py:111–133). Persist unacknowledged canary starts across recovery (scripts/synthetic-canary:106–122). Bind both approvals and completion markers to host, device, cause and incident. Regenerate unbound or changed reports before action. Notify on RCA failures, keep unsuccessful outcomes retryable and exit nonzero, while preserving notification-only retries after success (scripts/aiops-loop:50–139). Retain the one-action bound. Accept 503 evidence only for worker health checks (scripts/aiops-rca:41–50). Check controller availability before reservation, preserve charged dispatch failures, and recover truncated audit tails under lock without losing valid reservations (scripts/aiops-remediate:16–24, orchestrator_runtime/remediation.py:57–81).
+
+The initial replay failed 12 cases. After binding report headers (scripts/aiops-rca:77–83), the eight loop cases still failed until completion and notification handling changed (scripts/aiops-loop:64–130,152–169). Two additional tests demonstrated stale and unknown readings could authorize a restart. Require explicit unhealthy status and positive failure count (orchestrator_runtime/health.py:284–311, scripts/aiops-remediate:68–73). A controller availability check precedes reservation and incomplete final appends are repaired under lock (orchestrator_runtime/remediation.py:56–96). The canary persists delivery acknowledgment (scripts/synthetic-canary:120–132). All 50 tests in tests/test_aiops.py passed with one Starlette deprecation warning. No production action or external push was attempted.
+
+Legacy reports lack a binding and require regeneration. Legacy ID-only completion markers cannot establish the current cause and are ignored. Existing action cooldown and audit limits still apply. Delivery of a previously successful action's queued notification remains separate from retryable failure notifications.
+
+### D008 unambiguous stall readings
+
+XERJ aihost-hrx-20261212 located scripts/worker_watchdog.py:34. At the parser boundary require an exact worker_id label and one complete finite nonnegative sample per worker. A malformed value, duplicate series or similarly named label must never authorize readmission. Keep independent worker evidence usable.
+
+tests/test_worker_watchdog.py:638–660 reproduced eight invalid readings and a ninth false recovery from 1e-999 rounding to zero. scripts/worker_watchdog.py:37–56 now rejects these readings. All 50 targeted tests passed with simulated executor actions.
+
+### D010 retry isolation
+
+With restart budget available, a failed drain must wait until the next pass before retrying. Another stalled worker must still receive its own drain attempt in the same pass. Verify the calls and evidence independently of the exhausted-budget path.
+
+D224, D226 and D474 must independently demonstrate audit repair, zero reservations on contention and dispatch after an unsuccessful outcome. Use an isolated audit, fake controller and synthetic RCA.
+
+D220–226, D473–476 and D480 replay on 6133646 failed 19 of 20 selected cases. The temporary baseline fixture wrote that revision's ID-only RCA header. Tests independently reproduced truncated JSON, reservations during contention and four suppressed retries. The current digest fixture supplies readiness and a declared idle counter. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_aiops.py -q --tb=short` passed 76 tests with one Starlette TestClient deprecation warning. All dispatch and notification checks used local substitutes.

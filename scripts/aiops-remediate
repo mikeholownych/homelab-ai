@@ -14,12 +14,14 @@ ops = rca["ops"]
 AUDIT = Path("/var/log/local-ai/remediation/audit.jsonl")
 
 
-def execute(host: str, verb: str, unit: str) -> None:
+def available() -> bool:
     services = ["aihost-reconcile.service", "aihost-reconcile-ai-ms-s1-max-01.service", "aihost-watchdog.service"]
     states = subprocess.check_output(["systemctl", "--user", "show", "-p", "ActiveState", "--value", *services],
                                      timeout=5, text=True).split()
-    if states != ["inactive"] * len(services):
-        raise RuntimeError("controller busy")
+    return states == ["inactive"] * len(services)
+
+
+def execute(host: str, verb: str, unit: str) -> None:
     state = {"restart": "restarted", "start": "started"}[verb]
     subprocess.run([str(ROOT / ".venv/bin/ansible"), host, "-b", "-m", "ansible.builtin.systemd_service",
                     "-a", f"name={unit} state={state}"], cwd=ROOT, check=True, capture_output=True, timeout=150)
@@ -40,6 +42,7 @@ def main() -> int:
     parser.add_argument("--incident-id")
     parser.add_argument("--expected-action")
     parser.add_argument("--expected-cause")
+    parser.add_argument("--expected-binding")
     flags = parser.add_mutually_exclusive_group()
     flags.add_argument("--dry-run", action="store_true")
     flags.add_argument("--apply", action="store_true")
@@ -54,6 +57,8 @@ def main() -> int:
             return 1
         failed = False
         for row in selected:
+            if args.expected_binding is not None and rca["incident_key"](row) != args.expected_binding:
+                return 1
             if args.expected_action or args.expected_cause:
                 action = policy["plan"](row)
                 if (not action or ":".join(action) != args.expected_action
@@ -64,10 +69,12 @@ def main() -> int:
                     worker = next(w for (h, w), service in policy["WORKERS"].items()
                                   if h == target and service == unit)
                     current = rca["request"](target, "/health")["workers"][worker]
-                    if current.get("healthy") is not False or not current.get("consecutive_failures"):
+                    failures = current.get("consecutive_failures")
+                    if (current.get("status") != "unhealthy" or current.get("healthy") is not False
+                            or type(failures) is not int or failures < 1):
                         print(json.dumps({"outcome": "unconfirmed"}))
                         return 1
-            result = policy["remediate"](row, AUDIT, execute, health, apply=args.apply)
+            result = policy["remediate"](row, AUDIT, execute, health, apply=args.apply, available=available)
             print(json.dumps(result))
             failed |= result["outcome"] != ("executed" if args.apply else "dry_run")
         return int(failed)
