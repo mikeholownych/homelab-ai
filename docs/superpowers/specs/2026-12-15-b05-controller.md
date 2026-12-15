@@ -1,0 +1,103 @@
+# B05 Controller reconciliation
+
+D096 isolates secondary candidate checks under a target-specific directory. D099 and D401 require distinct targets and prepared lock directories before timers start. D097/D397 require a fresh checkout, private dependencies and locked build before atomic publication. Pin newly rendered services to the physical release path. Keep previous releases for active readers and rollback. D098/D398 and D399 require retry after partial bootstrap or build even if tool binaries exist with matching versions. D400 requires scheduled reconciliation to reject HEAD drift before running Ansible. Exercise local Git fixtures and simulated tool failures without touching timers.
+
+XERJ prefix ahfix6133646recon96 found scripts/run-ansible-snapshot:387 (indexed as runner.sh). Checked the original roles/reconcile_controller/tasks/main.yml:35–98,121–164 and templates/aihost-reconcile.service.j2:10–25. Four new tests initially failed. After implementation and an additional wrong-HEAD test, .venv/bin/pytest tests/test_reconcile_reload_gates.py -q --tb=short passed 20 cases. Local Ansible async publication and service path selection passed with a temporary Git repository and simulated bootstrap and Cargo commands. Shell and playbook syntax passed. D096–D099 and D397–D401 are Green locally pending independent review and installed verification. Legacy directories are exchanged with a symlink using Linux renameat2. The previous tree remains at the sibling .previous path. Subsequent releases retain their physical paths for running services. Roll back by redeploying the previous commit. No automatic removal of prior releases.
+
+## D100–D103 Evidence finalization
+
+D100/D044 require the collection target to appear in the recap. D101 requires an explicit nonnegative JSON integer exit code. D102/D045 require a fresh read of current execution evidence on every finalization. Never treat a previously finalized manifest as execution input for recap selection. Prefer current logged counters and reject contradictory structured evidence. D103 requires the execution limit to equal the declared target. Failures must preserve incomplete evidence and checksums without disclosing untrusted values.
+
+XERJ prefix ahfix6133646final100 located scripts/finalize_evidence.py:367. Checked execution metadata at scripts/run-ansible-snapshot:575–587 and finalization at scripts/finalize_evidence.py:437–466 before changes. Three regression tests failed initially. After changes, .venv/bin/pytest tests/test_finalize_evidence.py -q --tb=short passed 23 tests and four subtests. Coverage includes eight invalid metadata variants, an unrelated host, and repeated finalization with and without supplied counters. Structured execution recaps remain supported when the log has no host counters. D100–D103 and duplicate D044/D045 are Green locally pending review and installed verification.
+
+## D402–D404 Deployment fence
+
+D402/D046 require a maximum-duration lease to survive a backwards wall clock adjustment. Bound new host leases by elapsed boot time, including suspend, and honor legacy expiration timestamps. D403 keeps the old golden state and candidate recoverable under the owner lock until promotion commits. Restore on publication failure and recover interrupted promotion before serving any operation. D404 cancels only the current reservation on controller preflight failure, preserves earlier ownership on failed renewal, and propagates the failure before staging any pins.
+
+XERJ prefix ahfix6133646lease402 resolved roles/reconcile_controller/files/deployment_fence.py:45. Reviewed the original lease expiry and promotion at lines 65–74 and 102–107 and tasks/reliability_fence.yml:47–85. Seven initial failures and one additional post-staging cancellation failure were reproduced. After fixes, .venv/bin/pytest tests/test_reliability_fence.py -q --tb=short passed 29 tests. A temporary localhost Ansible fixture simulated active service output, executed the rescue script on disposable paths and confirmed an unsuccessful play with no remaining reservation. Site syntax and diff checks passed. D402–D404 and duplicate D046 are Green locally pending independent review and installed verification. The initial promotion journal was boot-local in /run. See the cross-boot follow-up below. No reboot or live deployment was tested.
+
+## D100–D103 contradictory execution evidence
+
+Given structured success and a current log with no counters and an explicit
+Ansible no-hosts result, reject the run. A callback-only log without such a
+contradiction may still use valid structured counters. Reject malformed
+structured counters even when Python compares them equal to logged integers.
+Keep valid logged counts for diagnosis and preserve incomplete checksums.
+
+XERJ def parse_recap under ahfix6133646final100 located the original parser
+at scripts/finalize_evidence.py:196. Both new cases returned success before
+the change. Lines 241–242 and 402–406 now reject these contradictions.
+The targeted file passed 27 tests and four subtests.
+
+## D402 legacy renewal
+
+Given an active wall-clock-only lease, renewal by its owner must preserve
+the longer of the requested duration and the time remaining on the legacy
+lease. Convert that remaining interval once to boot time. Subsequent wall
+clock jumps must neither shorten nor extend the converted deadline.
+
+XERJ def run under ahfix6133646lease402 identified the original method at
+deployment_fence.py:60. A short renewal incorrectly returned allow before
+legacy expiry. Lines 117–125 now preserve the remaining interval.
+All 30 targeted tests passed. A separate forked child exited immediately
+before lease deletion. The parent recovered the prior pins and override on
+check, then promoted successfully under the original owner.
+
+## D400 scheduled recovery preflight
+
+The primary service must reject a different clean HEAD before candidate
+recovery can invoke Ansible. Render the unit and exercise the first start
+precondition on matching and mismatched commits in a disposable repository.
+Keep the runner's independent check. XERJ ahfix6133646recon96 identified
+runner.sh:402, verified at scripts/run-ansible-snapshot:402–406. Recovery
+precedes the runner at roles/reconcile_controller/templates/aihost-reconcile.service.j2:19–25.
+
+## D045/D102 interrupted follow-up play
+
+After a completed recap, a later Ansible play or task banner requires a new
+completed recap. Repeated finalization must reject an interrupted follow-up
+even when the structured counters still match the earlier run. Preserve
+checksums and omit task details from failure reasons. A completed follow-up
+must still aggregate both sets of counters. XERJ ahfix6133646final100 found
+the original status classifier at finalize_evidence.py:389. The current
+parser at scripts/finalize_evidence.py:200–244 stops collecting counters
+at a new play banner.
+
+## D404 overlapping preflight renewals
+
+Given an active manual deployment and two subsequent preflight reservations,
+cancelling the newest and then the intermediate reservation must restore the
+exact original lease and deadline. Preserve staged pins and refuse scheduled
+execution until that deadline. A stale cancellation must have no effect.
+XERJ ahfix6133646lease402 located the preflight contract at
+reliability_fence.yml:9. The current reservation code at
+roles/reconcile_controller/files/deployment_fence.py:126–139 drops the prior
+rollback record on a second renewal.
+
+D099 local startup replay must execute the rendered secondary lock preflight at timer activation on a clean controller and a second pass. Excluded targets must remain untouched. Replace only the system manager call in the selected tasks.
+
+D099 replay in tests/test_reconcile_reload_gates.py:291 exercised the secondary task loop and rendered service lock argument. The baseline returned 255 (invalid controller lock). Both current passes succeeded, with mode 0700, no excluded target and zero changes on the second pass. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_reconcile_reload_gates.py -q --tb=short` passed all 22 tests. This checks the actual lock condition at the activation step without invoking a system manager.
+
+### D098/D398/D399 same-revision reuse
+
+Given a successful controller publication, replacing a generated executable with a different file that passes the same version check must invalidate reuse before the replacement runs. Rebuild in a fresh checkout. Preserve the prior release on failure and reuse the repaired release on the next pass. Existing revision-only markers require one rebuild to record the validated bytes.
+
+Both fixture variants at tests/test_reconcile_reload_gates.py:247 returned success before correction. roles/reconcile_controller/files/prepare_snapshot.py:16–25,65,84 records SHA-256 for both generated executables and the pinned revision. The existing marker is compared before version probes. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_reconcile_reload_gates.py -q --tb=short` passed 23 tests. The temporary Git fixture confirmed neither replacement executed, failed rebuilds left the prior path selected and a successful rebuild converged. This local receipt checks reuse at preparation time. It does not attest installed dependencies or subsequent timer execution.
+
+### D102 interrupted initial execution
+
+Given structured success and a replacement log containing an Ansible execution banner or fatal task result, finalization must require actual host counters after the execution, even if the log ends at an empty recap header. A structured callback without execution banners remains supported. Multiple plays sharing one completed recap remain valid. Keep private task text out of finalization reasons.
+
+tests/test_finalize_evidence.py:964 initially observed exit 0 for an interrupted initial play. scripts/finalize_evidence.py:200–247 now clears pending execution only when the first parsed host follows the recap header. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_finalize_evidence.py -q --tb=short` passed 29 tests and four subtests, including eight incomplete log variants, the shared recap control and callback-only evidence.
+
+### D403 recovery across boot boundaries
+
+Given promotion interrupted after golden replacement or after override removal, when boot-local state disappears, the first fence operation must restore the previous golden file (including original absence) and provisional override without reviving an owner. A completed promotion must survive the same loss of runtime state. Persist only pin data alongside the configuration. XERJ ahfix6133646lease402 resolved the original run method at deployment_fence.py:65.
+
+Four interrupted promotions lost rollback state on simulated runtime loss before correction. A subsequent failed final directory sync also allowed scheduled execution before recovery. roles/reconcile_controller/files/deployment_fence.py now writes a pin-only journal alongside golden pins, syncs before mutation and after publication, and restores the lease and journal on a failed commit sync. tests/test_reliability_fence.py:356 onward verifies the two interruption boundaries with and without initial golden pins, final sync failure, successful retry and legacy journal recovery. `.venv/bin/pytest tests/test_reliability_fence.py -q --tb=short` passed 37 tests. Temporary directory removal simulated boot-local state loss. No physical reboot or power loss was exercised.
+
+### D101 interrupted execution metadata
+
+A successful recap written before the runner records its exit status cannot establish completion. The initial ansible-run.json must omit the terminal code until the exit handler publishes it. Re-finalizing after an explicit successful exit must then accept the same valid recap.
+
+XERJ ahfix6133646recon96 located the exit handler in runner.sh:200. scripts/run-ansible-snapshot:207 records the result and :583 previously prefilled zero. tests/test_finalize_evidence.py:971 reproduced exit 0 before the handler ran. After removing the premature value, the isolated file passed 30 tests and four subtests.

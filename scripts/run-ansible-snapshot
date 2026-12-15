@@ -580,7 +580,7 @@ ansible_run = {
     "limit": target,
     "started_at": started_at,
     "finished_at": started_at,
-    "exit_code": 0,
+    # Only the exit handler can supply an observed exit code.
     "recap": None,
 }
 atomic_write_json(run_dir / "manifest.json", manifest)

@@ -193,10 +193,17 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+class MissingRecap(ValueError):
+    """No host counters were emitted by the text callback."""
+
+
 def parse_recap(text: str) -> dict[str, dict[str, object]]:
     totals = {key: 0 for key in RECAP_COUNTER_KEYS}
     hosts: dict[str, dict[str, int]] = {}
     seen_recap = False
+    execution_pending = False
+    block_has_hosts = False
+    empty_block = False
     in_recap = False
 
     for raw_line in text.splitlines():
@@ -204,14 +211,23 @@ def parse_recap(text: str) -> dict[str, dict[str, object]]:
         if not line:
             continue
         if line.startswith("PLAY RECAP"):
+            if seen_recap and not block_has_hosts:
+                empty_block = True
+            block_has_hosts = False
             seen_recap = True
             in_recap = True
             continue
+        if line.startswith(("PLAY [", "TASK [", "RUNNING HANDLER [", "fatal: [")):
+            execution_pending = True
+            in_recap = False
         if not in_recap:
             continue
 
         match = RECAP_PATTERN.match(line)
         if match:
+            # A recap header alone does not prove that the play finished.
+            execution_pending = False
+            block_has_hosts = True
             counters = {key: int(match.group(key)) for key in RECAP_COUNTER_KEYS}
             host = match.group("host")
             host_totals = hosts.setdefault(host, {key: 0 for key in RECAP_COUNTER_KEYS})
@@ -226,8 +242,14 @@ def parse_recap(text: str) -> dict[str, dict[str, object]]:
         if line.startswith(("PLAY ", "TASK ", "RUN ", "META:")):
             in_recap = False
 
+    if execution_pending:
+        raise ValueError("ansible execution has no populated recap")
+    if hosts and (empty_block or not block_has_hosts):
+        raise ValueError("ansible log mixes populated and empty recap blocks")
+    if not hosts and any(line.strip() == "skipping: no hosts matched" for line in text.splitlines()):
+        raise ValueError("ansible reported no matching hosts")
     if not seen_recap or not hosts:
-        raise ValueError("ansible recap was not found or could not be parsed")
+        raise MissingRecap("ansible recap was not found or could not be parsed")
 
     return {
         "totals": totals,
@@ -364,26 +386,36 @@ def validate_validation_correlation(manifest: dict[str, Any], validation_payload
     return errors
 
 
-def discover_recap(run_dir: Path, manifest: dict[str, Any], ansible_run: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
-    for source in (
-        ansible_run.get("recap"),
-        manifest.get("run", {}).get("ansible", {}).get("recap"),
-    ):
-        if isinstance(source, dict):
-            return source, None
-        if isinstance(source, str) and source.strip():
-            try:
-                return parse_recap(source), None
-            except ValueError as exc:
-                return None, "recap_parse_error"
+def discover_recap(run_dir: Path, ansible_run: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
+    # The manifest is output from a previous pass, never a source of fresh counters.
+    supplied = ansible_run.get("recap")
+    if isinstance(supplied, str):
+        try:
+            supplied = parse_recap(supplied)
+        except ValueError:
+            return None, "recap_parse_error"
+    if supplied is not None and not isinstance(supplied, dict):
+        return None, "recap_schema_error /run/ansible/recap"
 
     log_path = run_dir / "ansible.log"
     if log_path.exists():
         try:
-            return parse_recap(log_path.read_text(encoding="utf-8")), None
-        except (OSError, ValueError) as exc:
+            logged = parse_recap(log_path.read_text(encoding="utf-8"))
+        except MissingRecap:
+            # Structured callbacks may supply counters only in ansible-run.json.
+            pass
+        except (OSError, ValueError):
             return None, "recap_parse_error"
-    return None, "recap_missing"
+        else:
+            # Python equality alone treats False and 0 (or 0.0 and 0) as identical.
+            if supplied is not None and validate_contract.validate_recap_structure(
+                supplied, pointer="/run/ansible/recap"
+            ):
+                return logged, "recap_schema_error /run/ansible/recap"
+            if supplied is not None and supplied != logged:
+                return logged, "recap_mismatch /run/ansible/recap"
+            return logged, None
+    return (supplied, None) if supplied is not None else (None, "recap_missing")
 
 
 def classify_manifest_status(manifest: dict[str, Any], recap: dict[str, Any] | None) -> tuple[str, str | None]:
@@ -441,28 +473,32 @@ def finalize_run(run_dir: Path, repo_root: Path, schema_root: Path) -> tuple[int
     manifest["simulated"] = bool(ansible_run.get("simulated", manifest.get("simulated", False)))
     manifest["run"]["inventory"] = ansible_run.get("inventory", manifest["run"]["inventory"])
     manifest["run"]["playbook"] = ansible_run.get("playbook", manifest["run"]["playbook"])
-    manifest["run"]["limit"] = ansible_run.get("limit", manifest["run"]["limit"])
+    target = manifest["collection_target"]["node_id"]
+    if ansible_run.get("limit") != target:
+        errors.append("ansible_run_semantic_error /limit")
+    manifest["run"]["limit"] = target
     manifest["run"]["started_at"] = ansible_run.get("started_at", manifest["run"]["started_at"])
     manifest["run"]["finished_at"] = ansible_run.get("finished_at", manifest["run"]["finished_at"])
-    try:
-        manifest["run"]["ansible"]["exit_code"] = int(ansible_run.get("exit_code", manifest["run"]["ansible"]["exit_code"]))
-    except (TypeError, ValueError):
+    exit_code = ansible_run.get("exit_code")
+    if type(exit_code) is not int or exit_code < 0:
         errors.append("ansible_run_semantic_error /exit_code")
-        manifest["run"]["ansible"]["exit_code"] = 1
+        exit_code = 1
+    manifest["run"]["ansible"]["exit_code"] = exit_code
     manifest["run"]["validation"] = {
         "status": "NOT_TESTED",
         "classification": "incomplete",
     }
 
-    recap, recap_error = discover_recap(run_dir, manifest, ansible_run)
+    recap, recap_error = discover_recap(run_dir, ansible_run)
     if recap_error is not None:
         errors.append(recap_error)
-        recap = None
-    elif recap is not None:
+    if recap is not None:
         recap_errors = validate_contract.validate_recap_structure(recap, pointer="/run/ansible/recap")
         if recap_errors:
             errors.append("recap_schema_error /run/ansible/recap")
             recap = None
+        elif target not in recap["hosts"] or recap["hosts"][target]["ok"] == 0:
+            errors.append("recap_target_mismatch /run/ansible/recap/hosts")
     manifest["run"]["ansible"]["recap"] = recap
 
     validation_path = run_dir / "validation.json"
