@@ -811,3 +811,534 @@ def test_worker_slot_degrades_quietly_when_persistence_is_off_or_the_worker_is_u
     assert runtime.worker_slot("w1", "save")["status"] == "unavailable"
     assert runtime.worker_slot("nope", "save")["status"] == "not_found"
     assert runtime.worker_slot("w1", "../../etc/passwd")["status"] == "unsupported"
+
+
+def test_overlapping_drain_saves(fakes, tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    fake = fakes()
+    workers = [(llama_worker("w", fake), fake)]
+    state = tmp_path / "state.json"
+    runtime = build(tmp_path, workers, state_path=state)
+    captured, resume = threading.Event(), threading.Event()
+    drained = runtime.admission.drained
+
+    def delayed_snapshot():
+        snapshot = drained()
+        if not captured.is_set():
+            captured.set()
+            assert resume.wait(3)
+        return snapshot
+
+    monkeypatch.setattr(runtime.admission, "drained", delayed_snapshot)
+    with ThreadPoolExecutor(2) as executor:
+        old = executor.submit(runtime.save_state)
+        assert captured.wait(2)
+        runtime.admission.drain("w")
+        newer = executor.submit(runtime.save_state)
+        try:
+            newer.result(timeout=0.3)
+        except TimeoutError:
+            pass
+        finally:
+            resume.set()
+        old.result()
+        newer.result()
+    assert build(tmp_path, workers, state_path=state).admission.drained() == drained()
+
+
+@pytest.mark.parametrize("timeout", [False, True])
+def test_shadow_granted_worker_accounting(fakes, tmp_path, timeout):
+    from unittest.mock import Mock
+
+    prod, large, small = fakes(), fakes(slots=1), fakes(slots=2, n_ctx=512)
+    routes = [{"id": "default", "match": {}, "pool": "lead", "shadow": {"pool": "cand", "percent": 100}}]
+    runtime = build(tmp_path, [(llama_worker("p", prod), prod),
+                               (llama_worker("a", large, pool="cand", role="candidate"), large),
+                               (llama_worker("b", small, pool="cand", role="candidate"), small)], routes=routes)
+    admission = runtime.admission
+    admission.set_slots("a", 1)
+    admission.set_slots("b", 2)
+    admission.acquire(admission.new_ticket("cand"), lambda: ["a"])
+    adapter = Mock(return_value={"content": "ok"}, side_effect=TimeoutError if timeout else None)
+    runtime.adapters["b"].complete = adapter
+    try:
+        assert runtime.complete(chat(max_tokens=8192))["status"] == "ok"
+        runtime._shadow_executor.shutdown(wait=True)
+        adapter.assert_called_once()
+        assert admission.inflight("b") == 0
+        assert admission.limit("b") == (1 if timeout else 2)
+        assert 0 < adapter.call_args.args[0]["max_tokens"] < small.n_ctx
+    finally:
+        admission.release("a", ok=True)
+
+
+def test_drain_restart_failure_boundaries(fakes, tmp_path):
+    fake = fakes()
+    workers = [(llama_worker("w", fake), fake)]
+    state = tmp_path / "missing" / "gateway-state.json"
+    runtime = build(tmp_path, workers, state_path=state)
+    assert runtime.drain("w")["status"] == "persistence_failed"
+    assert runtime.complete(chat())["status"] != "ok"
+    state.parent.mkdir()
+    assert runtime.drain("w")["status"] == "drained"
+    assert build(tmp_path, workers, state_path=state).complete(chat())["status"] != "ok"
+    state.write_text('{"drained":{"w":')
+    with pytest.raises(ValueError):
+        build(tmp_path, workers, state_path=state)
+    assert not fake.requests
+
+
+def test_two_concurrent_worker_drains_survive_restart(fakes, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    workers = [(llama_worker(name, fake), fake) for name, fake in zip(("a", "b"), (fakes(), fakes()))]
+    state = tmp_path / "state.json"
+    runtime = build(tmp_path, workers, state_path=state)
+    barrier = threading.Barrier(2)
+
+    def drain(name):
+        barrier.wait(timeout=2)
+        return runtime.drain(name)["status"]
+
+    with ThreadPoolExecutor(2) as executor:
+        assert list(executor.map(drain, ["a", "b"])) == ["drained", "drained"]
+    assert set(build(tmp_path, workers, state_path=state).admission.drained()) == {"a", "b"}
+
+
+def test_shutdown_while_counting_prompt(fakes, tmp_path, monkeypatch):
+    fake = fakes()
+    runtime = build(tmp_path, [(llama_worker("w", fake), fake)])
+
+    def count(request):
+        runtime.begin_shutdown()
+        assert not runtime.wait_idle(0)
+        return 10
+
+    monkeypatch.setattr(runtime.capacity.engines["w"], "count_prompt", count)
+    assert runtime.complete(chat())["http_status"] == 503
+    assert not fake.requests and runtime.inflight_count() == 0
+
+
+def test_waiting_request_rechecks_health(fakes, tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    fake = fakes(slots=1)
+    runtime = build(tmp_path, [(llama_worker("w", fake), fake)])
+    admission = runtime.admission
+    admission.acquire(admission.new_ticket("default"), lambda: ["w"])
+    waiting = threading.Event()
+    wait = admission._cond.wait
+
+    def signal_wait(timeout):
+        waiting.set()
+        return wait(timeout)
+
+    monkeypatch.setattr(admission._cond, "wait", signal_wait)
+    with ThreadPoolExecutor(1) as executor:
+        future = executor.submit(runtime.complete, chat())
+        try:
+            assert waiting.wait(2)
+            runtime.registry.update_health("w", False)
+        finally:
+            admission.release("w", ok=None)
+        assert future.result(timeout=2)["status"] != "ok"
+    assert not fake.requests
+
+
+def test_disjoint_waiter_can_use_idle_worker():
+    from concurrent.futures import ThreadPoolExecutor
+
+    admission = AdmissionController(max_wait_seconds=3)
+    admission.acquire(admission.new_ticket("p"), lambda: ["busy"])
+    waiting = threading.Event()
+
+    def eligible():
+        waiting.set()
+        return ["busy"]
+
+    with ThreadPoolExecutor(1) as executor:
+        first = executor.submit(admission.acquire, admission.new_ticket("p"), eligible)
+        try:
+            assert waiting.wait(1)
+            ticket = admission.new_ticket("p", priority="background", max_wait_seconds=0.3)
+            assert admission.acquire(ticket, lambda: ["busy", "idle"]) == "idle"
+            admission.release("idle", ok=None)
+        finally:
+            admission.release("busy", ok=None)
+        assert first.result(timeout=1) == "busy"
+        admission.release("busy", ok=None)
+
+
+@pytest.mark.parametrize("cancelled", [True, False])
+def test_provider_send_enforces_budget(monkeypatch, cancelled):
+    from unittest.mock import Mock
+    from orchestrator_runtime.stream_adapter import RequestCancelled
+
+    connection = Mock()
+    response = connection.getresponse.return_value
+    response.status = 200
+    response.read.side_effect = lambda: time.sleep(0.06) or b"ok"
+    monkeypatch.setattr("http.client.HTTPConnection", lambda *args, **kwargs: connection)
+    cancel = threading.Event()
+    if cancelled:
+        cancel.set()
+    adapter = OpenAIProviderAdapter("http://localhost", "")
+    with pytest.raises(RequestCancelled if cancelled else TimeoutError):
+        adapter._send("/chat", b"{}", {}, 0.02, cancel)
+    if cancelled:
+        connection.request.assert_not_called()
+
+
+def test_unexpected_listener_exit_runs_cleanup_and_fails():
+    script = """
+from orchestrator_gateway.__main__ import serve_until_stopped
+from types import SimpleNamespace
+serve_until_stopped([SimpleNamespace(serve_forever=lambda: None)], lambda: print("cleanup"), poll_seconds=.01)
+"""
+    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=5)
+    assert result.stdout.splitlines() == ["cleanup"]
+    assert "terminated unexpectedly" in result.stderr
+    assert result.returncode == 1
+
+
+def test_sync_listener_limits_match(monkeypatch, tmp_path):
+    from unittest.mock import Mock
+    from orchestrator_gateway import __main__ as gateway
+
+    monkeypatch.setenv("ORCHESTRATOR_SERVER_ENGINE", "sync")
+    monkeypatch.setenv("ORCHESTRATOR_REMOTE_HOST", "192.0.2.1")
+    monkeypatch.setenv("ORCHESTRATOR_TLS_CERT", "fixture")
+    monkeypatch.setenv("ORCHESTRATOR_TLS_KEY", "fixture")
+    monkeypatch.setenv("ORCHESTRATOR_MAX_BODY_BYTES", "2500000")
+    monkeypatch.setenv("ORCHESTRATOR_EVIDENCE_PATH", str(tmp_path / "events"))
+    monkeypatch.setattr(gateway, "worker_records", lambda: [])
+    for name in ("MetricsRegistry", "HealthManager", "OrchestratorRuntime", "GatewayServer", "create_gateway",
+                 "serve_until_stopped", "load_clients"):
+        monkeypatch.setattr(gateway, name, Mock())
+    monkeypatch.setattr(gateway.ssl, "SSLContext", Mock())
+    with pytest.raises(SystemExit) as exit_info:
+        gateway.main()
+    assert exit_info.value.code == 0
+    assert [(call.kwargs["listener"], call.kwargs.get("max_body_bytes"))
+            for call in gateway.create_gateway.call_args_list] == [("local", 2500000), ("remote", 2500000)]
+
+
+def test_shutdown_during_planning_prevents_dispatch_without_forced_cancel(fakes, tmp_path, monkeypatch):
+    fake = fakes()
+    runtime = build(tmp_path, [(llama_worker("w", fake), fake)])
+    counts = []
+
+    def count(request):
+        counts.append(runtime.inflight_count())
+        runtime.begin_shutdown()
+        return 10
+
+    monkeypatch.setattr(runtime.capacity.engines["w"], "count_prompt", count)
+    result = runtime.complete(chat())
+    assert not fake.requests
+    assert result.get("failure_class") == "gateway_restarting"
+    assert counts == [1]
+    assert runtime.inflight_count() == runtime.admission.inflight("w") == 0
+
+
+def test_shutdown_tracks_validation_and_charging(fakes, tmp_path, monkeypatch):
+    fake = fakes()
+    runtime = build(tmp_path, [(llama_worker("w", fake), fake)])
+    client = Client("c", token_digest("fixture"), frozenset({"workload"}))
+    runtime.clients = ClientRegistry([client])
+    charge = runtime.clients.charge_tokens
+    seen = []
+
+    def validate(output):
+        runtime.begin_shutdown()
+        seen.append(("validation", runtime.inflight_count()))
+        return True
+
+    def record(*args, **kwargs):
+        seen.append(("charge", runtime.inflight_count()))
+        return charge(*args, **kwargs)
+
+    runtime.validator = validate
+    monkeypatch.setattr(runtime.clients, "charge_tokens", record)
+    assert runtime.complete(chat(), client=client)["status"] == "ok"
+    assert seen == [("validation", 1), ("charge", 1)]
+    assert runtime.inflight_count() == 0
+
+
+@pytest.fixture
+def shadow_gateway(fakes, tmp_path):
+    prod, cand = fakes(alias="P"), fakes(alias="C")
+    routes = [{"id": "default", "match": {}, "pool": "lead", "shadow": {"pool": "cand", "percent": 100}}]
+    runtime = build(tmp_path, [(llama_worker("p", prod), prod),
+                               (llama_worker("c", cand, pool="cand", role="candidate"), cand)], routes=routes)
+    try:
+        yield runtime, cand
+    finally:
+        runtime._shadow_executor.shutdown(wait=True)
+
+
+def test_shadow_shutdown_race_preserves_primary(shadow_gateway, monkeypatch):
+    runtime, cand = shadow_gateway
+    submit = runtime._shadow_executor.submit
+
+    def racing_submit(task):
+        runtime.begin_shutdown()
+        return submit(task)
+
+    monkeypatch.setattr(runtime._shadow_executor, "submit", racing_submit)
+    assert runtime.complete(chat())["status"] == "ok"
+    assert not cand.requests
+    assert runtime.inflight_count() == 0
+    assert runtime.metrics.shadow_comparisons_total.get(pool="cand", result="error") == 1
+    for _ in range(2):
+        assert runtime._shadow_slots.acquire(blocking=False)
+    runtime._shadow_slots.release(2)
+
+
+def test_shadow_stream_replays_without_callbacks(shadow_gateway):
+    runtime, cand = shadow_gateway
+    chunks = []
+    result = runtime.complete(chat(stream=True, stream_options={"include_usage": True}),
+                              on_stream_start=lambda meta: None, on_stream_chunk=chunks.append)
+    runtime._shadow_executor.shutdown(wait=True)
+    assert result["status"] == "ok" and chunks
+    replay, = cand.requests
+    assert not replay["stream"] and "stream_options" not in replay
+    assert any(row["event"] == "shadow_compared" for row in runtime.evidence.records())
+
+
+@pytest.mark.parametrize("change", ["none", "arguments", "finish"])
+def test_shadow_comparison_identity(shadow_gateway, change):
+    from unittest.mock import Mock
+
+    runtime, _ = shadow_gateway
+
+    def output(call_id, arg, finish):
+        return {"content": "same", "provider_finish_reason": finish, "tool_calls": [
+            {"id": call_id, "type": "function", "function": {"name": "read", "arguments": json.dumps({"x": arg})}}]}
+
+    runtime.adapters["p"].complete = Mock(return_value=output("one", 1, "tool_calls"))
+    finish = "length" if change == "finish" else "tool_calls"
+    runtime.adapters["c"].complete = Mock(return_value=output("two", 2 if change == "arguments" else 1, finish))
+    assert runtime.complete(chat())["status"] == "ok"
+    runtime._shadow_executor.shutdown(wait=True)
+    row, = [r for r in runtime.evidence.records() if r["event"] == "shadow_compared"]
+    assert runtime.metrics.shadow_comparisons_total.get(pool="cand", result="identical") == int(change == "none")
+    assert (row["primary_hash"] == row["shadow_hash"]) == (change == "none")
+    assert row["primary_finish"] == "tool_calls" and row["shadow_finish"] == finish
+    assert row["tool_call_names_equal"]
+
+
+def test_shadow_busy_worker_never_queues(shadow_gateway, monkeypatch):
+    runtime, cand = shadow_gateway
+    admission = runtime.admission
+    admission.set_slots("c", 1)
+    admission.acquire(admission.new_ticket("cand"), lambda: ["c"])
+    waits = []
+    original = admission._cond.wait
+
+    def observe(timeout):
+        waits.append(timeout)
+        return original(timeout)
+
+    monkeypatch.setattr(admission._cond, "wait", observe)
+    admission.max_wait_seconds = .1
+    try:
+        assert runtime.complete(chat())["status"] == "ok"
+        runtime._shadow_executor.shutdown(wait=True)
+        assert not waits and not cand.requests
+        assert runtime.metrics.shadow_comparisons_total.get(pool="cand", result="no_capacity") == 1
+    finally:
+        admission.release("c", ok=None)
+
+
+def test_shadow_executor_saturation_and_shutdown(shadow_gateway, monkeypatch):
+    from unittest.mock import Mock
+
+    runtime, _ = shadow_gateway
+    runtime.admission.set_slots("c", 4)
+    ready = threading.Barrier(3, timeout=3)
+    release = threading.Event()
+    cancellations = []
+
+    def block(*args, cancel=None):
+        cancellations.append(cancel)
+        ready.wait()
+        release.wait(4)
+        return {"content": "ok"}
+
+    monkeypatch.setattr(runtime.adapters["c"], "complete", block)
+    submit = Mock(wraps=runtime._shadow_executor.submit)
+    monkeypatch.setattr(runtime._shadow_executor, "submit", submit)
+    try:
+        for _ in range(2):
+            assert runtime.complete(chat())["status"] == "ok"
+        ready.wait()
+        assert runtime.complete(chat())["status"] == "ok"
+        assert submit.call_count == 2
+        assert runtime.inflight_count() == 2
+        runtime.begin_shutdown()
+        assert not runtime.wait_idle(0)
+        assert all(event.is_set() for event in cancellations)
+    finally:
+        release.set()
+        runtime._shadow_executor.shutdown(wait=True)
+    assert runtime.inflight_count() == runtime.admission.inflight("c") == 0
+
+
+def test_repeated_shadow_timeouts_cannot_restore_capacity(shadow_gateway, monkeypatch):
+    from unittest.mock import Mock
+
+    runtime, _ = shadow_gateway
+    admission = runtime.admission
+    admission.set_slots("c", 4)
+    admission.acquire(admission.new_ticket("cand"), lambda: ["c"])
+    admission.release("c", ok=False)
+    adapter = Mock(side_effect=TimeoutError)
+    monkeypatch.setattr(runtime.adapters["c"], "complete", adapter)
+    submit = runtime._shadow_executor.submit
+
+    def synchronous(task):
+        future = submit(task)
+        future.result(timeout=2)
+        return future
+
+    monkeypatch.setattr(runtime._shadow_executor, "submit", synchronous)
+    for _ in range(admission.aimd_increase_after):
+        assert runtime.complete(chat())["status"] == "ok"
+    assert adapter.call_count == admission.aimd_increase_after
+    assert admission.limit("c") == 1 and admission.inflight("c") == 0
+
+
+def test_zero_grace_reports_idle_after_last_completion(fakes, tmp_path):
+    fake = fakes()
+    runtime = build(tmp_path, [(llama_worker("w", fake), fake)])
+    assert runtime.complete(chat())["status"] == "ok"
+    runtime.begin_shutdown()
+    assert runtime.wait_idle(0)
+
+
+@pytest.mark.parametrize("action", ["drain", "undrain"])
+def test_failed_publication_and_newer_reactivation(fakes, tmp_path, monkeypatch, action):
+    workers = []
+    for name in ("w", "other"):
+        fake = fakes()
+        workers.append((llama_worker(name, fake), fake))
+    state = tmp_path / "gateway-state.json"
+    state.write_text('{"drained": {}}')
+    old = build(tmp_path, workers, state_path=state)
+    if action == "undrain":
+        assert old.drain("w")["status"] == "drained"
+    before = state.read_bytes()
+    replace = Path.replace
+
+    def fail(path, target):
+        if target == state:
+            raise OSError("publication failed")
+        return replace(path, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "replace", fail)
+        assert getattr(old, action)("w")["http_status"] == 503
+    assert state.read_bytes() == before
+    assert "w" in old.admission.drained()
+    old.admission.drain("other")
+    newer = build(tmp_path, workers, state_path=state)
+    assert newer.drain("w")["status"] == "drained"
+    assert newer.undrain("w")["status"] == "active"
+    old.begin_shutdown()
+    assert old.save_state()
+    assert old.save_state()
+    restored = build(tmp_path, workers, state_path=state)
+    assert restored.admission.drained() == {"other": old.admission.drained()["other"]}
+
+
+@pytest.mark.parametrize("output", [
+    {"content": "text", "provider_finish_reason": "unknown"},
+    {"content": "  \n", "provider_finish_reason": "stop"},
+    {"content": "text", "provider_finish_reason": "tool_calls"},
+    {"tool_calls": [{}]},
+    {"content": {"invalid": True}},
+])
+def test_malformed_shadow_fails_before_release(shadow_gateway, output):
+    from unittest.mock import Mock
+
+    runtime, _ = shadow_gateway
+    runtime.admission.set_slots("c", 2)
+    runtime.adapters["c"].complete = Mock(return_value=output)
+    assert runtime.complete(chat())["status"] == "ok"
+    runtime._shadow_executor.shutdown(wait=True)
+    assert runtime.admission.inflight("c") == 0
+    assert runtime.admission.limit("c") == 1
+    assert runtime.metrics.shadow_comparisons_total.get(pool="cand", result="error") == 1
+    assert not any(row["event"] == "shadow_compared" for row in runtime.evidence.records())
+
+
+@pytest.mark.parametrize("outcome", ["cancel", "deadline", "close_error"])
+def test_provider_close_error_preserves_terminal_outcome(monkeypatch, outcome):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from orchestrator_runtime import stream_adapter
+
+    clock = [0.0]
+    cancel = threading.Event()
+    connection = Mock()
+    response = connection.getresponse.return_value
+    response.status = 200
+    response.read.return_value = b"ok"
+
+    def close():
+        if outcome == "cancel":
+            cancel.set()
+        elif outcome == "deadline":
+            clock[0] = 2.0
+        raise OSError("connection cleanup failed")
+
+    connection.close.side_effect = close
+    monkeypatch.setattr(stream_adapter, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr("http.client.HTTPConnection", lambda *args, **kwargs: connection)
+    expected = {"cancel": stream_adapter.RequestCancelled, "deadline": TimeoutError, "close_error": OSError}
+    with pytest.raises(expected[outcome]) as exc:
+        OpenAIProviderAdapter("http://localhost", "")._send("/chat", b"{}", {}, 1.0, cancel)
+    assert type(exc.value) is expected[outcome]
+    connection.close.assert_called_once()
+
+
+@pytest.mark.parametrize("during_count", ["drain", "shutdown", "stable"])
+def test_shadow_replan_dispatch_boundary(shadow_gateway, monkeypatch, during_count):
+    from dataclasses import replace
+    from unittest.mock import Mock
+
+    runtime, _ = shadow_gateway
+    admission = runtime.admission
+    acquire = admission.acquire
+    state = runtime.capacity.state
+    adapter = Mock(return_value={"content": "ok"})
+    monkeypatch.setattr(runtime.adapters["c"], "complete", adapter)
+
+    def grant(*args, **kwargs):
+        worker = acquire(*args, **kwargs)
+        if worker == "c":
+            reduced = replace(state("c"), ctx_per_slot=512, limits_version="reduced")
+            monkeypatch.setattr(runtime.capacity, "state", lambda key: reduced if key == "c" else state(key))
+
+            def count(request):
+                if during_count == "drain":
+                    admission.drain("c")
+                elif during_count == "shutdown":
+                    runtime.begin_shutdown()
+                return 32
+
+            monkeypatch.setattr(runtime.capacity.engines["c"], "count_prompt", count)
+        return worker
+
+    monkeypatch.setattr(admission, "acquire", grant)
+    assert runtime.complete(chat(max_tokens=8192))["status"] == "ok"
+    runtime._shadow_executor.shutdown(wait=True)
+    assert admission.inflight("c") == 0
+    if during_count == "stable":
+        adapter.assert_called_once()
+        assert 0 < adapter.call_args.args[0]["max_tokens"] <= 480
+    else:
+        adapter.assert_not_called()
