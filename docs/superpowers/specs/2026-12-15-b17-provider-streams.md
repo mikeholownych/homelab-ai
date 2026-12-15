@@ -61,3 +61,11 @@ A stream with one output delta has a first-token time but no inter-token interva
 A worker connection reset before output must produce a failed stream record with no token timings. Record the exception class without its potentially sensitive message. Preserve the gateway error event.
 
 Replayed `python -m pytest tests/test_tiered_quotas.py -q --tb=short -k stream_timing_ignores` with the working test file against 6133646. Seven cases failed and empty ASGI passed. Before the runtime change both reset cases lacked request records locally. After sharing the failure recorder, `.venv/bin/pytest tests/test_tiered_quotas.py -q --tb=short` passed 42 cases with one Starlette deprecation warning. These tests use an in-process ASGI client and loopback synchronous server.
+
+### D024 buffered tool timing
+
+For both transports, a reasoning delta followed by buffered tool fragments and one validated call produces exactly one interval. Measure it through publication of the inspected call. Partial arguments must never reach the client or add timing samples.
+
+XERJ drain417926481 returned no exact histogram hit. At a92f79c, orchestrator_runtime/runtime.py:2316–2328 buffers tool fragments and :2678–2690 publishes the validated call. orchestrator_gateway/asgi.py:434 and server.py:518 use chat_contract.py:20–43. tests/test_tiered_quotas.py:419–508 checks the delivered call, histogram and request telemetry.
+
+Against 6133646, python -m pytest tests/test_tiered_quotas.py -q --tb=short -k stream_timing_ignores gave nine failures and one pass. The tool scenarios recorded three and five intervals. Both now record one eight-second interval under the fixture clock. PYTHONPATH=/tmp/b23-red.oE82dzRt/deps .venv/bin/pytest tests/test_tiered_quotas.py -q --tb=short passed 45 tests. Both running gateway working directories matched local SHA-256 hashes for asgi.py (b8b13d8ddfe5), server.py (1e0add1c75ba) and chat_contract.py (ae149faccaee). Streaming tests ran locally.

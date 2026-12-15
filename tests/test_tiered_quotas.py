@@ -415,7 +415,7 @@ def test_concurrent_drain_writers(tmp_path):
 
 
 @pytest.mark.parametrize("transport", ["asgi", "sync"])
-@pytest.mark.parametrize("outputs", [None, 0, 1, 3], ids=["reset", "empty", "single", "multiple"])
+@pytest.mark.parametrize("outputs", [None, 0, 1, 2, 3], ids=["reset", "empty", "single", "tool", "multiple"])
 def test_stream_timing_ignores_empty_and_terminal_frames(tmp_path, monkeypatch, transport, outputs):
     import threading
     import time
@@ -438,6 +438,13 @@ def test_stream_timing_ignores_empty_and_terminal_frames(tmp_path, monkeypatch, 
             if outputs:
                 frames.append((3, {"content": "hello"} if outputs == 1 else {"reasoning_content": "thinking"}))
             frames.append((4, {}))
+            if outputs == 2:
+                finish = "tool_calls"
+                call = {"id": "call_1", "type": "function", "function": {"name": "read", "arguments": "{}"}}
+                frames.extend([
+                    (5, {"tool_calls": [dict(call, index=0, function={"name": "read", "arguments": "{"})]}),
+                    (9, {"tool_calls": [{"index": 0, "function": {"arguments": "}"}}]}),
+                ])
             if outputs == 3:
                 frames.extend([(5, {"content": "hello"}), (6, {"content": ""}), (9, {"content": "!"})])
             for offset, delta in frames:
@@ -449,6 +456,8 @@ def test_stream_timing_ignores_empty_and_terminal_frames(tmp_path, monkeypatch, 
             on_stream_chunk({"choices": [{"index": 0, "delta": {}, "finish_reason": finish}]})
             clock.monotonic.return_value = 111.0
             on_stream_chunk({"choices": [], "usage": {"completion_tokens": outputs}})
+            if outputs == 2:
+                return {"content": "", "tool_calls": [call], "provider_finish_reason": finish}
             return {"content": {0: "", 1: "hello", 3: "hello!"}[outputs], "tool_calls": [],
                     "provider_finish_reason": finish}
 
@@ -478,9 +487,16 @@ def test_stream_timing_ignores_empty_and_terminal_frames(tmp_path, monkeypatch, 
             thread.join(timeout=2)
     assert status == 200
     assert (b"event: error" if outputs is None else b"[DONE]") in data
-    assert (b"hello" in data) == bool(outputs)
+    assert (b"hello" in data) == (outputs in (1, 3))
+    if outputs == 2:
+        chunks = [json.loads(line[6:]) for line in data.splitlines()
+                  if line.startswith(b"data: {")]
+        calls = [call for chunk in chunks for choice in chunk.get("choices", [])
+                 for call in choice.get("delta", {}).get("tool_calls", [])]
+        assert calls == [{"index": 0, "id": "call_1", "type": "function",
+                          "function": {"name": "read", "arguments": "{}"}}]
     intervals = runtime.metrics.inference_inter_token_latency_seconds.get_distribution(worker_id="one")
-    expected = (2, 6.0) if outputs == 3 else (0, 0.0)
+    expected = {2: (1, 8.0), 3: (2, 6.0)}.get(outputs, (0, 0.0))
     assert (intervals["count"], intervals["sum"]) == expected
     first = runtime.metrics.inference_ttft_seconds.get_distribution(worker_id="one")
     assert (first["count"], first["sum"]) == ((1, 3.0) if outputs else (0, 0.0))
