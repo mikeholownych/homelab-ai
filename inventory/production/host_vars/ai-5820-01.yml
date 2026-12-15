@@ -751,8 +751,13 @@ orchestrator_gateway_workers:
     status: qualified
     endpoint: http://127.0.0.1:8002
 
+# GPU 1 belongs to Strata. Retain cleanup for former flashnext-deep and qwen38-deep swaps.
+llama_cpp_container_retired_candidate_units:
+  - aihost-llama-candidate-flashnext.service
+  - aihost-llama-candidate-qwen38.service
+
 # R4 qualification profiles. Revisions below are content-addressed from the host-verified GGUF SHA-256
-# (Flash-Next's manifest covers both shards). Candidate runs borrow one GPU and are reachable only through a
+# Candidate runs borrow one GPU and are reachable only through a
 # candidate/<name> alias for the qualification-scoped client. Budgets are overridable per run
 # (candidate_reasoning_budget) for Q-BUDGET; Qwen3.6's evidence-backed lead value is 8192.
 llama_cpp_container_candidate_profiles:
@@ -848,93 +853,9 @@ llama_cpp_container_candidate_profiles:
       valid_until: "2026-12-31T00:00:00+00:00"
       endpoint: http://127.0.0.1:8002
 
-  flashnext-deep:
-    replaces: worker2
-    replaces_gateway_worker_id: b0-live-llama-deep-worker2
-    reasoning_budget: 4096
-    worker:
-      worker_id: candidate-flashnext-deep
-      service_name: aihost-llama-candidate-flashnext.service
-      container_name: llama-candidate-flashnext
-      gpu: 1
-      port: 8003
-      config_dir: /etc/local-ai/llama/candidate/flashnext
-      model_file: flashnext-gsq-coder/IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00001-of-00002.gguf
-      served_name: Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M
-      context: 65536
-      cpuset_cpus: "2,3,6,7"
-      args: ["-ngl", "99", "--jinja", "-np", "1", "-fa", "on", "-b", "4096", "-ub", "2048", "--metrics",
-             "--lazy-mode", "on"]
-    gateway_worker:
-      worker_id: candidate-flashnext-deep
-      credential_name: candidate-flashnext-token
-      credential_source: /etc/local-ai/llama/candidate/flashnext/worker-api-key
-      token_file: candidate-flashnext-token
-      pool: candidate-flashnext
-      engine: llama.cpp
-      port: 8003
-      public_model_id: candidate/flashnext-deep
-      model_id: Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M
-      revision: gguf-935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2
-      artifact_digest: sha256:935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2
-      runtime_image_digest: sha256:2f4940610095fe48aabff3db7f87feb4f553081302b1a5a8744a589eb123b451
-      topology: llama-cpp-sycl
-      gpu_assignment: ["1"]
-      capabilities: [navigation, coding, structured_output, tool_call_proposal, review]
-      context_limit: 65536
-      max_concurrency: 1
-      resource_envelope: {memory_reserve_gib: 8, memory_available_floor_gib: 8}
-      evidence_ids: [qbudget-flashnext-2026-10-08, qualification-flashnext-2026-10-08]
-      registry_version: 1
-      measured_at: "2026-10-08T19:03:31+00:00"
-      valid_until: "2026-12-31T00:00:00+00:00"
-      endpoint: http://127.0.0.1:8003
-
-  qwen38-deep:
-    replaces: worker2
-    replaces_gateway_worker_id: b0-live-llama-deep-worker2
-    reasoning_budget: 4096
-    worker:
-      worker_id: candidate-qwen38-deep
-      service_name: aihost-llama-candidate-qwen38.service
-      container_name: llama-candidate-qwen38
-      gpu: 1
-      port: 8003
-      config_dir: /etc/local-ai/llama/candidate/qwen38
-      model_file: qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf
-      served_name: Qwen3.8-27B-UD-Q4_K_M
-      context: 65536
-      cpuset_cpus: "2,3,6,7"
-      args: ["-ngl", "99", "--jinja", "-np", "1", "-fa", "on", "-b", "4096", "-ub", "2048", "--metrics",
-             "--lazy-mode", "on"]
-    gateway_worker:
-      worker_id: candidate-qwen38-deep
-      credential_name: candidate-qwen38-token
-      credential_source: /etc/local-ai/llama/candidate/qwen38/worker-api-key
-      token_file: candidate-qwen38-token
-      pool: candidate-qwen38
-      engine: llama.cpp
-      port: 8003
-      public_model_id: candidate/qwen38-deep
-      model_id: Qwen3.8-27B-UD-Q4_K_M
-      revision: gguf-322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482
-      artifact_digest: sha256:322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482
-      runtime_image_digest: sha256:2f4940610095fe48aabff3db7f87feb4f553081302b1a5a8744a589eb123b451
-      topology: llama-cpp-sycl
-      gpu_assignment: ["1"]
-      capabilities: [navigation, coding, structured_output, tool_call_proposal, review]
-      context_limit: 65536
-      max_concurrency: 1
-      resource_envelope: {memory_reserve_gib: 8, memory_available_floor_gib: 8}
-      evidence_ids: [eng-hard-b-q38-27b-q4km]
-      registry_version: 1
-      measured_at: "2026-10-07T12:21:00+00:00"
-      valid_until: "2026-12-31T00:00:00+00:00"
-      endpoint: http://127.0.0.1:8003
-
   # Lead-replacement candidate (docs/superpowers/plans/2026-11-22-lead-rocm-capability-mix.md Task 3): same Qwen3.8-27B
   # artifact as qwen38-deep, on GPU0/8002 so deep (GPU1) stays up. Uses the live production SYCL research image
-  # (image_ref pinned, same as worker1/worker2) so runtime_image_digest reflects what actually runs.
+  # (image_ref pinned, same as worker1) so runtime_image_digest reflects what actually runs.
   qwen38-lead:
     replaces: worker1
     replaces_gateway_worker_id: b0-live-minicpm5-gpu0

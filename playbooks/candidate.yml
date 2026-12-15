@@ -26,11 +26,32 @@
           - candidate in llama_cpp_container_candidate_profiles
           - candidate_state in ['present', 'absent']
           - _candidate_profile.replaces | default('') in llama_cpp_container_workers
+          - >-
+            (orchestrator_gateway_workers
+             | selectattr('worker_id', 'equalto', _candidate_profile.replaces_gateway_worker_id)
+             | list | length) == 1
           - _candidate_profile.worker is defined
           - _candidate_profile.gateway_worker is defined
           - _candidate_reasoning_budget | int >= 0
           - _candidate_reasoning_budget | int <= 32768
         fail_msg: "Unknown candidate profile; declared: {{ llama_cpp_container_candidate_profiles.keys() | list }}"
+
+    - name: Require an active production worker before lending its GPU
+      vars:
+        lender: "{{ llama_cpp_container_workers[_candidate_profile.replaces] }}"
+        gateway_lender: >-
+          {{ orchestrator_gateway_workers
+             | selectattr('worker_id', 'equalto', _candidate_profile.replaces_gateway_worker_id)
+             | first }}
+      ansible.builtin.assert:
+        that:
+          - lender.enabled | default(true) | bool
+          - lender.state | default('started') == 'started'
+          - lender.worker_id | default(_candidate_profile.replaces) == _candidate_profile.replaces_gateway_worker_id
+          - gateway_lender.state | default('started') == 'started'
+          - gateway_lender.role | default('production') == 'production'
+        fail_msg: Candidate must replace the same active production worker in both inventories.
+      when: candidate_state == 'present'
 
     - name: Drill a blocked restoration before changing production configuration
       ansible.builtin.fail:
@@ -43,6 +64,8 @@
       ansible.builtin.set_fact:
         _candidate_production:
           llama_cpp_container_workers: "{{ llama_cpp_container_workers }}"
+          orchestrator_gateway_production_worker_count: >-
+            {{ orchestrator_gateway_production_worker_count | default(2) }}
           orchestrator_gateway_workers: "{{ orchestrator_gateway_workers }}"
           orchestrator_gateway_model_aliases: "{{ orchestrator_gateway_model_aliases }}"
 
@@ -56,6 +79,8 @@
                           _candidate_profile.worker
                           | combine({'reasoning_budget': (_candidate_reasoning_budget | int)
                                                          if (_candidate_reasoning_budget | int > 0) else none})}) }}
+        orchestrator_gateway_production_worker_count: >-
+          {{ (_candidate_production.orchestrator_gateway_production_worker_count | int) - 1 }}
         orchestrator_gateway_workers: >-
           {{ (orchestrator_gateway_workers
              | selectattr('worker_id', 'equalto', _candidate_profile.replaces_gateway_worker_id)
@@ -107,6 +132,8 @@
         - name: Return to the production configuration
           ansible.builtin.set_fact:
             llama_cpp_container_workers: "{{ _candidate_production.llama_cpp_container_workers }}"
+            orchestrator_gateway_production_worker_count: >-
+              {{ _candidate_production.orchestrator_gateway_production_worker_count }}
             orchestrator_gateway_workers: "{{ _candidate_production.orchestrator_gateway_workers }}"
             orchestrator_gateway_model_aliases: "{{ _candidate_production.orchestrator_gateway_model_aliases }}"
             _candidate_failed_task: "{{ ansible_failed_task.name | default('unknown') }}"

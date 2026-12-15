@@ -5,6 +5,7 @@ The SIGKILL case records the boundary: rescue cannot run after its controller di
 Run with python3 -m unittest discover -s tests -p test_candidate_failure_execution.py -v.
 """
 import json
+import yaml
 import fcntl
 import os
 from pathlib import Path
@@ -103,6 +104,87 @@ class CandidateFailureExecution(unittest.TestCase):
     def assert_restored(self):
         self.assertEqual(self.read("llama_cpp_container"), self.variables["llama_cpp_container_workers"])
         self.assertEqual(self.read("orchestrator_gateway"), self.variables["orchestrator_gateway_workers"])
+
+    def test_production_profiles_and_cleanup(self):
+        host = yaml.safe_load((ROOT / "inventory/production/host_vars/ai-5820-01.yml").read_text())
+        profiles = host["llama_cpp_container_candidate_profiles"]
+        self.assertGreaterEqual(len(profiles), 5)
+        for profile in profiles.values():
+            target = host["llama_cpp_container_workers"][profile["replaces"]]
+            self.assertEqual(profile["replaces_gateway_worker_id"], target["worker_id"])
+            self.assertEqual(profile["worker"]["gpu"], 0)
+        self.assertTrue({"aihost-llama-candidate-flashnext.service", "aihost-llama-candidate-qwen38.service"}
+                        <= set(host["llama_cpp_container_retired_candidate_units"]))
+
+    def test_candidate_retirement_requires_inactive_service(self):
+        tasks = yaml.safe_load((ROOT / "roles/llama_cpp_container/tasks/main.yml").read_text())
+        first = next(i for i, t in enumerate(tasks) if t["name"].startswith("Find candidate units"))
+        end = next(i for i, t in enumerate(tasks) if t["name"].startswith("Remove retired candidate"))
+        start = next(i for i, t in enumerate(tasks) if t.get("ansible.builtin.include_tasks") == "start_worker.yml")
+        self.assertLess(end, start)
+        steps = tasks[first:end + 1]
+        unit = self.state / "fixture.service"
+        # Keep Ansible loops, conditions and failure handling. Replace systemd with local commands.
+        for task in steps:
+            if "ansible.builtin.command" in task:
+                status = "active" if task["name"].startswith("Inspect") else "{{ fixture_status }}"
+                fields = task["ansible.builtin.command"]["argv"]
+                prefix = "LoadState=loaded\n" if "--property=LoadState" in fields else ""
+                task["ansible.builtin.command"]["argv"] = [
+                    "/usr/bin/printf", prefix + "ActiveState=%s\n", status]
+            elif "ansible.builtin.systemd_service" in task:
+                del task["ansible.builtin.systemd_service"]
+                task["ansible.builtin.command"] = {"argv": ["{{ fixture_stop }}"]}
+            elif "ansible.builtin.file" in task:
+                task["ansible.builtin.file"]["path"] = str(unit)
+            else:
+                self.assertIn("ansible.builtin.set_fact", task)
+        self.play.write_text(yaml.safe_dump([dict(hosts="inference", gather_facts=False, tasks=steps)]))
+        self.variables.update(llama_cpp_container_enabled=True, llama_cpp_container_workers={},
+                              llama_cpp_container_candidate_profiles={
+                                  "fixture": {"worker": {"service_name": unit.name}}})
+        for stop, state, ok in [("/bin/false", "inactive", False), ("/bin/true", "active", False),
+                                ("/bin/true", "", False), ("/bin/true", "inactive", True)]:
+            with self.subTest(stop=stop, state=state):
+                unit.write_text("fixture")
+                result = self.run_play(fixture_stop=stop, fixture_status=state)
+                self.assertEqual(result.returncode == 0, ok, result.stdout + result.stderr)
+                self.assertEqual(unit.exists(), not ok)
+
+    def test_invalid_lender_fails_before_any_role(self):
+        for worker, gateway in [
+            ({"worker_id": "deep"}, {}),
+            ({"state": "stopped"}, {}),
+            ({}, {"state": "stopped"}),
+            ({}, {"role": "candidate"}),
+        ]:
+            with self.subTest(worker=worker, gateway=gateway):
+                self.variables["llama_cpp_container_workers"]["lead"] = {"state": "started", **worker}
+                self.variables["orchestrator_gateway_workers"][0] = {
+                    "worker_id": "lead", "state": "started", "pool": "lead", **gateway}
+                result = self.run_play()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("active production worker", result.stdout)
+                self.assertEqual(list(self.state.iterdir()), [])
+
+    def test_gateway_count_during_swap_and_rescue(self):
+        host = yaml.safe_load((ROOT / "inventory/production/host_vars/ai-5820-01.yml").read_text())
+        self.variables["orchestrator_gateway_workers"] = [
+            {k: w[k] for k in ("state", "role", "worker_id") if k in w}
+            for w in host["orchestrator_gateway_workers"]]
+        self.variables["orchestrator_gateway_production_worker_count"] = host["orchestrator_gateway_production_worker_count"]
+        profile = self.variables["llama_cpp_container_candidate_profiles"]["fixture"]
+        profile["replaces_gateway_worker_id"] = host["llama_cpp_container_workers"]["worker1"]["worker_id"]
+        self.variables["llama_cpp_container_workers"]["lead"]["worker_id"] = profile["replaces_gateway_worker_id"]
+        tasks = yaml.safe_load((ROOT / "roles/orchestrator_gateway/tasks/main.yml").read_text())
+        count = tasks[0]["ansible.builtin.assert"]["that"][0]
+        role = self.root / "roles/orchestrator_gateway/tasks/main.yml"
+        role.write_text(role.read_text() + yaml.safe_dump([{"ansible.builtin.assert": {"that": [count]}}]))
+        result = self.run_play(candidate_drill_fail_after_swap=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("candidate_drill_fail_after_swap is set", result.stdout)
+        self.assertIn("configuration was converged again", result.stdout)
+        self.assert_restored()
 
     def test_successful_swap_and_explicit_restoration(self):
         result = self.run_play()
