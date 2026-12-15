@@ -534,6 +534,12 @@ D163–D167 and D416–D420. XERJ llmadrain163522 located start_worker.yml:3. Wi
 
 The read-only ai-5820-01 play checked inventory/production/host_vars/ai-5820-01.yml:183–201. MainPID 716962 and llama-server 716986 matched. The enabled service used port 8002, context 131072 and parallelism 2. The credential was nonempty with mode 0400 and the runtime owner. The pending marker was absent. The unit preview from roles/llama_cpp_container/tasks/main.yml:175–188 matched in check mode. One invocation of tasks/start_worker.yml:152–175 as the gateway user passed. Five tasks passed with zero changes. Drain, retirement, key rotation and GPU lending were tested in isolation only.
 
+### B11 Loom dependency verification on 15 December 2026
+
+D030. XERJ loomfixd03082147 located the installation block at main.yml:37. Against the role from 6133646, tests/test_response_cache.py:152 observed no restart for a dependency-only change. At a4ebaf6 all 29 tests in the file passed. The local Ansible fixture simulates pip and service actions while exercising restart persistence, validation and handler ordering in roles/hrx_loom/tasks/main.yml:191–204,252–299 and roles/hrx_loom/handlers/main.yml:2–9.
+
+A read-only ai-ms-s1-max-01 play verified active Loom PID 33717 and absence of the pending marker. Check-mode comparisons matched the lockfile and rendered unit at roles/hrx_loom/tasks/main.yml:160–167,259–269. The cached wheel matched its pinned SHA-256 and the virtual environment matched all 16 versions in roles/hrx_loom/files/requirements.lock. Four checks passed with zero changes. This did not exercise a live upgrade or establish scheduled reconciliation success.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
