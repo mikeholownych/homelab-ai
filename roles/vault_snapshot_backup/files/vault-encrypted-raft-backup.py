@@ -7,6 +7,7 @@ import gzip
 import hashlib
 import io
 import json
+import math
 import os
 import ssl
 import subprocess
@@ -74,6 +75,20 @@ def main() -> None:
     export_snapshot(snapshot, passphrase_path)
 
 
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("duplicate metadata field")
+    return result
+
+
+def _finite_number(token: str) -> float:
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError("nonfinite metadata number")
+    return value
+
+
 def validate_snapshot(snapshot: bytes) -> None:
     fields: dict[str, bytes] = {}
     state_size = 0
@@ -109,7 +124,12 @@ def validate_snapshot(snapshot: bytes) -> None:
                 if padding.strip(b"\x00"):
                     raise ValueError
 
-        metadata = json.loads(fields["meta.json"])
+        metadata = json.loads(
+            fields["meta.json"].decode("utf-8"),
+            object_pairs_hook=_unique_object,
+            parse_constant=_finite_number,
+            parse_float=_finite_number,
+        )
         if not isinstance(metadata, dict) or any(
             type(metadata.get(key)) is not int or metadata[key] <= 0 for key in ("Size", "Index", "Term")
         ):

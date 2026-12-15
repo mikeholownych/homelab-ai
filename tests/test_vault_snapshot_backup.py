@@ -20,9 +20,11 @@ exporter = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(exporter)
 
 
-def archive(*, bad_hash=False, bad_size=False, missing=None, size=2048):
+def archive(*, bad_hash=False, bad_size=False, missing=None, size=2048, metadata=None):
     state = os.urandom(size)
     meta = json.dumps(dict(Index=12, Term=3, Version=1, Size=len(state) + int(bad_size))).encode()
+    if metadata is not None:
+        meta = metadata
     files = {"meta.json": meta, "state.bin": state}
     files["SHA256SUMS"] = "".join(
         f"{hashlib.sha256(content).hexdigest()}  {name}\n" for name, content in files.items()
@@ -128,4 +130,16 @@ def test_reject_incomplete_or_extra_tar_data(backup, tmp_path, trailer):
 def test_reject_concatenated_snapshots(backup, tmp_path):
     with pytest.raises(RuntimeError, match="Raft snapshot"):
         exporter.export_snapshot(archive() + archive(), tmp_path / "unused")
+    assert backup == ({}, [])
+
+
+@pytest.mark.parametrize("metadata", [
+    b'{"Size":1,"Size":2048,"Index":12,"Term":3,"Version":1}',
+    b'{"Size":2048,"Index":12,"Term":3,"Version":1,"Configuration":NaN}',
+    b'{"Size":2048,"Index":12,"Term":3,"Version":1,"Configuration":{"x":1e999}}',
+    '{"Size":2048,"Index":12,"Term":3,"Version":1}'.encode("utf-16"),
+], ids=["duplicate-size", "nonfinite", "overflow", "utf16"])
+def test_reject_ambiguous_raft_metadata_before_export(backup, tmp_path, metadata):
+    with pytest.raises(RuntimeError, match="Raft snapshot"):
+        exporter.export_snapshot(archive(metadata=metadata), tmp_path / "unused")
     assert backup == ({}, [])
