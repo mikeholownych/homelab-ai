@@ -383,6 +383,24 @@ PATH, `PYTHONPATH=/tmp/b23-red.oE82dzRt/deps python -m pytest tests/test_tiered_
 passed 42 cases per copy using httpx2 and httpcore2. This used disposable
 accounting state and synthetic clients. No live quotas were consumed.
 
+### B08 independent qualification after B19 on 15 December 2026
+
+Using 72c179f tests with the 6133646 gateway, runtime and contract packages,
+`python -m pytest tests/test_qualification_correctness.py -q --tb=short -k 'pool_admission or alias_budget or full_minute or ordinary_quota'`
+failed all five selected cases. D260 rejected the first eligible call.
+D261 charged 17 tokens to engineering/w1 instead of engineering/shared.
+D262 rejected both model and pool refills. D263 recovered zero of 17 tokens.
+
+Ansible confirmed both active release paths and matched runtime.py, clients.py,
+admission.py and routing.py to the staged copies. With the controller virtual
+environment on PATH and the StreamingAdapter fixture included,
+`PYTHONPATH=/tmp/b23-red.oE82dzRt/deps python -m pytest tests/test_qualification_correctness.py -q --tb=short -W error`
+passed 28 tests per copy. The post-restart rejection dispatched no request
+and preserved 17 tokens globally, on the alias and in the serving pool.
+Each tier dispatched exactly three times across 120 simulated seconds.
+An ordinary save recovered the 17 pending tokens after a failed replacement
+left the previous file unchanged. All balances were disposable fixtures.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
@@ -918,10 +936,10 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D020 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:2577 test_alias_and_pool_charge_once with global_limit=None Implementation `345bf96`. Regression file `cc8348a`. |
 | D021 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:62–65,326–389 test_tier_refill_and_restore and test_full_minute_after_fractional_refills Implementation `345bf96`. Regression file `cc8348a`. |
 | D022 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:455–492 test_save_retries_after_failure Implementation `345bf96`. Regression file `cc8348a`. |
-| D260 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:1423,1794,2066–2069 test_pool_admission_consumes_one_global_request Implementation `345bf96`. Regression file `ec64e42`. |
-| D261 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:2529 test_alias_budget_survives_restart (17 tokens, zero additional dispatches) Implementation `345bf96`. Regression file `ec64e42`. |
-| D262 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:61–64,297,315 test_full_minute_refills_through_dispatch (model and pool) Implementation `345bf96`. Regression file `ec64e42`. |
-| D263 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:398–425 test_ordinary_quota_save_recovers_failed_replace (17 tokens) Implementation `345bf96`. Regression file `ec64e42`. |
+| D260 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:1449,1820,2092–2095 test_pool_admission_consumes_one_global_request Implementation `345bf96`. Regression file `ec64e42`. |
+| D261 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:2577 test_alias_budget_survives_restart (17 tokens, zero additional dispatches) Implementation `345bf96`. Regression file `ec64e42`. |
+| D262 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:62–65,359,377 test_full_minute_refills_through_dispatch (model and pool) Implementation `345bf96`. Regression file `ec64e42`. |
+| D263 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:455–492 test_ordinary_quota_save_recovers_failed_replace (17 tokens) Implementation `345bf96`. Regression file `ec64e42`. |
 | D341 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:1449,1817–1821 test_alias_and_pool_charge_once and test_same_pool_retry_consumes_one_admission Implementation `345bf96`. Regression file `cc8348a`. |
 | D342 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:2577 test_alias_and_pool_charge_once with global_limit=None Implementation `345bf96`. Regression file `cc8348a`. |
 | D343 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:62–65,326–389 test_tier_refill_and_restore and test_full_minute_after_fractional_refills Implementation `345bf96`. Regression file `cc8348a`. |
