@@ -41,7 +41,7 @@ PLAYBOOKS := \
 
 bootstrap-tools:
 	$(PYTHON_BIN) -m venv $(VENV_DIR)
-	$(PIP) install --require-hashes -r requirements.txt
+	$(PIP) install --require-hashes -r requirements.txt -r requirements-quality.lock
 	$(ANSIBLE_GALAXY) collection install -r requirements.yml
 
 lint: bootstrap-tools

@@ -37,7 +37,7 @@ jobs:
         run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Install Python dependencies
-        run: .venv/bin/python -m pip install --require-hashes -r requirements.txt
+        run: .venv/bin/python -m pip install --require-hashes -r requirements.txt -r requirements-quality.lock
 
       - name: Install Ansible collections
         run: .venv/bin/ansible-galaxy collection install -r requirements.yml
