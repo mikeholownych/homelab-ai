@@ -1631,3 +1631,25 @@ The 14:34:52 UTC reconciliation failed at tasks/reliability_validate.yml:10. Gat
 XERJ ahb09recovery729 located the earlier probe at watchdog.py:108. The new request contract failed on MS-S1 before the change at roles/inference_health/files/watchdog.py:127–135. All 40 cases in tests/test_reliability_health.py passed after the change, including unchanged T5820 requests. A bounded remote TLS replay returned HTTP 200 with the expected model, stop, nonempty content and two completion tokens.
 
 The scoped controller publication of 7deb67f passed 11 tasks with four changes. MS-S1 reconciliation and the two-host watchdog both resolved to that release with matching watchdog bytes. Both timers were active. The installed tasks/reliability_validate.yml passed a fresh authenticated generation check on MS-S1 with four successful tasks and no changes. The earlier failed full reconciliation remains distinct from this gate replay. No worker or gateway restart was requested.
+
+### D005 and D159 baseline replay through f1956c02
+
+Register lines 27 and 23 identify the same commit-addressed branch at
+`6133646:tests/test_gateway_release_identity.py:39`. D005 is canonical.
+D159 shares all six cases. The verifier itself is a CI check and requires
+no host rollout. Independent review remains pending.
+
+Use an isolated directory as the working directory with the repository
+virtual environment on PATH. Extract the test file and
+`roles/orchestrator_gateway/files/gateway-artifact.py` from each revision
+at their repository paths. For the baseline only, append a newline,
+`import shutil` and lines 82–120 of the test file at `f1956c02`.
+The first attempt omitted that fixture import and is excluded.
+
+- `pytest tests/test_gateway_release_identity.py -q --tb=short -k commit_identity_checks_shipped_files`
+  on `6133646` reproduced six GATEWAY_CODE NameErrors on the unchanged
+  commit control. The same selection at `cacfbb1` passed all six cases,
+  including modified modules and locks hidden from ordinary Git diffs.
+- In the full checkout at `f1956c02`,
+  `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_release_identity.py -q --tb=short -k 'commit_identity_checks_shipped_files or release_id_names_a_commit'`
+  passed all eight cases, including both inventory artifact digests.
