@@ -18,6 +18,8 @@ def test_nonstream_adapter_rejects_missing_or_multiple_backend_choices(monkeypat
         {"choices": [{"index": 0, "message": {"content": "a"}}, {"index": 1, "message": {"content": "b"}}]},
         {"choices": [{"index": 0, "message": {"content": "a"}}, {"index": 0, "message": {"content": "duplicate"}}]},
         {"choices": [{"index": 1, "message": {"content": "out of order"}}]},
+        {"choices": [{"index": False, "message": {"content": "boolean"}}]},
+        {"choices": [{"index": 0.0, "message": {"content": "float"}}]},
     ]
     for body in malformed:
         adapter = OpenAIProviderAdapter("http://127.0.0.1:9", "test-token")
@@ -202,3 +204,96 @@ def test_worker_records_excludes_stopped_inventory_entries(monkeypatch):
     }
     monkeypatch.setenv("ORCHESTRATOR_WORKER_SPECS", json.dumps([spec]))
     assert worker_records() == []
+
+
+def _read_frames(frames, chunks):
+    server, thread = _serve_sse([json.dumps(frame) for frame in frames] + ["[DONE]"])
+    try:
+        adapter = OpenAIProviderAdapter(f"http://127.0.0.1:{server.server_address[1]}", "test-token")
+        return adapter.complete({"messages": [{"role": "user", "content": "hi"}], "stream": True},
+                                timeout=2, on_stream_start=lambda: None, on_stream_chunk=chunks.append)
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def _frame(delta, finish=None):
+    return {"choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
+
+
+@pytest.mark.parametrize("late", [
+    _frame({"content": "late"}), _frame({}, "stop"), _frame({"content": "late"}, "stop"),
+])
+def test_terminal_choice_blocks_further_delivery(late):
+    chunks = []
+    with pytest.raises(ProviderError, match="terminal"):
+        _read_frames([_frame(None, "length"), late], chunks)
+    assert len(chunks) == 1
+
+
+@pytest.mark.parametrize("fragment", [{"index": 0, "id": "other"}, {"index": False},
+                                       {"index": -1}, {"index": 0, "function": {"arguments": []}}])
+def test_invalid_tool_fragment_rejected_before_delivery(fragment):
+    chunks = []
+    first = {"index": 0, "id": "one", "function": {"name": "get"}}
+    with pytest.raises(ProviderError, match="tool"):
+        _read_frames([_frame({"tool_calls": [first]}), _frame({"tool_calls": [fragment]})], chunks)
+    assert len(chunks) == 1
+
+
+def test_split_tool_and_usage_after_terminal():
+    first = {"index": 0, "id": "one", "function": {"name": "get", "arguments": "{"}}
+    second = {"index": 0, "function": {"name": "_time", "arguments": "}"}}
+    usage = {"prompt_tokens": 2, "completion_tokens": 1, "total_tokens": 3}
+    output = _read_frames([_frame({"tool_calls": [first]}), _frame({"tool_calls": [second]}, "tool_calls"),
+                           {"choices": [], "usage": usage}, {"usage": {}}], [])
+    assert output["usage"] == usage
+    assert output["tool_calls"] == [{"id": "one", "type": "function",
+                                     "function": {"name": "get_time", "arguments": "{}"}}]
+
+
+@pytest.mark.parametrize("index", [False, 0.0])
+def test_stream_requires_integer_choice_before_callback(index):
+    chunks = []
+    frame = _frame({"content": "invalid"}, "stop")
+    frame["choices"][0]["index"] = index
+    with pytest.raises(ProviderError, match="choice"):
+        _read_frames([frame], chunks)
+    assert not chunks
+
+
+def test_usage_details_trailer_preserves_exact_counts():
+    counts = {"prompt_tokens": 7, "completion_tokens": 2, "total_tokens": 9}
+    details = {"prompt_tokens_details": {"cached_tokens": 3}}
+    output = _read_frames([_frame({"content": "ok"}, "stop"), {"usage": counts}, {"usage": details}], [])
+    assert output["usage"] == {**counts, **details}
+
+
+def test_usage_trailers_preserve_exact_counts_and_merge_details():
+    counts = {"prompt_tokens": 7, "completion_tokens": 2, "total_tokens": 9,
+              "prompt_tokens_details": {"cached_tokens": 3}, "completion_tokens_details": {"reasoning_tokens": 1}}
+    trailer = {"prompt_tokens": None, "completion_tokens": False, "total_tokens": -1,
+               "prompt_tokens_details": {"cached_tokens": "3", "audio_tokens": 0},
+               "completion_tokens_details": {}}
+    output = _read_frames([_frame({"content": "ok"}, "stop"), {"usage": counts}, {"usage": trailer},
+                           {"usage": {"completion_tokens_details": {"reasoning_tokens": 0}}}], [])
+    assert output["usage"] == {**counts, "prompt_tokens_details": {"cached_tokens": 3, "audio_tokens": 0},
+                               "completion_tokens_details": {"reasoning_tokens": 0}}
+
+
+@pytest.mark.parametrize("second_id", ["one", "other"])
+def test_conflicting_tool_ids_with_split_names(second_id):
+    first = {"index": 0, "id": "one", "function": {"name": "get", "arguments": "{"}}
+    second = {"index": 0, "id": second_id, "function": {"name": "_time", "arguments": "}"}}
+    frames = [_frame({"tool_calls": [first]}), _frame({"tool_calls": [second]}, "tool_calls")]
+    chunks = []
+    if second_id == first["id"]:
+        output = _read_frames(frames, chunks)
+        assert output["tool_calls"] == [{"id": "one", "type": "function",
+                                         "function": {"name": "get_time", "arguments": "{}"}}]
+        assert len(chunks) == 2
+    else:
+        with pytest.raises(ProviderError, match="conflicting provider tool ID"):
+            _read_frames(frames, chunks)
+        assert [chunk["choices"][0]["delta"]["tool_calls"] for chunk in chunks] == [[first]]

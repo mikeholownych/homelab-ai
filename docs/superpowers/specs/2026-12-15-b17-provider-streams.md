@@ -1,0 +1,63 @@
+# B17 provider streams
+
+D024 requires both HTTP gateways to time only deltas carrying content, reasoning or tool output. Role, empty, usage and terminal frames must preserve the timing baseline. The request average and Prometheus histogram must agree. Preserve frame delivery independently of timing.
+
+A tool fragment containing only index, type or empty strings must leave timing untouched. Nonempty tool IDs, names and argument fragments count as output.
+
+XERJ drain417926481 located the original ASGI timing state at asgi.py:413. orchestrator_gateway/asgi.py:429 and server.py:515 now share chat_contract.py:8–31. orchestrator_runtime/runtime.py:2622–2627 consumes the average. vllm-top/src/fleet/telemetry.rs:122–132 reads the exported sum and count directly, so no display conversion is needed. tests/test_tiered_quotas.py:380–436 reproduced five and seven intervals for three output frames. Both transports now report two intervals totaling six seconds and a three-second average under the controlled clock. All 27 tests passed offline.
+
+## Provider SSE assembly
+
+Both provider transports require integer choice index zero. A metadata-only usage trailer must preserve prior token counts.
+
+D240/D305/D363/D436/D496 require the first terminal choice to close the choice stream. Reject later choices before callback delivery while accepting usage trailers and DONE. D364/D435 require a stable ID per nonnegative integer tool index while supporting split names and arguments. D499 requires empty usage trailers to preserve earlier exact counts. XERJ tenstream48165 located _complete_stream, checked locally at orchestrator_runtime/stream_adapter.py:298–364. Exercise the transport through tests/test_gateway_provider_adapter_contract.py:82.
+
+Seven regressions failed before the change. tests/test_gateway_provider_adapter_contract.py:207–249 checks callback counts and reconstructed output. orchestrator_runtime/stream_adapter.py:16–40 validates fragments and :359–386 closes choice delivery while accepting usage. A null terminal delta remains equivalent to an empty delta.
+
+## Runtime tool delivery
+
+D241–243, D306, D308–311, D358–362, D432–434 and D491–493 require generation to commit on a tool fragment and publication to wait for the entire validated result. Validate every call independently of finish reason, including unique nonblank IDs, function type, name and JSON object arguments. Retain formatting repair. Reject malformed terminals with 502. Preserve filter and length outcomes and suppress executable calls on incomplete responses. XERJ ahb07drain82173 located runtime telemetry. Local orchestrator_runtime/runtime.py:2227–2264,2417–2456,2510–2593 establishes delivery order and orchestrator_gateway/chat_contract.py:284–299 defines replayable history.
+
+All 17 initial cases failed before remediation. A disconnect during deferred delivery also reproduced a false success count. tests/test_orchestrator_runtime.py:1389 onward covers the 18 regressions. orchestrator_runtime/runtime.py:2254–2265 commits the route, :2445–2475 enforces terminal validation, and :2617–2655 publishes inspected calls before recording success. orchestrator_runtime/reasoning.py:125–131 preserves filtered termination. The targeted runtime file passed all 137 cases.
+
+## Cancellation and reasoning
+
+D307 requires a deadline check after dequeue even for DONE. A frame arriving exactly at the deadline has no remaining budget and must time out before delivery (orchestrator_runtime/stream_adapter.py:94–100,344 and tests/test_streaming_backpressure.py:237–260). D494–495 require one terminal failure with incomplete items for a connected Responses client after partial cancellation, including when the cancellation flag is already set. XERJ drain417926481 located ASGI delivery. Local orchestrator_gateway/asgi.py:535–550 skips cancellation before orchestrator_gateway/responses.py:282–287 can finalize items. D497 requires reasoning and withheld tool output to contribute to estimates, preserving exact provider counts per orchestrator_runtime/runtime.py:2507–2516 and token_budget.py:44–68. D498 requires carrying the effective thinking flag across peer translation at orchestrator_runtime/stream_adapter.py:178–202 without disclosing internal controls or unrequested reasoning.
+
+Four cases initially failed in tests/test_streaming_backpressure.py:298–352. Both cancellation variants now emit one failure after partial text, peer reasoning follows the effective toggle, and twelve reasoning characters produce three estimated tokens while exact usage wins. Lines 355–367 cover withheld calls counted without delivery. All 19 tests passed locally including queue deadline and socket disconnect coverage. Starlette emitted a TestClient dependency deprecation warning.
+
+### D499 partial usage trailers
+
+XERJ ahb07drain82173 returned runtime.py:2325 for completion_tokens. On disk orchestrator_runtime/token_budget.py:44–83 accepts nonnegative integer counts and excludes Booleans. The shallow merge at orchestrator_runtime/stream_adapter.py:392–393 must preserve earlier exact counts across malformed replacements and partial detail objects. Later valid counts including zero still take precedence.
+
+tests/test_gateway_provider_adapter_contract.py:271–280 reproduced loss of all three top-level counts and cached_tokens before the change. The merge at orchestrator_runtime/stream_adapter.py:16–27,405–408 now preserves them. All 21 local provider adapter tests passed.
+
+### D495 terminal payload
+
+A failure after interleaved reasoning, text and function arguments must retain the emitted item IDs in order and mark all three partial items incomplete in the serialized event. Exercise failure serialization independently of ASGI cancellation.
+
+### Independent tool validation checks
+
+Check the terminal result independently of early tool publication. A malformed call must fail with HTTP 502 even under stop or content_filter. Missing identity fields must also fail. Verify callback suppression separately, including on filtered valid calls.
+
+The [B10 final poll replay](2026-12-15-b10-lifecycle.md#d428429-final-poll) includes the runtime tool tests. All 22 tool cases failed on 6133646 and passed locally. Eleven invalid inputs returned ok on baseline. These checks cover runtime results and callbacks. The following endpoint replay covers Responses events separately.
+
+### D491–493 Responses events
+
+Exercise the ASGI endpoint through the runtime with a streaming provider. Reject malformed tool arguments under both tool_calls and stop with a single response.failed and no argument or item events. A filtered valid call must finish incomplete with content_filter and no call. A valid unfiltered call must still reach the client exactly once.
+
+Ran `python -m pytest tests/test_streaming_backpressure.py -q --tb=short -k responses_tool_terminal` with the working tests in the 6133646 archive. Three cases failed. The baseline published tool events before failure under tool_calls and emitted response.completed for both malformed stop and filtered calls. The valid call passed. The local file passed all 38 cases including the control. This uses an in-process ASGI client, real runtime and simulated provider.
+
+### Provider SSE termination and fragment identity
+
+Reject late text even when the same frame also changes length to stop. Never forward the conflicting frame. At a shared index, two named fragments with different IDs must fail before the second reaches a callback. Repeating an identical ID must allow normal name and argument reconstruction.
+
+Ran `python -m pytest tests/test_gateway_provider_adapter_contract.py -q --tb=short -k 'terminal_choice or invalid_tool_fragment or split_tool or requires_integer or usage_details or usage_trailers or conflicting_tool'` against the working test file in the isolated 6133646 archive. Thirteen cases failed. The matching-ID control passed. Locally `.venv/bin/pytest tests/test_gateway_provider_adapter_contract.py -q --tb=short` passed all 24 tests. The SSE fixture uses a loopback HTTP server with scripted frames.
+
+### D024 sparse output
+
+A stream with one output delta has a first-token time but no inter-token interval. A length termination before any output has neither measurement. Test both transports with usage-only and terminal frames and check the recorded request alongside both histograms.
+
+A worker connection reset before output must produce a failed stream record with no token timings. Record the exception class without its potentially sensitive message. Preserve the gateway error event.
+
+Replayed `python -m pytest tests/test_tiered_quotas.py -q --tb=short -k stream_timing_ignores` with the working test file against 6133646. Seven cases failed and empty ASGI passed. Before the runtime change both reset cases lacked request records locally. After sharing the failure recorder, `.venv/bin/pytest tests/test_tiered_quotas.py -q --tb=short` passed 42 cases with one Starlette deprecation warning. These tests use an in-process ASGI client and loopback synchronous server.
