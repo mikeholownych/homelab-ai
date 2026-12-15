@@ -263,10 +263,14 @@ def test_vllm_transition_dispatch(tmp_path, mode, enabled, expected):
     play.write_text(yaml.safe_dump([dict(hosts="localhost", connection="local", gather_facts=False,
         vars=variables, tasks=load_yaml("playbooks/upgrades/transition_vllm.yml"))]))
     result = subprocess.run([str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,",
-                             str(play), "--tags", "rollback"], cwd=tmp_path,
+                             str(play), "--tags", "rollback",
+                             "-e", "upgrade_vllm_digest=sha256:" + "a" * 64], cwd=tmp_path,
                             timeout=45, capture_output=True, text=True)
     assert (result.returncode == 0) == enabled, result.stdout + result.stderr
     if enabled:
+        defaults = load_yaml("roles/vllm_xpu/defaults/main.yml")
+        digest = defaults["vllm_xpu_digest_by_tag"]["0.7.3"]
+        assert (tmp_path / "image-ref").read_text().strip().endswith("@" + digest)
         assert f"restarting {expected}" in result.stdout
         assert result.stdout.count("restarting ") == 1
         assert (tmp_path / "VERSION").read_text().strip() == "0.7.3"
@@ -293,7 +297,6 @@ def test_lifecycle_tag_promotes_pytorch_with_role_defaults(tmp_path):
     (tmp_path / "current").symlink_to(old)
     version = load_yaml("roles/pytorch_xpu/defaults/main.yml")["pytorch_xpu_python_version"]
     target = tmp_path / f"fixture-py{version}"
-    target.mkdir()
     transition = load_yaml("playbooks/upgrade.yml")[0]
     play = tmp_path / "transition.yml"
     variables = dict(upgrade_component="pytorch_xpu", upgrade_target_version="fixture",
@@ -301,6 +304,15 @@ def test_lifecycle_tag_promotes_pytorch_with_role_defaults(tmp_path):
                      ansible_python_interpreter=sys.executable)
     play.write_text(yaml.safe_dump([dict(hosts="localhost", connection="local", gather_facts=False,
         tags=transition["tags"], vars=variables, tasks=[transition["tasks"][-1]])]))
+    target.symlink_to(old)
+    rejected = subprocess.run([str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,",
+                               str(play), "--tags", "lifecycle"], cwd=tmp_path,
+                              timeout=45, capture_output=True, text=True)
+    assert rejected.returncode != 0 and "Refuse to promote" in rejected.stdout
+    assert (tmp_path / "current").resolve() == old
+    assert not (tmp_path / "previous").is_symlink()
+    target.unlink()
+    target.mkdir()
     result = subprocess.run([str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,",
                              str(play), "--tags", "lifecycle"], cwd=tmp_path,
                             timeout=45, capture_output=True, text=True)

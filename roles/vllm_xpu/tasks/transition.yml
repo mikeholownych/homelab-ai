@@ -12,21 +12,19 @@
         or (vllm_xpu_deployment_mode | default('single') == 'dual_tp1'
             and vllm_xpu_workers_state == 'started' and vllm_xpu_workers | default({}) | length > 0)
 
-- name: Resolve the digest for {{ transition_target_version }}
-  ansible.builtin.set_fact:
-    upgrade_vllm_digest: "{{ vllm_xpu_digest_by_tag[transition_target_version] | default(none) }}"
-
 - name: Refuse transitions to versions without a committed digest
   ansible.builtin.fail:
     msg: >-
       No digest recorded for vLLM {{ transition_target_version }}. Add it to
       vllm_xpu_digest_by_tag in roles/vllm_xpu/defaults/main.yml with a Git commit;
       unverified tags are never deployed.
-  when: upgrade_vllm_digest is not string or upgrade_vllm_digest is not match('^sha256:[0-9a-f]{64}$')
+  when: >-
+    vllm_xpu_digest_by_tag[transition_target_version] | default(none) is not string
+    or vllm_xpu_digest_by_tag[transition_target_version] is not match('^sha256:[0-9a-f]{64}\Z')
 
 - name: Rewrite the pinned image reference
   ansible.builtin.copy:
-    content: "{{ vllm_xpu_container_image }}@{{ upgrade_vllm_digest }}\n"
+    content: "{{ vllm_xpu_container_image }}@{{ vllm_xpu_digest_by_tag[transition_target_version] }}\n"
     dest: "{{ vllm_xpu_config_dir }}/image-ref"
     owner: root
     group: root

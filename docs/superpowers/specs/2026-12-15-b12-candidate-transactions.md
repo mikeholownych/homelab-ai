@@ -146,3 +146,20 @@ playbooks/upgrade.yml:199 onward, the same case passed and the file passed
 33 tests. The localhost fixture at tests/test_lifecycle_workflows.py:163
 ran real archive and completion tasks with simulated validation results.
 The retry was explicit. No runtime promotion or live rollback was attempted.
+
+### XPU transition input isolation
+
+XERJ xputransac5f19fc found upgrade_vllm_digest at
+roles/vllm_xpu/tasks/transition.yml:25 and upgrade_pytorch_target_env
+at roles/pytorch_xpu/tasks/transition.yml:9. At ac5f19fc a conflicting
+extra variable could substitute an unrelated, well-formed digest for the
+selected tag. Require the image reference to match the selected map entry
+in both deployment modes. Reject symlinked version directories before
+changing either PyTorch link. Preserve the previous environment on success.
+
+tests/test_lifecycle_workflows.py reproduced three failures across
+test_vllm_transition_dispatch and test_lifecycle_tag_promotes_pytorch_with_role_defaults.
+After the change all 33 tests passed. The Ansible fixtures write temporary
+image references and promote local links with simulated vLLM restarts.
+Both roles passed lint and playbooks/upgrade.yml passed syntax checking.
+No live component switch was performed.

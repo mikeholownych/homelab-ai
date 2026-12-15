@@ -6,17 +6,17 @@
   ansible.builtin.stat:
     path: "{{ pytorch_xpu_root }}/{{ transition_target_version }}-py{{ pytorch_xpu_python_version }}"
     follow: false
-  register: upgrade_pytorch_target_env
+  register: pytorch_xpu_target_env
 
-- name: Refuse to promote a nonexistent environment
+- name: Refuse to promote a missing or indirect environment
   ansible.builtin.fail:
     msg: >-
-      No installed environment for {{ transition_target_version }}. Install it via
+      No installed environment directory for {{ transition_target_version }}. Install it via
       pytorch_xpu first; transitions switch between validated environments, they
       never download new ones.
-  when: not upgrade_pytorch_target_env.stat.exists
+  when: not (pytorch_xpu_target_env.stat.isdir | default(false))
 
-- name: Promote {{ transition_target_version }} atomically (preserves previous)
+- name: Promote atomically while preserving the previous environment for {{ transition_target_version }}
   ansible.builtin.command:
     argv:
       - "{{ pytorch_xpu_promoter }}"
@@ -26,5 +26,5 @@
       - "{{ pytorch_xpu_current }}"
       - --previous
       - "{{ pytorch_xpu_previous }}"
-  register: upgrade_pytorch_promote
-  changed_when: "upgrade_pytorch_promote.stdout | trim == 'CHANGED'"
+  register: pytorch_xpu_promote
+  changed_when: "pytorch_xpu_promote.stdout | trim == 'CHANGED'"
