@@ -131,3 +131,18 @@ rejects all three and a changed policy in tests/test_lifecycle_workflows.py:294.
 The file passed 33 tests. The first five tasks also ran on localhost against
 the repository policy and real vLLM entry without dispatch. This assumes a
 trusted checkout. No live transition or pin change occurred.
+
+### D193 and D196 reused evidence directories
+
+After authorization and before dispatch, retire an earlier completion receipt
+without losing its bytes. A failed validation leaves no current success.
+A subsequent successful rollback must publish its own receipt and preserve
+earlier history. A check run or rejected request must leave evidence intact.
+
+XERJ b12up192491 located the indexed completion tasks at upgrade.yml:19.
+On 6f8baf5, `.venv/bin/pytest tests/test_lifecycle_workflows.py -q --tb=short -k 'tagged_completion and rollback and result5'`
+found the stale upgrade receipt after rollback validation failed. With
+playbooks/upgrade.yml:199 onward, the same case passed and the file passed
+33 tests. The localhost fixture at tests/test_lifecycle_workflows.py:163
+ran real archive and completion tasks with simulated validation results.
+The retry was explicit. No runtime promotion or live rollback was attempted.

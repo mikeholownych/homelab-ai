@@ -196,6 +196,34 @@
           lifecycle registry; that commit is the authorization point.
       tags: [upgrade, rollback]
 
+    - name: Inspect the previous completion receipt before dispatch
+      ansible.builtin.stat:
+        path: "{{ upgrade_evidence_dir }}/upgrade-transition.json"
+        get_checksum: false
+        get_mime: false
+      register: upgrade_prior_receipt
+      when: not ansible_check_mode
+      tags: [upgrade, rollback]
+
+    - name: Preserve earlier completions without reporting success for this attempt
+      when:
+        - not ansible_check_mode
+        - upgrade_prior_receipt.stat.exists
+      tags: [upgrade, rollback]
+      block:
+        - name: Require a regular completion receipt
+          ansible.builtin.assert:
+            that: upgrade_prior_receipt.stat.isreg
+        - name: Archive the receipt and retain numbered copies of older evidence
+          ansible.builtin.command:
+            argv:
+              - /usr/bin/mv
+              - --no-target-directory
+              - --backup=numbered
+              - --
+              - "{{ upgrade_evidence_dir }}/upgrade-transition.json"
+              - "{{ upgrade_evidence_dir }}/upgrade-transition.previous.json"
+
     - name: Apply the component-specific transition
       ansible.builtin.include_tasks: "{{ playbook_dir }}/upgrades/transition_{{ upgrade_component }}.yml"
       vars:

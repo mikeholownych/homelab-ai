@@ -165,7 +165,7 @@ def test_tagged_completion_evidence(tmp_path, mode, result, accepted):
     import subprocess
     import sys
 
-    _, validation, completion = load_yaml("playbooks/upgrade.yml")
+    transition, validation, completion = load_yaml("playbooks/upgrade.yml")
     # Exercise import tags through the actual post-task include and aggregator tags.
     local = dict(hosts="localhost", connection="local", become=False, gather_facts=False)
     validate = load_yaml("playbooks/validate.yml")[0]
@@ -186,7 +186,10 @@ def test_tagged_completion_evidence(tmp_path, mode, result, accepted):
                 task[module].pop("owner")
                 task[module].pop("group")
     play = tmp_path / "transition.yml"
-    play.write_text(yaml.safe_dump([validation, completion]))
+    tasks = transition["tasks"]
+    gate = next(i for i, task in enumerate(tasks) if task["name"].startswith("Enforce that"))
+    transition.update(local, tasks=tasks[gate + 1:-1])
+    play.write_text(yaml.safe_dump([transition, validation, completion]))
     evidence = tmp_path / "evidence"
     tag = mode
     mode = "rollback" if tag == "rollback" else "upgrade"
@@ -196,15 +199,34 @@ def test_tagged_completion_evidence(tmp_path, mode, result, accepted):
         del values["upgrade_mode"]
     cmd = [str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,", str(play),
            "--tags", tag, "-e", json.dumps(values)]
-    run = subprocess.run(cmd, cwd=tmp_path, timeout=30, text=True, capture_output=True,
-                         env=dict(os.environ, ANSIBLE_BECOME="false", LOCAL_AI_EVIDENCE_RUN_DIR=str(evidence)))
     artifact = evidence / "upgrade-transition.json"
+    previous = evidence / "upgrade-transition.previous.json"
+    retry = tag == "rollback" and result.get("failed")
+    if retry:
+        evidence.mkdir()
+        artifact.write_bytes(b'{"mode":"upgrade"}')
+        previous.write_bytes(b'{"mode":"older"}')
+
+    def execute():
+        return subprocess.run(cmd, cwd=tmp_path, timeout=30, text=True, capture_output=True,
+                              env=dict(os.environ, ANSIBLE_BECOME="false", LOCAL_AI_EVIDENCE_RUN_DIR=str(evidence)))
+
+    run = execute()
     assert (run.returncode == 0) == accepted, run.stdout + run.stderr
     assert artifact.exists() == accepted
     if accepted:
         assert json.loads(artifact.read_text())["mode"] == mode
     else:
         assert "Require successful independent validation" in run.stdout
+    if retry:
+        assert previous.read_bytes() == b'{"mode":"upgrade"}'
+        (role / "main.yml").write_text(yaml.safe_dump([
+            {"ansible.builtin.set_fact": {"validation_run": {"rc": 0}}, "tags": aggregate["tags"]}]))
+        recovered = execute()
+        assert recovered.returncode == 0, recovered.stdout + recovered.stderr
+        assert json.loads(artifact.read_text())["mode"] == "rollback"
+        assert previous.read_bytes() == b'{"mode":"upgrade"}'
+        assert (evidence / "upgrade-transition.previous.json.~1~").read_bytes() == b'{"mode":"older"}'
 
 
 @pytest.mark.parametrize("mode,enabled,expected", [
@@ -301,7 +323,7 @@ def test_transition_registry_provenance(tmp_path, mode, override):
     start = next(i for i, t in enumerate(tasks) if t["name"].startswith("Resolve on-host"))
     end = next(i for i, t in enumerate(tasks) if t["name"].startswith("Resolve the transition"))
     transition.update(hosts="localhost", connection="local", gather_facts=False, become=False,
-                      tasks=tasks[:start] + tasks[end:-1])
+                      tasks=tasks[:start] + tasks[end:end + 2])
     play = tmp_path / "playbooks/upgrade.yml"
     play.parent.mkdir()
     play.write_text(yaml.safe_dump([transition]))
