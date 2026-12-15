@@ -205,6 +205,26 @@ The exporter validated the Raft archive, encrypted it, downloaded the NAS
 copy, decrypted it and compared its digest. Isolated Vault restoration and
 sealed checksum verification remain open.
 
+### B03/B04 independent NAS retrieval on 15 December 2026
+
+For D036/D218/D281, a separate read-only SMB3 retrieval found both the
+daily object (44501 bytes) and the new UUID object (44499 bytes). Each size
+matched its own service journal entry. The check used a private temporary
+directory on /run tmpfs, GPG with the existing controller passphrase file
+and plaintext in memory. Cleanup was confirmed. This establishes retrievability
+of both objects. No pre-rollout ciphertext digest was available for the daily
+object.
+
+For D217/D282 the installed validate_snapshot at
+roles/vault_snapshot_backup/files/vault-encrypted-raft-backup.py:77–126
+accepted both decrypted archives and rejected both copies truncated by
+eight gzip trailer bytes. Both had nonempty SHA256SUMS.sealed members.
+Only the ordinary checksums were verified. The controller credential path
+does not exercise offline custody. The only Vault server in
+inventory/production/hosts.yml:14–19 is production. The isolated target
+and unseal procedure for docs/security/issue-4-vault-gap-and-design.md:111–123
+remain outstanding. No restore or unseal request was sent to production.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
