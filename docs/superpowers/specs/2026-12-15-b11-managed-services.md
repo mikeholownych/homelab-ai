@@ -185,3 +185,31 @@ remained unchanged. Local Ansible ran file operations in a temporary
 directory and evaluated the service arguments without restarting workers.
 `.venv/bin/pytest tests/test_worker_drain_contract.py -q --tb=short`
 passed all 17 tests. Both role task files passed yamllint and ansible-lint.
+
+### D165 installed controller credential recovery
+
+Controller release 1b49e6ca was installed with 19 successful tasks and
+zero failures. Both reconciliation units and the watchdog referenced that
+release and their timers were active. Both role task files matched Git.
+
+The local replay script `bash /tmp/b11proof.2bxN60Lk/replay.sh` uses the
+installed Ansible executable with `-i localhost, -c local play.yml`.
+It extracts roles/llama_cpp_container/tasks/main.yml:123–174 and
+start_worker.yml:5–22,145–152,179–183 from the pinned controller.
+A disposable Type=notify process reads a synthetic key only on startup.
+The test removes its input file and ends the first play immediately after
+credential installation. The service invocation stayed unchanged and the
+loaded digest differed from the replacement. One restart marker remained.
+
+| Play | OK | Changed | Failed | Observation |
+|---|---:|---:|---:|---|
+| Interrupted install | 4 | 2 | 0 | Replacement written, old key still loaded |
+| Recovery | 8 | 2 | 0 | New invocation loaded the replacement before marker removal |
+| Convergence | 7 | 0 | 0 | Same invocation and matching digest, no marker |
+
+The service status was active and the last 50 journal entries showed two
+starts including initial startup. Cleanup stopped the temporary unit.
+The replay selected user scope, omitted enablement for the transient
+unit and substituted loaded-key equality for the HTTP health probe.
+It did not exercise gateway drain, production worker credentials or GPU
+placement. The script is temporary local evidence.
