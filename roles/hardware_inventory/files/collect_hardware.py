@@ -222,13 +222,13 @@ def parse_rocminfo(text):
     """Parse rocminfo Agent blocks into name/device_type/marketing_name; GPU coarse pool -> memory_gib."""
     agents = []
     for block in re.split(r"^\*{3,}\s*\nAgent \d+\s*\n\*{3,}\s*$", text or "", flags=re.M)[1:]:
-        name = re.search(r"^\s*Name:\s*(.+?)\s*$", block, re.M)
-        if not name:
+        name = re.search(r"^[ \t]*Name[ \t]*:([^\n]*)", block, re.M)
+        if not name or not name.group(1).strip():
             continue
         # Retain ambiguous agents so a second, valid DSP cannot mask conflicting evidence.
         types = {value.strip().upper() for value in re.findall(r"^[ \t]*Device[ \t]+Type[ \t]*:([^\n]*)", block, re.M)}
         device_type = types.pop() if len(types) == 1 else None
-        agent = {"name": name.group(1), "device_type": device_type or None}
+        agent = {"name": name.group(1).strip(), "device_type": device_type or None}
         marketing = re.search(r"^\s*Marketing Name:\s*(.+?)\s*$", block, re.M)
         if marketing and marketing.group(1) != agent["name"]:
             agent["marketing_name"] = marketing.group(1)

@@ -161,7 +161,8 @@ def test_integrated_gpu_without_link_fields(monkeypatch, controller):
         collector.parse_lspci(text.replace("1586", "1234"), "", strix_profile())
 
 
-@pytest.mark.parametrize("kind", ["DSP", "CPU", "GPU", None, "mixed", "missing_type", "conflicting_types", "spaced_types"])
+@pytest.mark.parametrize("kind", ["DSP", "CPU", "GPU", None, "mixed", "missing_type",
+                                  "conflicting_types", "spaced_types", "spaced_name"])
 def test_npu_identity_requires_dsp(kind):
     path = ROOT / "roles/hardware_validation/files/classify_hardware.py"
     spec = importlib.util.spec_from_file_location("classify_hardware", path)
@@ -176,6 +177,9 @@ def test_npu_identity_requires_dsp(kind):
             raw += "  Device Type: DSP\n  Device Type : CPU\n"
         if kind == "conflicting_types":
             raw += "  Device Type: DSP\n  Device Type: CPU\n"
+        observed["rocm"]["agents"] = load_collector().parse_rocminfo(raw)
+    elif kind == "spaced_name":
+        raw = ROCMINFO_STRIX_HALO + "*******\nAgent 4\n*******\n  Name : aie2p\n  Device Type: CPU\n"
         observed["rocm"]["agents"] = load_collector().parse_rocminfo(raw)
     elif kind == "mixed":
         observed["rocm"]["agents"].append(dict(agent, device_type="CPU"))
@@ -218,3 +222,14 @@ def test_bound_driver_evidence(monkeypatch, fields, expected):
     assert pci[0]["kernel_driver"] == expected
     assert collector.driver_provenance(pci)["name"] == expected
     assert calls == ([["modinfo", "-F", "version", expected]] if expected else [])
+
+
+def test_spaced_npu_name_preserves_conflicting_agent():
+    raw = ROCMINFO_STRIX_HALO + "*******\nAgent 4\n*******\n  Name : aie2p\n  Device Type: CPU\n"
+    agents = load_collector().parse_rocminfo(raw)
+    assert [a["device_type"] for a in agents if a["name"] == "aie2p"] == ["DSP", "CPU"]
+
+
+def test_blank_agent_name_does_not_consume_device_type():
+    raw = "*******\nAgent 1\n*******\n  Name:   \n  Device Type: DSP\n"
+    assert load_collector().parse_rocminfo(raw) == []
