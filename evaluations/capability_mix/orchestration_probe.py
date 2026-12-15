@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import ssl
 import sys
 import urllib.error
@@ -33,25 +34,47 @@ def _post(base: str, headers: dict, ca: str, body: dict, timeout: int = 120) -> 
         return json.load(resp)
 
 
+def _message(response: dict) -> dict:
+    choices = response.get("choices")
+    if isinstance(choices, list) and choices and isinstance(choices[0], dict):
+        message = choices[0].get("message")
+        if isinstance(message, dict):
+            return message
+    return {}
+
+
 def score_tools(scenario: dict, first: dict, second: dict | None) -> tuple[int, str]:
-    choice = (first.get("choices") or [{}])[0].get("message") or {}
-    tool_calls = choice.get("tool_calls") or []
-    if not tool_calls:
-        return 0, "no_tool_call"
-    name = (((tool_calls[0] or {}).get("function") or {}).get("name"))
-    if name != "calculator":
-        return 0, f"wrong_tool:{name}"
+    calls = _message(first).get("tool_calls")
+    if not isinstance(calls, list) or len(calls) != 1 or not isinstance(calls[0], dict):
+        return 0, "no_single_tool_call"
+    call = calls[0]
+    if call.get("type") != "function" or not isinstance(call.get("id"), str) or not call["id"].strip():
+        return 0, "invalid_tool_call"
+    function = call.get("function")
+    if not isinstance(function, dict) or function.get("name") != "calculator":
+        return 0, "wrong_tool"
+    try:
+        arguments = json.loads(function.get("arguments"))
+    except (TypeError, ValueError, RecursionError):
+        return 0, "invalid_arguments"
+    expression = arguments.get("expression") if isinstance(arguments, dict) else None
+    expected = scenario.get("tool_result", {}).get("expression")
+    if not isinstance(expression, str) or not expression.strip() or not isinstance(expected, str) or (
+            re.findall(r"[0-9]+|\S", expression) != re.findall(r"[0-9]+|\S", expected)):
+        return 0, "wrong_expression"
     if second is None:
         return 1, "tool_called_no_final"
-    final = ((second.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+    final = _message(second).get("content")
     expect = scenario.get("expect_final_contains") or ""
-    if expect and expect in final:
+    if expect and isinstance(final, str) and final.strip() == expect:
         return 2, "pass"
     return 1, "final_missing_expect"
 
 
 def score_route(scenario: dict, resp: dict) -> tuple[int, str]:
-    content = ((resp.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+    content = _message(resp).get("content")
+    if not isinstance(content, str):
+        return 0, "non_json"
     try:
         start = content.find("{")
         end = content.rfind("}")
@@ -62,7 +85,7 @@ def score_route(scenario: dict, resp: dict) -> tuple[int, str]:
     expect = str(scenario.get("expect_hop") or "").lower()
     if hop != expect:
         return 0, f"hop:{hop}"
-    if not data.get("stop_when"):
+    if not isinstance(data.get("stop_when"), str) or not data["stop_when"].strip():
         return 1, "missing_stop_when"
     return 2, "pass"
 
@@ -124,15 +147,15 @@ def main() -> int:
             "temperature": 0,
             "max_tokens": 512,
         })
-        choice = (first.get("choices") or [{}])[0].get("message") or {}
+        choice = _message(first)
         second = None
-        if choice.get("tool_calls"):
+        if score_tools(tools_sc, first, None)[0] == 1:
             tc = choice["tool_calls"][0]
             messages = list(tools_sc["messages"]) + [
                 choice,
                 {
                     "role": "tool",
-                    "tool_call_id": tc.get("id") or "call_1",
+                    "tool_call_id": tc["id"],
                     "content": json.dumps(tools_sc["tool_result"]),
                 },
             ]

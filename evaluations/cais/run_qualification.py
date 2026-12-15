@@ -84,19 +84,38 @@ def _check_identity(entry: dict, profile: dict) -> None:
         raise SystemExit(f"serving identity {[(k, serving.get(k)) for k in mismatched]} does not match the profile")
 
 
+def _effective_budget(profile: dict, policy: dict) -> int:
+    cap = profile.get("reasoning_budget")
+    if cap is None:
+        cap = 0
+    limit = policy.get("budget")
+    if type(cap) is not int or cap < 0 or (limit is not None and (type(limit) is not int or limit < 0)):
+        raise SystemExit("invalid profile reasoning budget")
+    return min(cap, limit) if limit else cap
+
+
+def _check_reasoning(entry: dict, policy: dict, expected: int) -> None:
+    observed = entry.get("reasoning")
+    if (not isinstance(observed, dict) or observed.get("mode") != policy.get("mode", "default")
+            or type(observed.get("budget")) is not int or observed["budget"] != expected):
+        raise SystemExit("serving reasoning mode or budget differs from the qualification profile")
+
+
 def run(args: argparse.Namespace) -> int:
     engx = _engx(args.corpus, args.max_tokens)
     spec = json.loads(Path(args.profile).read_text(encoding="utf-8"))
     profile = {k: spec.get(k) for k in cais.PROFILE_FIELDS}
-    reasoning = spec.get("reasoning") or {}
+    reasoning = spec.get("reasoning", {})
+    if not isinstance(reasoning, dict) or reasoning.get("mode", "default") not in ("on", "off", "default"):
+        raise SystemExit("invalid profile reasoning policy")
+    expected_budget = _effective_budget(profile, reasoning)
     token = sys.stdin.read().strip() if args.token_file == "-" else Path(args.token_file).read_text().strip()
     # Every generation must be fresh: a cached answer is not a repeat (and its admission is not exercised).
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {token}",
                "X-AIHost-Cache": "bypass", "Cache-Control": "no-store"}
     before = serving_entry(args.base, headers, args.model)
     _check_identity(before, profile)
-    if (before.get("reasoning") or {}).get("mode") != reasoning.get("mode", "default"):
-        raise SystemExit(f"alias reasoning mode {before.get('reasoning')} differs from the profile's {reasoning}")
+    _check_reasoning(before, reasoning, expected_budget)
 
     graded: list[tuple[dict, bool, str]] = []
     original_validate = engx.validate
@@ -144,6 +163,7 @@ def run(args: argparse.Namespace) -> int:
             print(f"rep{repeat} {task['id']:24s} {outcome}", flush=True)
     after = serving_entry(args.base, headers, args.model)
     _check_identity(after, profile)
+    _check_reasoning(after, reasoning, expected_budget)
     if after["serving"][0] != before["serving"][0]:
         raise SystemExit("serving identity changed during the run; evidence discarded")
 
