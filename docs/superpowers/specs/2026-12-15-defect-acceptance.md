@@ -74,6 +74,25 @@ Using `tests/test_reliability_health.py` from `ca1158f` and the isolated `roles/
 
 The installed T5820 snapshot passed all 38 tests with `PYTHONDONTWRITEBYTECODE=1 .venv/bin/pytest tests/test_reliability_health.py -q --tb=short -p no:cacheprovider`. The 13:51:06 UTC scheduled invocation skipped under lease. Two separate authenticated read-only health requests using the installed Gateway client returned HTTP 200. MiniCPM, Strata and Loom were active and healthy with observations aged 4.1, 4.3 and 2.4 seconds respectively. None had a pending recovery record. No live drain or readmission was attempted.
 
+### B06 activation helper acceptance on 15 December 2026
+
+Both hosts reported an accepted receipt for their respective gateway release with digest `02dccd55956bacfb86e9eaeb857c5df825a741f2158522a7a1747d807f8852da` and no pending journal. Ansible fetched `/usr/local/libexec/aihost-gateway-activation` from each. Both files matched each other and the checkout at `2a3f331`, SHA-256 `207d204f67ee2cd9bb5c37f309f74f160c78316018b5122a76f1442cde2019b2`.
+
+Use the tests from `2a3f331` with a temporary `roles/orchestrator_gateway/files/gateway-activation.py`. Run once with the helper from `6133646` and again with the fetched bytes.
+
+```sh
+python -m pytest tests/test_gateway_activation_journal.py -q --tb=short -k 'first_install or async_same or delayed_restore or malformed_history or partial_receipt or nonfinite_receipt or impossible_receipt or restored_receipt or rechecks_after_health'
+```
+
+| ID | Baseline failures | Verified behavior with installed bytes |
+| --- | ---: | --- |
+| D514 | 2 | Retain first-install files until inactive and preserve the journal on timeout |
+| D515 | 2 | Wait for a replacement invocation and recheck service state after health |
+| D516 | 6 | Reject changed baseline content or mode and recheck target identity after health |
+| D517 | 11 | Recover despite malformed history and reject partial, nonfinite or phase-incompatible receipts |
+
+The interrupted restored-receipt cleanup control passed on both revisions. All 22 selected cases passed with the installed bytes. In the checkout, `TMPDIR=/dev/shm PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_activation_journal.py -q --tb=short` passed 38 tests. Service operations were simulated. Production journals were read only. Independent review remains open.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
