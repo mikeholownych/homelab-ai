@@ -118,3 +118,12 @@ files/prepare_snapshot.py:17–54,113–124 validates the CA files and binds
 their hashes to the release before publication. Both live public files
 passed validation. All 23 local cases passed with
 `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_reconcile_reload_gates.py -q --tb=short`.
+
+Controller publication of f2dee8d7c4aafbd241c59c882224e34f4c37413c for
+both targets completed with 16 successful tasks, five changed and no
+failures, rescues or unreachable hosts. Both user services now use
+snapshot.release-qc05t947. Both timers were active and neither service
+needed daemon reload. Recomputing the ready receipt from both source
+CAs and installed executables matched exactly. Git and executable
+validation passed. Both service results were exec-condition, so these
+checks do not establish a completed reconciliation.
