@@ -150,6 +150,27 @@ In each directory `PYTHONDONTWRITEBYTECODE=1 PATH="$PWD/.venv/bin:$PATH" .venv/b
 passed 30 tests and four subtests. This exercised installed code with temporary
 execution records. No scheduled deployment was triggered.
 
+### B03 installed gateway restore on 15 December 2026
+
+The gateway backup service working directory matched e53e3df for the backup
+and restore helpers, runtime evidence module and restore test file. In that
+directory `PYTHONDONTWRITEBYTECODE=1 PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_restore_qualification.py -q --tb=short -p no:cacheprovider`
+passed all 32 cases. XERJ legacy_attachments under ahfix6133646restore03
+located the historical attachment test at tests/test_gateway_restore_qualification.py:76.
+
+With the installed interpreter and warnings as errors, verify_snapshot
+(evaluations/backup_gateway_state.py:31) passed before and after restoring
+20261214T000352Z-4cf25343f3c7 into a new temporary directory.
+The two verified manifests matched. The probe at
+evaluations/qualify_gateway_restore.py:232–265 extended 101770 records to
+101771 with continuity preserved and valid state JSON. Two legacy attachments
+were present, one attested by genesis. The temporary copy was removed.
+This covers non-secret gateway state only. Vault recovery is separate.
+
+The 00:01 UTC scheduled backup failed importing httpx. The currently installed
+helper passed `PYTHONPATH="$PWD" .venv/bin/python -W error evaluations/backup_gateway_state.py --help`.
+A new successful service run and verification of its output remain outstanding.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
