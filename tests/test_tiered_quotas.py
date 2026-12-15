@@ -338,6 +338,34 @@ def test_failed_drain_publication(tmp_path, monkeypatch, transport, action):
     assert ("one" in drain_runtime(tmp_path).admission.drained()) == (action == "drain")
 
 
+def _cycle_drain(directory: Path) -> None:
+    current = drain_runtime(directory)
+    assert current.drain("one")["status"] == "drained"
+    assert current.undrain("one")["status"] == "active"
+
+
+def test_stale_shutdown_after_other_process_drain_cycle(tmp_path: Path) -> None:
+    import multiprocessing
+
+    old = drain_runtime(tmp_path)
+    old.admission.drain("one")
+    old.admission.drain("two")
+    # The new generation returns one to its original state before the old
+    # generation publishes. Only the unrelated pending drain should survive.
+    child = multiprocessing.get_context("spawn").Process(target=_cycle_drain, args=(tmp_path,))
+    child.start()
+    try:
+        child.join(10)
+        assert child.exitcode == 0
+    finally:
+        if child.is_alive():
+            child.kill()
+            child.join(2)
+        child.close()
+    old.save_state()
+    assert set(drain_runtime(tmp_path).admission.drained()) == {"two"}
+
+
 def test_overlapping_gateway_generations_preserve_drain_decisions(tmp_path):
     old, new = drain_runtime(tmp_path), drain_runtime(tmp_path)
     new.drain("one")
