@@ -1,0 +1,70 @@
+---
+- name: Compute the candidate membership from the verified gateway receipts
+  ansible.builtin.set_fact:
+    candidate_next_owned: >-
+      {{ dict(r5_owned | dict2items | rejectattr('key', 'equalto', candidate_r5_transfer.outgoing)
+         | items2dict) | combine({candidate_r5_transfer.incoming: r5_owned[candidate_r5_transfer.outgoing]}) }}
+    candidate_next_before: >-
+      {{ r5_before | dict2items | rejectattr('key', 'equalto', candidate_r5_transfer.outgoing)
+         | items2dict | combine({candidate_r5_transfer.incoming: r5_before[candidate_r5_transfer.outgoing]}) }}
+  when: candidate_barrier_phase == 'prepare'
+
+- name: Require an exact one-for-one change before writing drain state
+  ansible.builtin.assert:
+    that:
+      - candidate_r5_transfer.incoming not in r5_owned
+      - candidate_r5_transfer.outgoing in r5_owned
+      - >-
+        (candidate_next_owned.keys() | list | sort) ==
+        ((orchestrator_gateway_workers | selectattr('state', 'undefined') | map(attribute='worker_id') | list
+        + orchestrator_gateway_workers | selectattr('state', 'defined') | rejectattr('state', 'equalto', 'stopped')
+        | map(attribute='worker_id') | list) | sort)
+  when: candidate_barrier_phase == 'prepare'
+
+- name: Verify replacement membership and ownership before retiring the previous barrier
+  ansible.builtin.uri:
+    url: "{{ r5_base }}/health"
+    headers:
+      Authorization: "Bearer {{ r5_token.content | b64decode | trim }}"
+    ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+    follow_redirects: none
+    use_proxy: false
+    timeout: 5
+    status_code: [200, 503]
+  register: candidate_r5_health
+  until: >-
+    candidate_r5_health | r5_health_response(candidate_next_owned)
+    and candidate_r5_health.json | r5_ready(candidate_next_owned, candidate_next_before, true)
+    and candidate_r5_health.json.release_id == orchestrator_gateway_release_id
+  retries: 24
+  delay: 5
+  delegate_to: localhost
+  become: false
+  no_log: true
+  when: candidate_barrier_phase == 'commit'
+
+- name: Apply the candidate barrier under the gateway writer lock
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/runuser
+      - -u
+      - "{{ orchestrator_gateway_user }}"
+      - --
+      - /usr/bin/python3
+      - -c
+      - "{{ lookup('ansible.builtin.file', role_path ~ '/files/candidate_barrier.py') }}"
+      - "{{ orchestrator_gateway_state_dir }}/gateway-state.json"
+      - "{{ candidate_r5_transfer.outgoing }}"
+      - "{{ candidate_r5_transfer.incoming }}"
+      - "{{ candidate_barrier_phase }}"
+    stdin: "{{ orchestrator_gateway_r5_state.content | b64decode }}"
+    expand_argument_vars: false
+  register: candidate_barrier_result
+  changed_when: (candidate_barrier_result.stdout | from_json).changed
+
+- name: Pass only verified replacement receipts to conditional readmission
+  ansible.builtin.set_fact:
+    r5_owned: "{{ candidate_next_owned }}"
+    r5_targets: "{{ candidate_next_owned.keys() | list }}"
+    r5_before: "{{ candidate_next_before }}"
+  when: candidate_barrier_phase == 'commit'

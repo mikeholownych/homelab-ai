@@ -103,7 +103,11 @@ def test_gateway_restart_reloads_only_inside_verified_r5_handoff():
         "not ansible_check_mode",
         "orchestrator_gateway_previous_activation.results[0].content is defined",
     ]
-    drain, persisted, ownership, idle, restart, restore, finish = tasks(role, file="restart.yml")
+    drain, persisted, ownership, idle, prepare, restart, commit, restore, finish = tasks(role, file="restart.yml")
+    assert prepare["ansible.builtin.include_tasks"] == commit["ansible.builtin.include_tasks"] == "../../../tasks/r5_candidate_barrier.yml"
+    assert prepare["vars"]["candidate_barrier_phase"] == "prepare"
+    assert commit["vars"]["candidate_barrier_phase"] == "commit"
+    assert prepare["when"] == commit["when"] == "candidate_r5_transfer | default({}) | length > 0"
     assert drain["ansible.builtin.include_tasks"] == "../../../tasks/r5_drain.yml"
     assert drain["when"] == "not orchestrator_gateway_r5_prepared | default(false) | bool"
     assert drain["vars"]["r5_gateway"] is restore["vars"]["r5_gateway"] is True
@@ -448,3 +452,75 @@ def test_readmission_predicate_uses_calling_role_scope():
     view["release_id"] = "current"
     target["drain"]["since"] = 124
     assert decisions() == (False, False)
+
+
+@pytest.mark.parametrize("bad_stamp", [False, True])
+def test_candidate_restart_transfers_before_readmission(tmp_path, bad_stamp):
+    import json
+    import os
+    import subprocess
+    import sys
+
+    role = ROOT / "roles/orchestrator_gateway"
+    state = tmp_path / "gateway-state.json"
+    baseline = {"drained": {"lead": 123.5, "deep": 456.5}, "drain_revisions": {"lead": 1, "deep": 1}}
+    state.write_text(json.dumps(baseline))
+    new = {"candidate": 123.5, "deep": 456.5}
+    dual = {**baseline["drained"], **new}
+    before = dict.fromkeys(baseline["drained"], "2026-12-15T00:00:00Z")
+
+    def health(stamps):
+        workers = {name: {"status": "healthy", "last_check_timestamp": "2026-12-15T00:00:01Z",
+                          "drain": {"state": "drained", "since": stamp, "inflight": 0}}
+                   for name, stamp in stamps.items()}
+        return {"status": 200, "json": {"workers": workers, "release_id": "test",
+                                        "scheduler": {"active_work": 0, "queued_work": 0}}}
+
+    desired = [{"worker_id": "lead", "state": "stopped"}, {"worker_id": "deep"}, {"worker_id": "candidate"}]
+    params = dict(orchestrator_gateway_state_dir=str(tmp_path), orchestrator_gateway_r5_prepared=True,
+                  orchestrator_gateway_release_id="test", orchestrator_gateway_workers=desired,
+                  r5_owned=baseline["drained"], r5_targets=list(before), r5_before=before,
+                  candidate_r5_transfer={"outgoing": "lead", "incoming": "candidate"},
+                  orchestrator_gateway_r5_final=health(baseline["drained"]),
+                  candidate_r5_health=health({**new, "candidate": 999} if bad_stamp else new))
+    selected = []
+    fixture = tmp_path / "roles/orchestrator_gateway/tasks"
+    fixture.mkdir(parents=True)
+    (tmp_path / "tasks").mkdir()
+    (fixture.parent / "files").symlink_to(role / "files")
+    restarted = tmp_path / "restart"
+    for step in tasks("orchestrator_gateway", file="restart.yml"):
+        include = step.get("ansible.builtin.include_tasks", "")
+        if include.endswith("r5_drain.yml"):
+            continue
+        if include.endswith("r5_restore.yml"):
+            selected.append({"ansible.builtin.assert": {"that": [
+                "r5_owned == expected", "r5_targets | sort == expected.keys() | list | sort",
+                "r5_before.keys() | list | sort == expected.keys() | list | sort"]}, "vars": {"expected": new}})
+            continue
+        if "ansible.builtin.systemd_service" in step:
+            selected.append({"ansible.builtin.copy": {"src": str(state), "dest": str(restarted)}})
+            continue
+        if include:
+            # Keep dynamic includes, role lookups and phase-specific conditions.
+            inner = tasks("orchestrator_gateway", file=include)
+            for i, action in enumerate(inner):
+                if "ansible.builtin.uri" in action:
+                    inner[i] = {"ansible.builtin.assert": {"that": [action["until"]]}, "when": action["when"]}
+                if "ansible.builtin.command" in action:
+                    argv = action["ansible.builtin.command"]["argv"]
+                    argv[:argv.index("/usr/bin/python3") + 1] = [sys.executable]
+            (tmp_path / "tasks/r5_candidate_barrier.yml").write_text(yaml.safe_dump(inner))
+        elif "ansible.builtin.uri" in step:
+            step = {"ansible.builtin.assert": {"that": [step["until"]]}}
+        selected.append(step)
+    (fixture / "main.yml").write_text(yaml.safe_dump(selected))
+    play = tmp_path / "test.yml"
+    play.write_text(yaml.safe_dump([dict(hosts="localhost", gather_facts=False, vars=params, roles=["orchestrator_gateway"])]))
+    result = subprocess.run([str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,",
+                             "-c", "local", str(play)], cwd=tmp_path, capture_output=True, text=True, timeout=40,
+                            env=dict(os.environ, ANSIBLE_FILTER_PLUGINS=str(ROOT / "filter_plugins")))
+    assert restarted.exists(), result.stdout + result.stderr
+    assert json.loads(restarted.read_text())["drained"] == dual
+    assert result.returncode == (2 if bad_stamp else 0), result.stdout + result.stderr
+    assert json.loads(state.read_text())["drained"] == (dual if bad_stamp else new)

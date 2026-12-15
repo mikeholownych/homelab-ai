@@ -40,12 +40,24 @@
   become: false
   no_log: true
 
+- name: Prepare the candidate admission transfer
+  ansible.builtin.include_tasks: ../../../tasks/r5_candidate_barrier.yml
+  vars:
+    candidate_barrier_phase: prepare
+  when: candidate_r5_transfer | default({}) | length > 0
+
 - name: Restart the idle gateway
   ansible.builtin.systemd_service:
     name: aihost-orchestrator-gateway.service
     daemon_reload: true
     state: restarted
   timeout: 1450
+
+- name: Commit the candidate admission transfer
+  ansible.builtin.include_tasks: ../../../tasks/r5_candidate_barrier.yml
+  vars:
+    candidate_barrier_phase: commit
+  when: candidate_r5_transfer | default({}) | length > 0
 
 - name: Restore admission on the verified gateway
   ansible.builtin.include_tasks: ../../../tasks/r5_restore.yml

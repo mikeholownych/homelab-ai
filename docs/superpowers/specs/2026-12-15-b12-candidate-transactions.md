@@ -280,3 +280,28 @@ passed 18 tests. This helper is staged for orchestration. It does not
 authorize a transfer by itself. The caller must first prove owned idle
 receipts, retain the original snapshot for recovery and verify the new
 membership before commit. Candidate play integration remains open.
+
+### Candidate membership at the gateway restart boundary
+
+At d592633b, XERJ r5stampfb2645 query r5_owned located
+tasks/r5_restore.yml:14 and candswap413885 located playbooks/candidate.yml:7.
+roles/orchestrator_gateway/tasks/restart.yml:21–53 verifies the old workers
+before restart but passes unchanged identities to admission restoration.
+For an explicit one-for-one transfer, prepare after the last idle proof.
+Require exact intended membership, release, fresh healthy observations,
+zero work and matching stamps before retiring the old barrier. Remap the
+timestamp checks as well as the worker IDs. On mismatch retain both
+barriers and skip readmission. Ordinary restarts retain their existing flow.
+
+At d592633b both cases in test_candidate_restart_transfers_before_readmission
+captured the old worker set at restart without a candidate stamp. The
+updated handler invokes tasks/r5_candidate_barrier.yml before and after
+restart for an explicit candidate_r5_transfer. Local Ansible used real
+dynamic includes and the role helper with temporary state, simulated
+health and a snapshot in place of systemd restart. A changed incoming
+stamp left both barriers in place. The matching control remapped the
+verified ownership and freshness checks before readmission.
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_reconcile_reload_gates.py -q --tb=short`
+passed 25 tests. Both task files passed yamllint and ansible-lint.
+The play still needs to acquire and pass the transaction's owned
+receipts and transfer identities before changing workers.
