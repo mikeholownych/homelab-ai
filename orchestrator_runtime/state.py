@@ -5,6 +5,7 @@ import json
 import os
 import sqlite3
 import threading
+import weakref
 from typing import Any
 
 
@@ -52,6 +53,8 @@ def _decode_cached(raw: Any, ranks: dict[str, int] | None) -> Any:
 class StateCache:
     def __init__(self, namespace: str, limit: int):
         self.db = _connect()
+        # Route closures may form cycles. Close the database when its cache is collected.
+        weakref.finalize(self, self.db.close)
         # Cache maintenance must never wait for a different gateway writer.
         self.db.execute("PRAGMA busy_timeout=0")
         self.lock = threading.Lock()

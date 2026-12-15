@@ -1,5 +1,6 @@
 """Exercise the public Responses route without a network or inference worker."""
 import json
+from contextlib import closing
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -309,7 +310,7 @@ def test_persistent_gateway_state(tmp_path, monkeypatch):
     assert _SessionTiers().get("prefix", now=2) == "deep"
     assert _SessionTiers().get("prefix", now=1801) is None
     assert path.stat().st_mode & 0o777 == 0o600
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db, db:
         assert db.execute("pragma journal_mode").fetchone() == ("wal",)
     monkeypatch.setenv("AIHOST_GATEWAY_STATE_DB", str(tmp_path))
     store = ResponseStore()
@@ -356,7 +357,7 @@ def test_locked_history_still_delivers_completion(persistent_gateway, stream):
     path, (client, complete) = persistent_gateway
     first = client.post(URL, headers=AUTH, json={"model": MODEL, "input": "remember"}).json()
     complete.reset_mock()
-    with sqlite3.connect(path) as writer:
+    with closing(sqlite3.connect(path)) as writer, writer:
         writer.execute("BEGIN IMMEDIATE")
         result = client.post(URL, headers=AUTH, json={
             "model": MODEL, "previous_response_id": first["id"], "stream": stream,
@@ -455,7 +456,7 @@ def test_session_tier_survives_writer_contention(tmp_path, monkeypatch):
     monkeypatch.setenv("AIHOST_GATEWAY_STATE_DB", str(path))
     tiers = _SessionTiers()
     tiers.record("session", "deep", now=10)
-    with sqlite3.connect(path) as writer:
+    with closing(sqlite3.connect(path)) as writer, writer:
         writer.execute("BEGIN IMMEDIATE")
         assert tiers.get("session", now=11) == "deep"
         tiers.record("session", "loom", now=12)
@@ -637,7 +638,7 @@ def test_unavailable_history_never_dispatches(persistent_gateway, monkeypatch, s
             "missing_content": '[{"role":"user"}]',
             "bad_call": '[{"role":"assistant","content":null,"tool_calls":[{}]}]',
         }[damage]
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db, db:
             db.execute("UPDATE cache SET value=? WHERE namespace='responses'", (payload,))
     result = client.post(URL, headers=AUTH, json={
         "model": MODEL, "input": "continue", "previous_response_id": first["id"], "stream": stream,
@@ -769,3 +770,19 @@ def test_compacted_parallel_calls_survive_stored_continuation(persistent_gateway
     assert [(m["tool_call_id"], m["content"]) for m in messages if m["role"] == "tool"] == [
         ("b", "second"), ("a", "first"), ("call_1", "next"),
     ]
+
+
+@pytest.mark.parametrize("persistent", [False, True])
+def test_discarded_state_cache_closes_connection(tmp_path, monkeypatch, persistent):
+    import gc
+    import sqlite3
+    from orchestrator_runtime.state import StateCache
+
+    monkeypatch.setenv("AIHOST_GATEWAY_STATE_DB", str(tmp_path / "cache.db") if persistent else "")
+    cache = StateCache("responses", 2)
+    db = cache.db
+    assert db.execute("SELECT 1").fetchone() == (1,)
+    del cache
+    gc.collect()
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        db.execute("SELECT 1")
