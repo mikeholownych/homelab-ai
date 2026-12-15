@@ -85,7 +85,7 @@ class DockerBaselineHarness:
             raise HarnessError(f"Expected harness container {self.container_name} to be deleted during cleanup.")
         # A failed inspect can also mean that the daemon is unreachable.
         missing = re.fullmatch(
-            rf"Error(?: response from daemon)?: No such (?:object|container): {re.escape(self.container_name)}",
+            rf"(?i:Error(?: response from daemon)?: No such (?:object|container): ){re.escape(self.container_name)}",
             inspect_result.stderr.strip(),
         )
         if inspect_result.returncode != 1 or not missing:

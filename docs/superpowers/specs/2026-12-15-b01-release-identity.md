@@ -173,3 +173,11 @@ apt-get update before the change. With the scoped arguments,
 passed 18 tests including an injected update failure. Ubuntu 24.04
 apt-get --print-uris update listed only Ubuntu sources and apt-get -s
 resolved Prometheus. No local package or source changes were applied.
+
+### D156 Docker 29 cleanup
+
+At f51ab664, XERJ def cleanup under ahcleanupf51ab664 located
+tests/integration/baseline_container_harness.py:67. Docker 29.10.2
+returned lowercase `error: no such object: <name>` for an absent object.
+Accept that wording with status 1 and an exact name. A different case
+in the name, daemon failure or a surviving object must leave cleanup retryable.

@@ -72,3 +72,21 @@ def test_cleanup_after_failed_removal_requires_named_absence(monkeypatch):
     assert not target.cleaned
     target.cleanup()
     assert target.cleaned
+
+
+def test_docker_29_cleanup_requires_exact_container_name(monkeypatch):
+    harness = load_harness()
+    target = harness.DockerBaselineHarness.__new__(harness.DockerBaselineHarness)
+    target.container_name = "baseline-fixture"
+    target.cleaned = False
+    removed = CompletedProcess([], 0, "", "")
+    other = CompletedProcess([], 1, "", "error: no such object: Baseline-fixture\n")
+    absent = CompletedProcess([], 1, "", "error: no such object: baseline-fixture\n")
+    run = Mock(side_effect=[removed, other, removed, absent])
+    monkeypatch.setattr(harness.subprocess, "run", run)
+
+    with pytest.raises(harness.HarnessError):
+        target.cleanup()
+    assert not target.cleaned
+    target.cleanup()
+    assert target.cleaned
