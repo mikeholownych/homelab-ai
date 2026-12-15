@@ -15,13 +15,13 @@ RULES = [
 ]
 
 
-def runtime(tmp_path):
+def runtime(tmp_path, *, state_path=None):
     lead, deep = worker('lead'), worker('deep')
     object.__setattr__(lead, 'pool', 'lead'); object.__setattr__(deep, 'pool', 'deep')
     for w in (lead, deep): object.__setattr__(w, 'max_concurrency', 1)
     r = OrchestratorRuntime(CapabilityRegistry([lead, deep]),
         {'lead': InMemoryAdapter('lead'), 'deep': InMemoryAdapter('deep')}, EvidenceStore(tmp_path / 'e.jsonl'),
-        router=Router.from_config(RULES, {'engineering/lead': 'lead'}))
+        router=Router.from_config(RULES, {'engineering/lead': 'lead'}), state_path=state_path)
     return r
 
 
@@ -180,3 +180,298 @@ def test_legacy_model_selection_also_respects_client_pool_authority(tmp_path):
         assert result['status'] != 'ok'
         assert r.adapters['deep'].calls == 0
     finally:close(r)
+
+
+def test_fast_drain_failure_does_not_acknowledge(tmp_path):
+    state = tmp_path / "unavailable" / "state.json"
+    r = runtime(tmp_path, state_path=state)
+    try:
+        assert r.drain("lead")["status"] == "persistence_failed"
+        assert "lead" in r.admission.drained()
+        assert not any(row["event"] == "worker_drained" for row in r.evidence.records())
+    finally:
+        close(r)
+
+
+@pytest.mark.parametrize("broken_link", [False, True])
+def test_fast_drain_unreadable_state_prevents_start(tmp_path, broken_link):
+    state = tmp_path / "state.json"
+    if broken_link:
+        state.symlink_to(tmp_path / "missing")
+    else:
+        state.write_text('{"drained":')
+    with pytest.raises((ValueError, OSError)):
+        runtime(tmp_path, state_path=state)
+
+
+def test_fast_drain_and_undrain_are_serialized(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    state = tmp_path / "state.json"
+    r = runtime(tmp_path, state_path=state)
+    captured, resume, attempted = Event(), Event(), Event()
+    write = Path.write_text
+
+    def delayed(path, data, **kwargs):
+        if path == state.with_suffix(".tmp") and not captured.is_set():
+            captured.set()
+            assert resume.wait(3)
+        return write(path, data, **kwargs)
+
+    def undrain():
+        attempted.set()
+        return r.undrain("lead")
+
+    monkeypatch.setattr(Path, "write_text", delayed)
+    try:
+        with ThreadPoolExecutor(2) as executor:
+            first = executor.submit(r.drain, "lead")
+            assert captured.wait(2)
+            second = executor.submit(undrain)
+            try:
+                assert attempted.wait(1)
+                with pytest.raises(TimeoutError):
+                    second.result(timeout=0.1)
+            finally:
+                resume.set()
+            assert first.result()["status"] == "drained"
+            assert second.result()["status"] == "active"
+        restarted = runtime(tmp_path, state_path=state)
+        try:
+            assert restarted.admission.drained() == r.admission.drained() == {}
+        finally:
+            close(restarted)
+    finally:
+        close(r)
+
+
+@pytest.mark.parametrize("queue_max", [1, 2])
+def test_fast_idle_worker_bypasses_unrelated_queue(tmp_path, queue_max):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    from orchestrator_runtime.admission import AdmissionRejected
+
+    r = runtime(tmp_path)
+    controller = r.admission
+    controller.queue_max = queue_max
+    waiting = Event()
+
+    def busy_only():
+        waiting.set()
+        return ["lead"]
+
+    hold(r, "lead")
+    try:
+        with ThreadPoolExecutor(1) as executor:
+            first = controller.new_ticket("shared", max_wait_seconds=2)
+            pending = executor.submit(controller.acquire, first, busy_only)
+            try:
+                assert waiting.wait(1)
+                ticket = controller.new_ticket("shared", max_wait_seconds=0.1)
+                assert controller.acquire(ticket, lambda: ["deep"]) == "deep"
+                controller.release("deep", ok=True)
+                assert controller.queue_depth("shared") == 1
+                if queue_max == 1:
+                    with pytest.raises(AdmissionRejected, match="queue is full"):
+                        controller.acquire(controller.new_ticket("shared"), busy_only)
+            finally:
+                controller.release("lead", ok=True)
+            assert pending.result(timeout=1) == "lead"
+            controller.release("lead", ok=True)
+    finally:
+        close(r)
+
+
+@pytest.mark.parametrize("change", ["health", "expiry", "context", "second_shrink"])
+def test_grant_rechecks_worker_before_dispatch(tmp_path, monkeypatch, change):
+    from dataclasses import replace
+
+    r = runtime(tmp_path)
+    acquire = r.admission.acquire
+    grants = []
+    if change == "second_shrink":
+        shrink_after_replan(r, monkeypatch, grants)
+
+    def change_at_grant(ticket, candidates):
+        granted = acquire(ticket, candidates)
+        grants.append(granted)
+        if change == "second_shrink":
+            r.capacity._states[granted] = replace(r.capacity.state(granted), ctx_per_slot=256)
+        elif change == "health":
+            r.registry.update_health(granted, False)
+        elif change == "expiry":
+            r.registry.register(replace(r.registry.record(granted), valid_until="2000-01-01T00:00:00Z"))
+        else:
+            state = r.capacity.state(granted)
+            r.capacity._states[granted] = replace(state, ctx_per_slot=64)
+        return granted
+
+    monkeypatch.setattr(r.admission, "acquire", change_at_grant)
+    try:
+        result = r.complete({"model": "engineering/lead", "max_tokens": 512,
+                             "messages": [{"role": "user", "content": "hello"}]})
+        assert grants == ["lead"]
+        assert r.adapters["lead"].calls == r.adapters["deep"].calls == 0
+        assert result["status"] != "ok"
+        assert r.admission.inflight("lead") == 0
+    finally:
+        close(r)
+
+
+@pytest.mark.parametrize("fallback", [True, False])
+def test_changed_grant_still_serves_when_possible(tmp_path, monkeypatch, fallback):
+    from dataclasses import replace
+
+    r = runtime(tmp_path)
+    acquire = r.admission.acquire
+    forwarded = []
+
+    def change_at_grant(ticket, candidates):
+        granted = acquire(ticket, candidates)
+        if granted == "lead":
+            if fallback:
+                r.registry.update_health(granted, False)
+            else:
+                r.capacity._states[granted] = replace(r.capacity.state(granted), ctx_per_slot=256)
+        return granted
+
+    def capture(request, timeout):
+        forwarded.append(request["max_tokens"])
+        return {"content": "ok", "tool_calls": []}
+
+    monkeypatch.setattr(r.admission, "acquire", change_at_grant)
+    monkeypatch.setattr(r.adapters["lead"], "complete", capture)
+    try:
+        result = r.complete({"model": "engineering/b0", "max_tokens": 512,
+                             "messages": [{"role": "user", "content": "hello"}]}, task_class="interactive-fast")
+        assert result["status"] == "ok"
+        if fallback:
+            assert not forwarded and r.adapters["deep"].calls == 1
+        else:
+            assert len(forwarded) == 1 and 0 < forwarded[0] < 256
+        assert r.admission.inflight("lead") == r.admission.inflight("deep") == 0
+    finally:
+        close(r)
+
+
+@pytest.mark.parametrize("state", ["live", "cancelled", "deadline", "timeout"])
+def test_full_queue_reserves_capacity_only_for_live_waiters(state):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    from orchestrator_runtime.admission import AdmissionCancelled, AdmissionController, AdmissionRejected
+
+    controller = AdmissionController(queue_max=1, max_wait_seconds=3)
+    controller.acquire(controller.new_ticket("pool"), lambda: ["w"])
+    waiting = Event()
+    first = controller.new_ticket("pool")
+
+    def candidates():
+        waiting.set()
+        return ["w"]
+
+    with ThreadPoolExecutor(1) as executor:
+        pending = executor.submit(controller.acquire, first, candidates)
+        assert waiting.wait(1)
+        # Keep the notified waiter asleep until the new arrival has tried admission.
+        with controller._cond:
+            if state == "cancelled":
+                first.cancelled.set()
+            elif state == "deadline":
+                first.deadline = time.monotonic() - 1
+            elif state == "timeout":
+                first.enqueued_at -= 4
+            controller.release("w", ok=True)
+            next_ticket = controller.new_ticket("pool")
+            if state == "live":
+                with pytest.raises(AdmissionRejected, match="queue is full"):
+                    controller.acquire(next_ticket, candidates)
+            else:
+                assert controller.acquire(next_ticket, candidates) == "w"
+        if state == "live":
+            assert pending.result(timeout=1) == "w"
+        else:
+            with pytest.raises(AdmissionCancelled if state == "cancelled" else AdmissionRejected):
+                pending.result(timeout=1)
+        controller.release("w", ok=True)
+    assert controller.queue_depth() == controller.inflight("w") == 0
+
+
+@pytest.mark.parametrize("change", ["health", "expiry", "context", "second_shrink", "none"])
+def test_shadow_grant_rechecks_worker(tmp_path, monkeypatch, change):
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from orchestrator_runtime.reasoning import RoutePolicy
+
+    r = runtime(tmp_path)
+    acquire = r.admission.acquire
+    grants = []
+    if change == "second_shrink":
+        shrink_after_replan(r, monkeypatch, grants)
+
+    def change_at_grant(ticket, candidates, **kwargs):
+        granted = acquire(ticket, candidates, **kwargs)
+        grants.append(granted)
+        if change == "second_shrink":
+            r.capacity._states[granted] = replace(r.capacity.state(granted), ctx_per_slot=256)
+        elif change == "health":
+            r.registry.update_health(granted, False)
+        elif change == "expiry":
+            r.registry.register(replace(r.registry.record(granted), valid_until="2000-01-01T00:00:00Z"))
+        elif change == "context":
+            r.capacity._states[granted] = replace(r.capacity.state(granted), ctx_per_slot=64)
+        return granted
+
+    monkeypatch.setattr(r.admission, "acquire", change_at_grant)
+    request = {"model": "engineering/lead", "max_tokens": 512, "messages": [{"role": "user", "content": "hi"}]}
+    primary = {"choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}]}
+    try:
+        policy = RoutePolicy()
+        plan = r._plan(request, r.registry.record("lead"), policy, None)
+        r._shadow("deep", "shadow-test", request, primary, plan, SimpleNamespace(policy=policy))
+        r._shadow_executor.shutdown()
+        assert grants == ["deep"]
+        assert r.admission.inflight("deep") == 0
+        assert r.adapters["deep"].calls == int(change == "none")
+    finally:
+        close(r)
+
+
+@pytest.mark.parametrize("workers", [[], ["w"]])
+@pytest.mark.parametrize("state", ["cancelled", "deadline", "timeout"])
+def test_ticket_expires_during_candidate_enumeration(state, workers):
+    from orchestrator_runtime.admission import AdmissionCancelled, AdmissionController, AdmissionRejected
+
+    controller = AdmissionController(queue_max=1, max_wait_seconds=3)
+    ticket = controller.new_ticket("pool", client_id="first")
+
+    def candidates():
+        yield from workers
+        if state == "cancelled":
+            ticket.cancelled.set()
+        elif state == "deadline":
+            ticket.deadline = time.monotonic() - 1
+        else:
+            ticket.enqueued_at -= 4
+
+    with pytest.raises(AdmissionCancelled if state == "cancelled" else AdmissionRejected) as caught:
+        controller.acquire(ticket, candidates)
+    if state != "cancelled":
+        assert caught.value.code == ("deadline_exceeded" if state == "deadline" else "capacity_exhausted")
+    assert ticket.granted_at is None
+    assert controller.queue_depth() == controller.inflight("w") == 0
+    assert controller._served.get(("pool", "first"), 0) == 0
+
+def shrink_after_replan(r, monkeypatch, grants):
+    from dataclasses import replace
+
+    plan = r._plan
+
+    def resize(*args, **kwargs):
+        sized = plan(*args, **kwargs)
+        if grants:
+            worker_id = grants[-1]
+            r.capacity._states[worker_id] = replace(r.capacity.state(worker_id), ctx_per_slot=64)
+        return sized
+
+    monkeypatch.setattr(r, "_plan", resize)
