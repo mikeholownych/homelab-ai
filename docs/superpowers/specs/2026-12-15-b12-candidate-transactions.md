@@ -256,3 +256,27 @@ The unchanged case returned active and Ansible exited 0. Replacing the
 drain immediately before applying the POST returned HTTP 409 drain_changed,
 left the replacement intact and caused the expected Ansible exit 2.
 No production worker or live gateway was mutated by the replay.
+
+### D409/D413 candidate gateway membership transfer
+
+At d1cea17a orchestrator_runtime/runtime.py:651–657 loads persisted drains
+only for registered workers. Adding a new ID therefore admits it unless
+the barrier is staged before activation. Keep both IDs drained through
+the process change. After verification retire only the outgoing stamp.
+Rollback instead retires only the staged stamp. Both paths preserve peers.
+Use the writer lock and revision convention at runtime.py:659–699 and
+the durable replacement pattern returned by XERJ def atomic_json under
+ahfix6133646act514 at roles/orchestrator_gateway/files/gateway-activation.py:49.
+Require the exact preflight state for the transaction and reject stale or
+foreign receipts, including an intervening cycle with the same timestamp.
+
+The isolated pre-transfer control at d1cea17a in /tmp/b12red.7HqC1aTp/red.py
+booted a replacement runtime with only deep drained. The expected candidate
+stamp was missing. An initial missing-helper import was excluded from the
+behavioral evidence. With candidate_barrier.py, the replacement loaded both
+required stamps. The reverse transition, abort, retries, writer contention
+and stale snapshots passed. `.venv/bin/pytest tests/test_candidate_restore_contract.py -q --tb=short`
+passed 18 tests. This helper is staged for orchestration. It does not
+authorize a transfer by itself. The caller must first prove owned idle
+receipts, retain the original snapshot for recovery and verify the new
+membership before commit. Candidate play integration remains open.

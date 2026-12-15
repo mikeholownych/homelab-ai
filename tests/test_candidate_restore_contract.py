@@ -257,3 +257,79 @@ def test_optimized_appliance_verification(monkeypatch, capsys):
             with pytest.raises(AssertionError):
                 namespace["main"]()
             assert not capsys.readouterr().out
+
+
+def test_candidate_replacement_starts_behind_barrier(tmp_path):
+    from orchestrator_runtime import CapabilityRegistry, EvidenceStore, InMemoryAdapter, OrchestratorRuntime
+    from tests.test_orchestrator_runtime import worker
+
+    path = tmp_path / "gateway-state.json"
+
+    def boot(names):
+        return OrchestratorRuntime(CapabilityRegistry([worker(name) for name in names]),
+                                   {name: InMemoryAdapter("ok") for name in names},
+                                   EvidenceStore(tmp_path / "events.jsonl"), state_path=path)
+
+    original = boot(["lead", "deep"])
+    owned = {name: original.drain(name)["since"] for name in ("lead", "deep")}
+    baseline = json.loads(path.read_text())
+    assert "candidate" not in boot(["candidate", "deep"]).admission.drained()
+    from roles.orchestrator_gateway.files.candidate_barrier import transfer
+
+    transfer(path, baseline, "lead", "candidate", "prepare")
+    dual = json.loads(path.read_text())
+    assert dual["drained"] == {**owned, "candidate": owned["lead"]}
+    transfer(path, baseline, "lead", "candidate", "prepare")
+    assert json.loads(path.read_text()) == dual
+    replacement = boot(["candidate", "deep"])
+    assert replacement.admission.drained() == {"candidate": owned["lead"], "deep": owned["deep"]}
+    transfer(path, baseline, "lead", "candidate", "commit")
+    transfer(path, baseline, "lead", "candidate", "commit")
+    assert json.loads(path.read_text())["drained"] == replacement.admission.drained()
+    reverse = json.loads(path.read_text())
+    transfer(path, reverse, "candidate", "lead", "prepare")
+    transfer(path, reverse, "candidate", "lead", "abort")
+    assert json.loads(path.read_text())["drained"] == reverse["drained"]
+    reverse = json.loads(path.read_text())
+    transfer(path, reverse, "candidate", "lead", "prepare")
+    transfer(path, reverse, "candidate", "lead", "commit")
+    assert boot(["lead", "deep"]).admission.drained() == owned
+
+
+@pytest.mark.parametrize("change", ["stamp", "revision", "peer", "boolean"])
+def test_candidate_barrier_refuses_changed_state(tmp_path, change):
+    from roles.orchestrator_gateway.files.candidate_barrier import transfer
+
+    path = tmp_path / "gateway-state.json"
+    baseline = {"drained": {"lead": 1.0, "deep": 2.0}, "drain_revisions": {"lead": 1, "deep": 1}}
+    path.write_text(json.dumps(baseline))
+    transfer(path, baseline, "lead", "candidate", "prepare")
+    state = json.loads(path.read_text())
+    if change == "revision":
+        state["drain_revisions"]["candidate"] += 2
+    elif change == "peer":
+        state["drained"].pop("deep")
+    else:
+        state["drained"]["lead"] = True if change == "boolean" else 3.0
+    path.write_text(json.dumps(state))
+    before = path.read_bytes()
+    for phase in ("prepare", "commit", "abort"):
+        with pytest.raises(ValueError):
+            transfer(path, baseline, "lead", "candidate", phase)
+        assert path.read_bytes() == before
+
+
+def test_candidate_barrier_respects_live_writer_lock(tmp_path):
+    import fcntl
+    from roles.orchestrator_gateway.files.candidate_barrier import transfer
+
+    path = tmp_path / "gateway-state.json"
+    baseline = {"drained": {"lead": 12.5}, "drain_revisions": {"lead": 1}}
+    path.write_text(json.dumps(baseline))
+    with path.with_suffix(".lock").open("a") as writer:
+        fcntl.flock(writer, fcntl.LOCK_EX)
+        with pytest.raises(BlockingIOError):
+            transfer(path, baseline, "lead", "candidate", "prepare")
+        assert json.loads(path.read_text()) == baseline
+    assert transfer(path, baseline, "lead", "candidate", "prepare")
+    assert not transfer(path, baseline, "lead", "candidate", "prepare")
