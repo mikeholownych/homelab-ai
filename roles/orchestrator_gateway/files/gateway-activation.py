@@ -244,9 +244,28 @@ class Activation:
                 and self.stable_health(value, value['target_release'], excluded)
                 and self.target_files_intact(value))
 
+    def read_receipt(self) -> dict:
+        def unique_fields(pairs):
+            fields = dict(pairs)
+            if len(fields) != len(pairs):
+                raise ValueError('duplicate activation receipt field')
+            return fields
+
+        receipt = json.loads((self.root / 'last.json').read_text(), object_pairs_hook=unique_fields)
+        if not isinstance(receipt, dict) or 'previous_release' not in receipt:
+            raise ValueError('incomplete activation receipt')
+        previous = receipt['previous_release']
+        target = receipt.get('target_release')
+        finished = receipt.get('finished_at')
+        if (not isinstance(target, str) or not target.strip()
+                or (previous is not None and (not isinstance(previous, str) or not previous.strip()))
+                or type(finished) not in (int, float) or not 0 <= finished < float('inf')):
+            raise ValueError('invalid activation receipt')
+        return receipt
+
     def commit(self, transaction_id=None):
         if not self.pending.exists():
-            receipt = json.loads((self.root / 'last.json').read_text())
+            receipt = self.read_receipt()
             if transaction_id and receipt.get('id') == transaction_id and receipt.get('status') == 'accepted':
                 return receipt
             raise ValueError('no matching accepted activation')
@@ -295,15 +314,13 @@ class Activation:
         last = self.root / 'last.json'
         if last.exists():
             try:
-                receipt = json.loads(last.read_text())
+                receipt = self.read_receipt()
             except (ValueError, RecursionError):
                 # Historical output cannot supersede a readable pending transaction.
                 receipt = None
             if (isinstance(receipt, dict)
                     and all(key in receipt and receipt[key] == value[key]
                             for key in ('id', 'target_release', 'previous_release'))
-                    and type(receipt.get('finished_at')) in (int, float)
-                    and 0 <= receipt["finished_at"] < float("inf")
                     and self.can_finish(value, receipt.get('status'))):
                 shutil.rmtree(self.pending)
                 sync_dir(self.root)

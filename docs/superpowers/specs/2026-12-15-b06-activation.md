@@ -43,3 +43,17 @@ failed all eight selected cases. With the matching installed revision,
 `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_activation_journal.py -q --tb=short`
 passed 38 cases. The fresh helper at tests/test_gateway_activation_journal.py:43
 checked receipt bytes, pending state and absence of repeated service mutations.
+
+### D517 receipt replay follow-up
+
+XERJ ahfix6133646act514 query receipt, gateway-activation.py:229 in the index.
+At 63a62a4e gateway-activation.py:247–252 and 296–308 read the same receipt.
+After cleanup a matching accepted ID requires a nonblank target, an explicit
+previous release (null for first install) and a finite nonnegative completion
+time. Reject ambiguous keys without changing evidence. With pending state,
+ignore ambiguous output and resume normal recovery from the durable journal.
+
+At 63a62a4e all nine cases selected by `-k 'commit_replay or duplicate_receipt'`
+failed because malformed output was accepted. After sharing the parser,
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_activation_journal.py -q --tb=short`
+passed 47 cases using temporary journals.

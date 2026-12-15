@@ -501,3 +501,46 @@ def test_restore_rechecks_after_health(tmp_path):
     assert f.journal.recover()['status'] == 'restored'
     assert f.journal.recover()['status'] == 'idle'
     assert sum(call[0] == 'restart' for call in f.calls) == 1
+
+
+@pytest.mark.parametrize('change', [
+    {'target_release': ' '}, {'previous_release': False}, {'finished_at': True},
+    {'finished_at': float('inf')}, {'finished_at': -1}, {}, None,
+])
+def test_commit_replay_requires_complete_receipt(tmp_path, change):
+    f = Fixture(tmp_path)
+    path = f.journal.root / 'last.json'
+    path.parent.mkdir(exist_ok=True)
+    receipt = dict(id='tx', status='accepted', previous_release=None, target_release='new', finished_at=100)
+    path.write_text(json.dumps(receipt))
+    assert f.journal.commit('tx') == receipt
+    if change is None:
+        del receipt['previous_release']
+    elif change:
+        receipt.update(change)
+    else:
+        receipt = dict(id='tx', status='accepted')
+    path.write_text(json.dumps(receipt))
+    with pytest.raises(ValueError):
+        f.journal.commit('tx')
+    assert path.read_text() == json.dumps(receipt)
+
+
+@pytest.mark.parametrize('pending', [False, True])
+def test_duplicate_receipt_status(tmp_path, pending):
+    f = Fixture(tmp_path)
+    tx = f.begin()
+    f.write_target()
+    f.journal.arm()
+    receipt = dict(id=tx['id'], status='accepted', previous_release='old', target_release='new', finished_at=100)
+    path = f.journal.root / 'last.json'
+    if not pending:
+        f.invocation = f.release = 'new'
+        f.journal.commit(tx['id'])
+    path.write_text('{"status":"manual_attention",' + json.dumps(receipt)[1:])
+    if pending:
+        assert f.journal.recover(force=True)['status'] == 'restored'
+        f.assert_restored()
+    else:
+        with pytest.raises(ValueError):
+            f.journal.commit(tx['id'])
