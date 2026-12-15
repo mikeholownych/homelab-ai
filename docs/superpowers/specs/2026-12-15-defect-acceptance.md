@@ -612,6 +612,12 @@ D197–203. XERJ completion under ahb13agg77413 located the old inference check 
 
 At 0761cee with the new test_inference_checkpoint_requires_both_enabled_runtimes, tests/test_validation_aggregation.py passed 52 cases. The local replay used the inference play and begin.yml with temporary checkpoints and /bin/true in place of validation commands registered at roles/vllm_xpu/tasks/main.yml:291 and roles/llama_cpp_sycl/tasks/main.yml:365. Skipping either enabled command left not_tested and completing both replaced the stale receipt with pass. playbooks/commission.yml passed syntax checking. No production commissioning or reboot was performed.
 
+### B13 D204–212 physical classification on 15 December 2026
+
+XERJ _classify_rocm under b13hw0796721 found the earlier definition at classify_hardware.py:229. The current NPU guard at roles/hardware_validation/files/classify_hardware.py:308–314 requires all matching agents to report DSP. Three regressions failed on 65c210f including physical acceptance with a conflicting CPU agent whose Name field had a space before the colon. f5d5567 limits field parsing to the current line and preserves that agent at roles/hardware_inventory/files/collect_hardware.py:225–232. All 22 tests in tests/test_hardware_inventory_rocm.py passed.
+
+Applied playbooks/validate.yml with hardware_install to both hosts, changing only the collector. Both installed hashes matched the collector (bd0555c9) and classifier (f8514dbd). Fresh temporary reports from both returned pass, simulated false and physical_acceptance true. T5820 PSU information remains unavailable. No commissioning checkpoints were written.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
