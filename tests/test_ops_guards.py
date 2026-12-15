@@ -176,15 +176,20 @@ def test_canary_scheduling_tracks_current_selection(tmp_path):
     play = []
     for active in (True, False):
         check = {"ansible.builtin.assert": {"that": [
-            f"canary_routes | length == {int(active)}",
+            f"selected | from_json | length == {int(active)}",
+            "not (selected | from_json) or (selected | from_json)[0].status == 'qualified'",
+            "canary_routes == ['unrelated']",
             f"scheduled | bool == {active}",
             f"timer_state == '{'started' if active else 'stopped'}'"]},
-            "vars": {"scheduled": timer["enabled"], "timer_state": timer["state"]}}
+            "vars": {"scheduled": timer["enabled"], "timer_state": timer["state"],
+                     "selected": next(t["ansible.builtin.copy"]["content"] for t in tasks
+                                      if "content" in t.get("ansible.builtin.copy", {}))}}
         play.append(dict(hosts="localhost", gather_facts=False, tasks=select + [check],
                          vars={"orchestrator_gateway_workers": [{"status": "qualified" if active else "measured"}]}))
     local = tmp_path / "select.yml"
     local.write_text(yaml.safe_dump(play))
-    result = subprocess.run([ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", local],
+    result = subprocess.run([ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", local,
+                             "-e", '{"canary_routes":["unrelated"]}'],
                             cwd=tmp_path, timeout=20, capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -277,3 +282,30 @@ def test_loom_staging_retries(tmp_path):
     ]:
         assert all(expr(ansible_run_tags=tags, hrx_loom_unit_staged={"changed": changed},
                         hrx_loom_reload_needed={"stdout": pending}) for expr in conditions) == expected
+
+
+def test_synthetic_canary_private_directories(tmp_path):
+    import os
+    import subprocess
+
+    tasks = yaml.safe_load((ROLES / "synthetic_canary/tasks/main.yml").read_text())
+    directories = [t for t in tasks if t.get("ansible.builtin.file", {}).get("state") == "directory"]
+    command = tmp_path / ".local/bin"
+    units = tmp_path / ".config/systemd/user"
+    for path in (command, units):
+        path.mkdir(parents=True)
+        path.chmod(0o775)
+    play = tmp_path / "directories.yml"
+    play.write_text(yaml.safe_dump([dict(hosts="localhost", gather_facts=False, tasks=directories)]))
+
+    def apply():
+        return subprocess.run([ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", "-c", "local", play],
+                              env={**os.environ, "HOME": str(tmp_path)}, cwd=tmp_path,
+                              timeout=30, capture_output=True, text=True, check=True).stdout
+
+    apply()
+    assert command.stat().st_mode & 0o777 == 0o755
+    assert units.stat().st_mode & 0o777 == 0o700
+    command.chmod(0o700)
+    assert "changed=0" in apply()
+    assert command.stat().st_mode & 0o777 == 0o700

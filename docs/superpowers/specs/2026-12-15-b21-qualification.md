@@ -310,3 +310,11 @@ passed the complete OK check with 0.052 s to first content. The second
 HTTP 200 passed the ping selection check. These exercise
 scripts/synthetic-canary:26–43,59–119 and scripts/aihost-status:140–147.
 No tool execution, alert delivery or canary state change was requested.
+
+### Synthetic canary directory access
+
+XERJ canary5891d7c8 located synthetic_canary_units at
+roles/synthetic_canary/tasks/main.yml:24. Secure the directories at lines
+2 and 13 before installing commands and timer units. Remove non-owner write
+access without exposing private commands. Require private user units directory
+access and no directory changes on replay.

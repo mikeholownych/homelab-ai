@@ -75,3 +75,10 @@ At bda109d, XERJ ahb07drain82173 returned no recovery_command hit. Verified orch
 Against 6133646, python -m pytest tests/test_orchestrator_observability.py -q --tb=short -k 'capacity_mismatch or stale_observation or expired_worker or cannot_overtake or recovery_evidence or last_worker or clock_adjustment or blank_recovery' reproduced 11 failures. The capacity-change write failure permitted dispatch. The inventory-mismatch write failure left strict health reporting 200. PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_orchestrator_observability.py -q --tb=short passed all 25 on the current checkout.
 
 Read-only Ansible checks on ai-5820-01 and ai-ms-s1-max-01 resolved each gateway MainPID working directory to its inventory release ending in 02dccd55956bacfb86e9eaeb857c5df825a741f2158522a7a1747d807f8852da. Installed SHA-256 hashes matched the checkout on both hosts for health.py (2b8d3cb98e91), capacity.py (0cb76424de1d) and runtime.py (b471eb334fb1), shown as prefixes. This supersedes the earlier staged-only note for these modules. Failure injection was local.
+
+### D479 selection isolation
+
+XERJ canary5891d7c8 located canary_routes at
+roles/qualification_canary/tasks/main.yml:8. Unrelated caller variables
+must not supply the serialized routes, credentials or timer decision.
+Replay a qualified then an empty selection with a conflicting extra variable.

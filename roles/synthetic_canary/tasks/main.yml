@@ -3,6 +3,7 @@
   ansible.builtin.file:
     path: "{{ lookup('env', 'HOME') }}/.local/bin"
     state: directory
+    mode: "u+rwx,go-w"
 
 - name: Install controller synthetic quality command
   ansible.builtin.file:
@@ -14,6 +15,7 @@
   ansible.builtin.file:
     path: "{{ lookup('env', 'HOME') }}/.config/systemd/user"
     state: directory
+    mode: "0700"
 
 - name: Install aihost-synthetic-canary user units
   ansible.builtin.copy:

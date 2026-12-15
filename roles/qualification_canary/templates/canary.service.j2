@@ -14,7 +14,7 @@ ProtectHome=true
 PrivateTmp=true
 NoNewPrivileges=true
 CapabilityBoundingSet=
-{% for route in canary_routes if route.credential_source is defined %}
+{% for route in qualification_canary_routes if route.credential_source is defined %}
 LoadCredential={{ route.token_file }}:{{ route.credential_source }}
 {% endfor %}
 ExecStart=/usr/bin/python3 -I /usr/local/libexec/aihost-qualification-canary.py
