@@ -251,6 +251,29 @@ The role recorded the marker. Repeating the play changed nothing and skipped
 both export and publication. Both credential files and the marker were
 root:root 0400. No AppRole issuance or production interruption was performed.
 
+### B04 worker migration and rollback on 15 December 2026
+
+D289–D291 were replayed with tests/test_vault_platform_credentials.py from
+f84e300 against the 6133646 role and T5820 inventory. The filter
+`-k 'production_worker or rollback_uses or rollback_replace or migration_ or rollback_detects or metadata_failure or gateway_restart_uses'`
+selected 14 failures. Thirteen reproduced the retired slot, ownership,
+metadata, cleanup and undetected drift failures. The remaining TypeError
+was excluded. A separate stub of http_status recorded no key through the old
+wait_until_healthy interface and the supplied synthetic key after 6b2a724.
+The restart caller reads the active operator file at
+roles/vault_platform_credentials/files/aihost-vault-apply-credentials.py:390–393.
+XERJ rollback under ahfix6133646platform289 located the related failure case
+at indexed tests/test_vault_platform_credentials.py:220.
+
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_vault_platform_credentials.py -q --tb=short`
+passed 31 cases. Ansible check mode on ai-5820-01 with the credentials tag
+and only roles/vault_platform_credentials/tasks/main.yml:166–183 reported
+ok=2 changed=0. The installed helper SHA-256 was
+7f7a47d2451cc79ee001b22555b96f5224ccf940f2198bac7db4d1e8ffcbe327.
+The root-owned helper and rendered config had modes 0750 and 0600.
+GPU0 and Strata main PIDs matched 716962 and 716954. Rollback was exercised
+with disposable files only. No live credential change or restart was needed.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
