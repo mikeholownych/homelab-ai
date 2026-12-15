@@ -1,12 +1,20 @@
 ---
-# R5 drain-and-swap: a worker whose unit changed (or that is being stopped for a candidate) is drained through the
+# R5 drain-and-swap: a worker whose unit or API key changed (or stopping for a candidate) is drained through the
 # gateway first, so no in-flight request is cut off. The admin calls go from the controller to the gateway's remote
-# listener; when the gateway is not reachable yet (first deployment) there is nothing to drain and the step is skipped.
+# listener; a configured but unreachable gateway requires an explicit force override.
+- name: Check pending worker credential restart
+  ansible.builtin.stat:
+    path: "{{ llama_cpp_container_restart_dir }}/aihost-llama-{{ llama_item.key | hash('sha256') }}.restart-pending"
+    get_checksum: false
+  register: llama_cpp_container_pending
+
 - name: "Decide the start action for {{ llama_item.key }}"
   ansible.builtin.set_fact:
     llama_cpp_container_unit_changed: >-
-      {{ llama_cpp_container_units.results | selectattr('item.key', 'equalto', llama_item.key)
-         | map(attribute='changed') | first | default(false) }}
+      {{ (llama_cpp_container_units.results + llama_cpp_container_key_files.results)
+         | selectattr('item.key', 'equalto', llama_item.key)
+         | selectattr('changed') | list | length > 0
+         or (llama_cpp_container_pending | default({})).get('stat', {}).get('isreg', false) }}
     llama_cpp_container_admin_base: >-
       https://{{ orchestrator_gateway_remote_host | default('') }}:{{
         orchestrator_gateway_remote_port | default(8443) }}/admin/workers
@@ -21,10 +29,11 @@
   register: llama_cpp_container_admin_token
   failed_when: false
   no_log: true
-  when:
+  when: &needs_drain
     - llama_cpp_container_drain_via_gateway | bool
     - llama_item.value.drain_via_gateway | default(true) | bool
     - orchestrator_gateway_remote_host | default('') | length > 0
+    - llama_cpp_container_unit_changed | bool or llama_cpp_container_target_state == 'stopped'
 
 - name: "Drain through the gateway: {{ llama_item.key }}"
   retries: 0
@@ -44,7 +53,7 @@
   failed_when: false
   no_log: true
   when:
-    - llama_cpp_container_admin_token.content is defined
+    - llama_cpp_container_admin_token.content | default('') | b64decode | trim | length > 0
     - llama_item.value.drain_via_gateway | default(true) | bool
     - llama_cpp_container_unit_changed | bool or llama_cpp_container_target_state == 'stopped'
 
@@ -69,10 +78,7 @@
       (HTTP status {{ llama_cpp_container_drain.status | default('unreachable') }}).
       Aborting worker mutation to avoid terminating in-flight client requests.
       Set -e llama_cpp_container_force_restart=true to override.
-  when:
-    - llama_cpp_container_admin_token.content is defined
-    - llama_item.value.drain_via_gateway | default(true) | bool
-    - llama_cpp_container_unit_changed | bool or llama_cpp_container_target_state == 'stopped'
+  when: *needs_drain
 
 - name: "Wait for in-flight work to finish on {{ llama_item.key }}"
   ansible.builtin.uri:
@@ -85,7 +91,19 @@
   delegate_to: localhost
   become: false
   register: llama_cpp_container_admin_view
-  until: (llama_cpp_container_admin_view.json.workers[llama_item.value.worker_id].drain.inflight | default(1)) == 0
+  until: >-
+    (llama_cpp_container_admin_view.status | default(0)) == 200 and
+    (llama_cpp_container_admin_view.json.workers[llama_item.value.worker_id].drain.state | default('')) == 'drained' and
+    (llama_cpp_container_admin_view.json.workers[llama_item.value.worker_id].drain.inflight
+    | default(none)) is integer and
+    (llama_cpp_container_admin_view.json.workers[llama_item.value.worker_id].drain.inflight
+    | default(1)) == 0 and
+    (llama_cpp_container_admin_view.json.workers[llama_item.value.worker_id].drain.since
+    | default(none)) is not boolean and
+    llama_cpp_container_drain.json.since | default(none) is not boolean and
+    llama_cpp_container_drain.json.since | default(none) is number and
+    (llama_cpp_container_admin_view.json.workers[llama_item.value.worker_id].drain.since | default(none))
+    == llama_cpp_container_drain.json.since
   retries: "{{ (llama_cpp_container_drain_timeout_seconds | int / 10) | int }}"
   delay: 10
   no_log: true
@@ -121,6 +139,7 @@
   ansible.builtin.systemd_service:
     name: "{{ llama_item.value.service_name }}"
     state: stopped
+    enabled: false
   when: llama_cpp_container_target_state == 'stopped'
 
 - name: "Ensure the worker is enabled and running: {{ llama_item.value.service_name }}"
@@ -155,6 +174,12 @@
     - llama_cpp_container_target_state != 'stopped'
     - llama_item.value.health_check | default(true) | bool
 
+- name: Clear pending credential restart after healthy start or confirmed stop
+  ansible.builtin.file:
+    path: "{{ llama_cpp_container_pending.stat.path }}"
+    state: absent
+  when: llama_cpp_container_pending.stat.isreg | default(false)
+
 - name: "Read the gateway's drain state for {{ llama_item.key }}"
   retries: 2
   delay: 2
@@ -168,10 +193,22 @@
   delegate_to: localhost
   become: false
   register: llama_cpp_container_drain_view
-  failed_when: false
+  until: >-
+    (llama_cpp_container_drain_view.status | default(0)) == 200 and
+    (llama_cpp_container_drain_view.json.workers[llama_item.value.worker_id].drain.state | default('')) == 'drained' and
+    (llama_cpp_container_drain_view.json.workers[llama_item.value.worker_id].drain.inflight
+    | default(none)) is integer and
+    (llama_cpp_container_drain_view.json.workers[llama_item.value.worker_id].drain.inflight
+    | default(1)) == 0 and
+    (llama_cpp_container_drain_view.json.workers[llama_item.value.worker_id].drain.since
+    | default(none)) is not boolean and
+    llama_cpp_container_drain.json.since | default(none) is not boolean and
+    llama_cpp_container_drain.json.since | default(none) is number and
+    (llama_cpp_container_drain_view.json.workers[llama_item.value.worker_id].drain.since | default(none))
+    == llama_cpp_container_drain.json.since
   no_log: true
   when:
-    - llama_cpp_container_admin_token.content is defined
+    - llama_cpp_container_drained | bool
     - llama_cpp_container_target_state != 'stopped'
 
 # Restore the saved state once the worker is healthy and still drained (so no request can race the restore).
@@ -197,12 +234,13 @@
     - llama_cpp_container_target_state != 'stopped'
     - llama_cpp_container_unit_changed | bool
     - (llama_cpp_container_slot_save.status | default(0)) == 200
+    - (llama_cpp_container_slot_save.json.status | default('')) == 'saved'
+    - (llama_cpp_container_slot_save.json.worker_id | default('')) == llama_item.value.worker_id
     - >-
       (llama_cpp_container_drain_view.json.workers[llama_item.value.worker_id].drain.state
       | default('active')) == 'drained'
 
-# Undrain whenever the gateway still holds this worker drained (this run drained it, or a candidate previously
-# borrowed its GPU), so a returning worker never stays out of rotation.
+# Leave pre-existing drains and replacement drains under their owner's control.
 - name: "Return to service: {{ llama_item.key }}"
   retries: 0
   delay: 2
@@ -211,6 +249,7 @@
     url: "{{ llama_cpp_container_admin_base }}/{{ llama_item.value.worker_id }}/undrain"
     method: POST
     headers:
+      X-AIHost-Drain-Since: "{{ llama_cpp_container_drain.json.since | string }}"
       Authorization: "Bearer {{ llama_cpp_container_admin_token.content | b64decode | trim }}"
     ca_path: "{{ orchestrator_gateway_tls_ca_fetch_dest }}"
     status_code: [200]
@@ -218,6 +257,12 @@
   become: false
   no_log: true
   when:
+    - llama_cpp_container_drained | bool
+    - llama_cpp_container_drain.json.created | default(false) is true
+    - llama_cpp_container_drain.json.since | default(none) is number
+    - >-
+      llama_cpp_container_drain_view.json.workers[llama_item.value.worker_id].drain.since
+      | default(none) == llama_cpp_container_drain.json.since
     - llama_cpp_container_target_state != 'stopped'
     - >-
       (llama_cpp_container_drain_view.json.workers[llama_item.value.worker_id].drain.state

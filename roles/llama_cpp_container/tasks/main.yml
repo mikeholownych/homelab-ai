@@ -138,13 +138,25 @@
       {{ (llama_cpp_container_keys | default({}))
          | combine({ item.item.key:
              ((item.content | b64decode | trim)
-              if (item.content is defined and item.content | length > 0)
+              if (item.content is defined and item.content | b64decode | trim | length > 0)
               else lookup('ansible.builtin.password', '/dev/null chars=ascii_letters,digits length=43')) }) }}
   loop: "{{ llama_cpp_container_keys_existing.results | default([]) }}"
   loop_control:
     label: "{{ item.item.key }}"
   no_log: true
   when: llama_cpp_container_enabled | bool
+
+- name: Persist restart intent before generating a new worker credential on disk
+  ansible.builtin.file:
+    path: "{{ llama_cpp_container_restart_dir }}/aihost-llama-{{ item.item.key | hash('sha256') }}.restart-pending"
+    state: touch
+    follow: false
+    mode: "0600"
+  loop: "{{ llama_cpp_container_keys_existing.results | default([]) }}"
+  no_log: true
+  when:
+    - llama_cpp_container_enabled | bool
+    - item.content | default('') | b64decode | trim | length == 0
 
 - name: Install per-worker API credential files
   ansible.builtin.copy:
@@ -193,16 +205,6 @@
   register: llama_cpp_container_removed_units
   when: llama_cpp_container_enabled | bool
 
-- name: Reload systemd after installing or retiring unit files
-  ansible.builtin.systemd_service:
-    daemon_reload: true
-  when:
-    - llama_cpp_container_enabled | bool
-    - not ansible_check_mode
-    - >-
-      llama_cpp_container_units.changed | default(false) | bool
-      or llama_cpp_container_removed_units.changed | default(false) | bool
-
 - name: Remove credential-bearing configuration of superseded services
   ansible.builtin.file:
     path: "{{ item }}"
@@ -214,16 +216,40 @@
   ansible.builtin.set_fact:
     llama_cpp_container_stale_candidate_units: >-
       {{ llama_cpp_container_candidate_profiles | dict2items | map(attribute='value.worker.service_name') | list
+         | union(llama_cpp_container_retired_candidate_units | default([]))
          | difference(llama_cpp_container_workers | dict2items | map(attribute='value.service_name') | list) }}
   when: llama_cpp_container_enabled | bool
 
+- name: Inspect retired candidate workers before returning their GPUs
+  ansible.builtin.command:
+    argv: [systemctl, show, --property=LoadState, --property=ActiveState, --, "{{ item }}"]
+  loop: "{{ llama_cpp_container_stale_candidate_units | default([]) }}"
+  register: llama_cpp_container_candidate_status
+  changed_when: false
+  when:
+    - llama_cpp_container_enabled | bool
+    - not ansible_check_mode
+
 - name: Stop retired candidate workers before their GPU returns to production
   ansible.builtin.systemd_service:
-    name: "{{ item }}"
+    name: "{{ item.item }}"
     state: stopped
     enabled: false
+  loop: "{{ llama_cpp_container_candidate_status.results | default([]) }}"
+  when:
+    - llama_cpp_container_enabled | bool
+    - not ansible_check_mode
+    - "'LoadState=not-found' not in item.stdout_lines or 'ActiveState=inactive' not in item.stdout_lines"
+
+- name: Confirm retired candidate workers are inactive before removing their units
+  ansible.builtin.command:
+    argv: [systemctl, show, --property=ActiveState, --, "{{ item }}"]
   loop: "{{ llama_cpp_container_stale_candidate_units | default([]) }}"
-  failed_when: false
+  register: llama_cpp_container_retired_status
+  changed_when: false
+  failed_when: >-
+    llama_cpp_container_retired_status.rc != 0 or
+    llama_cpp_container_retired_status.stdout | trim != 'ActiveState=inactive'
   when:
     - llama_cpp_container_enabled | bool
     - not ansible_check_mode
@@ -234,8 +260,20 @@
     state: absent
   loop: "{{ llama_cpp_container_stale_candidate_units | default([]) }}"
   when: llama_cpp_container_enabled | bool
+  register: llama_cpp_container_removed_candidates
 
-- name: Start llama.cpp workers (restart one at a time only when their unit changed)
+- name: Reload systemd after installing or retiring unit files
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when:
+    - llama_cpp_container_enabled | bool
+    - not ansible_check_mode
+    - >-
+      llama_cpp_container_units.changed | default(false) | bool
+      or llama_cpp_container_removed_units.changed | default(false) | bool
+      or (llama_cpp_container_removed_candidates | default({})).changed | default(false) | bool
+
+- name: Start llama.cpp workers (restart one at a time when their unit or API key changed)
   ansible.builtin.include_tasks: start_worker.yml
   loop: "{{ llama_cpp_container_workers | dict2items }}"
   loop_control:
