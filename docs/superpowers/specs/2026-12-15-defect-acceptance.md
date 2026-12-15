@@ -342,6 +342,27 @@ the updated tests, inventory and schema, `python -m pytest tests/test_orchestrat
 passed 153 tests per host using the controller virtual environment. No live
 routing change or production inference was exercised.
 
+### B07 drain and shadow replay on 15 December 2026
+
+The 2bae804 gateway platform tests against the 6133646 contract, gateway
+and runtime packages used `python -m pytest tests/test_gateway_platform.py -q --tb=short -k 'overlapping_drain or two_concurrent_worker or shadow_granted or repeated_shadow or malformed_shadow or shadow_replan'`.
+Twelve failed. The two-worker barrier control passed on that run. For D298
+the forced ordering at tests/test_gateway_platform.py:816–847 restored an
+empty drain map after a newer save. For D299 the granted worker received
+4072 tokens with a 512-token context. A reduced capacity after admission
+still got 4072 instead of at most 480, and drain and shutdown during
+replanning each allowed dispatch. For D300 the repeated timeout limit
+reached three instead of one. All five malformed outputs left the limit
+at two instead of one.
+
+Ansible confirmed that both gateway service working directories matched
+inventory. The fetch checksum checks for runtime.py, admission.py, state.py
+and routing.py matched the staged 2bae804 files for each host. In both
+temporary trees `python -m pytest tests/test_gateway_platform.py -q --tb=short`
+passed 84 cases with the controller interpreter and local fake workers.
+This exercised restart and dispatch boundaries without draining production
+workers or generating live shadow traffic.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
@@ -864,9 +885,9 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D252 | [B07](2026-12-15-b07-state.md) | Local pass runtime.py:1453–1454 test_explicit_session_tiers_across_gateways and test_auto_repairs_invalid_session_tier Implementation `345bf96`. Regression file `478f228`. |
 | D253 | [B07](2026-12-15-b07-state.md) | Local pass runtime.py:1848–1849 test_auto_unavailable_tier_storage, test_explicit_session_tiers_across_gateways and test_auto_repairs_invalid_session_tier Implementation `345bf96`. Regression file `478f228`. |
 | D254 | [B07](2026-12-15-b07-state.md) | Local pass session_affinity.py:44–48 test_auto_explicit_session_is_client_scoped and test_explicit_session_tiers_across_gateways Implementation `345bf96`. Regression file `478f228`. |
-| D298 | [B07](2026-12-15-b07-state.md) | Local pass runtime.py:657–703 test_overlapping_drain_saves and test_two_concurrent_worker_drains_survive_restart Implementation `345bf96`. Regression file `dccd70b`. |
-| D299 | [B07](2026-12-15-b07-state.md) | Local pass runtime.py:2787–2809 test_shadow_granted_worker_accounting Implementation `345bf96`. Regression file `dccd70b`. |
-| D300 | [B07](2026-12-15-b07-state.md) | Local pass runtime.py:95–107, 2809–2819 test_repeated_shadow_timeouts_cannot_restore_capacity and test_malformed_shadow_fails_before_release Implementation `345bf96`. Regression file `dccd70b`. |
+| D298 | [B07](2026-12-15-b07-state.md) | Local pass runtime.py:708–718 test_overlapping_drain_saves and test_two_concurrent_worker_drains_survive_restart Implementation `345bf96`. Regression file `dccd70b`. |
+| D299 | [B07](2026-12-15-b07-state.md) | Local pass runtime.py:2819–2885 test_shadow_granted_worker_accounting and test_shadow_replan_dispatch_boundary Implementation `345bf96`. Regression file `dccd70b`. |
+| D300 | [B07](2026-12-15-b07-state.md) | Local pass runtime.py:95–107, 2880–2885 test_repeated_shadow_timeouts_cannot_restore_capacity and test_malformed_shadow_fails_before_release Implementation `345bf96`. Regression file `dccd70b`. |
 | D316 | [B07](2026-12-15-b07-state.md) | Local pass state.py:54–69 test_locked_history_still_delivers_completion Implementation `345bf96`. Regression file `a7c1fd6`. |
 | D317 | [B07](2026-12-15-b07-state.md) | Local pass responses.py:292–298 test_history_io_off_event_loop_and_save_error and test_locked_history_still_delivers_completion Implementation `345bf96`. Regression file `a7c1fd6`. |
 | D318 | [B07](2026-12-15-b07-state.md) | Local pass state.py:63–73 test_tier_activity_removes_expired_history_under_other_namespace Implementation `345bf96`. Regression file `a7c1fd6`. |
