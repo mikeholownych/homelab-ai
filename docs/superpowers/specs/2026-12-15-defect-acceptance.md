@@ -528,6 +528,12 @@ D160–D162. XERJ stratab11d16084512 located instance.yml:36. Running tests/test
 
 On ai-5820-01, a read-only Ansible play used the legacy mapping in roles/strata_worker/tasks/main.yml:22–41 and inventory/production/host_vars/ai-5820-01.yml:287–297. The service was active with MainPID 716954, process 717199 was strata, the CLI SHA-256 matched and no pending restart marker existed. The three check-mode previews from roles/strata_worker/tasks/instance.yml:68–96 reported no change. One execution of the readiness shell at lines 182–199 returned success, requiring HTTP 200 and the installed profile's exact model ID. Five tasks passed with zero changes. Cold startup timing and live drain recovery were not exercised.
 
+### B11 llama.cpp worker verification on 15 December 2026
+
+D163–D167 and D416–D420. XERJ llmadrain163522 located start_worker.yml:3. With current fixtures and the role, gateway, runtime and contract from 6133646, tests/test_worker_drain_contract.py produced 14 failures and two passes. The baseline returned 200 for a failed slot save and a stale readmission, omitted the drain timestamp and accepted an empty replacement credential. All 16 passed at dd67f0a.
+
+The read-only ai-5820-01 play checked inventory/production/host_vars/ai-5820-01.yml:183–201. MainPID 716962 and llama-server 716986 matched. The enabled service used port 8002, context 131072 and parallelism 2. The credential was nonempty with mode 0400 and the runtime owner. The pending marker was absent. The unit preview from roles/llama_cpp_container/tasks/main.yml:175–188 matched in check mode. One invocation of tasks/start_worker.yml:152–175 as the gateway user passed. Five tasks passed with zero changes. Drain, retirement, key rotation and GPU lending were tested in isolation only.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
