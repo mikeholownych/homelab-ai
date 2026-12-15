@@ -1845,3 +1845,26 @@ mode was 0640 and repeating B made no changes or new receipt. Each host
 reported five successful tasks including cleanup and zero failures.
 This exercises real host file operations with synthetic credentials.
 Live gateway reload and Grafana credential delivery were outside the replay.
+
+### B05 installed promotion interruption replay at 39cab3f5
+
+Both controller service WorkingDirectory values resolved to the same
+snapshot.release-hme8vjli at 24db6472. Direct comparison matched
+roles/reconcile_controller/files/deployment_fence.py, lease_condition.py
+and tests/test_reliability_fence.py against 39cab3f5. From that snapshot
+`PYTHONDONTWRITEBYTECODE=1 .venv/bin/pytest tests/test_reliability_fence.py -q --tb=short -p no:cacheprovider`
+passed all 44 tests twice, including the legacy cancellation cases.
+
+XERJ ahfix6133646lease402 located Deployment at baseline line 45.
+The installed promotion sequence at deployment_fence.py:186–215 was
+exercised with `.venv/bin/python -B /tmp/b05kill.SvySIzFS/replay.py`.
+In a disposable directory, the child received SIGKILL immediately after
+unlinking either the override or the lease. The parent verified signal
+termination and the surviving journal and new golden pins, removed the
+fixture runtime directory and opened a fresh Deployment. Check restored
+the original golden pins or absence and the candidate override. Scheduled
+selection matched the candidate. Manual retry committed it and removed
+the journal, override and lease. All eight combinations of two host schemas,
+two interruption points and two initial golden states passed on both runs.
+These were repeated runs on one controller, with simulated runtime loss.
+No physical reboot, production lease change or independent review occurred.
