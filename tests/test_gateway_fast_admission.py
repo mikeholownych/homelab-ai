@@ -515,3 +515,42 @@ def change_after_replan(r, monkeypatch, grants, change, replanned):
         return sized
 
     monkeypatch.setattr(r, "_plan", resize)
+
+
+@pytest.mark.parametrize("cancel", [False, True])
+def test_ticket_on_wake_after_capacity_returns(cancel):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    from orchestrator_runtime.admission import AdmissionCancelled, AdmissionController
+
+    controller = AdmissionController(queue_max=1, max_wait_seconds=3)
+    controller.acquire(controller.new_ticket("pool"), lambda: ["w"])
+    ticket = controller.new_ticket("pool", client_id="waiting")
+    enumerated = Event()
+    released = False
+
+    def candidates():
+        yield "w"
+        if released and cancel:
+            ticket.cancelled.set()
+        enumerated.set()
+
+    with ThreadPoolExecutor(1) as executor:
+        pending = executor.submit(controller.acquire, ticket, candidates)
+        assert enumerated.wait(1)
+        with controller._cond:
+            assert controller.queue_depth() == 1
+            released = True
+            controller.release("w", ok=True)
+        if cancel:
+            with pytest.raises(AdmissionCancelled):
+                pending.result(timeout=2)
+            assert ticket.granted_at is None
+        else:
+            assert pending.result(timeout=2) == "w"
+            controller.release("w", ok=True)
+
+    assert controller._served.get(("pool", "waiting"), 0) == int(not cancel)
+    assert controller.queue_depth() == controller.inflight("w") == 0
+    assert controller.acquire(controller.new_ticket("pool"), lambda: ["w"]) == "w"
+    controller.release("w", ok=True)
