@@ -24,6 +24,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import math
 import os
 import re
 import secrets
@@ -34,7 +35,6 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -286,6 +286,10 @@ class TelemetrySampler(threading.Thread):
         self.mem_available_gib: List[float] = []
         self.cpu_util_percent: List[float] = []
         self.telemetry_source = "unavailable"
+        self.samples: List[Dict[str, Any]] = []
+        self.required_cards: set[str] = set()
+        self.minimum_cards = 1
+        self.sensor_lost = False
         self.aborted = False
         self.required_sensor_present = False
         self.gpu_topology: List[Dict[str, Any]] = []
@@ -322,32 +326,62 @@ class TelemetrySampler(threading.Thread):
         return 100.0 * (1.0 - delta_idle / delta_total)
 
     def sample_once(self) -> None:
+        try:
+            self._sample_devices()
+        except Exception:
+            self.sensor_lost = True
+            self.required_sensor_present = False
+            self.samples.append({"timestamp": time.time(), "error": "device sampling failed"})
+
+    def _sample_devices(self) -> None:
         topology = discover_gpu_topology()
         self.gpu_topology = topology
-        self.gpu_temps_c.clear()
+        self.per_gpu_last_temp.clear()
         self.gpu_powers_w.clear()
         self.telemetry_source = "unavailable"
         for gpu in topology:
             hwmon_name = gpu.get("hwmon")
             hwmon = Path("/sys/class/hwmon") / hwmon_name if hwmon_name else None
-            temp = _gpu_max_temp_c(hwmon)
+            temp = _gpu_max_temp_c(hwmon) if hwmon else None
+            if temp is None or not math.isfinite(temp):
+                temp = None
+                self.sensor_lost = True
+                self.required_sensor_present = False
             self.per_gpu_last_temp[gpu["card"]] = temp
             if temp is not None:
                 self.gpu_temps_c.append(temp)
-                self.required_sensor_present = True
+                if self.abort_threshold_c is not None and temp >= self.abort_threshold_c:
+                    self.aborted = True
                 self.telemetry_source = "hwmon"
             for power_name in ("power1_input", "power2_input"):
                 power = self._first_float(hwmon / power_name) if hwmon else None
-                if power is not None:
+                if power is not None and math.isfinite(power):
                     self.gpu_powers_w.append(power / 1_000_000.0)
+        self.required_cards.update(self.per_gpu_last_temp)
+        if len(self.per_gpu_last_temp) < self.minimum_cards or self.required_cards.difference(self.per_gpu_last_temp):
+            self.sensor_lost = True
+        self.required_sensor_present = not self.sensor_lost
+        used_gib = None
         meminfo = _read_sysfs("/proc/meminfo")
         if meminfo:
             match = re.search(r"MemAvailable:\s+(\d+) kB", meminfo)
             if match:
-                self.mem_available_gib.append(int(match.group(1)) / 1024 / 1024)
+                available = int(match.group(1))
+                self.mem_available_gib.append(available / 1024 / 1024)
+                total = re.search(r"MemTotal:\s+(\d+) kB", meminfo)
+                if total and int(total.group(1)) >= available:
+                    used_gib = (int(total.group(1)) - available) / 1024 / 1024
         cpu = self._cpu_util()
         if cpu is not None:
             self.cpu_util_percent.append(round(cpu, 3))
+
+        self.samples.append({
+            "timestamp": time.time(),
+            "temperatures_c": self.per_gpu_last_temp.copy(),
+            "gpu_powers_w": self.gpu_powers_w.copy(),
+            "system_ram_gib": used_gib,
+            "cpu_util_percent": cpu,
+        })
 
     def max_temperature(self) -> Optional[float]:
         return max(self.gpu_temps_c) if self.gpu_temps_c else None
@@ -367,13 +401,10 @@ class TelemetrySampler(threading.Thread):
         }
 
     def run(self) -> None:
-        while not self.stop_event.is_set():
+        if not self.samples and not self.stop_event.is_set():
             self.sample_once()
-            peak = self.max_temperature()
-            if peak is not None and self.abort_threshold_c is not None and peak >= self.abort_threshold_c:
-                self.aborted = True
-                return
-            self.stop_event.wait(self.interval_sec)
+        while not self.aborted and not self.sensor_lost and not self.stop_event.wait(self.interval_sec):
+            self.sample_once()
 
 
 # ------------------------------------------------------------- HTTP inference
@@ -445,6 +476,43 @@ def _chunk_tokens(text: str) -> int:
     return max(len(parts), 1)
 
 
+def _transport_failure(error: Exception) -> str:
+    cause = getattr(error, "reason", error)
+    return "TIMEOUT" if isinstance(cause, TimeoutError) else "REQUEST_CONNECTION_FAILED"
+
+
+def _completion_event(payload: str, finished: bool) -> tuple[str, Optional[str], Dict[str, int]]:
+    event = json.loads(payload)
+    if not isinstance(event, dict) or "error" in event:
+        raise ValueError("invalid completion event")
+    usage = event.get("usage")
+    if usage is None:
+        usage = {}
+    if not isinstance(usage, dict):
+        raise ValueError("invalid usage")
+    for key in ("completion_tokens", "prompt_tokens"):
+        if key in usage and (type(usage[key]) is not int or usage[key] < 0):
+            raise ValueError("invalid token count")
+    choices = event.get("choices", [])
+    if choices == [] and isinstance(event.get("usage"), dict):
+        return "", None, usage
+    if finished or not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
+        raise ValueError("unexpected completion choice")
+    choice = choices[0]
+    reason = choice.get("finish_reason")
+    if reason not in (None, "stop", "length"):
+        raise ValueError("invalid completion reason")
+    delta = choice.get("delta", {})
+    if not isinstance(delta, dict):
+        raise ValueError("invalid completion delta")
+    text = choice.get("text")
+    if text is None:
+        text = delta.get("content")
+    if text is not None and not isinstance(text, str):
+        raise ValueError("invalid completion text")
+    return text or "", reason, usage
+
+
 def stream_vllm_completion(
     base_url: str,
     api_key: Optional[str],
@@ -471,6 +539,8 @@ def stream_vllm_completion(
     completion_tokens: Optional[int] = None
     prompt_tokens: Optional[int] = None
     finish_reason: Optional[str] = None
+    done = False
+    invalid_event = False
     text_chunks: List[str] = []
     arrival_times_ms: List[float] = []
     http_status: Optional[int] = None
@@ -478,31 +548,30 @@ def stream_vllm_completion(
         with urllib.request.urlopen(request, timeout=timeout_sec) as response:
             http_status = response.status
             for raw_line in response:
-                line = raw_line.decode("utf-8", errors="replace").strip()
-                if not line.startswith("data:"):
-                    continue
-                payload = line[len("data:"):].strip()
-                if payload == "[DONE]":
-                    break
+                if time.perf_counter() - started >= timeout_sec:
+                    raise TimeoutError("stream exceeded request budget")
                 try:
-                    event = json.loads(payload)
-                except json.JSONDecodeError:
-                    continue
-                if isinstance(event.get("usage"), dict):
-                    completion_tokens = event["usage"].get("completion_tokens")
-                    prompt_tokens = event["usage"].get("prompt_tokens")
-                choices = event.get("choices") or []
-                if choices:
-                    reason = choices[0].get("finish_reason")
-                    if reason:
-                        finish_reason = reason
-                    text = choices[0].get("text") or (choices[0].get("delta") or {}).get("content") or ""
-                    if ttft_ms is None and text:
-                        ttft_ms = (time.perf_counter() - started) * 1000.0
-                    if text:
-                        local = time.perf_counter()
-                        arrival_times_ms.append((local - started) * 1000.0)
-                        text_chunks.append(text)
+                    line = raw_line.decode("utf-8").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    payload = line[len("data:"):].strip()
+                    if payload == "[DONE]":
+                        done = True
+                        break
+                    text, reason, usage = _completion_event(payload, finish_reason is not None)
+                except (ValueError, RecursionError):
+                    invalid_event = True
+                    break
+                completion_tokens = usage.get("completion_tokens", completion_tokens)
+                prompt_tokens = usage.get("prompt_tokens", prompt_tokens)
+                if reason is not None:
+                    finish_reason = reason
+                if text:
+                    local = time.perf_counter()
+                    if ttft_ms is None:
+                        ttft_ms = (local - started) * 1000.0
+                    arrival_times_ms.append((local - started) * 1000.0)
+                    text_chunks.append(text)
     except urllib.error.HTTPError as error:
         return {
             "status": "error", "reason": f"http {error.code}: {error.reason}",
@@ -512,15 +581,17 @@ def stream_vllm_completion(
     except (urllib.error.URLError, OSError, TimeoutError) as error:
         return {
             "status": "error", "reason": f"connection failure: {error}",
-            "failure_code": "REQUEST_CONNECTION_FAILED", "request_id": request_id,
+            "failure_code": _transport_failure(error), "request_id": request_id,
             "sample_class": sample_class,
             "http_status": http_status or 0,
         }
 
     elapsed_s = time.perf_counter() - started
     content = "".join(text_chunks)
-    if ttft_ms is None or not content:
-        reason = "no token stream observed"
+    if invalid_event or ttft_ms is None or not content or not (done or finish_reason):
+        reason = "no token stream observed" if not content else "stream ended without completion"
+        if invalid_event:
+            reason = "invalid completion event"
         if sentinel is not None:
             return {
                 "status": "error", "reason": reason, "failure_code": "INVALID_RESPONSE",
@@ -559,8 +630,12 @@ def stream_vllm_completion(
         "inter_token_latency_ms": inter_token_latency_ms,
         "token_arrival_count": len(arrival_times_ms),
     }
+    return _check_marker(result, content, sentinel)
+
+
+def _check_marker(result: Dict[str, Any], content: str, sentinel: Optional[str]) -> Dict[str, Any]:
     if sentinel is not None:
-        valid = sentinel in content
+        valid = content.startswith(sentinel)
         result["correctness"] = "RESPONSE_VALID" if valid else "RESPONSE_INVALID"
         result["text"] = content[:600]
         result["sentinel"] = sentinel
@@ -576,36 +651,68 @@ def probe_llama_completion(
     prompt: str,
     max_new_tokens: int,
     timeout_sec: float,
+    sentinel: Optional[str] = None,
+    request_id: Optional[str] = None,
+    sample_class: str = "measured",
 ) -> Dict[str, Any]:
     url = f"{base_url.rstrip('/')}/completion"
-    body = json.dumps({"prompt": prompt, "n_predict": max_new_tokens, "stream": False}).encode("utf-8")
+    body = json.dumps({"prompt": prompt, "n_predict": max_new_tokens, "stream": True}).encode("utf-8")
     request = urllib.request.Request(url, data=body, headers=_request_headers(api_key))
+    metadata = {"sample_class": sample_class, "request_id": request_id}
+
+    def failure(code: str, reason: str) -> Dict[str, Any]:
+        return {**metadata, "status": "error", "reason": reason, "failure_code": code}
+
     started = time.perf_counter()
+    ttft_ms = None
+    chunks: List[str] = []
+    deadline = time.monotonic() + timeout_sec
     try:
         with urllib.request.urlopen(request, timeout=timeout_sec) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+            for line in response:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("stream exceeded request budget")
+                if not line.startswith(b"data:"):
+                    continue
+                payload = json.loads(line[5:])
+                if (not isinstance(payload, dict) or "error" in payload
+                        or not isinstance(payload.get("content", ""), str)):
+                    return failure("INVALID_RESPONSE", "malformed completion event")
+                if payload.get("content"):
+                    if ttft_ms is None:
+                        ttft_ms = (time.perf_counter() - started) * 1000.0
+                    chunks.append(payload["content"])
+                if payload.get("stop") is True:
+                    break
+            else:
+                return failure("INVALID_RESPONSE", "stream ended without completion")
     except urllib.error.HTTPError as error:
-        return {"status": "error", "reason": f"http {error.code}: {error.reason}", "failure_code": "HTTP_ERROR"}
-    except (urllib.error.URLError, OSError, TimeoutError, json.JSONDecodeError) as error:
-        return {"status": "error", "reason": f"request failure: {error}", "failure_code": "REQUEST_CONNECTION_FAILED"}
+        return failure("HTTP_ERROR", f"http {error.code}: {error.reason}")
+    except (urllib.error.URLError, OSError) as error:
+        return failure(_transport_failure(error), f"request failure: {error}")
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return failure("INVALID_RESPONSE", "invalid completion event")
+
     elapsed_s = time.perf_counter() - started
     timings = payload.get("timings") or {}
-    predicted_per_second = timings.get("predicted_per_second")
+    tokens = payload.get("tokens_predicted") or timings.get("predicted_n")
     predicted_ms = timings.get("predicted_ms")
-    tokens = payload.get("tokens_predicted")
-    if predicted_per_second is None and predicted_ms and tokens:
-        predicted_per_second = tokens / (predicted_ms / 1000.0)
-    if predicted_per_second is None or not tokens:
-        return {"status": "error", "reason": "server did not report token timings", "failure_code": "INVALID_RESPONSE"}
-    ttft_ms = elapsed_s * 1000.0 - (timings.get("prompt_ms") or 0.0)
-    return {
+    rate = timings.get("predicted_per_second")
+    if ttft_ms is None or not isinstance(tokens, int) or tokens <= 0:
+        return failure("INVALID_RESPONSE", "missing content or token count")
+    if not rate and predicted_ms:
+        rate = tokens * 1000.0 / predicted_ms
+    if not rate or rate <= 0 or not math.isfinite(rate):
+        return failure("INVALID_RESPONSE", "server did not report valid token timings")
+    return _check_marker({
+        **metadata,
         "status": "ok",
         "ttft_ms": ttft_ms,
-        "completion_tokens": int(tokens),
-        "generation_seconds": (predicted_ms or 0.0) / 1000.0,
-        "generation_tokens_per_second": predicted_per_second,
+        "completion_tokens": tokens,
+        "generation_seconds": predicted_ms / 1000.0 if predicted_ms else tokens / rate,
+        "generation_tokens_per_second": rate,
         "elapsed_seconds": elapsed_s,
-    }
+    }, "".join(chunks), sentinel)
 
 
 # ------------------------------------------------------------ live identity
@@ -766,6 +873,10 @@ def collect_live_identity(
 def identity_requires_fail_closed(identity: Dict[str, Any], gpu_count: int) -> List[str]:
     """Return reasons a physical run cannot be VALID."""
     reasons: List[str] = []
+    if not identity.get("systemd_invocation_id") or identity.get("systemd_nrestarts") is None:
+        reasons.append("service invocation or restart count unreadable")
+    if identity.get("systemd_active_state") != "active":
+        reasons.append("service not active")
     if not identity.get("boot_id"):
         reasons.append("boot_id unreadable")
     topology = identity.get("gpu_identity") or []
@@ -1219,6 +1330,7 @@ def build_benchmark_document(
     raw_artifacts: Optional[Dict[str, str]] = None,
     component_files: Optional[Dict[str, str]] = None,
     collected_metrics_doc: Optional[Dict[str, Any]] = None,
+    sentinel_enabled: bool = False,
 ) -> Dict[str, Any]:
     if not generated_at:
         generated_at = utc_now()
@@ -1238,6 +1350,8 @@ def build_benchmark_document(
         "gpu_utilization_percent": None,
         "gpu_memory_percent": None,
     }
+    if mode != "simulated":
+        resolved_metrics.clear()
     if metrics:
         resolved_metrics.update(metrics)
 
@@ -1310,7 +1424,10 @@ def build_benchmark_document(
         )
     elif is_real_pass:
         correctness_status = "PASS"
-        correctness_summary = "Received output passed the deterministic sentinel check."
+        correctness_summary = (
+            "Received output passed the deterministic sentinel check."
+            if sentinel_enabled else "Responses received. Output content was not validated."
+        )
     else:
         correctness_status = status if status in ("PASS", "FAIL") else "NOT_TESTED"
         correctness_summary = (
@@ -1318,19 +1435,14 @@ def build_benchmark_document(
             if correctness_status in ("FAIL", "NOT_TESTED") else "Benchmark check passed."
         )
 
-    triggered = (
-        bool(safety and safety.get("thermal_abort_triggered"))
-        or bool(safety and safety.get("telemetry_lost"))
-        or bool(safety and safety.get("power_budget", {}).get("status") == "refused")
-    )
     correctness = {
         "status": correctness_status,
-        "mode": "sentinel" if not simulated else "none",
+        "mode": "none" if simulated else ("sentinel" if sentinel_enabled else "response_received"),
         "summary": correctness_summary,
-        "expected": {"summary": "Deterministic output validation match"},
+        "expected": {"summary": "Deterministic marker prefix" if sentinel_enabled else "Completed response"},
         "observed": {
             "summary": correctness_summary,
-            "valid_responses": int(not triggered and is_real_pass),
+            "valid_responses": 0,
             "invalid_responses": 0,
             "failed_requests": 0,
         },
@@ -1467,10 +1579,9 @@ def write_run_evidence(
         writes[key] = run_dir / f"{key}.json"
         write_immutable_json(writes[key], docs[key])
 
-    requests_written: List[Any] = []
-    telemetry_written: List[Any] = []
     requests_path = raw_dir / "requests.jsonl"
-    requests_path.write_text(json.dumps([], ensure_ascii=False) + "\n", encoding="utf-8")
+    write_jsonl(requests_path, docs.get("requests", []))
+    write_jsonl(raw_dir / "telemetry.jsonl", docs.get("telemetry", []))
     return {
         "run_dir": str(run_dir),
         "manifest": str(writes.get("manifest") or run_dir / "manifest.json"),
@@ -1518,7 +1629,10 @@ def _run_one_request(
     index: int,
 ) -> Dict[str, Any]:
     if args.runtime == "llama":
-        return probe_llama_completion(args.base_url, api_key, prompt_text, args.max_new_tokens, args.request_timeout)
+        return probe_llama_completion(
+            args.base_url, api_key, prompt_text, args.max_new_tokens, args.request_timeout,
+            sentinel=sentinel, request_id=request_id, sample_class=sample_class,
+        )
     return stream_vllm_completion(
         args.base_url, api_key, args.model, prompt_text,
         args.max_new_tokens, args.request_timeout,
@@ -1526,7 +1640,9 @@ def _run_one_request(
     )
 
 
-def run_real_benchmark(args: argparse.Namespace) -> Tuple[Dict[str, Any], List[Dict[str, Any]], Dict[str, Any]]:
+def run_real_benchmark(
+    args: argparse.Namespace, *, telemetry_samples: Optional[List[Dict[str, Any]]] = None,
+) -> Tuple[Dict[str, Any], List[Dict[str, Any]], Dict[str, Any]]:
     """Returns (run_card, raw_request_records, telemetry_summary)."""
     gpu_count = args.gpu_count
     budget = evaluate_power_budget(
@@ -1598,16 +1714,21 @@ def run_real_benchmark(args: argparse.Namespace) -> Tuple[Dict[str, Any], List[D
         )
         return doc, [], build_metrics_document(args.run_id or "run", [])
 
-    identity = collect_live_identity(
+    identity_args = dict(
         base_url=args.base_url,
         api_key=api_key,
         model_expected=args.model,
         service_unit=args.service_unit,
         container_name=args.container_name,
     )
+    identity = collect_live_identity(**identity_args)
     identity["service_unit"] = args.service_unit
     identity["api_key_configured"] = api_key is not None
 
+    sentinel = build_sentinel(args.prompt_class, args.run_id or "run") if correctness_sentinel_enabled(args) else None
+    suffix = args.prompt_suffix
+    if sentinel:
+        suffix += f"\n\nReply beginning with the marker {sentinel}.\n"
     prompted = build_deterministic_prompt(
         prompt_class=args.prompt_class,
         target_tokens=PROMPT_CLASSES.get(args.prompt_class, PROMPT_CLASSES["short"]),
@@ -1616,7 +1737,7 @@ def run_real_benchmark(args: argparse.Namespace) -> Tuple[Dict[str, Any], List[D
         model=args.model,
         max_deviation_pct=args.max_deviation_pct,
         tokenize_timeout=args.request_timeout,
-        suffix=args.prompt_suffix,
+        suffix=suffix,
     )
     if prompted.get("token_source") == "server_tokenize" and args.prompt_class != "fixed_custom":
         target = PROMPT_CLASSES.get(args.prompt_class, 1)
@@ -1628,10 +1749,6 @@ def run_real_benchmark(args: argparse.Namespace) -> Tuple[Dict[str, Any], List[D
             })
 
     prompt_text = prompted["prompt_text"]
-    sentinel = None
-    if args.correctness_sentinel:
-        sentinel = build_sentinel(args.prompt_class, args.run_id or "run")
-        prompt_text = f"{prompt_text}\n\nReply beginning with the marker {sentinel}.\n"
 
     if args.model not in (identity.get("model_observed") or []):
         triggered_reasons.append({
@@ -1643,48 +1760,105 @@ def run_real_benchmark(args: argparse.Namespace) -> Tuple[Dict[str, Any], List[D
     for reason in identity_reasons:
         triggered_reasons.append({"code": "SERVICE_UNREACHABLE" if "served model" in reason else "HARNESS_ERROR", "detail": reason})
 
+    sampler.minimum_cards = gpu_count
+    sampler.required_cards.update(gpu["card"] for gpu in identity.get("gpu_identity") or [] if gpu.get("card"))
+    sampler.sample_once()
     sampler.start()
-    record_request_id = 0
     records: List[Dict[str, Any]] = []
     warmup_count = int(args.warmup_requests)
     request_count = int(args.requests)
     concurrency = max(int(args.concurrency), 1)
 
     started_wall = time.monotonic()
-    interruption: Optional[str] = None
-    try:
-        with ThreadPoolExecutor(max_workers=concurrency) as executor:
-            futures = []
-            for i in range(request_count):
+    deadline = started_wall + args.duration
+    lock = threading.Lock()
+    attempts: Dict[int, Dict[str, Any]] = {}
+    pending = iter(range(request_count))
+    expired = threading.Event()
+
+    def worker() -> None:
+        while True:
+            with lock:
+                if sampler.aborted or sampler.sensor_lost or sampler.stop_event.is_set():
+                    return
+                i = next(pending, None)
+                if i is None:
+                    return
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    expired.set()
+                    return
                 sample_class = "warmup" if i < warmup_count else "measured"
                 request_id = f"{args.run_id or 'run'}-{i:04d}"
-                futures.append(executor.submit(
-                    _run_one_request, args, api_key, prompt_text, sentinel,
-                    request_id, sample_class, i,
-                ))
-            for future in futures:
-                if sampler.aborted:
-                    safety_block["thermal_abort_triggered"] = True
-                    triggered_reasons.append({
-                        "code": "SAFETY_ABORT",
-                        "detail": "GPU temperature reached abort threshold",
-                    })
-                    break
-                try:
-                    records.append(future.result())
-                except Exception as error:  # noqa: BLE001
-                    records.append({
-                        "status": "error", "reason": f"harness error: {error}",
-                        "failure_code": "HARNESS_ERROR", "sample_class": "measured", "request_id": f"err-{i}",
-                    })
+                metadata = {"request_id": request_id, "sample_class": sample_class}
+                attempts[i] = metadata
+            request_args = argparse.Namespace(**vars(args))
+            request_args.request_timeout = min(args.request_timeout, remaining)
+            try:
+                record = _run_one_request(
+                    request_args, api_key, prompt_text, sentinel, request_id, sample_class, i,
+                )
+            except Exception as error:
+                record = {
+                    "status": "error", "reason": f"harness error: {error}",
+                    "failure_code": "TIMEOUT" if isinstance(error, TimeoutError) else "HARNESS_ERROR",
+                }
+            with lock:
+                if sampler.stop_event.is_set():
+                    return
+                if time.monotonic() >= deadline:
+                    expired.set()
+                    return
+                attempts[i] = {**record, **metadata}
+
+    # A blocked transport must not hold the evidence writer or interpreter open.
+    workers = [threading.Thread(target=worker, daemon=True)
+               for _ in range(min(concurrency, request_count))]
+    try:
+        for thread in workers:
+            thread.start()
+        for thread in workers:
+            thread.join(max(0.0, deadline - time.monotonic()))
+            if thread.is_alive():
+                expired.set()
+                break
     except KeyboardInterrupt:
         interrupted = True
-        interruption = "interrupted by user"
     finally:
-        ended_wall = time.monotonic()
-        sampler.stop_event.set()
+        with lock:
+            ended_wall = time.monotonic()
+            sampler.stop_event.set()
+            if expired.is_set():
+                interrupted = True
+                triggered_reasons.append({"code": "INCOMPLETE", "detail": "execution deadline reached"})
+            for attempt in attempts.values():
+                if "status" not in attempt:
+                    attempt.update(status="error", reason="execution interrupted",
+                                   failure_code="TIMEOUT" if expired.is_set() else "INCOMPLETE")
+                records.append(attempt)
         if sampler.is_alive():
             sampler.join(timeout=3)
+        if sampler.is_alive():
+            sampler.required_sensor_present = False
+        if telemetry_samples is not None:
+            telemetry_samples.extend(sampler.samples)
+
+    try:
+        final_identity = collect_live_identity(**identity_args)
+    except Exception:
+        triggered_reasons.append({"code": "HARNESS_ERROR", "detail": "final identity unavailable"})
+    else:
+        if set(identity.get("model_observed") or []) != set(final_identity.get("model_observed") or []):
+            triggered_reasons.append({"code": "MODEL_IDENTITY_CHANGED", "detail": "served models changed"})
+        for code, fields in (
+            ("SERVICE_INVOCATION_CHANGED", ("systemd_invocation_id",)),
+            ("SERVICE_RESTART", ("boot_id", "systemd_nrestarts", "systemd_active_state",
+                                 "container_id", "image_ref", "image_digest")),
+            ("TP_TOPOLOGY_CHANGED", ("gpu_identity",)),
+        ):
+            changed = [key for key in fields if identity.get(key) != final_identity.get(key)]
+            if changed:
+                triggered_reasons.append({"code": code, "detail": "changed fields: " + ", ".join(changed)})
 
     group_wall_seconds = max(ended_wall - started_wall, 1e-6)
     safety_block["telemetry_source"] = sampler.telemetry_source
@@ -1704,14 +1878,18 @@ def run_real_benchmark(args: argparse.Namespace) -> Tuple[Dict[str, Any], List[D
         safety_block["telemetry_lost"] = True
         triggered_reasons.append({
             "code": "TELEMETRY_LOST",
-            "detail": "required fail-closed GPU temperature sensor was never observed",
+            "detail": "required GPU temperature telemetry missing or lost",
         })
-    elif sampler.aborted:
+    if sampler.aborted:
         safety_block["thermal_abort_triggered"] = True
         triggered_reasons.append({"code": "SAFETY_ABORT", "detail": "GPU temperature reached abort threshold"})
 
-    if sampler.aborted:
-        safety_block["thermal_abort_triggered"] = True
+    ram_peak = max((sample["system_ram_gib"] for sample in sampler.samples
+                    if sample.get("system_ram_gib") is not None), default=None)
+    if ram_peak is None:
+        triggered_reasons.append({"code": "TELEMETRY_LOST", "detail": "system RAM unavailable"})
+    for code in sorted({r.get("failure_code") or "HARNESS_ERROR" for r in records if r.get("status") != "ok"}):
+        triggered_reasons.append({"code": code, "detail": "one or more benchmark requests failed"})
 
     metrics_doc = build_metrics_document(args.run_id or "run", records)
     metrics_doc["aggregates"]["group_wall_seconds"] = round(group_wall_seconds, 6)
@@ -1726,9 +1904,15 @@ def run_real_benchmark(args: argparse.Namespace) -> Tuple[Dict[str, Any], List[D
         statistics.fmean(r["generation_tokens_per_second"] for r in measured_records)
         if measured_records else 0.0
     )
-    correctness_invalid = sum(1 for r in measured_records if r.get("correctness") == "RESPONSE_INVALID")
+    if sentinel and any(r.get("correctness") != "RESPONSE_VALID" for r in measured_records):
+        triggered_reasons.append({
+            "code": "CORRECTNESS_FAILURE",
+            "detail": "a measured response lacked a verified marker prefix",
+        })
 
     metrics_values: Dict[str, Optional[float]] = {
+        "gpu_temperature_c": sampler.max_temperature(),
+        "system_ram_gib": ram_peak,
         "generation_tokens_per_second": mean_gen if measured_records else None,
         "ttft_ms": (
             statistics.median([r["ttft_ms"] for r in measured_records]) if measured_records else None
@@ -1746,12 +1930,6 @@ def run_real_benchmark(args: argparse.Namespace) -> Tuple[Dict[str, Any], List[D
             })
     elif triggered_reasons:
         status = "FAIL"
-    elif correctness_sentinel_enabled(args) and correctness_invalid == len(measured_records):
-        status = "FAIL"
-        triggered_reasons.append({
-            "code": "CORRECTNESS_FAILURE",
-            "detail": "every measured response failed the deterministic sentinel check",
-        })
     else:
         # Throughput is an observed performance metric, not a validity gate.
         # B0 establishes distributions before a reference is selected.
@@ -1807,6 +1985,7 @@ def run_real_benchmark(args: argparse.Namespace) -> Tuple[Dict[str, Any], List[D
         ),
         harness={"version": HARNESS_VERSION, "source_sha256": source_sha256()},
         validity=final_validity,
+        sentinel_enabled=sentinel is not None,
     )
     doc["correctness"]["observed"]["valid_responses"] = correctness_counts["RESPONSE_VALID"]
     doc["correctness"]["observed"]["invalid_responses"] = correctness_counts["RESPONSE_INVALID"]
@@ -1820,7 +1999,7 @@ def run_real_benchmark(args: argparse.Namespace) -> Tuple[Dict[str, Any], List[D
 
 
 def correctness_sentinel_enabled(args: argparse.Namespace) -> bool:
-    return args.runtime == "vllm" and bool(getattr(args, "correctness_sentinel", False))
+    return bool(getattr(args, "correctness_sentinel", False))
 
 
 # ------------------------------------------------------------------- mock modes
@@ -1917,6 +2096,8 @@ def main() -> int:
     if args.mode == "real":
         if not args.model:
             parser.error("--model is required in real mode so results are attributable")
+        if not all(math.isfinite(limit) and limit > 0 for limit in (args.duration, args.request_timeout)):
+            parser.error("--duration and --request-timeout must be finite and positive")
         if args.requests < 1:
             parser.error("--requests must be at least 1 in real mode")
         if args.concurrency < 1:
@@ -1927,7 +2108,8 @@ def main() -> int:
             target = PROMPT_CLASSES.get(args.prompt_class, PROMPT_CLASSES["short"])
             if not target:
                 parser.error(f"unknown prompt class {args.prompt_class}")
-        doc, records, metrics_doc = run_real_benchmark(args)
+        samples: List[Dict[str, Any]] = []
+        doc, records, metrics_doc = run_real_benchmark(args, telemetry_samples=samples)
         _write_output_path(args.output, doc)
         if args.evidence_dir:
             manifest_doc = dict(doc)
@@ -1937,6 +2119,8 @@ def main() -> int:
                 args.run_id,
                 {
                     "manifest": manifest_doc,
+                    "requests": records,
+                    "telemetry": samples,
                     "environment": build_environment_document(args.run_id, doc.get("identity", {}),
                                                               args.hostname, doc.get("system", {})),
                     "workload": doc.get("workload"),
@@ -1945,14 +2129,6 @@ def main() -> int:
                     "summary": build_summary_document(args.run_id, doc, metrics_doc),
                 },
             )
-            request_path = paths.get("requests_jsonl")
-            import pathlib as _pl
-            _pl.Path(paths["raw"]).mkdir(exist_ok=True)
-            req_target = _pl.Path(request_path)
-            _ = req_target.write_text(
-                "".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
-            telemetry_target = _pl.Path(paths["telemetry_jsonl"])
-            telemetry_target.write_text("", encoding="utf-8")
             for key in sorted(paths):
                 print(f"evidence:{key}={paths[key]}")
         return 0 if doc["status"] in ("PASS", "SIMULATED_PASS") else 1
