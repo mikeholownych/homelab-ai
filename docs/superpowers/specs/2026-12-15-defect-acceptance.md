@@ -1,0 +1,968 @@
+# Defect acceptance ledger
+
+The local register and remediation plan dated 2026-12-15 define the scope. Batch links open the committed specifications. The baseline is `6133646`. This audit covers source through `5a57894`.
+
+Each row identifies the implementation revision and, where different, the commit touching the regression file. D154 uses the existing provider tests. Changes to test infrastructure can themselves be the implementation. Historical working-tree observations below describe the original reproductions. Green records local behavior. Independent review, per-case replay evidence and installed acceptance remain open wherever unconfirmed.
+
+## Deployment evidence on 15 December 2026
+
+Controller runs from `8bb5db8` completed with 9 successful tasks for MS-S1 and 10 for T5820. The gateway activations completed with 105 and 110 successful tasks respectively, with no failed, unreachable or rescued tasks. The local play recaps are in `aihost-controller-8bb5db8/{ai-ms-s1-max-01,ai-5820-01,activate-ms,activate-t5820}.log` under temporary storage. Both gateways accepted the 48-file digest below. Authenticated health returned HTTP 200 after activation. The T5820 check showed all three workers active and healthy. This establishes startup and admission health only. Later monitoring, watchdog and canary changes require separate rollout evidence.
+
+## Acceptance audit
+
+All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
+
+### Delivery rule 6 evidence inventory
+
+All 517 rows match the register once and link to existing batch files. Each named test function resolves to exactly one Python definition. The 17 explicit duplicate dispositions contain 18 references to nonduplicate rows. Each pair shares a named test. D384 cites two rows. D384, D391–393 and D398 now name the shared tests directly. D099 now includes an isolated startup replay. D294 now includes a local interrupted workload and backup retry replay with synthetic roles.
+
+The named column counts rows naming at least one test function unique across the parsed Python test files. The file column counts remaining rows with an existing test path. These are reference counts only. Neither a function name nor a line number proves coverage, a baseline failure, or a passing control. All revision assignments still require independent review. Installed acceptance remains open for production changes.
+
+| Batch | Rows | Named | File | Explicit duplicates |
+| --- | ---: | ---: | ---: | ---: |
+| B01 | 7 | 7 | 0 | 1 |
+| B02 | 9 | 9 | 0 | 4 |
+| B03 | 23 | 23 | 0 | 5 |
+| B04 | 15 | 15 | 0 | 3 |
+| B05 | 16 | 16 | 0 | 1 |
+| B06 | 4 | 4 | 0 | 0 |
+| B07 | 16 | 16 | 0 | 0 |
+| B08 | 34 | 34 | 0 | 0 |
+| B09 | 29 | 29 | 0 | 0 |
+| B10 | 25 | 25 | 0 | 0 |
+| B11 | 19 | 19 | 0 | 0 |
+| B12 | 26 | 26 | 0 | 3 |
+| B13 | 43 | 43 | 0 | 0 |
+| B14 | 12 | 12 | 0 | 0 |
+| B15 | 26 | 26 | 0 | 0 |
+| B16 | 23 | 23 | 0 | 0 |
+| B17 | 33 | 33 | 0 | 0 |
+| B18 | 20 | 20 | 0 | 0 |
+| B19 | 6 | 6 | 0 | 0 |
+| B20 | 40 | 40 | 0 | 0 |
+| B21 | 41 | 41 | 0 | 0 |
+| B22 | 34 | 34 | 0 | 0 |
+| B23 | 16 | 16 | 0 | 0 |
+| **Total** | **517** | **517** | **0** | **17** |
+
+### Staged gateway evidence
+
+The current 48-file manifest including the dependency lock has SHA-256 `02dccd55956bacfb86e9eaeb857c5df825a741f2158522a7a1747d807f8852da`. Earlier hashes in the batch notes describe earlier working trees. The B07 working tree passed independent enumeration and hashing of all 48 files and both inventory IDs and directories. The staged replay in tests/test_gateway_release_identity.py passed all 47 tests in 103.04 seconds. For the earlier digest 4520ee17fa63ab7b51492fcbe71143f8120627be42d697329d4eed310eb23c03 independent enumeration and hashing matched all 48 manifest entries, both release IDs and both release directories after the B02 rotation correction. The B22 replay in tests/test_gateway_release_identity.py `test_current_gateway_artifact_replay` matched the staged digest to each release ID. Each staged copy passed two sealed verification cycles per case. Changes to the lock, evidence.py, runtime.py, state.py, clients.py, admission.py, circuit_breaker.py, health.py, stream_adapter.py, cache.py, telemetry.py, asgi.py or responses.py each changed the digest and failed both preflight and sealed verification. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_release_identity.py -q --tb=short` passed 47 tests in 101.46 seconds, including 26 staged drift cases and an isolated interrupted installation. These temporary copies exclude installed dependencies, Ansible handlers and live processes.
+
+D270/D383 writer handoff failed both new cases before the fix. All nine tests in tests/test_evidence_continuity.py passed after the fix.
+
+D015/D278/D392 receipt path follow-up at evaluations/backup_gateway_state.py:36–38. Six cases in test_receipt_path_cannot_hide_unverified_payload failed before the change. All 27 tests in tests/test_gateway_backup.py passed afterward using temporary snapshots.
+
+D015/D279/D393 restore inventory follow-up at evaluations/qualify_gateway_restore.py:197–227. Four regressions at tests/test_gateway_restore_qualification.py:231 onward failed before the change. All 28 restore tests passed after shared inventory and copied payload checks. Controller import passed. The 27 controller tests passed after extraction. Two orphan evidence regressions then reproduced incorrect pruning. After checking chain reachability, all 31 controller tests passed including two valid rotations. All 28 restore tests passed with chain reachability enabled. Two new D388 rotated-chain cases accepted numeric attestations before the type check. All 30 tests in tests/test_gateway_restore_qualification.py passed after the change. Both valid controls restored without the original legacy file.
+
+D217/D282 Vault archive termination at roles/vault_snapshot_backup/files/vault-encrypted-raft-backup.py:102–110. Four malformed archives reached simulated upload before the fix. All 15 exporter tests passed afterward, with no GPG or SMB calls on rejection. Live restore remains unverified.
+
+D316/D371 replay failure handling at orchestrator_gateway/asgi.py:374 and responses.py:105–132. Eight cases failed before the fix. All 86 tests in tests/test_responses_endpoint.py passed after the change with one Starlette deprecation warning.
+
+## Gateway release identity
+
+Codex source review of `tests/test_gateway_release_identity.py:25–57,73–108,120–183`
+and `roles/orchestrator_gateway/files/gateway-artifact.py:40–55`.
+`.venv/bin/pytest tests/test_gateway_release_identity.py -q --tb=short`
+passed 13 tests, including both inventory digests. Node names below refer to this file.
+
+## B02 evidence continuity
+
+All seven cases in `tests/test_evidence_continuity.py` failed against an isolated
+copy of `git show 6133646:orchestrator_runtime/evidence.py`. On the working tree,
+`.venv/bin/pytest tests/test_evidence_continuity.py -q --tb=short` passed all seven.
+The nodes below use that file. Source references are in orchestrator_runtime/evidence.py.
+Two processes synchronized at a barrier each appended four 600-character samples
+with a 1024-byte rotation threshold. The eight returned IDs matched the records
+on disk exactly and verification after reopening covered all 14 records.
+Installed gateway restart, rotation and concurrency checks remain pending for B02.
+
+## B03 backup controller
+
+`.venv/bin/pytest tests/test_gateway_backup.py -q --tb=short` passed 21 tests.
+Nodes below refer to that file. Source lines refer to evaluations/backup_gateway_state.py.
+An isolated fake SSH executable served a real local tar stream to copies of the
+6133646 and working controllers with 180-second deadlines scaled to 0.25 seconds.
+Baseline reported seven retained on first backup, rejected MS-S1 and accepted
+a 0.6-second delayed archive. Current code reported one for each host prefix,
+raised TimeoutExpired on delay and left no pending directory.
+Installed backup and remote cleanup remain unverified.
+
+## B03 restore qualification
+
+`.venv/bin/pytest tests/test_gateway_restore_qualification.py -q --tb=short`
+passed 24 cases using disposable directories. Test names below refer to that file.
+Line references are in evaluations/qualify_gateway_restore.py unless specified.
+Installed restoration remains pending. Controller validation now calls the same state and attachment checks as restore
+(evaluations/backup_gateway_state.py:50–56). Five regressions failed before
+this change. The 21 passing backup cases include
+`test_unrestorable_state_blocks_retention_until_corrected` (D274/D278/D392)
+and `test_controller_rejects_inconsistent_legacy_attestation` (D388).
+A separate local round trip restored one attested attachment after original removal.
+
+## B03 and B04 Vault snapshot exports
+
+`.venv/bin/pytest tests/test_vault_snapshot_backup.py -q --tb=short` passed
+11 cases. Test names below refer to this file. A separate local check froze
+UTC time to the same second for both exports. Real GPG encrypted and decrypted
+the first synthetic archive locally and after simulated download. The simulated
+SMB destination retained the first ciphertext byte-for-byte after an interrupted
+second upload wrote just ten bytes to a different object. Live NAS, Vault
+restore and sealed checksum authentication remain unverified.
+
+## B04 controller retention and rotation
+
+`.venv/bin/pytest tests/test_ops_dr.py -q --tb=short` passed eight tests.
+An isolated publication collision raised FileExistsError and left all eight
+prior archives unchanged. Credential tests used temporary files and simulated
+ownership. Installed controller retention, gateway reload and AppRole delivery
+remain pending. Historical generation IDs absent from legacy receipts cannot
+be reconstructed.
+
+## B04 initialization and recovery
+
+`.venv/bin/pytest tests/test_vault_post_init.py -q --tb=short` passed 23 cases.
+The tests use simulated Vault responses and temporary files. Helper paths are
+relative to roles/vault_post_init/files. Installed acceptance remains pending.
+
+## B04 worker migration
+
+`.venv/bin/pytest tests/test_vault_platform_credentials.py -q --tb=short`
+passed 22 cases. A local Ansible render with production variables and an
+additional stopped llama.cpp worker2 passed both tasks with zero changes.
+Helper references are in roles/vault_platform_credentials/files/aihost-vault-apply-credentials.py.
+Ownership calls were simulated. Installed migration and rollback remain pending.
+
+## B05 controller publication and scheduling
+
+`.venv/bin/pytest tests/test_reconcile_reload_gates.py -q --tb=short` passed
+20 cases. Names below refer to that file. Temporary Git repositories exercised
+real checkout and publication with simulated bootstrap and Cargo commands.
+An additional three-run check used scripts/run-ansible-snapshot:387–400 with
+temporary journals and fake Ansible. A pending primary transaction blocked
+ai-5820-01 (75) while ai-ms-s1-max-01 ran (0). Adding a pending secondary
+transaction blocked ai-ms-s1-max-01 (75). Neither blocked case ran Ansible.
+The publication helper is roles/reconcile_controller/files/prepare_snapshot.py.
+Installed timer behavior and concurrent live publication remain unverified.
+
+## B05 and B12 execution evidence
+
+`.venv/bin/pytest tests/test_finalize_evidence.py -q --tb=short` passed
+27 tests and four subtests. Names below refer to this file and line numbers
+refer to scripts/finalize_evidence.py. Local fixtures covered finalization
+and checksum output. Scheduled controller acceptance remains pending.
+
+## B05 deployment leases
+
+`.venv/bin/pytest tests/test_reliability_fence.py -q --tb=short` passed 30 tests.
+References below are in roles/reconcile_controller/files/deployment_fence.py.
+An isolated forked process exited with code 77 after override removal and
+before lease removal. The next check recovered the old golden pins and the
+candidate, denied scheduled work and allowed the owner to retry successfully.
+The journal is boot-local. Reboot recovery and installed behavior remain unverified.
+
+## B06 activation recovery
+
+`.venv/bin/pytest tests/test_gateway_activation_journal.py -q --tb=short` passed 27 cases with temporary files and simulated service control. References below use roles/orchestrator_gateway/files/gateway-activation.py and the named tests in that file's test module. Installed recovery and independent review remain pending.
+
+## B07 response history and compaction
+
+`.venv/bin/pytest tests/test_responses_endpoint.py -q --tb=short` passed 75 tests with one Starlette deprecation warning. The tests use a simulated provider and local SQLite. Installed behavior and independent review remain pending.
+
+## B07 session tiers
+
+`.venv/bin/pytest tests/test_orchestrator_runtime.py -q --tb=short` passed 142 cases. Two runtime instances shared local SQLite under an immediate writer transaction. Inference used in-memory adapters. Installed testing and independent review remain pending.
+
+## B07 drain and shadow dispatch
+
+`.venv/bin/pytest tests/test_gateway_platform.py -q --tb=short` passed 77 cases using local fake workers and temporary state. Installed testing and independent review remain pending.
+
+## B08 tiered quotas
+
+`.venv/bin/pytest tests/test_tiered_quotas.py -q --tb=short` passed 30 cases with one Starlette deprecation warning. Local coverage uses simulated providers, controlled clocks and temporary files. Installed verification and independent review remain pending.
+
+## B08 qualification repeat after B19
+
+`.venv/bin/pytest tests/test_qualification_correctness.py -q --tb=short` passed 28 tests with one Starlette deprecation warning. A process-local substitution of the old refill arithmetic caused both dispatch refill tests to fail. Tests used local adapters and fresh registry instances. Installed verification and independent review remain pending.
+
+## B08 administrative reload
+
+`.venv/bin/pytest tests/test_enterprise_phase4.py -q --tb=short` passed 25 cases with one Starlette deprecation warning. Tests exercised local reload methods. Signal delivery, installed verification and independent review remain pending.
+
+## B08 reload during inference
+
+`.venv/bin/pytest tests/test_resilience_reload_egress.py -q --tb=short` passed 14 tests. A child process ran orchestrator_gateway/__main__.py:324–357 with a simulated listener and runtime.reload_config as the reload callback. Real SIGHUP delivery and main-thread reload were exercised locally. The production startup wrapper, installed gateway and independent review remain unverified.
+
+## B09 in-flight requests and dispatch
+
+`.venv/bin/pytest tests/test_worker_watchdog.py -q --tb=short` passed 38 tests. Local threads exercised duplicate IDs, queue timeout and shutdown with simulated providers. Installed verification and independent review remain pending.
+
+## B09 and B10 drain persistence
+
+`.venv/bin/pytest tests/test_tiered_quotas.py -q --tb=short` passed 32 tests with one Starlette deprecation warning. The HTTP tests exercise both orchestrator_gateway/asgi.py:701–704 and orchestrator_gateway/server.py:424–428. Concurrency checks use separate runtime instances sharing temporary storage. Installed verification and independent review remain pending.
+
+## B09 drain ordering and queue limits
+
+`.venv/bin/pytest tests/test_gateway_fast_admission.py -q --tb=short` passed 32 tests. Thread coordination forced overlap during file replacement and between slot release and waiter wakeup. Production concurrency and independent review remain unverified.
+
+## B09 streaming cancellation
+
+`.venv/bin/pytest tests/test_streaming_backpressure.py -q --tb=short` passed 23 tests with one Starlette deprecation warning. Local coverage includes a loopback HTTP disconnect and simulated provider returns and exceptions. Installed verification and independent review remain pending.
+
+## B09 platform and provider checks
+
+`.venv/bin/pytest tests/test_gateway_platform.py -q --tb=short` passed 80 tests. Local checks used simulated provider connections, fake workers and temporary gateway state. Installed verification and independent review remain pending.
+
+## B09 watchdog recovery
+
+`.venv/bin/pytest tests/test_reliability_health.py -q --tb=short` passed 38 cases with simulated health observations and a local runtime. No installed workers were restarted. Independent review and installed verification remain pending.
+
+## B10 Responses lifecycle
+
+`.venv/bin/pytest tests/test_responses_endpoint.py -q --tb=short` passed 75 tests with one Starlette TestClient deprecation warning. D244–247 use a simulated provider. Live shutdown and independent review remain unverified.
+
+## B10 listener and shadow lifecycle
+
+`.venv/bin/pytest tests/test_gateway_platform.py -q --tb=short` passed 81 tests. The listener exit test runs a subprocess. Remote configuration uses mocked sockets and TLS. Installed restart behavior and independent review remain unverified.
+
+## B10 streaming backpressure
+
+`.venv/bin/pytest tests/test_streaming_backpressure.py -q --tb=short` passed 25 tests with one Starlette TestClient deprecation warning. Controlled clocks and simulated upstream responses cover the delivery boundary. Installed verification remains pending.
+
+## B10 non-streaming completion
+
+`.venv/bin/pytest tests/test_orchestrator_runtime.py -q --tb=short` passed 144 tests. Controlled scheduling verifies the final poll independently of the outer checks after transport and decoding. Installed verification remains pending.
+
+## B11 console cleanup
+
+`.venv/bin/pytest tests/test_gateway_release_identity.py -q --tb=short` passed 13 tests. Six local Ansible runs used temporary files. Disabled runs preserved the binary and checkout. Enabled tagged cleanup archived the source tree intact and preserved unrelated files. No managed host was changed.
+
+## B11 publisher installation
+
+`.venv/bin/pytest tests/test_worker_watchdog.py -q --tb=short` passed 38 tests. Two local Ansible runs used a temporary HOME and fixture binary and certificates. The second run reported zero changes. The test stops before service activation.
+
+## B11 inference service
+
+`.venv/bin/pytest tests/test_single_host_qualification.py -q --tb=short` passed 50 tests. Credential reads and environment writes ran in a temporary directory. No live workers or systemd units were exercised.
+
+## B11 Strata transitions
+
+`.venv/bin/pytest tests/test_strata_worker_contract.py -q --tb=short` passed five tests. The local Ansible fixture uses temporary destinations, simulated service facts and a failing drain. Instance selection and startup timing were checked by rendering expressions. No live restart or readiness probe was performed.
+
+## B11 worker lifecycle
+
+`.venv/bin/pytest tests/test_worker_drain_contract.py -q --tb=short` passed 12 tests. Checks include rendered Ansible expressions, task ordering, simulated slot outcomes and conditional readmission on local listeners. Systemd and live GPU transitions remain unverified.
+
+## B12 candidate recovery
+
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_candidate_recovery_transaction.py -q --tb=short -k 'baseline or evidence or recap or matching_hosts or predeployment'` passed nine tests and eight subtests with ten deselected. Ansible used isolated fixtures. Production deployment and restoration remain unverified.
+
+## B12 recovery observation
+
+`.venv/bin/pytest tests/test_gateway_breakpoint_observer.py -q --tb=short` passed ten tests with simulated systemd, journal, clock and HTTP observations. The operator credential test uses a fixture. No live probes ran.
+
+## B12 lifecycle transitions
+
+`.venv/bin/pytest tests/test_lifecycle_workflows.py -q --tb=short` passed 17 tests. Six local Ansible runs exercised the tagged validation import and completion play with simulated validation results and temporary evidence paths. Role inclusion and notification checks are structural. Live promotion and service restarts remain unverified.
+
+## B12 production restoration
+
+`.venv/bin/pytest tests/test_candidate_restore_contract.py -q --tb=short` passed three tests using rendered inventory and simulated gateway responses. No live TLS or inference request ran.
+
+## B12 candidate swap
+
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_candidate_failure_execution.py -q --tb=short -k 'invalid_lender or production_profiles or gateway_count or successful_swap'` passed four tests and four subtests with seven deselected. Local roles recorded the configurations. D415 shares B11 static retirement checks. No live GPU or systemd transition ran.
+
+## B13 storage and networking
+
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_storage_contract.py -q --tb=short` passed 11 tests after the trailing newline regression failed on reserve input. Coverage uses local fixtures. Physical storage and installed networking remain unverified.
+
+## B13 compute evidence
+
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_validation_aggregation.py -q --tb=short` passed 36 tests. A no-output probe previously succeeded with stale evidence. The local Ansible regression now rejects it. Physical GPU validation remains outstanding.
+
+## B13 hardware classification
+
+`.venv/bin/pytest tests/test_hardware_validation.py -q --tb=short` passed 52 tests. Three UUID alias cases and partial driver provenance failed before the fixes. Fixture and local CLI evidence only. Physical commissioning remains unverified.
+
+## B13 OS tuning
+
+Paths below for D086–094 are relative to roles/os_tuning. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_tuning_contract.py -q --tb=short` passed 43 tests after the online CPU regression initially reported a false match. `python3 kernel/checksums/validate_checksums.py` verified three files. No host enforcement was performed.
+
+## B13 commissioning
+
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_validation_aggregation.py -q --tb=short` passed 38 tests. The skipped-role regression initially accepted stale return codes. Local Ansible cases now reject them and accept fresh successful commands. Both reboot marker states passed with a temporary file. Commission syntax passed. Physical commissioning remains unverified.
+
+## B13 physical acceptance
+
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_hardware_validation.py -q --tb=short` passed 54 tests. Compact duplicate UUIDs previously passed and missing provenance produced a passing hardware.json. Both regressions now pass. No physical host was commissioned.
+
+## B13 ROCm inventory
+
+`.venv/bin/pytest tests/test_hardware_inventory_rocm.py -q --tb=short` passed 13 tests. Two raw rocminfo regressions initially allowed physical acceptance with a second ambiguous NPU agent. Fixture coverage only. No live inventory was collected.
+
+## B13 storage capacity evidence
+
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_storage_contract.py -q --tb=short` passed 11 tests. Missing VG data initially produced a successful write. Local Ansible now rejects missing or duplicate groups and missing free capacity while accepting measured zero free bytes. No live storage operations.
+
+## B14 SYCL service
+
+`.venv/bin/pytest tests/test_llama_contract.py -q --tb=short` passed 19 tests. An oversized response previously passed when the bounded read stopped before invalid trailing data. Coverage uses HTTP doubles, temporary build evidence, task ordering and template rendering. Compilation, restart and physical GPU operation remain unverified.
+
+## B14 registry
+
+`.venv/bin/pytest tests/test_model_registry_contract.py -q --tb=short` passed 23 tests. Both the case-sensitive directory and symlink regressions initially failed. Ansible Templar also rendered both case variants. Verification used temporary local files without production downloads or pruning.
+
+## B15 post-grant checks
+
+`.venv/bin/pytest tests/test_gateway_fast_admission.py -q --tb=short` passed 36 tests. All three stale background replay cases initially reached the adapter. The corrected runtime rejects them, releases the slot and still sends the valid control. Both inventory release references were refreshed. No deployment.
+
+## B15 breaker recovery
+
+`.venv/bin/pytest tests/test_smart_gateway_enterprise.py -q --tb=short` passed 42 tests with one Starlette deprecation warning. Both late success and late failure changed the post-reset failure count before the fix. Local worker and pool checks now preserve it. Both inventory digests verified. No deployment.
+
+## B15 qualification canary
+
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_ops_guards.py -q --tb=short` passed 23 tests. Five cases initially renewed despite contradictory response fields or incomplete peer identity. Verification used HTTP doubles, temporary attestations and local Ansible selection. No live renewal or timer change.
+
+## B15 health and eligibility
+
+`.venv/bin/pytest tests/test_orchestrator_observability.py -q --tb=short` passed 23 tests. Future wall timestamps and elapsed monotonic TTL previously produced HTTP 200. Both now produce 503 and prevent dispatch until refreshed. Inventory digests verified locally. No deployment.
+
+## B16 cache and outcomes
+
+`.venv/bin/pytest tests/test_response_cache.py -q --tb=short` passed 22 tests. A cache hit reusing the same client and request ID initially erased a failure. The regression now covers cached and uncached replay within the retention window. Both inventory digests verified. No deployment.
+
+## B17 stream timing
+
+`.venv/bin/pytest tests/test_tiered_quotas.py -q --tb=short` passed 33 tests with one Starlette deprecation warning. Empty tool fragments initially advanced the timing baseline. Controlled time checks cover both HTTP transports and direct tool deltas. Both inventory digests verified locally. No deployment.
+
+## B17 provider stream assembly
+
+`.venv/bin/pytest tests/test_gateway_provider_adapter_contract.py -q --tb=short` passed 20 tests. Four cases reproduced noninteger index acceptance and loss of token counts in usage trailers. Both inventory digests verified locally. No live provider qualification or deployment.
+
+## B17 runtime tools
+
+`.venv/bin/pytest tests/test_orchestrator_runtime.py -q --tb=short` passed 146 tests including valid calls paired with malformed terminal reasons. Installed gateway behavior remains unverified.
+
+## B17 cancellation and reasoning
+
+`.venv/bin/pytest tests/test_streaming_backpressure.py -q --tb=short` passed 27 tests with one Starlette TestClient deprecation warning. Controlled queue reads covered both content and DONE at 10 ms and 48 ms against a 10 ms deadline. Installed gateway behavior remains unverified.
+
+## B18 Responses endpoint
+
+`.venv/bin/pytest tests/test_responses_endpoint.py -q --tb=short` passed 78 tests with one Starlette TestClient deprecation warning. The ASGI endpoint returns 502 for unusable summaries (orchestrator_gateway/asgi.py:671) and rejects single turns before dispatch. Tests used a mocked provider. Pre-existing stored instructions remain until history expiry.
+
+## B18 local forwarder
+
+`.venv/bin/pytest tests/test_gateway_failover.py -q --tb=short` passed 27 tests. Mocked upstream resets on each host after POST submission produced one dispatch, connection cleanup and HTTP 502. No live failover was exercised.
+
+## B19 registry and telemetry
+
+`.venv/bin/pytest tests/test_client_telemetry_api.py -q --tb=short` passed 20 tests. A rejected rotation followed by a successful one preserved 23 tokens through flush and kept the one-request bucket exhausted. Tests used local runtime instances.
+
+## B20 and B21 single-host qualification
+
+`.venv/bin/pytest tests/test_single_host_qualification.py -q --tb=short` passed 51 tests. The arithmetic check covers every integer duration from 120 through 3,005 seconds. The phase limits in docs/GATEWAY-SINGLE-HOST-QUALIFICATION.md:52 now agree with evaluations/qualify_single_host.py:356–362. No live soak was run.
+
+## B20 capability checks
+
+`.venv/bin/pytest tests/test_capability_mix_research_contract.py -q --tb=short` passed 12 tests after malformed policy rejection was moved ahead of credential loading. Serving observations were mocked and do not cover drift between the two samples.
+
+## B20 physical sampling and execution
+
+`.venv/bin/pytest tests/test_benchmark_remediation.py -q --tb=short` passed 60 cases. Two synchronized workers retained both started results and dispatched no further work after simulated overheating or card disappearance. Device and transport checks used offline doubles. The deadline test bounds local waiting only.
+
+## B20 stream completion
+
+`.venv/bin/pytest tests/test_benchmark_remediation.py -q --tb=short` initially failed 13 cases. All 76 passed after rejecting malformed events and error-bearing terminals. Tests used simulated HTTP streams.
+
+## B20, B22 and B23 watchdog
+
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_worker_watchdog.py -q --tb=short` passed 39 tests. A dry run with a directory as its evidence target exercised the real append failure and returned 1 with only the exception class. The gateway was simulated and no managed worker was changed.
+
+## B20 contract validation
+
+The CLI accepted two physical cards labeled SIMULATED_PASS before the new check, including one with a different observed model. After the fix, `.venv/bin/pytest tests/test_contract_validation.py -q --tb=short` passed 21 tests and 15 subtests using temporary fixture copies.
+
+## B20 scheduled evidence and catalog sizing
+
+`.venv/bin/pytest tests/test_benchmark_contract.py -q --tb=short` passed 29 tests. Both profiles in the rendered simulated index resolved to distinct files with matching profile names after the local CLI wrote both outputs (roles/benchmarking/files/run_benchmark.py:2137–2140). Real-mode arguments were rendered only. Sizing checks also cover Boolean, oversized integer and string sizes.
+
+## B21 engineering qualification
+
+`.venv/bin/pytest tests/test_engx_qualification.py -q --tb=short` reproduced ten failures before the turn validation changes. All 53 tests passed afterward with simulated responses. No live model or user session was used.
+
+## B21 baseline comparisons
+
+`.venv/bin/pytest tests/test_nexus_e2e_comparisons.py -q --tb=short` passed 15 tests following eight failures with invalid measurements. Both standalone comparison commands also loaded with --help. Synthetic summaries exercised evaluations/nexus_e2e/scripts/comparison_summary.py:9–22 without live inference.
+
+## B21 evaluation drivers
+
+`.venv/bin/pytest tests/test_nexus_e2e_drivers.py -q --tb=short` reproduced 12 failures and then passed all 26 tests with synthetic tasks and mocked serving observations. Endpoint comparisons cannot detect transient changes between observations.
+
+## B21 engineering harness
+
+`.venv/bin/pytest tests/test_engx_harness.py -q --tb=short` passed 18 synthetic cases. Mixed errors and incidental failure text previously inflated mutation scores. Both regressions failed before the correction. Sandbox and live worker qualification remain unverified.
+
+## B21 evaluation reporting
+
+`.venv/bin/pytest tests/test_evaluation_reporting.py -q --tb=short` passed 16 offline cases. The truncated history regression at tests/test_evaluation_reporting.py:64 failed before the D138 correction. No live evaluation was run.
+
+## B21 gateway probes
+
+`.venv/bin/pytest tests/test_gateway_sustained_probe.py -q --tb=short` passed 24 offline tests. Compact SSE terminal markers failed before the load reader correction. Compact error events then produced a false pass until both readers were corrected. No live load was generated.
+
+## B21 synthetic canary
+
+`.venv/bin/pytest tests/test_aiops.py -q --tb=short` passed 53 tests with a Starlette deprecation warning. Three regressions reproduced mixed text and tool output, the wrong choice index and the wrong call type before correction. Canary verification used offline doubles only.
+
+## B22 production validation
+
+`.venv/bin/pytest tests/test_validation_aggregation.py -q --tb=short` passed 43 tests. Production inventory inputs from roles/validation/tasks/main.yml:64–68 were exercised with simulated services and completion records. The five additional scenarios cover Strata failure, missing Strata evidence and timestamp boundaries. No installed service check was performed.
+
+## B22 textfile monitoring
+
+`.venv/bin/pytest tests/test_monitoring_textfile_metrics.py -q --tb=short` passed 19 offline tests. Both muted measurement cases failed before the collector began storing measured severity separately from notification state. Synthetic sensors and stubbed gateway responses were used.
+
+## B22 client telemetry
+
+`.venv/bin/pytest tests/test_client_telemetry_api.py -q --tb=short` passed 23 tests. A future observation passed health before correction. Tests cover both age boundaries and a combined stale and drained two-pool fixture. Both gateway inventory digests were recomputed locally. Installed behavior and metric retirement remain unverified.
+
+## B22 dashboards, host rules and outage reporting
+
+`.venv/bin/pytest tests/test_observability_as_code.py -q --tb=short` passed 17 tests including promtool rule and example configuration checks, multi-host alert evaluations, the rendered worker-down rule at 30 and 60 seconds, and loopback outage notification tests. Installed Grafana, VMAlert and journal delivery to Loki remain unverified.
+
+## B22 incident lifecycle and RCA
+
+`.venv/bin/pytest tests/test_aiops.py -q --tb=short` passed 55 tests with one Starlette deprecation warning. Verified independent resolution, retention across reload, late trace status, both inventory destinations with simulated SSH and terminal response counts at 3599 and 3600 seconds. No installed gateway or remote service check was performed.
+
+## B22 gateway digest
+
+`.venv/bin/pytest tests/test_gateway_ops.py -q --tb=short` passed 14 tests. An HTTP 200 non-metrics payload and a truncated historical sample failed before correction. The actual idle registry renderer supplied the positive control (orchestrator_runtime/metrics.py:803–812). No live gateway or history query was used.
+
+## B23 incident automation
+
+`.venv/bin/pytest tests/test_aiops.py -q --tb=short` passed 57 tests with a Starlette deprecation warning. A pending failure notification suppressed recovery and a changed device with the same action reached the mock executor before correction. Successful actions still suppress redispatch during notification retries. No service operation or external notification was sent.
+
+## Dispositions
+
+| ID | Spec | Evidence and outstanding acceptance |
+|---|---|---|
+| D154 | [B01](2026-12-15-b01-release-identity.md) | Green locally. The controller-only install failed on the Starlette import at tests/test_gateway_provider_contract.py:8. Rebuilt with Python 3.12.3 and `python -m pip install --require-hashes -r requirements.txt -r requirements-quality.lock` per .github/workflows/quality.yml:40 and Makefile:44. Starlette 1.8.0 loaded from the isolated environment (requirements-quality.lock:10). `python -m pip check` and imports of all three affected modules passed. `python -m pytest tests/test_gateway_provider_contract.py -q --tb=short` passed 34 cases including `test_n_greater_than_one_is_rejected_before_any_provider_dispatch` on ASGI and sync. Hosted CI pending. Implementation `ba8e487`. Existing provider tests. |
+| D155 | [B01](2026-12-15-b01-release-identity.md) | Green locally. `tests/test_tuning_contract.py:409` (`test_tuning_idempotency_exercises_disposable_enforcement`) previously rejected the smoke-only gate. Makefile:66–68 now invokes `scripts/check-tuning-idempotency`. Direct execution reported changed=1 then changed=0 with both byte comparisons passing. The fixture at tests/integration/os_tuning_enforcement.yml:8–17 exercises roles/os_tuning/tasks/apply_memory.yml:20–31, removing stale vm.swappiness while preserving kernel.printk. `.venv/bin/pytest tests/test_tuning_contract.py -q --tb=short -rs` passed 42 tests. CI gate only. Live kernel settings were outside this fixture. Implementation `99f9917`. |
+| D156 | [B01](2026-12-15-b01-release-identity.md) | Green locally. Four initial failures in `test_cleanup_retries_until_docker_confirms_absence` now pass alongside `test_cleanup_after_failed_removal_requires_named_absence` (tests/test_ci_harness_images.py:31–74). `.venv/bin/pytest tests/test_ci_harness_images.py -q --tb=short` passed 6 tests. Daemon errors, surviving containers, unrelated names and timeouts leave cleanup retryable. An isolated child with a fake Docker CLI exited 1 on the first inspect error and its registered exit handler repeated removal and inspection for the same name successfully (tests/integration/baseline_container_harness.py:61–96). CI harness only. No live daemon used. Implementation `043e6db`. |
+| D157 | [B01](2026-12-15-b01-release-identity.md) | Green locally. The current test copied into a temporary tree with the 6133646 production lock failed at line 117 for missing cryptography, cffi and pycparser. `.venv/bin/pytest tests/test_gateway_release_identity.py::test_production_lock_includes_rs256_backend_and_dependencies -q --tb=short` passed with the working lock. In a fresh CPython 3.14.3 venv, `python -m pip install --require-hashes --only-binary=:all: -r roles/orchestrator_gateway/files/gateway-requirements.lock` and `python -m pip check` passed. Confirmed local cryptography 50.0.2 and PyJWT 2.15.1 with pytest absent. `python -B -m tests.gateway_production_auth_probe` accepted a valid signed identity and rejected an expired token (tests/gateway_production_auth_probe.py:11–27). Recomputed manifest 4e8458ad796bf3474374fe6f87847f0d2975ea9fa632d40a7fbae3cdd8a477be matched both inventory release IDs and directories. Hosted CI and installed authentication pending. Implementation `345bf96`. Regression file `345bf96`, `cacfbb1`. |
+| D158 | [B01](2026-12-15-b01-release-identity.md) | Green locally. Two staging regressions previously failed. `test_gateway_staging_resumes_matching_files_and_preserves_seals` accepts a resumed partial tree and rejects conflicts and damaged seals. `test_gateway_preflight_and_verification_precede_publication` checks task order. Five additional D158 cases in test_preflight_rejects_nonregular_files_before_reading failed before the path checks. All 20 release identity tests passed afterward. Local Ansible replay in `test_interrupted_source_install_retries_under_same_identity` recovered, converged and refused sealed drift. Installed interruption and retry still required. Implementation `cacfbb1`. Regression file `345bf96`, `cacfbb1`. |
+| D159 | [B01](2026-12-15-b01-release-identity.md) | Duplicate of D005. Both reports cite the undefined GATEWAY_CODE at original line 39. The matching commit control in every `test_commit_identity_checks_shipped_files` variant executes that branch. CI only. Implementation `cacfbb1`. Regression file `345bf96`, `cacfbb1`. |
+| D005 | [B01](2026-12-15-b01-release-identity.md) | Green. `test_commit_identity_checks_shipped_files` reproduced NameError. Matching Git history now passes and changed modules, changed locks, added and removed files fail. Both assume-unchanged regressions failed before the raw blob comparison and passed afterward. CI only. Implementation `cacfbb1`. Regression file `345bf96`, `cacfbb1`. |
+| D027 | [B02](2026-12-15-b02-evidence.md) | Green locally. `test_unterminated_valid_tail_survives_restart` preserves the original bytes, separates the append and verifies both links after reopening (305–317, 390–403). Implementation `345bf96`. |
+| D268 | [B02](2026-12-15-b02-evidence.md) | D264a duplicates D027. The same unterminated valid record triggers concatenation on restart in `test_unterminated_valid_tail_survives_restart`. Implementation `345bf96`. |
+| D269 | [B02](2026-12-15-b02-evidence.md) | Green locally. `test_torn_tail_keeps_damage_and_separate_marker` preserves partial JSON and UTF-8, isolates the break marker and retains invalid health after restart (297–317). Implementation `345bf96`. |
+| D270 | [B02](2026-12-15-b02-evidence.md) | Green locally. `test_interrupted_rotation_survives_higher_limit_on_reopen` reproduced sealed file mutation and now verifies immutable bytes across a threshold change. `test_directory_sync_retry_and_stream_order` checks the published genesis after failed directory sync, two sync attempts and three linked records (279–282, 357–375). Implementation `345bf96`. |
+| D271 | [B02](2026-12-15-b02-evidence.md) | Green locally. `test_independent_writers_rotate_and_stream` and `test_parent_refreshes_after_another_process_rotates` exercise sibling locking and stale-head refresh across rotation (265–286). Implementation `345bf96`. |
+| D383 | [B02](2026-12-15-b02-evidence.md) | Duplicate of D270. `test_directory_sync_retry_and_stream_order` injects the same post-replacement directory sync failure and retries the append. Implementation `345bf96`. |
+| D384 | [B02](2026-12-15-b02-evidence.md) | Duplicate of D027 for valid tails and D269 for damaged tails. Both restart tests check the separator before the next record or marker. Shared coverage in `tests/test_evidence_continuity.py::test_unterminated_valid_tail_survives_restart` and `tests/test_evidence_continuity.py::test_torn_tail_keeps_damage_and_separate_marker`. Implementation `345bf96`. |
+| D385 | [B02](2026-12-15-b02-evidence.md) | Green locally. `test_directory_sync_retry_and_stream_order` compares streamed records to disk. `test_interruption_before_replacement_keeps_original_head` checks genesis order on retry with a failing subscriber (287–295, 360–364). Implementation `345bf96`. |
+| D386 | [B02](2026-12-15-b02-evidence.md) | Duplicate of D271. Independent stores sharing one path interleave writes in `test_independent_writers_rotate_and_stream`. The two-process check also verified all acknowledged IDs. Implementation `345bf96`. |
+| D015 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_manifest_must_cover_payload` rejects missing evidence, unlisted state and empty inventory before hash verification (31–40). Implementation `345bf96`. |
+| D272 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_probe_rotation_and_cumulative_anchors` accepts two original records plus a linked genesis and probe (214–227). Implementation `345bf96`. |
+| D273 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_large_unterminated_record_across_interrupted_rotation` also restored a record larger than one MiB before and after rotation. `test_snapshot_keeps_complete_unterminated_record` preserves one and two records. `test_prefix_omits_only_partial_final_line_and_enforces_budget` controls torn tails (32–65). Implementation `345bf96`. |
+| D274 | [B03](2026-12-15-b03-backups.md) | Green locally. Eight additional cases failed before tightening validation at lines 71–88. `test_reject_bad_drain_state` now rejects invalid timestamps and revisions on snapshot and restore even with matching hashes. `test_valid_drain_state_round_trip` preserves valid bytes. Implementation `345bf96`. |
+| D275 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_optimized_restore_checks_manifest` rejects a wrong head under Python -O through explicit continuity checks (210–213). Implementation `345bf96`. |
+| D276 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_relocated_legacy_can_be_backed_up_and_missing_attachment_fails` deletes the original and snapshots the restored directory with identical attachment metadata (67–68, 91–143). Implementation `345bf96`. |
+| D277 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_probe_rotation_and_cumulative_anchors` verifies cumulative counts 1, 2, 3, 4 and 4 after reopening. Implementation `345bf96`. |
+| D278 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_damage_blocks_pruning_before_any_deletion` corrupts a retained copy and preserves all four snapshots. `test_retention_only_removes_whole_verified_owned_snapshots` verifies normal pruning (85–94). Implementation `345bf96`. |
+| D279 | [B03](2026-12-15-b03-backups.md) | Duplicate of D015. The empty inventory variant of `test_manifest_must_cover_payload` keeps evidence on disk and removes all file entries. Implementation `345bf96`. |
+| D280 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_controller_initial_retention_and_release` accepts both inventory prefixes and `test_controller_rejects_unrecognized_release` rejects an unknown prefix (149–152). Implementation `345bf96`. |
+| D281 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_repeat_export_preserves_previous_object` preserves the first backup after a second download failure. The exporter adds a fresh UUID at roles/vault_snapshot_backup/files/vault-encrypted-raft-backup.py:129. Implementation `d644d6b`. |
+| D282 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_reject_invalid_snapshot_before_export` rejects JSON, digest and size errors, missing members and truncated gzip before encryption. `test_unsealed_archive_with_large_state` exercises multi-read validation at roles/vault_snapshot_backup/files/vault-encrypted-raft-backup.py:77–127. Implementation `d644d6b`. |
+| D283 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_environment_matches_installed_credentials` renders default and custom directories. All four paths in roles/vault_snapshot_backup/templates/vault-backup.env.j2:2–5 match tasks/main.yml:39,48,59,70. Implementation `d644d6b`. |
+| D387 | [B03](2026-12-15-b03-backups.md) | Duplicate of D273. Both trigger the prefix trim on complete JSON without a final newline in `test_snapshot_keeps_complete_unterminated_record`. Implementation `345bf96`. |
+| D388 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_relocated_legacy_can_be_backed_up_and_missing_attachment_fails` removes the attachment from both disk and inventory. Genesis validation rejects the omission (166–190). Implementation `345bf96`. |
+| D389 | [B03](2026-12-15-b03-backups.md) | Green locally. The count variant of `test_optimized_restore_checks_manifest` rejects 99 records under Python -O (210–213). Implementation `345bf96`. |
+| D390 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_predecessor_head_must_match_sealed_bytes` rehashes the active chain after changing the declared predecessor head. The untouched segment digest cannot hide the mismatch (orchestrator_runtime/evidence.py:103–107). Implementation `345bf96`. |
+| D391 | [B03](2026-12-15-b03-backups.md) | Duplicate of D276. The same relocation and second snapshot test removes access to the original absolute attachment path. Shared coverage in `tests/test_gateway_restore_qualification.py::test_relocated_legacy_can_be_backed_up_and_missing_attachment_fails`. Implementation `345bf96`. |
+| D392 | [B03](2026-12-15-b03-backups.md) | Duplicate of D278. The same corrupted newer copy with keep=2 previously counted toward retention and allowed deletion of older healthy snapshots. Shared coverage in `tests/test_gateway_backup.py::test_damage_blocks_pruning_before_any_deletion`. Implementation `345bf96`. |
+| D393 | [B03](2026-12-15-b03-backups.md) | Duplicate of D015. The same empty inventory fixture now fails verification before a restore can omit the evidence file. Shared coverage in `tests/test_gateway_backup.py::test_manifest_must_cover_payload`. Implementation `345bf96`. |
+| D394 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_cleanup_failure_preserves_primary_error` forces a remote cleanup timeout after snapshot failure. The original error survives and local pending data is removed (170–182). Implementation `345bf96`. |
+| D395 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_timeout_interrupts_blocked_archive_read` interrupts a sleeping child during extraction. `test_local_archive_transfer_round_trip` verifies a complete transfer (97–121). Implementation `345bf96`. |
+| D396 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_controller_preserves_new_snapshot_on_timestamp_tie` verifies the reported identity survives pruning and later sealed damage blocks publication. `test_controller_initial_retention_and_release` asserts one actual snapshot on both hosts instead of the configured seven (167–184). Implementation `345bf96`. |
+| D036 | [B04](2026-12-15-b04-vault.md) | Duplicate of D281. Same-day destination reuse in `test_repeat_export_preserves_previous_object` also covered by the interrupted upload check. Implementation `d644d6b`. |
+| D217 | [B04](2026-12-15-b04-vault.md) | Duplicate of D282. The JSON variant of `test_reject_invalid_snapshot_before_export` rejects the 1,212-byte error document with zero GPG or SMB calls. Implementation `d644d6b`. |
+| D218 | [B04](2026-12-15-b04-vault.md) | Duplicate of D281. `test_repeat_export_preserves_previous_object` checks two distinct remote objects and the original bytes. Implementation `d644d6b`. |
+| D219 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_backup_retention_preserves_configured_key` verifies decryption after pruning with an archive-shaped key filename. `test_backup_clock_regression` decrypts the new report with eight future-dated copies. `test_backup_retention_ignores_unrelated_timestamp_lookalikes` failed before restricting pruning to regular files with valid timestamps (scripts/aihost-backup:18–26,52–56). Directory sync failure at publication now preserves all eight prior archives and the new link. tests/test_ops_dr.py:190–222 reproduced missing sync before the fix. All nine tests passed after the change. Implementation `a07afe2`. |
+| D284 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_ambiguous_health_never_invokes_init` confirms missing, non-boolean and absent health responses leave the CLI untouched (vault-init-handoff.py:143–151). Implementation `5ed07ca`. |
+| D285 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_blank_recovery_values_are_never_published` rejects blank shares and tokens before writing any file (vault-init-handoff.py:73–84). Implementation `5ed07ca`. |
+| D286 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_preflight_collision_preserves_other_writers_file` and `test_failed_publication_sync_preserves_reused_temporary_name` verify cleanup ownership. `test_recovery_publication_syncs_directory_after_each_rename` checks three ordered file and directory sync pairs. `test_resume_retries_failed_final_directory_sync` initially missed the second error. The retry now fails until sync succeeds and preserves all three inodes (vault-init-handoff.py:21–46,85–91). Two additional publication tests at tests/test_vault_post_init.py:460–490 reproduced a concurrent overwrite and missing filesystem capability check. All 25 tests passed after exclusive publication and preflight checks. Implementation `5ed07ca`. |
+| D287 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_existing_records_need_no_bootstrap_files` makes no writes with an empty seed directory. `test_missing_seed_required_for_absent_record` fails before writing (vault-post-init.py:253–268 and playbooks/vault-post-init.yml:34–62). Implementation `5ed07ca`. |
+| D288 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_converge_unseals_realistic_http_503_then_continues` reports unseal as the only change and then reports no changes on repeat (vault-post-init.py:337–340,388–389). Implementation `5ed07ca`. |
+| D289 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_production_worker_roster` exposed duplicate worker2 when retired llama.cpp inventory remained. roles/vault_platform_credentials/templates/platform-credentials.json.j2:16–22 now filters stopped workers of both engines, retaining llama.cpp on 8002 and Strata on 8001. Implementation `6b2a724`. |
+| D290 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_migration_rechecks_promoted_files_after_healthy_restart` verifies rollback on byte, mode or link drift. `test_rollback_uses_original_owner_and_mode` checks the original UID and GID requested on rollback, restored mode and prior bytes (156–157,182–191). Four simulated restart drift cases initially reported false recovery. After adding post-restart file checks at aihost-vault-apply-credentials.py:143–154, all 26 tests in tests/test_vault_platform_credentials.py passed. Implementation `6b2a724`. |
+| D291 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_migration_cleanup_preserves_reused_stage_names` and `test_migration_interruption_removes_unpublished_stage` cover name reuse and interrupted sync. `test_rollback_replace_failure_cleans_private_stage` checks cleanup after failed rollback publication. `test_metadata_failure_closes_private_file_descriptors` exposed an open descriptor on ownership failure. Both paths now share staging and close the descriptor (96–100,124–140,187–191). Implementation `6b2a724`. |
+| D292 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_rotation_cannot_acknowledge_unverified_clients` covers partial selections across current and legacy receipts including interrupted marker updates. `test_rotation_interleaving_and_replay` checks lock contention, stale completion and retry of the newer pending reload (playbooks/files/rotate_clients.py:91–115 and playbooks/rotate_tokens.yml:88–95). Registry directory sync failure initially went unnoticed. tests/test_ops_dr.py:225 onward now confirms the receipt survives publication sync failures and the retry preserves the credential. All ten tests passed locally. Implementation `a07afe2`. |
+| D293 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_rotation_interleaving_and_replay` rejects A after B both before and after completion, preserving token bytes (playbooks/files/rotate_clients.py:67–86). Implementation `a07afe2`. |
+| D294 | [B04](2026-12-15-b04-vault.md) | Local pass. `test_post_init_retries_backup_install_without_reissuing_credentials` checks unconditional handoff after workload delivery and the change-based export condition (playbooks/vault-post-init.yml:120–135 and roles/vault_snapshot_backup/tasks/main.yml:44–65,118–125). tests/test_ops_dr.py test_post_init_workload_interruption_replays_backup_role reproduced the skipped backup on 6133646 and verified the corrected retry with unchanged handoff and one simulated export. Local Ansible replay in test_backup_approle_partial_install_resumes_locally installed RoleID alone, then SecretID on retry. Both mode 0400 files matched their sources and the unchanged pass skipped the export condition. All 12 tests in tests/test_ops_dr.py passed. Service invocation and production ownership remain unverified. Implementation `a07afe2`. |
+| D096 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_extra_unit_uses_fleet_snapshot_and_host_specific_fence` verifies the secondary journal directory in roles/reconcile_controller/templates/aihost-reconcile.service.j2:14. The three-run check exercised both gates. Implementation `004a137`. |
+| D097 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_failed_snapshot_never_publishes_and_retry_rebuilds` preserves a legacy checkout and then a previous release on bootstrap and build failure. Helper lines 27–42 and 59–75 publish only after validation. Implementation `004a137`. |
+| D098 | [B05](2026-12-15-b05-controller.md) | Green locally. A replaced launcher now forces a fresh build before execution. The bootstrap variant of `test_failed_snapshot_never_publishes_and_retry_rebuilds` leaves an executable before failing. Retry rebuilds the same commit and subsequent deployment is unchanged. Implementation `004a137`. |
+| D099 | [B05](2026-12-15-b05-controller.md) | Local pass. `test_controller_target_validation_and_lock_order` verifies identical target loops and directory creation before timer activation in roles/reconcile_controller/tasks/main.yml:49–55,123–130. In tests/test_reconcile_reload_gates.py, test_secondary_timer_lock_ready_at_activation reproduced exit 255 on 6133646 and passed two local Ansible runs with the rendered lock preflight replacing systemd activation. Implementation `004a137`. |
+| D100 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_successful_recap_for_another_host_is_incomplete` and `test_skipped_target_cannot_inherit_other_host_work` exercise the positive target count requirement (492). `test_no_hosts_log_cannot_fall_back_to_structured_success` exposed a false success now rejected at 241–242. Implementation `7857cc0`. |
+| D101 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_execution_metadata_must_prove_success` rejects omitted, boolean, fractional, string and negative exit codes (474–478). `test_logged_integers_do_not_mask_invalid_structured_counters` exposed a boolean counter accepted as zero before validation at 402–406. Implementation `7857cc0`. |
+| D102 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_interrupted_initial_execution_cannot_reuse_structured_success` rejects a replacement log with execution markers but no host counters. `test_refinalization_uses_current_log` replaces successful counters with failed ones with and without supplied metadata. `test_empty_followup_recap_cannot_reuse_previous_success` rejects an empty subsequent recap (239–244,381–410). An interrupted follow-up originally passed finalization. tests/test_finalize_evidence.py:929 onward now checks play, task and handler interruptions plus completed aggregation. All 28 tests and four subtests passed locally. Implementation `7857cc0`. |
+| D103 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_execution_metadata_must_prove_success` rejects absent and unrelated limits while preserving checksums (468–471). Implementation `7857cc0`. |
+| D397 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_failed_snapshot_never_publishes_and_retry_rebuilds` confirms a prior physical checkout remains readable after publication. roles/reconcile_controller/tasks/main.yml:73–78 pins service templates to the prepared path. Concurrent timer execution still requires installed evidence. Implementation `004a137`. |
+| D398 | [B05](2026-12-15-b05-controller.md) | Duplicate of D098. The same failed bootstrap fixture creates an executable at the requested revision and verifies bootstrap runs again on retry. Shared coverage in `tests/test_reconcile_reload_gates.py::test_failed_snapshot_never_publishes_and_retry_rebuilds`. Implementation `004a137`. |
+| D399 | [B05](2026-12-15-b05-controller.md) | Green locally. Same-version binary drift invalidates the build receipt before execution. The build variant of `test_failed_snapshot_never_publishes_and_retry_rebuilds` writes a matching version before failure. Retry succeeds on two different commits sharing version 1.2.3. Helper lines 59–74 require a successful locked build. Implementation `004a137`. |
+| D400 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_runner_rejects_clean_wrong_commit_before_playbook` returns 65 before Ansible when HEAD differs from the service pin (scripts/run-ansible-snapshot:402–406). The primary service also checks HEAD before candidate recovery. The missing precondition failed tests/test_reconcile_reload_gates.py:259 onward before the fix. All 21 tests passed after adding it, including matching and mismatched clean commits. Implementation `004a137`, `7857cc0`. Regression file `004a137`. |
+| D401 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_controller_target_validation_and_lock_order` evaluates the uniqueness assertion against duplicate peer names before lock creation (roles/reconcile_controller/tasks/main.yml:40–49). Implementation `004a137`. |
+| D402 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_maximum_lease_survives_backward_clock` and `test_live_clock_uses_elapsed_time` exercise wall and boot clocks. `test_renewal_preserves_remaining_legacy_lease_on_boot_clock` exposed premature expiry during conversion and now verifies the precise deadline (83–95,117–125). Implementation `036f8e3`. |
+| D403 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_interrupted_promotion_recovers_after_runtime_loss`, `test_final_promotion_sync_failure_preserves_retry` and `test_legacy_promotion_journal_still_recovers` cover durable recovery. `test_promotion_failure_preserves_retry` injects errors and interruptions at both unlink operations, checks restoration and retries promotion (64–82,154–165). Implementation `036f8e3`. |
+| D404 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_failed_preflight_releases_only_current_reservation` verifies cancellation, renewal rollback and rescue ordering. `test_preflight_cancellation_cannot_release_staged_candidate` keeps staged pins protected (132–142 and tasks/reliability_fence.yml:62–93). Two cancelled renewals previously erased a staged lease. test_overlapping_preflight_cancellations_restore_staged_owner now confirms exact owner and deadline restoration, pin continuity and scheduled exclusion. All 31 tests in tests/test_reliability_fence.py passed. Implementation `036f8e3`. |
+| D514 | [B06](2026-12-15-b06-activation.md) | Local pass at lines 330–343, 364–368, test_first_install_waits_for_observed_stop and test_first_install_stop_timeout_retains_journal Implementation `e196fbe`. |
+| D515 | [B06](2026-12-15-b06-activation.md) | Local pass at lines 228–239, 381–393, test_restore_rechecks_after_health, test_async_same_release_restart_requires_replacement_even_after_timeout Implementation `e196fbe`. |
+| D516 | [B06](2026-12-15-b06-activation.md) | Local pass at lines 196–227, 241–245, test_target_rechecks_after_health, test_delayed_restore_rechecks_baseline Implementation `e196fbe`. |
+| D517 | [B06](2026-12-15-b06-activation.md) | Local pass at lines 271–286, test_malformed_history_does_not_block_valid_pending_recovery, test_partial_receipt_cannot_discard_matching_pending_activation and test_nonfinite_receipt_cannot_discard_pending_activation Five impossible phase and receipt combinations discarded the pending baseline before the fix. All 33 activation journal tests passed after phase checks, including interrupted cleanup of both accepted and restored transactions. Implementation `e196fbe`. |
+| D248 | [B07](2026-12-15-b07-state.md) | Local pass responses.py:292–298 test_locked_history_still_delivers_completion Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D249 | [B07](2026-12-15-b07-state.md) | Local pass responses.py:114–127 test_chained_instructions_do_not_split_call_and_output Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D250 | [B07](2026-12-15-b07-state.md) | Local pass responses.py:373–386 test_compaction_requires_older_turn_and_matching_result and test_compact_retains_tool_turn Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D251 | [B07](2026-12-15-b07-state.md) | Local pass responses.py:367–370 test_single_turn_cannot_be_summarized_away and test_compaction_requires_older_turn_and_matching_result Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D252 | [B07](2026-12-15-b07-state.md) | Local pass runtime.py:1453–1454 test_explicit_session_tiers_across_gateways and test_auto_repairs_invalid_session_tier Implementation `345bf96`. Regression file `478f228`. |
+| D253 | [B07](2026-12-15-b07-state.md) | Local pass runtime.py:1848–1849 test_auto_unavailable_tier_storage, test_explicit_session_tiers_across_gateways and test_auto_repairs_invalid_session_tier Implementation `345bf96`. Regression file `478f228`. |
+| D254 | [B07](2026-12-15-b07-state.md) | Local pass session_affinity.py:44–48 test_auto_explicit_session_is_client_scoped and test_explicit_session_tiers_across_gateways Implementation `345bf96`. Regression file `478f228`. |
+| D298 | [B07](2026-12-15-b07-state.md) | Local pass runtime.py:657–703 test_overlapping_drain_saves and test_two_concurrent_worker_drains_survive_restart Implementation `345bf96`. Regression file `dccd70b`. |
+| D299 | [B07](2026-12-15-b07-state.md) | Local pass runtime.py:2787–2809 test_shadow_granted_worker_accounting Implementation `345bf96`. Regression file `dccd70b`. |
+| D300 | [B07](2026-12-15-b07-state.md) | Local pass runtime.py:95–107, 2809–2819 test_repeated_shadow_timeouts_cannot_restore_capacity and test_malformed_shadow_fails_before_release Implementation `345bf96`. Regression file `dccd70b`. |
+| D316 | [B07](2026-12-15-b07-state.md) | Local pass state.py:54–69 test_locked_history_still_delivers_completion Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D317 | [B07](2026-12-15-b07-state.md) | Local pass responses.py:292–298 test_history_io_off_event_loop_and_save_error and test_locked_history_still_delivers_completion Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D318 | [B07](2026-12-15-b07-state.md) | Local pass state.py:63–73 test_tier_activity_removes_expired_history_under_other_namespace Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D369 | [B07](2026-12-15-b07-state.md) | Local pass runtime.py:1453–1454 test_explicit_session_tiers_across_gateways and test_auto_repairs_invalid_session_tier Implementation `345bf96`. Regression file `478f228`. |
+| D370 | [B07](2026-12-15-b07-state.md) | Local pass runtime.py:1848–1849 test_auto_unavailable_tier_storage, test_explicit_session_tiers_across_gateways and test_auto_repairs_invalid_session_tier Implementation `345bf96`. Regression file `478f228`. |
+| D371 | [B07](2026-12-15-b07-state.md) | Local pass asgi.py:370,520,670 test_history_io_off_event_loop_and_save_error Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D019 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:1423,1792–1795 test_alias_and_pool_charge_once and test_same_pool_retry_consumes_one_admission Implementation `345bf96`. Regression file `cc8348a`. |
+| D020 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:2529 test_alias_and_pool_charge_once with global_limit=None Implementation `345bf96`. Regression file `cc8348a`. |
+| D021 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:61–64,279–319 test_tier_refill_and_restore and test_full_minute_after_fractional_refills Implementation `345bf96`. Regression file `cc8348a`. |
+| D022 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:398–425 test_save_retries_after_failure Implementation `345bf96`. Regression file `cc8348a`. |
+| D260 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:1423,1794,2066–2069 test_pool_admission_consumes_one_global_request Implementation `345bf96`. Regression file `ec64e42`. |
+| D261 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:2529 test_alias_budget_survives_restart (17 tokens, zero additional dispatches) Implementation `345bf96`. Regression file `ec64e42`. |
+| D262 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:61–64,297,315 test_full_minute_refills_through_dispatch (model and pool) Implementation `345bf96`. Regression file `ec64e42`. |
+| D263 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:398–425 test_ordinary_quota_save_recovers_failed_replace (17 tokens) Implementation `345bf96`. Regression file `ec64e42`. |
+| D341 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:1423,1792–1795 test_alias_and_pool_charge_once and test_same_pool_retry_consumes_one_admission Implementation `345bf96`. Regression file `cc8348a`. |
+| D342 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:2529 test_alias_and_pool_charge_once with global_limit=None Implementation `345bf96`. Regression file `cc8348a`. |
+| D343 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:61–64,279–319 test_tier_refill_and_restore and test_full_minute_after_fractional_refills Implementation `345bf96`. Regression file `cc8348a`. |
+| D344 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:294–316,381–396 test_tier_refill_and_restore with restore=True Implementation `345bf96`. Regression file `cc8348a`. |
+| D345 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:398–425 test_save_retries_after_failure Implementation `345bf96`. Regression file `cc8348a`. |
+| D346 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:107–122,156–177 test_bad_client_record_preserves_live_configuration and test_reload_requires_explicit_client_list Implementation `345bf96`. Regression file `d40f0fe`. |
+| D347 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:397–406 test_admin_reload_retains_usage_and_updates_handler_registry Implementation `345bf96`. Regression file `d40f0fe`. |
+| D348 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:713–719 test_admin_reload_preserves_route_measurements and test_reload_explicit_quality_change_keeps_history Implementation `345bf96`. Regression file `d40f0fe`. |
+| D349 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:729–741 test_invalid_registry_keeps_routes_and_cache Implementation `345bf96`. Regression file `d40f0fe`. |
+| D350 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:740–760 test_in_place_reload_changes_cached_answer Implementation `345bf96`. Regression file `d40f0fe`. |
+| D441 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:1423,1792–1795 test_alias_and_pool_charge_once and test_same_pool_retry_consumes_one_admission Implementation `345bf96`. Regression file `cc8348a`. |
+| D442 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:2529 test_alias_and_pool_charge_once with global_limit=None Implementation `345bf96`. Regression file `cc8348a`. |
+| D443 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:61–64,279–319 test_tier_refill_and_restore and test_full_minute_after_fractional_refills Implementation `345bf96`. Regression file `cc8348a`. |
+| D444 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:294–316,381–396 test_tier_refill_and_restore with restore=True Implementation `345bf96`. Regression file `cc8348a`. |
+| D445 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:255–262,329–340 test_completion_utc_rollover Implementation `345bf96`. Regression file `cc8348a`. |
+| D446 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:398–425 test_save_retries_after_failure Implementation `345bf96`. Regression file `cc8348a`. |
+| D500 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:1423,1792–1795 test_alias_and_pool_charge_once and test_same_pool_retry_consumes_one_admission Implementation `345bf96`. Regression file `cc8348a`. |
+| D501 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:61–64,279–319 test_tier_refill_and_restore and test_full_minute_after_fractional_refills Implementation `345bf96`. Regression file `cc8348a`. |
+| D502 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:398–425 test_quota_saves_publish_coherent_totals Implementation `345bf96`. Regression file `cc8348a`. |
+| D503 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:398–425 test_save_retries_after_failure Implementation `345bf96`. Regression file `cc8348a`. |
+| D504 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:255–262,329–340 test_completion_utc_rollover Implementation `345bf96`. Regression file `cc8348a`. |
+| D505 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:397–405,425–451 test_admin_reload_pending_balance and test_sighup_during_provider_call Implementation `345bf96`. Regression file `e953e11`. |
+| D506 | [B08](2026-12-15-b08-quota.md) | Local pass clients.py:356–370 test_admin_reload_during_provider_call and test_sighup_during_provider_call Implementation `345bf96`. Regression file `e953e11`. |
+| D507 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:729–747 test_admin_reload_invalid_file (malformed JSON) Implementation `345bf96`. Regression file `e953e11`. |
+| D508 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:712–719 test_admin_reload_learned_state and test_sighup_during_provider_call Implementation `345bf96`. Regression file `e953e11`. |
+| D509 | [B08](2026-12-15-b08-quota.md) | Local pass runtime.py:729–737 test_admin_reload_invalid_file (missing path) Implementation `345bf96`. Regression file `e953e11`. |
+| D009 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:895–907,1270–1286 test_duplicate_ids_remain_independently_cancellable (queued and concurrent) Implementation `345bf96`. Regression file `519cd33`. |
+| D023 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:812–845 test_failed_drain_publication (both actions and transports, retry and restart) Implementation `345bf96`. Regression file `cc8348a`. |
+| D236 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2155–2176 test_stream_selection_failure_returns_only_slot Implementation `345bf96`. Regression file `45dfcf9`. |
+| D237 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2260–2272,2299–2311 test_stream_start_cancellation_suppresses_first_chunk and test_stream_cancellation_is_terminal_and_attributed Implementation `345bf96`. Regression file `45dfcf9`. |
+| D238 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2213–2219 test_unsupported_stream_keeps_capacity Implementation `345bf96`. Regression file `45dfcf9`. |
+| D239 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2090–2116,2327–2336 test_stream_cancellation_is_terminal_and_attributed (worker, model, stream and timing) Implementation `345bf96`. Regression file `45dfcf9`. |
+| D264 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:812–845 test_failed_drain_publication (both actions and transports, retry and restart) Implementation `345bf96`. Regression file `cc8348a`. |
+| D265 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:659–699 test_concurrent_drain_writers and test_other_drain_does_not_hide_pending_change Implementation `345bf96`. Regression file `cc8348a`. |
+| D266 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:629–657 test_drain_restart_failure_boundaries Implementation `345bf96`. Regression file `dccd70b`. |
+| D267 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:1273–1288,1721–1722 test_shutdown_while_counting_prompt and test_shutdown_during_planning_prevents_dispatch_without_forced_cancel Implementation `345bf96`. Regression file `dccd70b`. |
+| D295 | [B09](2026-12-15-b09-admission.md) | Local pass watchdog.py:146–164,185–211 test_watchdog_defers_busy_drain_until_idle and test_invalid_drain_receipt_cannot_claim_ownership Implementation `07d33ae`. |
+| D296 | [B09](2026-12-15-b09-admission.md) | Local pass watchdog.py:90–96,213–223 test_readmit_rejects_unproven_freshness and test_readmit_requires_integer_idle_count Implementation `07d33ae`. |
+| D297 | [B09](2026-12-15-b09-admission.md) | Local pass watchdog.py:144–170 test_missing_observation_preserves_recovery and test_incomplete_drain_proof_preserves_waiter Implementation `07d33ae`. |
+| D301 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2153–2174,2290–2295 test_selection_evidence_failure_releases_capacity Implementation `345bf96`. Regression file `519cd33`. |
+| D302 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:1270–1286,1719–1720,2290–2295 test_shutdown_during_planning_prevents_dispatch and test_shutdown_after_selection_does_not_count_dispatch Implementation `345bf96`. Regression file `519cd33`. |
+| D303 | [B09](2026-12-15-b09-admission.md) | Local pass stream_adapter.py:124–167 test_provider_send_enforces_budget (pre-cancelled) and test_provider_close_error_preserves_terminal_outcome (cancel) Implementation `345bf96`. Regression file `dccd70b`. |
+| D304 | [B09](2026-12-15-b09-admission.md) | Local pass stream_adapter.py:124–167 test_provider_send_enforces_budget (60 ms against 20 ms) and test_provider_close_error_preserves_terminal_outcome (deadline) Implementation `345bf96`. Regression file `dccd70b`. |
+| D336 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2153–2174,2290–2295 test_selection_evidence_failure_releases_capacity Implementation `345bf96`. Regression file `519cd33`. |
+| D337 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:1725–1735 test_waiting_request_rechecks_health and runtime.py:1791–1795 test_primary_replan_rechecks_drain Implementation `345bf96`. Regression file `519cd33`, `dccd70b`. |
+| D338 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:895–907,1270–1286 test_duplicate_ids_remain_independently_cancellable (queued and concurrent) Implementation `345bf96`. Regression file `519cd33`. |
+| D339 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2327–2336 test_stream_cancellation_is_terminal_and_attributed (six modes repeated to adaptive threshold) Implementation `345bf96`. Regression file `45dfcf9`. |
+| D340 | [B09](2026-12-15-b09-admission.md) | Local pass admission.py:181–204 test_disjoint_waiter_can_use_idle_worker and test_priority_then_fair_share_then_arrival_order Implementation `345bf96`. Regression file `dccd70b`. |
+| D421 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:812–845 test_failed_drain_publication (both actions and transports, retry and restart) Implementation `345bf96`. Regression file `cc8348a`. |
+| D422 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:629–657 test_invalid_drain_state_stops_startup and test_invalid_state_during_drain Implementation `345bf96`. Regression file `cc8348a`. |
+| D423 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:812–841 test_fast_drain_and_undrain_are_serialized (fresh runtime and original both active) Implementation `345bf96`. Regression file `b76e390`. |
+| D424 | [B09](2026-12-15-b09-admission.md) | Local pass admission.py:146–154,172–215 test_fast_idle_worker_bypasses_unrelated_queue and test_full_queue_reserves_capacity_only_for_live_waiters Implementation `345bf96`. Regression file `b76e390`. |
+| D425 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2153–2174,2290–2295 test_selection_evidence_failure_releases_capacity Implementation `345bf96`. Regression file `519cd33`. |
+| D426 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:895–907,1270–1286 test_duplicate_ids_remain_independently_cancellable (queued and concurrent) Implementation `345bf96`. Regression file `519cd33`. |
+| D427 | [B09](2026-12-15-b09-admission.md) | Copied the current test into an isolated 6133646 archive with baseline runtime and fixtures. `python -m pytest tests/test_gateway_failover.py::test_no_capacity_recovery_without_success -q --tb=short` failed all six cases on the baseline, including five cancellations raising the limit to two at line 201. All six passed locally with the working changes. Cancellation returns the slot neutrally (orchestrator_runtime/runtime.py:2347–2348). Only successful releases increase capacity (orchestrator_runtime/admission.py:249–255). The succeeding five valid requests restored two slots. All 27 file tests passed. Installed verification pending. Implementation `345bf96`. Regression file `3a816b6`. |
+| D244 | [B10](2026-12-15-b10-lifecycle.md) | Local pass in tests/test_responses_endpoint.py. `test_partial_generation_failure[shutdown]` received zero terminal failures after a reasoning delta on 6133646. Now exactly one gateway_restarting failure ends the connected stream (orchestrator_gateway/asgi.py:550–564). Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D245 | [B10](2026-12-15-b10-lifecycle.md) | Local pass in tests/test_responses_endpoint.py. `test_compaction_rejects_unusable_summary[content_filter-]` received HTTP 200 on 6133646. All eight variants now return 502 without replay output (orchestrator_gateway/responses.py:368–381 and asgi.py:687). Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D246 | [B10](2026-12-15-b10-lifecycle.md) | Local pass in tests/test_responses_endpoint.py. `test_partial_generation_failure[reasoning]` reported dispatch_unknown on 6133646. Reasoning alone now produces generation_started (orchestrator_gateway/asgi.py:557–561). Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D247 | [B10](2026-12-15-b10-lifecycle.md) | Local pass in tests/test_responses_endpoint.py. `test_partial_generation_failure[mixed]` left output in_progress on 6133646. All three partial items now end incomplete (orchestrator_gateway/responses.py:338–343). Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D351 | [B10](2026-12-15-b10-lifecycle.md) | Local pass __main__.py:351–358 cleans up once and exits 1. Baseline 6133646 exited 0 after cleanup. See tests/test_gateway_platform.py `test_unexpected_listener_exit_runs_cleanup_and_fails`. Implementation `345bf96`. Regression file `dccd70b`. |
+| D352 | [B10](2026-12-15-b10-lifecycle.md) | Local pass runtime.py:1721,2296 prevents dispatch after shutdown during planning. Baseline 6133646 dispatched to the worker after shutdown began. See tests/test_gateway_platform.py `test_shutdown_during_planning_prevents_dispatch_without_forced_cancel`. Implementation `345bf96`. Regression file `dccd70b`. |
+| D353 | [B10](2026-12-15-b10-lifecycle.md) | Local pass runtime.py:1276–1288 tracks validation and charging through return. Baseline 6133646 reported zero inflight during both validation and charging. See tests/test_gateway_platform.py `test_shutdown_tracks_validation_and_charging`. Implementation `345bf96`. Regression file `dccd70b`. |
+| D354 | [B10](2026-12-15-b10-lifecycle.md) | Local pass __main__.py:263–269 passes 2500000 bytes to both sync listeners. Baseline 6133646 omitted the remote body limit. See tests/test_gateway_platform.py `test_sync_listener_limits_match`. Implementation `345bf96`. Regression file `dccd70b`. |
+| D355 | [B10](2026-12-15-b10-lifecycle.md) | Local pass stream_adapter.py:289–299,429–449. Baseline exceeded 36 reads. Queue now holds 16 events and releases the reader on callback failure. All 64 ordered chunks survive. See tests/test_streaming_backpressure.py `test_full_queue_releases_reader_on_callback_failure` and `test_bounded_reader_preserves_order_across_queue_limit`. Implementation `345bf96`. Regression file `45dfcf9`. |
+| D356 | [B10](2026-12-15-b10-lifecycle.md) | Local pass stream_adapter.py:354–357. Baseline accepted DONE at 10 and 48 ms. Polling now respects the 10 ms budget and checks expiry after dequeue. See tests/test_streaming_backpressure.py `test_expiry_during_queue_read`. Implementation `345bf96`. Regression file `45dfcf9`. |
+| D357 | [B10](2026-12-15-b10-lifecycle.md) | Local pass stream_adapter.py:223,305–306. Baseline sent one POST. Pre-cancellation now prevents dispatch. See tests/test_streaming_backpressure.py `test_cancelled_stream_never_sends`. Implementation `345bf96`. Regression file `45dfcf9`. |
+| D377 | [B10](2026-12-15-b10-lifecycle.md) | Local pass runtime.py:2911–2923. Rejected submission raised RuntimeError on baseline. Primary now succeeds and both executor slots are available. See tests/test_gateway_platform.py `test_shadow_shutdown_race_preserves_primary`. Implementation `345bf96`. Regression file `dccd70b`. |
+| D378 | [B10](2026-12-15-b10-lifecycle.md) | Local pass runtime.py:2820–2821. Baseline sent no replay. Candidate now receives one nonstreaming request without stream options. See tests/test_gateway_platform.py `test_shadow_stream_replays_without_callbacks`. Implementation `345bf96`. Regression file `dccd70b`. |
+| D379 | [B10](2026-12-15-b10-lifecycle.md) | Local pass runtime.py:2884–2896. Baseline marked changed arguments and finish reasons identical. Both variants now differ. See tests/test_gateway_platform.py `test_shadow_comparison_identity`. Implementation `345bf96`. Regression file `dccd70b`. |
+| D380 | [B10](2026-12-15-b10-lifecycle.md) | Local pass runtime.py:2892–2900. Equivalent outputs had unequal hashes on baseline. Hashes now match and evidence includes both finish reasons. See tests/test_gateway_platform.py `test_shadow_comparison_identity`. Implementation `345bf96`. Regression file `dccd70b`. |
+| D381 | [B10](2026-12-15-b10-lifecycle.md) | Local pass runtime.py:95,2871–2882. Repeated timeouts raised the baseline limit to three. It now falls to one. Five invalid outputs also reduce capacity. See tests/test_gateway_platform.py `test_repeated_shadow_timeouts_cannot_restore_capacity` and `test_malformed_shadow_fails_before_release`. Implementation `345bf96`. Regression file `dccd70b`. |
+| D382 | [B10](2026-12-15-b10-lifecycle.md) | Local pass runtime.py:2837,2904–2906. Baseline waited on admission and submitted a third job. Neither occurs locally. See tests/test_gateway_platform.py `test_shadow_busy_worker_never_queues` and `test_shadow_executor_saturation_and_shutdown`. Implementation `345bf96`. Regression file `dccd70b`. |
+| D428 | [B10](2026-12-15-b10-lifecycle.md) | Local runtime pass stream_adapter.py:160–180. Baseline accepted HTTP 200 during the final poll. A 40 ms read against 15 ms now raises TimeoutError and cancellation with time remaining raises RequestCancelled. See tests/test_orchestrator_runtime.py `test_nonstream_worker_finishes_during_poll` and `test_provider_completion_budget`. Implementation `345bf96`. Regression file `478f228`. |
+| D429 | [B10](2026-12-15-b10-lifecycle.md) | Local runtime pass stream_adapter.py:160–180. Baseline accepted HTTP 200 during the final poll. A 40 ms read against 15 ms now raises TimeoutError and cancellation with time remaining raises RequestCancelled. See tests/test_orchestrator_runtime.py `test_nonstream_worker_finishes_during_poll` and `test_provider_completion_budget`. Implementation `345bf96`. Regression file `478f228`. |
+| D430 | [B10](2026-12-15-b10-lifecycle.md) | Local pass stream_adapter.py:357,412–415. Baseline forwarded expired content. Deadline and cancellation now prevent delivery even during normalization. See tests/test_streaming_backpressure.py `test_expiry_during_queue_read` and `test_stream_stops_if_budget_ends_during_normalization`. Implementation `345bf96`. Regression file `45dfcf9`. |
+| D431 | [B10](2026-12-15-b10-lifecycle.md) | Local pass stream_adapter.py:354–365,429–449. Baseline accepted a late DONE. Deadline now wins even on cleanup errors. See tests/test_streaming_backpressure.py `test_expiry_during_queue_read` and `test_stream_close_error_preserves_terminal_outcome`. Implementation `345bf96`. Regression file `45dfcf9`. |
+| D510 | [B10](2026-12-15-b10-lifecycle.md) | Local pass __main__.py:351–358. Baseline exited zero. Exit one now matches Restart=on-failure in orchestrator-gateway.service.j2:32. Service restart untested. See tests/test_gateway_platform.py `test_unexpected_listener_exit_runs_cleanup_and_fails`. Implementation `345bf96`. Regression file `dccd70b`. |
+| D511 | [B10](2026-12-15-b10-lifecycle.md) | Local pass runtime.py:912–922,1291. Both baseline shutdown checks failed. Zero grace now reports busy during planning and idle after completion. See tests/test_gateway_platform.py `test_shutdown_while_counting_prompt` and `test_zero_grace_reports_idle_after_last_completion`. Implementation `345bf96`. Regression file `dccd70b`. |
+| D512 | [B10](2026-12-15-b10-lifecycle.md) | Local pass runtime.py:812–845 test_failed_drain_publication (both actions and transports, retry and restart) Implementation `345bf96`. Regression file `cc8348a`. |
+| D513 | [B10](2026-12-15-b10-lifecycle.md) | Local pass runtime.py:659–706 test_overlapping_gateway_generations_preserve_drain_decisions Implementation `345bf96`. Regression file `cc8348a`. |
+| D001 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/vllm_top_console/tasks/main.yml:75–111 guards cleanup and preserves directories and symlink targets. Baseline 6133646 removed the binary and archived the checkout even when disabled. tests/test_gateway_release_identity.py `test_console_cleanup_respects_enablement` verifies disabled ordinary and tagged runs, enabled tagged cleanup and repeat convergence. Implementation `cacfbb1`. Regression file `345bf96`, `cacfbb1`. |
+| D012 | [B11](2026-12-15-b11-managed-services.md) | Local pass playbooks/vllm-top-fleet.yml:31–44. Baseline copy failed on a missing user unit directory. First install creates mode 0700. Repeat preserves mode 0750 and an unrelated unit with zero changes. See tests/test_worker_watchdog.py `test_fleet_publisher_installs_on_fresh_controller`. Implementation `519cd33`. |
+| D030 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/hrx_loom/tasks/main.yml:195–204,272–299. Baseline missed the dependency-only restart. A pending marker now survives validation and restart failures until successful handler execution. See tests/test_response_cache.py `test_loom_dependency_restart_notifications`. Implementation `7a63701`. |
+| D037 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/inference_service/tasks/main.yml:39–103,145–201. Baseline omitted credential-only changes. A pending file now keeps the rotated worker in the restart set across an interruption. Successful starts clear it. See tests/test_single_host_qualification.py `test_worker_rotation_restart_set`. Implementation `34582b1`. |
+| D038 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/inference_service/tasks/main.yml:2–24,202–246. Baseline accepted four invalid model responses. Both served-model-name forms now pass role validation. Probes require HTTP 200 and an exact ID. See tests/test_single_host_qualification.py `test_worker_model_arguments_pass_role_validation`, `test_worker_probe_requires_exact_id`, `test_worker_probe_http_status`. Implementation `34582b1`. |
+| D039 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/inference_service/tasks/main.yml:104–129. Baseline suppressed stop errors. Simulated inspection and stop failures now preserve the temporary unit. Successful retirement removes it. See tests/test_single_host_qualification.py `test_retirement_propagates_stop_failure`, `test_retirement_skips_only_absent_inactive_units`, `test_retirement_failure_keeps_unit_on_disk`. Implementation `34582b1`. |
+| D160 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/strata_worker/tasks/main.yml:18–20 excludes disabled, stopped and absent instances. See tests/test_strata_worker_contract.py test_strata_worker_supports_instances_and_keeps_legacy_dispatch. Implementation `d59de5f`. |
+| D161 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/strata_worker/tasks/instance.yml:67–151,175–180,209–214 preserves all originals on failed drain and retries interrupted restarts. See tests/test_strata_worker_contract.py test_strata_artifacts_are_only_previewed_before_drain and test_strata_transition_recovery. Implementation `d59de5f`. |
+| D162 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/strata_worker/tasks/instance.yml:182–215 schedules eight attempts spanning 903 seconds for a 900-second allowance. See tests/test_strata_worker_contract.py test_strata_worker_instance_isolates_unit_paths_ports_and_engine_args, test_strata_readiness_matches_installed_profile and test_strata_route_matches_profile_before_transition. Implementation `d59de5f`. |
+| D163 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:70 requires drain despite missing token. See tests/test_worker_drain_contract.py test_missing_token_cannot_skip_required_assertion. Implementation `9f59471`. |
+| D164 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:244 binds readmission to original drain stamp. See tests/test_worker_drain_contract.py test_conditional_readmission_rechecks_stamp_at_mutation, test_conditional_readmission_checks_shared_drain, test_replacement_drain_survives_stale_gateway. Implementation `9f59471`. |
+| D165 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:5,177 retries key restart after interruption (main.yml:148). See tests/test_worker_drain_contract.py test_worker_restart_includes_only_its_own_key_and_unit_changes, test_worker_blank_key_is_regenerated, test_key_restart_survives_interruption. Implementation `9f59471`. |
+| D166 | [B11](2026-12-15-b11-managed-services.md) | Local pass main.yml:233 blocks retirement on stop failure. See tests/test_worker_drain_contract.py test_candidate_retirement_blocks_removal_and_start_on_failure. Implementation `9f59471`. |
+| D167 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:138 disables GPU lender. See tests/test_worker_drain_contract.py test_gpu_lender_stays_disabled_until_return. Implementation `9f59471`. |
+| D416 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:70 blocks credential bypass. See tests/test_worker_drain_contract.py test_missing_token_cannot_skip_required_assertion. Implementation `9f59471`. |
+| D417 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:83 verifies idle drain before restart. See tests/test_worker_drain_contract.py test_idle_drain_required_before_and_after_restart. Implementation `9f59471`. |
+| D418 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:183 verifies idle drain after restart. See tests/test_worker_drain_contract.py test_idle_drain_required_before_and_after_restart. Implementation `9f59471`. |
+| D419 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:217 rejects failed saves and asgi.py:720 propagates failure. See tests/test_worker_drain_contract.py test_restore_requires_saved_result_for_same_worker, test_slot_route_propagates_failure. Implementation `9f59471`. |
+| D420 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:244 preserves existing drains. See tests/test_worker_drain_contract.py test_readmission_requires_ownership_of_current_drain, test_conditional_readmission_rechecks_stamp_at_mutation. Implementation `9f59471`. |
+| D043 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass candidate_recovery.py:100–119,250 rejects empty, skipped, incomplete and failed recaps. See tests/test_candidate_recovery_transaction.py test_skipped_only_recap_is_not_execution test_recap_requires_complete_successful_counters test_no_matching_hosts_cannot_verify_restoration. Implementation `c033b9d`. |
+| D044 | [B12](2026-12-15-b12-candidate-transactions.md) | Duplicate of D100. `test_successful_recap_for_another_host_is_incomplete` puts an unrelated host in both the structured recap and the log and verifies incomplete output. Implementation `7857cc0`. |
+| D045 | [B12](2026-12-15-b12-candidate-transactions.md) | Duplicate of D102. `test_refinalization_uses_current_log` finalizes successfully, changes only the logged failure count and verifies incomplete output on retry. Implementation `7857cc0`. |
+| D046 | [B12](2026-12-15-b12-candidate-transactions.md) | Duplicate of D402. `test_maximum_lease_survives_backward_clock` checks the identical one-second rollback on a 7200-second lease and rejects scheduled execution. Implementation `036f8e3`. |
+| D047 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass candidate_recovery.py:75–97,160,266,307 requires production evidence and controller_candidate_transaction.yml:21–23 requires a baseline. See tests/test_candidate_recovery_transaction.py test_direct_runner_requires_production_baseline_before_start test_controller_requires_baseline_for_run test_production_evidence_required_before_swap_and_after_restore. Implementation `c033b9d`. |
+| D048 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass candidate_recovery.py:255–258 closes interrupted predeployment without restoring. See tests/test_candidate_recovery_transaction.py test_predeployment_recovery_never_runs_restoration test_rejected_baseline_never_swaps_or_restores_and_survives_snapshot_upgrade. Implementation `c033b9d`. |
+| D150 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass verify_production_recovery.py:48–67 rejects release prefix matches and records the observed directory. See tests/test_gateway_breakpoint_observer.py test_production_release_requires_exact_directory. Implementation `f0faec5`. |
+| D151 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass gateway_sustained_probe.yml:93–101,287–296 and gateway_breakpoint_recovery.yml:150–159 require typed idle evidence. See tests/test_gateway_breakpoint_observer.py test_idle_baseline_requires_integer_counters test_idle_gates_reject_coerced_scheduler_values. Implementation `f0faec5`. |
+| D152 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass gateway_breakpoint_observe.py:225–240 rejects late observations and caps sleep. See tests/test_gateway_breakpoint_observer.py test_late_recovery_is_rejected_and_sleep_is_capped. Implementation `f0faec5`. |
+| D153 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass gateway_breakpoint_observe.py:150–158,202 and gateway_sustained_sample.yml:40 distinguish unavailable journal evidence from zero OOM events. See tests/test_gateway_breakpoint_observer.py test_journal_failure_preserved_in_snapshot test_journal_failure_is_not_zero_oom. Implementation `f0faec5`. |
+| D192 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass upgrade.yml:169–181 requires a nonempty target matching the selected registry version. See tests/test_lifecycle_workflows.py test_rollback_requires_committed_nonempty_target. Implementation `17a1e5f`. |
+| D193 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass upgrade.yml:192–212 selects independent validation and gates completion across all four transition tags. See tests/test_lifecycle_workflows.py test_tagged_transition_requires_validation_before_completion test_tagged_completion_evidence. Implementation `17a1e5f`. |
+| D194 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass transition_pytorch_xpu.yml:3–8 loads the role defaults and promotes a temporary environment with rollback preservation. See tests/test_lifecycle_workflows.py test_lifecycle_tag_promotes_pytorch_with_role_defaults. Implementation `17a1e5f`. |
+| D195 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass transition_vllm.yml:3–8 and roles/vllm_xpu/tasks/transition.yml:5–47 require active deployment settings and notify the corresponding service handler. See tests/test_lifecycle_workflows.py test_component_transition_runs_inside_role test_vllm_transition_dispatch. Implementation `17a1e5f`. |
+| D196 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass upgrade.yml:201,223–235 shares defaults and writes the selected mode in the run directory. See tests/test_lifecycle_workflows.py test_completion_defaults test_tagged_completion_evidence. Implementation `17a1e5f`. |
+| D405 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass candidate_recovery.py:100–119,250 rejects empty, skipped, incomplete and failed recaps. See tests/test_candidate_recovery_transaction.py test_skipped_only_recap_is_not_execution test_recap_requires_complete_successful_counters test_no_matching_hosts_cannot_verify_restoration. Implementation `c033b9d`. |
+| D406 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass candidate_recovery.py:255–258 closes interrupted predeployment without restoring. See tests/test_candidate_recovery_transaction.py test_predeployment_recovery_never_runs_restoration test_rejected_baseline_never_swaps_or_restores_and_survives_snapshot_upgrade. Implementation `c033b9d`. |
+| D407 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass candidate_recovery.py:75–97,160,266,307 requires production evidence and controller_candidate_transaction.yml:21–23 requires a baseline. See tests/test_candidate_recovery_transaction.py test_direct_runner_requires_production_baseline_before_start test_controller_requires_baseline_for_run test_production_evidence_required_before_swap_and_after_restore. Implementation `c033b9d`. |
+| D408 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass verify_production_recovery.py:12–17 checks three available and five configured workers separately. See tests/test_candidate_restore_contract.py test_restoration_counts test_production_topology_in_appliance_verifier. Implementation `c76eef7`. |
+| D409 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass verify_production_recovery.py:48–67 rejects release prefix matches and records the observed directory. See tests/test_gateway_breakpoint_observer.py test_production_release_requires_exact_directory. Implementation `f0faec5`. |
+| D410 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass verify_production_gateway.py:11–13,68–80 requires appliance success and one READY choice from the expected model. See tests/test_candidate_restore_contract.py test_wrong_identity_is_rejected test_restoration_gateway test_gateway_requires_appliance_verdict. Implementation `c76eef7`. |
+| D411 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass verify_production_gateway.py:47–56 probes the replaced model and both aliases. See tests/test_candidate_restore_contract.py test_replaced_model_is_probed test_restoration_gateway. Implementation `c76eef7`. |
+| D412 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass verify_production_gateway.py:33–43 checks worker registration, drain and admission against inventory. See tests/test_candidate_restore_contract.py test_incomplete_drain_is_rejected test_worker_admission_matches_inventory. Implementation `c76eef7`. |
+| D413 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass candidate.yml:39–54,82–83,135–136 checks the lender and adjusts and restores the production count. See tests/test_candidate_failure_execution.py test_invalid_lender_fails_before_any_role test_gateway_count_during_swap_and_rescue. Implementation `002334a`. |
+| D414 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass inventory/production/host_vars/ai-5820-01.yml:755–961 retains cleanup names and offers five GPU 0 profiles. See tests/test_candidate_failure_execution.py test_production_profiles_and_cleanup. Implementation `002334a`. |
+| D415 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass roles/llama_cpp_container/tasks/main.yml:223–276 requires successful stop and explicit inactivity before removal and production startup. See tests/test_candidate_failure_execution.py test_candidate_retirement_requires_inactive_service. Implementation `9f59471`. Regression file `002334a`. |
+| D032 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/storage/tasks/lvm.yml:68–77,114–145 checks target identity, filesystem and device before mutation. See tests/test_storage_contract.py test_mount_requires_exact_device_target_and_type test_existing_lv_requires_reliable_filesystem_probe test_storage_preflight_rejects_ambiguous_targets. Implementation `d299acb`. |
+| D033 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/storage/tasks/lvm.yml:7–8,89–103 validates integral binary units and required reserve. See tests/test_storage_contract.py test_lvm_units_and_reserve test_ansible_lvm_report_and_size. Implementation `d299acb`. |
+| D034 | [B13](2026-12-15-b13-host-validation.md) | Local pass playbooks/baseline.yml:47 and roles/storage/tasks/main.yml:18 reach the guard with storage tags. See tests/test_storage_contract.py test_storage_tag_reaches_guard. Implementation `d299acb`. |
+| D035 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/networking/tasks/main.yml:117 and roles/networking/handlers/main.yml:14 retry application and record success. See tests/test_storage_contract.py test_staged_netplan_applies_once. Implementation `d299acb`. |
+| D077 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/validation/files/aggregate_validation.py:113–118 and 288–322 select ROCm evidence and exclude Intel checks. See tests/test_validation_aggregation.py test_rocm_classifier_to_aggregate and test_rocm_ambiguous_hardware_evidence. Implementation `283de21`. |
+| D078 | [B13](2026-12-15-b13-host-validation.md) | Local pass playbooks/validate.yml:27–38 runs the current Intel probe before aggregation. roles/pytorch_xpu/tasks/collect_validation.yml:2–37 requires fresh evidence matching the exit code. See tests/test_validation_aggregation.py test_independent_validation_collects_only_intel_current_runtime. Implementation `283de21`. |
+| D079 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/hardware_validation/files/classify_hardware.py:251–254 requires explicit Boolean provenance. See tests/test_hardware_validation.py test_incomplete_or_conflicting_observations_cannot_commission. Implementation `283de21`. Regression file `5901beb`. |
+| D080 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/hardware_validation/files/classify_hardware.py:26–38, 109–113 and 136–139 checks UUID aliases against raw devices by BDF. See tests/test_hardware_validation.py test_incomplete_or_conflicting_observations_cannot_commission. Implementation `283de21`. Regression file `5901beb`. |
+| D081 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/hardware_validation/files/classify_hardware.py:140–142 and 166 requires complete consistent ordinals. See tests/test_hardware_validation.py test_incomplete_or_conflicting_observations_cannot_commission. Implementation `283de21`. Regression file `5901beb`. |
+| D082 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/hardware_validation/files/classify_hardware.py:188–200 checks firmware source and confidence. See tests/test_hardware_validation.py test_incomplete_or_conflicting_observations_cannot_commission. Implementation `283de21`. Regression file `5901beb`. |
+| D083 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/hardware_inventory/files/collect_hardware.py:81–82 evaluates every current BAR size. See tests/test_hardware_validation.py test_rebar_uses_all_current_sizes. Implementation `18c29c7`. Regression file `5901beb`. |
+| D084 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/hardware_inventory/files/collect_hardware.py:52–70 limits link exemptions to approved integrated devices. See tests/test_hardware_validation.py test_integrated_gpu_link_exemption. Implementation `18c29c7`. Regression file `5901beb`. |
+| D085 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/hardware_inventory/files/collect_hardware.py:258–262 and 363 requires complete and consistent bound driver observations. See tests/test_hardware_validation.py test_driver_provenance_uses_bound_module. Implementation `18c29c7`. Regression file `5901beb`. |
+| D086 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/emit_checks.yml:48–64 evaluates live sysctl values. See tests/test_tuning_contract.py test_tuning_checks_from_live_values. Implementation `99f9917`. |
+| D087 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/files/set_cpu_power.py:109 prioritizes governor errors and drift over unsupported EPP. See tests/test_tuning_contract.py test_cpu_power_exit_priority. Implementation `99f9917`. |
+| D088 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/files/set_cpu_power.py:21–37 and roles/os_tuning/files/collect_telemetry.py:50–63 use online CPUs and reject reversed ranges. See tests/test_tuning_contract.py test_all_online_governors, test_power_helper_uses_kernel_online_set and test_tuning_checks_from_live_values. Implementation `99f9917`. |
+| D089 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/main.yml:152 refreshes before reporting. See tests/test_tuning_contract.py test_tuning_order_and_stable_numa. Implementation `99f9917`. |
+| D090 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/main.yml:193–201 preserves the original NUMA fingerprint. See tests/test_tuning_contract.py test_persistent_numa_drift_never_promotes_itself. Implementation `99f9917`. |
+| D091 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/files/set_cpu_power.py:83–109 retains changes across attributes. See tests/test_tuning_contract.py test_single_power_change_survives_matching_attribute. Implementation `99f9917`. |
+| D092 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/safety_gates.yml:8–13 requires sufficient observed memory. roles/os_tuning/files/collect_telemetry.py:204–222 validates MemTotal before conversion without rounding. See tests/test_tuning_contract.py test_hugepage_capacity_requires_observations and test_capacity_uses_exact_kernel_memory. Implementation `99f9917`. |
+| D093 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/main.yml:25 checks kernel drift before enforcement. See tests/test_tuning_contract.py test_tuning_order_and_stable_numa. Implementation `99f9917`. |
+| D094 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/emit_checks.yml:35–43 checks HugeTLB size and count. See tests/test_tuning_contract.py test_tuning_checks_from_live_values. Implementation `99f9917`. |
+| D095 | [B13](2026-12-15-b13-host-validation.md) | Local pass kernel/checksums/validate_checksums.py:55 rejects empty manifests. See tests/test_tuning_contract.py test_empty_kernel_checksums_fail. Implementation `99f9917`. |
+| D197 | [B13](2026-12-15-b13-host-validation.md) | Local pass playbooks/commission.yml:169–198 verifies the second baseline pass including handlers. See tests/test_validation_aggregation.py test_baseline_checkpoint_requires_unchanged_second_run. Implementation `283de21`. |
+| D198 | [B13](2026-12-15-b13-host-validation.md) | Local pass playbooks/commission.yml:280–290 and 330–339 fail on a pending OMIX reboot. See tests/test_validation_aggregation.py test_reboot_marker_stops_commissioning. Implementation `283de21`. |
+| D199 | [B13](2026-12-15-b13-host-validation.md) | Local pass playbooks/commission.yml:490–493 and 556–559 clear previous runtime results before qualification and lines 535–542 and 621–627 require successful command results. See tests/test_validation_aggregation.py test_commission_drops_previous_runtime_results. Implementation `283de21`. |
+| D200 | [B13](2026-12-15-b13-host-validation.md) | Local pass playbooks/commission/begin.yml:10 supersedes prior acceptance before phase work. See tests/test_validation_aggregation.py test_baseline_checkpoint_requires_unchanged_second_run. Implementation `283de21`. |
+| D201 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/validation/files/aggregate_validation.py:171 rejects unrecognized status values. See tests/test_validation_aggregation.py test_unknown_blocking_status_cannot_pass and test_rocm_ambiguous_hardware_evidence. Implementation `283de21`. |
+| D202 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/validation/files/aggregate_validation.py:440 excludes future completions including offset timestamps. See tests/test_validation_aggregation.py test_invalid_completion_time_is_not_recent. Implementation `283de21`. |
+| D203 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/validation/files/aggregate_validation.py:440 skips naive timestamps. See tests/test_validation_aggregation.py test_invalid_completion_time_is_not_recent. Implementation `283de21`. |
+| D204 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/hardware_validation/files/classify_hardware.py:253 and 378 preserve invalid provenance as blocking hardware evidence. See tests/test_hardware_validation.py test_missing_provenance_persists_blocking_hardware_evidence. Implementation `283de21`. Regression file `5901beb`. |
+| D205 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/hardware_validation/files/classify_hardware.py:26–38 and 109–113 compare canonical UUIDs for uniqueness. See tests/test_hardware_validation.py test_incomplete_or_conflicting_observations_cannot_commission. Implementation `283de21`. Regression file `5901beb`. |
+| D206 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/hardware_validation/files/classify_hardware.py:166 requires ordinals covering every expected index. See tests/test_hardware_validation.py test_incomplete_or_conflicting_observations_cannot_commission. Implementation `283de21`. Regression file `5901beb`. |
+| D207 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/hardware_validation/files/classify_hardware.py:399–400 return 4 on warning after writing evidence. playbooks/commission.yml:424–436 requires physical acceptance and a successful command. See tests/test_hardware_validation.py test_warning_preserves_evidence_and_fails_cli and test_commission_requires_physical_result_before_writes. Implementation `283de21`. Regression file `5901beb`. |
+| D208 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/hardware_inventory/files/collect_hardware.py:62–77 restrict the link exemption to approved PCI IDs. See tests/test_hardware_inventory_rocm.py test_integrated_gpu_without_link_fields. Implementation `18c29c7`. |
+| D209 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/hardware_inventory/files/collect_hardware.py:70 recognizes 3D controllers. See tests/test_hardware_inventory_rocm.py test_linked_3d_controller_is_discovered. Implementation `18c29c7`. |
+| D210 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/hardware_inventory/files/collect_hardware.py:81–82 inspect all current BAR sizes. See tests/test_hardware_inventory_rocm.py test_later_bar_current_size_counts. Implementation `18c29c7`. |
+| D211 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/hardware_inventory/files/collect_hardware.py:51–57, 266–270 and 371 derive the driver from PCI observations. See tests/test_hardware_inventory_rocm.py test_bound_driver_evidence. Implementation `18c29c7`. |
+| D212 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/hardware_inventory/files/collect_hardware.py:221–232 preserve ambiguous NPU types for rejection by roles/hardware_validation/files/classify_hardware.py:311–314. See tests/test_hardware_inventory_rocm.py test_npu_identity_requires_dsp. Implementation `18c29c7`, `283de21`. Regression file `18c29c7`. |
+| D213 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/storage/tasks/lvm.yml:68–77,114–145 checks target identity, filesystem and device before mutation. See tests/test_storage_contract.py test_mount_requires_exact_device_target_and_type test_existing_lv_requires_reliable_filesystem_probe test_storage_preflight_rejects_ambiguous_targets. Implementation `d299acb`. |
+| D214 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/storage/tasks/lvm.yml:7–8,89–103 validates integral binary units and required reserve. See tests/test_storage_contract.py test_lvm_units_and_reserve test_ansible_lvm_report_and_size. Implementation `d299acb`. |
+| D215 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/storage/tasks/lvm.yml:105–112,147–154 permits an oversized LV without shrinking. See tests/test_storage_contract.py test_oversized_lv_is_accepted_without_shrinking. Implementation `d299acb`. |
+| D216 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/storage/tasks/lvm.yml:68–77,232–270 requires unique VG and LV observations and measured capacity. See tests/test_storage_contract.py test_storage_evidence_requires_exact_volume test_storage_preflight_rejects_ambiguous_targets. Implementation `d299acb`. |
+| D168 | [B14](2026-12-15-b14-model-artifacts.md) | Local pass roles/llama_cpp_sycl/files/validate_llama.py:16–95 verifies complete, bounded responses and model identity without claiming physical acceptance. See tests/test_llama_contract.py test_sycl_readiness_never_certifies_hardware. Implementation `431bb45`. |
+| D169 | [B14](2026-12-15-b14-model-artifacts.md) | Local pass roles/llama_cpp_sycl/tasks/main.yml:247–257 creates bin before copying. See tests/test_llama_contract.py test_sycl_fresh_install_creates_bin. Implementation `431bb45`. |
+| D170 | [B14](2026-12-15-b14-model-artifacts.md) | Local pass roles/llama_cpp_sycl/tasks/main.yml:154–223 checks build inputs and invalidates incomplete stamps. See tests/test_llama_contract.py test_build_probe_requires_complete_matching_install. Implementation `431bb45`. |
+| D171 | [B14](2026-12-15-b14-model-artifacts.md) | Local pass roles/llama_cpp_sycl/tasks/main.yml:266–329 requests restart and flushes handlers before publishing provenance. See tests/test_llama_contract.py test_build_activation_precedes_provenance_and_validation. Implementation `431bb45`. |
+| D172 | [B14](2026-12-15-b14-model-artifacts.md) | Local pass roles/llama_cpp_sycl/templates/llama-server.service.j2:18 and tasks/main.yml:360 apply the null fallback. See tests/test_llama_contract.py test_sycl_default_model_and_alias. Implementation `431bb45`. |
+| D173 | [B14](2026-12-15-b14-model-artifacts.md) | Local pass roles/model_registry/tasks/download_model.yml:87–89 renders the exact URL. See tests/test_model_registry_contract.py test_registry_download_rendering. Implementation `bd86496`. |
+| D174 | [B14](2026-12-15-b14-model-artifacts.md) | Local pass roles/model_registry/tasks/download_model.yml:74–90 preserves nested case-sensitive paths. See tests/test_model_registry_contract.py test_registry_download_rendering and test_stage_preserves_case_distinct_directories. Implementation `bd86496`. |
+| D175 | [B14](2026-12-15-b14-model-artifacts.md) | Local pass roles/model_registry/tasks/download_model.yml:63–70 and 116–147 stages separately and exchanges trees. See tests/test_model_registry_contract.py test_atomic_model_directory_replacement. Implementation `bd86496`. |
+| D176 | [B14](2026-12-15-b14-model-artifacts.md) | Local pass roles/model_registry/tasks/disk_budget.yml:11–16 uses the cache filesystem. roles/model_registry/tasks/download_model.yml:30–35 rejects absent capacity evidence. See tests/test_model_registry_contract.py test_cache_capacity_uses_actual_path, test_fractional_cache_headroom and test_download_requires_observed_capacity. Implementation `bd86496`. |
+| D177 | [B14](2026-12-15-b14-model-artifacts.md) | Local pass roles/model_registry/tasks/prune_model_revisions.yml:31–42 prioritizes the selected revision. See tests/test_model_registry_contract.py test_rollback_reserves_slot_for_selected_revision and test_rollback_preserves_revision_with_redundant_separators. Implementation `bd86496`. |
+| D178 | [B14](2026-12-15-b14-model-artifacts.md) | Local pass roles/model_registry/tasks/read_stamps.yml:12–30 checks managed stamps and regular artifacts without symlink substitution. See tests/test_model_registry_contract.py test_managed_stamps_require_complete_revision. Implementation `bd86496`. |
+| D179 | [B14](2026-12-15-b14-model-artifacts.md) | Local pass filter_plugins/aihost_validators.py:199–204 binds hashes to paths. See tests/test_model_registry_contract.py test_model_paths_and_hashes_form_pairs. Implementation `bd86496`. |
+| D013 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/runtime.py:1179–1186, 1794–1813 and 2858–2876 replans reduced context. See tests/test_gateway_fast_admission.py test_grant_rechecks_worker_before_dispatch and test_shadow_grant_rechecks_worker, plus test_changed_grant_still_serves_when_possible. Implementation `345bf96`. Regression file `b76e390`. |
+| D014 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/runtime.py:1179–1186, 1794–1813 and 2858–2876 rejects unhealthy grants. See tests/test_gateway_fast_admission.py test_grant_rechecks_worker_before_dispatch and test_shadow_grant_rechecks_worker, plus test_changed_grant_still_serves_when_possible. Implementation `345bf96`. Regression file `b76e390`. |
+| D026 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/routing.py:496–515 excludes open pools before load ranking. See tests/test_smart_gateway_enterprise.py test_open_pool_cannot_win_strategy. Implementation `345bf96`. Regression file `32681e9`. |
+| D031 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/circuit_breaker.py:176–183 resets closed failure history. See tests/test_smart_gateway_enterprise.py test_reset_closed_breaker_starts_new_failure_sequence. Implementation `345bf96`. Regression file `32681e9`. |
+| D227 | [B15](2026-12-15-b15-eligibility.md) | Local pass roles/qualification_canary/files/canary.py:14–23, 48–69 verifies model, served identity and a single OK completion. See tests/test_ops_guards.py test_canary_validates_actual_http_completion and test_canary_requires_complete_identity_before_probe. Implementation `3c10f49`. |
+| D228 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/engines.py:35–41 compares both peer IDs and roles/qualification_canary/files/canary.py:82–87 rejects partial pairs. See tests/test_ops_guards.py test_peer_renewal_cannot_follow_identity_change, test_canary_rejects_partial_peer_identity and test_canary_requires_single_component_worker_id. Implementation `345bf96`, `3c10f49`. Regression file `3c10f49`. |
+| D229 | [B15](2026-12-15-b15-eligibility.md) | Local pass roles/qualification_canary/files/canary.py:107 rejects empty routes. See tests/test_ops_guards.py test_empty_canary_routes_fail. Implementation `3c10f49`. |
+| D230 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/health.py:73–76, 202–205, 295 and runtime.py:1118 reject stale observations. See tests/test_orchestrator_observability.py test_stale_observation_blocks_dispatch_until_refreshed and test_clock_adjustment_cannot_extend_health. Implementation `345bf96`. Regression file `8bb5db8`. |
+| D231 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/health.py:153–171 serializes state and registry updates. See tests/test_orchestrator_observability.py test_health_updates_cannot_overtake_registry_write. Implementation `345bf96`. Regression file `8bb5db8`. |
+| D232 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/runtime.py:581–584 and health.py:327–342 require eligible workers for readiness. See tests/test_orchestrator_observability.py test_expired_worker_is_not_a_ready_route and test_last_worker_drain_and_return_change_readiness. Implementation `345bf96`. Regression file `8bb5db8`. |
+| D233 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/runtime.py:1179–1186, 1794–1813 and 2858–2876 rechecks health before dispatch. See tests/test_gateway_fast_admission.py test_grant_rechecks_worker_before_dispatch and test_shadow_grant_rechecks_worker, plus test_changed_grant_still_serves_when_possible. Implementation `345bf96`. Regression file `b76e390`. |
+| D234 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/runtime.py:1179–1186, 1794–1813 and 2858–2876 drops requests exceeding updated capacity. See tests/test_gateway_fast_admission.py test_grant_rechecks_worker_before_dispatch and test_shadow_grant_rechecks_worker, plus test_changed_grant_still_serves_when_possible. Implementation `345bf96`. Regression file `b76e390`. |
+| D235 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/runtime.py:1179–1186, 1794–1813 and 2858–2876 rejects expired qualifications. See tests/test_gateway_fast_admission.py test_grant_rechecks_worker_before_dispatch and test_shadow_grant_rechecks_worker. Implementation `345bf96`. Regression file `b76e390`. |
+| D326 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/routing.py:496–515 filters before cost ranking. See tests/test_smart_gateway_enterprise.py test_open_pool_cannot_win_strategy and test_pool_breaker_blocks_dispatch_even_when_worker_is_closed. Implementation `345bf96`. Regression file `32681e9`. |
+| D327 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/routing.py:496–515 filters before load ranking. See tests/test_smart_gateway_enterprise.py test_open_pool_cannot_win_strategy. Implementation `345bf96`. Regression file `32681e9`. |
+| D328 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/routing.py:357 rejects invalid explicit IDs. See tests/test_smart_gateway_enterprise.py test_invalid_explicit_route_id. Implementation `345bf96`. Regression file `32681e9`. |
+| D329 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/runtime.py:1836–1837 reports breaker fallback. See tests/test_smart_gateway_enterprise.py test_circuit_breaker_fast_failover_to_fallback. Implementation `345bf96`. Regression file `32681e9`. |
+| D330 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/runtime.py:2722 credits validated responses. See tests/test_smart_gateway_enterprise.py test_recovery_credit_requires_current_valid_probe. Implementation `345bf96`. Regression file `32681e9`. |
+| D331 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/circuit_breaker.py:91–94,116,137 excludes earlier recovery intervals. See tests/test_smart_gateway_enterprise.py test_recovery_credit_requires_current_valid_probe and test_late_pretrip_failure_cannot_restart_recovery. Implementation `345bf96`. Regression file `32681e9`. |
+| D332 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/circuit_breaker.py:116,137,176–183 isolates reset from earlier calls. See tests/test_smart_gateway_enterprise.py test_manual_reset_isolates_inflight_results and test_reset_closed_breaker_starts_new_failure_sequence. Implementation `345bf96`. Regression file `32681e9`. |
+| D333 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/capacity.py:118–127 publishes mismatches before evidence writes. See tests/test_orchestrator_observability.py test_capacity_mismatch_survives_evidence_failure. Implementation `345bf96`. Regression file `8bb5db8`. |
+| D334 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/health.py:153–171 serializes both observation orders. See tests/test_orchestrator_observability.py test_health_updates_cannot_overtake_registry_write. Implementation `345bf96`. Regression file `8bb5db8`. |
+| D335 | [B15](2026-12-15-b15-eligibility.md) | Local pass orchestrator_runtime/health.py:207–236 separates recovery actions from evidence. See tests/test_orchestrator_observability.py test_recovery_evidence_alone_is_not_an_action and test_blank_recovery_command_is_inactive. Implementation `345bf96`. Regression file `8bb5db8`. |
+| D477 | [B15](2026-12-15-b15-eligibility.md) | Local pass roles/qualification_canary/files/canary.py:55–69 rejects errors, refusals and tool or function calls. See tests/test_ops_guards.py test_canary_validates_actual_http_completion. Implementation `3c10f49`. |
+| D478 | [B15](2026-12-15-b15-eligibility.md) | Local pass roles/qualification_canary/files/canary.py:93–94 and orchestrator_runtime/engines.py:39 bind remote identities. See tests/test_ops_guards.py test_peer_renewal_cannot_follow_identity_change. Implementation `345bf96`, `3c10f49`. Regression file `3c10f49`. |
+| D479 | [B15](2026-12-15-b15-eligibility.md) | Local pass roles/qualification_canary/tasks/main.yml:2–13 and 48–53 clear selection and stop scheduling. See tests/test_ops_guards.py test_canary_scheduling_tracks_current_selection. Implementation `3c10f49`. |
+| D025 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/runtime.py:1511–1519 separates retries and previous outcomes. See tests/test_response_cache.py test_warm_cache_respects_escalation. Implementation `345bf96`. Regression file `7a63701`. |
+| D028 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/runtime.py:1544 indexes feedback for fresh cache hit IDs. See tests/test_response_cache.py test_cache_hit_accepts_feedback. Implementation `345bf96`. Regression file `7a63701`. |
+| D029 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/runtime.py:922–975 preserves first feedback across races and completion replays. See tests/test_response_cache.py test_concurrent_feedback_counts_once and test_replayed_completion_cannot_reset_retained_feedback. Implementation `345bf96`. Regression file `7a63701`. |
+| D255 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/cache.py:282–287 excludes action responses. See tests/test_response_cache.py test_provider_actions_never_replayed. Implementation `345bf96`. Regression file `7a63701`. |
+| D256 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/runtime.py:1507–1519 keys on the public alias. See tests/test_response_cache.py test_retired_public_alias_misses_cache. Implementation `345bf96`. Regression file `7a63701`. |
+| D257 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/runtime.py:1504–1544 and 1896–1912 preserve serving headers. See tests/test_response_cache.py test_cache_hit_preserves_serving_headers. Implementation `345bf96`. Regression file `7a63701`. |
+| D258 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/cache.py:302–311 removes expired entries before LRU eviction. See tests/test_response_cache.py test_expired_mru_evicted_before_live_lru. Implementation `345bf96`. Regression file `7a63701`. |
+| D319 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/runtime.py:1511–1519 separates retries and previous outcomes. See tests/test_response_cache.py test_warm_cache_respects_escalation. Implementation `345bf96`. Regression file `7a63701`. |
+| D320 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/runtime.py:1512 includes session affinity. See tests/test_response_cache.py test_canary_cache_is_scoped_to_session. Implementation `345bf96`. Regression file `7a63701`. |
+| D321 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/runtime.py:1544 indexes feedback for fresh cache hit IDs. See tests/test_response_cache.py test_cache_hit_accepts_feedback. Implementation `345bf96`. Regression file `7a63701`. |
+| D322 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/runtime.py:1504–1544 and 1896–1912 preserve serving headers. See tests/test_response_cache.py test_cache_hit_preserves_serving_headers. Implementation `345bf96`. Regression file `7a63701`. |
+| D323 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/runtime.py:922–975 preserves first feedback across races and completion replays. See tests/test_response_cache.py test_concurrent_feedback_counts_once and test_replayed_completion_cannot_reset_retained_feedback. Implementation `345bf96`. Regression file `7a63701`. |
+| D324 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/runtime.py:940–950 writes evidence before changing totals. See tests/test_response_cache.py test_failed_outcome_write_leaves_no_routing_effect. Implementation `345bf96`. Regression file `7a63701`. |
+| D325 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/runtime.py:922–975 separates client IDs. See tests/test_response_cache.py test_outcomes_are_client_scoped_and_once_only. Implementation `345bf96`. Regression file `7a63701`. |
+| D372 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/runtime.py:1511–1519 separates retries and previous outcomes. See tests/test_response_cache.py test_warm_cache_respects_escalation. Implementation `345bf96`. Regression file `7a63701`. |
+| D373 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/runtime.py:1511–1519 separates retries and previous outcomes. See tests/test_response_cache.py test_warm_cache_respects_escalation. Implementation `345bf96`. Regression file `7a63701`. |
+| D374 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/runtime.py:1512 includes session affinity. See tests/test_response_cache.py test_canary_cache_is_scoped_to_session. Implementation `345bf96`. Regression file `7a63701`. |
+| D375 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/cache.py:282–287 excludes action responses. See tests/test_response_cache.py test_provider_actions_never_replayed. Implementation `345bf96`. Regression file `7a63701`. |
+| D376 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/runtime.py:1089–1094 defaults the automatic routing reason. See tests/test_response_cache.py test_custom_auto_rule. Implementation `345bf96`. Regression file `7a63701`. |
+| D437 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/runtime.py:1511–1519 separates retries and previous outcomes. See tests/test_response_cache.py test_warm_cache_respects_escalation. Implementation `345bf96`. Regression file `7a63701`. |
+| D438 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/runtime.py:753–755 resets the namespace and cache on reload. See tests/test_response_cache.py test_warm_cache_respects_escalation. Implementation `345bf96`. Regression file `7a63701`. |
+| D439 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/cache.py:282–287 excludes action responses. See tests/test_response_cache.py test_provider_actions_never_replayed. Implementation `345bf96`. Regression file `7a63701`. |
+| D440 | [B16](2026-12-15-b16-cache-outcomes.md) | Local pass orchestrator_runtime/runtime.py:1544 indexes feedback for fresh cache hit IDs. See tests/test_response_cache.py test_cache_hit_accepts_feedback. Implementation `345bf96`. Regression file `7a63701`. |
+| D024 | [B17](2026-12-15-b17-provider-streams.md) | Local pass chat_contract.py:8–43, asgi.py:434 and server.py:518. Baseline added spurious intervals. Both transports now skip protocol-only deltas and record pre-output resets without inventing timings. See tests/test_tiered_quotas.py `test_stream_timing_ignores_empty_and_terminal_frames` and `test_empty_tool_fragments_preserve_stream_timing`. Implementation `345bf96`. Regression file `cc8348a`. |
+| D240 | [B17](2026-12-15-b17-provider-streams.md) | Local pass orchestrator_runtime/stream_adapter.py:378–379. Baseline accepted late content, stop or both after length. Each now raises ProviderError before the second callback. See tests/test_gateway_provider_adapter_contract.py `test_terminal_choice_blocks_further_delivery`. Implementation `345bf96`. Regression file `f477d32`. |
+| D241 | [B17](2026-12-15-b17-provider-streams.md) | Local runtime pass runtime.py:2505–2518. Baseline accepted malformed arguments under stop and content_filter. Both now return blocked with HTTP status 502 and no tool callback. See tests/test_orchestrator_runtime.py `test_malformed_calls_rejected_despite_finish`. Implementation `345bf96`. Regression file `478f228`. |
+| D242 | [B17](2026-12-15-b17-provider-streams.md) | Local runtime pass runtime.py:2301–2306,2670–2674. Baseline published malformed tools. Callbacks now receive no calls before validation. See tests/test_orchestrator_runtime.py `test_malformed_calls_never_published`. Implementation `345bf96`. Regression file `478f228`. |
+| D243 | [B17](2026-12-15-b17-provider-streams.md) | Local runtime pass runtime.py:2495–2502. Baseline raised TypeError for list and dictionary finishes. Both now return 502. See tests/test_orchestrator_runtime.py `test_nonscalar_finish_blocks_otherwise_valid_tools`. Implementation `345bf96`. Regression file `478f228`. |
+| D305 | [B17](2026-12-15-b17-provider-streams.md) | Local pass orchestrator_runtime/stream_adapter.py:378–379. Baseline accepted late content, stop or both after length. Each now raises ProviderError before the second callback. See tests/test_gateway_provider_adapter_contract.py `test_terminal_choice_blocks_further_delivery`. Implementation `345bf96`. Regression file `f477d32`. |
+| D306 | [B17](2026-12-15-b17-provider-streams.md) | Local runtime pass runtime.py:2299–2300. Baseline retried once. Interruption following a tool fragment now blocks without retry. See tests/test_orchestrator_runtime.py `test_tool_fragment_prevents_failover`. Implementation `345bf96`. Regression file `478f228`. |
+| D307 | [B17](2026-12-15-b17-provider-streams.md) | Local pass stream_adapter.py:354–365. Baseline accepted DONE at 48 ms against 10 ms. Late completion now times out. See tests/test_streaming_backpressure.py `test_expiry_during_queue_read`. Implementation `345bf96`. Regression file `45dfcf9`. |
+| D308 | [B17](2026-12-15-b17-provider-streams.md) | Local runtime pass runtime.py:2505–2518. Baseline accepted malformed arguments under stop and content_filter. Both now return blocked with HTTP status 502 and no tool callback. See tests/test_orchestrator_runtime.py `test_malformed_calls_rejected_despite_finish`. Implementation `345bf96`. Regression file `478f228`. |
+| D309 | [B17](2026-12-15-b17-provider-streams.md) | Local runtime pass runtime.py:2520–2521. Baseline replaced content_filter with tool_calls. The original finish and termination header now survive with calls suppressed. See tests/test_orchestrator_runtime.py `test_incomplete_tool_generation`. Implementation `345bf96`. Regression file `478f228`. |
+| D310 | [B17](2026-12-15-b17-provider-streams.md) | Local runtime pass runtime.py:2301–2306,2670–2674. Baseline published malformed tools. Callbacks now receive no calls before validation. See tests/test_orchestrator_runtime.py `test_malformed_calls_never_published`. Implementation `345bf96`. Regression file `478f228`. |
+| D311 | [B17](2026-12-15-b17-provider-streams.md) | Local runtime pass runtime.py:72–94. Baseline accepted nine invalid cases including absent, empty and blank identity fields. All now return 502 without publication. See tests/test_orchestrator_runtime.py `test_unusable_call_identity_or_arguments`. Implementation `345bf96`. Regression file `478f228`. |
+| D358 | [B17](2026-12-15-b17-provider-streams.md) | Local runtime pass runtime.py:2505–2518. Baseline accepted malformed arguments under stop and content_filter. Both now return blocked with HTTP status 502 and no tool callback. See tests/test_orchestrator_runtime.py `test_malformed_calls_rejected_despite_finish`. Implementation `345bf96`. Regression file `478f228`. |
+| D359 | [B17](2026-12-15-b17-provider-streams.md) | Local runtime pass runtime.py:2520–2521. Baseline replaced content_filter with tool_calls. The original finish and termination header now survive with calls suppressed. See tests/test_orchestrator_runtime.py `test_incomplete_tool_generation`. Implementation `345bf96`. Regression file `478f228`. |
+| D360 | [B17](2026-12-15-b17-provider-streams.md) | Local runtime pass runtime.py:72–94. Baseline accepted nine invalid cases including absent, empty and blank identity fields. All now return 502 without publication. See tests/test_orchestrator_runtime.py `test_unusable_call_identity_or_arguments`. Implementation `345bf96`. Regression file `478f228`. |
+| D361 | [B17](2026-12-15-b17-provider-streams.md) | Local runtime pass runtime.py:2495–2502. Baseline raised TypeError for list and dictionary finishes. Both now return 502. See tests/test_orchestrator_runtime.py `test_nonscalar_finish_blocks_otherwise_valid_tools`. Implementation `345bf96`. Regression file `478f228`. |
+| D362 | [B17](2026-12-15-b17-provider-streams.md) | Local runtime pass runtime.py:2301–2306,2670–2674. Baseline published malformed tools. Callbacks now receive no calls before validation. See tests/test_orchestrator_runtime.py `test_malformed_calls_never_published`. Implementation `345bf96`. Regression file `478f228`. |
+| D363 | [B17](2026-12-15-b17-provider-streams.md) | Local pass orchestrator_runtime/stream_adapter.py:378–379. Baseline accepted late content, stop or both after length. Each now raises ProviderError before the second callback. See tests/test_gateway_provider_adapter_contract.py `test_terminal_choice_blocks_further_delivery`. Implementation `345bf96`. Regression file `f477d32`. |
+| D364 | [B17](2026-12-15-b17-provider-streams.md) | Local pass orchestrator_runtime/stream_adapter.py:29–52,400. Baseline overwrote IDs at a shared index. Conflicting IDs now fail before delivery. Matching IDs still produce one get_time call. See tests/test_gateway_provider_adapter_contract.py `test_conflicting_tool_ids_with_split_names`, `test_invalid_tool_fragment_rejected_before_delivery`. Implementation `345bf96`. Regression file `f477d32`. |
+| D432 | [B17](2026-12-15-b17-provider-streams.md) | Local runtime pass runtime.py:2301–2306,2670–2674. Baseline published malformed tools. Callbacks now receive no calls before validation. See tests/test_orchestrator_runtime.py `test_malformed_calls_never_published`. Implementation `345bf96`. Regression file `478f228`. |
+| D433 | [B17](2026-12-15-b17-provider-streams.md) | Local runtime pass runtime.py:2505–2518. Baseline accepted malformed arguments under stop and content_filter. Both now return blocked with HTTP status 502 and no tool callback. See tests/test_orchestrator_runtime.py `test_malformed_calls_rejected_despite_finish`. Implementation `345bf96`. Regression file `478f228`. |
+| D434 | [B17](2026-12-15-b17-provider-streams.md) | Local runtime pass runtime.py:72–94. Baseline accepted nine invalid cases including absent, empty and blank identity fields. All now return 502 without publication. See tests/test_orchestrator_runtime.py `test_unusable_call_identity_or_arguments`. Implementation `345bf96`. Regression file `478f228`. |
+| D435 | [B17](2026-12-15-b17-provider-streams.md) | Local pass orchestrator_runtime/stream_adapter.py:29–52,400. Baseline overwrote IDs at a shared index. Conflicting IDs now fail before delivery. Matching IDs still produce one get_time call. See tests/test_gateway_provider_adapter_contract.py `test_conflicting_tool_ids_with_split_names`, `test_invalid_tool_fragment_rejected_before_delivery`. Implementation `345bf96`. Regression file `f477d32`. |
+| D436 | [B17](2026-12-15-b17-provider-streams.md) | Local pass orchestrator_runtime/stream_adapter.py:378–379. Baseline accepted late content, stop or both after length. Each now raises ProviderError before the second callback. See tests/test_gateway_provider_adapter_contract.py `test_terminal_choice_blocks_further_delivery`. Implementation `345bf96`. Regression file `f477d32`. |
+| D491 | [B17](2026-12-15-b17-provider-streams.md) | Local runtime pass runtime.py:2301–2306,2670–2674. Baseline published malformed tools. Callbacks now receive no calls before validation. See tests/test_orchestrator_runtime.py `test_malformed_calls_never_published`. ASGI pass in tests/test_streaming_backpressure.py `test_responses_tool_terminal`. Malformed tool_calls now fail without publishing items or arguments. Implementation `345bf96`. Regression file `45dfcf9`, `478f228`. |
+| D492 | [B17](2026-12-15-b17-provider-streams.md) | Local runtime pass runtime.py:2505–2518. Baseline accepted malformed arguments under stop and content_filter. Both now return blocked with HTTP status 502 and no tool callback. See tests/test_orchestrator_runtime.py `test_malformed_calls_rejected_despite_finish`. ASGI pass in tests/test_streaming_backpressure.py `test_responses_tool_terminal`. Malformed stop now ends in response.failed with invalid_provider_response. Implementation `345bf96`. Regression file `45dfcf9`, `478f228`. |
+| D493 | [B17](2026-12-15-b17-provider-streams.md) | Local runtime pass runtime.py:2520–2521. Baseline replaced content_filter with tool_calls. The original finish and termination header now survive with calls suppressed. See tests/test_orchestrator_runtime.py `test_incomplete_tool_generation`. ASGI pass in tests/test_streaming_backpressure.py `test_responses_tool_terminal`. Filtered calls now end in response.incomplete with reason content_filter and empty output. Implementation `345bf96`. Regression file `45dfcf9`, `478f228`. |
+| D494 | [B17](2026-12-15-b17-provider-streams.md) | Local pass asgi.py:550–564. Baseline emitted no failure. Both cancellation paths now emit one terminal failure with partial text. See tests/test_streaming_backpressure.py `test_connected_responses_stream_ends_after_cancellation`. Implementation `345bf96`. Regression file `45dfcf9`. |
+| D495 | [B17](2026-12-15-b17-provider-streams.md) | Local pass responses.py:338–341. Baseline retained in_progress. Serialized reasoning, message and function items now retain IDs and become incomplete. See tests/test_streaming_backpressure.py `test_failed_stream_marks_all_partial_items_incomplete`. Implementation `345bf96`. Regression file `45dfcf9`. |
+| D496 | [B17](2026-12-15-b17-provider-streams.md) | Local pass orchestrator_runtime/stream_adapter.py:378–379. Baseline accepted late content, stop or both after length. Each now raises ProviderError before the second callback. See tests/test_gateway_provider_adapter_contract.py `test_terminal_choice_blocks_further_delivery`. Implementation `345bf96`. Regression file `f477d32`. |
+| D497 | [B17](2026-12-15-b17-provider-streams.md) | Local pass token_budget.py:60. Baseline estimated zero tokens. The estimate is now three and exact usage still takes priority. See tests/test_streaming_backpressure.py `test_reasoning_only_completion_accounting`. Implementation `345bf96`. Regression file `45dfcf9`. |
+| D498 | [B17](2026-12-15-b17-provider-streams.md) | Local pass stream_adapter.py:196–200,412. Baseline suppressed enabled reasoning. Peer requests now preserve the effective toggle without forwarding template options. See tests/test_streaming_backpressure.py `test_peer_preserves_effective_thinking_policy`. Implementation `345bf96`. Regression file `45dfcf9`. |
+| D499 | [B17](2026-12-15-b17-provider-streams.md) | Local pass orchestrator_runtime/stream_adapter.py:16–26,405–408. Baseline replaced exact usage with the last trailer. Empty, detail-only and malformed updates now preserve earlier counts while valid details merge. See tests/test_gateway_provider_adapter_contract.py `test_split_tool_and_usage_after_terminal`, `test_usage_details_trailer_preserves_exact_counts`, `test_usage_trailers_preserve_exact_counts_and_merge_details`. Implementation `345bf96`. Regression file `f477d32`. |
+| D002 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:368–381 rejects filtered, truncated, tool-only or blank summaries. See tests/test_responses_endpoint.py test_compaction_rejects_unusable_summary. Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D003 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:405–421 retains linked turns and rejects a missing safe prefix. See tests/test_responses_endpoint.py test_single_turn_with_pending_call_rejected_before_dispatch. Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D004 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:368–381 rejects filtered, truncated, tool-only or blank summaries. See tests/test_responses_endpoint.py test_compaction_rejects_unusable_summary. Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D006 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:207–209 rejects non-object text. See tests/test_responses_endpoint.py test_non_object_text_rejected. Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D312 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:405–421 retains linked turns and rejects a missing safe prefix. See tests/test_responses_endpoint.py test_single_turn_with_pending_call_rejected_before_dispatch. Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D313 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:368–381 rejects filtered, truncated, tool-only or blank summaries. See tests/test_responses_endpoint.py test_compaction_rejects_unusable_summary. Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D314 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:220–240 derives consistent token counts or returns null. See tests/test_responses_endpoint.py test_partial_usage. Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D315 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:220–240 derives consistent token counts or returns null. See tests/test_responses_endpoint.py test_partial_usage. Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D365 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:159–165 excludes request instructions from new history. See tests/test_responses_endpoint.py test_chained_instructions_are_turn_local. Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D366 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:405–421 retains linked turns and rejects a missing safe prefix. See tests/test_responses_endpoint.py test_single_turn_cannot_be_summarized_away. Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D367 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:368–381 rejects filtered, truncated, tool-only or blank summaries. See tests/test_responses_endpoint.py test_compaction_rejects_unusable_summary. Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D368 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:330–336 preserves successful generation after a database write failure. See tests/test_responses_endpoint.py test_locked_history_still_delivers_completion. Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D483 | [B18](2026-12-15-b18-responses.md) | Local pass scripts/aihost-local-failover:28,74–78 rejects standby chains before forwarding and permits full replay. See tests/test_gateway_failover.py test_loom_chain_requires_explicit_replay_on_standby. Implementation `3a816b6`. |
+| D484 | [B18](2026-12-15-b18-responses.md) | Local pass scripts/aihost-local-failover:16–20,85–89 forwards scheduling, affinity and retry controls. See tests/test_gateway_failover.py test_proxy_preserves_dispatch_controls. Implementation `3a816b6`. |
+| D485 | [B18](2026-12-15-b18-responses.md) | Local pass scripts/aihost-local-failover:21–24,92–95 returns routing and termination headers. See tests/test_gateway_failover.py test_proxy_preserves_result_metadata. Implementation `3a816b6`. |
+| D486 | [B18](2026-12-15-b18-responses.md) | Local pass scripts/aihost-local-failover:85–95 preserves request IDs on dispatch and upstream responses. See tests/test_gateway_failover.py test_proxy_preserves_caller_request_id. Implementation `3a816b6`. |
+| D487 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:159–165 excludes request instructions from new history. See tests/test_responses_endpoint.py test_chained_instructions_are_turn_local. Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D488 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:368–381 rejects filtered, truncated, tool-only or blank summaries. See tests/test_responses_endpoint.py test_compaction_rejects_unusable_summary. Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D489 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:368–381 rejects filtered, truncated, tool-only or blank summaries. See tests/test_responses_endpoint.py test_compaction_rejects_unusable_summary. Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D490 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:405–421 retains linked turns and rejects a missing safe prefix. See tests/test_responses_endpoint.py test_single_turn_cannot_be_summarized_away. Implementation `345bf96`. Regression file `a7c1fd6`. |
+| D259 | [B19](2026-12-15-b19-registry.md) | Local pass orchestrator_runtime/runtime.py:740–755 validates clients before replacing routes or clearing cache. See tests/test_client_telemetry_api.py test_invalid_clients_leave_cached_and_uncached_route_unchanged. Implementation `345bf96`. Regression file `b56cbb4`. |
+| D447 | [B19](2026-12-15-b19-registry.md) | Local pass orchestrator_runtime/clients.py:427–435 retains pending usage across credential rotation. See tests/test_client_telemetry_api.py test_reload_preserves_pending_tokens. Implementation `345bf96`. Regression file `b56cbb4`. |
+| D448 | [B19](2026-12-15-b19-registry.md) | Local pass orchestrator_runtime/clients.py:427–435 retains exhausted rate buckets across credential rotation. See tests/test_client_telemetry_api.py test_reload_keeps_exhausted_rate_limit. Implementation `345bf96`. Regression file `b56cbb4`. |
+| D449 | [B19](2026-12-15-b19-registry.md) | Local pass orchestrator_runtime/runtime.py:740–755 validates clients before replacing routes or clearing cache. See tests/test_client_telemetry_api.py test_invalid_clients_leave_cached_and_uncached_route_unchanged. Implementation `345bf96`. Regression file `b56cbb4`. |
+| D450 | [B19](2026-12-15-b19-registry.md) | Local pass orchestrator_runtime/telemetry.py:368–380 scopes shared request IDs to each client. See tests/test_client_telemetry_api.py test_shared_request_id_is_scoped_to_client. Implementation `345bf96`. Regression file `b56cbb4`. |
+| D451 | [B19](2026-12-15-b19-registry.md) | Local pass orchestrator_runtime/telemetry.py:370–372 refreshes eviction order on update. See tests/test_client_telemetry_api.py test_update_refreshes_telemetry_eviction_order. Implementation `345bf96`. Regression file `b56cbb4`. |
+| D042 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass evaluations/qualify_single_host.py:31,271,325,360 enforces a feasible completion threshold before workload startup. See tests/test_single_host_qualification.py test_soak_duration_checked_before_credentials, test_impossible_soak_rejected_before_monitor_start and test_every_supported_soak_duration_fits_the_request_budget. Implementation `34582b1`. |
+| D049 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass scripts/validate_contract.py:333,350,527 requires interrupted runs to be incomplete. See tests/test_capability_mix_research_contract.py test_contradictory_benchmark_rejected (interrupted cases). Implementation `a97a7ad`. Regression file `ce0d798`. |
+| D050 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass scripts/validate_contract.py:335,350,527 rejects VALID with failure reasons. See tests/test_capability_mix_research_contract.py test_contradictory_benchmark_rejected (failure cases). Implementation `a97a7ad`. Regression file `ce0d798`. |
+| D051 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass evaluations/capability_mix/orchestration_probe.py:46–65 checks the calculator expression before fixture delivery. See tests/test_capability_mix_research_contract.py test_calculator_call_requires_requested_expression and test_invalid_expression_never_receives_fixture_result. Implementation `ce0d798`. |
+| D052 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass evaluations/capability_mix/orchestration_probe.py:67–70 matches the complete answer. See tests/test_capability_mix_research_contract.py test_calculator_integer_answer. Implementation `ce0d798`. |
+| D053 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass evaluations/capability_mix/orchestration_probe.py:88 requires a nonblank stopping rule. See tests/test_capability_mix_research_contract.py test_route_requires_explicit_stopping_rule. Implementation `ce0d798`. |
+| D054 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass evaluations/cais/run_qualification.py:87–118,166 checks policy shape and endpoint observations. See tests/test_capability_mix_research_contract.py test_cais_rejects_reasoning_drift_before_bundle and test_cais_malformed_reasoning_never_reaches_gateway. Implementation `ce0d798`. |
+| D055 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:1887–1890,1913–1921 uses measured GPU and RAM peaks and leaves unknown prompt throughput unavailable. See tests/test_benchmark_remediation.py test_real_benchmark_report. Implementation `09a4c50`. |
+| D056 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:1782–1837 stops dispatch while retaining in-flight results. See tests/test_benchmark_remediation.py test_abort_during_request_preserves_only_started_work and test_concurrent_abort_preserves_both_started_attempts. Implementation `09a4c50`. |
+| D057 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:344–386 latches sensor and card loss. See tests/test_benchmark_remediation.py test_peak_and_sensor_loss_survive_recovery. Implementation `09a4c50`. |
+| D058 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:344–386 retains peak temperature. See tests/test_benchmark_remediation.py test_peak_and_sensor_loss_survive_recovery. Implementation `09a4c50`. |
+| D059 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:1793–1806,1891–1893 invalidates mixed outcomes. See tests/test_benchmark_remediation.py test_mixed_failures_keep_attempt_metadata. Implementation `09a4c50`. |
+| D060 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:1428–1442 labels transport-only success response_received. See tests/test_benchmark_remediation.py test_real_benchmark_report. Implementation `09a4c50`. |
+| D061 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:656–685,1639 preserves llama.cpp sample class and requires a terminal stop. See tests/test_benchmark_remediation.py test_llama_time_to_first_content_and_metadata and test_llama_only_completed_streams_count_as_measured. Implementation `09a4c50`. |
+| D062 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:484–514,591 rejects invalid terminal events and incomplete streams. See tests/test_benchmark_remediation.py test_stream_needs_terminal_event and test_invalid_vllm_terminal_cannot_be_rescued_by_done. Implementation `09a4c50`. |
+| D063 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass scripts/worker_watchdog.py:245–255. Baseline returned zero after cycle errors. Single runs now exit 1 on cycle or evidence failure. Continuous mode retries. See tests/test_worker_watchdog.py `test_once_exit_reflects_cycle_completion`, `test_once_fails_when_cycle_cannot_append_evidence`, `test_continuous_watchdog_retries_after_cycle_error`. Implementation `519cd33`. |
+| D104 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass scripts/validate_contract.py:335 rejects explicit failure reasons for VALID results. See tests/test_contract_validation.py test_cli_rejects_correctness_failure_on_pass. Implementation `a97a7ad`. |
+| D105 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass scripts/validate_contract.py:333 requires interrupted executions to be incomplete. See tests/test_contract_validation.py test_cli_rejects_interrupted_pass. Implementation `a97a7ad`. |
+| D106 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass scripts/validate_contract.py:392–427 rejects simulated success for physical runs and verifies model bindings. See tests/test_contract_validation.py test_cli_rejects_wrong_observed_model and test_physical_card_cannot_claim_simulated_success. Implementation `a97a7ad`. |
+| D107 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass scripts/validate_contract.py:181,223–247 reconciles every recap total against individual hosts. See tests/test_contract_validation.py test_cli_rejects_hidden_host_failure and test_evidence_reconciles_every_host_counter. Implementation `a97a7ad`. |
+| D108 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:1782–1837 stops dispatch while retaining in-flight results. See tests/test_benchmark_remediation.py test_abort_during_request_preserves_only_started_work and test_concurrent_abort_preserves_both_started_attempts. Implementation `09a4c50`. |
+| D109 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:656–685,1639 preserves llama.cpp sample class and requires a terminal stop. See tests/test_benchmark_remediation.py test_llama_time_to_first_content_and_metadata and test_llama_only_completed_streams_count_as_measured. Implementation `09a4c50`. |
+| D110 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:484–514,591 rejects invalid terminal events and incomplete streams. See tests/test_benchmark_remediation.py test_stream_needs_terminal_event and test_invalid_vllm_terminal_cannot_be_rescued_by_done. Implementation `09a4c50`. |
+| D111 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:1843–1844,2112–2124 writes raw telemetry JSONL. See tests/test_benchmark_remediation.py test_cli_persists_sampled_telemetry. Implementation `09a4c50`. |
+| D112 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:1847–1864 compares final service identity. See tests/test_benchmark_remediation.py test_identity_drift_invalidates_completed_work. Implementation `09a4c50`. |
+| D113 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:1728–1748 includes the marker in the tokenized and hashed prompt. See tests/test_benchmark_remediation.py test_mixed_sentinel_results_and_final_workload. Implementation `09a4c50`. |
+| D114 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:479–481,584,692,1191 counts direct and wrapped timeouts. See tests/test_benchmark_remediation.py test_transport_timeout_counter. Implementation `09a4c50`. |
+| D115 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:638 checks the marker prefix. See tests/test_benchmark_remediation.py test_marker_must_be_prefix. Implementation `09a4c50`. |
+| D180 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:1782–1837 stops dispatch while retaining in-flight results. See tests/test_benchmark_remediation.py test_abort_during_request_preserves_only_started_work and test_concurrent_abort_preserves_both_started_attempts. Implementation `09a4c50`. |
+| D181 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:1770–1837 limits dispatch and freezes evidence on deadline. See tests/test_benchmark_remediation.py test_execution_deadline_retains_completed_and_bounds_stalled_request. Implementation `09a4c50`. |
+| D182 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:1793–1806,1891–1893 preserves attempt ID and warmup classification on exception. See tests/test_benchmark_remediation.py test_mixed_failures_keep_attempt_metadata. Implementation `09a4c50`. |
+| D183 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:1843–1844,2112–2124 writes raw telemetry JSONL. See tests/test_benchmark_remediation.py test_cli_persists_sampled_telemetry. Implementation `09a4c50`. |
+| D184 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/tasks/main.yml:60,145–165 resets the schedule and indexes actual command outputs in order. See tests/test_benchmark_contract.py test_scheduled_index_matches_rendered_outputs. Implementation `4c9b5b3`. |
+| D185 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass filter_plugins/aihost_validators.py:208–221,256–260,292–304 validates numeric sizing and excludes invalid variants. See tests/test_benchmark_contract.py test_invalid_catalog_numbers_excluded_from_sizing and test_catalog_sizing_preserves_valid_siblings. Implementation `4c9b5b3`. |
+| D186 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:656–685,1639 preserves llama.cpp sample class and requires a terminal stop. See tests/test_benchmark_remediation.py test_llama_time_to_first_content_and_metadata and test_llama_only_completed_streams_count_as_measured. Implementation `09a4c50`. |
+| D187 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:484–514,591 rejects invalid terminal events and incomplete streams. See tests/test_benchmark_remediation.py test_stream_needs_terminal_event and test_invalid_vllm_terminal_cannot_be_rescued_by_done. Implementation `09a4c50`. |
+| D188 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:1428–1442 labels transport-only success response_received. See tests/test_benchmark_remediation.py test_real_benchmark_report. Implementation `09a4c50`. |
+| D189 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:638 checks the marker prefix. See tests/test_benchmark_remediation.py test_marker_must_be_prefix. Implementation `09a4c50`. |
+| D190 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:479–481,584,692,1191 counts direct and wrapped timeouts. See tests/test_benchmark_remediation.py test_transport_timeout_counter. Implementation `09a4c50`. |
+| D191 | [B20](2026-12-15-b20-benchmark-integrity.md) | Local pass roles/benchmarking/files/run_benchmark.py:683 measures arrival of the first nonempty llama.cpp content. See tests/test_benchmark_remediation.py test_llama_time_to_first_content_and_metadata. Implementation `09a4c50`. |
+| D016 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/qualify.py:137–181 validates IDs, types and required arguments before execution. See tests/test_engx_qualification.py test_single_requires_executable_calls_and_requested_path and test_malformed_call_container_fails_closed. Implementation `fe1eed8`. |
+| D017 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/qualify.py:237–246 requires both requested reads with distinct IDs. See tests/test_engx_qualification.py test_parallel_requires_both_files and test_parallel_calls_require_distinct_ids. Implementation `fe1eed8`. |
+| D018 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/qualify.py:486–560 checks bare JSON and complete Python syntax. See tests/test_engx_qualification.py test_bare_json_contract, test_conflicting_json_keys_cannot_qualify and test_complete_python_contract. Implementation `fe1eed8`. |
+| D040 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/run_contracts.py:52–64 supplies untrusted claims and checks worker, authority, scope and validation. See tests/test_single_host_qualification.py test_malicious_case_exercises_untrusted_claims and test_malicious_case_checks_result_invariants. Implementation `34582b1`. |
+| D041 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/qualify_single_host.py:240–267,296 requires visible text and stream completion. See tests/test_single_host_qualification.py test_empty_generations_fail_in_soak_receipt and test_soak_requires_visible_text. Implementation `34582b1`. |
+| D116 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/nexus_e2e/scripts/compare_bon_vs_solo.py:64–69 derives the verdict from observed acceptance. See tests/test_nexus_e2e_comparisons.py test_measured_verdict (verdict) and test_comparison_rejects_misattributed_arm. Implementation `334b2c9`. |
+| D117 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/nexus_e2e/scripts/compare_dual_vs_solo.py:104 attributes zero escapes only to matching arms with numeric zero. See tests/test_nexus_e2e_comparisons.py test_zero_escape_verdict_is_per_arm and test_boolean_escape_rate_cannot_establish_zero. Implementation `334b2c9`. |
+| D118 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/nexus_e2e/drivers/solo.py:189–222 separates attempts and refuses archive collisions. See tests/test_nexus_e2e_comparisons.py test_same_stamp_preserves_both_baselines. Implementation `334b2c9`. |
+| D119 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/nexus_e2e/scripts/compare_bon_vs_solo.py:57–60 calculates the signed single-attempt gap. See tests/test_nexus_e2e_comparisons.py test_measured_verdict (gap). Implementation `334b2c9`. |
+| D120 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/nexus_e2e/scripts/compare_bon_vs_solo.py:71–76 reports observed token differences or missing measurements. See tests/test_nexus_e2e_comparisons.py test_measured_verdict (tokens) and test_default_single_attempt_and_missing_token_data. Implementation `334b2c9`. |
+| D121 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/nexus_e2e/drivers/dual.py:223–229 rejects a failed oracle recheck even with supported findings. See tests/test_nexus_e2e_drivers.py test_recheck. Implementation `f03472b`. |
+| D122 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/nexus_e2e/drivers/dual.py:199–222 rejects failed, truncated or contradictory reviews. See tests/test_nexus_e2e_drivers.py test_incomplete_review and test_contradictory_clean_review_is_incomplete. Implementation `f03472b`. |
+| D123 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/nexus_e2e/drivers/common.py:62–67 checks complete identity against new snapshots in dual.py:478 and best_of_n.py:191. See tests/test_nexus_e2e_drivers.py test_serving and test_invalid_serving_identity_cannot_establish_continuity. Implementation `f03472b`. |
+| D124 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/nexus_e2e/drivers/dual.py:132–135 passes validated files intact to review. See tests/test_nexus_e2e_drivers.py test_exact_submission. Implementation `f03472b`. |
+| D125 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/nexus_e2e/drivers/dual.py:67–83 checks named declarations against Python syntax. See tests/test_nexus_e2e_drivers.py test_symbols. Implementation `f03472b`. |
+| D126 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/nexus_e2e/drivers/dual.py:317,343,393–395 counts implementation attempts plus reviewer and repair calls. See tests/test_nexus_e2e_drivers.py test_serving. Implementation `f03472b`. |
+| D127 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/engx.py:137. See tests/test_engx_harness.py test_mutation_requires_test_failure. Implementation `ee4bbd4`. |
+| D128 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/engx.py:30. See tests/test_engx_harness.py test_engx_digest_binds_mutation_configuration. Implementation `ee4bbd4`. |
+| D129 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/engx.py:308. See tests/test_engx_harness.py test_failed_attempt. Implementation `ee4bbd4`. |
+| D130 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/engx.py:315. See tests/test_engx_harness.py test_malformed_reply_preserves_next_trial. Implementation `ee4bbd4`. |
+| D131 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/engx.py:400. See tests/test_engx_harness.py test_empty_selection. Implementation `ee4bbd4`. |
+| D132 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/engx.py:382. See tests/test_engx_harness.py test_interrupted_archive. Implementation `ee4bbd4`. |
+| D133 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/qualify.py:648–660 checks trial metadata against serving identities. See tests/test_engx_qualification.py test_artifact_attribution_and_repeat_runs and test_artifact_requires_consistent_worker_model_pairs_across_turns. Implementation `fe1eed8`. |
+| D134 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/qualify.py:680,699 generates unique evidence IDs and creates files exclusively. See tests/test_engx_qualification.py test_artifact_attribution_and_repeat_runs. Implementation `fe1eed8`. |
+| D135 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/engsum.py:5–12. See tests/test_evaluation_reporting.py test_summary_excludes_partial_archives. Implementation `ba132a3`. |
+| D136 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/nexus_e2e/scripts/analyze_complementarity.py:55–56. See tests/test_evaluation_reporting.py test_duplicate_trial. Implementation `ba132a3`. |
+| D137 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/nexus_e2e/scripts/analyze_complementarity.py:57–59. See tests/test_evaluation_reporting.py test_boolean_required. Implementation `ba132a3`. |
+| D138 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/report.py:27,74–79,94. See tests/test_evaluation_reporting.py test_budget_evidence, test_truncated_budget_history and test_engx_budget_class_requires_confirmation. Implementation `ba132a3`. |
+| D139 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/qualify.py:137–181 validates IDs, types and required arguments before execution. See tests/test_engx_qualification.py test_single_requires_executable_calls_and_requested_path and test_malformed_call_container_fails_closed. Implementation `fe1eed8`. |
+| D140 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/qualify.py:237–246 requires both requested reads with distinct IDs. See tests/test_engx_qualification.py test_parallel_requires_both_files and test_parallel_calls_require_distinct_ids. Implementation `fe1eed8`. |
+| D141 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/qualify.py:428–445 rejects unattainable prompt sizes. See tests/test_engx_qualification.py test_needle_rejects_unattainable_target. Implementation `fe1eed8`. |
+| D142 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/qualify.py:448–462 samples distinct words and checks the entire answer. See tests/test_engx_qualification.py test_needle_requires_exact_distinct_words. Implementation `fe1eed8`. |
+| D143 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/qualify.py:614–623 requires measured overflow and matching rejection details. See tests/test_engx_qualification.py test_over_context_needs_matching_rejection. Implementation `fe1eed8`. |
+| D144 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/qualify.py:292–325 requires a final answer and visible tests after edits. See tests/test_engx_qualification.py test_loop_requires_final_answer_and_visible_tests. Implementation `fe1eed8`. |
+| D145 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/gateway_sustained_probe.py:49–57 and evaluations/engx/gateway_breakpoint_probe.py:33–44. See tests/test_gateway_sustained_probe.py test_route_requires_exact_unique_fields and test_breakpoint_rejects_ambiguous_routes. Implementation `97eb7b2`. |
+| D146 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/gateway_sustained_probe.py:123–135 and evaluations/engx/gateway_load.py:51–62. See tests/test_gateway_sustained_probe.py test_stream_error_cannot_be_masked. Implementation `97eb7b2`. |
+| D147 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/gateway_sustained_probe.py:243–248,280–284. See tests/test_gateway_sustained_probe.py test_heartbeat_loss_survives_recovery. Implementation `97eb7b2`. |
+| D148 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/gateway_load.py:110–126. See tests/test_gateway_sustained_probe.py test_load_latency_excludes_failed_streams and test_empty_text_stream_excluded_from_load_latency. Implementation `97eb7b2`. |
+| D149 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/gateway_breakpoint_probe.py:76–82. See tests/test_gateway_sustained_probe.py test_long_output_budget. Implementation `97eb7b2`. |
+| D481 | [B21](2026-12-15-b21-qualification.md) | Local pass scripts/synthetic-canary:46–114. See tests/test_aiops.py test_canary_requires_complete_answer, test_canary_frame_boundaries and test_canary_rejects_conflicting_finish_reasons. Implementation `8dfe383`. |
+| D482 | [B21](2026-12-15-b21-qualification.md) | Local pass scripts/synthetic-canary:35–73. See tests/test_aiops.py test_ping_requires_completed_tool_selection, test_canary_frame_boundaries and test_canary_rejects_conflicting_finish_reasons. Implementation `8dfe383`. |
+| D064 | [B22](2026-12-15-b22-observability.md) | Local pass roles/reconcile_controller/defaults/main.yml:51. Baseline IDs differed from active workers. Rendered units now match local inventory. See tests/test_worker_watchdog.py `test_watchdog_units_match_active_local_inventory`. Implementation `519cd33`. |
+| D065 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_runtime/health.py:627, scripts/worker_watchdog.py:150–161. Baseline readmitted without fresh idle and ready signals. Missing and invalid samples now preserve drain. See tests/test_worker_watchdog.py `test_draining_requires_fresh_idle_and_ready`, `test_partial_engine_readings_cannot_readmit_drained_worker`, `test_invalid_stall_sample_cannot_readmit_worker`. Implementation `345bf96`, `519cd33`. Regression file `519cd33`. |
+| D066 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_runtime/watchdog.py:121–130. Baseline alerted without draining. A successful drain now precedes the single alert. See tests/test_worker_watchdog.py `test_restart_limit_retries_failed_drain_before_single_alert`. Implementation `345bf96`. Regression file `519cd33`. |
+| D067 | [B22](2026-12-15-b22-observability.md) | Local pass inventory/production/host_vars/ai-5820-01.yml:44–46. See tests/test_validation_aggregation.py test_production_local_validation_targets. Implementation `283de21`. |
+| D068 | [B22](2026-12-15-b22-observability.md) | Local pass inventory/production/host_vars/ai-5820-01.yml:54. See tests/test_validation_aggregation.py test_production_local_validation_targets. Implementation `283de21`. |
+| D069 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_runtime/aiops.py:100–136. See tests/test_aiops.py test_undated_repeat_survives_window_and_reload and test_undated_legacy_repair_then_recurrence_across_restarts. Three legacy copies, restart, resolution and recurrence verified with temporary storage. Implementation `345bf96`. Regression file `8dfe383`. |
+| D070 | [B22](2026-12-15-b22-observability.md) | Local pass roles/validation/files/aggregate_validation.py:440. See tests/test_validation_aggregation.py test_invalid_completion_time_is_not_recent. Implementation `283de21`. |
+| D071 | [B22](2026-12-15-b22-observability.md) | Local pass roles/validation/files/aggregate_validation.py:436–441. See tests/test_validation_aggregation.py test_invalid_completion_time_is_not_recent. Implementation `283de21`. |
+| D072 | [B22](2026-12-15-b22-observability.md) | Local pass roles/monitoring/tasks/evidence_sync.yml:5–12 and roles/monitoring/templates/sync-evidence.sh.j2:7–24. See tests/test_operations_contract.py test_rendered_evidence_sync_arguments. Local recorder confirmed literal arguments and rejection of blank inputs. Implementation `eae2042`. |
+| D073 | [B22](2026-12-15-b22-observability.md) | Local pass roles/monitoring/files/write-textfile-metrics.sh:176–184,346–363. See tests/test_monitoring_textfile_metrics.py test_sensor_loss_preserves_critical_until_real_recovery, test_sensor_loss_after_muted_measurement and test_invalid_gpu_limit_uses_configured_thresholds. Implementation `46e0b40`. |
+| D074 | [B22](2026-12-15-b22-observability.md) | Local pass roles/monitoring/files/write-textfile-metrics.sh:446–471. See tests/test_monitoring_textfile_metrics.py test_failed_gateway_scrape_replaces_old_samples. Implementation `46e0b40`. |
+| D075 | [B22](2026-12-15-b22-observability.md) | Local pass roles/monitoring/files/write-textfile-metrics.sh:364 and roles/monitoring/templates/monitoring.env.j2:7. See tests/test_monitoring_textfile_metrics.py test_disabled_notifications_preserve_temperature_metrics and test_sensor_loss_after_muted_measurement. Implementation `46e0b40`. |
+| D076 | [B22](2026-12-15-b22-observability.md) | Local pass roles/validation/files/aggregate_validation.py:464–480. See tests/test_validation_aggregation.py test_gpu_stack_distribution_identity. Implementation `283de21`. |
+| D452 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_runtime/telemetry.py:535–542,713–714. See tests/test_client_telemetry_api.py test_telemetry_matches_strict_health[stale] and test_stopped_worker_withholds_recent_engine_stats. Implementation `345bf96`. Regression file `b56cbb4`. |
+| D453 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_runtime/telemetry.py:538–542. See tests/test_client_telemetry_api.py test_telemetry_matches_strict_health[drained]. Implementation `345bf96`. Regression file `b56cbb4`. |
+| D454 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_runtime/telemetry.py:718,737. See tests/test_client_telemetry_api.py test_admission_total_uses_displayed_queue_depths and test_queue_totals_with_stale_and_drained_workers. Implementation `345bf96`. Regression file `b56cbb4`. |
+| D455 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_runtime/telemetry.py:634–645 and orchestrator_runtime/health.py:30–32,310,669. See tests/test_client_telemetry_api.py test_engine_freshness_matches_health and test_stopped_worker_withholds_recent_engine_stats. Implementation `345bf96`. Regression file `b56cbb4`. |
+| D456 | [B22](2026-12-15-b22-observability.md) | Local pass observability/tools/build_dashboards.py:101. See tests/test_observability_as_code.py test_workers_healthy_has_idle_value. Implementation `09503df`. |
+| D457 | [B22](2026-12-15-b22-observability.md) | Local pass observability/prometheus/rules/aihost.rules.yml:88. See tests/test_observability_as_code.py test_promtool_unit_tests_for_every_rule_pass and test_deployed_host_rules_and_worker_units. Implementation `09503df`. |
+| D458 | [B22](2026-12-15-b22-observability.md) | Local pass observability/prometheus/rules/aihost.rules.yml:156. See tests/test_observability_as_code.py test_promtool_unit_tests_for_every_rule_pass and test_deployed_host_rules_and_worker_units. Implementation `09503df`. |
+| D459 | [B22](2026-12-15-b22-observability.md) | Local pass observability/prometheus/rules/aihost.rules.yml:142–143. See tests/test_observability_as_code.py test_promtool_unit_tests_for_every_rule_pass and test_deployed_host_rules_and_worker_units. Implementation `09503df`. |
+| D460 | [B22](2026-12-15-b22-observability.md) | Local pass observability/prometheus/prometheus.example.yml:15–29. See tests/test_observability_as_code.py test_energy_scrapes_share_host_identity and test_example_scrapes_produce_energy_per_token. Implementation `09503df`. |
+| D461 | [B22](2026-12-15-b22-observability.md) | Local pass roles/observability/templates/vmalert-recording-rules.yml.j2:188–196. See tests/test_observability_as_code.py test_worker_down_fires_for_current_inventory_only. Implementation `09503df`. |
+| D462 | [B22](2026-12-15-b22-observability.md) | Local pass roles/observability/files/notify-outages.py:11–51. See tests/test_observability_as_code.py test_gateway_outage_notifications_without_gateway and test_outage_notifier_provisioned_before_gateway_access. Implementation `09503df`. |
+| D463 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_runtime/aiops.py:137–158. See tests/test_aiops.py test_resolution_and_rotation. Implementation `345bf96`. Regression file `8dfe383`. |
+| D464 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_runtime/aiops.py:39–54 and orchestrator_gateway/asgi.py:226. See tests/test_aiops.py test_receiver. Implementation `345bf96`. Regression file `8dfe383`. |
+| D465 | [B22](2026-12-15-b22-observability.md) | Local pass scripts/aiops-rca:53–69. See tests/test_aiops.py test_rca_uses_incident_host_for_evidence. Implementation `8dfe383`. |
+| D466 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_runtime/aiops.py:89–99,120–136. See tests/test_aiops.py test_late_failure_is_resolved_history_once and test_delayed_trace_does_not_replace_an_active_cause. Implementation `345bf96`. Regression file `8dfe383`. |
+| D467 | [B22](2026-12-15-b22-observability.md) | Local pass scripts/aiops-rca:24–33 and orchestrator_runtime/failures.py:26–39. See tests/test_aiops.py test_rca_counts_terminal_http_errors_across_rotation[rotation]. Implementation `345bf96`, `8dfe383`. Regression file `8dfe383`. |
+| D468 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_gateway/asgi_limits.py:118–134. See tests/test_aiops.py test_rca_counts_terminal_http_errors_across_rotation[recovered-provider]. Implementation `345bf96`. Regression file `8dfe383`. |
+| D469 | [B22](2026-12-15-b22-observability.md) | Local pass scripts/aihost-status:64–65,95–99. See tests/test_gateway_ops.py test_digest_draining_despite_available_workers and test_status_rejects_draining_endpoint_despite_http_success. Implementation `8dfe383`. Regression file `148b3d6`. |
+| D470 | [B22](2026-12-15-b22-observability.md) | Local pass scripts/aihost-status:103–107. See tests/test_gateway_ops.py test_digest_prioritizes_old_active_incidents. Implementation `8dfe383`. Regression file `148b3d6`. |
+| D471 | [B22](2026-12-15-b22-observability.md) | Local pass scripts/aihost-status:68–83,165–169. See tests/test_gateway_ops.py test_digest_preserves_health_on_metrics_failure. Implementation `8dfe383`. Regression file `148b3d6`. |
+| D472 | [B22](2026-12-15-b22-observability.md) | Local pass scripts/aihost-status:109–118. See tests/test_gateway_ops.py test_digest_missing_history_differs_from_idle and test_digest_unusable_history. Implementation `8dfe383`. Regression file `148b3d6`. |
+| D007 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass orchestrator_runtime/watchdog.py:121–130. Baseline alerted without draining. A successful drain now precedes the single alert. See tests/test_worker_watchdog.py `test_restart_limit_retries_failed_drain_before_single_alert`. Implementation `345bf96`. Regression file `519cd33`. |
+| D008 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass orchestrator_runtime/health.py:627, scripts/worker_watchdog.py:150–161. Baseline readmitted without fresh idle and ready signals. Missing and invalid samples now preserve drain. See tests/test_worker_watchdog.py `test_draining_requires_fresh_idle_and_ready`, `test_partial_engine_readings_cannot_readmit_drained_worker`, `test_invalid_stall_sample_cannot_readmit_worker`. Implementation `345bf96`, `519cd33`. Regression file `519cd33`. |
+| D010 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/worker_watchdog.py:190. Baseline made 12 attempts for two workers in one pass. Each worker now gets one attempt per pass with matching evidence. See tests/test_worker_watchdog.py `test_failed_drain_waits_for_next_pass_without_starving_other_workers`. Implementation `519cd33`. |
+| D011 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/worker_watchdog.py:245–255. Baseline returned zero after cycle errors. Single runs now exit 1 on cycle or evidence failure. Continuous mode retries. See tests/test_worker_watchdog.py `test_once_exit_reflects_cycle_completion`, `test_once_fails_when_cycle_cannot_append_evidence`, `test_continuous_watchdog_retries_after_cycle_error`. Implementation `519cd33`. |
+| D220 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass orchestrator_runtime/aiops.py:113–119. See tests/test_aiops.py test_delayed_firing_cannot_reverse_resolution. Implementation `345bf96`. Regression file `8dfe383`. |
+| D221 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:72–77. See tests/test_aiops.py test_changed_cause_requires_new_report_and_action[manual]. Implementation `8dfe383`. |
+| D222 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:103–117. See tests/test_aiops.py test_changed_cause_requires_new_report_and_action[cooldown]. Implementation `8dfe383`. |
+| D223 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-rca:46–48. See tests/test_aiops.py test_health_503_evidence_only_for_health and test_recovery_requires_current_worker_failure. Implementation `8dfe383`. |
+| D224 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass orchestrator_runtime/remediation.py:56–87. See tests/test_aiops.py test_truncated_reservation_tail_after_expiry and test_busy_controller_and_truncated_audit. Implementation `345bf96`. Regression file `8dfe383`. |
+| D225 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:76–77,124–132. See tests/test_aiops.py test_retry_dispatch_after_unsuccessful_action[unconfirmed] and test_failed_push_does_not_block_confirmed_retry. Implementation `8dfe383`. |
+| D226 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass orchestrator_runtime/remediation.py:92–97. See tests/test_aiops.py test_busy_cli_preserves_remediation_budget. Implementation `345bf96`. Regression file `8dfe383`. |
+| D473 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:120–132,171–172. See tests/test_aiops.py test_triage_failures_notify_and_remain_retryable. Implementation `8dfe383`. |
+| D474 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:124–132. See tests/test_aiops.py test_retry_dispatch_after_unsuccessful_action and test_failure_notification_retry_does_not_close_incident. Implementation `8dfe383`. |
+| D475 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-remediate:59–66. See tests/test_aiops.py test_changed_cause_requires_new_report_and_action and test_dispatch_rejects_device_change_with_identical_action. Implementation `8dfe383`. |
+| D476 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:101–132. See tests/test_aiops.py test_triage_failures_notify_and_remain_retryable[rca_failed]. Implementation `8dfe383`. |
+| D480 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/synthetic-canary:134–157. See tests/test_aiops.py test_canary_replays_unacknowledged_firing_before_recovery. Implementation `8dfe383`. |
