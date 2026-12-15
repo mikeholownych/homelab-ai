@@ -600,6 +600,12 @@ Backed up the installed collector (3801c45a) and classifier (3dbda1fa) on the co
 
 607dbab updates profiles/hardware/d5820_dual_b65.yml:69–72 to 64 GiB with the original 4 GiB tolerance. XERJ memory_capacity under b13hw0796721 located the earlier comparison at classify_hardware.py:204. The current comparison and PSU policy are at roles/hardware_validation/files/classify_hardware.py:235–247. Four of six new test_d5820_installed_memory cases failed on 8171c20. All 61 cases in tests/test_hardware_validation.py passed after correction. A fresh ai-5820-01 Ansible run supplied the updated profile to the checksum-verified installed collector and classifier. It returned 61.22 GiB usable, status pass, simulated false and physical_acceptance true. Only informational psu_inventory remained not_tested. This verifies hardware classification only.
 
+### B13 installed tuning checks on 15 December 2026
+
+D086–095. XERJ search os_tuning_checks under b13tun0869231 located emit_checks.yml:8. All 45 tests in tests/test_tuning_contract.py passed at 7a4397f. Both hosts had older collector and CPU helper hashes (74397b52 and 384914a2). Applied only the two backed-up copies from roles/os_tuning/tasks/discovery.yml:29–45 and verified the full SHA-256 of each installed file (acb4d238 and 66cf7f73). The second run changed zero files on both hosts.
+
+Used refresh.yml:2–16, main.yml:46–65 and :160–191 and the first task of emit_checks.yml in memory. T5820 passed governor, ASPM, sysctl, THP and NUMA checks. MS-S1 passed NUMA stability on baseline. Both reported profile PASS. The remaining checks were not applicable, including HugeTLB reservation and kernel pinning. No CPU helper execution, kernel changes, NUMA baseline updates or persistent validation report writes. Enforcement and drift scenarios were tested in isolation.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
