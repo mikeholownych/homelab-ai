@@ -28,6 +28,9 @@ def gateway():
                           {"tool_calls": [dict(CALL, index=0, function={"name": "lookup", "arguments": "{"})]},
                           {"tool_calls": [{"index": 0, "function": {"arguments": "}"}}]}]:
                 kwargs["on_stream_chunk"]({"choices": [{"delta": delta}]})
+        if body.get("model") == "engineering/fast" and body.get("max_tokens") == 512:
+            return {"status": "ok", "response": {"choices": [
+                {"message": {"content": "ok"}, "finish_reason": "stop"}]}}
         message = {"content": "ok", "reasoning_content": "plan", "tool_calls": [CALL]}
         return {"status": "ok", "response": {"model": MODEL, "choices": [{"message": message,
                 "finish_reason": "tool_calls"}], "usage": {"prompt_tokens": 5, "completion_tokens": 3}}}
@@ -300,10 +303,10 @@ def test_persistent_gateway_state(tmp_path, monkeypatch):
 
     path = tmp_path / "state.db"
     monkeypatch.setenv("AIHOST_GATEWAY_STATE_DB", str(path))
-    ResponseStore().put("a", "resp", [{"role": "user", "content": "hello"}])
+    ResponseStore(clock=lambda: 1).put("a", "resp", [{"role": "user", "content": "hello"}])
     _SessionTiers().record("prefix", "deep", now=1)
-    assert ResponseStore().get("a", "resp")[0]["content"] == "hello"
-    assert ResponseStore().get("b", "resp") is None
+    assert ResponseStore(clock=lambda: 1).get("a", "resp")[0]["content"] == "hello"
+    assert ResponseStore(clock=lambda: 1).get("b", "resp") is None
     assert _SessionTiers().get("prefix", now=2) == "deep"
     assert _SessionTiers().get("prefix", now=1801) is None
     assert path.stat().st_mode & 0o777 == 0o600
@@ -338,3 +341,360 @@ def test_compact_retains_tool_turn(gateway):
     result = client.post(URL + "/compact", headers=AUTH, json={"model": MODEL, "input": [
         {"role": "user", "content": "old"}, {"role": "assistant", "content": "done"}, *recent]})
     assert result.json()["output"][1:] == recent
+
+
+@pytest.fixture
+def persistent_gateway(tmp_path, monkeypatch, request):
+    path = tmp_path / "state.db"
+    monkeypatch.setenv("AIHOST_GATEWAY_STATE_DB", str(path))
+    return path, request.getfixturevalue("gateway")
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_locked_history_still_delivers_completion(persistent_gateway, stream):
+    import sqlite3
+
+    path, (client, complete) = persistent_gateway
+    first = client.post(URL, headers=AUTH, json={"model": MODEL, "input": "remember"}).json()
+    complete.reset_mock()
+    with sqlite3.connect(path) as writer:
+        writer.execute("BEGIN IMMEDIATE")
+        result = client.post(URL, headers=AUTH, json={
+            "model": MODEL, "previous_response_id": first["id"], "stream": stream,
+            "input": [{"type": "function_call_output", "call_id": "call_1", "output": "ok"}],
+        })
+    assert result.status_code == 200
+    assert complete.call_args.args[0]["messages"][0]["content"] == "remember"
+    if stream:
+        terminal = json.loads(result.text.strip().splitlines()[-1][6:])
+        assert terminal["type"] == "response.completed"
+        data = terminal["response"]
+    else:
+        data = result.json()
+    assert data["status"] == "completed" and data["store"] is False
+    complete.assert_called_once()
+    messages = [item for item in data["output"] if item["type"] == "message"]
+    assert [part["text"] for item in messages for part in item["content"]] == ["ok"]
+    calls = [item for item in data["output"] if item["type"] == "function_call"]
+    assert [(call["call_id"], call["name"], call["arguments"]) for call in calls] == [
+        ("call_1", "lookup", "{}")
+    ]
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_history_io_off_event_loop_and_save_error(gateway, monkeypatch, stream):
+    import asyncio
+    import sqlite3
+    from orchestrator_gateway.responses import ResponseStore
+
+    def off_loop():
+        with pytest.raises(RuntimeError, match="no running event loop"):
+            asyncio.get_running_loop()
+
+    def get(*args):
+        off_loop()
+        return [{"role": "user", "content": "previous"}]
+
+    def put(*args):
+        off_loop()
+        raise sqlite3.OperationalError("write failed")
+
+    monkeypatch.setattr(ResponseStore, "get", get)
+    monkeypatch.setattr(ResponseStore, "put", put)
+    client, _ = gateway
+    result = client.post(URL, headers=AUTH, json={
+        "model": MODEL, "input": "continue", "previous_response_id": "resp_fixture", "stream": stream,
+    })
+    assert result.status_code == 200
+    data = json.loads(result.text.strip().splitlines()[-1][6:])["response"] if stream else result.json()
+    assert data["store"] is False and data["status"] == "completed"
+
+
+def test_tier_activity_removes_expired_history_under_other_namespace(tmp_path, monkeypatch):
+    from orchestrator_gateway.responses import ResponseStore
+    from orchestrator_runtime.session_affinity import _SessionTiers
+
+    monkeypatch.setenv("AIHOST_GATEWAY_STATE_DB", str(tmp_path / "cache.db"))
+    store = ResponseStore(clock=lambda: 10)
+    store.put("client", "id", [])
+    store.cache.db.close()
+    tiers = _SessionTiers()
+    tiers.record("session", "deep", now=1810)
+    assert tiers.cache.db.execute("SELECT namespace FROM cache").fetchall() == [("tiers",)]
+
+
+def test_chained_instructions_do_not_split_call_and_output(gateway):
+    client, complete = gateway
+    first = client.post(URL, headers=AUTH, json={"model": MODEL, "input": "lookup"}).json()
+    result = client.post(URL, headers=AUTH, json={
+        "model": MODEL, "instructions": "be brief", "previous_response_id": first["id"],
+        "input": [{"type": "function_call_output", "call_id": "call_1", "output": "42"}],
+    })
+    assert result.status_code == 200
+    messages = complete.call_args.args[0]["messages"]
+    assert messages[0] == {"role": "system", "content": "be brief"}
+    assert messages[-2]["tool_calls"] == [CALL] and messages[-1]["tool_call_id"] == "call_1"
+
+
+@pytest.mark.parametrize("orphan", [False, True])
+def test_single_turn_cannot_be_summarized_away(gateway, orphan):
+    client, complete = gateway
+    items = [{"role": "user", "content": "lookup"}]
+    if not orphan:
+        items.append({"type": "function_call", "call_id": "c", "name": "lookup", "arguments": "{}"})
+    items.append({"type": "function_call_output", "call_id": "c", "output": "42"})
+    result = client.post(URL + "/compact", headers=AUTH, json={"model": MODEL, "input": items})
+    assert result.status_code == 400
+    complete.assert_not_called()
+
+
+def test_session_tier_survives_writer_contention(tmp_path, monkeypatch):
+    import sqlite3
+    from orchestrator_runtime.session_affinity import _SessionTiers
+
+    path = tmp_path / "cache.db"
+    monkeypatch.setenv("AIHOST_GATEWAY_STATE_DB", str(path))
+    tiers = _SessionTiers()
+    tiers.record("session", "deep", now=10)
+    with sqlite3.connect(path) as writer:
+        writer.execute("BEGIN IMMEDIATE")
+        assert tiers.get("session", now=11) == "deep"
+        tiers.record("session", "loom", now=12)
+    assert tiers.get("session", now=13) == "deep"
+    tiers.record("session", "loom", now=14)
+    assert tiers.get("session", now=15) == "loom"
+
+
+@pytest.mark.parametrize("case", ["shutdown", "reasoning", "mixed"])
+def test_partial_generation_failure(gateway, case):
+    client, complete = gateway
+
+    def partial(body, **kwargs):
+        kwargs["on_stream_start"]({"id": "chatcmpl-test"})
+        deltas = [{"reasoning_content": "plan"}]
+        if case == "mixed":
+            deltas.extend([{"content": "partial"}, {"tool_calls": [dict(CALL, index=0)]}])
+        for delta in deltas:
+            kwargs["on_stream_chunk"]({"choices": [{"delta": delta}]})
+        if case == "shutdown":
+            kwargs["cancel"].set()
+            return {"status": "unavailable", "failure_class": "gateway_restarting"}
+        return {"status": "error", "failure_class": "provider_error"}
+
+    complete.side_effect = partial
+    result = client.post(URL, headers=AUTH, json={"model": MODEL, "input": "go", "stream": True})
+    events = [json.loads(line[6:]) for line in result.text.splitlines() if line.startswith("data: ")]
+    assert [e["type"] for e in events].count("response.failed") == 1
+    assert events[-1]["type"] == "response.failed"
+    response = events[-1]["response"]
+    assert response["error"]["code"] == ("gateway_restarting" if case == "shutdown" else "provider_error")
+    assert response["error"]["execution_status"] == "generation_started"
+    assert len(response["output"]) == (3 if case == "mixed" else 1)
+    assert {item["status"] for item in response["output"]} == {"incomplete"}
+
+
+@pytest.mark.parametrize("reason,text", [
+    ("content_filter", ""), ("content_filter", "partial"), ("length", "partial"),
+    ("length", ""), ("tool_calls", "partial"), ("tool_calls", None), ("stop", "  "), ("stop", None),
+])
+def test_compaction_rejects_unusable_summary(gateway, reason, text):
+    client, complete = gateway
+    complete.side_effect = None
+    message = {"content": text}
+    if reason == "tool_calls":
+        message["tool_calls"] = [{"id": "c", "type": "function",
+                                  "function": {"name": "lookup", "arguments": "{}"}}]
+    complete.return_value = {"status": "ok", "response": {"choices": [
+        {"finish_reason": reason, "message": message}]}}
+    items = [{"role": role, "content": str(i)} for i, role in enumerate(["user", "assistant"] * 3)]
+    result = client.post(URL + "/compact", headers=AUTH, json={"model": MODEL, "input": items})
+    assert result.status_code == 502
+    assert result.json()["error"]["code"] == "invalid_compaction_summary"
+    assert "output" not in result.json()
+
+
+@pytest.mark.parametrize("text", [False, 0, [], "", None])
+def test_non_object_text_rejected(gateway, text):
+    client, complete = gateway
+    result = client.post(URL, headers=AUTH, json={"model": MODEL, "input": "go", "text": text})
+    assert result.status_code == 400
+    complete.assert_not_called()
+
+
+@pytest.mark.parametrize("stream", [True, False])
+def test_chained_instructions_are_turn_local(gateway, stream):
+    client, complete = gateway
+    request = {"model": MODEL, "stream": stream, "input": [
+        {"role": "system", "content": "persist"}, {"role": "user", "content": "go"}]}
+    for instruction in ("old", "new", None):
+        result = client.post(URL, headers=AUTH, json={**request, "instructions": instruction})
+        assert result.status_code == 200
+        data = json.loads(result.text.strip().splitlines()[-1][6:])["response"] if stream else result.json()
+        messages = complete.call_args.args[0]["messages"]
+        assert [m["content"] for m in messages if m["role"] == "system"] == (
+            [instruction, "persist"] if instruction else ["persist"])
+        request.update(previous_response_id=data["id"], input=[
+            {"type": "function_call_output", "call_id": "call_1", "output": "ok"}])
+
+
+@pytest.mark.parametrize("usage,counts", [
+    ({"prompt_tokens": 8, "total_tokens": 12}, (8, 4)),
+    ({"completion_tokens": 4, "total_tokens": 12}, (8, 4)),
+    ({"prompt_tokens": 8, "completion_tokens": None}, None),
+    ({"prompt_tokens": 8, "completion_tokens": 4, "total_tokens": 1}, (8, 4)),
+    ({"prompt_tokens": True, "completion_tokens": -1, "total_tokens": 1}, None),
+    ({"prompt_tokens": 8, "total_tokens": 2}, None),
+])
+@pytest.mark.parametrize("stream", [True, False])
+def test_partial_usage(gateway, usage, counts, stream):
+    client, complete = gateway
+    original = complete.side_effect
+
+    def partial(*args, **kwargs):
+        result = original(*args, **kwargs)
+        result["response"]["usage"] = usage
+        return result
+
+    complete.side_effect = partial
+    result = client.post(URL, headers=AUTH, json={"model": MODEL, "input": "go", "stream": stream})
+    assert result.status_code == 200
+    data = json.loads(result.text.strip().splitlines()[-1][6:])["response"] if stream else result.json()
+    assert data["usage"] == ({"input_tokens": counts[0], "output_tokens": counts[1],
+                              "total_tokens": sum(counts)} if counts else None)
+
+
+def test_compact_keeps_pending_call_from_prior_turn(gateway):
+    client, complete = gateway
+    pending = [{"role": "user", "content": "lookup"},
+               {"type": "function_call", "call_id": "c", "name": "lookup", "arguments": "{}"},
+               {"role": "user", "content": "still waiting"}]
+    items = [{"role": "user", "content": "old"}, {"role": "assistant", "content": "done"}, *pending]
+    result = client.post(URL + "/compact", headers=AUTH, json={"model": MODEL, "input": items})
+    output = result.json()["output"]
+    assert output[1:] == pending
+    assert json.loads(complete.call_args.args[0]["messages"][-1]["content"]) == items[:2]
+    output.append({"type": "function_call_output", "call_id": "c", "output": "ready"})
+    assert client.post(URL, headers=AUTH, json={"model": MODEL, "input": output}).status_code == 200
+    assert complete.call_args.args[0]["messages"][-1]["tool_call_id"] == "c"
+
+
+def test_compaction_retains_transitively_linked_turns(gateway):
+    client, complete = gateway
+    linked = [
+        {"role": "user", "content": "first"},
+        {"type": "function_call", "call_id": "a", "name": "lookup", "arguments": "{}"},
+        {"role": "user", "content": "second"},
+        {"type": "function_call_output", "call_id": "a", "output": "result"},
+        {"type": "function_call", "call_id": "b", "name": "lookup", "arguments": "{}"},
+        {"role": "user", "content": "latest"},
+        {"type": "function_call_output", "call_id": "b", "output": "result"},
+    ]
+    body = {"model": MODEL, "input": linked}
+    assert client.post(URL + "/compact", headers=AUTH, json=body).status_code == 400
+    complete.assert_not_called()
+    body["input"] = [{"role": "user", "content": "old"}, {"role": "assistant", "content": "done"}, *linked]
+    result = client.post(URL + "/compact", headers=AUTH, json=body)
+    assert result.json()["output"][1:] == linked
+
+
+@pytest.mark.parametrize("role", ["system", "developer", "user"])
+def test_compaction_requires_older_turn_and_matching_result(gateway, role):
+    client, complete = gateway
+    items = [{"role": role, "content": "context"}, {"role": "user", "content": "lookup"}]
+    if role == "user":
+        items.append({"type": "function_call_output", "call_id": "missing", "output": "42"})
+    result = client.post(URL + "/compact", headers=AUTH, json={"model": MODEL, "input": items})
+    assert result.status_code == 400
+    complete.assert_not_called()
+
+
+def test_single_turn_with_pending_call_rejected_before_dispatch(gateway):
+    client, complete = gateway
+    items = [{"role": "user", "content": "lookup"},
+             {"type": "function_call", "call_id": "c", "name": "lookup", "arguments": "{}"}]
+    result = client.post(URL + "/compact", headers=AUTH, json={"model": MODEL, "input": items})
+    assert result.status_code == 400
+    complete.assert_not_called()
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("damage", ["read", "malformed", "object", "empty", "missing_role", "missing_content", "bad_call"])
+def test_unavailable_history_never_dispatches(persistent_gateway, monkeypatch, stream, damage):
+    import sqlite3
+    from orchestrator_runtime.state import StateCache
+
+    path, (client, complete) = persistent_gateway
+    first = client.post(URL, headers=AUTH, json={"model": MODEL, "input": "remember"}).json()
+    complete.reset_mock()
+    if damage == "read":
+        def unavailable(*args):
+            raise sqlite3.OperationalError("private-detail")
+
+        monkeypatch.setattr(StateCache, "access", unavailable)
+    else:
+        payload = {
+            "malformed": "private-detail", "object": "{}", "empty": "[]",
+            "missing_role": '[{"content":"private-detail"}]',
+            "missing_content": '[{"role":"user"}]',
+            "bad_call": '[{"role":"assistant","content":null,"tool_calls":[{}]}]',
+        }[damage]
+        with sqlite3.connect(path) as db:
+            db.execute("UPDATE cache SET value=? WHERE namespace='responses'", (payload,))
+    result = client.post(URL, headers=AUTH, json={
+        "model": MODEL, "input": "continue", "previous_response_id": first["id"], "stream": stream,
+    })
+    complete.assert_not_called()
+    assert result.status_code == 503 and "private-detail" not in result.text
+    error = result.json()["error"]
+    assert error["code"] == "response_history_unavailable"
+    assert error["execution_status"] == "not_dispatched"
+
+
+@pytest.mark.parametrize("bad", [
+    {"content": ["bad"]},
+    {"reasoning_content": {"text": "bad"}},
+    {"tool_calls": [{"index": "content", "function": {"arguments": "bad"}}]},
+    {"content": "discard", "tool_calls": [{"index": 0, "function": {"arguments": [1]}}]},
+])
+def test_invalid_delta_preserves_partial_output(gateway, bad):
+    client, complete = gateway
+
+    def partial(body, **kwargs):
+        kwargs["on_stream_start"]({"id": "chatcmpl-test"})
+        for delta in ({"content": "valid"}, bad):
+            kwargs["on_stream_chunk"]({"choices": [{"delta": delta}]})
+        return {"status": "error", "failure_class": "provider_error"}
+
+    complete.side_effect = partial
+    result = client.post(URL, headers=AUTH, json={"model": MODEL, "input": "go", "stream": True})
+    events = [json.loads(line[6:]) for line in result.text.splitlines() if line.startswith("data: ")]
+    assert [e["type"] for e in events].count("response.failed") == 1
+    assert events[-1]["type"] == "response.failed"
+    response = events[-1]["response"]
+    assert response["error"]["code"] == "invalid_provider_response"
+    assert response["error"]["execution_status"] == "generation_started"
+    item, = response["output"]
+    assert item["status"] == "incomplete"
+    assert item["content"][0]["text"] == "valid"
+
+
+@pytest.mark.parametrize("conflict", ["error", "refusal", "tool_calls", "function_call", "role", "multiple"])
+def test_compaction_rejects_contradictory_stopped_summary(gateway, conflict):
+    client, complete = gateway
+    message = {"content": "summary"}
+    choice = {"finish_reason": "stop", "message": message}
+    chat = {"choices": [choice]}
+    if conflict == "error":
+        chat["error"] = {"message": "provider failure"}
+    elif conflict == "multiple":
+        chat["choices"].append(choice)
+    else:
+        message[conflict] = {"refusal": "declined", "tool_calls": [CALL],
+                             "function_call": CALL["function"], "role": "user"}[conflict]
+    complete.side_effect = None
+    complete.return_value = {"status": "ok", "response": chat}
+    items = [{"role": "user", "content": text} for text in ("old", "recent")]
+    result = client.post(URL + "/compact", headers=AUTH, json={"model": MODEL, "input": items})
+    assert result.status_code == 502
+    assert result.json()["error"]["code"] == "invalid_compaction_summary"
+    assert "output" not in result.json()
