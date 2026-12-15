@@ -181,3 +181,21 @@ tests/integration/baseline_container_harness.py:67. Docker 29.10.2
 returned lowercase `error: no such object: <name>` for an absent object.
 Accept that wording with status 1 and an exact name. A different case
 in the name, daemon failure or a surviving object must leave cleanup retryable.
+
+### Hosted repository quality requires promtool
+
+Job 152818783889 on 24db6472 failed at Makefile:60 because
+roles/observability/tasks/main.yml:498–509 invokes promtool even
+in check mode. XERJ ahfast09dc0789apt found fast-gate.yml:51.
+Require the same Ubuntu-only package installation in the quality job
+before make quality. Fail on package errors and retain rule validation.
+
+At ab349f10 test_fast_gate_prometheus_sources failed on the missing
+quality prerequisite. All 20 tests in tests/test_ops_dr.py passed after
+adding it. Local check mode with promtool exposed two more failures in
+roles/observability/tasks/aiops.yml:56,121. Ansible resolved the optional
+gateway before skipping its block and attempted to inspect an absent
+vmalert unit. Keep delegation resolvable when skipped and require live
+mode for activation. The observability_gate_check.yml check then passed
+27 tasks including the final NOT_TESTED assertion. YAML and role lint
+passed. Hosted quality still requires confirmation.

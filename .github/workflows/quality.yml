@@ -42,6 +42,17 @@ jobs:
       - name: Install Ansible collections
         run: .venv/bin/ansible-galaxy collection install -r requirements.yml
 
+      - name: Install Prometheus tooling
+        run: |
+          # Prometheus comes from Ubuntu. Ignore unrelated runner package feeds.
+          ubuntu_sources=(
+            -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+            -o Dir::Etc::sourceparts=-
+            -o APT::Update::Error-Mode=any
+          )
+          sudo apt-get "${ubuntu_sources[@]}" update
+          sudo apt-get "${ubuntu_sources[@]}" install -y --no-install-recommends prometheus
+
       # The harness images install pinned packages from snapshot.ubuntu.com, which took over 10 minutes per cold
       # build on 2026-10-10. Build them once per Dockerfile change with a layer cache; the harness then reuses them.
       - name: Set up Docker Buildx

@@ -569,6 +569,10 @@ def test_fast_gate_prometheus_sources(tmp_path):
     workflow = yaml.safe_load(Path(".github/workflows/fast-gate.yml").read_text())
     script = next(step["run"] for step in workflow["jobs"]["fast"]["steps"]
                   if step["name"] == "Install Prometheus tooling")
+    quality = yaml.safe_load(Path(".github/workflows/quality.yml").read_text())
+    steps = quality["jobs"]["quality"]["steps"]
+    gate = next(i for i, step in enumerate(steps) if step.get("run") == "make quality")
+    assert any(step.get("run") == script for step in steps[:gate])
     sudo = tmp_path / "sudo"
     sudo.write_text('#!/bin/sh\necho "$@"\nexit "$RESULT"\n')
     sudo.chmod(0o755)

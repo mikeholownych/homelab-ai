@@ -53,7 +53,7 @@
     - name: Read dedicated notifier credential from the receiving gateway
       ansible.builtin.slurp:
         src: /etc/local-ai/orchestrator/clients/vmalert.token
-      delegate_to: "{{ observability_aiops_gateway }}"
+      delegate_to: "{{ observability_aiops_gateway | default(inventory_hostname) }}"
       register: observability_aiops_monitor
       no_log: true
 
@@ -123,6 +123,8 @@
     name: aihost-observability-vmalert.service
     daemon_reload: true
     state: restarted
-  when: >-
-    observability_aiops_unit.changed or (observability_aiops_rules.changed | default(false)) or
-    (observability_aiops_auth.changed | default(false)) or (observability_aiops_ca.changed | default(false))
+  when:
+    - not ansible_check_mode
+    - >-
+        observability_aiops_unit.changed or (observability_aiops_rules.changed | default(false)) or
+        (observability_aiops_auth.changed | default(false)) or (observability_aiops_ca.changed | default(false))
