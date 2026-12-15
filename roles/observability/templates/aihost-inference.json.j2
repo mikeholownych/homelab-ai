@@ -92,7 +92,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "sum(aihost_worker_health_status{worker_id=~\"$worker\"})",
+          "expr": "sum(aihost_worker_health_status{worker_id=~\"$worker\"}) or vector(0)",
           "legendFormat": "",
           "range": true,
           "refId": "A"

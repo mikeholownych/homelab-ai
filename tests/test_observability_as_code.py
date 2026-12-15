@@ -205,3 +205,156 @@ def test_memory_climb_window():
     rule = next(r for r in group["rules"] if r.get("alert") == "AIHostRapidMemoryClimb")
     assert "deriv(aihost:gpu_vram_usage_ratio:ratio[30m])" in rule["expr"]
     assert "or vector(0)" in rule["expr"] and rule["labels"]["severity"] == "warning"
+
+
+def test_workers_healthy_has_idle_value():
+    board = json.loads((OBS / "grafana/dashboards/aihost-inference.json").read_text())
+    panel = next(p for p in board["panels"] if p["title"] == "Workers healthy")
+    assert panel["targets"][0]["expr"].endswith(" or vector(0)")
+
+
+def test_energy_scrapes_share_host_identity():
+    jobs = yaml.safe_load((OBS / "prometheus/prometheus.example.yml").read_text())["scrape_configs"]
+    assert [j["static_configs"][0]["labels"].get("instance") for j in jobs] == ["ai-5820-01"] * 2
+    keep = jobs[1]["metric_relabel_configs"][0]
+    assert keep["action"] == "keep"
+    assert re.fullmatch(keep["regex"], "aihost_gpu_energy_joules_total")
+    assert not re.fullmatch(keep["regex"], "aihost_worker_info")
+    assert not re.fullmatch(keep["regex"], "aihost_engine_generation_tokens_total")
+
+
+def test_deployed_host_rules_and_worker_units():
+    template = (ROOT / "roles/observability/templates/vmalert-recording-rules.yml.j2").read_text()
+    env = jinja2.Environment()
+    env.filters["bool"] = bool
+    rendered = env.from_string(template).render(observability_vllm_recording_rules_enabled=False)
+
+    def expressions(source):
+        return {r.get("record", r.get("alert")): r["expr"]
+                for g in yaml.safe_load(source)["groups"] for r in g["rules"]}
+
+    deployed = expressions(rendered)
+    example = expressions(RULES.read_text())
+    for key in ("aihost:gpu_temperature_headroom_celsius:min", "AihostWorkerEngineStatsMissing",
+                "AihostMetricsFileStale"):
+        assert deployed[key] == example[key].replace('job="node"', 'job="aihost"')
+    pattern = re.search(r'name=~"([^"]+)"', deployed["InferenceWorkerDown"]).group(1)
+    assert re.fullmatch(pattern, "aihost-llama-gpu0.service")
+    assert re.fullmatch(pattern, "aihost-strata-worker.service")
+    assert not re.fullmatch(pattern, "aihost-llama-worker1.service")
+
+
+def test_gateway_outage_notifications_without_gateway(tmp_path):
+    import http.server
+    import threading
+
+    script = ROOT / "roles/observability/files/notify-outages.py"
+    payload = {"status": "success", "data": {"alerts": [
+        {"state": "firing", "labels": {"alertname": "OrchestratorGatewayDown", "instance": "a"}},
+        {"state": "firing", "labels": {"alertname": "AihostTargetDown", "instance": "b"}},
+        {"state": "pending", "labels": {"alertname": "OrchestratorGatewayDown", "instance": "c"}},
+    ]}}
+
+    class Evaluator(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            assert self.path == "/api/v1/alerts"
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(json.dumps(payload).encode())
+
+    with http.server.HTTPServer(("127.0.0.1", 0), Evaluator) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+
+        def notify():
+            return subprocess.run([sys.executable, str(script), str(server.server_port), str(tmp_path)],
+                                  capture_output=True, text=True, timeout=6)
+
+        try:
+            result = notify()
+            assert result.returncode == 0, result.stderr
+            assert result.stdout.splitlines() == [
+                "<2>FIRING AihostTargetDown instance=b", "<2>FIRING OrchestratorGatewayDown instance=a"]
+            assert notify().stdout == ""
+            payload["status"] = "error"
+            payload["data"]["alerts"] = []
+            failed = notify()
+            assert failed.returncode != 0 and "RESOLVED" not in failed.stdout
+            payload["status"] = "success"
+            assert notify().stdout.splitlines() == [
+                "<5>RESOLVED AihostTargetDown instance=b", "<5>RESOLVED OrchestratorGatewayDown instance=a"]
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+def test_outage_notifier_provisioned_before_gateway_access():
+    role = ROOT / "roles/observability"
+    tasks = (role / "tasks/aiops.yml").read_text()
+    assert tasks.index("aihost-outages.timer") < tasks.index("ansible.builtin.slurp")
+    unit = (role / "templates/aihost-outages.service.j2").read_text()
+    assert "notify-outages.py {{ observability_vmalert_http_port }}" in unit
+    assert "StandardOutput=journal" in unit and "StateDirectory=aihost-outages" in unit
+    assert "OnUnitActiveSec=30s" in (role / "files/aihost-outages.timer").read_text()
+
+
+@pytest.mark.skipif(not have_promtool, reason="promtool is not installed")
+def test_worker_down_fires_for_current_inventory_only(tmp_path):
+    host = yaml.safe_load((ROOT / "inventory/production/host_vars/ai-5820-01.yml").read_text())
+    current = [host["llama_cpp_container_workers"]["worker1"]["service_name"], host["strata_worker_service_name"]]
+    retired = ["aihost-llama-worker1.service", "aihost-llama-worker2.service"]
+    source = (ROOT / "roles/observability/templates/vmalert-recording-rules.yml.j2").read_text()
+    env = jinja2.Environment()
+    env.filters["bool"] = bool
+    rendered = env.from_string(source).render(observability_vllm_recording_rules_enabled=False)
+    rule, = [r for g in yaml.safe_load(rendered)["groups"] for r in g["rules"]
+             if r.get("alert") == "InferenceWorkerDown"]
+    (tmp_path / "worker.yml").write_text(yaml.safe_dump({"groups": [{"name": "worker", "rules": [rule]}]}))
+    expected = [{
+        "exp_labels": dict(instance="ai-5820-01", name=name, state="active", severity="critical"),
+        "exp_annotations": {
+            "summary": f"Inference worker {name} is DOWN",
+            "description": f"Worker service {name} is not in active state on ai-5820-01.",
+        },
+    } for name in current]
+    case = {
+        "interval": "30s",
+        "input_series": [
+            {"series": f'node_systemd_unit_state{{instance="ai-5820-01",name="{name}",state="active"}}',
+             "values": "0x4"} for name in current + retired],
+        "alert_rule_test": [
+            {"alertname": rule["alert"], "eval_time": "30s", "exp_alerts": []},
+            {"alertname": rule["alert"], "eval_time": "1m", "exp_alerts": expected}],
+    }
+    (tmp_path / "test.yml").write_text(yaml.safe_dump({
+        "rule_files": ["worker.yml"], "evaluation_interval": "30s", "tests": [case]}))
+    result = subprocess.run([PROMTOOL, "test", "rules", "test.yml"], cwd=tmp_path,
+                            capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.skipif(not have_promtool, reason="promtool is not installed")
+def test_example_scrapes_produce_energy_per_token(tmp_path):
+    jobs = yaml.safe_load((OBS / "prometheus/prometheus.example.yml").read_text())["scrape_configs"]
+
+    def series(job, metric, values):
+        target = job["static_configs"][0]
+        instance = target.get("labels", {}).get("instance", target["targets"][0])
+        return {"series": f'{metric},instance="{instance}",job="{job["job_name"]}"}}', "values": values}
+
+    gateway, node = jobs
+    record = "aihost:joules_per_generated_token_incl_idle:rate15m"
+    case = {
+        "interval": "1m",
+        "input_series": [
+            series(node, 'aihost_gpu_energy_joules_total{domain="card",gpu="0"', "0+120x16"),
+            series(gateway, 'aihost_worker_info{worker_id="w1",gpu="0"', "1x16"),
+            series(gateway, 'aihost_engine_generation_tokens_total{worker_id="w1"', "0+60x16"),
+        ],
+        "promql_expr_test": [{"expr": record, "eval_time": "15m", "exp_samples": [
+            {"labels": record + '{instance="ai-5820-01",worker_id="w1"}', "value": 2}]}],
+    }
+    fixture = tmp_path / "energy.yml"
+    fixture.write_text(yaml.safe_dump({"rule_files": [str(RULES)], "tests": [case]}))
+    result = subprocess.run([PROMTOOL, "test", "rules", str(fixture)], capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0, result.stdout + result.stderr

@@ -332,3 +332,54 @@ tests:
               summary: >-
                 NVMe expert streaming I/O wait ratio exceeded 75% on worker 'w1'
                 (decode stalled on storage)
+
+  - name: overlapping GPU and worker labels preserve host isolation
+    interval: 1m
+    input_series:
+      - series: 'aihost_gpu_temperature_limit_celsius{instance="a",gpu="0",bdf="pci",sensor="core"}'
+        values: '100x12'
+      - series: 'aihost_gpu_temperature_limit_celsius{instance="b",gpu="0",bdf="pci",sensor="core"}'
+        values: '90x12'
+      - series: 'aihost_gpu_temperature_celsius{instance="a",gpu="0",bdf="pci",sensor="core"}'
+        values: '98x12'
+      - series: 'aihost_gpu_temperature_celsius{instance="b",gpu="0",bdf="pci",sensor="core"}'
+        values: '60x12'
+      - series: 'aihost_worker_health_status{instance="a",worker_id="w1"}'
+        values: '1x12'
+      - series: 'aihost_worker_health_status{instance="b",worker_id="w1"}'
+        values: '1x12'
+      - series: 'aihost_engine_requests_running{instance="b",worker_id="w1"}'
+        values: '0x12'
+      - series: 'up{job="node",instance="a"}'
+        values: '1x12'
+      - series: 'up{job="node",instance="b"}'
+        values: '1x12'
+      - series: 'aihost_metrics_last_success_timestamp_seconds{job="node",instance="b"}'
+        values: '0+60x12'
+    promql_expr_test:
+      - expr: aihost:gpu_temperature_headroom_celsius:min
+        eval_time: 8m
+        exp_samples:
+          - labels: 'aihost:gpu_temperature_headroom_celsius:min{instance="a",gpu="0"}'
+            value: 2
+          - labels: 'aihost:gpu_temperature_headroom_celsius:min{instance="b",gpu="0"}'
+            value: 30
+    alert_rule_test:
+      - alertname: AihostWorkerEngineStatsMissing
+        eval_time: 8m
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: a, worker_id: w1}
+            exp_annotations:
+              summary: Worker w1 is healthy but its engine statistics are not being published
+      - alertname: AihostMetricsFileStale
+        eval_time: 8m
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: a, job: node}
+            exp_annotations:
+              summary: Host GPU metrics have not been refreshed for over 5 minutes (aihost-metrics.timer runs every minute)
+      - alertname: AihostGpuNearKernelTemperatureLimit
+        eval_time: 8m
+        exp_alerts:
+          - exp_labels: {severity: critical, instance: a, gpu: "0"}
+            exp_annotations:
+              summary: GPU 0 is within 10 C of a kernel-reported critical limit

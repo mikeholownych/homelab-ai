@@ -1,0 +1,101 @@
+# B22 Observability
+
+## D064–066 Worker watchdog
+Render the scheduled unit with exactly the active local gateway workers and their declared services (inventory/production/host_vars/ai-5820-01.yml:185–186,291,629,725 and roles/reconcile_controller/defaults/main.yml:51–53). Missing stall telemetry must never authorize recovery. Require a zero reading and gateway readiness before readmission (scripts/worker_watchdog.py:119–137). When out of restart allowance, confirm a drain before alerting once and abandoning. A failed drain must remain retryable and cannot authorize systemd operations (orchestrator_runtime/watchdog.py:121–131). Exercise with fake gateway and systemd only.
+
+The command `.venv/bin/pytest tests/test_worker_watchdog.py -q --tb=short` moved from seven failures and 26 passes to 33 passes. Tests rendered the configured unit against production inventory and exercised missing, nonzero, and unready readings, recovery, failed drains and single-alert abandonment without deployment.
+
+## D067–068, D070–071 Production validation
+Verify service and completion coverage independently for each GPU. Accept the exact 24-hour cutoff and reject timestamps one microsecond outside either boundary.
+The T5820 service and inference gates must cover both active local workers, excluding stopped rollback services and remote peers. Applicability reasons must identify the deployed engines (inventory/production/host_vars/ai-5820-01.yml:41–54,185–186,291,603–604,629,725). Exercise the inventory inputs passed by roles/validation/tasks/main.yml:64–68 with simulated systemctl and evidence. Reject future and timezone-naive records without losing other valid observations (roles/validation/files/aggregate_validation.py:424–439,494–509).
+
+All four production inventory cases failed before the target correction. Afterward `.venv/bin/pytest tests/test_validation_aggregation.py -q --tb=short` passed 31 tests. Existing timestamp guards at aggregate_validation.py:426–431 already covered D070–071. Additional fixtures verify that invalid timestamps cannot satisfy the gate or erase valid offset-aware evidence.
+
+## D069 Undated alerts
+After restart, only the latest of three legacy copies may remain active. A later recurrence after explicit resolution must get a distinct identity and subsequent retries must retain it.
+Keep repeated deliveries of the same active alert on its original incident across the 60-second grouping boundary and process restarts. A resolution must clear that event, including stale duplicates persisted by earlier versions, while leaving unrelated causes active. Allow a new incident after resolution or expiry outside the window (orchestrator_runtime/aiops.py:45–52,74–106 and tests/test_aiops.py:58–67).
+
+Two regressions reproduced duplicate incidents and a stale active cause. After the change, `.venv/bin/pytest tests/test_aiops.py -q --tb=short` passed 31 tests with one Starlette TestClient deprecation warning. Tests cover persisted recovery and independent resolution of unrelated causes.
+
+## D072 Evidence sync rendering
+The rendered executable must independently reject blank source and destination values, including whitespace, before invoking rsync. Preserve nonblank paths verbatim except for normalizing the source trailing slash.
+Render the sync executable using the monitoring role's template action, including the source directory, destination and log path as literal shell arguments (roles/monitoring/tasks/evidence_sync.yml:5–12, original files/sync-evidence.sh:7–18). Preserve disabled defaults and reject an unconfigured destination before rsync (defaults/main.yml:15–23). Exercise the installed command with a local argument recorder, including whitespace, quotes and shell metacharacters.
+
+The new regression failed against the copy action. After switching to a template, `.venv/bin/pytest tests/test_operations_contract.py -q --tb=short` passed all 27 tests. A temporary localhost play with the install task (ownership omitted, temporary destination) passed Ansible template rendering and /bin/sh -n validation with an empty default destination. No transfer or timer changes occurred.
+
+## D073–075 Textfile monitoring
+During sensor loss, retain the latest measured severity independently of the notification switch. A cool reading while notifications are disabled must supersede earlier heat, and a held alarm alone cannot trigger notifications.
+Preserve outstanding thermal alarms when all readings disappear. Mark measurement availability and require a real cool reading for recovery (write-textfile-metrics.sh:42–43,333–362,401–407). The rendered monitoring_gpu_temp_alert_enabled setting must gate local notifications without suppressing telemetry (monitoring.env.j2:1–11). On gateway scrape failure replace stale samples atomically with explicit failure status, following the Loom collector pattern (write-textfile-metrics.sh:424–461). Use synthetic hwmon and stub curl.
+
+The three new offline regressions failed before remediation. Afterward `.venv/bin/pytest tests/test_monitoring_textfile_metrics.py -q --tb=short` passed 17 tests. The writer now holds the prior alarm during sensor loss and gates local alerts (lines 345–354). A failed or empty gateway response produces only a scrape failure gauge (lines 438–454). The switch governs local notifications only. Prometheus rules still receive measured severity.
+
+## D076 Ubuntu identity
+Ubuntu versions require a complete numeric major.minor or major.minor.patch token. VERSION may append a space and release description. A malformed numeric prefix alone cannot establish acceptance.
+Require ID=ubuntu and version at least 24.04.4 for the Ubuntu checklist item (roles/validation/files/aggregate_validation.py:447–475). Known non-Ubuntu distributions fail regardless of version or ID_LIKE. Missing identity or missing Ubuntu version remains NOT_TESTED. Report the actual identity and evidence path. Preserve point-release precedence and independent hardware gates (tests/test_validation_aggregation.py:398–410).
+
+The five distribution fixtures reproduced incorrect acceptance or evidence attribution before the change. Afterward `.venv/bin/pytest tests/test_validation_aggregation.py -q --tb=short` passed 36 tests including the 24.04.3 and 24.04.4 boundary cases.
+
+## D452–455 Client telemetry
+Accept engine observations only for ages from zero through 15 seconds inclusive. Reject future observations even within rounding precision. Confirm queue totals across independent pools.
+Worker and appliance views must share fresh health and routing eligibility (health.py:189–192,281–293,320–324, runtime.py:565–568,1081–1090). Drained workers may be healthy but are unavailable. The admission total must equal the displayed pool depths (admission.py:214–216, telemetry.py:696–707). Apply the health engine-stat expiry threshold before rounding, retain stale metadata and withhold expired cache values (health.py:26,298, telemetry.py:617–625,664–667).
+
+Five regression cases failed before implementation, with fresh-worker and exact-expiry controls passing. Afterward `.venv/bin/pytest tests/test_client_telemetry_api.py -q --tb=short` passed 19 tests. Worker and appliance scopes use one eligibility snapshot (telemetry.py:535–542,714), engine age is checked before rounding (638), and the admission total uses the reported pool depths (737).
+
+## D456–461 Dashboard availability and host identity
+Evaluate the rendered worker-down rule with both active and both retired units inactive. Only current units should fire after one minute.
+Workers healthy must show zero with no series (observability/tools/build_dashboards.py:101). Keep instance through thermal and worker comparisons, and alert after five minutes without a timestamp on a reachable exporter (observability/prometheus/rules/aihost.rules.yml:88,141,154). Use the actual Alloy job (roles/observability/templates/config.alloy.j2:9–18). The example must share instance across both jobs for the energy join (rules:82–85). Monitor both current units from inventory/production/host_vars/ai-5820-01.yml:186,291 and exclude retired units.
+
+Four regression checks failed initially, including a promtool many-to-many error. The example filters gateway mirrors from node_exporter (roles/monitoring/files/write-textfile-metrics.sh:438–454). After regeneration all 14 tests in tests/test_observability_as_code.py passed, including the per-instance critical alert and rendered VMAlert checks.
+
+## D462 Independent outage notifications
+The primary webhook depends on the gateway (roles/observability/templates/aihost-observability-vmalert.service.j2:14, inventory/production/host_vars/grafana.yml:109). Preserve authenticated delivery and independently report firing gateway and target outages by instance to the evaluator journal, forwarded by config.alloy.j2:71–105. Read VMAlert on loopback with a deadline, preserve last known state on failure, suppress repeats and emit recovery on a successful clear. Provision before gateway credential retrieval. No new inbound listener or gateway credentials.
+
+Two tests failed before implementation. All 16 observability tests passed with a loopback evaluator stub and no gateway. The check covers concurrent outages, pending alerts, duplicate suppression, evaluator errors and recovery. systemd-analyze verify accepted both units, and yamllint and the Grafana-scoped site syntax check passed. No live deployment or Loki delivery check was performed. The 30-second timer records transitions observed at sample time.
+
+## D463, D464 and D466 Incident lifecycle
+Resolving a gateway outage must leave host memory active. A delayed trace joining an active incident remains resolved and cannot override its active cause.
+Protect every active row across reloads. Fill remaining slots in the 100-row history with newest resolved rows, allowing overflow only for active rows (orchestrator_runtime/aiops.py:95–103). Separate gateway and memory alerts on one host, retaining validated event names and status in the authenticated API without arbitrary labels, annotations or internal hashes (orchestrator_gateway/asgi.py:209–225). Preserve worker correlation and legacy records. Correlate retained failures after the 60-second active window as resolved history, once per trace, without reviving an outage or creating incidents for unsolicited resolutions (orchestrator_runtime/aiops.py:63–71).
+
+Three regression tests failed before the changes. All 32 tests in tests/test_aiops.py passed afterward, including 102 active incidents followed by rotation and restart, independent host alerts through the authenticated endpoint, and delayed trace ingestion at 61 seconds. The public projection (orchestrator_runtime/aiops.py:39–46, orchestrator_gateway/asgi.py:226) uses the stored cause for legacy events whose original names were never saved. Rotation (aiops.py:135–145) preserves active records first.
+
+## D465, D467 and D468 RCA evidence
+At whole-second precision the counting window excludes the bucket exactly one hour old and includes the current second. Exercise both inventory hosts as evidence sources.
+Use the gateway selected in scripts/aiops-rca:54–70 to locate the incident. Collect evidence only from its inventory-mapped host (scripts/aihost-status:16), rejecting unknown hosts before SSH. Keep the 50 private diagnostic traces (orchestrator_runtime/failures.py:42–44), including recovered attempts (tests/test_orchestrator_runtime.py:1207–1224). Independently count final HTTP errors at the response boundary (orchestrator_gateway/asgi_limits.py:126–134) in persistent one-second buckets. Exclude successful retries, future and expired samples, and report unavailable evidence when no counter exists.
+
+Both fixtures failed initially. The peer received primary service evidence and the retained trace sample contained 49 forbidden errors and one recovered 503. The gateway now persists final errors (orchestrator_gateway/asgi_limits.py:133–134, orchestrator_runtime/failures.py:26–41). RCA reads counters and selects an allowlisted evidence host (scripts/aiops-rca:24–35,60–68). All 34 tests in tests/test_aiops.py passed. The replay counted all 50 forbidden responses and the timeout, excluded the recovered 503, and distinguished unavailable from expired counts. Counts begin with the first recorded error after installation. No historical backfill from ambiguous attempts.
+
+## D469–472 Digest accuracy
+An HTTP 200 metrics body lacking the gateway counter declaration is unavailable. A malformed history sample must produce an incomplete digest without losing the current gateway report.
+Report gateway HTTP readiness independently of available worker counts (scripts/aihost-status:56–65, orchestrator_gateway/asgi.py:238–241). Show active incidents before recent resolutions. Metrics failure must preserve known health, model and incident evidence with an explicit partial failure (scripts/aihost-status:117–119). Missing historical samples must fail the digest while measured zero remains valid (scripts/aihost-status:69–92).
+
+Four digest regressions failed before implementation. All nine tests in tests/test_gateway_ops.py passed afterward. scripts/aihost-status:61–70 separates HTTP state from worker availability and prioritizes active rows. Lines 82–84 distinguish measured zero from no usable history. Lines 130–136 fetch optional metrics last so a failed scrape leaves health and incidents visible. Verification used local fixtures only.
+
+### D472 malformed historical samples
+
+XERJ aihost-hrx-20261212 returned no passage for the gateway counter. On disk scripts/aihost-status:37–44,77–93 must require a timestamp and nonnegative value pair before reporting measured history. Reject Boolean values, invalid timestamps, negative counts, strings in place of arrays and surplus fields. Preserve zero counts and the idle histogram NaN fallback.
+
+tests/test_gateway_ops.py:169–190 reproduced six false successes before the change. All 21 offline tests passed after scripts/aihost-status:40–54 validated sample shape, timestamp and value. The idle histogram control retained a measured zero.
+
+D467 and D468 require independent replays for missing evidence, 51 terminal errors, and a recovered provider attempt alongside one terminal failure. Missing storage must not short-circuit either count assertion.
+
+D069 and D463–D468 replay on 6133646 failed 12 of 13 selected cases. Independent rotation and recovered-provider cases in tests/test_aiops.py:491–539 both failed on baseline. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_aiops.py -q --tb=short` passed all 70 cases locally with one Starlette TestClient deprecation warning. Storage and gateway fixtures were local.
+
+D072 must also preserve rsync failure status without writing a success marker. Check null inputs and normalize repeated trailing source slashes.
+
+D072 replay against 6133646 failed on the copy action. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_operations_contract.py -q --tb=short` passed all 27 tests including null input, repeated slashes and exit 23 without a success marker. A temporary localhost Ansible play rendered the install task with ownership omitted and confirmed exact arguments through a local recorder. No evidence transfer or timer changes.
+
+D073 must fall back to configured thresholds when a sensor limit is unreadable or malformed. D074 must discard a response with malformed sample values even if another aihost sample is valid.
+
+D073–D075 replay on 6133646 failed six selected cases. Two additional failures reproduced locally before validating critical limits and gateway sample shapes in roles/monitoring/files/write-textfile-metrics.sh:176–184,451–460. `sh -n roles/monitoring/files/write-textfile-metrics.sh` and `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_monitoring_textfile_metrics.py -q --tb=short` passed with 20 offline cases. Sample checks cover names and numeric values, with label syntax left to the exposition parser.
+
+D452 and D455 require stopped workers to withhold engine statistics even if a recent sample remains in memory. Preserve its observation timestamp and mark it stale.
+
+D452–D455 replay on 6133646 failed eight cases and passed three. A stopped worker still exposed a recent cache value locally before the change in orchestrator_runtime/telemetry.py:638. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_client_telemetry_api.py -q --tb=short` passed all 28 cases after correction. Both inventory identities refreshed for the runtime change. Independent SHA-256 checks of all 48 files matched 46efa924bcca4d1a2e09153d4480f5d970003d9aa971a0e6ffd9cc441459e227 and both inventory release IDs and directory names. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_release_identity.py -q --tb=short` passed all 44 tests, including the two-host replay and 13 drift cases per host at tests/test_gateway_release_identity.py:235–278. This verifies temporary staged copies only.
+
+D460 requires evaluating the actual energy recording rule using instance labels derived from both supplied scrape jobs. A card consuming 120 J per 60 generated tokens must yield 2 J/token.
+
+D456–D462 replay with current fixtures on 6133646 failed eight selected checks, including the missing independent notifier. Isolated `promtool test rules test.yml` runs for AihostWorkerEngineStatsMissing and AihostMetricsFileStale each returned no alerts on baseline and passed on current rules. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_observability_as_code.py -q --tb=short` passed all 18 tests including the example energy join and a loopback VMAlert fixture. No deployed alert delivery was exercised.
+
+D471 requires preserving health and incident data when declared route counters are invalid. D469 requires both CLI modes to reject a draining gateway even with HTTP 200 and a contradictory readiness flag.
+
+D469–D472 offline replay of the expanded checks on 6133646 produced 19 failures and two passes. Four invalid counter cases and a contradictory draining status failed locally before the shared readiness and counter checks at scripts/aihost-status:64–83. Both modes now require explicit readiness. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_ops.py -q --tb=short` passed 26 tests.

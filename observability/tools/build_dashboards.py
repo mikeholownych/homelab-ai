@@ -98,7 +98,7 @@ def inference() -> dict:
               "so rates are smooth only over minutes.")
     W = 'worker_id=~"$worker"'
     b.row("Overview")
-    b.stat("Workers healthy", "Workers the gateway currently considers healthy.", f"sum(aihost_worker_health_status{{{W}}})", thresholds=[(None, "red"), (1, "green")], w=4)
+    b.stat("Workers healthy", "Workers the gateway currently considers healthy.", f"sum(aihost_worker_health_status{{{W}}}) or vector(0)", thresholds=[(None, "red"), (1, "green")], w=4)
     b.stat("Requests / s", "Inference requests received by the gateway.", f'(sum(rate(aihost_inference_requests_total{{status="received"}}[5m])) or vector(0))', unit="reqps", no_data_text="0 (idle)", w=4)
     b.stat("Provider error ratio", "Failed or timed-out share of requests that reached a worker. Caller faults (rejected) are excluded.",
            f"(max(aihost:inference_error_ratio:rate5m{{{W}}}) or vector(0))", unit="percentunit", thresholds=[(None, "green"), (0.05, "red")], no_data_text="0% (idle)", w=4)

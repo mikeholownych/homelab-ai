@@ -1,0 +1,17 @@
+[Unit]
+Description=Report gateway outages to the observability journal
+After=aihost-observability-vmalert.service
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+StateDirectory=aihost-outages
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 -I /usr/local/bin/aihost-notify-outages.py {{ observability_vmalert_http_port }} /var/lib/aihost-outages
+TimeoutStartSec=10s
+StandardOutput=journal
+SyslogLevelPrefix=yes
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost

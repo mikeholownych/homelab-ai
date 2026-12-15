@@ -84,7 +84,7 @@ groups:
             * on (instance, gpu) group_left (worker_id) aihost_worker_info)
           / (sum by (worker_id, instance) (rate(aihost_engine_generation_tokens_total[15m])) > 0)
       - record: aihost:gpu_temperature_headroom_celsius:min
-        expr: min by (gpu) (aihost_gpu_temperature_limit_celsius - on (gpu, bdf, sensor) aihost_gpu_temperature_celsius)
+        expr: min by (instance, gpu) (aihost_gpu_temperature_limit_celsius - on (instance, gpu, bdf, sensor) aihost_gpu_temperature_celsius)
       - record: aihost:gpu_vram_usage_ratio:ratio
         # Keep instance so dual-host fleets can filter per node (VRAM or APU GTT pool).
         expr: >-
@@ -186,7 +186,7 @@ groups:
           description: "Kernel or driver reports elevated GPU thermal severity."
 
       - alert: InferenceWorkerDown
-        expr: node_systemd_unit_state{name=~"aihost-llama-worker[12][.]service", state="active"} == 0
+        expr: node_systemd_unit_state{name=~"aihost-(llama-gpu0|strata-worker)[.]service", state="active"} == 0
         for: 1m
         labels:
           severity: critical
@@ -229,7 +229,9 @@ groups:
         annotations:
           summary: "Root filesystem space below 15%"
       - alert: AihostMetricsFileStale
-        expr: time() - aihost_metrics_last_success_timestamp_seconds > 300
+        expr: >-
+          time() - aihost_metrics_last_success_timestamp_seconds > 300
+          or (up{job="aihost"} == 1 unless on (instance) aihost_metrics_last_success_timestamp_seconds)
         for: 5m
         labels:
           severity: warning
@@ -247,7 +249,7 @@ groups:
           description: "Gateway health check probes failed for worker {{ $labels.worker_id }} on {{ $labels.instance }}."
 
       - alert: AihostWorkerEngineStatsMissing
-        expr: aihost_worker_health_status == 1 unless on (worker_id) aihost_engine_requests_running
+        expr: aihost_worker_health_status == 1 unless on (instance, worker_id) aihost_engine_requests_running
         for: 5m
         labels:
           severity: warning
