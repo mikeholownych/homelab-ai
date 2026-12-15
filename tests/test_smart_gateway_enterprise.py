@@ -576,6 +576,37 @@ def test_open_pool_cannot_win_strategy(strategy):
     assert decision.pools == ("deep", "lead")
 
 
+@pytest.mark.parametrize("strategy", ["least_busy", "cost_optimized"])
+def test_open_pool_failover_dispatch_and_reset(tmp_path, monkeypatch, strategy):
+    lead, deep = worker("lead1"), worker("deep1")
+    object.__setattr__(lead, "pool", "lead")
+    object.__setattr__(deep, "pool", "deep")
+    adapters = {"lead1": InMemoryAdapter("primary"), "deep1": InMemoryAdapter("fallback")}
+    breakers = CircuitBreakerRegistry(pool_failure_threshold=1)
+    router = Router.from_config(
+        [{"match": {}, "pool": "lead", "fallback": ["deep"], "strategy": strategy}],
+        circuit_breakers=breakers, cost_model=CostModel({"lead": 1.0, "deep": 4.0}),
+    )
+    runtime = OrchestratorRuntime(CapabilityRegistry([lead, deep]), adapters,
+                                  EvidenceStore(tmp_path / "evidence.jsonl"), router=router)
+    monkeypatch.setattr(runtime, "_pool_load_snapshot", lambda: {
+        "lead": {"active": 0, "capacity": 4}, "deep": {"active": 1, "capacity": 4},
+    })
+    primary = breakers.pool_breaker("lead")
+    primary.record_failure()
+    assert breakers.worker_breaker("lead1").state == CircuitState.CLOSED
+    for reset, expected in [(False, "deep"), (True, "lead")]:
+        if reset:
+            primary.reset()
+        result = runtime.complete({"model": "engineering/lead",
+                                   "messages": [{"role": "user", "content": expected}]})
+        assert result["status"] == "ok"
+        assert result["route"]["pool"] == expected
+        assert result["route"]["fallback_used"] is (not reset)
+        assert adapters["lead1"].calls == int(reset)
+        assert adapters["deep1"].calls == 1
+
+
 def test_pool_breaker_blocks_dispatch_even_when_worker_is_closed(tmp_path):
     lead = worker("lead")
     object.__setattr__(lead, "pool", "lead")
@@ -615,6 +646,8 @@ def test_recovery_credit_requires_current_valid_probe(tmp_path, monkeypatch, sce
     adapter = InMemoryAdapter("ok")
     runtime = OrchestratorRuntime(CapabilityRegistry([lead]), {"lead": adapter},
                                   EvidenceStore(tmp_path / "evidence.jsonl"), router=router)
+    # Isolate outcome accounting from constructor wiring on older revisions.
+    runtime.circuit_breakers = breakers
     targets = (breakers.worker_breaker("lead"), breakers.pool_breaker("lead"))
 
     def trip():
@@ -650,6 +683,8 @@ def test_manual_reset_isolates_inflight_results(tmp_path, monkeypatch, late_fail
     adapter = InMemoryAdapter("ok")
     runtime = OrchestratorRuntime(CapabilityRegistry([lead]), {"lead": adapter},
                                   EvidenceStore(tmp_path / "evidence.jsonl"), router=router)
+    # Isolate outcome accounting from constructor wiring on older revisions.
+    runtime.circuit_breakers = breakers
     targets = (breakers.worker_breaker("lead"), breakers.pool_breaker("lead"))
 
     def complete(request, timeout):

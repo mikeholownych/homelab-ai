@@ -636,6 +636,14 @@ D013–014 and D233–235 share the checks in orchestrator_runtime/runtime.py:17
 
 Replayed the updated file against 6133646 with python -m pytest tests/test_gateway_fast_admission.py -q --tb=short -k 'grant_rechecks or changed_grant'. Fourteen failures included stale dispatch, missing replanning and forwarding 512 tokens after a reduction to 256. The unchanged shadow control passed. The current file passed all 50 tests with .venv/bin/pytest tests/test_gateway_fast_admission.py -q --tb=short. Local verification only. No production artifact changed.
 
+### B15 breaker verification on 15 December 2026
+
+D026, D031 and D326–332. XERJ ahb07drain82173 found runtime references but no record_success definition. Verified routing.py:496–507,570–595, runtime.py:1836–1837,2457,2476,2722 and circuit_breaker.py:91–94,113–140,172–179 under orchestrator_runtime at 88d266b.
+
+tests/test_smart_gateway_enterprise.py:580 verifies actual adapter counts and fallback reporting with a closed worker in an open pool, then primary dispatch after reset for both strategies. The primary is cheaper and less busy to avoid a lexical tie. At :641 and :678 the tests share the observed registry explicitly so the original constructor cannot mask invalid or stale recovery credit. The dispatch tests retain native constructor wiring.
+
+With PYTHONPATH=/tmp/b23-red.oE82dzRt/deps, python -m pytest tests/test_smart_gateway_enterprise.py -q --tb=short -k 'open_pool or pool_breaker or reset or recovery_credit or invalid_explicit or fast_failover' against 6133646 reproduced 15 failures with the valid recovery control passing. The current file passed all 46 tests including late pre-trip failures (the baseline lacks the started_at keyword for those direct calls). Local evidence only. No production changes.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
