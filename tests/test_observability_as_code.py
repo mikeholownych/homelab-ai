@@ -368,3 +368,41 @@ def test_outage_journal_labels_are_extracted_at_source():
     rules = config.split('loki.relabel "journal" {', 1)[1].split("\n}", 1)[0]
     for key, label in [("__journal__systemd_unit", "unit"), ("__journal_priority_keyword", "level")]:
         assert f'source_labels = ["{key}"]' in rules and f'target_label  = "{label}"' in rules
+
+
+def test_operator_directory_modes():
+    tasks = yaml.safe_load((ROOT / "roles/observability/tasks/aiops_status.yml").read_text())
+    paths = [task["ansible.builtin.file"] for task in tasks if "ansible.builtin.file" in task]
+    operator = [entry for entry in paths if entry.get("path", "").endswith(("/.local/bin", "/.config/systemd/user"))]
+    assert len(operator) == 2
+    assert [entry.get("mode") for entry in operator] == ["u+rwx,go-w", "0700"]
+
+
+def test_gateway_rule_reload_retries(tmp_path):
+    role = ROOT / "roles/observability"
+    tasks = yaml.safe_load((role / "tasks/gateway_telemetry.yml").read_text())
+    handlers = yaml.safe_load((role / "handlers/main.yml").read_text())
+    block = tasks[-1]["block"]
+    actions = block[2:-1]
+    listeners = [task for task in handlers if task.get("listen") == "Apply gateway recording rules"]
+    signals = tmp_path / "signals"
+    for task in actions + listeners:
+        if "ansible.builtin.command" in task:
+            assert "--signal=HUP aihost-observability-vmalert.service" in task["ansible.builtin.command"]
+            task["ansible.builtin.command"] = f"/bin/sh {tmp_path}/signal"
+    (tmp_path / "signal").write_text(f"echo hup >> {signals}\ntest -f {tmp_path}/ready\n")
+    rules = tmp_path / "vmalert/recording-rules.yml"
+    rules.parent.mkdir()
+    rules.write_text("old")
+    play = tmp_path / "reload.yml"
+    play.write_text(yaml.safe_dump([dict(hosts="localhost", gather_facts=False,
+                                         vars=dict(observability_config_dir=str(tmp_path), merged_rules="new",
+                                                   rules_differ="{{ lookup('file', '" + str(rules) + "') != 'new' }}"),
+                                         tasks=actions, handlers=listeners)]))
+    command = [str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,", "-c", "local", str(play)]
+    for expected in (1, 2, 2):
+        result = subprocess.run(command, capture_output=True, text=True, timeout=45)
+        assert (result.returncode == 0) == (expected == 2), result.stdout
+        assert rules.read_text() == "new"
+        assert signals.read_text().splitlines() == ["hup"] * expected
+        (tmp_path / "ready").touch()

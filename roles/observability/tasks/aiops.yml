@@ -9,21 +9,21 @@
   loop:
     - {src: notify-outages.py, dest: /usr/local/bin/aihost-notify-outages.py}
     - {src: aihost-outages.timer, dest: /etc/systemd/system/aihost-outages.timer}
-  register: outage_files
+  register: observability_outage_files
 
 - name: Configure the local evaluator outage check
   ansible.builtin.template:
     src: aihost-outages.service.j2
     dest: /etc/systemd/system/aihost-outages.service
     mode: "0644"
-  register: outage_unit
+  register: observability_outage_unit
 
 - name: Enable outage notifications independently of the incident webhook
   ansible.builtin.systemd_service:
     name: aihost-outages.timer
-    daemon_reload: "{{ outage_files.changed or outage_unit.changed }}"
+    daemon_reload: "{{ observability_outage_files.changed or observability_outage_unit.changed }}"
     enabled: true
-    state: "{{ 'restarted' if outage_files.changed else 'started' }}"
+    state: "{{ 'restarted' if observability_outage_files.changed else 'started' }}"
   when: not ansible_check_mode
 
 - name: Pin the remote gateway identity before provisioning notifier authentication
@@ -41,43 +41,45 @@
         src: "{{ playbook_dir }}/../evidence/{{ observability_aiops_gateway }}/gateway-ca.crt"
         dest: "{{ observability_config_dir }}/vmalert/gateway-ca.crt"
         mode: "0644"
-      register: aiops_ca
+      register: observability_aiops_ca
 
     - name: Read dedicated notifier credential from the receiving gateway
       ansible.builtin.slurp:
         src: /etc/local-ai/orchestrator/clients/vmalert.token
       delegate_to: "{{ observability_aiops_gateway }}"
-      register: aiops_monitor
+      register: observability_aiops_monitor
       no_log: true
 
     - name: Install dedicated notifier credential
       ansible.builtin.copy:
-        content: "{{ aiops_monitor.content | b64decode }}"
+        content: "{{ observability_aiops_monitor.content | b64decode }}"
         dest: "{{ observability_config_dir }}/vmalert/monitoring.token"
         owner: root
         group: root
         mode: "0600"
-      register: aiops_auth
+      register: observability_aiops_auth
       no_log: true
 
 - name: Preserve existing rules during the scoped telemetry update
   when: "'aiops' in ansible_run_tags"
   block:
+    - name: Inspect local service states
+      ansible.builtin.service_facts:
+
     - name: Require an already active evaluator
-      ansible.builtin.command: systemctl is-active aihost-observability-vmalert.service
-      changed_when: false
-      check_mode: false
+      ansible.builtin.assert:
+        that: ansible_facts.services['aihost-observability-vmalert.service'].state == 'running'
 
     - name: Read provisioned rule groups
       ansible.builtin.slurp:
         src: "{{ observability_config_dir }}/vmalert/recording-rules.yml"
-      register: aiops_existing
+      register: observability_aiops_existing
 
     - name: Merge incident rules by group name
       ansible.builtin.set_fact:
-        aiops_merged: "{{ {'groups': kept + added} | to_nice_yaml(indent=2, sort_keys=false) }}"
+        observability_aiops_merged: "{{ {'groups': kept + added} | to_nice_yaml(indent=2, sort_keys=false) }}"
       vars:
-        live: "{{ aiops_existing.content | b64decode | from_yaml }}"
+        live: "{{ observability_aiops_existing.content | b64decode | from_yaml }}"
         source: "{{ lookup('template', 'vmalert-recording-rules.yml.j2') | from_yaml }}"
         kept: "{{ live.groups | rejectattr('name', 'equalto', 'aihost_aiops') | list }}"
         added: "{{ source.groups | selectattr('name', 'equalto', 'aihost_aiops') | list }}"
@@ -85,7 +87,7 @@
     - name: Validate merged rule groups on the controller
       ansible.builtin.command:
         cmd: promtool check rules /dev/stdin
-        stdin: "{{ aiops_merged }}"
+        stdin: "{{ observability_aiops_merged }}"
       delegate_to: localhost
       become: false
       changed_when: false
@@ -93,17 +95,17 @@
 
     - name: Install merged rule groups
       ansible.builtin.copy:
-        content: "{{ aiops_merged }}"
+        content: "{{ observability_aiops_merged }}"
         dest: "{{ observability_config_dir }}/vmalert/recording-rules.yml"
         mode: "0640"
-      register: aiops_rules
+      register: observability_aiops_rules
 
 - name: Configure the vmalert notifier
   ansible.builtin.template:
     src: aihost-observability-vmalert.service.j2
     dest: /etc/systemd/system/aihost-observability-vmalert.service
     mode: "0644"
-  register: aiops_unit
+  register: observability_aiops_unit
 
 - name: Activate changed notifier or rules
   ansible.builtin.systemd_service:
@@ -111,5 +113,5 @@
     daemon_reload: true
     state: restarted
   when: >-
-    aiops_unit.changed or (aiops_rules.changed | default(false)) or
-    (aiops_auth.changed | default(false)) or (aiops_ca.changed | default(false))
+    observability_aiops_unit.changed or (observability_aiops_rules.changed | default(false)) or
+    (observability_aiops_auth.changed | default(false)) or (observability_aiops_ca.changed | default(false))

@@ -151,3 +151,20 @@ the following LogQL query with limit 8.
 This verifies the independent journal path through Alloy to Loki. The
 production timer and its state were untouched. No real gateway outage,
 VMAlert rule evaluation or external webhook delivery was exercised.
+
+### Scoped monitoring deployment retries
+
+XERJ search updated_gateway_rules under obsfix1fa2523e located
+roles/observability/tasks/gateway_telemetry.yml:54–64 at 1fa2523e.
+After a failed HUP, the next deployment must signal the evaluator again
+even if the rules already match. A third unchanged run must send no signal.
+Require running services before mutation. Controller command and unit
+directories at aiops_status.yml:10 and :30 must deny group and other writes
+and preserve private directory access.
+
+The isolated Ansible replay in test_gateway_rule_reload_retries initially
+observed only one signal after two attempts. The fixed replay saw cumulative
+counts 1, 2, 2. test_operator_directory_modes initially found two missing
+modes. All 21 observability tests passed. A live read-only comparison found
+53 identical panels, matching descriptions and equal rule groups by name.
+Avoid rewriting either file for serialization or group ordering alone.

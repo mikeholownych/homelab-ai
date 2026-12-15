@@ -20,3 +20,14 @@
     - observability_stack_status == 'commissioned'
     - item.enabled
     - not ansible_check_mode
+
+- name: Reload rule definitions in the running evaluator
+  ansible.builtin.command: systemctl kill --kill-who=main --signal=HUP aihost-observability-vmalert.service
+  changed_when: true
+  listen: Apply gateway recording rules
+
+- name: Clear the pending marker after a successful signal
+  ansible.builtin.file:
+    path: "{{ observability_config_dir }}/.gateway-reload-pending"
+    state: absent
+  listen: Apply gateway recording rules
