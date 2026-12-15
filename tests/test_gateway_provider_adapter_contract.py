@@ -297,3 +297,43 @@ def test_conflicting_tool_ids_with_split_names(second_id):
         with pytest.raises(ProviderError, match="conflicting provider tool ID"):
             _read_frames(frames, chunks)
         assert [chunk["choices"][0]["delta"]["tool_calls"] for chunk in chunks] == [[first]]
+
+
+@pytest.mark.parametrize("conflict", [False, True])
+def test_interleaved_tool_ids_are_checked_before_frame_delivery(conflict):
+    first = [
+        {"index": 1, "id": "b", "function": {"name": "get", "arguments": '{"key":'}},
+        {"index": 0, "id": "a", "function": {"name": "list", "arguments": "{"}},
+    ]
+    second = [
+        {"index": 0, "id": "a", "function": {"name": "_items", "arguments": "}"}},
+        {"index": 1, "id": "a" if conflict else "b", "function": {"name": "_item", "arguments": '"x"}'}},
+    ]
+    frames = [_frame({"tool_calls": first}), _frame({"tool_calls": second}, "tool_calls")]
+    chunks = []
+    if conflict:
+        with pytest.raises(ProviderError, match="conflicting provider tool ID"):
+            _read_frames(frames, chunks)
+        assert chunks == [frames[0]]
+    else:
+        output = _read_frames(frames, chunks)
+        assert output["tool_calls"] == [
+            {"id": "a", "type": "function", "function": {"name": "list_items", "arguments": "{}"}},
+            {"id": "b", "type": "function", "function": {"name": "get_item", "arguments": '{"key":"x"}'}},
+        ]
+        assert len(chunks) == 2
+
+
+@pytest.mark.parametrize("late", [False, True])
+def test_usage_trailers_cannot_reopen_truncated_stream(late):
+    counts = {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 5}
+    frames = [_frame({"content": "partial"}, "length"), {"choices": [], "usage": counts}, {"usage": {}}]
+    chunks = []
+    if late:
+        with pytest.raises(ProviderError, match="terminal"):
+            _read_frames([*frames, _frame({"content": "unexpected"}, "stop")], chunks)
+    else:
+        output = _read_frames(frames, chunks)
+        assert output["provider_finish_reason"] == "length"
+        assert output["usage"] == counts
+    assert chunks == [_frame({"content": "partial"})]
