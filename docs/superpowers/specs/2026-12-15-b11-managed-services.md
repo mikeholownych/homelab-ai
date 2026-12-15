@@ -213,3 +213,22 @@ The replay selected user scope, omitted enablement for the transient
 unit and substituted loaded-key equality for the HTTP health probe.
 It did not exercise gateway drain, production worker credentials or GPU
 placement. The script is temporary local evidence.
+
+### D163, D164 and D417–420 drain receipt identity
+
+At a3572758, XERJ search for llama_cpp_container_drained in workerunit48179
+located start_worker.yml:32. The current role at
+roles/llama_cpp_container/tasks/start_worker.yml:63–81 treats any 200 as
+drained and any not_found 404 as exempt. The gateway at
+orchestrator_runtime/runtime.py:819–836 supplies the worker ID on both.
+Require the requested worker on both paths and an explicit drained result
+with boolean creation status on success. A retry after a failed restart
+must preserve an existing drain. Its new run does not own readmission.
+
+At a3572758, `-k drain_receipt_identity` accepted two unrelated or
+unidentified 404s and three invalid 200s. The other three controls
+passed. With identity, state and boolean checks all eight passed.
+`.venv/bin/pytest tests/test_worker_drain_contract.py -q --tb=short`
+passed 25 tests. The receipt cases evaluate role expressions with synthetic
+replies. They include the created=false retry and current-run ownership.
+Both yamllint and ansible-lint passed for start_worker.yml.

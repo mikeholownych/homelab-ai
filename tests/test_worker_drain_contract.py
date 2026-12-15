@@ -361,3 +361,38 @@ def test_unit_restart_survives_interrupted_install(tmp_path):
     result = subprocess.run([str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,",
                              "-c", "local", str(play)], capture_output=True, text=True, timeout=45)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("code,status,worker_id,created,expected", [
+    (404, "not_found", "other", None, "blocked"),
+    (404, "not_found", None, None, "blocked"),
+    (404, "not_found", "w", None, "exempt"),
+    (200, "drained", "other", True, "blocked"),
+    (200, "active", "w", True, "blocked"),
+    (200, "drained", "w", "false", "blocked"),
+    (200, "drained", "w", False, "preserved"),
+    (200, "drained", "w", True, "owned"),
+])
+def test_drain_receipt_identity_on_restart_retry(code, status, worker_id, created, expected):
+    from ansible.plugins.filter.core import to_bool
+    from jinja2 import ChainableUndefined
+    from jinja2.nativetypes import NativeEnvironment
+
+    env = NativeEnvironment(undefined=ChainableUndefined)
+    env.filters["bool"] = to_bool
+    reply = dict(status=status, since=12)
+    if worker_id is not None:
+        reply["worker_id"] = worker_id
+    if created is not None:
+        reply["created"] = created
+    context = dict(llama_item={"value": {"worker_id": "w"}},
+                   llama_cpp_container_drain={"status": code, "json": reply})
+    fields = task("Record the drain result")["ansible.builtin.set_fact"]
+    facts = {k: env.from_string(v).render(**context) for k, v in fields.items()}
+    allowed = env.compile_expression(task("Assert drain succeeded")["ansible.builtin.assert"]["that"][0])
+    assert allowed(**facts) is (expected != "blocked")
+    assert facts["llama_cpp_container_not_routed"] is (expected == "exempt")
+    view = {"json": {"workers": {"w": {"drain": {"state": "drained", "since": 12}}}}}
+    assert applies("Return to service", llama_cpp_container_drain_view=view, **context, **facts) is (
+        expected == "owned"
+    )
