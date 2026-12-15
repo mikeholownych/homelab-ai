@@ -231,8 +231,12 @@ def test_fast_drain_and_undrain_are_serialized(tmp_path, monkeypatch):
             second = executor.submit(undrain)
             try:
                 assert attempted.wait(1)
-                with pytest.raises(TimeoutError):
+                try:
                     second.result(timeout=0.1)
+                except TimeoutError:
+                    serialized = True
+                else:
+                    serialized = False
             finally:
                 resume.set()
             assert first.result()["status"] == "drained"
@@ -240,6 +244,7 @@ def test_fast_drain_and_undrain_are_serialized(tmp_path, monkeypatch):
         restarted = runtime(tmp_path, state_path=state)
         try:
             assert restarted.admission.drained() == r.admission.drained() == {}
+            assert serialized, "undrain completed before drain publication"
         finally:
             close(restarted)
     finally:
@@ -247,7 +252,8 @@ def test_fast_drain_and_undrain_are_serialized(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("queue_max", [1, 2])
-def test_fast_idle_worker_bypasses_unrelated_queue(tmp_path, queue_max):
+@pytest.mark.parametrize("choices", [("deep",), ("lead", "deep")], ids=["independent", "fallback"])
+def test_fast_idle_worker_bypasses_unrelated_queue(tmp_path, queue_max: int, choices: tuple[str, ...]) -> None:
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
     from orchestrator_runtime.admission import AdmissionRejected
@@ -269,7 +275,7 @@ def test_fast_idle_worker_bypasses_unrelated_queue(tmp_path, queue_max):
             try:
                 assert waiting.wait(1)
                 ticket = controller.new_ticket("shared", max_wait_seconds=0.1)
-                assert controller.acquire(ticket, lambda: ["deep"]) == "deep"
+                assert controller.acquire(ticket, lambda: choices) == "deep"
                 controller.release("deep", ok=True)
                 assert controller.queue_depth("shared") == 1
                 if queue_max == 1:
