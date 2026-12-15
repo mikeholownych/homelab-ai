@@ -186,6 +186,15 @@ class CandidateFailureExecution(unittest.TestCase):
         result = self.run_play()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_pinned_production_settings_cannot_split_the_swap(self):
+        for key in ("llama_cpp_container_workers", "orchestrator_gateway_workers",
+                    "orchestrator_gateway_model_aliases", "orchestrator_gateway_production_worker_count"):
+            with self.subTest(key=key):
+                result = self.run_play(**{key: self.variables.get(key, 2)})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Candidate configuration was overridden", result.stdout)
+                self.assertEqual(list(self.state.iterdir()), [])
+
     def test_gateway_count_during_swap_and_rescue(self):
         host = yaml.safe_load((ROOT / "inventory/production/host_vars/ai-5820-01.yml").read_text())
         self.variables["orchestrator_gateway_workers"] = [

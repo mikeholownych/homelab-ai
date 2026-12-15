@@ -98,3 +98,20 @@ The production verifier must send a request accepted by orchestrator_gateway/cha
 ### D413–414 candidate runtime identity
 
 Each offered candidate must run the exact container digest reported by its gateway route. Reject a mismatch before lending a GPU. Changing the production default must leave the qualified candidate image unchanged. Returning a GPU must remain possible after a profile mismatch.
+
+### D413 effective swap configuration
+
+Ansible extra variables can override individual set_fact results. If a
+production worker map, routing table, alias map or capacity remains pinned
+to its pre-swap value, fail before any role runs. A normal swap and an
+explicit return must still succeed.
+
+XERJ candswap413885 located candidate.yml:7. On 27e432b the four overrides
+at tests/test_candidate_failure_execution.py:189 each returned success
+with the original configuration pinned for one setting. Replay with
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_candidate_failure_execution.py -q --tb=short -k pinned_production --maxfail=1`.
+At playbooks/candidate.yml:119 the effective variables must now match the
+merge result. All four cases failed safely before file-backed role writes.
+The whole file passed 14 tests and 14 subtests, including controller loss,
+explicit return and post-swap rescue. Production inventory syntax passed.
+This operator-run playbook requires no host installation. No live swap was performed.

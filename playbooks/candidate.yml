@@ -113,6 +113,19 @@
                                if (_candidate_reasoning_budget | int > 0)
                                else {'mode': 'off', 'budget': 0, 'answer_allowance': 8192})
                }}) }}
+      register: _candidate_merge
+      when: candidate_state == 'present'
+
+    - name: Require the complete swap to take effect before changing services
+      ansible.builtin.assert:
+        that:
+          - llama_cpp_container_workers == _candidate_merge.ansible_facts.llama_cpp_container_workers
+          - orchestrator_gateway_workers == _candidate_merge.ansible_facts.orchestrator_gateway_workers
+          - orchestrator_gateway_model_aliases == _candidate_merge.ansible_facts.orchestrator_gateway_model_aliases
+          - >-
+            orchestrator_gateway_production_worker_count ==
+            _candidate_merge.ansible_facts.orchestrator_gateway_production_worker_count
+        fail_msg: Candidate configuration was overridden. Remove conflicting extra variables.
       when: candidate_state == 'present'
   tasks:
     # A swap can fail after the production worker is already stopped (2026-10-10: the lead pool stayed down until fixed
