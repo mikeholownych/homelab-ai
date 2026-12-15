@@ -708,3 +708,62 @@ registry.charge_tokens(client, 7, model="alias", pool="lead", sync=True)
     assert usage["tokens_today"] == usage["models"]["alias"] == usage["pools"]["lead"] == 35
     with pytest.raises(QuotaExceeded, match="daily token"):
         current.admit(client, model="alias", pool="lead")
+
+
+@pytest.mark.parametrize("boundary,total", [("before", 18), ("after", 35)])
+def test_quota_process_death_at_publication(tmp_path, boundary, total, monkeypatch):
+    import signal
+    import subprocess
+    import sys
+
+    from datetime import datetime, timezone
+    from unittest.mock import Mock
+    from orchestrator_runtime import clients
+
+    clock = Mock()
+    clock.now.return_value = datetime(2026, 12, 15, tzinfo=timezone.utc)
+    monkeypatch.setattr(clients, "datetime", clock)
+    path = tmp_path / "usage.json"
+    client = quota_client(tokens_per_day=total)
+
+    def reopen():
+        return ClientRegistry([client], state_path=path, flush_interval_seconds=3600)
+
+    survivor = reopen()
+    survivor.charge_tokens(client, 11, model="alias", pool="lead", sync=True)
+    child = """
+import os, signal, sys
+from pathlib import Path
+from orchestrator_runtime.clients import Client, ClientRegistry
+
+from datetime import datetime, timezone
+from unittest.mock import Mock
+from orchestrator_runtime import clients
+
+clients.datetime = Mock()
+clients.datetime.now.return_value = datetime(2026, 12, 15, tzinfo=timezone.utc)
+path = Path(sys.argv[1])
+client = Client("app", "e" * 64, frozenset({"workload"}))
+registry = ClientRegistry([client], state_path=path)
+replace = Path.replace
+
+def interrupt(source, target):
+    if target != path:
+        return replace(source, target)
+    if sys.argv[2] == "after":
+        replace(source, target)
+    os.kill(os.getpid(), signal.SIGKILL)
+
+Path.replace = interrupt
+registry.charge_tokens(client, 17, model="alias", pool="lead", sync=True)
+"""
+    result = subprocess.run([sys.executable, "-c", child, str(path), boundary], timeout=8)
+    assert result.returncode == -signal.SIGKILL
+    assert reopen().usage("app")["tokens_today"] == total - 7
+    survivor.charge_tokens(client, 7, model="alias", pool="lead", sync=True)
+    survivor.save_state(force=True)
+    current = reopen()
+    usage = current.usage("app")
+    assert usage["tokens_today"] == usage["models"]["alias"] == usage["pools"]["lead"] == total
+    with pytest.raises(QuotaExceeded, match="daily token"):
+        current.admit(client, model="alias", pool="lead")
