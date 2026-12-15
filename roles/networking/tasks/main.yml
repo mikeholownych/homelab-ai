@@ -111,7 +111,20 @@
         dest: "{{ networking_netplan_file }}"
         mode: "0600"
         remote_src: true
+      register: networking_installed
       notify: Apply validated netplan configuration
+
+    - name: Check whether this configuration was successfully applied
+      ansible.builtin.copy:
+        content: "{{ networking_installed.checksum }}"
+        dest: "{{ networking_netplan_file }}.applied"
+        mode: "0600"
+      check_mode: true
+      notify: Apply validated netplan configuration
+      when:
+        - networking_apply | bool
+        - networking_manage_runtime | bool
+        - not ansible_check_mode
   always:
     - name: Remove staged netplan configuration workspace
       ansible.builtin.file:

@@ -4,7 +4,8 @@
     that:
       - storage_lvm.vg is defined and storage_lvm.vg is string and storage_lvm.vg | length > 0
       - storage_lvm.lv is defined and storage_lvm.lv is string and storage_lvm.lv | length > 0
-      - storage_lvm.size is defined and storage_lvm.size is string and storage_lvm.size | length > 0
+      - storage_lvm.size is string and storage_lvm.size is match("^[1-9][0-9]*[kKmMgGtTpPeE]\\Z")
+      - (storage_lvm.reserve_gib | default(0) | string) is match("^[0-9]+\\Z")
       - storage_lvm.fstype is defined and storage_lvm.fstype in storage_allowed_fstypes
       - storage_lvm.mount_path is defined and storage_lvm.mount_path is match("^/")
       - storage_lvm.expected_pvs is defined and storage_lvm.expected_pvs | length > 0
@@ -26,16 +27,16 @@
 
 - name: Collect LVM logical volume report
   ansible.builtin.command:
-    cmd: lvs --reportformat json --units b --nosuffix
+    cmd: lvs --reportformat json --units b --nosuffix -o +lv_kernel_major,lv_kernel_minor
   register: storage_lvs_cmd
   changed_when: false
   check_mode: false
 
 - name: Inspect existing mount points
   ansible.builtin.command:
-    cmd: "findmnt --json {{ storage_lvm.mount_path }}"
+    cmd: "findmnt --json --output TARGET,SOURCE,FSTYPE,MAJ:MIN --mountpoint {{ storage_lvm.mount_path | quote }}"
   register: storage_findmnt_cmd
-  failed_when: false
+  failed_when: storage_findmnt_cmd.rc not in [0, 1] or storage_findmnt_cmd.stderr | trim | length > 0
   changed_when: false
   check_mode: false
 
@@ -69,7 +70,11 @@
     that:
       - storage_target_vg.vg_name is defined
       - storage_target_vg.vg_name == storage_lvm.vg
-    fail_msg: "Target volume group '{{ storage_lvm.vg }}' not found in LVM report."
+      - (storage_vgs_report | selectattr('vg_name', 'equalto', storage_lvm.vg) | list | length) == 1
+      - >-
+        (storage_lvs_report | selectattr('vg_name', 'equalto', storage_lvm.vg)
+         | selectattr('lv_name', 'equalto', storage_lvm.lv) | list | length) <= 1
+    fail_msg: "Expected one target VG and at most one matching LV for {{ storage_lvm.vg }}/{{ storage_lvm.lv }}."
 
 - name: Validate expected physical volumes belong to target volume group
   ansible.builtin.assert:
@@ -83,7 +88,8 @@
 
 - name: Parse requested sizes in bytes
   ansible.builtin.set_fact:
-    storage_req_size_bytes: "{{ (storage_lvm.size | regex_replace('[gG]$', '') | int) * 1024 * 1024 * 1024 }}"
+    storage_req_size_bytes: >-
+      {{ (storage_lvm.size[:-1] | int) * 1024 ** ('kmgtpe'.index(storage_lvm.size[-1] | lower) + 1) }}
     storage_reserve_bytes: "{{ (storage_lvm.reserve_gib | default(0) | int) * 1024 * 1024 * 1024 }}"
 
 - name: Validate volume group free space when logical volume is absent
@@ -108,27 +114,35 @@
 - name: Validate existing filesystem matches declaration if present
   ansible.builtin.assert:
     that:
-      - storage_blkid_cmd.stdout is search('TYPE="' ~ storage_lvm.fstype ~ '"')
+      - storage_blkid_cmd.stderr | trim | length == 0
+      - >-
+        (storage_blkid_cmd.rc == 2 and storage_blkid_cmd.stdout | trim | length == 0)
+        or (storage_blkid_cmd.rc == 0 and
+            storage_blkid_cmd.stdout is search('(^|[ ])TYPE="' ~ storage_lvm.fstype ~ '"([ ]|$)'))
     fail_msg: >-
-      Existing LV '{{ storage_lvm.lv }}' has incompatible filesystem:
-      {{ storage_blkid_cmd.stdout }}. Expected {{ storage_lvm.fstype }}.
+      Could not establish an empty device or the expected {{ storage_lvm.fstype }} filesystem on
+      {{ storage_lvm.vg }}/{{ storage_lvm.lv }} (blkid rc={{ storage_blkid_cmd.rc }}).
   when:
     - storage_lv_exists
-    - storage_blkid_cmd.rc == 0
-    - storage_blkid_cmd.stdout | length > 0
 
 - name: Validate mountpoint is not mounted to a different device
+  vars:
+    mounted: "{{ (storage_findmnt_cmd.stdout | from_json).filesystems }}"
   ansible.builtin.assert:
     that:
+      - storage_lv_exists
+      - mounted | length == 1
+      - mounted[0].target == storage_lvm.mount_path
+      - mounted[0].fstype == storage_lvm.fstype
+      - (storage_existing_lv.lv_kernel_major | int(-1)) >= 0
+      - (storage_existing_lv.lv_kernel_minor | int(-1)) >= 0
       - >-
-        ((storage_findmnt_cmd.stdout | from_json)['filesystems'][0]['source'] | default('')) is search(storage_lvm.lv)
-        or ((storage_findmnt_cmd.stdout | from_json)['filesystems'][0]['fstype'] | default('')) == storage_lvm.fstype
+        mounted[0]['maj:min'] ==
+        ((storage_existing_lv.lv_kernel_major | trim) ~ ':' ~ (storage_existing_lv.lv_kernel_minor | trim))
     fail_msg: >-
       Target mount path '{{ storage_lvm.mount_path }}' is already mounted with another device or filesystem:
       {{ storage_findmnt_cmd.stdout }}
-  when:
-    - storage_findmnt_cmd.rc == 0
-    - (storage_findmnt_cmd.stdout | default('{}') | from_json)['filesystems'] is defined
+  when: storage_findmnt_cmd.rc == 0
 
 - name: Ensure target logical volume exists
   community.general.lvol:
@@ -136,6 +150,7 @@
     lv: "{{ storage_lvm.lv }}"
     size: "{{ storage_lvm.size }}"
     resizefs: false
+    shrink: false
   when: storage_manage_runtime | bool
 
 - name: Format logical volume filesystem
@@ -214,6 +229,35 @@
     - storage_manage_runtime | bool
     - not ansible_check_mode
 
+- name: Select updated logical volume by group and name
+  ansible.builtin.set_fact:
+    storage_evidence_vgs: >-
+      {{ (storage_vgs_evidence_cmd.stdout | from_json)['report'][0]['vg']
+         | selectattr('vg_name', 'equalto', storage_lvm.vg) | list }}
+    storage_evidence_lvs: >-
+      {{ (storage_lvs_evidence_cmd.stdout | from_json)['report'][0]['lv']
+         | selectattr('vg_name', 'equalto', storage_lvm.vg)
+         | selectattr('lv_name', 'equalto', storage_lvm.lv) | list }}
+  when:
+    - storage_manage_runtime | bool
+    - not ansible_check_mode
+
+- name: Require unambiguous logical volume capacity
+  ansible.builtin.assert:
+    that:
+      - storage_evidence_vgs | length == 1
+      - (storage_evidence_vgs[0].vg_size | default('') | string) is match("^[0-9]+(?:[.]0+)?\\Z")
+      - storage_evidence_vgs[0].vg_size | default('') | int(-1) > 0
+      - (storage_evidence_vgs[0].vg_free | default('') | string) is match("^[0-9]+(?:[.]0+)?\\Z")
+      - storage_evidence_vgs[0].vg_free | int <= storage_evidence_vgs[0].vg_size | int
+      - storage_evidence_lvs | length == 1
+      - (storage_evidence_lvs[0].lv_size | default('') | string) is match("^[0-9]+(?:[.]0+)?\\Z")
+      - storage_evidence_lvs[0].lv_size | int(-1) > 0
+    fail_msg: Expected exactly one group and volume with capacity data for {{ storage_lvm.vg }}/{{ storage_lvm.lv }}.
+  when:
+    - storage_manage_runtime | bool
+    - not ansible_check_mode
+
 - name: Persist storage layout evidence
   ansible.builtin.copy:
     content: >-
@@ -224,15 +268,9 @@
           'mount_path': storage_lvm.mount_path,
           'fstype': storage_lvm.fstype,
           'fs_uuid': storage_lvm_uuid.stdout | default('') | trim,
-          'vg_size_bytes': ((storage_vgs_evidence_cmd.stdout | from_json)['report'][0]['vg']
-                            | selectattr('vg_name', 'equalto', storage_lvm.vg)
-                            | list | first).vg_size | default('0'),
-          'vg_free_bytes': ((storage_vgs_evidence_cmd.stdout | from_json)['report'][0]['vg']
-                            | selectattr('vg_name', 'equalto', storage_lvm.vg)
-                            | list | first).vg_free | default('0'),
-          'lv_size_bytes': ((storage_lvs_evidence_cmd.stdout | from_json)['report'][0]['lv']
-                            | selectattr('lv_name', 'equalto', storage_lvm.lv)
-                            | list | first).lv_size | default('0'),
+          'vg_size_bytes': storage_evidence_vgs[0].vg_size,
+          'vg_free_bytes': storage_evidence_vgs[0].vg_free,
+          'lv_size_bytes': storage_evidence_lvs[0].lv_size,
           'pvs': (storage_pvs_evidence_cmd.stdout | from_json)['report'][0]['pv']
                  | selectattr('vg_name', 'equalto', storage_lvm.vg) | list
         } | to_nice_json

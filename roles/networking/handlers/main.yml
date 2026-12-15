@@ -4,9 +4,21 @@
     argv:
       - "{{ networking_netplan_binary }}"
       - apply
-  changed_when: false
+  register: networking_apply_result
   when:
     - networking_manage_netplan | bool
     - networking_apply | bool
     - networking_manage_runtime | bool
+    - not ansible_check_mode
+
+- name: Record successfully applied netplan checksum
+  listen: Apply validated netplan configuration
+  ansible.builtin.copy:
+    content: "{{ networking_installed.checksum }}"
+    dest: "{{ networking_netplan_file }}.applied"
+    mode: "0600"
+  when:
+    - networking_apply_result is defined
+    - networking_apply_result is not skipped
+    - networking_apply_result is succeeded
     - not ansible_check_mode
