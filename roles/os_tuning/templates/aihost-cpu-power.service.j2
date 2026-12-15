@@ -5,6 +5,7 @@ After=multi-user.target
 
 [Service]
 Type=oneshot
+SuccessExitStatus=3 5
 {% set power_args = [] -%}
 {% if tuning_cpu.governor is not none -%}
   {% set _ = power_args.append('--governor ' ~ tuning_cpu.governor) -%}

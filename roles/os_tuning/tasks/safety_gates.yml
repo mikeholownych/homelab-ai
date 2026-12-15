@@ -6,12 +6,14 @@
     that:
       - >-
         not (tuning.config.os_tuning.hugepages.enabled | bool)
-        or (tuning.host_memory_gib | float <= 0.0)
-        or (((tuning.config.os_tuning.hugepages.count | int)
+        or (tuning.host_memory_gib is number and tuning.host_memory_gib is not boolean
+            and tuning.host_memory_gib > 0
+            and (((tuning.config.os_tuning.hugepages.count | int)
              * (tuning.config.os_tuning.hugepages.size_kib | int) / 1024 / 1024)
-            * 100) <= (tuning.host_memory_gib | float * os_tuning_hugepages_max_host_memory_pct | int)
+            * 100) <= (tuning.host_memory_gib | float * os_tuning_hugepages_max_host_memory_pct | int))
     fail_msg: >-
-      Requested HugeTLB reservation exceeds {{ os_tuning_hugepages_max_host_memory_pct }}% of
+      Host memory is unavailable or the requested HugeTLB reservation exceeds
+      {{ os_tuning_hugepages_max_host_memory_pct }}% of
       observed host memory ({{ tuning.host_memory_gib }} GiB). Reduce count or raise the limit
       explicitly in inventory with recorded justification.
   vars:

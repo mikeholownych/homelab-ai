@@ -47,11 +47,23 @@ def bracketed_choice(content):
     return match.group(1) if match else None
 
 
-def collect_cpu_power():
-    cpu0 = Path("/sys/devices/system/cpu/cpu0")
+def collect_cpu_power(base: Path = Path("/sys/devices/system/cpu")) -> dict:
+    cpu0 = base / "cpu0"
+    online = read_text(base / "online")
+    governors = {}
+    if isinstance(online, str) and re.fullmatch(r"[0-9]+(?:-[0-9]+)?(?:,[0-9]+(?:-[0-9]+)?)*", online):
+        for span in online.split(","):
+            bounds = span.split("-")
+            if int(bounds[0]) > int(bounds[-1]):
+                governors.clear()
+                break
+            for index in range(int(bounds[0]), int(bounds[-1]) + 1):
+                cpu = f"cpu{index}"
+                governors[cpu] = read_text(base / cpu / "cpufreq/scaling_governor")
     section = {
         "simulated": False,
-        "cpu_count": read_text(cpu0 / "../online") or None,
+        "cpu_count": online,
+        "governors": governors,
         "scaling_governor": read_text(cpu0 / "cpufreq/scaling_governor"),
         "scaling_available_governors": read_text(cpu0 / "cpufreq/scaling_available_governors"),
         "energy_performance_preference": read_text(cpu0 / "cpufreq/energy_performance_preference"),
@@ -176,18 +188,9 @@ def collect_interrupts():
 
 
 def collect_memory_policy():
-    keys = ["vm.swappiness", "vm.dirty_ratio", "vm.dirty_background_ratio", "vm.zone_reclaim_mode"]
-    live_values = {}
-    sysctl_output = run(["/usr/sbin/sysctl", "-n"] + keys)
-    if sysctl_output:
-        lines = sysctl_output.splitlines()
-        for key, line in zip(keys, lines):
-            try:
-                live_values[key] = int(line.strip())
-            except ValueError:
-                live_values[key] = {"status": UNAVAILABLE, "reason": "non-integer sysctl value"}
-    else:
-        live_values = {"status": UNAVAILABLE, "reason": "sysctl query failed"}
+    keys = ["vm.swappiness", "vm.dirty_ratio", "vm.dirty_background_ratio", "vm.zone_reclaim_mode",
+            "vm.vfs_cache_pressure", "vm.nr_hugepages"]
+    live_values = {key: read_int(Path("/proc/sys") / key.replace(".", "/")) for key in keys}
     vmstat = {}
     vmstat_raw = read_text("/proc/vmstat")
     if isinstance(vmstat_raw, str):
@@ -200,20 +203,23 @@ def collect_memory_policy():
     swap = {}
     host_memory_gib = None
     if isinstance(meminfo_raw, str):
+        totals = [line for line in meminfo_raw.splitlines() if line.startswith("MemTotal:")]
+        if len(totals) == 1:
+            match = re.fullmatch(r"MemTotal:\s+([1-9][0-9]{0,18})\s+kB\s*", totals[0])
+            if match:
+                # The HugeTLB safety gate needs the full observation at the capacity boundary.
+                host_memory_gib = int(match[1]) / (1024 * 1024)
         for line in meminfo_raw.splitlines():
             for field in ("SwapTotal", "SwapFree"):
                 if line.startswith(field + ":"):
                     parts = line.split()
                     swap[field] = round(int(parts[1]) / 1024 / 1024, 2)
-            if line.startswith("MemTotal:"):
-                parts = line.split()
-                host_memory_gib = round(int(parts[1]) / 1024 / 1024, 2)
     return {
         "simulated": False,
         "host_memory_gib": (
             host_memory_gib
             if host_memory_gib is not None
-            else {"status": UNAVAILABLE, "reason": "MemTotal missing from /proc/meminfo"}
+            else {"status": UNAVAILABLE, "reason": "Missing, invalid or ambiguous MemTotal in /proc/meminfo"}
         ),
         "live_sysctl": live_values,
         "vmstat_counters": vmstat,

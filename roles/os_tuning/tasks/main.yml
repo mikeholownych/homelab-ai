@@ -2,15 +2,14 @@
 # OS tuning subsystem: evidence-driven convergence for the local AI host.
 #
 # Flow: assert inputs -> load versioned profile -> discovery (read-only) ->
-# evidence persistence -> safety gates -> conservative enforcement (only what
-# the profile manages) -> kernel drift handling -> validation check emission.
+# safety gates and kernel drift handling -> conservative enforcement (only what
+# the profile manages) -> refreshed evidence persistence -> validation check emission.
 - name: Run tuning input and profile assertions
   ansible.builtin.include_tasks: assert_inputs.yml
   tags: [tuning]
 
 - name: Set resolved tuning facts
   ansible.builtin.set_fact:
-    os_tuning_generated_at: "{{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }}"
     os_tuning_authoritative: "{{ (os_tuning_config.state in ['baseline', 'accepted']) | bool }}"
   tags: [tuning]
 
@@ -18,13 +17,13 @@
   ansible.builtin.include_tasks: discovery.yml
   tags: [tuning]
 
-- name: Persist tuning evidence documents
-  ansible.builtin.include_tasks: persist_evidence.yml
-  tags: [tuning]
-
 - name: Enforce tuning safety gates before any mutation
   ansible.builtin.include_tasks: safety_gates.yml
   tags: [tuning]
+
+- name: Detect kernel drift against the declared expectation
+  ansible.builtin.include_tasks: kernel_drift.yml
+  tags: [tuning, upgrade]
 
 - name: Install NUMA discovery packages when enabled
   ansible.builtin.apt:
@@ -149,9 +148,14 @@
   ansible.builtin.include_tasks: apply_thp.yml
   tags: [tuning, baseline]
 
-- name: Detect kernel drift against the declared expectation
-  ansible.builtin.include_tasks: kernel_drift.yml
-  tags: [tuning, upgrade]
+- name: Refresh telemetry after enforcement
+  ansible.builtin.include_tasks: refresh.yml
+  when: os_tuning_apply_mutations | bool and not ansible_check_mode
+  tags: [tuning]
+
+- name: Persist tuning evidence documents
+  ansible.builtin.include_tasks: persist_evidence.yml
+  tags: [tuning]
 
 - name: Inspect previous NUMA topology fingerprint
   ansible.builtin.stat:
@@ -179,7 +183,9 @@
 - name: Compare NUMA topology against previous observation
   ansible.builtin.set_fact:
     os_tuning_numa_stability: >-
-      {{ 'first_observation' if not (os_tuning_previous_numa_fingerprint_stat.stat.exists | bool)
+      {{ 'unavailable' if os_tuning_observed.numa.numactl_hardware.node_count is not defined
+      or os_tuning_observed.numa.gpu_numa_nodes.status | default('') == 'unavailable'
+      else 'first_observation' if not (os_tuning_previous_numa_fingerprint_stat.stat.exists | bool)
       else ('PASS' if (os_tuning_previous_numa_fingerprint_content.content | default('') | b64decode | trim)
       == os_tuning_numa_fingerprint else 'FAIL') }}
   tags: [tuning]
@@ -188,10 +194,11 @@
   ansible.builtin.copy:
     content: "{{ os_tuning_numa_fingerprint }}\n"
     dest: "{{ os_tuning_work_dir }}/numa-fingerprint.txt"
+    force: false
     owner: root
     group: root
     mode: "0640"
-  when: not ansible_check_mode
+  when: not ansible_check_mode and os_tuning_numa_stability == 'first_observation'
   tags: [tuning]
 
 - name: Emit independent tuning validation checks

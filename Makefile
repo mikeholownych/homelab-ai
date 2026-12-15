@@ -37,7 +37,7 @@ PLAYBOOKS := \
 	playbooks/vault-post-init.yml \
 	playbooks/vault-server.yml
 
-.PHONY: bootstrap-tools lint syntax test check tuning-smoke idempotency quality
+.PHONY: bootstrap-tools lint syntax test check tuning-smoke tuning-idempotency idempotency quality
 
 bootstrap-tools:
 	$(PYTHON_BIN) -m venv $(VENV_DIR)
@@ -60,11 +60,11 @@ check: bootstrap-tools
 	ANSIBLE_CONFIG=ansible.cfg $(ANSIBLE_PLAYBOOK) -i tests/fixtures/inventory/healthy.yml --check tests/integration/observability_gate_check.yml
 
 tuning-smoke: bootstrap-tools
-	@echo "Running read-write OS tuning convergence against this machine (installs helpers under /usr/local/libexec, writes state under /var/lib/aihost)."
+	@echo "Running OS tuning discovery and evidence smoke with policy mutations disabled."
 	$(ANSIBLE_PLAYBOOK) -i tests/fixtures/inventory/healthy.yml tests/integration/os_tuning_smoke.yml
 
 tuning-idempotency: tuning-smoke
-	@echo "Re-running tuning convergence and requiring a byte-stable second pass."
+	@echo "Checking disposable memory policy enforcement and a byte-stable second pass."
 	scripts/check-tuning-idempotency
 
 idempotency: bootstrap-tools

@@ -1,0 +1,17 @@
+---
+- name: Converge a disposable memory policy without touching the live kernel
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars:
+    os_tuning_apply_mutations: true
+    os_tuning_sysctl_file: "{{ lookup('ansible.builtin.env', 'TUNING_FIXTURE', default=undef()) }}/sysctl.conf"
+    os_tuning_allowed_sysctl_keys: [vm.swappiness]
+    # Empty desired policy exercises stale key removal without invoking sysctl.
+    os_tuning_managed_sysctl: {}
+  tasks:
+    - name: Enforce memory policy on the fixture
+      ansible.builtin.include_role:
+        name: os_tuning
+        tasks_from: apply_memory

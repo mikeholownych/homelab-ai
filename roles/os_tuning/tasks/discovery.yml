@@ -44,17 +44,6 @@
     mode: "0755"
   tags: [tuning]
 
-- name: Collect OS tuning telemetry without mutation
-  ansible.builtin.command:
-    argv: ["{{ os_tuning_collector_path }}"]
-  register: os_tuning_collection
-  changed_when: false
-  failed_when: os_tuning_collection.rc != 0
-  check_mode: false
-  tags: [tuning]
-
-- name: Parse collected telemetry snapshot
-  ansible.builtin.set_fact:
-    os_tuning_observed: "{{ os_tuning_collection.stdout | from_json }}"
-  check_mode: false
+- name: Capture initial tuning measurements
+  ansible.builtin.import_tasks: refresh.yml
   tags: [tuning]

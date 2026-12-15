@@ -398,8 +398,202 @@ class UnifiedMemoryProfileContractTests(unittest.TestCase):
 class CpuPowerHelperToleranceTests(unittest.TestCase):
     def test_missing_cpufreq_attributes_record_unavailable_not_failure(self) -> None:
         helper = load_module("set_cpu_power_under_test", HELPER_PATH)
-        # On hosts without this cpufreq attribute the helper reports exit 5.
-        rc = helper.apply_to_cpus("energy_performance_preference", "performance", validate_only=False)
-        if not helper.online_cpus():
-            self.skipTest("no cpufreq-capable CPUs on this machine")
-        self.assertIn(rc, (0, 3, 5))
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            cpu = Path(directory) / "cpu0"
+            (cpu / "cpufreq").mkdir(parents=True)
+            helper.online_cpus = lambda: [cpu]
+            self.assertEqual(helper.apply_to_cpus("energy_performance_preference", "performance", False), 5)
+
+
+def test_tuning_idempotency_exercises_disposable_enforcement():
+    script = REPO_ROOT / "scripts/check-tuning-idempotency"
+    # Never launch the legacy privileged localhost smoke from this regression.
+    assert "os_tuning_enforcement.yml" in script.read_text()
+    result = subprocess.run([str(script)], cwd=REPO_ROOT, text=True, capture_output=True, timeout=60)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "first-run recap:" in result.stdout
+    assert "second-run recap:" in result.stdout
+
+
+def test_cpu_power_exit_priority(tmp_path, monkeypatch):
+    import pytest
+
+    helper = load_module("power", HELPER_PATH)
+    cpu = tmp_path / "cpu0"
+    freq = cpu / "cpufreq"
+    freq.mkdir(parents=True)
+    monkeypatch.setattr(helper, "online_cpus", lambda: [cpu])
+    governor = freq / "scaling_governor"
+    governor.write_text("powersave")
+    args = ["power", "--governor", "performance", "--epp", "performance"]
+
+    def run(*extra):
+        monkeypatch.setattr(sys, "argv", args + list(extra))
+        with pytest.raises(SystemExit) as result:
+            helper.main()
+        return result.value.code
+
+    assert run("--validate") == 4
+    assert run() == 3
+    assert run() == 5
+    (freq / "energy_performance_preference").write_text("balance_power")
+    assert run() == 3
+    assert run() == 0
+    (freq / "energy_performance_preference").unlink()
+    governor.unlink()
+    governor.mkdir()
+    assert run("--validate") == 1
+
+
+def test_all_online_governors(tmp_path):
+    collector = load_module("telemetry", COLLECTOR_PATH)
+    (tmp_path / "online").write_text("0-1,3")
+    for cpu, mode in [(0, "performance"), (1, "powersave")]:
+        freq = tmp_path / f"cpu{cpu}/cpufreq"
+        freq.mkdir(parents=True)
+        (freq / "scaling_governor").write_text(mode)
+    observed = collector.collect_cpu_power(tmp_path)["governors"]
+    assert observed["cpu0"] == "performance" and observed["cpu1"] == "powersave"
+    assert observed["cpu3"]["status"] == "unavailable"
+    assert "cpu2" not in observed
+
+
+def test_tuning_order_and_stable_numa():
+    tasks = load_yaml(ROLE_DIR / "tasks/main.yml")
+    includes = [task.get("ansible.builtin.include_tasks") for task in tasks]
+    assert includes.index("kernel_drift.yml") < next(i for i, t in enumerate(tasks) if "ansible.builtin.apt" in t)
+    assert includes.index("apply_thp.yml") < includes.index("refresh.yml") < includes.index("emit_checks.yml")
+    assert includes.index("refresh.yml") < includes.index("persist_evidence.yml")
+    baseline = next(t for t in tasks if "numa-fingerprint.txt" in t.get("ansible.builtin.copy", {}).get("dest", ""))
+    assert baseline["ansible.builtin.copy"]["force"] is False
+
+
+def test_hugepage_capacity_requires_observations():
+    from jinja2 import Environment
+
+    env = Environment()
+    env.filters["bool"] = bool
+    gate = load_yaml(ROLE_DIR / "tasks/safety_gates.yml")[0]["ansible.builtin.assert"]["that"]
+    for memory, expected in [({}, False), (0, False), (8, False), (16, True)]:
+        tuning = dict(config=dict(os_tuning=dict(hugepages=dict(enabled=True, size_kib=1048576, count=4))),
+                      host_memory_gib=memory)
+        assert all(env.compile_expression(expr)(tuning=tuning, os_tuning_hugepages_max_host_memory_pct=25)
+                   for expr in gate) is expected
+
+
+def test_empty_kernel_checksums_fail(tmp_path):
+    validator = load_module("checksums", REPO_ROOT / "kernel/checksums/validate_checksums.py")
+    manifest = tmp_path / "SHA256SUMS"
+    for content in ("", "# no artifacts\n"):
+        manifest.write_text(content)
+        passed, failed, errors = validator.validate_checksums_file(manifest, tmp_path)
+        assert not passed and failed and errors
+
+
+def test_tuning_checks_from_live_values(tmp_path):
+    import os
+
+    emit = load_yaml(ROLE_DIR / "tasks/emit_checks.yml")[0]
+    profile = load_yaml(TUNING_DIR / "baseline.yml")
+    profile["os_tuning"]["cpu"]["governor"] = "performance"
+    profile["os_tuning"]["hugepages"] = dict(enabled=True, size_kib=1048576, count=4)
+    tasks = []
+    for mode, sysctl, size, expected in [
+        ("performance", 10, 1048576, "PASS"), ("powersave", 20, 2048, "FAIL"), (None, None, None, "NOT_TESTED")
+    ]:
+        observed = dict(cpu_power=dict(scaling_governor="performance", governors={"cpu0": "performance", "cpu1": mode}),
+                        memory_policy=dict(live_sysctl={} if sysctl is None else {"vm.swappiness": sysctl}),
+                        hugepages=dict(meminfo=dict(HugePages_Total=4, Hugepagesize=size, Hugepagesize_unit="kB"),
+                                       transparent_hugepage_enabled_mode="never"), kernel=dict(running_release="test"))
+        tasks.append({"ansible.builtin.set_fact": {"os_tuning_observed": observed}})
+        tasks.append(emit)
+        tasks.append({"ansible.builtin.assert": {"that": [
+            f"os_tuning_checks.os_tuning_{key}.status == '{expected}'" for key in ("governor", "sysctl", "hugepages")]}})
+    play = dict(hosts="localhost", gather_facts=False, connection="local", tasks=tasks,
+                vars=dict(os_tuning_config=profile, os_tuning_managed_sysctl={"vm.swappiness": 10},
+                          os_tuning_numa_stability="PASS"))
+    path = tmp_path / "test.yml"
+    path.write_text(yaml.safe_dump([play]))
+    result = subprocess.run([REPO_ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", path], cwd=tmp_path,
+                            env={**os.environ, "ANSIBLE_CACHE_PLUGIN": "memory", "ANSIBLE_BECOME": "false"},
+                            timeout=30, text=True, capture_output=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_persistent_numa_drift_never_promotes_itself(tmp_path):
+    import os
+
+    main = load_yaml(ROLE_DIR / "tasks/main.yml")
+    start = next(i for i, task in enumerate(main) if task["name"].startswith("Inspect previous NUMA"))
+    tasks = main[start:-1]
+    # Keep fixture ownership with the test runner.
+    for key in ("owner", "group"):
+        del tasks[-1]["ansible.builtin.copy"][key]
+    plays = []
+    for nodes, status in [(1, "first_observation"), (2, "FAIL"), (2, "FAIL"), (1, "PASS")]:
+        observed = dict(numa=dict(numactl_hardware=dict(node_count=nodes), gpu_numa_nodes={}))
+        check = {"ansible.builtin.assert": {"that": [f"os_tuning_numa_stability == '{status}'"]}}
+        plays.append(dict(hosts="localhost", gather_facts=False, connection="local", tasks=tasks + [check],
+                          vars=dict(os_tuning_work_dir=str(tmp_path), os_tuning_observed=observed)))
+    path = tmp_path / "numa.yml"
+    path.write_text(yaml.safe_dump(plays))
+    result = subprocess.run([REPO_ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", path], cwd=tmp_path,
+                            env={**os.environ, "ANSIBLE_CACHE_PLUGIN": "memory", "ANSIBLE_BECOME": "false"},
+                            timeout=40, text=True, capture_output=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_power_helper_uses_kernel_online_set(tmp_path, monkeypatch):
+    helper = load_module("power", HELPER_PATH)
+    monkeypatch.setattr(helper, "Path", lambda _: tmp_path)
+    for cpu in ("cpu0", "cpu2"):
+        freq = tmp_path / cpu / "cpufreq"
+        freq.mkdir(parents=True)
+        (freq / "scaling_governor").write_text("performance")
+    online = tmp_path / "online"
+    online.write_text("0-1,3\n")
+    assert helper.apply_to_cpus("scaling_governor", "performance", True) == 1
+    assert helper.online_cpus() == [tmp_path / f"cpu{i}" for i in (0, 1, 3)]
+    online.write_text("0,3-1")
+    assert helper.apply_to_cpus("scaling_governor", "performance", True) == 1
+    assert load_module("telemetry", COLLECTOR_PATH).collect_cpu_power(tmp_path)["governors"] == {}
+
+
+def test_capacity_uses_exact_kernel_memory(monkeypatch):
+    from jinja2 import Environment
+
+    collector = load_module("telemetry", COLLECTOR_PATH)
+    env = Environment()
+    env.filters["bool"] = bool
+    gate = load_yaml(ROLE_DIR / "tasks/safety_gates.yml")[0]["ansible.builtin.assert"]["that"]
+    config = dict(os_tuning=dict(hugepages=dict(enabled=True, size_kib=1048576, count=4)))
+    monkeypatch.setattr(collector, "read_int", lambda _: 0)
+    for reading, expected in [
+        ("16777216 kB", True), ("16777215 kB", False), ("16777216 B", False),
+        ("unknown kB", False), ("", False), ("16777216 kB\nMemTotal: 16777216 kB", False),
+    ]:
+        monkeypatch.setattr(collector, "read_text", lambda path: (
+            f"MemTotal: {reading}\n" if str(path) == "/proc/meminfo" else ""))
+        memory = collector.collect_memory_policy()["host_memory_gib"]
+        tuning = dict(config=config, host_memory_gib=memory)
+        assert all(env.compile_expression(expr)(tuning=tuning, os_tuning_hugepages_max_host_memory_pct=25)
+                   for expr in gate) is expected, reading
+
+
+def test_single_power_change_survives_matching_attribute(tmp_path, monkeypatch):
+    import pytest
+
+    helper = load_module("power", HELPER_PATH)
+    freq = tmp_path / "cpufreq"
+    freq.mkdir()
+    monkeypatch.setattr(helper, "online_cpus", lambda: [tmp_path])
+    monkeypatch.setattr(sys, "argv", ["power", "--governor", "performance", "--epp", "performance"])
+    attrs = [freq / "scaling_governor", freq / "energy_performance_preference"]
+    for changed in attrs:
+        for attr in attrs:
+            attr.write_text("powersave" if attr == changed else "performance")
+        with pytest.raises(SystemExit) as result:
+            helper.main()
+        assert result.value.code == 3
+        assert changed.read_text().strip() == "performance"

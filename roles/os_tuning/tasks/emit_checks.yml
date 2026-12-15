@@ -12,13 +12,15 @@
         observed: {summary: "converged profile", value: "{{ os_tuning_config.profile_name }}"}
         evidence_refs: ["tuning-profile.json"]
       os_tuning_governor:
-        status: "{{ 'NOT_APPLICABLE' if tuning_cpu.governor is none
-                    else ('NOT_TESTED' if observed_governor is not string
-                    else ('PASS' if observed_governor == tuning_cpu.governor else 'FAIL')) }}"
+        status: >-
+          {{ 'NOT_APPLICABLE' if tuning_cpu.governor is none
+             else 'FAIL' if governor_values | select('string') | reject('equalto', tuning_cpu.governor) | list
+             else 'NOT_TESTED' if not governor_values or governor_values | reject('string') | list
+             else 'PASS' }}
         expected:
           summary: "CPU governor"
           value: "{{ tuning_cpu.governor | default('unmanaged (not applicable for profile)') }}"
-        observed: {summary: "active scaling_governor", value: "{{ observed_governor }}"}
+        observed: {summary: "online CPU governors", value: "{{ observed_governors }}"}
         evidence_refs: ["cpu-power.json"]
       os_tuning_thp:
         status: "{{ 'NOT_APPLICABLE' if tuning_thp.enabled == 'default' else
@@ -31,24 +33,34 @@
         observed: {summary: "active THP mode", value: "{{ observed_thp }}"}
         evidence_refs: ["hugepages.json"]
       os_tuning_hugepages:
-        status: "{{ 'NOT_APPLICABLE' if not (tuning_hugepages.enabled | bool) else
-                    ('PASS' if observed_hugepages_total == tuning_hugepages.count | int else 'FAIL') }}"
+        status: >-
+          {{ 'NOT_APPLICABLE' if not (tuning_hugepages.enabled | bool)
+             else 'NOT_TESTED' if hp.HugePages_Total is not integer or hp.Hugepagesize is not integer
+                  or hp.Hugepagesize_unit | default('') != 'kB'
+             else 'PASS' if hp.HugePages_Total == tuning_hugepages.count | int
+                  and hp.Hugepagesize == tuning_hugepages.size_kib | int
+             else 'FAIL' }}
         expected:
-          summary: "HugeTLB pages"
-          value: >-
-            {{ 'unmanaged (not applicable for profile)'
-               if not (tuning_hugepages.enabled | bool) else tuning_hugepages.count }}
-        observed: {summary: "HugePages_Total", value: "{{ observed_hugepages_total }}"}
+          summary: "HugeTLB count and size in KiB"
+          value: "{{ tuning_hugepages }}"
+        observed: {summary: "HugeTLB meminfo", value: "{{ hp }}"}
         evidence_refs: ["hugepages.json"]
       os_tuning_sysctl:
-        status: "{{ 'NOT_APPLICABLE' if os_tuning_managed_sysctl | length == 0 else 'PASS' }}"
+        status: >-
+          {%- set result = namespace(missing=false, drift=false) -%}
+          {%- for key, expected in os_tuning_managed_sysctl.items() -%}
+          {%- if live_sysctl.get(key) is not integer -%}
+          {%- set result.missing = true -%}
+          {%- elif live_sysctl[key] != expected | int -%}
+          {%- set result.drift = true -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ 'NOT_APPLICABLE' if not os_tuning_managed_sysctl else 'FAIL' if result.drift
+             else 'NOT_TESTED' if result.missing else 'PASS' }}
         expected:
           summary: "Managed sysctl keys active"
-          value: >-
-            {{ 'unmanaged (not applicable for profile)'
-               if os_tuning_managed_sysctl | length == 0
-               else (os_tuning_managed_sysctl | length ~ ' keys') }}
-        observed: {summary: "verified against /proc/sys", value: "{{ os_tuning_managed_sysctl | length }} keys"}
+          value: "{{ os_tuning_managed_sysctl }}"
+        observed: {summary: "Observed /proc/sys values", value: "{{ live_sysctl }}"}
         evidence_refs: ["memory-policy.json"]
       os_tuning_kernel_memory:
         # Presence in /proc/cmdline only happens after a reboot, so a managed
@@ -90,7 +102,7 @@
         observed: {summary: "uname -r", value: "{{ observed_kernel }}"}
         evidence_refs: ["kernel.json"]
       numa_topology:
-        status: "{{ 'NOT_TESTED' if os_tuning_numa_stability == 'first_observation' else
+        status: "{{ 'NOT_TESTED' if os_tuning_numa_stability in ['first_observation', 'unavailable'] else
                     ('PASS' if os_tuning_numa_stability == 'PASS' else 'FAIL') }}"
         expected: {summary: "NUMA topology unchanged since first recording", value: "stable"}
         observed: {summary: "fingerprint comparison", value: "{{ os_tuning_numa_stability }}"}
@@ -108,9 +120,11 @@
     tuning_thp: "{{ os_tuning_config.os_tuning.transparent_hugepages }}"
     tuning_hugepages: "{{ os_tuning_config.os_tuning.hugepages }}"
     tuning_kernel: "{{ os_tuning_config.os_tuning.kernel }}"
-    observed_governor: "{{ os_tuning_observed.cpu_power.scaling_governor }}"
+    observed_governors: "{{ os_tuning_observed.cpu_power.governors | default({}) }}"
+    governor_values: "{{ observed_governors.values() | list }}"
+    live_sysctl: "{{ os_tuning_observed.memory_policy.live_sysctl | default({}) }}"
     observed_thp: "{{ os_tuning_observed.hugepages.transparent_hugepage_enabled_mode }}"
-    observed_hugepages_total: "{{ os_tuning_observed.hugepages.meminfo.HugePages_Total | default(0) | int }}"
+    hp: "{{ os_tuning_observed.hugepages.meminfo | default({}) }}"
     observed_kernel: "{{ os_tuning_observed.kernel.running_release }}"
     observed_aspm: "{{ os_tuning_observed.kernel.pcie_aspm_policy | default('not observed') }}"
     expected_aspm: >-

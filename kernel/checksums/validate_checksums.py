@@ -51,6 +51,8 @@ def validate_checksums_file(checksums_path: Path, root_dir: Path) -> tuple[int, 
         else:
             passed += 1
 
+    if not passed and not failed:
+        return 0, 1, [f"No checksum entries in {checksums_path}"]
     return passed, failed, errors
 
 
