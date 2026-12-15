@@ -132,6 +132,24 @@ pinned checkout, executable version checks and both recorded hashes. The
 secondary lock directory had mode 0700. Concurrent live publication remains
 unverified.
 
+### B05 and B12 finalization replay on 15 December 2026
+
+For D100–D103 and duplicates D044/D045, run `python -m pytest tests/test_finalize_evidence.py -q --tb=short`
+with scripts, schemas and tests/fixtures/schemas from 6133646 and the test
+file from d73e587 in a temporary tree. The baseline passed 20 tests and four
+subtests. All ten functions at tests/test_finalize_evidence.py:826–990 failed.
+Nine returned success for at least one invalid execution. The remaining case
+at line 917 rejected a boolean counter but discarded the logged recap.
+The unrelated host and replaced log cases at lines 845 and 856 reproduced
+both duplicate triggers. The runner initializer at line 972 certified success
+before receiving an exit status. The fix is 7857cc0.
+
+Both systemd working directories at 1027fd7 matched d73e587 byte for byte
+for the finalizer, CLI, runner, contract validator, schemas and test file.
+In each directory `PYTHONDONTWRITEBYTECODE=1 PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_finalize_evidence.py -q --tb=short -p no:cacheprovider`
+passed 30 tests and four subtests. This exercised installed code with temporary
+execution records. No scheduled deployment was triggered.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
@@ -631,10 +649,10 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D097 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_failed_snapshot_never_publishes_and_retry_rebuilds` preserves a legacy checkout and then a previous release on bootstrap and build failure. Helper lines 27–42 and 59–75 publish only after validation. Implementation `004a137`. |
 | D098 | [B05](2026-12-15-b05-controller.md) | Green locally. A replaced launcher now forces a fresh build before execution. The bootstrap variant of `test_failed_snapshot_never_publishes_and_retry_rebuilds` leaves an executable before failing. Retry rebuilds the same commit and subsequent deployment is unchanged. Implementation `004a137`. |
 | D099 | [B05](2026-12-15-b05-controller.md) | Local pass. `test_controller_target_validation_and_lock_order` verifies identical target loops and directory creation before timer activation in roles/reconcile_controller/tasks/main.yml:49–55,123–130. In tests/test_reconcile_reload_gates.py, test_secondary_timer_lock_ready_at_activation reproduced exit 255 on 6133646 and passed two local Ansible runs with the rendered lock preflight replacing systemd activation. Implementation `004a137`. |
-| D100 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_successful_recap_for_another_host_is_incomplete` and `test_skipped_target_cannot_inherit_other_host_work` exercise the positive target count requirement (492). `test_no_hosts_log_cannot_fall_back_to_structured_success` exposed a false success now rejected at 241–242. Implementation `7857cc0`. |
-| D101 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_execution_metadata_must_prove_success` rejects omitted, boolean, fractional, string and negative exit codes (474–478). `test_logged_integers_do_not_mask_invalid_structured_counters` exposed a boolean counter accepted as zero before validation at 402–406. Implementation `7857cc0`. |
+| D100 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_successful_recap_for_another_host_is_incomplete` and `test_skipped_target_cannot_inherit_other_host_work` exercise the positive target count requirement (500–501). `test_no_hosts_log_cannot_fall_back_to_structured_success` exposed a false success now rejected at 241–242. Implementation `7857cc0`. |
+| D101 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_execution_metadata_must_prove_success` rejects omitted, boolean, fractional, string and negative exit codes (482–486). `test_logged_integers_do_not_mask_invalid_structured_counters` checks that rejecting a boolean counter preserves the logged integer recap at 410–414. Implementation `7857cc0`. |
 | D102 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_interrupted_initial_execution_cannot_reuse_structured_success` rejects a replacement log with execution markers but no host counters. `test_refinalization_uses_current_log` replaces successful counters with failed ones with and without supplied metadata. `test_empty_followup_recap_cannot_reuse_previous_success` rejects an empty subsequent recap (239–244,381–410). An interrupted follow-up originally passed finalization. tests/test_finalize_evidence.py:929 onward now checks play, task and handler interruptions plus completed aggregation. All 28 tests and four subtests passed locally. Implementation `7857cc0`. |
-| D103 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_execution_metadata_must_prove_success` rejects absent and unrelated limits while preserving checksums (468–471). Implementation `7857cc0`. |
+| D103 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_execution_metadata_must_prove_success` rejects absent and unrelated limits while preserving checksums (476–479). Implementation `7857cc0`. |
 | D397 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_failed_snapshot_never_publishes_and_retry_rebuilds` confirms a prior physical checkout remains readable after publication. roles/reconcile_controller/tasks/main.yml:73–78 pins service templates to the prepared path. Concurrent timer execution still requires installed evidence. Implementation `004a137`. |
 | D398 | [B05](2026-12-15-b05-controller.md) | Duplicate of D098. The same failed bootstrap fixture creates an executable at the requested revision and verifies bootstrap runs again on retry. Shared coverage in `tests/test_reconcile_reload_gates.py::test_failed_snapshot_never_publishes_and_retry_rebuilds`. Implementation `004a137`. |
 | D399 | [B05](2026-12-15-b05-controller.md) | Green locally. Same-version binary drift invalidates the build receipt before execution. The build variant of `test_failed_snapshot_never_publishes_and_retry_rebuilds` writes a matching version before failure. Retry succeeds on two different commits sharing version 1.2.3. Helper lines 59–74 require a successful locked build. Implementation `004a137`. |
