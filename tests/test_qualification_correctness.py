@@ -171,3 +171,96 @@ def test_http_bypass_reaches_runtime_even_when_a_response_is_cached(tmp_path, tr
             server.server_close()
             thread.join(timeout=5)
     assert adapter.calls == 2
+
+
+def test_pool_admission_consumes_one_global_request(tmp_path):
+    from orchestrator_runtime.clients import ClientRegistry
+
+    rt, adapter = runtime(tmp_path)
+    client = Client("app", "fixture", frozenset({"workload"}), requests_per_minute=1,
+                    pool_quotas={"lead": {"requests_per_minute": 2}})
+    rt.clients = ClientRegistry([client])
+    assert rt.complete(request(), client=client)["status"] == "ok"
+    assert rt.complete(request(), client=client)["failure_class"] == "quota_exceeded"
+    assert adapter.calls == 1
+
+
+def test_alias_budget_survives_restart(tmp_path):
+    from unittest.mock import Mock
+
+    from orchestrator_runtime.clients import ClientRegistry
+    from orchestrator_runtime.routing import Router
+
+    alias = "engineering/shared"
+    client = Client("app", "fixture", frozenset({"workload"}), model_quotas={alias: {"tokens_per_day": 1}})
+    path = tmp_path / "usage.json"
+
+    def gateway():
+        rt, adapter = runtime(tmp_path)
+        rt.router = Router.from_config([{"id": "default", "match": {}, "pool": "lead"}],
+                                       {alias: {"pool": "lead"}})
+        rt.clients = ClientRegistry([client], state_path=path)
+        return rt, adapter
+
+    body = {**request(), "model": alias}
+    first, provider = gateway()
+    provider.complete = Mock(return_value={
+        "content": "result", "usage": {"prompt_tokens": 11, "completion_tokens": 6},
+    })
+    assert first.complete(body, client=client)["status"] == "ok"
+    provider.complete.assert_called_once()
+    balance = first.clients.usage("app")
+    assert balance["tokens_today"] == 17
+    assert balance["models"] == {alias: 17}
+    assert balance["pools"] == {"lead": 17}
+    first.clients.save_state()
+    second, adapter = gateway()
+    assert second.clients.usage("app") == balance
+    result = second.complete(body, client=client)
+    assert second.clients.usage("app") == balance
+    assert result["status"] == "limited"
+    assert result["failure_class"] == "quota_exceeded"
+    assert adapter.calls == 0
+
+
+@pytest.mark.parametrize("tier", ["model", "pool"])
+def test_full_minute_refills_through_dispatch(tmp_path, monkeypatch, tier):
+    from types import SimpleNamespace
+    from orchestrator_runtime import clients
+
+    rt, adapter = runtime(tmp_path)
+    rt.cache = None
+    key = request()["model"] if tier == "model" else "lead"
+    client = Client("app", "fixture", frozenset({"workload"}),
+                    **{tier + "_quotas": {key: {"requests_per_minute": 1}}})
+    now = 0
+    monkeypatch.setattr(clients, "time", SimpleNamespace(monotonic=lambda: now))
+    rt.clients = clients.ClientRegistry([client])
+    for now in range(0, 121, 10):
+        if now % 60 == 0:
+            assert rt.complete(request(), client=client)["status"] == "ok"
+        assert rt.complete(request(), client=client)["http_status"] == 429
+    assert adapter.calls == 3
+
+
+def test_ordinary_quota_save_recovers_failed_replace(tmp_path, monkeypatch):
+    from orchestrator_runtime.clients import ClientRegistry
+
+    path = tmp_path / "usage.json"
+    client = Client("app", "fixture", frozenset({"workload"}))
+    registry = ClientRegistry([client], state_path=path)
+    registry.admit(client)
+    registry.save_state(force=True)
+    previous = path.read_bytes()
+
+    def fail_replace(self, target):
+        raise OSError("simulated publication failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(type(path), "replace", fail_replace)
+        registry.charge_tokens(client, 17, model="alias", pool="lead", sync=True)
+    assert path.read_bytes() == previous
+    registry.save_state()
+    restored = ClientRegistry([client], state_path=path)
+    assert restored.usage("app")["tokens_today"] == 17
+    assert restored.usage("app") == registry.usage("app")
