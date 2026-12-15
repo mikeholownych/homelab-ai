@@ -1584,3 +1584,29 @@ def test_malformed_calls_rejected_despite_finish(auto_runtime, finish):
     assert result["http_status"] == 502
     assert result["failure_class"] == "invalid_provider_response"
     assert not chunks
+
+
+@pytest.mark.parametrize("finish", ["stop", "tool_calls"])
+@pytest.mark.parametrize("valid", [False, True])
+def test_parallel_tool_delivery_requires_every_call(auto_runtime, finish, valid):
+    chunks = []
+    calls = [_provider_call('{"x":[1,],}'), dict(_provider_call('{"y":2}' if valid else "{bad"), id="two")]
+    result = _stream_tools(auto_runtime, finish, calls, callback=chunks.append)
+    assert auto_runtime.admission.inflight("minicpm5") == 0
+    if not valid:
+        assert chunks == []
+        assert result["http_status"] == 502
+        assert result["failure_class"] == "invalid_provider_response"
+        assert not auto_runtime.metrics.inference_completions_total.get(
+            worker_id="minicpm5", outcome="completed", failure_class="none")
+        return
+
+    choice, = result["response"]["choices"]
+    assert choice["finish_reason"] == "tool_calls"
+    delivered = choice["message"]["tool_calls"]
+    assert [call["id"] for call in delivered] == ["one", "two"]
+    assert [json.loads(call["function"]["arguments"]) for call in delivered] == [{"x": [1]}, {"y": 2}]
+    chunk, = chunks
+    assert chunk["choices"][0]["delta"]["tool_calls"] == [
+        dict(call, index=index) for index, call in enumerate(delivered)
+    ]
