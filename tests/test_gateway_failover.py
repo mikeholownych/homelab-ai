@@ -400,7 +400,9 @@ def test_forwarder_http_switch_requires_full_replay(monkeypatch):
             result = {"type": "function_call_output", "call_id": "c", "output": "42"}
             chain = {"model": module["LOOM"], "previous_response_id": "resp_primary", "input": [result], "stream": True}
             assert post(chain)[0] == 200
-            assert post(chain)[0] == 409
+            status, headers, _ = post(chain)
+            assert status == 409
+            assert headers.get_all("X-Request-ID") == ["caller-id"]
             assert len(received) == 1 and received[0][1] == chain
             replay = {"model": "engineering/auto", "stream": True, "input": [
                 {"role": "user", "content": "lookup"},
@@ -455,3 +457,36 @@ def test_forwarder_models_use_operator(monkeypatch):
     module["Forwarder"].forward(request)
     assert not connect.call_args.kwargs.get("peer")
     conn.request.assert_called_once()
+
+
+@pytest.mark.parametrize("ids", [[], ["one", "two"], ["bad\tid"], ["caller:123"]])
+def test_local_error_request_id(ids):
+    from http.client import HTTPConnection
+    from http.server import HTTPServer
+    from threading import Thread
+    from uuid import UUID
+
+    handler = runpy.run_path("scripts/aihost-local-failover")["Forwarder"]
+    with HTTPServer(("127.0.0.1", 0), handler) as server:
+        server.authorization = b"Bearer local"
+        server.timeout = 3
+        thread = Thread(target=server.handle_request, daemon=True)
+        thread.start()
+        conn = HTTPConnection(*server.server_address, timeout=3)
+        try:
+            conn.putrequest("GET", "/v1/models")
+            for value in ids:
+                conn.putheader("X-Request-ID", value)
+            conn.endheaders()
+            response = conn.getresponse()
+            response.read()
+            assert response.status == 401
+            values = response.headers.get_all("X-Request-ID", [])
+            assert len(values) == 1
+            if ids == ["caller:123"]:
+                assert values == ids
+            else:
+                assert UUID(values[0]).version == 4
+        finally:
+            conn.close()
+            thread.join(timeout=3)

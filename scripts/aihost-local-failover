@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+from uuid import uuid4
 
 helper = runpy.run_path(str(Path(__file__).resolve().with_name("aihost-failover-endpoint")))
 ops = helper["ops"]
@@ -38,6 +39,24 @@ class Forwarder(BaseHTTPRequestHandler):
 
     def log_message(self, *args):
         pass
+
+    _error_request_id: str | None = None
+
+    def send_error(self, code, message=None, explain=None):
+        # Parsing errors can occur before BaseHTTPRequestHandler sets headers.
+        headers = getattr(self, "headers", None)
+        values = headers.get_all("X-Request-ID", []) if headers is not None else []
+        value = values[0] if len(values) == 1 else ""
+        self._error_request_id = value if value.strip() and value.isascii() and value.isprintable() else str(uuid4())
+        try:
+            super().send_error(code, message, explain)
+        finally:
+            self._error_request_id = None
+
+    def end_headers(self):
+        if self._error_request_id is not None:
+            self.send_header("X-Request-ID", self._error_request_id)
+        super().end_headers()
 
     def do_GET(self):
         self.forward()
