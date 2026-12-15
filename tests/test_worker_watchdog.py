@@ -1,3 +1,5 @@
+import pytest
+
 from orchestrator_runtime.watchdog import Action, Ladder, Policy, StallTracker
 
 
@@ -54,7 +56,7 @@ def test_ladder_limits_restarts_per_hour_then_abandons_and_alerts_once():
     for _ in range(2):
         assert drive(ladder, now, 500)[-1] is Action.UNDRAIN
         now += 100
-    assert drive(ladder, now, 500) == [Action.ALERT]
+    assert drive(ladder, now, 500) == [Action.DRAIN, Action.ALERT]
     assert ladder.phase("w") == "abandoned"
     assert drive(ladder, now + 10, 500) == []                # stays out of rotation, no repeat alerts
     ladder.reset("w")
@@ -175,7 +177,7 @@ def test_a_timed_out_stop_is_a_failed_stop(monkeypatch):
     assert Systemd("h", stop_timeout=1).stop("u") is False
 
 
-def _render_unit(apply):
+def _render_unit(apply, units=None):
     import jinja2
     from pathlib import Path
     env = jinja2.Environment(undefined=jinja2.StrictUndefined, trim_blocks=True)
@@ -187,7 +189,7 @@ def _render_unit(apply):
                       reconcile_controller_watchdog_host="host", reconcile_controller_watchdog_stuck_after=120,
                       reconcile_controller_watchdog_max_restarts_per_hour=3, reconcile_controller_evidence_dir="/h/ev",
                       reconcile_controller_watchdog_slot_save_interval=300,
-                      reconcile_controller_watchdog_units={"w1": "u1.service", "w2": "u2.service"})
+                      reconcile_controller_watchdog_units=units or {"w1": "u1.service", "w2": "u2.service"})
 
 
 def test_scheduled_unit_is_dry_run_by_default_and_needs_the_operators_token_file():
@@ -275,3 +277,402 @@ def test_dual_gpu_watchdog(tmp_path, monkeypatch):
         assert sum(c.args[0][-2:] == ["try-restart", unit] for c in run.call_args_list) == 3
         assert wd.failed({"healthy": False, "consecutive_failures": 5})
         assert not wd.failed({"healthy": False, "consecutive_failures": 4})
+
+
+def tracked_runtime(tmp_path):
+    from orchestrator_runtime import CapabilityRegistry, EvidenceStore, InMemoryAdapter, OrchestratorRuntime
+    from tests.test_orchestrator_runtime import worker
+
+    return OrchestratorRuntime(CapabilityRegistry([worker("w")]), {"w": InMemoryAdapter("ok")},
+                               EvidenceStore(tmp_path / "events.jsonl"))
+
+
+def tracked_request(text):
+    return {"request_id": "shared", "model": "engineering/w", "messages": [{"role": "user", "content": text}]}
+
+
+@pytest.mark.parametrize("queued", [True, False])
+def test_duplicate_ids_remain_independently_cancellable(tmp_path, monkeypatch, queued):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    runtime = tracked_runtime(tmp_path)
+    if queued:
+        runtime.admission.set_slots("w", 1)
+        runtime.admission.max_wait_seconds = 0.1
+    started, resume, cancel = Event(), Event(), Event()
+
+    def complete(request, timeout, **kwargs):
+        if request["messages"][-1]["content"] == "slow":
+            started.set()
+            assert resume.wait(5)
+        return {"content": "ok"}
+
+    monkeypatch.setattr(runtime.adapters["w"], "complete", complete)
+    with ThreadPoolExecutor(1) as executor:
+        slow = executor.submit(runtime.complete, tracked_request("slow"), cancel=cancel)
+        try:
+            assert started.wait(2)
+            fast = runtime.complete(tracked_request("fast"))
+            assert fast["request_id"] == "shared"
+            if queued:
+                assert fast["failure_class"] == "capacity_exhausted"
+            else:
+                assert fast["status"] == "ok"
+            assert runtime.inflight_count() == 1
+            runtime.begin_shutdown()
+            assert not runtime.wait_idle(0)
+            assert cancel.is_set()
+        finally:
+            resume.set()
+        slow.result(timeout=2)
+    assert runtime.inflight_count() == 0
+
+
+def test_shutdown_during_planning_prevents_dispatch(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    runtime = tracked_runtime(tmp_path)
+    plan = runtime._plan
+    started, resume = Event(), Event()
+
+    def delayed(*args, **kwargs):
+        started.set()
+        assert resume.wait(5)
+        return plan(*args, **kwargs)
+
+    monkeypatch.setattr(runtime, "_plan", delayed)
+    with ThreadPoolExecutor(1) as executor:
+        future = executor.submit(runtime.complete, tracked_request("planning"))
+        try:
+            assert started.wait(2)
+            runtime.begin_shutdown()
+            assert not runtime.wait_idle(0)
+        finally:
+            resume.set()
+        assert future.result(timeout=2)["http_status"] == 503
+    assert not runtime.adapters["w"].calls
+    assert runtime.inflight_count() == 0
+
+
+def test_selection_evidence_failure_releases_capacity(tmp_path, monkeypatch):
+    runtime = tracked_runtime(tmp_path)
+    runtime.admission.set_slots("w", 4)
+    runtime.admission.acquire(runtime.admission.new_ticket("lead"), lambda: ["w"])
+    runtime.admission.release("w", ok=False)
+    append = runtime.evidence.append
+
+    def fail_selection(event, **kwargs):
+        if event == "worker_selected":
+            raise OSError("selection evidence unavailable")
+        return append(event, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(runtime.evidence, "append", fail_selection)
+        for _ in range(runtime.admission.aimd_increase_after):
+            with pytest.raises(OSError, match="selection evidence"):
+                runtime.complete(tracked_request("fail"))
+    assert not runtime.adapters["w"].calls
+    assert runtime.admission.inflight("w") == runtime.inflight_count() == 0
+    assert runtime.admission.limit("w") == 2
+    assert_dispatch_counts(runtime, 0)
+    assert runtime.complete(tracked_request("retry"))["status"] == "ok"
+    assert_dispatch_counts(runtime, 1)
+
+
+def assert_dispatch_counts(runtime, expected):
+    metrics = runtime.metrics
+    assert metrics.inference_dispatches_total.get(worker_id="w", model="engineering/w") == expected
+    assert metrics.scheduler_dispatch_decisions_total.get(worker_id="w", decision="dispatched") == expected
+
+
+def test_shutdown_after_selection_does_not_count_dispatch(tmp_path, monkeypatch):
+    runtime = tracked_runtime(tmp_path)
+    append = runtime.evidence.append
+
+    def stop_after_selection(event, **kwargs):
+        result = append(event, **kwargs)
+        if event == "worker_selected":
+            runtime.begin_shutdown()
+        return result
+
+    monkeypatch.setattr(runtime.evidence, "append", stop_after_selection)
+    assert runtime.complete(tracked_request("shutdown"))["http_status"] == 503
+    assert not runtime.adapters["w"].calls
+    assert runtime.admission.inflight("w") == runtime.inflight_count() == 0
+    assert_dispatch_counts(runtime, 0)
+
+
+def test_fleet_publisher_installs_on_fresh_controller(tmp_path):
+    import os
+    from pathlib import Path
+    import subprocess
+    import sys
+
+    import yaml
+
+    root = Path(__file__).resolve().parents[1]
+    play = yaml.safe_load((root / "playbooks/vllm-top-fleet.yml").read_text())[0]
+    # Exercise only the controller's filesystem tasks, without contacting a service manager.
+    tasks = play["tasks"]
+    play["tasks"] = tasks[:next(i for i, task in enumerate(tasks) if "ansible.builtin.systemd_service" in task)]
+    assert all("ansible.builtin.file" in task or "ansible.builtin.copy" in task
+               or "ansible.builtin.stat" in task for task in play["tasks"])
+    play["vars"]["ansible_python_interpreter"] = sys.executable
+    fixture = tmp_path / "playbooks/install.yml"
+    fixture.parent.mkdir()
+    fixture.write_text(yaml.safe_dump([play]))
+    binary = tmp_path / "vllm-top/target/release/vllm-top"
+    binary.parent.mkdir(parents=True)
+    binary.write_text("fixture binary")
+    for host in ("ai-5820-01", "ai-ms-s1-max-01"):
+        cert = tmp_path / "evidence" / host / "gateway-ca.crt"
+        cert.parent.mkdir(parents=True)
+        cert.write_text("fixture CA")
+
+    home = tmp_path / "home"
+    home.mkdir()
+    units = home / ".config/systemd/user"
+    assert not units.exists()
+    env = dict(os.environ, HOME=str(home), ANSIBLE_NOCOLOR="1", ANSIBLE_CACHE_PLUGIN="memory",
+               ANSIBLE_BECOME="false")
+    cmd = [str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,", str(fixture)]
+    for attempt in range(2):
+        run = subprocess.run(cmd, cwd=tmp_path, env=env, capture_output=True, text=True, timeout=40)
+        assert run.returncode == 0, run.stdout + run.stderr
+        unit = units / "vllm-top-publisher.service"
+        assert f"ExecStart={home}/.local/lib/aihost-vllm-top/vllm-top --cluster --publish" in unit.read_text()
+        assert unit.stat().st_mode & 0o777 == 0o644
+        if not attempt:
+            assert units.stat().st_mode & 0o777 == 0o700
+            units.chmod(0o750)
+            (units / "unrelated.service").write_text("keep")
+        else:
+            assert "changed=0" in run.stdout
+            assert units.stat().st_mode & 0o777 == 0o750
+            assert (units / "unrelated.service").read_text() == "keep"
+
+
+@pytest.fixture
+def watchdog_cli(tmp_path, monkeypatch):
+    from scripts import worker_watchdog as watchdog
+
+    token = tmp_path / "token"
+    token.write_text("fixture")
+    monkeypatch.setattr(watchdog, "Gateway", lambda *args: object())
+    monkeypatch.setattr(watchdog.sys, "argv", [
+        "worker_watchdog", "--base", "https://example.invalid", "--ca", "unused",
+        "--token-file", str(token), "--host", "unused", "--unit", "w=fixture.service",
+        "--interval", "7",
+    ])
+    return watchdog
+
+
+@pytest.mark.parametrize("failed", [True, False])
+def test_once_exit_reflects_cycle_completion(watchdog_cli, monkeypatch, capsys, failed):
+    from unittest.mock import Mock
+
+    watchdog_cli.sys.argv.append("--once")
+    cycle = Mock(side_effect=OSError("private details") if failed else None)
+    monkeypatch.setattr(watchdog_cli, "run_once", cycle)
+    monkeypatch.setattr(watchdog_cli.time, "sleep", lambda _: pytest.fail("unexpected retry"))
+    assert watchdog_cli.main() == (1 if failed else 0)
+    cycle.assert_called_once()
+    assert capsys.readouterr().out == ('{"error": "OSError"}\n' if failed else "")
+
+
+def test_continuous_watchdog_retries_after_cycle_error(watchdog_cli, monkeypatch):
+    from unittest.mock import Mock
+
+    cycle = Mock(side_effect=[OSError(), KeyboardInterrupt()])
+    sleep = Mock(side_effect=[None, KeyboardInterrupt()])
+    monkeypatch.setattr(watchdog_cli, "run_once", cycle)
+    monkeypatch.setattr(watchdog_cli.time, "sleep", sleep)
+    with pytest.raises(KeyboardInterrupt):
+        watchdog_cli.main()
+    sleep.assert_called_once_with(7)
+    assert cycle.call_count == 2
+
+
+def test_watchdog_units_match_active_local_inventory():
+    from pathlib import Path
+    import yaml
+
+    root = Path(__file__).parents[1]
+    host = yaml.safe_load((root / "inventory/production/host_vars/ai-5820-01.yml").read_text())
+    defaults = yaml.safe_load((root / "roles/reconcile_controller/defaults/main.yml").read_text())
+    units = defaults["reconcile_controller_watchdog_units"]
+    local = {w["worker_id"]: w for w in host["orchestrator_gateway_workers"]
+             if w.get("state") != "stopped" and w["endpoint"].startswith("http://127.0.0.1:")}
+    expected = {w["worker_id"]: w["service_name"] for w in host["llama_cpp_container_workers"].values()}
+    expected.update({key: host["strata_worker_service_name"] for key, w in local.items() if w["engine"] == "strata"})
+    assert units.keys() == local.keys()
+    assert units == expected
+    rendered = _render_unit(defaults["reconcile_controller_watchdog_apply"], units)
+    for key, unit in expected.items():
+        assert f"--unit {key}={unit}" in rendered
+
+
+@pytest.mark.parametrize("value,ready", [(None, False), (None, True), (0, False), (1, True)])
+def test_draining_requires_fresh_idle_and_ready(value, ready):
+    from scripts.worker_watchdog import run_once
+    gw, sd, ladder = FakeGateway({"w": 200}), FakeSystemd(), Ladder()
+
+    def tick(now):
+        run_once(gw, sd, ladder, {"w": "unit"}, now, apply=True, evidence=lambda _: None, verify_started={})
+
+    tick(0)
+    gw.stalled_map = {} if value is None else {"w": value}
+    gw.ready_now = ready
+    tick(60)
+    assert ladder.phase("w") == "draining" and gw.calls == [("drain", "w")]
+    assert not sd.calls
+    gw.stalled_map, gw.ready_now = {"w": 0}, True
+    tick(61)
+    assert gw.calls[-1] == ("undrain", "w")
+
+
+def test_restart_limit_retries_failed_drain_before_single_alert(monkeypatch):
+    from scripts.worker_watchdog import run_once
+    gw, sd = FakeGateway({"w": 500}), FakeSystemd()
+    ladder = Ladder(Policy(max_restarts_per_hour=0, drain_wait_s=0))
+    log = []
+    monkeypatch.setattr(gw, "drain", lambda worker: False)
+    for now in range(3):
+        if now == 1:
+            monkeypatch.setattr(gw, "drain", lambda worker: True)
+        run_once(gw, sd, ladder, {"w": "unit"}, now, apply=True, evidence=log.append, verify_started={})
+    assert [(r["action"], r["ok"]) for r in log] == [("drain", False), ("drain", True), ("alert", True)]
+    assert not sd.calls and ladder.phase("w") == "abandoned"
+
+
+@pytest.mark.parametrize("partial", [
+    {"generation_tokens_total": 10},
+    {"requests_running": 1},
+    {"requests_running": -1},
+    {"requests_running": 1, "generation_tokens_total": float("nan")},
+])
+def test_partial_engine_readings_cannot_readmit_drained_worker(partial, monkeypatch):
+    from orchestrator_runtime import CapabilityRegistry, MetricsRegistry
+    from orchestrator_runtime.health import HealthManager
+    from scripts.worker_watchdog import parse_stalled, run_once
+
+    metrics = MetricsRegistry()
+    health = HealthManager(CapabilityRegistry([]), metrics=metrics)
+    gw, sd, ladder = FakeGateway({"w": 200}), FakeSystemd(), Ladder()
+    worker = {"worker_id": "w"}
+
+    def tick(now):
+        run_once(gw, sd, ladder, {"w": "unit"}, now, apply=True, evidence=lambda _: None, verify_started={})
+
+    tick(0)
+    clock = iter([1.0, 61.0, 63.0])
+    from types import SimpleNamespace
+    monkeypatch.setattr("orchestrator_runtime.health.time", SimpleNamespace(monotonic=lambda: next(clock)))
+    busy = {"requests_running": 1, "generation_tokens_total": 10}
+    health._export_engine_metrics(worker, busy)
+    health._export_engine_metrics(worker, partial)
+    gw.stalled_map = parse_stalled(metrics.render_prometheus_text())
+    tick(60)
+    assert ladder.phase("w") == "draining"
+    assert "w" not in gw.stalled_map and not sd.calls
+    health._export_engine_metrics(worker, busy)
+    gw.stalled_map = parse_stalled(metrics.render_prometheus_text())
+    assert gw.stalled_map == {"w": 60.0}
+    tick(61)
+    assert ladder.phase("w") == "draining"
+    health._export_engine_metrics(worker, {"requests_running": 0})
+    gw.stalled_map = parse_stalled(metrics.render_prometheus_text())
+    tick(63)
+    assert gw.calls == [("drain", "w"), ("undrain", "w")]
+
+
+def test_once_fails_when_cycle_cannot_append_evidence(watchdog_cli, monkeypatch, tmp_path, capsys):
+    gateway = FakeGateway({"w": 500})
+    monkeypatch.setattr(watchdog_cli, "Gateway", lambda *args: gateway)
+    watchdog_cli.sys.argv.extend(["--once", "--evidence", str(tmp_path)])
+    assert watchdog_cli.main() == 1
+    assert capsys.readouterr().out == '{"error": "IsADirectoryError"}\n'
+    assert gateway.calls == []
+
+
+@pytest.mark.parametrize("drain", [True, False])
+def test_primary_replan_rechecks_drain(tmp_path, monkeypatch, drain):
+    from dataclasses import replace
+
+    runtime = tracked_runtime(tmp_path)
+    acquire = runtime.admission.acquire
+    plan = runtime._plan
+    replans = []
+
+    def grant(*args, **kwargs):
+        worker = acquire(*args, **kwargs)
+        state = replace(runtime.capacity.state(worker), limits_version="changed")
+        monkeypatch.setattr(runtime.capacity, "state", lambda key: state)
+
+        def replan(*args, **kwargs):
+            replans.append(worker)
+            if drain:
+                runtime.admission.drain(worker)
+            return plan(*args, **kwargs)
+
+        monkeypatch.setattr(runtime, "_plan", replan)
+        return worker
+
+    monkeypatch.setattr(runtime.admission, "acquire", grant)
+    result = runtime.complete(tracked_request("replan"))
+    assert replans == ["w"]
+    assert runtime.admission.inflight("w") == runtime.inflight_count() == 0
+    assert runtime.adapters["w"].calls == int(not drain)
+    assert_dispatch_counts(runtime, int(not drain))
+    if drain:
+        reference = tracked_runtime(tmp_path)
+        reference.admission.drain("w")
+        expected = reference.complete(tracked_request("already drained"))
+        assert result["status"] == expected["status"]
+        assert result["failure_class"] == expected["failure_class"]
+    else:
+        assert result["status"] == "ok"
+
+
+@pytest.mark.parametrize("sample", [
+    'worker_id="w"} 1e-999',
+    'worker_id="w"} 0invalid', 'worker_id="w"} 0e', 'worker_id="w"} 1e999',
+    'worker_id="w"} -1', 'other_worker_id="w"} 0',
+    'worker_id="w"} 150\naihost_engine_stalled_seconds{worker_id="w"} 0',
+    'worker_id="w"} NaN\naihost_engine_stalled_seconds{worker_id="w"} 0',
+    'worker_id="x",worker_id="w"} 0',
+])
+def test_invalid_stall_sample_cannot_readmit_worker(sample):
+    from scripts.worker_watchdog import parse_stalled, run_once
+
+    gw, sd, ladder = FakeGateway({"w": 200}), FakeSystemd(), Ladder()
+    kwargs = dict(apply=True, evidence=lambda _: None, verify_started={})
+    run_once(gw, sd, ladder, {"w": "unit"}, 0, **kwargs)
+    gw.ready_now = True
+    gw.stalled_map = parse_stalled('aihost_engine_stalled_seconds{' + sample +
+                                   '\naihost_engine_stalled_seconds{pool="deep",worker_id="good"} 1e2\n')
+    run_once(gw, sd, ladder, {"w": "unit"}, 60, **kwargs)
+    assert ladder.phase("w") == "draining" and gw.calls == [("drain", "w")]
+    assert gw.stalled_map == {"good": 100.0}
+    assert not sd.calls
+
+
+def test_failed_drain_waits_for_next_pass_without_starving_other_workers(monkeypatch):
+    from unittest.mock import Mock
+    from scripts.worker_watchdog import run_once
+
+    gw, sd, ladder = FakeGateway({"a": 500, "b": 500}), FakeSystemd(), Ladder()
+    drain = Mock(return_value=False)
+    monkeypatch.setattr(gw, "drain", drain)
+    evidence = []
+    for now in (0, 60):
+        run_once(gw, sd, ladder, {"a": "first", "b": "second"}, now,
+                 apply=True, evidence=evidence.append, verify_started={})
+        assert [call.args[0] for call in drain.call_args_list] == ["a", "b"]
+        assert [(row["worker"], row["action"], row["ok"]) for row in evidence] == [
+            ("a", "drain", False), ("b", "drain", False)]
+        assert not sd.calls
+        drain.reset_mock()
+        evidence.clear()

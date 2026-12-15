@@ -7,12 +7,13 @@ It never sends workload requests to a worker. DRY-RUN by default: it logs what i
 The gateway admin token is read from --token-file and is never printed. Every rung is appended to --evidence as one JSON line.
 
   worker_watchdog.py --base https://10.0.8.5:8443 --ca ~/.config/nexus/t5820-gateway-ca.crt --token-file ~/.config/aihost/watchdog.token \\
-      --host 10.0.8.5 --unit worker1=aihost-llama-worker1.service --unit worker2=aihost-llama-worker2.service [--apply] [--once]
+      --host 10.0.8.5 --unit b0-live-minicpm5-gpu0=aihost-llama-gpu0.service --unit b0-live-strata-deep-worker=aihost-strata-worker.service [--apply] [--once]
 """
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import ssl
 import subprocess
@@ -27,12 +28,33 @@ from orchestrator_runtime.watchdog import Action, Ladder, Policy  # noqa: E402
 
 _RUNNING = re.compile(r'^aihost_engine_requests_running\{[^}]*worker_id="([^"]+)"[^}]*\}\s+([-+0-9.eE]+)', re.M)
 _TOKENS = re.compile(r'^aihost_engine_(?:prompt|generation)_tokens_total\{[^}]*worker_id="([^"]+)"[^}]*\}\s+([-+0-9.eE]+)', re.M)
-_STALLED = re.compile(r'^aihost_engine_stalled_seconds\{[^}]*worker_id="([^"]+)"[^}]*\}\s+([-+0-9.eE]+)', re.M)
+_STALLED = re.compile(r'^aihost_engine_stalled_seconds\{([^}\n]*)\}([^\n]*)$', re.M)
+_WORKER_LABEL = re.compile(r'(?:^|,)\s*worker_id="([^"]+)"(?=\s*(?:,|$))')
+_STALL_VALUE = re.compile(r'[ \t]+([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)\s*')
 READY_WAIT_S = 300.0
 
 
 def parse_stalled(text: str) -> dict[str, float]:
-    return {m.group(1): float(m.group(2)) for m in _STALLED.finditer(text)}
+    """Omit ambiguous readings so only an explicit idle gauge can authorize recovery."""
+    readings: dict[str, float] = {}
+    seen: set[str] = set()
+    for labels, sample in _STALLED.findall(text):
+        workers = _WORKER_LABEL.findall(labels)
+        for worker in workers:
+            if worker in seen or len(workers) != 1:
+                readings.pop(worker, None)
+                seen.add(worker)
+                continue
+            seen.add(worker)
+            match = _STALL_VALUE.fullmatch(sample)
+            if match:
+                value = float(match[1])
+                # Float underflow must never turn a positive stall into an idle signal.
+                if value == 0 and re.search(r"[1-9]", match[1].lower().split("e", 1)[0]):
+                    continue
+                if math.isfinite(value) and value >= 0:
+                    readings[worker] = value
+    return readings
 
 
 def parse_progress(text: str) -> dict[str, float]:
@@ -120,18 +142,20 @@ def run_once(gw, sd, ladder: Ladder, units: dict[str, str], now: float, *, apply
     records = []
     slot_progress = slot_progress if slot_progress is not None else {}
     for worker, unit in units.items():
-        value = stalled.get(worker, 0.0)
+        value = stalled.get(worker)
         for _ in range(6):  # the rungs after a drain follow each other without waiting for the next poll
             action = ladder.decide(worker, value, now)
             if action is None:
                 break
-            if action is Action.UNDRAIN and ladder.phase(worker) == "verifying":
-                verify_started.setdefault(worker, now)
+            if action is Action.UNDRAIN:
+                verifying = ladder.phase(worker) == "verifying"
+                if verifying:
+                    verify_started.setdefault(worker, now)
                 # Ready only when the gateway shows a FRESH reading of exactly 0 stalled seconds (a restarted engine answering /metrics
                 # again, idle) and its own readiness view agrees. Found in the live rehearsal: right after the restart the gateway still
                 # showed the old worker as ready, so readiness alone readmitted it before it was back.
-                if apply and not (stalled.get(worker) == 0.0 and gw.ready(worker)):
-                    if now - verify_started[worker] > READY_WAIT_S:
+                if apply and not (value == 0.0 and gw.ready(worker)):
+                    if verifying and now - verify_started[worker] > READY_WAIT_S:
                         ladder.abandon(worker, now)
                         records.append({"worker": worker, "action": "abandon", "reason": "never became ready", "ts": now})
                     break
@@ -163,7 +187,7 @@ def run_once(gw, sd, ladder: Ladder, units: dict[str, str], now: float, *, apply
             record["ok"] = ok
             records.append(record)
             ladder.performed(worker, action, now, ok)
-            if action in (Action.UNDRAIN, Action.ALERT):
+            if action in (Action.UNDRAIN, Action.ALERT) or (action is Action.DRAIN and not ok):
                 break
         # Periodic save while the worker is healthy and idle, so a crash or a watchdog restart can still restore a recent state.
         # Only when the worker has completed work since the last save: a state file is hundreds of MB (the hybrid models' recurrent state),
@@ -224,6 +248,8 @@ def main() -> int:
                      slot_saved=saved, slot_interval=args.slot_save_interval, slot_progress=progress)
         except Exception as error:  # the watchdog must not die on a transient gateway error
             print(json.dumps({"error": type(error).__name__}), flush=True)
+            if args.once:
+                return 1
         if args.once:
             return 0
         time.sleep(args.interval)

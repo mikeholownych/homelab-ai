@@ -28,6 +28,16 @@
         mode: "0600"
       loop: [ai-5820-01, ai-ms-s1-max-01]
       register: pins
+    - name: Check for the controller user unit directory
+      ansible.builtin.stat:
+        path: "{{ units }}"
+      register: publisher_unit_directory
+    - name: Create the controller user unit directory on first install
+      ansible.builtin.file:
+        path: "{{ units }}"
+        state: directory
+        mode: "0700"
+      when: not publisher_unit_directory.stat.exists
     - name: Install user service
       ansible.builtin.copy:
         dest: "{{ units }}/vllm-top-publisher.service"
