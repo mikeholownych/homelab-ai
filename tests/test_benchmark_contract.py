@@ -328,3 +328,44 @@ def test_catalog_sizing_preserves_valid_siblings(invalid):
         ]}],
     }
     assert catalog_excess_variants(catalog) == ["test/Q8: 20.0 + 2 > 16 GiB/device"]
+
+
+def test_scheduled_index_ansible_repeat(tmp_path):
+    import shutil
+    import subprocess
+
+    ansible = shutil.which("ansible-playbook")
+    if not ansible:
+        pytest.skip("requires ansible-playbook")
+    tasks = load_yaml("roles/benchmarking/tasks/main.yml")
+    start = next(i for i, task in enumerate(tasks)
+                 if task["name"] == "Resolve scheduled benchmark profile split")
+    profiles = ["small", "large_70b"]
+    play = {
+        "hosts": "localhost", "connection": "local", "gather_facts": False,
+        "vars_files": [str(REPO_ROOT / "roles/benchmarking/defaults/main.yml")],
+        "vars": {"benchmarking_mode": "simulated", "benchmarking_harness_path": str(HARNESS_PATH),
+                 "benchmarking_evidence_dir": str(tmp_path), "benchmarking_auth_env_file": "/dev/null"},
+        "tasks": [],
+    }
+    for i, order in enumerate([profiles, profiles[::-1]]):
+        play["tasks"].append({"ansible.builtin.set_fact": {"benchmarking_scheduled_profiles": order}})
+        play["tasks"].extend(tasks[start:])
+        play["tasks"].append({"ansible.builtin.copy": {
+            "src": "{{ benchmarking_scheduled_index_path }}", "remote_src": True,
+            "dest": str(tmp_path / f"index-{i}.json"),
+        }})
+    path = tmp_path / "schedule.yml"
+    overrides = json.dumps(play.pop("vars"))
+    path.write_text(json.dumps([play]))
+    result = subprocess.run([ansible, "-i", "localhost,", "-e", overrides, str(path)], cwd=tmp_path,
+                            capture_output=True, text=True, timeout=45)
+    assert result.returncode == 0, result.stdout + result.stderr
+    for i, order in enumerate([profiles, profiles[::-1]]):
+        index = json.loads((tmp_path / f"index-{i}.json").read_text())
+        outputs = [str(tmp_path / "benchmarks/simulated" / f"benchmark-{p}.json") for p in order]
+        assert index == {"split": True, "profiles": order, "outputs": outputs}
+        for profile, output in zip(order, outputs, strict=True):
+            card = json.loads(Path(output).read_text())
+            assert card["simulated"] is True
+            assert card["duration"]["test_type"] == profile

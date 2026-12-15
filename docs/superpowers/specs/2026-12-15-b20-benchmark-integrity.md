@@ -198,3 +198,20 @@ by zero. The current checkout passed all 34 cases with
 `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_benchmark_contract.py -q --tb=short`.
 The schedule tests rendered both modes and executed only simulated schedules
 in temporary directories. No installed scheduler was verified.
+
+## D184 Ansible execution
+
+Run the actual split tasks twice on localhost with simulated inputs and
+temporary evidence. Reverse the profile order on repeat and check both
+published indexes against the files and profile names on disk.
+
+XERJ ahb07drain82173 had no scheduled profile match. The regression at
+tests/test_benchmark_contract.py:333 runs roles/benchmarking/tasks/main.yml:58–169
+through ansible-playbook. Extra variables pin simulated mode, the checkout
+harness and temporary evidence above vars_files precedence. Both indexes
+matched. All 35 tests passed with
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_benchmark_contract.py -q --tb=short`.
+On both T5820 and MS-S1, systemctl show reported LoadState=not-found and
+ActiveState=inactive for aihost-benchmark.timer and aihost-benchmark.service,
+consistent with roles/scheduled_ansible/defaults/main.yml:5 and
+roles/scheduled_ansible/tasks/main.yml:24–45. No physical run or timer activation.
