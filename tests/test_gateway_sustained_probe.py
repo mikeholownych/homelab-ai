@@ -306,3 +306,118 @@ def test_sustained_summary_uses_the_exact_summary_artifact_path() -> None:
     assert "lookup('ansible.builtin.file', gateway_sustained_summary_output)" in (
         summary_load["ansible.builtin.set_fact"]["gateway_sustained_summary"]
     )
+
+
+def test_route_requires_exact_unique_fields():
+    for route in ("worker=a2;fallback=false", "otherworker=a;fallback=false",
+                  "worker=a;fallback=falsex", "worker=b;worker=a;fallback=false"):
+        assert not probe.route_matches_expected(route, "a")
+
+
+def test_stream_error_cannot_be_masked(monkeypatch):
+    import io
+    import json
+    from types import SimpleNamespace
+    import gateway_load as load
+    import gateway_breakpoint_probe as breakpoint
+
+    gateway = SimpleNamespace(model="test", headers={}, base="https://offline", context=None, timeout=1)
+    route = "worker=a;fallback=false"
+    valid = {"choices": [{"index": 0, "delta": {"content": "yes"}, "finish_reason": "stop"}]}
+    error = {"error": {"message": "private detail"}}
+    for chunks, prefix, done in (
+        ([valid], "", "data: [DONE]"),
+        ([valid], "", "data:[DONE]"),
+        ([valid], "event:error\n", "data: [DONE]"),
+        ([error, valid], "", "data: [DONE]"),
+        ([valid, error], "", "data: [DONE]"),
+        ([{**valid, **error}], "", "data: [DONE]"),
+    ):
+        def response(*args, **kwargs):
+            data = "".join(f"data: {json.dumps(chunk)}\n\n" for chunk in chunks)
+            stream = io.BytesIO((prefix + data + done + "\n\n").encode())
+            stream.status = 200
+            stream.headers = {"X-AIHost-Route": route}
+            return stream
+
+        monkeypatch.setattr(probe.urllib.request, "urlopen", response)
+        sustained = probe.request_once(gateway.base, None, "", "test", "id", probe.profiles()[0], True, "a")
+        graded = breakpoint.grade_response(load.stream_request(gateway, "test"), "a")
+        success = chunks == [valid] and not prefix
+        for row in (sustained, graded):
+            assert row["passed"] == success
+            assert row["failure_class"] == (None if success else "stream_error")
+            assert "private detail" not in json.dumps(row)
+
+
+def test_heartbeat_loss_survives_recovery(tmp_path, monkeypatch):
+    reasons = iter([None, "observer_heartbeat_timeout", None])
+    monkeypatch.setattr(probe, "control_stop_reason", lambda *args: next(reasons))
+    monkeypatch.setattr(probe.ssl, "create_default_context", lambda **kwargs: None)
+    monkeypatch.setattr(probe, "request_once", lambda *args: dict(
+        passed=True, status=200, elapsed_seconds=1, stream=True))
+    result = probe.run("https://offline", "", "", "model", "a", "example",
+                       tmp_path / "run.jsonl", concurrency=1)
+    assert result["requests"] == 1
+    assert not result["passed"] and result["stop_reason"] == "observer_heartbeat_timeout"
+
+
+def test_load_latency_excludes_failed_streams():
+    import gateway_load as load
+
+    valid = dict(status=200, finish_reason="stop", content_chars=1, seconds=1, ttft_seconds=.2,
+                 chunk_gaps_seconds=[.1], tpot_seconds=.3, done_count=1)
+    failed = dict(valid, failure_class="stream_error", seconds=99, ttft_seconds=10,
+                  chunk_gaps_seconds=[12], tpot_seconds=15, finish_reason="length")
+    summary = load.summarize([valid, failed])
+    assert summary["statuses"] == {"200": 2}
+    assert summary["wall_p95"] == 1 and summary["ttft_max"] == .2
+    assert summary["gap_p99"] == .1 and summary["tpot_p95"] == .3
+    assert summary["truncated"] == 0
+
+
+def test_long_output_budget(tmp_path, monkeypatch):
+    import io
+    import json
+    from types import SimpleNamespace
+    import pytest
+    import gateway_breakpoint_probe as breakpoint
+
+    path = tmp_path / "output.json"
+    argv = ["probe", "--base", "https://offline", "--model", "test", "--expected-worker", "a",
+            "--ca", "unused", "--run-id", "example01", "--level", "1", "--workload", "long-output",
+            "--output", str(path)]
+    monkeypatch.setattr(sys, "argv", argv + ["--max-tokens", "63"])
+    monkeypatch.setattr(sys, "stdin", io.StringIO("{}"))
+    with pytest.raises(SystemExit, match="64"):
+        breakpoint.main()
+    monkeypatch.setattr(sys, "argv", argv)
+    monkeypatch.setattr(sys, "stdin", io.StringIO('{"qualification":"offline"}'))
+    monkeypatch.setattr(breakpoint, "Gateway", lambda *args: SimpleNamespace())
+    monkeypatch.setattr(breakpoint, "stream_request", lambda *a, **kw: dict(
+        status=200, route="worker=a;fallback=false", choice_indices=[0], content_chars=1,
+        done_count=1, finish_reason="length", completion_tokens=kw["max_tokens"]))
+    breakpoint.main()
+    record = json.loads(path.read_text())
+    assert record["passed"] and record["max_tokens"] >= 64
+
+
+def test_breakpoint_rejects_ambiguous_routes():
+    import gateway_breakpoint_probe as breakpoint
+
+    for route in ("worker=b;worker=a;fallback=false", "worker=a;fallback=true;fallback=false",
+                  "worker=b; worker=a;fallback=false", "worker=a; worker=b;fallback=false"):
+        row = dict(status=200, route=route, choice_indices=[0], content_chars=1,
+                   done_count=1, finish_reason="stop")
+        assert not breakpoint.grade_response(row, "a")["passed"]
+
+
+def test_empty_text_stream_excluded_from_load_latency():
+    import gateway_load as load
+
+    empty = dict(status=200, finish_reason="stop", seconds=99, ttft_seconds=None,
+                 chunk_gaps_seconds=[], content_chars=0, done_count=1)
+    tool = dict(empty, finish_reason="tool_calls", seconds=1)
+    summary = load.summarize([empty, tool])
+    assert summary["statuses"] == {"200": 2}
+    assert summary["wall_p95"] == 1

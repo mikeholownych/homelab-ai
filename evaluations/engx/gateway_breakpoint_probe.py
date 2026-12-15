@@ -31,12 +31,17 @@ WORKLOAD_PROMPTS = {
 
 
 def grade_response(row: dict, expected_worker: str, min_completion_tokens: int = 0) -> dict:
-    route_fields = dict(
-        field.split("=", 1) for field in (row.get("route") or "").split(";") if "=" in field
-    )
+    route_fields = {}
+    for field in (row.get("route") or "").split(";"):
+        key, sep, value = field.strip().partition("=")
+        if key in ("worker", "fallback"):
+            if not sep or key in route_fields:
+                route_fields.clear()
+                break
+            route_fields[key] = value
     row["worker"] = route_fields.get("worker")
     row["fallback"] = route_fields.get("fallback")
-    row["route_valid"] = row["worker"] == expected_worker and row["fallback"] == "false"
+    row["route_valid"] = bool(expected_worker and row["worker"] == expected_worker and row["fallback"] == "false")
     row["response_valid"] = (
         row.get("status") == 200
         and not row.get("failure_class")
@@ -63,11 +68,16 @@ def main() -> int:
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--level", type=int, choices=BREAKPOINT_LEVELS, required=True)
     parser.add_argument("--workload", choices=tuple(WORKLOAD_PROMPTS), default="short")
-    parser.add_argument("--max-tokens", type=int, default=16)
+    parser.add_argument("--max-tokens", type=int)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     if not args.base.startswith("https://") or not re.fullmatch(r"[A-Za-z0-9]{8,64}", args.run_id):
         raise SystemExit("invalid TLS endpoint or run id")
+    min_completion_tokens = 64 if args.workload == "long-output" else 0
+    if args.max_tokens is None:
+        args.max_tokens = min_completion_tokens or 16
+    if args.max_tokens < min_completion_tokens:
+        raise SystemExit(f"long-output requires at least {min_completion_tokens} tokens")
     if not 1 <= args.max_tokens <= 512:
         raise SystemExit("max_tokens must be 1-512")
     if args.output.exists():
@@ -82,7 +92,6 @@ def main() -> int:
     gateway.timeout = 100
     started = datetime.now(timezone.utc)
     prompt = WORKLOAD_PROMPTS[args.workload]
-    min_completion_tokens = 64 if args.workload == "long-output" else 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.level) as pool:
         rows = list(pool.map(
             lambda index: stream_request(

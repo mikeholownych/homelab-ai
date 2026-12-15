@@ -47,7 +47,14 @@ def percentile(values: list[float], quantile: float) -> float | None:
 
 
 def route_matches_expected(route: str | None, expected_worker: str) -> bool:
-    return bool(route and f"worker={expected_worker}" in route and "fallback=false" in route)
+    fields = {}
+    for field in (route or "").split(";"):
+        key, sep, value = field.strip().partition("=")
+        if key in ("worker", "fallback"):
+            if not sep or key in fields:
+                return False
+            fields[key] = value
+    return bool(expected_worker and fields.get("worker") == expected_worker and fields.get("fallback") == "false")
 
 
 def read_stop_reason(stop_file: Path | None) -> str | None:
@@ -113,7 +120,7 @@ def request_once(base: str, context: ssl.SSLContext, token: str, model: str, req
             if stream:
                 for raw_line in response:
                     line = raw_line.decode("utf-8").rstrip("\r\n")
-                    if line == "event: error":
+                    if line.startswith("event:") and line[6:].strip() == "error":
                         row["failure_class"] = "stream_error"
                         continue
                     if not line.startswith("data:"):
@@ -123,6 +130,9 @@ def request_once(base: str, context: ssl.SSLContext, token: str, model: str, req
                         done_count += 1
                         continue
                     chunk = json.loads(payload)
+                    if "error" in chunk:
+                        row["failure_class"] = "stream_error"
+                        continue
                     usage = chunk.get("usage")
                     if isinstance(usage, dict):
                         row["prompt_tokens"] = usage.get("prompt_tokens")
@@ -151,6 +161,7 @@ def request_once(base: str, context: ssl.SSLContext, token: str, model: str, req
                 row["content_sha256"] = content_hash.hexdigest() if text_seen else None
                 row["stream_tail_seconds"] = last_content - started if text_seen else None
                 row["valid"] = (row["status"] == 200 and row["route_valid"] and done_count == 1 and indices == {0}
+                                and not row["failure_class"]
                                 and row["finish_reason"] in {"stop", "length"} and text_seen)
             else:
                 data = json.load(response)
@@ -207,6 +218,7 @@ def run(base: str, ca: str, token: str, model: str, expected_worker: str,
     lock = threading.Lock()
     start_barrier = threading.Barrier(concurrency)
     stop = threading.Event()
+    first_stop_reason: str | None = None
     sequence = 0
     in_flight = 0
     peak_in_flight = 0
@@ -221,16 +233,18 @@ def run(base: str, ca: str, token: str, model: str, expected_worker: str,
     os.close(output_fd)
 
     def worker(worker_id: int) -> None:
-        nonlocal sequence, in_flight, peak_in_flight
+        nonlocal sequence, in_flight, peak_in_flight, first_stop_reason
         try:
             start_barrier.wait(timeout=30)
         except threading.BrokenBarrierError:
             stop.set()
             return
         while not stop.is_set() and time.monotonic() < deadline:
-            if control_stop_reason(stop_file, observer_heartbeat_file,
-                                   observer_heartbeat_timeout_seconds) is not None:
-                stop.set()
+            reason = control_stop_reason(stop_file, observer_heartbeat_file, observer_heartbeat_timeout_seconds)
+            if reason is not None:
+                with lock:
+                    first_stop_reason = first_stop_reason or reason
+                    stop.set()
                 return
             with lock:
                 if stop.is_set() or sequence >= MAX_REQUESTS:
@@ -263,8 +277,9 @@ def run(base: str, ca: str, token: str, model: str, expected_worker: str,
     finished_at = datetime.now(timezone.utc)
     output.chmod(0o600)
     passed = len(records) > 0 and all(row["passed"] for row in records)
-    external_stop_reason = control_stop_reason(stop_file, observer_heartbeat_file,
-                                               observer_heartbeat_timeout_seconds)
+    external_stop_reason = first_stop_reason or control_stop_reason(
+        stop_file, observer_heartbeat_file, observer_heartbeat_timeout_seconds
+    )
     if external_stop_reason is not None:
         passed = False
     observed_duration = round((finished_at - started_at).total_seconds(), 3)

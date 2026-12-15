@@ -48,16 +48,17 @@ def stream_request(gateway, prompt, max_tokens=128, messages=None, tools=None, r
             row["route"] = response.headers.get("X-AIHost-Route")
             for line in response:
                 line = line.decode().strip()
-                if line == "event: error":
+                if line.startswith("event:") and line[6:].strip() == "error":
                     row["failure_class"] = "stream_error"   # the gateway reports a failed stream as an SSE error event
                     continue
-                if line == "data: [DONE]":
+                if line.startswith("data:") and line[5:].strip() == "[DONE]":
                     row["done_count"] += 1
                     continue
                 if not line.startswith("data:"):
                     continue
                 chunk = json.loads(line[5:])
-                if "error" in chunk and "choices" not in chunk:
+                if "error" in chunk:
+                    row["failure_class"] = "stream_error"
                     continue
                 usage = chunk.get("usage")
                 if usage:
@@ -107,7 +108,11 @@ def pct(values, q):
 
 
 def summarize(rows):
-    ok = [r for r in rows if r["status"] == 200]
+    ok = [r for r in rows if r["status"] == 200 and not r.get("failure_class")
+          and r.get("done_count") == 1 and (
+              r.get("finish_reason") == "tool_calls"
+              or (r.get("finish_reason") in {"stop", "length"} and r.get("content_chars", 0) > 0)
+          )]
     gaps = [g for r in ok for g in r["chunk_gaps_seconds"]]
     ttft = [r["ttft_seconds"] for r in ok if r["ttft_seconds"] is not None]
     tpot = [r["tpot_seconds"] for r in ok if "tpot_seconds" in r]
