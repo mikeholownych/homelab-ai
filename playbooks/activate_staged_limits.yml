@@ -48,6 +48,8 @@
       check_mode: false
       no_log: true
       register: before
+      retries: 0
+      delay: 0
 
     - name: Fail closed unless Loom is ready and idle
       ansible.builtin.assert:

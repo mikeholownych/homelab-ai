@@ -153,3 +153,13 @@ unit preview and durable marker, both reload and restart failures recovered
 on retry and converged. Local Ansible simulated service actions.
 `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_response_cache.py -q --tb=short`
 passed 32 tests. yamllint and ansible-lint passed for the role task file.
+
+### Staged limits preflight
+
+At `7cd9c30f`, XERJ prefix `ahstaged7cd9c30f` query `health` located
+`playbooks/activate_staged_limits.yml:36–57`. Require one strict request
+with a ten-second timeout and no retries before the idle check. A failed
+request must stop activation immediately. Only the post-activation check
+at lines 81–90 waits for readiness. The initial run of
+`.venv/bin/pytest tests/test_reliability_workers.py -q --tb=short -k bounded_operations`
+failed at `tests/test_reliability_workers.py:117` on the missing explicit retry policy.
