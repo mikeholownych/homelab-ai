@@ -567,3 +567,36 @@ def test_responses_tool_terminal(tmp_path, finish, arguments, status):
         assert response["error"]["code"] == "invalid_provider_response"
     else:
         assert response["incomplete_details"] == {"reason": "content_filter"}
+
+
+@pytest.mark.parametrize("outcome", ["ready", "deadline", "cancel"])
+def test_stream_response_headers_before_start(upstream, monkeypatch, outcome):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from orchestrator_runtime import stream_adapter
+
+    adapter, connection = upstream
+    response = connection.getresponse.return_value
+    response.readline.side_effect = [b"data: [DONE]", b"\n", b""]
+    clock = [0.0]
+    monkeypatch.setattr(stream_adapter, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    cancel = threading.Event()
+    start = Mock()
+
+    def headers():
+        clock[0] = 1.0 if outcome == "deadline" else 0.5
+        if outcome == "cancel":
+            cancel.set()
+        return response
+
+    connection.getresponse.side_effect = headers
+    if outcome == "ready":
+        adapter.complete({"stream": True}, 1, cancel, start, pytest.fail)
+        start.assert_called_once_with()
+    else:
+        with pytest.raises(TimeoutError if outcome == "deadline" else stream_adapter.RequestCancelled):
+            adapter.complete({"stream": True}, 1, cancel, start, pytest.fail)
+        start.assert_not_called()
+        response.readline.assert_not_called()
+    response.close.assert_called_once_with()
+    connection.close.assert_called_once_with()
