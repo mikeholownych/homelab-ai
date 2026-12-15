@@ -380,3 +380,32 @@ def test_bounded_generation_probe_disables_loom_reasoning_only(watchdog, host: s
             assert body["temperature"] == 0
         else:
             assert "reasoning_effort" not in body and "temperature" not in body
+
+
+def test_stale_readmission_survives_until_fresh_tick(recovery_tick, watchdog, monkeypatch, tmp_path):
+    import io
+    import json
+
+    tick, _, view = recovery_tick
+    host = "ai-ms-s1-max-01"
+    path = tmp_path / ".local/state/aihost-watchdog" / f"{host}.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"gpu": {"restart": 5100}}))
+    selected = dict(worker="gpu", unit="unit.service", since=5100, before=view["last_check_timestamp"])
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(watchdog, "Gateway", lambda config: tick)
+    monkeypatch.setattr(watchdog.sys, "argv", ["watchdog.py", "readmit"])
+    monkeypatch.setattr(watchdog.sys, "stdin", io.StringIO(json.dumps(dict(host=host, selected=selected))))
+    stale = dict(view, status="healthy")
+    tick.request.side_effect = [(200, {"workers": {"gpu": stale}})]
+    with pytest.raises(ValueError, match="await fresh health"):
+        watchdog.main()
+    assert json.loads(path.read_text())["gpu"]["pending"] == selected
+
+    fresh = dict(stale, last_check_timestamp="2026-12-15T10:00:01Z")
+    health = (200, {"workers": {"gpu": fresh}})
+    tick.request.side_effect = [health, (200, ""), health, (200, {"status": "active"})]
+    assert tick.inspect(path) == {}
+    assert json.loads(path.read_text()) == {"gpu": {"restart": 5100}}
+    assert [call.args for call in tick.request.call_args_list if call.args[0].endswith("/undrain")] == [
+        ("/admin/workers/gpu/undrain", {})]

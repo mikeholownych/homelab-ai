@@ -28,3 +28,26 @@ With restart budget available, a failed drain must wait until the next pass befo
 D224, D226 and D474 must independently demonstrate audit repair, zero reservations on contention and dispatch after an unsuccessful outcome. Use an isolated audit, fake controller and synthetic RCA.
 
 D220–226, D473–476 and D480 replay on 6133646 failed 19 of 20 selected cases. The temporary baseline fixture wrote that revision's ID-only RCA header. Tests independently reproduced truncated JSON, reservations during contention and four suppressed retries. The current digest fixture supplies readiness and a declared idle counter. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_aiops.py -q --tb=short` passed 76 tests with one Starlette TestClient deprecation warning. All dispatch and notification checks used local substitutes.
+
+### D295 readmission across controller invocations
+
+After restart, an unchanged health timestamp must leave the selected drain
+pending. A later tick must verify fresh healthy idle evidence and release
+only that drain once, without returning another restart candidate.
+
+At 833fd56 the scheduled watchdog WorkingDirectory matched the repository
+for roles/inference_health/files/watchdog.py:141–249 (SHA-256
+`4d044193a7f1e4d20e86d86d511249f89e69634051d7d6bfe966b564fd9e8903`)
+and roles/inference_health/tasks/recover.yml:42–65
+(`cd8199b66df95ef7860a88e682c4fc6dec77041790ac4723b894e1aabb61ff64`).
+The installed helper deferred a busy drain, then selected the isolated unit
+b23-fixture-5793a5c0f93744d18719397af15af289.service when idle.
+Installed Ansible ran the restart task with user scope and no privilege
+escalation. The unit was active with a new invocation ID. Stale health
+preserved pending state, fresh health yielded one undrain, and the invocation
+ID stayed unchanged. The transient sleep service was stopped in cleanup.
+Gateway replies and timestamps were simulated. This exercises controller
+behavior and systemd, without exercising production worker recovery.
+
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_reliability_health.py -q --tb=short`
+passed 41 tests including test_stale_readmission_survives_until_fresh_tick.
