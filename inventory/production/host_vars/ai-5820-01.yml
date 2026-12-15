@@ -769,6 +769,7 @@ llama_cpp_container_candidate_profiles:
       worker_id: candidate-qwen36-lead
       service_name: aihost-llama-candidate-qwen36.service
       container_name: llama-candidate-qwen36
+      image_ref: ghcr.io/ggml-org/llama.cpp@sha256:2f4940610095fe48aabff3db7f87feb4f553081302b1a5a8744a589eb123b451
       gpu: 0
       oneapi_device_selector: level_zero:0
       port: 8002

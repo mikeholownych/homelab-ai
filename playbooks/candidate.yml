@@ -53,6 +53,17 @@
         fail_msg: Candidate must replace the same active production worker in both inventories.
       when: candidate_state == 'present'
 
+    - name: Require the candidate image to match the qualified gateway digest
+      ansible.builtin.assert:
+        that:
+          - _candidate_profile.gateway_worker.runtime_image_digest is defined
+          - >-
+            _candidate_profile.gateway_worker.runtime_image_digest ==
+            (_candidate_profile.worker.image_ref.split('@') | last
+             if _candidate_profile.worker.image_ref is defined else llama_cpp_container_digest)
+        fail_msg: The candidate image does not match the qualified gateway digest.
+      when: candidate_state == 'present'
+
     - name: Drill a blocked restoration before changing production configuration
       ansible.builtin.fail:
         msg: candidate_drill_fail_restore is set; durable recovery must retain ownership

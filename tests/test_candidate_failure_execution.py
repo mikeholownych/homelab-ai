@@ -44,6 +44,7 @@ class CandidateFailureExecution(unittest.TestCase):
         self.variables = {
             "ansible_become": False,
             "candidate": "fixture",
+            "llama_cpp_container_digest": "sha256:" + "a" * 64,
             "fixture_state": str(self.state),
             "llama_cpp_container_workers": {"lead": {"state": "started"},
                                              "deep": {"state": "started"}},
@@ -54,7 +55,8 @@ class CandidateFailureExecution(unittest.TestCase):
             "llama_cpp_container_candidate_profiles": {"fixture": {
                 "replaces": "lead", "replaces_gateway_worker_id": "lead",
                 "worker": {"state": "started"},
-                "gateway_worker": {"worker_id": "candidate-fixture", "pool": "candidate"}}},
+                "gateway_worker": {"worker_id": "candidate-fixture", "pool": "candidate",
+                                   "runtime_image_digest": "sha256:" + "a" * 64}}},
         }
         for role, expression in (
             ("llama_cpp_container", "llama_cpp_container_workers"),
@@ -113,6 +115,8 @@ class CandidateFailureExecution(unittest.TestCase):
             target = host["llama_cpp_container_workers"][profile["replaces"]]
             self.assertEqual(profile["replaces_gateway_worker_id"], target["worker_id"])
             self.assertEqual(profile["worker"]["gpu"], 0)
+            image = profile["worker"].get("image_ref", "default@" + host["llama_cpp_container_digest"])
+            self.assertEqual(image.split("@")[-1], profile["gateway_worker"]["runtime_image_digest"])
         self.assertTrue({"aihost-llama-candidate-flashnext.service", "aihost-llama-candidate-qwen38.service"}
                         <= set(host["llama_cpp_container_retired_candidate_units"]))
 
@@ -166,6 +170,21 @@ class CandidateFailureExecution(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("active production worker", result.stdout)
                 self.assertEqual(list(self.state.iterdir()), [])
+
+    def test_wrong_candidate_digest_blocks_swap_but_not_return(self):
+        profile = self.variables["llama_cpp_container_candidate_profiles"]["fixture"]
+        profile["gateway_worker"]["runtime_image_digest"] = "sha256:" + "a" * 64
+        self.variables["llama_cpp_container_digest"] = "sha256:" + "b" * 64
+        result = self.run_play()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("candidate image", result.stdout)
+        self.assertEqual(list(self.state.iterdir()), [])
+        result = self.run_play(candidate_state="absent")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assert_restored()
+        profile["worker"]["image_ref"] = "localhost/fixture@" + profile["gateway_worker"]["runtime_image_digest"]
+        result = self.run_play()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_gateway_count_during_swap_and_rescue(self):
         host = yaml.safe_load((ROOT / "inventory/production/host_vars/ai-5820-01.yml").read_text())

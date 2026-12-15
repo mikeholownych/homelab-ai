@@ -94,3 +94,7 @@ The 3/5 fixture above counted inventory rows as registrations. The running T5820
 ### D410 and D411 gateway request compatibility
 
 The production verifier must send a request accepted by orchestrator_gateway/chat_contract.py:113–161. Disable reasoning and caching for the short READY probe. Retain exact model, single choice, READY and stop checks. Use the operator credential for health and model discovery, the admin credential for admission and qualification for inference.
+
+### D413–414 candidate runtime identity
+
+Each offered candidate must run the exact container digest reported by its gateway route. Reject a mismatch before lending a GPU. Changing the production default must leave the qualified candidate image unchanged. Returning a GPU must remain possible after a profile mismatch.
