@@ -606,6 +606,12 @@ D086–095. XERJ search os_tuning_checks under b13tun0869231 located emit_checks
 
 Used refresh.yml:2–16, main.yml:46–65 and :160–191 and the first task of emit_checks.yml in memory. T5820 passed governor, ASPM, sysctl, THP and NUMA checks. MS-S1 passed NUMA stability on baseline. Both reported profile PASS. The remaining checks were not applicable, including HugeTLB reservation and kernel pinning. No CPU helper execution, kernel changes, NUMA baseline updates or persistent validation report writes. Enforcement and drift scenarios were tested in isolation.
 
+### B13 commissioning replay on 15 December 2026
+
+D197–203. XERJ completion under ahb13agg77413 located the old inference check at aggregate_validation.py:359. At 6133646, 13 selected tests failed across two runs. Baseline convergence lacked a second pass and accepted drift. The reboot notice returned success. The inference receipt retained stale success for either skipped runtime and even after both ran. Four unknown statuses passed, two future timestamps counted and a naive timestamp raised TypeError.
+
+At 0761cee with the new test_inference_checkpoint_requires_both_enabled_runtimes, tests/test_validation_aggregation.py passed 52 cases. The local replay used the inference play and begin.yml with temporary checkpoints and /bin/true in place of validation commands registered at roles/vllm_xpu/tasks/main.yml:291 and roles/llama_cpp_sycl/tasks/main.yml:365. Skipping either enabled command left not_tested and completing both replaced the stale receipt with pass. playbooks/commission.yml passed syntax checking. No production commissioning or reboot was performed.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.

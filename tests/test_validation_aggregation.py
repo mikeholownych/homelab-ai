@@ -736,3 +736,42 @@ def test_rocm_ambiguous_hardware_evidence(tmp_path, records, status):
     (tmp_path / "hardware.json").write_text(json.dumps({"checks": records}))
     checks = load_aggregator().discover_evidence_checks(tmp_path, profile, {})
     assert checks["rocm_gpu_agent"]["status"] == status
+
+
+@pytest.mark.parametrize("skip", ["vllm_xpu", "llama_cpp_sycl", None])
+def test_inference_checkpoint_requires_both_enabled_runtimes(tmp_path, skip):
+    import os
+
+    play = commission_play("inference")
+    play.update(hosts="localhost", connection="local", gather_facts=False)
+    play["vars"] = dict(capabilities=dict(gpu=True, inference=True),
+                        runtime_profiles=dict(vllm=dict(enabled=True), llama_cpp=dict(enabled=True)))
+    for role in ("vllm_xpu", "llama_cpp_sycl"):
+        folder = tmp_path / "roles" / role / "tasks"
+        folder.mkdir(parents=True)
+        result = f"{role}_live_validation_run"
+        play["vars"][result] = {"rc": 0}
+        (folder / "main.yml").write_text(yaml.safe_dump([{
+            "ansible.builtin.command": "/bin/true", "register": result, "when": skip != role,
+        }]))
+
+    checkpoints = tmp_path / "checkpoints"
+    checkpoints.mkdir()
+    receipt = checkpoints / "inference.json"
+    receipt.write_text('{"status":"pass","stale":true}')
+    local = tmp_path / "attempt.yml"
+    local.write_text(yaml.safe_dump([play]))
+    begin = REPO_ROOT / "playbooks/commission/begin.yml"
+    if begin.exists():
+        (tmp_path / "commission").mkdir()
+        (tmp_path / "commission/begin.yml").write_text(begin.read_text())
+    for path in tmp_path.rglob("*.yml"):
+        path.write_text(path.read_text().replace("/var/lib/local-ai/evidence/checkpoints", str(checkpoints))
+                        .replace("owner: root", "owner: null").replace("group: root", "group: null"))
+    run = subprocess.run([REPO_ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", local,
+                          "--tags", "inference"], cwd=tmp_path, capture_output=True, text=True, timeout=30,
+                         env={**os.environ, "ANSIBLE_BECOME": "false", "ANSIBLE_CACHE_PLUGIN": "memory"})
+    assert run.returncode == 0, run.stdout + run.stderr
+    record = json.loads(receipt.read_text())
+    assert record["status"] == ("not_tested" if skip else "pass")
+    assert "stale" not in record
