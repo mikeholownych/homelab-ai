@@ -166,12 +166,21 @@ fi
                   vars=dict(networking_root_dir=str(tmp_path), networking_manage_netplan=True,
                             networking_manage_runtime=True, networking_netplan_binary=str(stub),
                             networking_apply=apply)) for apply in (False, True, True)]
+    # A partial apply must invalidate even a previously successful receipt.
+    receipt = tmp_path / "etc/netplan/60-aihost.yaml.applied"
+    receipt.parent.mkdir(parents=True)
+    receipt.write_text("a" * 40)
+    receipt.chmod(0o600)
     failed = run_local(tmp_path, plays[:2])
     assert failed.returncode != 0 and log.read_text() == "failed\n", failed.stdout + failed.stderr
-    assert not (tmp_path / "etc/netplan/60-aihost.yaml.applied").exists()
+    assert not receipt.exists()
     result = run_local(tmp_path, plays[1:])
     assert result.returncode == 0, result.stdout + result.stderr
     assert log.read_text() == "failed\napplied\n"
+    import hashlib
+
+    installed = receipt.with_name("60-aihost.yaml")
+    assert receipt.read_text() == hashlib.sha1(installed.read_bytes()).hexdigest()
 
 
 def test_ansible_lvm_report_and_size(tmp_path):

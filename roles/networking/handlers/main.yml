@@ -1,15 +1,23 @@
 ---
-- name: Apply validated netplan configuration
+- name: Invalidate previous checksum before a potentially partial Netplan apply
+  listen: Apply validated netplan configuration
+  ansible.builtin.file:
+    path: "{{ networking_netplan_file }}.applied"
+    state: absent
+  when: &apply_netplan
+    - networking_manage_netplan | bool
+    - networking_apply | bool
+    - networking_manage_runtime | bool
+    - not ansible_check_mode
+
+- name: Run Netplan apply
+  listen: Apply validated netplan configuration
   ansible.builtin.command:
     argv:
       - "{{ networking_netplan_binary }}"
       - apply
   register: networking_apply_result
-  when:
-    - networking_manage_netplan | bool
-    - networking_apply | bool
-    - networking_manage_runtime | bool
-    - not ansible_check_mode
+  when: *apply_netplan
 
 - name: Record successfully applied netplan checksum
   listen: Apply validated netplan configuration

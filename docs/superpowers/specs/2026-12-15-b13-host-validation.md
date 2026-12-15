@@ -2,11 +2,13 @@
 
 D032–035 require the mounted filesystem to match the exact LV kernel device, target and filesystem before mutation. Reject invalid sizes and reserve inputs. Interpret integral binary sizes consistently and enforce the reserve before creation. A storage-tagged run must reach the LVM guard. Applying a previously staged identical Netplan file must run once after authorization, retry after failure, and leave subsequent unchanged runs idle.
 
+A failed Netplan apply may partially change runtime state. Invalidate any previous success checksum before attempting apply so staging the previous configuration again cannot suppress recovery.
+
 Size and reserve strings must match in full, including the last character. Reject trailing newlines before conversion.
 
 D033 and D214–216 require exact whole-byte LVM reports. Accept integers and decimal strings with only zero fractional digits. Reject floats, exponents and fractional bytes before mutation. A one-byte deficit or excess must remain detectable above 2^53.
 
-XERJ prefix storb133298 located the storage preflight in lvm.yml. roles/storage/tasks/lvm.yml:7–8, :85–98 and :122–137 validate sizes, reserves and kernel device identity. playbooks/baseline.yml:47 and roles/storage/tasks/main.yml:18 propagate storage tags. roles/networking/tasks/main.yml:117 and roles/networking/handlers/main.yml:14 compare and persist the installed checksum only on successful application. Four initial regressions failed. All nine tests in tests/test_storage_contract.py passed with local Ansible, simulated device reports and a temporary Netplan executable that failed once before succeeding. No physical device operations or live networking changes.
+XERJ prefix storb133298 located the storage preflight in lvm.yml. roles/storage/tasks/lvm.yml:7–8, :85–98 and :122–137 validate sizes, reserves and kernel device identity. playbooks/baseline.yml:47 and roles/storage/tasks/main.yml:18 propagate storage tags. roles/networking/tasks/main.yml:117 and roles/networking/handlers/main.yml:22 compare and persist the installed checksum only on successful application. Four initial regressions failed. All nine tests in tests/test_storage_contract.py passed with local Ansible, simulated device reports and a temporary Netplan executable that failed once before succeeding. No physical device operations or live networking changes.
 
 D077–078 require MS-S1 reports to evaluate AMD driver, render node, ROCm GPU and required NPU evidence without Intel runtime checks. Missing observations must remain untested and failures must block. Independent Intel validation must run the current environment's XPU probe into the shared evidence directory before aggregation without installing or promoting a runtime.
 
