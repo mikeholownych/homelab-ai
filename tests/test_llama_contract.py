@@ -267,3 +267,79 @@ def test_sycl_install_and_identical_rebuild(tmp_path: Path) -> None:
     assert installed.read_bytes() == source.read_bytes()
     assert installed.stat().st_mode & 0o777 == 0o755
     assert log.read_text().splitlines() == ["restart", "restart"]
+
+
+def test_sycl_rebuild_requires_fresh_output_and_activation(tmp_path: Path) -> None:
+    import hashlib
+    import os
+    import subprocess
+
+    source = tmp_path / "source"
+    output = source / "build-sycl/bin/llama-server"
+    output.parent.mkdir(parents=True)
+    output.write_bytes(b"obsolete")
+    prefix = tmp_path / "install"
+    prefix.mkdir()
+    commit = "a" * 40
+    stamp = prefix / "BUILD_STAMP.json"
+    plain = prefix / "BUILD_COMMIT"
+    plain.write_text(commit)
+    stamp.write_text("{}")
+    cmake = tmp_path / "cmake"
+    cmake.write_text("""#!/bin/sh
+set -eu
+if [ "$1" = --build ] && [ -f produce ]; then
+    printf rebuilt > "$2/bin/llama-server"
+fi
+""")
+    cmake.chmod(0o755)
+    tasks = []
+    for task in load_yaml("roles/llama_cpp_sycl/tasks/main.yml"):
+        if task["name"].startswith("Verify installed SYCL"):
+            tasks.append(task)
+            continue
+        if not tasks or any(key in task for key in ("ansible.builtin.template", "ansible.builtin.systemd_service")):
+            continue
+        if "async" in task:
+            task.pop("async")
+            task.pop("poll")
+        for key in ("ansible.builtin.copy", "ansible.builtin.file"):
+            if key in task:
+                task[key].pop("owner", None)
+                task[key].pop("group", None)
+        tasks.append(task)
+        if task["name"].startswith("Record the exact build"):
+            break
+    ready = tmp_path / "ready"
+    play = dict(hosts="localhost", connection="local", gather_facts=False, tasks=tasks,
+                environment={"PATH": f"{tmp_path}:{os.environ['PATH']}"},
+                vars=dict(llama_cpp_sycl_install_enabled=True, llama_cpp_sycl_build_dir=str(source),
+                          llama_cpp_sycl_install_dir=str(prefix), llama_cpp_sycl_git_commit=commit,
+                          llama_cpp_sycl_clone={"changed": False}, llama_cpp_sycl_force_rebuild=False,
+                          llama_cpp_sycl_cmake_args=["-DGGML_SYCL=ON"]),
+                handlers=[{"name": "Restart llama-server service",
+                           "ansible.builtin.command": {"argv": ["test", "-f", str(ready)]}}])
+    local = tmp_path / "rebuild.yml"
+    local.write_text(yaml.safe_dump([play]))
+
+    def run():
+        return subprocess.run([REPO_ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", local],
+                              cwd=tmp_path, capture_output=True, text=True, timeout=35,
+                              env={**os.environ, "ANSIBLE_BECOME": "false", "ANSIBLE_CACHE_PLUGIN": "memory"})
+
+    ready.touch()
+    missing = run()
+    assert missing.returncode != 0 and not output.exists(), missing.stdout + missing.stderr
+    assert not (prefix / "bin/llama-server").exists()
+    ready.unlink()
+    assert not stamp.exists() and not plain.exists()
+    (source / "produce").touch()
+    failed = run()
+    assert failed.returncode != 0 and "RUNNING HANDLER" in failed.stdout, failed.stdout + failed.stderr
+    assert (prefix / "bin/llama-server").read_bytes() == b"rebuilt"
+    assert not stamp.exists() and not plain.exists()
+    ready.touch()
+    retry = run()
+    assert retry.returncode == 0 and "RUNNING HANDLER" in retry.stdout, retry.stdout + retry.stderr
+    assert plain.read_text().strip() == commit
+    assert json.loads(stamp.read_text())["sha256"] == hashlib.sha256(b"rebuilt").hexdigest()

@@ -206,6 +206,8 @@
     - "{{ llama_cpp_sycl_install_dir }}/BUILD_STAMP.json"
     - "{{ llama_cpp_sycl_install_dir }}/BUILD_COMMIT"
     - "{{ llama_cpp_sycl_build_dir }}/build-sycl/CMakeCache.txt"
+    # A successful build can omit the server target. Never publish a previous executable.
+    - "{{ llama_cpp_sycl_build_dir }}/build-sycl/bin/llama-server"
   when: &sycl_rebuild
     - llama_cpp_sycl_install_enabled | bool
     - not ansible_check_mode
