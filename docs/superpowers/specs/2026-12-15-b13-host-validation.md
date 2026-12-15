@@ -96,3 +96,29 @@ The baseline is `6133646`. The revisions below cover local fixtures and rendered
 ### T5820 installed memory follow-up
 
 The four 16 GiB DIMMs on ai-5820-01 set a 64 GiB target. Keep the existing 4 GiB tolerance for kernel reservations. Accept 61.22 GiB usable and both tolerance boundaries. A return to 32 GiB must warn and prevent physical acceptance. Missing optional PSU telemetry remains informational.
+
+### D078 installed dual XPU acceptance
+
+At 1aec362 the installed T5820 validator matched
+roles/pytorch_xpu/files/validate_xpu.py:9–52 by SHA-256
+`017f2b5ef8d9f323b7228da17c008018556be87f62b7b41f9c0d752e5aebb211`.
+Using Ansible restricted to ai-5820-01, with a fresh directory
+`d=/var/tmp/b13-xpu.bIAQ44Cm`, the following command passed.
+
+```sh
+timeout 45 /opt/local-ai/pytorch-xpu/current/bin/python /usr/local/libexec/local-ai-validate-xpu --expected-count 2 --output "$d/runtime.json" --validation-output "$d/xpu-validation.json"
+cmp "$d/runtime.json" "$d/xpu-validation.json"
+```
+
+Both outputs had SHA-256
+`50086c0cdca68785c046a923b3e44f1dea12ed80ffc7fb0808601a707aec541a`.
+PyTorch 2.12.1+xpu reported physical acceptance and simultaneous visibility
+of xpu:0 and xpu:1, both Arc Pro B65 devices with 31.891 GiB each.
+Both synchronized scalar additions returned 3.0. The llama and Strata
+service and child PIDs stayed at 716962/716986 and 716954/717199.
+PyTorch warned that NumPy was absent. The role lock does not specify it
+and this probe does not exercise NumPy conversion. This check did not
+promote an environment or run the full commissioning workflow.
+
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gpu_stack_contract.py -q --tb=short`
+passed 24 tests.
