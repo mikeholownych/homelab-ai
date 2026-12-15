@@ -664,3 +664,47 @@ def test_rotation_preserves_each_daily_balance(tmp_path, monkeypatch, tier):
     check(runtime.clients)
     runtime.clients.save_state()
     check(ClientRegistry.from_file(path, state_path=state))
+
+
+def test_quota_retry_after_other_process_publishes(tmp_path, monkeypatch):
+    import subprocess
+    import sys
+
+    client = quota_client(tokens_per_day=35)
+    path = tmp_path / "usage.json"
+
+    def reopen():
+        return ClientRegistry([client], state_path=path, flush_interval_seconds=3600)
+
+    old = reopen()
+    old.charge_tokens(client, 11, model="alias", pool="lead", sync=True)
+    before = path.read_bytes()
+    replace = Path.replace
+
+    def fail_usage(source, target):
+        if target == path:
+            raise OSError("injected usage publication failure")
+        return replace(source, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "replace", fail_usage)
+        old.charge_tokens(client, 17, model="alias", pool="lead", sync=True)
+    assert path.read_bytes() == before
+    child = """
+import sys
+from pathlib import Path
+from orchestrator_runtime.clients import Client, ClientRegistry
+client = Client("app", "e" * 64, frozenset({"workload"}), tokens_per_day=35)
+registry = ClientRegistry([client], state_path=Path(sys.argv[1]))
+registry.charge_tokens(client, 7, model="alias", pool="lead", sync=True)
+"""
+    subprocess.run([sys.executable, "-c", child, str(path)], timeout=8, check=True)
+    assert reopen().usage("app")["tokens_today"] == 18
+    old.save_state()
+    assert reopen().usage("app")["tokens_today"] == 35
+    old.save_state(force=True)
+    current = reopen()
+    usage = current.usage("app")
+    assert usage["tokens_today"] == usage["models"]["alias"] == usage["pools"]["lead"] == 35
+    with pytest.raises(QuotaExceeded, match="daily token"):
+        current.admit(client, model="alias", pool="lead")
