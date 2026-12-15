@@ -97,7 +97,8 @@ loki.relabel "journal" {
 
 loki.source.journal "system" {
   max_age    = "12h"
-  forward_to = [loki.relabel.journal.receiver]
+  relabel_rules = loki.relabel.journal.rules
+  forward_to    = [loki.write.loki.receiver]
   labels     = {
     "host" = "{{ ansible_hostname | default('grafana') }}",
   }

@@ -358,3 +358,13 @@ def test_example_scrapes_produce_energy_per_token(tmp_path):
     fixture.write_text(yaml.safe_dump({"rule_files": [str(RULES)], "tests": [case]}))
     result = subprocess.run([PROMTOOL, "test", "rules", str(fixture)], capture_output=True, text=True, timeout=10)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_outage_journal_labels_are_extracted_at_source():
+    config = (ROOT / "roles/observability/templates/config.alloy.j2").read_text()
+    source = config.split('loki.source.journal "system" {', 1)[1].split("\n}", 1)[0]
+    assert "relabel_rules = loki.relabel.journal.rules" in source
+    assert "[loki.write.loki.receiver]" in source
+    rules = config.split('loki.relabel "journal" {', 1)[1].split("\n}", 1)[0]
+    for key, label in [("__journal__systemd_unit", "unit"), ("__journal_priority_keyword", "level")]:
+        assert f'source_labels = ["{key}"]' in rules and f'target_label  = "{label}"' in rules

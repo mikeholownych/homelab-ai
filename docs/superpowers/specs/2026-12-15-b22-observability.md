@@ -99,3 +99,27 @@ D456–D462 replay with current fixtures on 6133646 failed eight selected checks
 D471 requires preserving health and incident data when declared route counters are invalid. D469 requires both CLI modes to reject a draining gateway even with HTTP 200 and a contradictory readiness flag.
 
 D469–D472 offline replay of the expanded checks on 6133646 produced 19 failures and two passes. Four invalid counter cases and a contradictory draining status failed locally before the shared readiness and counter checks at scripts/aihost-status:64–83. Both modes now require explicit readiness. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_ops.py -q --tb=short` passed 26 tests.
+
+### D462 journal delivery identity
+
+Extract the journal unit and priority before Alloy drops internal journal
+labels. Preserve the systemd-journal job and host in Loki. Verify delivery
+with a bounded query for the installed outage service.
+
+At ad549bc the live Loki label list contained only host, job and service_name.
+The focused test at tests/test_observability_as_code.py:363 failed before
+roles/observability/templates/config.alloy.j2:100 applied the journal rules
+at ingestion. XERJ aihost-hrx-20261212 located observability defaults at
+main.yml:15. The Grafana-only template deployment matched the previous
+configuration except for source comments and retained a backup of SHA-256
+`8a7a79c08c7ca90aebb4ba5eec6333bce10d4aa6f30882a15122aef24bd172eb`.
+Installed Alloy validation passed, Ansible changed one task and the installed
+config SHA-256 was `8f9361082bfacec855ebbbad609fb6b8ecc5ef1207f975f25c6da9325ade5ede`.
+Reload returned 200. Alloy remained active with zero level=error matches
+in 50 journal lines. Loki exposed level and unit, and a query requiring
+both labels returned two init.scope lifecycle messages referencing
+aihost-outages.service. No actual outage transition was observed, so this
+does not prove firing or recovery delivery. The notifier digest matched.
+`.venv/bin/pytest tests/test_observability_as_code.py -q --tb=short` passed
+19 tests. Evidence sync remains disabled without a configured destination
+(roles/monitoring/defaults/main.yml:17–19).
