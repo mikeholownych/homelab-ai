@@ -7,6 +7,7 @@ After=aihost-reconcile{{ '' if host == reconcile_controller_target else '-' ~ ho
 [Service]
 Type=oneshot
 WorkingDirectory={{ reconcile_controller_snapshot_dir }}
+Environment=ANSIBLE_COLLECTIONS_PATH={{ reconcile_controller_snapshot_dir }}/.ansible/collections
 Environment=PATH={{ reconcile_controller_snapshot_dir }}/.venv/bin:/usr/local/bin:/usr/bin:/bin
 UMask=0077
 TimeoutStartSec=900

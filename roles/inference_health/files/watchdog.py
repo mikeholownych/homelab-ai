@@ -7,6 +7,7 @@ import re
 import ssl
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -53,9 +54,18 @@ def pressure(text: str, gpu: int) -> bool:
     return total > 0 and 0.98 * total <= used <= total
 
 
+def idle(record: dict) -> bool:
+    count = record.get("inflight")
+    return type(count) is int and count == 0
+
+
+def valid_stamp(value: object) -> bool:
+    return type(value) in (int, float) and 0 < value <= sys.float_info.max
+
+
 def fault(worker: dict, stalled: float, vram: bool, unavailable: bool) -> bool:
     drain = worker.get("drain", {})
-    if drain.get("state") != "active" or drain.get("inflight") != 0:
+    if drain.get("state") != "active" or not idle(drain):
         return False
     if worker.get("status") == "unhealthy":
         return worker.get("consecutive_failures", 0) >= 3
@@ -73,8 +83,17 @@ def confirm(state: dict, failed: bool, now: float) -> bool:
 
 
 def require_idle(result: dict) -> None:
-    if result.get("status") != "drained" or result.get("inflight") != 0:
+    if result.get("status") != "drained" or not idle(result):
         raise ValueError("drain did not prove idle")
+
+
+def observation(value: object) -> datetime:
+    if not isinstance(value, str):
+        raise ValueError("missing health timestamp")
+    stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if stamp.tzinfo is None:
+        raise ValueError("health timestamp lacks timezone")
+    return stamp
 
 
 def save(path: Path, state: dict) -> None:
@@ -123,24 +142,38 @@ class Gateway:
         state = json.loads(state_path.read_text()) if state_path.exists() else {}
         for worker, (unit, gpu, _) in self.workers.items():
             view = health.get(worker, {})
-            # A slow cold start may outlast the readiness retries. Only resume
-            # a drain recorded after systemd confirmed a successful restart.
             pending = state.get(worker, {}).get("pending")
             if pending:
-                drain = view.get("drain", {})
-                if drain.get("state") == "drained" and drain.get("since") == pending["since"]:
-                    if view.get("status") == "healthy":
-                        self.readmit(pending)
-                    else:
-                        continue
-                del state[worker]["pending"]
+                drain = view.get("drain") or {}
+                if drain.get("state") == "active":
+                    del state[worker]["pending"]
+                    continue
+                if drain.get("state") != "drained" or not valid_stamp(drain.get("since")):
+                    continue
+                if drain["since"] != pending["since"]:
+                    del state[worker]["pending"]
+                    continue
+                if not idle(drain) or view.get("status") not in ("healthy", "unhealthy"):
+                    continue
+                if pending.get("waiting_for_idle"):
+                    observation(view.get("last_check_timestamp"))
+                    selected = {"worker": worker, "unit": unit, "since": pending["since"],
+                                "before": view["last_check_timestamp"]}
+                    del state[worker]["pending"]
+                    save(state_path, state)
+                    return selected
+                # A slow cold start may outlast the readiness retries. Only resume
+                # a drain recorded after systemd confirmed a successful restart.
+                if view["status"] == "healthy":
+                    self.readmit(pending)
+                    del state[worker]["pending"]
                 continue
             if view.get("status") not in ("healthy", "unhealthy") or view.get("drain", {}).get("state") != "active":
                 continue
             stalled = gauge(metrics, "aihost_engine_stalled_seconds", f'worker_id="{worker}"')
             vram = pressure(self.config["gpu"], gpu)
             unavailable = False
-            if vram and view["drain"].get("inflight") == 0 and view["status"] == "healthy":
+            if vram and idle(view["drain"]) and view["status"] == "healthy":
                 status, body = self.probe(worker)
                 unavailable = status == 503 and body.get("error", {}).get("code") == "pool_unavailable"
             if confirm(state.setdefault(worker, {}), fault(view, stalled, vram, unavailable), time.time()):
@@ -151,22 +184,39 @@ class Gateway:
         save(state_path, state)
         if selected:
             result = self.request(f"/admin/workers/{worker}/drain", {})[1]
-            require_idle(result)
-            proof = self.request("/health")[1]["workers"][worker]
-            drain = proof["drain"]
-            require_idle({"status": drain["state"], "inflight": drain["inflight"]})
-            if not drain.get("since"):
-                raise ValueError("missing drain timestamp")
+            if result.get("status") != "drained" or result.get("created", True) is not True:
+                return {}
+            since = result.get("since")
+            if "since" in result and not valid_stamp(since):
+                return {}
+            if since is not None:
+                state[worker]["pending"] = dict(selected, since=since, waiting_for_idle=True)
+                save(state_path, state)
+            proof = self.request("/health")[1]["workers"].get(worker, {})
+            drain = proof.get("drain") or {}
+            if drain.get("state") != "drained" or not valid_stamp(drain.get("since")):
+                return {}
+            if since is not None and since != drain["since"]:
+                raise ValueError("drain ownership changed")
+            # Older gateways expose the ownership stamp only through health.
+            if since is None:
+                state[worker]["pending"] = dict(selected, since=drain["since"], waiting_for_idle=True)
+                save(state_path, state)
+            if not idle(result) or not idle(drain):
+                return {}
+            observation(proof.get("last_check_timestamp"))
             selected.update(since=drain["since"], before=proof["last_check_timestamp"])
+            del state[worker]["pending"]
+            save(state_path, state)
         return selected
 
     def readmit(self, selected: dict) -> None:
         worker = selected["worker"]
         view = self.request("/health")[1]["workers"][worker]
         drain = view["drain"]
-        if drain["since"] != selected["since"]:
+        if not valid_stamp(drain.get("since")) or drain["since"] != selected["since"]:
             raise ValueError("drain ownership changed")
-        if view["status"] != "healthy" or view["last_check_timestamp"] == selected["before"]:
+        if view["status"] != "healthy" or observation(view.get("last_check_timestamp")) <= observation(selected["before"]):
             raise ValueError("await fresh health")
         require_idle({"status": drain["state"], "inflight": drain["inflight"]})
         if self.request(f"/admin/workers/{worker}/undrain", {})[1]["status"] != "active":

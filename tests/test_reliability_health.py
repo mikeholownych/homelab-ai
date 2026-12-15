@@ -86,7 +86,7 @@ def test_health_tick_and_readmission_are_bound_to_drain(watchdog, tmp_path, monk
     tick = watchdog.Gateway.__new__(watchdog.Gateway)
     tick.workers = {"gpu": ("worker.service", 0, "model")}
     tick.config = {"gpu": ""}
-    view = {"status": "unhealthy", "consecutive_failures": 4, "last_check_timestamp": "old",
+    view = {"status": "unhealthy", "consecutive_failures": 4, "last_check_timestamp": "2026-12-15T10:00:00+00:00",
             "drain": {"state": "active", "inflight": 0}}
     health = (200, {"workers": {"gpu": view}})
     tick.request = Mock(return_value=health)
@@ -101,7 +101,7 @@ def test_health_tick_and_readmission_are_bound_to_drain(watchdog, tmp_path, monk
     selected = tick.inspect(path)
     assert selected["since"] == 5100
     assert selected["unit"] == "worker.service"
-    view.update(status="healthy", last_check_timestamp="fresh", drain=dict(drained, since=5101))
+    view.update(status="healthy", last_check_timestamp="2026-12-15T10:01:00+00:00", drain=dict(drained, since=5101))
     tick.request.side_effect = [health]
     with pytest.raises(ValueError):
         tick.readmit(selected)
@@ -147,14 +147,14 @@ def test_late_readiness_recovers_only_our_drain(watchdog, tmp_path):
     tick = watchdog.Gateway.__new__(watchdog.Gateway)
     tick.workers = {"gpu": ("unit.service", 0, "model")}
     tick.config = {"gpu": ""}
-    view = {"status": "healthy", "last_check_timestamp": "fresh",
+    view = {"status": "healthy", "last_check_timestamp": "2026-12-15T10:01:00+00:00",
             "drain": {"state": "drained", "inflight": 0, "since": 5000}}
     health = (200, {"workers": {"gpu": view}})
     path = tmp_path / "state.json"
     tick.request = Mock(side_effect=[health, (200, "")])
     assert tick.inspect(path) == {}
     assert tick.request.call_count == 2
-    path.write_text(json.dumps({"gpu": {"pending": {"worker": "gpu", "since": 5000, "before": "old"}}}))
+    path.write_text(json.dumps({"gpu": {"pending": {"worker": "gpu", "since": 5000, "before": "2026-12-15T10:00:00+00:00"}}}))
     tick.request = Mock(side_effect=[health, (200, ""), health, (200, {"status": "active"})])
     assert tick.inspect(path) == {}
     tick.request.assert_called_with("/admin/workers/gpu/undrain", {})
@@ -219,3 +219,144 @@ def test_canary_skips_primary_units_and_uses_an_independent_checkout():
         reconcile_controller_target="ai-5820-01", reconcile_controller_extra_targets=["ai-ms-s1-max-01"],
     )
     assert path == "/controller/snapshot-ai-ms-s1-max-01"
+
+
+@pytest.fixture
+def recovery_tick(watchdog, tmp_path):
+    from unittest.mock import Mock
+
+    tick = watchdog.Gateway.__new__(watchdog.Gateway)
+    tick.workers = {"gpu": ("unit.service", 0, "model")}
+    tick.config = {"gpu": ""}
+    tick.request = Mock()
+    view = {"status": "unhealthy", "consecutive_failures": 4,
+            "last_check_timestamp": "2026-12-15T10:00:00+00:00",
+            "drain": {"state": "drained", "inflight": 0, "since": 5100}}
+    return tick, tmp_path / "state.json", view
+
+
+@pytest.mark.parametrize("busy_stage", ["response", "proof"])
+def test_watchdog_defers_busy_drain_until_idle(recovery_tick, watchdog, monkeypatch, busy_stage):
+    import json
+
+    tick, path, view = recovery_tick
+    monkeypatch.setattr(watchdog.time, "time", lambda: 5100)
+    path.write_text(json.dumps({"gpu": {"sample": 5000}}))
+    active = dict(view, drain={"state": "active", "inflight": 0})
+    busy = dict(view, drain=dict(view["drain"], inflight=1))
+    tick.request.side_effect = [
+        (200, {"workers": {"gpu": active}}), (200, ""),
+        (200, {"status": "drained", "inflight": int(busy_stage == "response"), "since": 5100}),
+        (200, {"workers": {"gpu": busy if busy_stage == "proof" else view}}),
+    ]
+    assert tick.inspect(path) == {}
+    tick.request.side_effect = [(200, {"workers": {"gpu": busy}}), (200, "")]
+    assert tick.inspect(path) == {}
+    tick.request.side_effect = [(200, {"workers": {"gpu": view}}), (200, "")]
+    selected = tick.inspect(path)
+    assert selected["since"] == 5100 and selected["unit"] == "unit.service"
+    assert "pending" not in json.loads(path.read_text())["gpu"]
+
+
+@pytest.mark.parametrize("timestamp", ["2026-12-15T09:59:00Z", "2026-12-15T11:00:00+01:00",
+                                       "2026-12-15T12:00:00", "invalid", None])
+def test_readmit_rejects_unproven_freshness(recovery_tick, timestamp):
+    tick, _, view = recovery_tick
+    selected = {"worker": "gpu", "since": 5100, "before": view["last_check_timestamp"]}
+    view.update(status="healthy", last_check_timestamp=timestamp)
+    tick.request.side_effect = [(200, {"workers": {"gpu": view}}), (200, {"status": "active"})]
+    with pytest.raises(ValueError):
+        tick.readmit(selected)
+    assert tick.request.call_count == 1
+
+
+@pytest.mark.parametrize("workers", [{}, {"gpu": {}}, {"gpu": {"drain": {"state": "drained"}}}])
+def test_missing_observation_preserves_recovery(recovery_tick, workers):
+    import json
+
+    tick, path, view = recovery_tick
+    pending = {"worker": "gpu", "since": 5100, "before": view["last_check_timestamp"]}
+    path.write_text(json.dumps({"gpu": {"pending": pending}}))
+    tick.request.side_effect = [(503, {"workers": workers}), (200, "")]
+    assert tick.inspect(path) == {}
+    assert json.loads(path.read_text())["gpu"]["pending"] == pending
+    view.update(status="healthy", last_check_timestamp="2026-12-15T09:01:00-01:00")
+    health = (200, {"workers": {"gpu": view}})
+    tick.request.side_effect = [health, (200, ""), health, (200, {"status": "active"})]
+    assert tick.inspect(path) == {}
+    tick.request.assert_called_with("/admin/workers/gpu/undrain", {})
+
+
+def test_watchdog_drain_receipt_survives_missing_proof(recovery_tick, watchdog, monkeypatch, tmp_path):
+    import json
+    from orchestrator_runtime import CapabilityRegistry, EvidenceStore, InMemoryAdapter, OrchestratorRuntime
+    from tests.test_orchestrator_runtime import worker
+
+    tick, path, view = recovery_tick
+    runtime = OrchestratorRuntime(CapabilityRegistry([worker("gpu")]), {"gpu": InMemoryAdapter("ok")},
+                                  EvidenceStore(tmp_path / "events.jsonl"), state_path=tmp_path / "gateway.json")
+    receipt = runtime.drain("gpu")
+    assert receipt["created"] is True
+    assert receipt["since"] == runtime.admission.drained()["gpu"]
+    repeated = runtime.drain("gpu")
+    assert repeated["created"] is False and repeated["since"] == receipt["since"]
+    monkeypatch.setattr(watchdog.time, "time", lambda: 5100)
+    active = dict(view, drain={"state": "active", "inflight": 0})
+    health = (200, {"workers": {"gpu": active}})
+    path.write_text(json.dumps({"gpu": {"sample": 5000}}))
+    tick.request.side_effect = [health, (200, ""), (200, repeated)]
+    assert tick.inspect(path) == {}
+    assert "pending" not in json.loads(path.read_text())["gpu"]
+    path.write_text(json.dumps({"gpu": {"sample": 5000}}))
+    tick.request.side_effect = [health, (200, ""), (200, receipt), (503, {"workers": {}})]
+    assert tick.inspect(path) == {}
+    assert json.loads(path.read_text())["gpu"]["pending"]["since"] == receipt["since"]
+    view["drain"]["since"] = receipt["since"] + 1
+    tick.request.side_effect = [(200, {"workers": {"gpu": view}}), (200, "")]
+    assert tick.inspect(path) == {}
+    assert "pending" not in json.loads(path.read_text())["gpu"]
+
+
+@pytest.mark.parametrize("change", [
+    {"since": "5100"}, {"since": True}, {"since": -1}, {"since": float("inf")},
+    {"inflight": False}, {"inflight": 0.0},
+])
+def test_incomplete_drain_proof_preserves_waiter(recovery_tick, change):
+    import json
+
+    tick, path, view = recovery_tick
+    pending = {"worker": "gpu", "since": 5100, "before": view["last_check_timestamp"], "waiting_for_idle": True}
+    path.write_text(json.dumps({"gpu": {"pending": pending}}))
+    observed = dict(view, drain={**view["drain"], **change})
+    tick.request.side_effect = [(200, {"workers": {"gpu": observed}}), (200, "")]
+    assert tick.inspect(path) == {}
+    assert json.loads(path.read_text())["gpu"]["pending"] == pending
+    tick.request.side_effect = [(200, {"workers": {"gpu": view}}), (200, "")]
+    assert tick.inspect(path)["since"] == 5100
+
+
+@pytest.mark.parametrize("inflight", [False, 0.0])
+def test_readmit_requires_integer_idle_count(recovery_tick, inflight):
+    tick, _, view = recovery_tick
+    selected = {"worker": "gpu", "since": 5100, "before": view["last_check_timestamp"]}
+    view.update(status="healthy", last_check_timestamp="2026-12-15T10:01:00Z")
+    view["drain"]["inflight"] = inflight
+    tick.request.side_effect = [(200, {"workers": {"gpu": view}}), (200, {"status": "active"})]
+    with pytest.raises(ValueError):
+        tick.readmit(selected)
+    assert tick.request.call_count == 1
+
+
+@pytest.mark.parametrize("invalid", [{"since": "5100"}, {"since": None}, {"created": 0}])
+def test_invalid_drain_receipt_cannot_claim_ownership(recovery_tick, watchdog, monkeypatch, invalid):
+    import json
+
+    tick, path, view = recovery_tick
+    monkeypatch.setattr(watchdog.time, "time", lambda: 5100)
+    path.write_text(json.dumps({"gpu": {"sample": 5000}}))
+    active = dict(view, drain={"state": "active", "inflight": 0})
+    receipt = {"status": "drained", "created": True, "since": 5100, "inflight": 0, **invalid}
+    tick.request.side_effect = [(200, {"workers": {"gpu": active}}), (200, ""),
+                                (200, receipt), (200, {"workers": {"gpu": view}})]
+    assert tick.inspect(path) == {}
+    assert "pending" not in json.loads(path.read_text())["gpu"]
