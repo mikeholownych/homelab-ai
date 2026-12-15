@@ -75,7 +75,8 @@ def test_renewal_is_bounded_and_identity_scoped(tmp_path, monkeypatch):
     probe = Mock(return_value=(200, "stop"))
     assert canary.renew(route, tmp_path, now, probe)
     probe.assert_called_once_with(route)
-    worker = Mock(**route)
+    from types import SimpleNamespace
+    worker = SimpleNamespace(**route)
     assert engines.effective_expiry(worker) == (now + timedelta(days=14)).isoformat()
     for result in [(503, "stop"), (200, "length"), (200, None), TimeoutError()]:
         probe = Mock(side_effect=[result])
@@ -86,3 +87,142 @@ def test_renewal_is_bounded_and_identity_scoped(tmp_path, monkeypatch):
     assert engines.effective_expiry(worker) == route["valid_until"]
     timer = (ROLES / "qualification_canary/files/canary.timer").read_text()
     assert "OnCalendar=weekly" in timer and "Persistent=true" in timer
+
+
+@pytest.mark.parametrize("case", ["valid", "missing", "empty", "wrong", "model", "served", "tool", "multiple",
+                                  "oversize", "error", "refusal", "function_call", "bad_tools",
+                                  "short", "duplicate_model", "duplicate_answer", "nonfinite"])
+def test_canary_validates_actual_http_completion(case, tmp_path, monkeypatch):
+    import json
+    from roles.qualification_canary.files import canary
+
+    route = next(w for w in host("ai-5820-01")["orchestrator_gateway_workers"] if w.get("remote_gateway_worker_id"))
+    route.pop("token_file", None)
+    route["endpoint"] = "https://example.invalid"
+    route["valid_until"] = "2000-01-01T00:00:00Z"
+    message = {"role": "assistant", "content": {"empty": "", "wrong": "NO"}.get(case, "OK\n")}
+    if case == "tool":
+        message["tool_calls"] = [{"id": "unexpected"}]
+    if case == "bad_tools":
+        message["tool_calls"] = {}
+    doc = {"model": "unexpected" if case == "model" else route["model_id"],
+           "choices": [{"message": message, "finish_reason": "stop"}] * (2 if case == "multiple" else 1)}
+    if case == "error":
+        doc["error"] = {"message": "provider failure"}
+    if case == "refusal":
+        message["refusal"] = "declined"
+    if case == "function_call":
+        message["function_call"] = {"name": "unexpected", "arguments": "{}"}
+    if case == "missing":
+        del doc["choices"][0]["message"]
+    connection = Mock()
+    response = connection.getresponse.return_value
+    response.status = 200
+    raw = json.dumps(doc).encode() + (b" " * 65536 if case == "oversize" else b"")
+    if case == "duplicate_model":
+        raw = b'{"model":"other",' + raw[1:]
+    if case == "duplicate_answer":
+        raw = raw.replace(b'"content":', b'"content":"NO","content":')
+    if case == "nonfinite":
+        raw = b'{"usage":NaN,' + raw[1:]
+    headers = {"X-AIHost-Served-Model": "wrong" if case == "served" else route["remote_model_id"],
+               "Content-Length": str(len(raw) + (case == "short"))}
+    response.getheader.side_effect = headers.get
+    receipt = tmp_path / (route["worker_id"] + ".json")
+    receipt.write_text("previous")
+    response.read.side_effect = lambda size: raw[:size]
+    monkeypatch.setattr(canary.http.client, "HTTPSConnection", Mock(return_value=connection))
+    assert canary.renew(route, tmp_path, datetime.now(timezone.utc)) is (case == "valid")
+    if case == "valid":
+        assert json.loads(receipt.read_text())["remote_model_id"] == route["remote_model_id"]
+    else:
+        assert receipt.read_text() == "previous"
+    connection.request.assert_called_once()
+    connection.close.assert_called_once()
+
+
+@pytest.mark.parametrize("key", ["remote_gateway_worker_id", "remote_model_id"])
+def test_peer_renewal_cannot_follow_identity_change(key, monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from roles.qualification_canary.files import canary
+    from orchestrator_runtime import engines
+
+    monkeypatch.setattr(engines, "ATTESTATIONS", tmp_path)
+    route = next(w for w in host("ai-5820-01")["orchestrator_gateway_workers"] if w.get("remote_gateway_worker_id"))
+    route["valid_until"] = "2000-01-01T00:00:00Z"
+    now = datetime.now(timezone.utc)
+    assert canary.renew(route, tmp_path, now, lambda _: (200, "stop"))
+    assert engines.effective_expiry(SimpleNamespace(**route)) == (now + timedelta(days=14)).isoformat()
+    route[key] = "changed"
+    assert engines.effective_expiry(SimpleNamespace(**route)) == route["valid_until"]
+
+
+def test_empty_canary_routes_fail(tmp_path):
+    import subprocess
+    import sys
+
+    (tmp_path / "routes.json").write_text("[]")
+    result = subprocess.run([sys.executable, ROLES / "qualification_canary/files/canary.py"],
+                            env={"CREDENTIALS_DIRECTORY": str(tmp_path)}, timeout=5)
+    assert result.returncode == 1
+
+
+def test_canary_scheduling_tracks_current_selection(tmp_path):
+    import subprocess
+
+    tasks = yaml.safe_load((ROLES / "qualification_canary/tasks/main.yml").read_text())
+    select = [task for task in tasks if "ansible.builtin.set_fact" in task]
+    timer = tasks[-1]["ansible.builtin.systemd_service"]
+    play = []
+    for active in (True, False):
+        check = {"ansible.builtin.assert": {"that": [
+            f"canary_routes | length == {int(active)}",
+            f"scheduled | bool == {active}",
+            f"timer_state == '{'started' if active else 'stopped'}'"]},
+            "vars": {"scheduled": timer["enabled"], "timer_state": timer["state"]}}
+        play.append(dict(hosts="localhost", gather_facts=False, tasks=select + [check],
+                         vars={"orchestrator_gateway_workers": [{"status": "qualified" if active else "measured"}]}))
+    local = tmp_path / "select.yml"
+    local.write_text(yaml.safe_dump(play))
+    result = subprocess.run([ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", local],
+                            cwd=tmp_path, timeout=20, capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("key", ["remote_gateway_worker_id", "remote_model_id"])
+def test_canary_rejects_partial_peer_identity(key, tmp_path):
+    from roles.qualification_canary.files import canary
+
+    route = next(w for w in host("ai-5820-01")["orchestrator_gateway_workers"] if w.get("remote_gateway_worker_id"))
+    route.pop(key)
+    probe = Mock(return_value=(200, "stop"))
+    assert not canary.renew(route, tmp_path, datetime.now(timezone.utc), probe)
+    probe.assert_not_called()
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("key", ["worker_id", "model_id", "revision", "artifact_digest", "runtime_image_digest",
+                                 "endpoint"])
+def test_canary_requires_complete_identity_before_probe(key, tmp_path):
+    from roles.qualification_canary.files import canary
+
+    route = next(w for w in host("ai-ms-s1-max-01")["orchestrator_gateway_workers"] if w.get("status") == "qualified")
+    receipt = tmp_path / (route["worker_id"] + ".json")
+    receipt.write_text("prior")
+    probe = Mock(return_value=(200, "stop"))
+    route.pop(key)
+    for candidate in (route, {**route, key: " "}, {**route, key: False}):
+        assert not canary.renew(candidate, tmp_path, datetime.now(timezone.utc), probe)
+    probe.assert_not_called()
+    assert list(tmp_path.iterdir()) == [receipt]
+    assert receipt.read_text() == "prior"
+
+def test_canary_requires_single_component_worker_id(tmp_path):
+    from roles.qualification_canary.files import canary
+
+    route = next(w for w in host("ai-ms-s1-max-01")["orchestrator_gateway_workers"] if w.get("status") == "qualified")
+    probe = Mock(return_value=(200, "stop"))
+    for name in ("nested/worker", ".", ".."):
+        assert not canary.renew(dict(route, worker_id=name), tmp_path, datetime.now(timezone.utc), probe)
+    probe.assert_not_called()
+    assert not list(tmp_path.iterdir())

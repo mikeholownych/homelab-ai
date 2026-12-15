@@ -1,7 +1,11 @@
 ---
+- name: Clear previous canary selections
+  ansible.builtin.set_fact:
+    canary_routes: []
+
 - name: Select explicitly qualified production routes
   ansible.builtin.set_fact:
-    canary_routes: "{{ canary_routes | default([]) + [item] }}"
+    canary_routes: "{{ canary_routes + [item] }}"
   loop: "{{ orchestrator_gateway_workers }}"
   when:
     - item.status | default('measured') == 'qualified'
@@ -42,9 +46,9 @@
     mode: "0644"
   register: canary_timer
 
-- name: Enable weekly attestation checks
+- name: Schedule weekly attestation checks only for eligible routes
   ansible.builtin.systemd_service:
     name: aihost-qualification-canary.timer
     daemon_reload: "{{ canary_service.changed or canary_timer.changed }}"
-    enabled: true
-    state: started
+    enabled: "{{ canary_routes | length > 0 }}"
+    state: "{{ 'started' if canary_routes | length > 0 else 'stopped' }}"
