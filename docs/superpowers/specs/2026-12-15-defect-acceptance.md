@@ -38,9 +38,15 @@ Use `python -m pytest tests/test_aiops.py -q --tb=short` with the current tests 
 
 - D220 and D224 at `d644d6b`, select `-k 'delayed_firing or truncated_reservation_tail'`. The correlator reopened a resolved event and the audit reader raised JSONDecodeError. Both tests passed with the runtime changes in `345bf96`.
 - D221, D222, D225, D473, D474 and D476 at `09503df`, substitute only the newer `scripts/aiops-rca` to supply report headers for the fixture. Select `-k 'changed_cause or triage_failures or retry_dispatch'`. Three changed-cause cases skipped fresh analysis, four failures returned success, one RCA timeout escaped and four subsequent retries skipped dispatch. All 12 passed with the updated loop.
-- D226 at `09503df` already included the runtime policy. The busy CLI still recorded reserved then failed. The CLI in `8dfe383` passes availability before reservation, yielding only controller_busy. D475 still needs a baseline replay compatible with the older CLI.
+- D226 at `09503df` already included the runtime policy. The busy CLI still recorded reserved then failed. The CLI in `8dfe383` passes availability before reservation, yielding only controller_busy. D475 is covered by the legacy report replay below.
 
 The checkout lacked httpx2. Install the two hash-pinned httpx2 and httpcore2 lines from `requirements-quality.lock` into an isolated directory with pip --require-hashes --no-deps. With that directory on PYTHONPATH, `.venv/bin/pytest tests/test_aiops.py -q --tb=short -W error` passed 76 tests. Independent review and end-to-end incident delivery remain open.
+
+### D475 and local notification follow-up
+
+At `6133646`, `tests/test_aiops.py::test_changed_cause_rechecks_legacy_approval_before_dispatch` observed a direct remediation attempt using a worker approval after reclassification to a GPU driver fault. The same test at `eaaabc1` regenerated the RCA and honored its veto. The command stub captured all dispatch attempts. No worker was restarted.
+
+A separate delivery gap remained at `eaaabc1`. Without AIOPS_NOTIFY_URL the controller removed the retry message silently. Require the loop to write the summary to stderr before removing it. The controller routes stderr to its journal. A transient user unit invoking the installed notify function emitted a synthetic message at 13:49:39 UTC on 15 December. The 78 tests in tests/test_aiops.py passed with warnings treated as errors and the pinned HTTP dependencies. External delivery was unconfigured and was not exercised.
 
 ## Acceptance audit
 

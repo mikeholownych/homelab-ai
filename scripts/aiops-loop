@@ -23,6 +23,8 @@ ERRORS = cli["rca"]["ERRORS"] + (AttributeError, RuntimeError)
 def notify(message: str) -> None:
     endpoint = os.environ.get("AIOPS_NOTIFY_URL")
     if not endpoint:
+        # The controller service routes stderr to the operator journal.
+        print(message, file=sys.stderr, flush=True)
         return
     url = urlsplit(endpoint)
     if url.scheme != "https" or not url.hostname or url.username or url.fragment:

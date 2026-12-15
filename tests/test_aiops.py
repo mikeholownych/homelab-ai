@@ -876,3 +876,44 @@ def test_busy_cli_preserves_remediation_budget(monkeypatch, tmp_path):
     monkeypatch.setattr(subprocess, "run", lambda *a, **kw: pytest.fail("unexpected dispatch"))
     assert cli["main"]() == 1
     assert [json.loads(line)["outcome"] for line in audit.read_text().splitlines()] == ["controller_busy"]
+
+
+def test_changed_cause_rechecks_legacy_approval_before_dispatch(tmp_path, monkeypatch):
+    import runpy
+
+    handle = runpy.run_path("scripts/aiops-loop")["handle"]
+    scope = handle.__globals__
+    row = dict(id="a" * 64, host="ai-5820-01", device="b0-live-minicpm5-gpu0",
+               root_cause="gpu_driver_fault", status="active")
+    report = tmp_path / f"RCA-{row['id']}.md"
+    report.write_text(f"# Incident {row['id']}\n\nAdvisory only. No command was executed.\n"
+                      "\n## Root cause hypothesis\nworker_unhealthy\n\n## Auto remediable\nTrue\n")
+    calls = []
+
+    def command(name, *args):
+        calls.append(name)
+        if name == "aiops-rca":
+            header = scope["cli"]["rca"]["report_header"](row)
+            report.write_text(header + "\n## Auto remediable\nFalse\n")
+        return "executed"
+
+    monkeypatch.setitem(scope, "STATE", tmp_path / "state")
+    monkeypatch.setitem(scope, "REPORTS", tmp_path)
+    monkeypatch.setitem(scope, "command", command)
+    monkeypatch.setitem(scope, "notify", lambda message: None)
+    assert scope["cli"]["policy"]["plan"](row)
+    handle(row["host"], row, True)
+    assert calls == ["aiops-rca"]
+
+
+def test_local_notification_without_push_endpoint(tmp_path, monkeypatch, capsys):
+    import runpy
+
+    deliver = runpy.run_path("scripts/aiops-loop")["deliver"]
+    monkeypatch.delenv("AIOPS_NOTIFY_URL", raising=False)
+    pending = tmp_path / "incident.retry.pending"
+    message = "AIHost ai-5820-01 incident aaaaaaaaaaaa (worker_unhealthy): rca_failed"
+    pending.write_text(message)
+    deliver(pending)
+    assert capsys.readouterr().err.splitlines() == [message]
+    assert not pending.exists()
