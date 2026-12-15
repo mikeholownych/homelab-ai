@@ -574,6 +574,12 @@ D192–196. XERJ b12up192491 located the registry lookup in upgrade.yml:5 of the
 
 The upgrade play passed Ansible syntax checking. Both controller snapshots (5439074 and 7deb67f) matched 11 files covering the registry, upgrade and validation plays, component transitions, defaults and vLLM handlers. All five components in inventory/production/group_vars/gpu.yml have null candidate and previous_known_good values. No live transition was authorized by the registry or executed.
 
+### B13 storage verification on 15 December 2026
+
+D032–034 and D213–216. XERJ search storage_lvm under storb133298 located lvm.yml:5. With the 0a7d960 test file against 6133646, `python -m pytest tests/test_storage_contract.py -q --tb=short -k 'mount_requires or lvm_units or storage_tag or oversized_lv'` failed all four cases. The guard accepted a different device, parsed 512M as zero bytes and was bypassed by the storage tag. The LV task allowed shrinking by default. The implementation in d299acb passed all 13 cases at 0a7d960 with `.venv/bin/pytest tests/test_storage_contract.py -q --tb=short`.
+
+A temporary check-mode play used roles/storage/tasks/lvm.yml:2–146 up to the first mutation. Both ai-5820-01 and ai-ms-s1-max-01 reported 14 successful tasks, zero changes and zero failures. Both volumes existed, so the creation reserve check was skipped. Reserve boundaries and D216 evidence generation were tested locally. No volumes were created, resized or remounted.
+
 ## Acceptance audit
 
 All 517 unique IDs from D001 through D517 matched their register batches and linked to 23 existing specifications. D268 carries the D264a alias (register line 39). This checks coverage only. Individual red and green evidence, implementation attribution, independent review and installed verification still require reconciliation under delivery rule 6.
