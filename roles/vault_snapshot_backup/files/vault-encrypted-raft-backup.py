@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 import datetime
+import gzip
 import hashlib
+import io
 import json
 import os
 import ssl
 import subprocess
+import tarfile
 import tempfile
 import urllib.error
 import urllib.request
+import uuid
+import zlib
 from pathlib import Path
 
 
@@ -66,11 +71,68 @@ def main() -> None:
     except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as error:
         status = getattr(error, "code", None)
         raise RuntimeError(f"Vault snapshot export failed ({status or type(error).__name__})") from None
+    export_snapshot(snapshot, passphrase_path)
+
+
+def validate_snapshot(snapshot: bytes) -> None:
+    fields: dict[str, bytes] = {}
+    state_size = 0
+    digest = hashlib.sha256()
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(snapshot)) as stream:
+            with tarfile.open(fileobj=stream, mode="r:") as archive:
+                for member in archive:
+                    if not member.isfile() or member.size <= 0:
+                        raise ValueError
+                    content = archive.extractfile(member)
+                    if content is None:
+                        raise ValueError
+                    if member.name == "state.bin":
+                        if state_size:
+                            raise ValueError
+                        while chunk := content.read(1024 * 1024):
+                            digest.update(chunk)
+                            state_size += len(chunk)
+                    else:
+                        if member.name not in {"meta.json", "SHA256SUMS", "SHA256SUMS.sealed"}:
+                            raise ValueError
+                        if member.name in fields or member.size > 8192:
+                            raise ValueError
+                        fields[member.name] = content.read()
+                end_of_members = archive.offset
+            # Tar iteration may stop at EOF or a malformed header. Verify both
+            # end blocks and reach the gzip trailer even with record padding.
+            stream.seek(end_of_members)
+            if stream.read(1024) != bytes(1024):
+                raise ValueError
+            while padding := stream.read(1024 * 1024):
+                if padding.strip(b"\x00"):
+                    raise ValueError
+
+        metadata = json.loads(fields["meta.json"])
+        if not isinstance(metadata, dict) or any(
+            type(metadata.get(key)) is not int or metadata[key] <= 0 for key in ("Size", "Index", "Term")
+        ):
+            raise ValueError
+        if metadata["Size"] != state_size:
+            raise ValueError
+        expected = [
+            f"{hashlib.sha256(fields['meta.json']).hexdigest()}  meta.json",
+            f"{digest.hexdigest()}  state.bin",
+        ]
+        if sorted(fields["SHA256SUMS"].decode("ascii").splitlines()) != sorted(expected):
+            raise ValueError
+    except (OSError, EOFError, tarfile.TarError, ValueError, KeyError, zlib.error):
+        raise RuntimeError("Vault returned an invalid Raft snapshot") from None
+
+
+def export_snapshot(snapshot: bytes, passphrase_path: Path) -> None:
     if len(snapshot) < 1024:
         raise RuntimeError("Vault returned an unexpectedly small Raft snapshot")
 
+    validate_snapshot(snapshot)
     day = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d")
-    filename = f"vault-raft-{day}.snap.gpg"
+    filename = f"vault-raft-{day}-{uuid.uuid4().hex}.snap.gpg"
     with tempfile.TemporaryDirectory(prefix="vault-snapshot-", dir="/run") as temporary:
         directory = Path(temporary)
         gnupg = directory / "gnupg"
