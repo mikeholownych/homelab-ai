@@ -291,6 +291,17 @@
   when: llama_cpp_container_enabled | bool
   register: llama_cpp_container_removed_candidates
 
+# A previous run may have installed a unit without reloading systemd.
+- name: Check pending worker restarts before the shared systemd reload
+  ansible.builtin.stat:
+    path: "{{ llama_cpp_container_restart_dir }}/aihost-llama-{{ item | hash('sha256') }}.restart-pending"
+    get_checksum: false
+  loop: "{{ llama_cpp_container_workers | list }}"
+  register: llama_cpp_container_pending_reloads
+  when:
+    - llama_cpp_container_enabled | bool
+    - not ansible_check_mode
+
 - name: Reload systemd after installing or retiring unit files
   ansible.builtin.systemd_service:
     daemon_reload: true
@@ -299,6 +310,8 @@
     - not ansible_check_mode
     - >-
       llama_cpp_container_units.changed | default(false) | bool
+      or (llama_cpp_container_pending_reloads.results | default([])
+          | selectattr('stat.isreg', 'defined') | selectattr('stat.isreg') | list | length > 0)
       or llama_cpp_container_removed_units.changed | default(false) | bool
       or (llama_cpp_container_removed_candidates | default({})).changed | default(false) | bool
 

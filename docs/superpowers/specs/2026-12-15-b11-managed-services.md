@@ -273,3 +273,21 @@ listened on loopback 8001 with Strata PID 717199 using renderD129.
 The GPU1 llama unit was inactive with no main PID. Candidate unit and
 unit-file counts were both zero. This verifies current placement only.
 No production candidate swap or reboot was performed.
+
+### Shared reload recovery after interrupted worker installation
+
+Hosted quality run 49633074202 identified a regression in 1b49e6ca.
+At 8ff488a5 tests/test_reconcile_reload_gates.py:65–75 still requires
+one shared reload before the worker sequence. XERJ workerunit48179 query
+llama_cpp_container_removed_candidates located main.yml. On disk the
+shared reload at roles/llama_cpp_container/tasks/main.yml:294–304 misses
+outstanding restart markers. On an unchanged retry, inspect the configured
+workers' pending markers before that reload. Restart only the changed
+worker after drain. An unchanged third pass must skip reload and restart.
+
+The revised test_unit_restart_survives_interrupted_install failed at the
+first retry with zero shared reloads on 8ff488a5. After moving the marker
+check before the shared reload, the fixture recorded one reload across
+the two retry passes and no per-worker daemon reload argument.
+`.venv/bin/pytest tests/test_worker_drain_contract.py -q --tb=short`
+passed 25 tests. Both modified role files passed yamllint and ansible-lint.

@@ -340,9 +340,20 @@ def test_unit_restart_survives_interrupted_install(tmp_path):
     (tmp_path / "b.service").chmod(0o644)
     decide = TASKS[:TASKS.index(task("Decide the start")) + 1]
     action = task("Ensure the worker")["ansible.builtin.systemd_service"]
+    removed = next(i for i, step in enumerate(main) if step["name"].startswith("Remove retired candidate"))
+    reload_index = next(i for i, step in enumerate(main) if step["name"].startswith("Reload systemd"))
+    shared = main[reload_index]
+    assert shared["ansible.builtin.systemd_service"] == {"daemon_reload": True}
+    assert reload_index < main.index(next(t for t in main if t.get("ansible.builtin.include_tasks") == "start_worker.yml"))
     tasks = []
     for attempt in range(3):
         tasks.extend(install)
+        if attempt:
+            tasks.extend(main[removed + 1:reload_index])
+            tasks.append({"ansible.builtin.set_fact": {"reloads": "{{ reloads | default(0) | int + 1 }}"},
+                          "when": shared["when"]})
+            tasks.append({"name": f"Shared reload count on retry {attempt}",
+                          "ansible.builtin.assert": {"that": ["reloads | default(0) | int == 1"]}})
         for key, worker in workers.items():
             restart = key == "a" and attempt < 2
             tasks.append({"ansible.builtin.set_fact": {"llama_item": {"key": key, "value": worker}}})
@@ -352,11 +363,12 @@ def test_unit_restart_survives_interrupted_install(tmp_path):
             if attempt == 1 and restart:
                 tasks.append({"ansible.builtin.set_fact": {"service_action": action}})
                 tasks.append({"ansible.builtin.assert": {"that": [
-                    "service_action.state == 'restarted'", "service_action.daemon_reload | default(false) | bool"]}})
+                    "service_action.state == 'restarted'", "service_action.daemon_reload is undefined"]}})
                 tasks.append(task("Clear pending"))
     play = tmp_path / "play.yml"
     play.write_text(yaml.safe_dump([dict(hosts="localhost", gather_facts=False, tasks=tasks, vars=dict(
         llama_cpp_container_workers=workers, llama_cpp_container_enabled=True,
+        llama_cpp_container_removed_units={"changed": False},
         llama_cpp_container_key_files={"results": []}, llama_cpp_container_restart_dir=str(tmp_path)))]))
     result = subprocess.run([str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,",
                              "-c", "local", str(play)], capture_output=True, text=True, timeout=45)
