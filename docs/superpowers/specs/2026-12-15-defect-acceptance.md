@@ -1829,3 +1829,19 @@ bytes on the next download failed without a success receipt. The first
 object remained byte-identical and staging directories were removed.
 This does not exercise custody or clean-VM restoration under
 docs/security/issue-4-vault-gap-and-design.md:111–123.
+
+### B04 D292 and D293 gateway interruption replay at 78a4c9d2
+
+On ai-5820-01 and ai-ms-s1-max-01 the temporary Ansible play
+/tmp/b04kill.rqfzZwXW/check.yml transferred playbooks/files/rotate_clients.py
+and verified its SHA-256 before import. Only CLIENTS and REGISTRY paths
+were redirected to disposable state. A child running main received SIGKILL
+after the first token replacement and directory sync, both for a fresh
+selection and when adding workload to a pending monitoring rotation.
+The parent verified the signal, subset refusal, premature completion
+refusal and rejection of the previous receipt where present. A full retry
+reacquired the lock, preserved the published bytes and completed. Registry
+mode was 0640 and repeating B made no changes or new receipt. Each host
+reported five successful tasks including cleanup and zero failures.
+This exercises real host file operations with synthetic credentials.
+Live gateway reload and Grafana credential delivery were outside the replay.
