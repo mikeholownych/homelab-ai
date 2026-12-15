@@ -291,3 +291,22 @@ tests/test_gateway_sustained_probe.py:426 covers both consumers and the
 latency summary. All 27 cases passed with
 `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_sustained_probe.py -q --tb=short`.
 No live workload was issued.
+
+## D481–482 installed acceptance
+
+At f9bc465 the installed ~/.local/bin/synthetic-canary resolved to
+scripts/synthetic-canary per roles/synthetic_canary/tasks/main.yml:7–11.
+Both hashes were f3c493357a1ea8ee3ed723bedbc69ccd8bab4c72fa2a8293ba4c8598d4a52b29.
+Both user units matched roles/synthetic_canary/files byte for byte.
+The timer was active, the most recent service exit was zero and systemd
+reported NeedDaemonReload=no.
+
+`PATH="$PWD/.venv/bin:$PATH" PYTHONPATH=/tmp/b23-red.oE82dzRt/deps .venv/bin/pytest tests/test_aiops.py -q --tb=short`
+passed 78 tests, including the negative controls at tests/test_aiops.py:391–422,796–836.
+A bounded invocation via /usr/bin/python3 and runpy.run_path loaded the
+installed command and called probe(TEXT) and probe(TOOL) once each.
+The authenticated T5820 engineering/auto stream returned HTTP 200 and
+passed the complete OK check with 0.052 s to first content. The second
+HTTP 200 passed the ping selection check. These exercise
+scripts/synthetic-canary:26–43,59–119 and scripts/aihost-status:140–147.
+No tool execution, alert delivery or canary state change was requested.
