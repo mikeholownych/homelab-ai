@@ -56,6 +56,8 @@
     timeout: 5
     status_code: [200, 503]
   register: candidate_recovery_view
+  retries: 0
+  delay: 0
   failed_when: >-
     not (candidate_recovery_view | r5_health_response(r5_owned)
     and candidate_recovery_view.json | r5_idle(r5_targets, true)

@@ -65,11 +65,11 @@ def test_invalid_capacity_is_rejected(host, role):
     else:
         worker = data["llama_cpp_container_workers"]["worker1"]
         for change in (
-            dict(gpu=1),
-            dict(context=131073),
-            dict(args=worker["args"] + ["-np", "4"]),
-            dict(env={"ZE_AFFINITY_MASK": "1"}),
-            dict(args=worker["args"][:-1] + ["3"]),
+            {"gpu": 1},
+            {"context": 131073},
+            {"args": worker["args"] + ["-np", "4"]},
+            {"env": {"ZE_AFFINITY_MASK": "1"}},
+            {"args": worker["args"][:-1] + ["3"]},
         ):
             assert not valid_worker_limits(
                 host,
@@ -109,11 +109,11 @@ def test_bounded_operations():
                         "timeout" in args and {"retries", "delay"} <= task.keys()
                     ):
                         errors.append((path.name, task["name"]))
-                if "ansible.builtin.get_url" in task or "podman, pull" in str(
-                    task.get("ansible.builtin.command")
-                ):
-                    if not {"async", "poll"} <= task.keys():
-                        errors.append((path.name, task["name"]))
+                if (
+                    "ansible.builtin.get_url" in task
+                    or "podman, pull" in str(task.get("ansible.builtin.command"))
+                ) and not {"async", "poll"} <= task.keys():
+                    errors.append((path.name, task["name"]))
     assert not errors, errors
 
 
@@ -221,11 +221,12 @@ def test_r4_gpu_zero_swap_requires_stopped_production_and_one_bounded_candidate(
         }
         routes = [
             dict(profile["gateway_worker"], role="candidate"),
-            dict(worker_id=production["worker_id"], state="stopped"),
+            {"worker_id": production["worker_id"], "state": "stopped"},
         ]
-        values = dict(
-            llama_cpp_container_workers=workers, orchestrator_gateway_workers=routes
-        )
+        values = {
+            "llama_cpp_container_workers": workers,
+            "orchestrator_gateway_workers": routes,
+        }
         assert valid_worker_limits(host, values)
         workers["worker1"] = production
         assert not valid_worker_limits(host, values)
@@ -242,3 +243,14 @@ def test_gpu_transfers_fit_the_remaining_writer_budget():
         source = (ROLES / role / "tasks/main.yml").read_text()
         assert "transfer_budget" in source
         assert "async: 21600" not in source
+
+
+def test_candidate_rescue_checks_retained_ownership_once():
+    fence = yaml.safe_load((ROOT / "tasks/candidate_fence.yml").read_text())
+    checks = [
+        task for task in fence if task.get("register") == "candidate_recovery_view"
+    ]
+    assert len(checks) == 1
+    check = checks[0]
+    assert check["ansible.builtin.uri"]["timeout"] == 5
+    assert check["retries"] == check["delay"] == 0

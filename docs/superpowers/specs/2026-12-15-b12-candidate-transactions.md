@@ -363,3 +363,18 @@ health proof and filter_plugins/r5.py:82 rejects changed live releases.
 PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_candidate_fence_resume.py -q --tb=short
 passed one test with remote health and gateway state changes simulated.
 Recovery while both barriers remain on disk still needs separate proof.
+
+### Bounded rescue ownership check
+
+Given a retained drain, run exactly one five-second health request before
+rescue touches workers. On timeout or ownership mismatch stop immediately.
+Explicit zero retries and zero delay prevent a second observation from
+masking a changed receipt. XERJ r5stampfb2645 query retries located
+r5_restore.yml:16. Rescue checks ownership once rather than waiting for
+a restarted gateway to become ready.
+
+Hosted quality run 49642040912 failed tests/test_reliability_workers.py:117.
+At b98f10c7 the same assertion failed locally and the new single-request
+control raised KeyError for retries. With tasks/candidate_fence.yml:59-60
+explicitly setting both fields to zero, .venv/bin/pytest
+tests/test_reliability_workers.py -q --tb=short passed 21 tests.
