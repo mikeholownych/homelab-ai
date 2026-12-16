@@ -2894,3 +2894,15 @@ PCI rows before vendor filtering can hide an address collision.
 passed all 63 fixture tests including missing provenance, incomplete
 ordinals and ROCm after removing a redundant counter from the ROCm helper.
 Live qualification, deployment and independent review remain open.
+
+### B13 D082–D085 hardware evidence replay at 4b976da
+
+At c3489ebd test_firmware_source_markers granted physical acceptance for
+both unavailable source markers. roles/hardware_validation/files/classify_hardware.py:191–203
+now returns not_tested for these inputs. All three focused cases passed,
+including the authoritative BIOS export control.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 150 .venv/bin/python -m pytest tests/test_hardware_validation.py -q --tb=short -W error`
+passed 66 local tests including tests/test_hardware_validation.py:403–431
+for multiple BAR sizes, approved integrated GPU link exemptions and
+bound driver provenance. Live qualification, rollout and review remain open.
