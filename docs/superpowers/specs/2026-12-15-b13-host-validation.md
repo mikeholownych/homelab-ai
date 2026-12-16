@@ -154,3 +154,12 @@ The original hardware profile subtest failed with 32 != 64 at line 91.
 `.venv/bin/pytest tests/test_data_contracts.py -q --tb=short` passed
 14 tests and 14 subtests after the expectation and fixture checks changed.
 The T5820 reconciliation snapshot profile matched the checkout byte for byte.
+
+### Additional finding — MS-S1 live validation inputs
+
+The exclusive Loom deployment must check the active worker, gateway,
+node exporter and metrics timer, controller stamp and a recent validated
+completion from the selected worker. An inactive required unit fails.
+A retired worker's completion cannot satisfy the live worker check.
+Keep Vault access untested until its applicability or credentials are
+established. Use existing evidence without originating inference.
