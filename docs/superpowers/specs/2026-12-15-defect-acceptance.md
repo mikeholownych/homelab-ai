@@ -2828,3 +2828,16 @@ component dispatch and completion evidence. yamllint and offline
 ansible-lint passed for playbooks/upgrade.yml. The fixture substitutes
 validation results and does not perform a live upgrade or rollback.
 Controller rollout and independent review remain open.
+
+### B12 D408–D412 restoration replay at 35bf47e
+
+At 33af38bd both test_conflicting_gateway_evidence cases at
+tests/test_candidate_restore_contract.py:362–378 printed production success
+despite contradictory model or drain state fields. The decoder at
+evaluations/engx/verify_production_gateway.py:9–13,29 rejects repeated
+keys at any depth. Both cases passed on replay with no receipt.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_candidate_restore_contract.py -q --tb=short -W error`
+passed 21 tests including registration counts, release checks, replaced model
+coverage, identity and drain validation with simulated services and HTTP.
+Live recovery and independent review remain outstanding.
