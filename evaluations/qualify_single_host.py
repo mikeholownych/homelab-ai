@@ -29,11 +29,10 @@ SECONDS_PER_COMPLETION = 6
 
 
 def minimum_completions(duration: int) -> int:
-    required = duration // SECONDS_PER_COMPLETION
-    if duration < 120 or required > MAX_SOAK_REQUESTS:
-        maximum = (MAX_SOAK_REQUESTS + 1) * SECONDS_PER_COMPLETION - 1
-        raise ValueError(f'soak duration must be 120..{maximum} seconds')
-    return required
+    maximum = (MAX_SOAK_REQUESTS + 1) * SECONDS_PER_COMPLETION - 1
+    if type(duration) is not int or not 120 <= duration <= maximum:
+        raise ValueError(f'soak duration must be an integer in 120..{maximum} seconds')
+    return duration // SECONDS_PER_COMPLETION
 
 
 def percentile(values: list[float], fraction: float) -> float | None:
@@ -247,23 +246,33 @@ def generation_succeeded(result: dict[str, Any], stream: bool) -> bool:
     if not isinstance(events, list):
         return False
     visible = False
+    finished = False
     for event in events:
         if not isinstance(event, dict) or 'error' in event:
             return False
         choices = event.get('choices')
-        if not isinstance(choices, list):
+        if stream and choices == []:
+            continue
+        if finished or not isinstance(choices, list) or len(choices) != 1:
             return False
-        for choice in choices:
-            if not isinstance(choice, dict) or choice.get('finish_reason') in ('error', 'content_filter'):
-                return False
-            message = choice.get('delta' if stream else 'message')
-            if not isinstance(message, dict):
-                return False
-            content = message.get('content')
-            if content is not None and not isinstance(content, str):
-                return False
-            if content and content.strip():
-                visible = True
+        choice = choices[0]
+        if not isinstance(choice, dict):
+            return False
+        index = choice.get('index', 0)
+        reason = choice.get('finish_reason')
+        if type(index) is not int or index != 0 or reason not in (None, 'stop', 'length'):
+            return False
+        finished = reason is not None
+        message = choice.get('delta' if stream else 'message')
+        if not isinstance(message, dict) or message.get('role', 'assistant') != 'assistant':
+            return False
+        if message.get('refusal') or message.get('tool_calls') or message.get('function_call'):
+            return False
+        content = message.get('content')
+        if content is not None and not isinstance(content, str):
+            return False
+        if content and content.strip():
+            visible = True
     return visible
 
 

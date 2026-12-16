@@ -28,6 +28,15 @@ def decode_frame(payload: str, *, finished: bool, done: bool) -> dict[str, Any]:
             raise ValueError("expected choice zero")
         if choice.get("delta") is not None and not isinstance(choice["delta"], dict):
             raise ValueError("invalid delta")
+        delta = choice.get("delta") or {}
+        if "error" in choice or "error" in delta:
+            return {"error": {}}
+        if (delta.get("role", "assistant") != "assistant"
+                or delta.get("refusal") is not None or delta.get("function_call") is not None
+                or delta.get("tool_calls") not in (None, [])):
+            raise ValueError("expected assistant text")
+        if delta.get("content") is not None and not isinstance(delta["content"], str):
+            raise ValueError("invalid stream content")
         reason = choice.get("finish_reason")
         if reason is not None and (not isinstance(reason, str) or not reason):
             raise ValueError("invalid finish reason")

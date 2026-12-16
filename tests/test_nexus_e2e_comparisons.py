@@ -208,3 +208,36 @@ def test_comparison_rejects_duplicate_measurements(tmp_path, monkeypatch, fields
     with pytest.raises(SystemExit, match="duplicate"):
         bon.main()
     assert not (tmp_path / "bon_vs_solo.md").exists()
+
+
+@pytest.mark.parametrize("comparison,arm", [(bon, "bon3-lead"), (dual, "dual-deep-lead")])
+@pytest.mark.parametrize("fault", ["tasks", "reps", "boolean", "different", "repair", "uneven", "missing", "valid"])
+def test_comparison_task_coverage(tmp_path, monkeypatch, comparison, arm, fault):
+    if fault == "repair" and comparison is dual:
+        arm = "dual-lead-deep"
+    for pin in [*solo.ARM.values(), "solo-lead-1"]:
+        summary(tmp_path, pin, 100, corpus={"max_attempts": 1}, tasks=1, reps=1, per_task_pass={"a": "1/1"})
+    fields = dict(tasks=1, reps=2, n_trials=2, per_task_pass={"a": "2/2"})
+    if fault in ("tasks", "reps"):
+        fields[fault] = 3
+    elif fault == "uneven":
+        fields.update(tasks=2, n_trials=4, per_task_pass={"a": "1/1", "b": "3/3"})
+    elif fault == "missing":
+        del fields["per_task_pass"]
+        fields["n_trials"] = 1
+    elif fault == "boolean":
+        fields["tasks"] = True
+    elif fault == "different" or (fault == "repair" and comparison is dual):
+        fields["per_task_pass"] = {"b": "2/2"}
+    summary(tmp_path, arm, 100, n=3, **fields)
+    argv = ["compare", "--evidence-dir", str(tmp_path)]
+    if fault == "repair" and comparison is bon:
+        repair = summary(tmp_path, "repair", 100, corpus={"max_attempts": 3}, per_task_pass={"b": "1/1"})
+        argv.extend(["--repair-summary", str(repair)])
+    monkeypatch.setattr(sys, "argv", argv)
+    if fault == "valid":
+        assert comparison.main() == 0
+    else:
+        with pytest.raises(SystemExit, match="tasks|reps|per_task_pass"):
+            comparison.main()
+        assert not list(tmp_path.glob("*.md"))

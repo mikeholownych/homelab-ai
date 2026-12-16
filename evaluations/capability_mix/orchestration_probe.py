@@ -31,20 +31,36 @@ def _post(base: str, headers: dict, ca: str, body: dict, timeout: int = 120) -> 
     )
     ctx = ssl.create_default_context(cafile=ca)
     with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:
-        return json.load(resp)
+        return json.load(resp, object_pairs_hook=_unique_fields)
 
 
-def _message(response: dict) -> dict:
+def _unique_fields(pairs: list[tuple[str, object]]) -> dict:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate JSON field")
+    return fields
+
+
+def _message(response: dict, *, tool_turn: bool = False) -> dict:
+    if not isinstance(response, dict) or response.get("error") is not None:
+        return {}
     choices = response.get("choices")
-    if isinstance(choices, list) and choices and isinstance(choices[0], dict):
-        message = choices[0].get("message")
-        if isinstance(message, dict):
-            return message
-    return {}
+    if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
+        return {}
+    choice = choices[0]
+    expected = "tool_calls" if tool_turn else "stop"
+    if choice.get("finish_reason", expected) != expected:
+        return {}
+    message = choice.get("message")
+    if not isinstance(message, dict) or message.get("role", "assistant") != "assistant":
+        return {}
+    if message.get("refusal") or message.get("function_call") or (not tool_turn and message.get("tool_calls")):
+        return {}
+    return message
 
 
 def score_tools(scenario: dict, first: dict, second: dict | None) -> tuple[int, str]:
-    calls = _message(first).get("tool_calls")
+    calls = _message(first, tool_turn=True).get("tool_calls")
     if not isinstance(calls, list) or len(calls) != 1 or not isinstance(calls[0], dict):
         return 0, "no_single_tool_call"
     call = calls[0]
@@ -54,7 +70,7 @@ def score_tools(scenario: dict, first: dict, second: dict | None) -> tuple[int, 
     if not isinstance(function, dict) or function.get("name") != "calculator":
         return 0, "wrong_tool"
     try:
-        arguments = json.loads(function.get("arguments"))
+        arguments = json.loads(function.get("arguments"), object_pairs_hook=_unique_fields)
     except (TypeError, ValueError, RecursionError):
         return 0, "invalid_arguments"
     expression = arguments.get("expression") if isinstance(arguments, dict) else None
@@ -78,8 +94,8 @@ def score_route(scenario: dict, resp: dict) -> tuple[int, str]:
     try:
         start = content.find("{")
         end = content.rfind("}")
-        data = json.loads(content[start : end + 1]) if start >= 0 and end > start else {}
-    except json.JSONDecodeError:
+        data = json.loads(content[start : end + 1], object_pairs_hook=_unique_fields) if start >= 0 and end > start else {}
+    except (ValueError, RecursionError):
         return 0, "non_json"
     hop = str(data.get("hop") or "").strip().lower()
     expect = str(scenario.get("expect_hop") or "").lower()
@@ -147,7 +163,7 @@ def main() -> int:
             "temperature": 0,
             "max_tokens": 512,
         })
-        choice = _message(first)
+        choice = _message(first, tool_turn=True)
         second = None
         if score_tools(tools_sc, first, None)[0] == 1:
             tc = choice["tool_calls"][0]
@@ -167,7 +183,7 @@ def main() -> int:
             })
         s_tools, note_tools = score_tools(tools_sc, first, second)
         results.append({"id": "orch_tools", "score": s_tools, "note": note_tools})
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+    except (urllib.error.URLError, TimeoutError, ValueError, RecursionError) as exc:
         err = _scenario_request_error(exc)
         print(f"error: orch_tools request failed: {err}", file=sys.stderr)
         results.append({"id": "orch_tools", "score": 0, "note": "request_failed", "error": err})
@@ -182,7 +198,7 @@ def main() -> int:
         })
         s_route, note_route = score_route(route_sc, route_resp)
         results.append({"id": "orch_route", "score": s_route, "note": note_route})
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+    except (urllib.error.URLError, TimeoutError, ValueError, RecursionError) as exc:
         err = _scenario_request_error(exc)
         print(f"error: orch_route request failed: {err}", file=sys.stderr)
         results.append({"id": "orch_route", "score": 0, "note": "request_failed", "error": err})

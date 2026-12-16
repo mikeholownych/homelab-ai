@@ -254,13 +254,14 @@ def test_soak_duration_checked_before_credentials(monkeypatch, tmp_path, duratio
     assert not output.exists()
 
 
-def test_impossible_soak_rejected_before_monitor_start(monkeypatch, tmp_path):
+@pytest.mark.parametrize("duration", [3006, 3005.5, float("inf"), float("nan")])
+def test_impossible_soak_rejected_before_monitor_start(monkeypatch, tmp_path, duration):
     from unittest.mock import Mock
     from evaluations import qualify_single_host as runner
 
     monkeypatch.setattr(runner.threading, "Thread", Mock(side_effect=AssertionError("monitor started")))
     with pytest.raises(ValueError, match="duration"):
-        runner.soak(Mock(), 3006, tmp_path / "unused", {})
+        runner.soak(Mock(), duration, tmp_path / "unused", {})
 
 
 def test_malicious_case_exercises_untrusted_claims(monkeypatch):
@@ -339,7 +340,7 @@ def test_every_supported_soak_duration_fits_the_request_budget():
 
 
 @pytest.mark.parametrize("status,joined", [(200, False), (302, False), (200, True)])
-def test_worker_probe_http_status(worker_tasks, status, joined):
+def test_worker_probe_http_status(worker_tasks, status, joined, tmp_path):
     from http.server import BaseHTTPRequestHandler, HTTPServer
     import os
     import subprocess
@@ -347,8 +348,11 @@ def test_worker_probe_http_status(worker_tasks, status, joined):
     from ansible.plugins.filter.core import FilterModule
     from jinja2 import Environment, StrictUndefined
 
+    requests = []
+
     class Models(BaseHTTPRequestHandler):
         def do_GET(self):
+            requests.append((self.path, self.headers.get("Authorization")))
             self.send_response(status)
             if status == 302:
                 self.send_header("Location", "/other")
@@ -361,15 +365,25 @@ def test_worker_probe_http_status(worker_tasks, status, joined):
     with HTTPServer(("127.0.0.1", 0), Models) as server:
         args = ["--served-model-name=expected"] if joined else ["--served-model-name", "expected"]
         worker = {"host": "127.0.0.1", "port": server.server_port, "command": ["serve", *args]}
+        if joined:
+            key = tmp_path / "fixture.env"
+            key.write_text("KEY=fixture\n")
+            worker.update(api_key_env="KEY", env_file=str(key))
+        # The same fixture distinguishes absolute proxy URLs from direct requests.
+        proxy = f"http://127.0.0.1:{server.server_port}"
         script = env.from_string(task["ansible.builtin.shell"]).render(item=worker)
-        server.timeout = 2
-        thread = threading.Thread(target=server.handle_request)
+        # Keep accepting until the probe exits, including delayed shell startup.
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05})
         thread.start()
         try:
             run = subprocess.run(["/bin/bash", "-c", "id() { return 1; }\n" + script],
-                                 env=dict(os.environ, NO_PROXY="*", no_proxy="*"), timeout=6, capture_output=True)
+                                 env=dict(os.environ, NO_PROXY="", no_proxy="", http_proxy=proxy, HTTP_PROXY=proxy),
+                                 timeout=6, capture_output=True)
         finally:
+            server.shutdown()
             thread.join(timeout=3)
+            assert not thread.is_alive()
+    assert requests == [("/v1/models", "Bearer fixture" if joined else None)]
     assert (run.returncode == 0) == (status == 200)
 
 
@@ -458,3 +472,32 @@ def test_empty_generations_fail_in_soak_receipt(monkeypatch, tmp_path):
     assert probe.request.call_count == 2
     assert {row["index"]: row["passed"] for row in record["requests"]} == {0: False, 1: False}
     assert record["summary"]["gates"]["all_generations_succeeded"] is False
+
+
+@pytest.mark.parametrize("stream", [True, False])
+@pytest.mark.parametrize("fault", ["extra", "index", "boolean", "role", "refusal", "tool_calls", "abort"])
+def test_soak_requires_one_assistant_generation(stream, fault):
+    from evaluations.qualify_single_host import generation_succeeded
+
+    message = {"content": "answer"}
+    choice = {"delta" if stream else "message": message, "index": 0, "finish_reason": "stop"}
+    body = {"choices": [choice]}
+    result = {"status": 200, "body": body, "events": [body, {"choices": []}], "done": True}
+    assert generation_succeeded(result, stream)
+    if fault == "extra":
+        body["choices"].append(dict(choice, index=1))
+    elif fault in ("index", "boolean"):
+        choice["index"] = 1 if fault == "index" else False
+    elif fault == "abort":
+        choice["finish_reason"] = "abort"
+    else:
+        message[fault] = {"role": "user", "refusal": "declined", "tool_calls": [{}]}[fault]
+    assert not generation_succeeded(result, stream)
+
+
+def test_soak_late_text_cannot_rescue_empty_finish():
+    from evaluations.qualify_single_host import generation_succeeded
+
+    events = [{"choices": [{"delta": {}, "finish_reason": "stop"}]},
+              {"choices": [{"delta": {"content": "late"}}]}]
+    assert not generation_succeeded({"status": 200, "done": True, "events": events}, True)

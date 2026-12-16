@@ -481,8 +481,22 @@ def _transport_failure(error: Exception) -> str:
     return "TIMEOUT" if isinstance(cause, TimeoutError) else "REQUEST_CONNECTION_FAILED"
 
 
+def _stream_fields(pairs: list[tuple[str, Any]]) -> Dict[str, Any]:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate completion field")
+    return fields
+
+
+def _positive_finite(value: Any) -> bool:
+    try:
+        return type(value) in (int, float) and value > 0 and math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def _completion_event(payload: str, finished: bool) -> tuple[str, Optional[str], Dict[str, int]]:
-    event = json.loads(payload)
+    event = json.loads(payload, object_pairs_hook=_stream_fields)
     if not isinstance(event, dict) or "error" in event:
         raise ValueError("invalid completion event")
     usage = event.get("usage")
@@ -674,7 +688,7 @@ def probe_llama_completion(
                     raise TimeoutError("stream exceeded request budget")
                 if not line.startswith(b"data:"):
                     continue
-                payload = json.loads(line[5:])
+                payload = json.loads(line[5:], object_pairs_hook=_stream_fields)
                 if (not isinstance(payload, dict) or "error" in payload
                         or not isinstance(payload.get("content", ""), str)):
                     return failure("INVALID_RESPONSE", "malformed completion event")
@@ -690,26 +704,33 @@ def probe_llama_completion(
         return failure("HTTP_ERROR", f"http {error.code}: {error.reason}")
     except (urllib.error.URLError, OSError) as error:
         return failure(_transport_failure(error), f"request failure: {error}")
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    except (ValueError, RecursionError):
         return failure("INVALID_RESPONSE", "invalid completion event")
 
     elapsed_s = time.perf_counter() - started
-    timings = payload.get("timings") or {}
-    tokens = payload.get("tokens_predicted") or timings.get("predicted_n")
+    timings = payload.get("timings")
+    if not isinstance(timings, dict):
+        return failure("INVALID_RESPONSE", "missing token timings")
+    tokens = payload.get("tokens_predicted", timings.get("predicted_n"))
     predicted_ms = timings.get("predicted_ms")
     rate = timings.get("predicted_per_second")
-    if ttft_ms is None or not isinstance(tokens, int) or tokens <= 0:
+    if ttft_ms is None or type(tokens) is not int or not _positive_finite(tokens):
         return failure("INVALID_RESPONSE", "missing content or token count")
-    if not rate and predicted_ms:
+    if predicted_ms is not None and not _positive_finite(predicted_ms):
+        return failure("INVALID_RESPONSE", "invalid prediction duration")
+    if rate is None and predicted_ms is not None:
         rate = tokens * 1000.0 / predicted_ms
-    if not rate or rate <= 0 or not math.isfinite(rate):
+    if not _positive_finite(rate):
         return failure("INVALID_RESPONSE", "server did not report valid token timings")
+    duration = predicted_ms / 1000.0 if predicted_ms is not None else tokens / rate
+    if not _positive_finite(duration):
+        return failure("INVALID_RESPONSE", "invalid generation duration")
     return _check_marker({
         **metadata,
         "status": "ok",
         "ttft_ms": ttft_ms,
         "completion_tokens": tokens,
-        "generation_seconds": predicted_ms / 1000.0 if predicted_ms else tokens / rate,
+        "generation_seconds": duration,
         "generation_tokens_per_second": rate,
         "elapsed_seconds": elapsed_s,
     }, "".join(chunks), sentinel)

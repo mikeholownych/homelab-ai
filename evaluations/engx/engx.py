@@ -12,6 +12,7 @@ Each attempt: the model replies with full replacement files; they are written in
 Visible failures are fed back as in a normal agent loop; a hidden-test failure is reported like CI (failing test
 name and assertion message only). Success = hidden tests pass (T11: model tests pass on the correct class and
 kill at least 4 of 5 broken variants)."""
+import math
 import json, os, re, shutil, statistics, subprocess, sys, tempfile, time, urllib.request, urllib.error
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -255,6 +256,23 @@ def count_tokens(base, headers, model, text):
     return with_text - empty if with_text is not None and empty is not None else None
 
 
+def _estimate_ttft(timings: dict) -> float | None:
+    if not isinstance(timings, dict):
+        raise ValueError("invalid model timings")
+    prompt, predicted, count = (timings.get(key) for key in ("prompt_ms", "predicted_ms", "predicted_n"))
+    if count is not None and type(count) is not int:
+        raise ValueError("invalid predicted token count")
+    for value in (prompt, predicted, count):
+        if value is not None and (type(value) not in (int, float) or value < 0 or not math.isfinite(value)):
+            raise ValueError("invalid model timing value")
+    if prompt is None:
+        return None
+    estimate = prompt + (predicted / count if predicted and count else 0)
+    if not math.isfinite(estimate):
+        raise ValueError("invalid first token estimate")
+    return round(estimate, 1)
+
+
 def attempt_metrics(r, base, headers, model, text, reasoning, files):
     """Per-attempt serving evidence, kept separate from the validator result."""
     choice = r["choices"][0]
@@ -263,9 +281,7 @@ def attempt_metrics(r, base, headers, model, text, reasoning, files):
     reasoning_tokens = count_tokens(base, headers, model, reasoning)
     answer_tokens = count_tokens(base, headers, model, text)
     prompt_ms, predicted_ms, predicted_n = timings.get("prompt_ms"), timings.get("predicted_ms"), timings.get("predicted_n")
-    ttft_ms = None
-    if isinstance(prompt_ms, (int, float)):
-        ttft_ms = round(prompt_ms + ((predicted_ms / predicted_n) if predicted_ms and predicted_n else 0), 1)
+    ttft_ms = _estimate_ttft(timings)
     budget_reached = None
     if REASONING_BUDGET is not None and reasoning_tokens is not None:
         budget_reached = reasoning_tokens >= REASONING_BUDGET - 8 or bool(REASONING_BUDGET_MESSAGE and REASONING_BUDGET_MESSAGE in reasoning)
@@ -336,11 +352,7 @@ def run_task(task, base, headers, model, max_attempts, *, retain_files=False):
                     tokens += count
             timings = r.get("timings")
             if timings is not None:
-                if not isinstance(timings, dict) or any(
-                    timings.get(key) is not None and type(timings[key]) not in (int, float)
-                    for key in ("prompt_ms", "predicted_ms", "predicted_n")
-                ):
-                    raise ValueError("invalid model timings")
+                _estimate_ttft(timings)
         except urllib.error.HTTPError as e:
             error = e.read(400).decode(errors="replace") or str(e)
         except Exception as e:
