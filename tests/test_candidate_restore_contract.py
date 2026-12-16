@@ -376,3 +376,11 @@ def test_conflicting_gateway_evidence(gateway_fixture, monkeypatch, capsys, fiel
     with pytest.raises(ValueError, match="duplicate"):
         verify()
     assert not capsys.readouterr().out
+
+
+@pytest.mark.parametrize("state", ["failed", False, {}])
+def test_active_worker_rejects_contradictory_state(gateway_fixture, state):
+    verify, *_, workers = gateway_fixture
+    workers["b0-live-minicpm5-gpu0"]["expected_state"] = state
+    with pytest.raises(AssertionError, match="unexpected worker state"):
+        verify()

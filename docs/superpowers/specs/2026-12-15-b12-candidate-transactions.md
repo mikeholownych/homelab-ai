@@ -966,3 +966,20 @@ and corrected model cards differ despite identical asset locks. Give each
 card revision a sibling installation directory. Fetch, program verification
 and the serving unit must agree on that directory. Preserve the unversioned
 installation for rollback. Reapplying one revision must reuse its path.
+
+### D408–D412 contradictory worker state
+
+XERJ ahb07drain82173 located worker_detail at runtime.py:649 in the
+index. At 168f69c1 orchestrator_runtime/runtime.py:838–859 emits
+expected_state only for stopped records. An active worker may omit
+that field or return null. An explicit failed or malformed state must
+reject restoration even with active drain status and no blocked reason.
+Stopped records still require the exact stopped marker.
+
+All three contradictory states produced production_verified=true with
+synthetic responses before the change. With the exact comparison at
+evaluations/engx/verify_production_gateway.py:46–48,
+`.venv/bin/pytest tests/test_candidate_restore_contract.py -q --tb=short`
+passed 24 tests. The controller reads this script at playbook invocation
+(playbooks/verify_candidate_restoration.yml:71). Existing pinned snapshots
+are unchanged. Live READY verification remains open.
