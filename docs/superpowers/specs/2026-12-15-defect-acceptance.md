@@ -1982,3 +1982,29 @@ The corresponding regression cases start at tests/test_gateway_backup.py:128,
 passed 45 cases. D396 concerns the count on first publication. The later
 per-appliance retention change at f419d70c is separate. No installed backup
 or production connection was used. Independent review remains open.
+
+### Restore continuity attribution through a694a14c
+
+Use the same tests/test_gateway_restore_qualification.py from a694a14c
+in isolated exports of evaluations/qualify_gateway_restore.py,
+orchestrator_runtime, orchestrator_gateway and orchestrator_contract.
+In both temporary test copies duplicate the fixture at line 129 as
+test_anchor_only, skipping snapshot, restore and the restored count assertion
+so a rotation failure cannot mask the anchor result. In the line 185 fixture
+omit the second snapshot and its equality check so D276 cannot mask D388.
+
+`python -m pytest tests/test_gateway_restore_qualification.py -q --tb=short -k 'probe_rotation or anchor_only or optimized_restore or relocated_legacy or predecessor_head'`
+failed all six on d644d6b3 and passed all six on its child 345bf96.
+
+| ID | Test line at a694a14c | Parent failure | Fixed behavior |
+| --- | --- | --- | --- |
+| D272 | 129 | Valid rotation failed the single additional record assertion | Accepted linked genesis and probe, four records total |
+| D277 | 129, isolated anchor variant | Counts 1,1,1,1,4 | Counts 1,2,3,4,4 across reopen |
+| D275 | 149 | Optimized Python exited zero for a bad head | Nonzero exit with continuity diagnostic |
+| D389 | 149 | Optimized Python exited zero for count 99 | Nonzero exit with continuity diagnostic |
+| D388 | 185 | Restore accepted removal of the attachment from disk and inventory | Attachment error |
+| D390 | 207 | Verification accepted a forged predecessor head after rehashing the active chain | Verification rejected the mismatch |
+
+The unmodified checkout passed all 42 cases with
+`.venv/bin/pytest tests/test_gateway_restore_qualification.py -q --tb=short`.
+These are local results. Installed acceptance and independent review remain open.
