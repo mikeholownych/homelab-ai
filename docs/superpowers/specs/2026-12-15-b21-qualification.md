@@ -464,3 +464,20 @@ all 42, as did f4af8fe9. The tests also cover partial archive exclusion,
 duplicate trials, distinct repetitions, strict boolean acceptance and
 incomplete budget history at lines 13–77. Controller promotion and
 independent review remain open.
+
+### D116–D120 comparison replay on 16 December
+
+Both loaded controller units referenced canary-13a4a7a7.release-o5tdqyfj.
+The three comparison scripts and solo.py matched 13a4a7a7. Ran
+`python -m pytest tests/test_nexus_e2e_comparisons.py -q --tb=short -W error -vv`
+in isolated copies with fixture summaries and a simulated solo driver.
+
+The installed copy passed 50 of 64. Both comparison commands failed to
+reject seven invalid coverage cases each at tests/test_nexus_e2e_comparisons.py:213–242.
+These included contradictory task and repetition counts, a boolean count,
+uneven repetitions, missing counts and mismatched task sets. Applying only
+76f68367's three comparison script changes passed all 64, as did f7e7313f.
+The tests required rejection before Markdown publication and accepted the
+valid controls. Lines 21–102 also checked measured verdicts, gaps, token
+costs, per-arm escape rates and preservation of both same-stamp baselines.
+Controller promotion and independent review remain open.
