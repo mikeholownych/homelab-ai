@@ -1169,7 +1169,7 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D287 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_existing_records_need_no_bootstrap_files` makes no writes with an empty seed directory. `test_missing_seed_required_for_absent_record` fails before writing (vault-post-init.py:253–268 and playbooks/vault-post-init.yml:34–62). Implementation `5ed07ca`. |
 | D288 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_converge_unseals_realistic_http_503_then_continues` reports unseal as the only change and then reports no changes on repeat (vault-post-init.py:337–340,388–389). Implementation `5ed07ca`. |
 | D289 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_production_worker_roster` exposed duplicate worker2 when retired llama.cpp inventory remained. roles/vault_platform_credentials/templates/platform-credentials.json.j2:16–22 now filters stopped workers of both engines, retaining llama.cpp on 8002 and Strata on 8001. Implementation `6b2a724`. |
-| D290 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_migration_rechecks_promoted_files_after_healthy_restart` verifies rollback on byte, mode or link drift. `test_rollback_uses_original_owner_and_mode` checks the original UID and GID requested on rollback, restored mode and prior bytes (156–157,182–191). Four simulated restart drift cases initially reported false recovery. After adding post-restart file checks at aihost-vault-apply-credentials.py:143–154, all 26 tests in tests/test_vault_platform_credentials.py passed. Implementation `6b2a724`. |
+| D290 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_migration_rechecks_promoted_files_after_healthy_restart` verifies rollback on byte, mode or link drift. `test_rollback_uses_original_owner_and_mode` checks the original UID and GID requested on rollback, restored mode and prior bytes (156–157,182–191). Four simulated restart drift cases initially reported false recovery. After adding post-restart file checks at aihost-vault-apply-credentials.py:143–154, all 26 tests in tests/test_vault_platform_credentials.py passed. Implementation `6b2a724`. Mixed migration follow-up `886b2d8` adds `test_mixed_migration_detects_unchanged_credential_drift`. Installed verification pending. |
 | D291 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_migration_cleanup_preserves_reused_stage_names` and `test_migration_interruption_removes_unpublished_stage` cover name reuse and interrupted sync. `test_rollback_replace_failure_cleans_private_stage` checks cleanup after failed rollback publication. `test_metadata_failure_closes_private_file_descriptors` exposed an open descriptor on ownership failure. Both paths now share staging and close the descriptor (96–100,124–140,187–191). Implementation `6b2a724`. |
 | D292 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_rotation_cannot_acknowledge_unverified_clients` covers partial selections across current and legacy receipts including interrupted marker updates. `test_rotation_interleaving_and_replay` checks lock contention, stale completion and retry of the newer pending reload. See playbooks/files/rotate_clients.py:120–164 and playbooks/rotate_tokens.yml:103–111. `test_rotation_completion_rechecks_partial_successor` checks interrupted staging and `test_rotation_reserves_scope_before_first_token` checks partial selection after interruption. `test_rotation_retries_registry_sync_before_reload_completion` verifies retry after a failed sync. Implementation `a07afe2`, `380df07`, `78a4c9d`. |
 | D293 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_rotation_interleaving_and_replay` rejects A after B both before and after completion, preserving token bytes (playbooks/files/rotate_clients.py:101–110). Implementation `a07afe2`. |
@@ -2081,3 +2081,22 @@ failure from a wider selection because the parent lacks sync_directory.
 `.venv/bin/pytest tests/test_vault_post_init.py -q --tb=short` passed
 all 27 tests at 786cc1c0. This checks sync ordering without simulating
 power loss. Production recovery and independent review remain open.
+
+### D289–D291 migration replay through c35f9ead
+
+Export roles/vault_platform_credentials and the T5820 host variables
+from cacfbb1a and 6b2a7241. Run the c35f9ead test file in each export.
+`python -m pytest tests/test_vault_platform_credentials.py -q --tb=short -k 'production_worker_roster or rollback_uses or rollback_replace or rollback_detects or migration_rechecks or migration_cleanup or migration_interruption'`
+failed 12 cases on the parent and passed all 12 on the fix.
+
+- D289. Direct rendering before adding stopped fixtures showed only
+  worker1 on 8002. The fix also rendered Strata worker2 on 8001.
+- D290. Rollback requested the proposed owner and group. Four restart
+  drift variants falsely reported restoration and three forward drift
+  variants returned success. The corrected helper rejected each drift.
+- D291. Failed rollback publication and interrupted staging left temporary
+  files. Cleanup also removed a reused staging name. The fix passed all
+  three filesystem checks.
+
+The separate mixed migration finding in B04 used simulated service
+restarts. Installed verification and independent review remain pending.
