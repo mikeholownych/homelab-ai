@@ -641,3 +641,32 @@ def test_cancelled_streams_do_not_earn_capacity(tmp_path):
     for _ in range(admission.aimd_increase_after):
         assert run_stream(runtime, [])["status"] == "ok"
     assert admission.limit("w") == 3
+
+
+@pytest.mark.parametrize("outcome", ["cancel", "deadline"])
+def test_stream_start_stops_before_reader_launch(upstream, monkeypatch, outcome):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from orchestrator_runtime import stream_adapter
+
+    adapter, connection = upstream
+    response = connection.getresponse.return_value
+    response.readline.return_value = b""
+    clock = [0.0]
+    cancel = threading.Event()
+    reader = Mock(wraps=threading.Thread)
+    monkeypatch.setattr(stream_adapter, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(stream_adapter, "threading", SimpleNamespace(Thread=reader, Event=threading.Event))
+
+    def start():
+        if outcome == "cancel":
+            cancel.set()
+        else:
+            clock[0] = 1.0
+
+    with pytest.raises(stream_adapter.RequestCancelled if outcome == "cancel" else TimeoutError):
+        adapter.complete({"stream": True}, 1, cancel, start, pytest.fail)
+    reader.assert_not_called()
+    response.readline.assert_not_called()
+    response.close.assert_called_once_with()
+    connection.close.assert_called_once_with()

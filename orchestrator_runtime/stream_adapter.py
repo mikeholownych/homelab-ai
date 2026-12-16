@@ -321,6 +321,7 @@ class OpenAIProviderAdapter:
                 raise ProviderError(f"provider HTTP {response.status}: {body}", status=response.status,
                                     body=body)
             on_start()
+            remaining()
 
             def read_events() -> None:
                 data_lines: list[bytes] = []
