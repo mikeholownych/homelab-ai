@@ -450,6 +450,11 @@ TMP_GW="$GATEWAY_FILE.$$"
 # Publish the scrape result and its samples together. Discard partial responses.
 if command -v curl >/dev/null 2>&1 && curl -s -f -m 3 "$GATEWAY_METRICS_URL" >"$TMP_GW" 2>/dev/null \
     && awk '
+        # Only this collector may declare or emit its scrape result.
+        /^[[:space:]]*(#[[:space:]]*(HELP|TYPE)[[:space:]]+)?aihost_gateway_metrics_scrape_success([[:space:]]|\{|$)/ {
+            invalid=1
+            exit
+        }
         /^[[:space:]]*(#|$)/ {next}
         /^aihost_/ {seen=1}
         !/^[a-zA-Z_:][a-zA-Z0-9_:]*(\{.*\})?[[:space:]]+([-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?|[-+]?Inf|NaN)[[:space:]]*$/ {

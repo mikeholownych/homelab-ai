@@ -409,18 +409,22 @@ def test_disabled_notifications_preserve_temperature_metrics(tmp_path):
 
 def test_failed_gateway_scrape_replaces_old_samples(tmp_path):
     stub = tmp_path / "curl"
-    sample = "aihost_gateway_requests_total 42"
+    sample = "aihost_gateway_metrics_scrape_success_total 42"
     stub.write_text(f"#!/bin/sh\necho '{sample}'\n")
     collect(tmp_path)
     path = tmp_path / "out/gateway.prom"
     assert sample in path.read_text()
     for command in ("echo partial; exit 22", "exit 0", "echo unavailable", "echo aihost_bad",
-                    "echo aihost_valid 1; echo aihost_bad invalid"):
+                    "echo aihost_valid 1; echo aihost_bad invalid",
+                    "echo aihost_gateway_metrics_scrape_success 0",
+                    "echo aihost_valid 1; echo '# TYPE aihost_gateway_metrics_scrape_success gauge'",
+                    "echo aihost_valid 1; echo '# HELP aihost_gateway_metrics_scrape_success stale'"):
         stub.write_text(f"#!/bin/sh\n{command}\n")
         collect(tmp_path)
         failed = path.read_text()
         assert sample not in failed and "partial" not in failed
         assert "aihost_gateway_metrics_scrape_success 0" in failed
+        assert "aihost_gateway_metrics_scrape_success 1" not in failed
         validate_exposition(failed)
     stub.write_text(f"#!/bin/sh\necho '{sample}'\n")
     collect(tmp_path)

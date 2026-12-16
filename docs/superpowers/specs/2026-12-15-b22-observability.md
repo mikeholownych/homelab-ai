@@ -193,3 +193,10 @@ Scoped XERJ missed _inference_check. At roles/validation/files/aggregate_validat
 discard an entire ambiguous JSON line before selecting a timestamp or worker.
 Repeated fields must never replace a future timestamp or a different worker.
 A record beyond decoder recursion limits cannot interrupt later observations.
+
+D074 must reject gateway payloads containing the collector's own scrape
+status metric or its HELP/TYPE declarations. Otherwise the appended result
+can contradict the payload or invalidate the textfile. Preserve unrelated
+series with similar prefixes. Scoped XERJ search for gateway_scrape_success
+missed the symbol. Verified the append in roles/monitoring/files/write-textfile-metrics.sh:466–472
+and the failure fixture in tests/test_monitoring_textfile_metrics.py:410–427.
