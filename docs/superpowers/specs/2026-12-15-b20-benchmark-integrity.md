@@ -376,3 +376,24 @@ The last run covers the eight cases that failed against 13a4a7a7 in
 D049–D054. Both proposed unit files passed systemd-analyze --user verify.
 These are source and unit checks. Release receipt verification and
 controller promotion remain separate.
+
+### B20 installed runner and retirement correction on 16 December
+
+The prior T5820 installation overlooked the explicit retirement setting at
+inventory/production/host_vars/ai-5820-01.yml:359. The runner is listed in
+roles/inference_origin/defaults/main.yml:14–15 and removed by
+roles/inference_origin/tasks/main.yml:67–72. The scheduled T5820 run
+2026-12-16T100349Z recorded 1ee55e46 in both non-simulated receipts,
+Ansible exit 0, null recap and complete finalization at 10:10:14 UTC.
+Afterward the first installed execution check failed on the missing file.
+A separate stat confirmed the intended absence. No reinstall was attempted.
+
+With reconciliation idle, a benchmark-only Ansible copy on MS-S1 replaced
+the previous d3366e7c runner with backup enabled. Verification confirmed
+root:root 0755 and SHA-256
+52ddac162bf5c068b296b98171feb7d897741d893c29909b90426634b09f3d8b.
+Unprivileged isolated Python loaded that file with real execution replaced
+by a failing sentinel. Three invalid durations, infinite request timeout
+and duplicate choices were rejected. The policy-aware check passed on
+both hosts. No workload ran. Check the role entry points for potential
+reinstallation on retired hosts before closing this finding.
