@@ -3043,3 +3043,9 @@ Installed acceptance and independent review remain open.
 At 44d7fd8c the focused readiness tests failed 3 of 16 cases. The validator accepted extra choices, embedded choice errors and numeric overflow. roles/llama_cpp_sycl/files/validate_llama.py:21–25,80–81,99–105 rejects all three. All 16 focused cases passed after correction.
 
 `PATH="$PWD/.venv/bin:$PATH" timeout 210 .venv/bin/python -m pytest tests/test_llama_contract.py -q --tb=short -W error` passed 31 tests including fresh installation, build stamps, activation ordering and fallback identity. Installed acceptance and independent review remain open.
+
+### B14 D173–D179 registry replay at 39db4c1
+
+At 8c5bdb92 test_model_pin_requires_exact_strings accepted main followed by a newline. roles/model_registry/tasks/main.yml:19–31 now requires the actual end of each pin string. A localhost Ansible replay of the assertion task accepted a valid nested artifact with zero changes.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_model_registry_contract.py -q --tb=short -W error` passed 28 tests covering URL rendering, nested staging, atomic replacement, capacity, retention, managed stamps and path/hash pairing. Independent review and applicable installed checks remain open.
