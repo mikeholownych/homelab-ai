@@ -4422,3 +4422,22 @@ The probe ID differed from the rejected baseline, so the comparison
 cannot distinguish input sensitivity from intermittent worker behavior.
 No production receipt was issued. Retain the strict check and the unique
 probe ID. Do not substitute the simpler prompt to obtain a passing result.
+
+### B12 identical-input replay on 16 December 2026
+
+After one appliance check, seven uncached lead completions alternated
+two payloads with the same fresh probe ID, starting with the verifier
+messages at evaluations/engx/verify_production_gateway.py:69–74.
+All returned one engineering/qwen4-loom choice with stop and zero
+separate reasoning characters. SHA-256 prefixes below cover the serialized
+HTTP body and reply content respectively.
+
+| Messages | Requests | Request prefix | Response prefix | Exact READY |
+| --- | ---: | --- | --- | ---: |
+| System and user | 4 | 09de7d2466ccf731 | e4ff2d6a41777224 | 0/4 (320 characters each) |
+| Same user message alone | 3 | 4f5bf0cd4f5dc771 | c2e3ac47f4a32546 | 3/3 |
+
+Identical inputs produced identical outputs within this sample. The
+previous comparison had the opposite outcome with another probe ID.
+Neither prompt form reliably establishes readiness across IDs. Preserve
+the verifier and compare fresh IDs after the guarded Loom update.
