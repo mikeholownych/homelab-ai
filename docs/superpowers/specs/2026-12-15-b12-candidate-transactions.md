@@ -569,3 +569,12 @@ authentication can be required (orchestrator_gateway/asgi.py:232–235).
 Keep the credential off the command line and out of Loom probes. Never
 forward it through proxies or redirects. Missing or unusable credentials
 cannot establish gateway readiness. Preserve the stopped gateway checks.
+
+### Loom package replacement when weights are unchanged
+
+Loom 0.3.0 model/fetch.py:711–755 checks existing installation documents
+and accepts editable programs without a locked source identity. The old
+and corrected model cards differ despite identical asset locks. Give each
+card revision a sibling installation directory. Fetch, program verification
+and the serving unit must agree on that directory. Preserve the unversioned
+installation for rollback. Reapplying one revision must reuse its path.

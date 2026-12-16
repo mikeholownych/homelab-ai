@@ -534,6 +534,15 @@ def test_loom_attention_program_pin_and_restart_identity():
         assert fails(hrx_loom_program={"stat": stat}, **config) is rejected
     unit = env.from_string((role / "templates/hrx-loom.service.j2").read_text())
     old = dict(config, hrx_loom_card_revision="807a999fec6b69c119c64e624366cd482c56dcb0")
+    directory = env.from_string(config["hrx_loom_model_dir"])
+    target = directory.render(config)
+    assert target != directory.render(old)
+    assert target == "/var/lib/local-ai/models/loom/Qwen4-35B-A3B-" + config["hrx_loom_card_revision"]
+    rendered = dict(config, hrx_loom_model_dir=target)
+    args = [env.from_string(arg).render(rendered) for arg in fetch["ansible.builtin.command"]["argv"]]
+    assert f"--output={target}" in args
+    assert f"--model={target} " in unit.render(rendered)
+    assert f"WorkingDirectory={target}\n" in unit.render(rendered)
     assert unit.render(old) != unit.render(config)
     assert config["hrx_loom_card_revision"] in unit.render(config)
     for host in ("ai-ms-s1-max-01", "ai-5820-01"):
