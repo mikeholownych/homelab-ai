@@ -138,9 +138,18 @@ def main() -> int:
     result["policy_written"] = True
     vault.call("POST", f"auth/approle/role/{POLICY_NAME}", ROLE)
     result["role_written"] = True
-    status, _ = vault.call("GET", KV_PATH, allow_missing=True)
+    status, record = vault.call("GET", KV_PATH, allow_missing=True)
     if status == 404 or args.rotate:
-        vault.call("POST", KV_PATH, {"data": new_secrets()})
+        # A concurrent setup or rotation must never lose its encryption key.
+        version = 0
+        if status != 404:
+            try:
+                version = record["data"]["metadata"]["version"]
+            except (KeyError, TypeError):
+                raise SystemExit("Invalid Grafana version") from None
+            if status != 200 or type(version) is not int or version < 1:
+                raise SystemExit("Invalid Grafana version")
+        vault.call("POST", KV_PATH, {"options": {"cas": version}, "data": new_secrets()})
         result["secret_written"] = True
     approle_dir = args.handoff_dir / "observability-approle"
     if not (approle_dir / "role-id").exists() or not (approle_dir / "secret-id").exists():

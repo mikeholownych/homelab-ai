@@ -123,3 +123,28 @@ def test_renderer_interrupted_http_requires_verification(monkeypatch, tmp_path, 
         module.rotate_renderer(vault)
     assert "private-fragment" not in str(error.value)
     assert methods == ["GET", "POST"] + (["GET"] if fault == "readback" else [])
+
+
+@pytest.mark.parametrize("status,version", [(404, 0), (200, 7), (200, True), (200, None), (200, 0)])
+def test_setup_preserves_concurrent_credentials(monkeypatch, tmp_path, status, version):
+    vault = Mock()
+    methods = []
+
+    def respond(method, path, payload=None, **kwargs):
+        if path != module.KV_PATH:
+            return 204, {}
+        methods.append(method)
+        if method == "GET":
+            return status, {"data": {"metadata": {"version": version}}}
+        assert payload["options"] == {"cas": version}
+        raise SystemExit("version conflict")
+
+    vault.call.side_effect = respond
+    monkeypatch.setattr(module, "Vault", Mock(return_value=vault))
+    argv = ["setup", "--root-token-file", "fixture", "--handoff-dir", str(tmp_path), "--ca-cert", "ca"]
+    monkeypatch.setattr(module.sys, "argv", argv + (["--rotate"] if status == 200 else []))
+    valid = status == 404 or version == 7
+    with pytest.raises(SystemExit, match="version conflict" if valid else "Invalid Grafana version"):
+        module.main()
+    assert methods == (["GET", "POST"] if valid else ["GET"])
+    assert not (tmp_path / "observability-approle").exists()
