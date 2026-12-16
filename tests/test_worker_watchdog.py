@@ -782,3 +782,23 @@ def test_incomplete_admin_detail_keeps_worker_drained(monkeypatch, change):
     snapshot = detail
     run_once(gw, sd, ladder, {"w": "unit"}, 61, **kwargs)
     assert gw.calls[-1] == ("undrain", "w")
+
+
+@pytest.mark.parametrize("failure", [TimeoutError("private details"), ValueError("private details")])
+def test_drain_exception_preserves_peer_attempt_and_evidence(monkeypatch, failure):
+    from unittest.mock import Mock
+    from scripts.worker_watchdog import run_once
+
+    gw, sd, ladder = FakeGateway({"a": 500, "b": 500}), FakeSystemd(), Ladder()
+    drain = Mock(side_effect=[failure, True])
+    monkeypatch.setattr(gw, "drain", drain)
+    evidence = []
+    with pytest.raises(type(failure)):
+        run_once(gw, sd, ladder, {"a": "first", "b": "second"}, 0,
+                 apply=True, evidence=evidence.append, verify_started={})
+    assert [call.args[0] for call in drain.call_args_list] == ["a", "b"]
+    assert [(r["worker"], r["action"], r["ok"]) for r in evidence] == [
+        ("a", "drain", False), ("b", "drain", True)]
+    assert "private details" not in repr(evidence)
+    assert ladder.phase("a") == "healthy" and ladder.phase("b") == "draining"
+    assert not sd.calls

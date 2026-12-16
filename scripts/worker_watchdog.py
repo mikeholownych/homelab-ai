@@ -12,6 +12,7 @@ The gateway admin token is read from --token-file and is never printed. Every ru
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import math
 import re
@@ -99,7 +100,10 @@ class Gateway:
             return {"status": "unavailable", "http_status": error.code}
 
     def drain(self, worker: str) -> bool:
-        return json.loads(self._call(f"/admin/workers/{worker}/drain", "POST")).get("status") == "drained"
+        reply = json.loads(self._call(f"/admin/workers/{worker}/drain", "POST"))
+        if not isinstance(reply, dict):
+            raise ValueError("invalid drain response")
+        return reply.get("status") == "drained"
 
     def undrain(self, worker: str) -> bool:
         return json.loads(self._call(f"/admin/workers/{worker}/undrain", "POST")).get("status") == "active"
@@ -146,6 +150,7 @@ def run_once(gw, sd, ladder: Ladder, units: dict[str, str], now: float, *, apply
              slot_progress: dict[str, float] | None = None) -> list[dict]:
     """One pass over every worker: ask the ladder, perform (or just log) the action, report back. Returns the evidence records."""
     stalled = gw.stalled()
+    drain_error: Exception | None = None
     records = []
     slot_progress = slot_progress if slot_progress is not None else {}
     for worker, unit in units.items():
@@ -180,7 +185,14 @@ def run_once(gw, sd, ladder: Ladder, units: dict[str, str], now: float, *, apply
                 break  # a dry run reports the next rung only: later rungs depend on this one's outcome
             ok = True
             if action is Action.DRAIN:
-                ok = gw.drain(worker)
+                try:
+                    ok = gw.drain(worker)
+                except (OSError, http.client.HTTPException, ValueError) as error:
+                    # Finish the other workers and persist evidence before failing the cycle.
+                    ok = False
+                    record["error"] = type(error).__name__
+                    if drain_error is None:
+                        drain_error = error
             elif action is Action.STOP:
                 ok = sd.stop(unit)
             elif action is Action.KILL:
@@ -211,6 +223,8 @@ def run_once(gw, sd, ladder: Ladder, units: dict[str, str], now: float, *, apply
                             "tokens": saved.get("tokens"), "bytes": saved.get("bytes"), "seconds": saved.get("seconds")})
     for r in records:
         evidence(r)
+    if drain_error is not None:
+        raise drain_error
     return records
 
 

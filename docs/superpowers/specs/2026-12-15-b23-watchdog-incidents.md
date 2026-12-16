@@ -61,3 +61,11 @@ and GPU samples. Require a unique exact label, a single finite nonnegative
 number and unambiguous sample boundaries. Invalid input must neither
 trigger a drain nor abort inspection. Preserve scientific notation and
 arbitrary label order. Test malformed duplicates alongside a valid stall.
+
+### D010 and D011 drain exceptions
+
+A transport or malformed reply error during drain must allow the next
+worker its turn. Emit both outcomes without private response text before
+reporting the cycle error to the CLI. Do not advance the failed worker.
+Scoped XERJ lookup missed run_once. Verified scripts/worker_watchdog.py:80–83,101–102,181–198,212–214,253–261
+and orchestrator_runtime/watchdog.py:145–147.
