@@ -358,3 +358,12 @@ node raised TimeoutExpired at e4fd0ab3 and passed in 3.16 seconds with
 the listener running until client completion. PYTHONPATH=. PYTHONWARNINGS=error
 timeout 150 .venv-gateway-test/bin/python -m pytest tests/test_worker_drain_contract.py -q --tb=short -W error
 passed all 32 tests. No production timeout or service behavior changed.
+
+### D162 delayed readiness client
+
+The rendered probe from roles/strata_worker/tasks/instance.yml:182 must
+reach /v1/models directly exactly once per case even when Bash starts
+2.25 seconds late. Require the expected verdict for all five responses
+and stop the fixture on failure. The scoped XERJ definition search missed
+the fixture, verified at tests/test_strata_worker_contract.py:179–226
+on c057fdf2. Its two-second listener can expire before the client runs.

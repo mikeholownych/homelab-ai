@@ -193,8 +193,11 @@ def test_strata_readiness_matches_installed_profile():
     env = Environment()
     env.filters.update(FilterModule().filters())
 
+    paths: list[str] = []
+
     class Models(BaseHTTPRequestHandler):
         def do_GET(self):
+            paths.append(self.path)
             if self.path != "/v1/models":
                 # An inherited proxy can serve a cached match for a stale worker.
                 self.send_response(200)
@@ -208,22 +211,25 @@ def test_strata_readiness_matches_installed_profile():
             self.wfile.write(body)
 
     with HTTPServer(("127.0.0.1", 0), Models) as server:
-        server.timeout = 2
         instance = dict(host="127.0.0.1", port=server.server_port, config=str(profile))
         script = env.from_string(probe["ansible.builtin.shell"]).render(strata_worker_instance=instance)
         proxy = f"http://127.0.0.1:{server.server_port}"
-        for status, body, ready in [(200, valid, True), (302, valid, False), (200, b"invalid", False),
-                                    (200, b'{"data":[]}', False), (200, b'{"data":[{"id":"stale"}]}', False)]:
-            thread = threading.Thread(target=server.handle_request)
-            thread.start()
-            try:
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05})
+        thread.start()
+        try:
+            for status, body, ready in [(200, valid, True), (302, valid, False), (200, b"invalid", False),
+                                        (200, b'{"data":[]}', False), (200, b'{"data":[{"id":"stale"}]}', False)]:
+                paths.clear()
                 run = subprocess.run(["bash", "-c", "id() { return 1; }\n" + script],
                                      env=dict(os.environ, NO_PROXY="", no_proxy="",
                                               http_proxy=proxy, HTTP_PROXY=proxy),
                                      timeout=7, capture_output=True)
-            finally:
-                thread.join(timeout=3)
-            assert (run.returncode == 0) == ready, (status, body, run.stderr)
+                assert paths == ["/v1/models"], (status, body, run.stderr)
+                assert (run.returncode == 0) == ready, (status, body, run.stderr)
+        finally:
+            server.shutdown()
+            thread.join(timeout=3)
+            assert not thread.is_alive()
 
 
 def test_strata_route_matches_profile_before_transition():
