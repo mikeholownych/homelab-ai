@@ -3049,3 +3049,9 @@ At 44d7fd8c the focused readiness tests failed 3 of 16 cases. The validator acce
 At 8c5bdb92 test_model_pin_requires_exact_strings accepted main followed by a newline. roles/model_registry/tasks/main.yml:19–31 now requires the actual end of each pin string. A localhost Ansible replay of the assertion task accepted a valid nested artifact with zero changes.
 
 `PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_model_registry_contract.py -q --tb=short -W error` passed 28 tests covering URL rendering, nested staging, atomic replacement, capacity, retention, managed stamps and path/hash pairing. Independent review and applicable installed checks remain open.
+
+### B15 D013–D014 and D233–D235 staged admission replay at e6438a56
+
+Exported the three gateway modules and dependency lock from Git into a temporary directory with the admission tests and their fixtures. Both inventory release IDs passed `gateway-artifact.py . gateway-requirements.lock --verify-stage "$release" < ARTIFACT.json` against the controller manifest with digest `ba15705d6a2d5024814a524633ed59430476d35c13a658468955dbc6e545a526`.
+
+From the stage with the repository virtual environment on PATH, `PYTHONPATH="$PWD" timeout 90 python -m pytest tests/test_gateway_fast_admission.py -q --tb=short -W error` passed all 59 tests. tests/test_gateway_fast_admission.py:308–380 and 429–470 exercise health loss, qualification expiry, repeated context reductions, slot accounting, allowed fallback and shadow dispatch against orchestrator_runtime/runtime.py:1204–1211,1821–1842,2895–2904. Post-test manifest verification passed. Independent review and installed acceptance remain open.
