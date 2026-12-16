@@ -512,3 +512,21 @@ stale fence path before tasks/candidate_fence.yml:44–71 changed. The same
 test then passed with a simulated reopened worker and a changed-stamp
 negative control. Running tests/test_candidate_fence_resume.py with
 pytest -q --tb=short passed all three cases in 114.20 seconds.
+
+### Live candidate prerequisites at 594d2866
+
+A read-only Ansible check limited to ai-5820-01 found the model path
+readable as root and the configured Podman image present in the runtime
+store for qwen36-lead, qwen36-stackb, qwen38-lead, devstral-small2 and
+glm47-flash. Both production service PIDs and worker process names matched
+the protected baseline. No image was pulled or worker stopped.
+
+For qwen38-lead only, run sha256sum as the runtime account on the GGUF
+at inventory/production/host_vars/ai-5820-01.yml:872 under the model
+directory at roles/llama_cpp_container/defaults/main.yml:13. The first
+90-second check exited 124 without output. With a 240-second deadline
+the digest matched the gateway artifact at inventory line 891
+(322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482).
+Both successful playbooks reported three tasks OK and zero changes.
+This establishes local availability and one model hash only. Candidate
+startup, routing and restoration still require a live transaction.
