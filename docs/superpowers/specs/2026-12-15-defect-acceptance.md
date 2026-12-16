@@ -4704,3 +4704,18 @@ and RESOLVED had priority 5, both for OrchestratorGatewayDown instance
 d462-test.invalid. The runtime directory was removed. This demonstrates
 independent journal delivery without gateway access under simulated outage
 conditions. No production outage or external notification was triggered.
+
+### Grafana host-key bootstrap rehearsal on 16 December 2026
+
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml /tmp/tmp.wrjdFNmmJZ/check.yml`
+passed on grafana with zero changes. Both consumers were active, the
+secrets service was absent and /run was tmpfs. The encrypted archive and
+runtime directory were absent. Legacy admin.env was root-owned mode 0600.
+
+In a private mount namespace with a temporary tmpfs over /var/lib/systemd,
+systemd-creds 259 created its first host key and sealed two dummy files
+using roles/vault_secrets/tasks/main.yml:49–64. Archive comparison and
+byte comparisons after extraction passed. Decryption with a wrong
+credential name failed as expected. The real host key was absent before
+and after. This exercised bootstrap only. The production rotation still
+requires a scoped read/update token (scripts/vault-observability-setup.py:112–128).
