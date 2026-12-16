@@ -4344,3 +4344,18 @@ The container role, gateway, runtime and contract matched the pinned
 `.venv/bin/python -m pytest tests/test_worker_drain_contract.py -q --tb=short -W error`
 passed all 32 cases. Drain transitions, key replacement, restart, retirement,
 GPU lending and failed slot persistence were exercised in fixtures only.
+
+### B11 D037–D039 inference service applicability on 16 December 2026
+
+Effective inventory at `74aee9ef` disabled the inference_service role on
+both hosts. Read-only Ansible checks found the inventory retirement targets
+`aihost-llama-worker1.service` on T5820 and `llama-hip-qwen3-8-27b.service`
+on MS-S1 inactive with LoadState=not-found, MainPID=0 and no unit file or
+symlink at the configured path. The separate MS-S1 rollback definition
+`aihost-gufo-worker.service` remained loaded, disabled and inactive.
+
+The pinned role matched main at `f8c0d342`.
+`.venv/bin/python -m pytest tests/test_single_host_qualification.py -q --tb=short -W error`
+passed all 80 cases. Credential restart intent, model identity, direct
+HTTP readiness and failed retirement were exercised in fixtures. No
+enabled worker in this role required a live model probe. No services changed.
