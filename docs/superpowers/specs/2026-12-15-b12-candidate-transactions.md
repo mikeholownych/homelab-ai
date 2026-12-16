@@ -744,3 +744,26 @@ only by revision and path. Ansible installed them under both locks after
 checking candidate state. Both timers stayed enabled and active. All seven
 backup and watchdog checksums matched. No live qualification ramp,
 upgrade, rollback or candidate transition was triggered.
+
+### B12 acceptance cross-check at d2048c23
+
+The register and acceptance table have identical sets of 26 B12 IDs.
+Both loaded controllers reported 770514a1. Independent acceptance remains
+open for every entry.
+
+| IDs | Evidence and remaining work |
+| --- | --- |
+| D043, D047–D048, D405–D407 | Durable recovery replay above. Fresh live baseline and restoration receipts remain open. |
+| D044–D045 | Shared with D100 and D102. Installed scripts/finalize_evidence.py differs in execution markers and target counts. Replay before promotion. |
+| D046 | Shared with D402. Lease correction 83020033 awaits deployment. |
+| D150–D153, D409 | Observer replay above includes exact release identity, idle counters, deadlines and journal failure. |
+| D192–D196 | Isolated lifecycle replay above. No production version transition executed. |
+| D408, D410–D412 | Restoration contracts above. Live MS-S1 identity and gateway inference remain unresolved. |
+| D413–D415 | Local candidate failure replay above covers lender identity, cleanup and retirement. No appliance swap executed. |
+
+For D046, the installed deployment_fence.py matched its 770514a1 archive.
+With isolated HOME and the current test file,
+`timeout 60 "$s/.venv/bin/python" -m pytest tests/test_reliability_fence.py -q --tb=short -W error`
+passed 44 tests and failed three nested renewal cases
+(tests/test_reliability_fence.py:456–490). Replacing only the fence module
+with the version backported in 83020033 passed all 47. No live lease changed.
