@@ -147,3 +147,19 @@ Host and container paths shared the same inode and device before and after
 hashing. Protected process checks passed at both ends. This verifies local
 provenance only. DRM client 2013233 on 0000:51:00.0 reported 20,461,084 KiB
 resident VRAM. Residency alone does not demonstrate execution.
+
+### T5820 worker compute activity on 16 December 2026
+
+Using controller 35ce3a16, `ansible-playbook -i inventory/production/hosts.yml /tmp/b14cycles.NbTw4jpI/check.yml --limit ai-5820-01`
+passed seven tasks with zero changes. The gateway account issued one
+authenticated POST to port 8002 at /v1/completions with an eight-token limit
+(inventory/production/host_vars/ai-5820-01.yml:183–199 and
+roles/llama_cpp_container/tasks/start_worker.yml:167–172). HTTP 200 returned
+the expected MiniCPM5 alias and one nonempty completion. Protected service
+and worker identity checks passed before and after.
+
+For llama-server PID 716986, DRM client 2013233 on PCI 0000:51:00.0,
+drm-cycles-ccs advanced from 160234705586 to 160236909176 (2,203,590 cycles).
+This confirms GPU compute activity by that worker during the request window.
+Other traffic was not isolated, so the delta cannot be attributed exclusively
+to this request or used as a per-request performance measurement.
