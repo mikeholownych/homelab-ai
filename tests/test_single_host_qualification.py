@@ -470,3 +470,32 @@ def test_empty_generations_fail_in_soak_receipt(monkeypatch, tmp_path):
     assert probe.request.call_count == 2
     assert {row["index"]: row["passed"] for row in record["requests"]} == {0: False, 1: False}
     assert record["summary"]["gates"]["all_generations_succeeded"] is False
+
+
+@pytest.mark.parametrize("stream", [True, False])
+@pytest.mark.parametrize("fault", ["extra", "index", "boolean", "role", "refusal", "tool_calls", "abort"])
+def test_soak_requires_one_assistant_generation(stream, fault):
+    from evaluations.qualify_single_host import generation_succeeded
+
+    message = {"content": "answer"}
+    choice = {"delta" if stream else "message": message, "index": 0, "finish_reason": "stop"}
+    body = {"choices": [choice]}
+    result = {"status": 200, "body": body, "events": [body, {"choices": []}], "done": True}
+    assert generation_succeeded(result, stream)
+    if fault == "extra":
+        body["choices"].append(dict(choice, index=1))
+    elif fault in ("index", "boolean"):
+        choice["index"] = 1 if fault == "index" else False
+    elif fault == "abort":
+        choice["finish_reason"] = "abort"
+    else:
+        message[fault] = {"role": "user", "refusal": "declined", "tool_calls": [{}]}[fault]
+    assert not generation_succeeded(result, stream)
+
+
+def test_soak_late_text_cannot_rescue_empty_finish():
+    from evaluations.qualify_single_host import generation_succeeded
+
+    events = [{"choices": [{"delta": {}, "finish_reason": "stop"}]},
+              {"choices": [{"delta": {"content": "late"}}]}]
+    assert not generation_succeeded({"status": 200, "done": True, "events": events}, True)

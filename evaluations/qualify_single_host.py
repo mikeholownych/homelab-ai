@@ -246,23 +246,33 @@ def generation_succeeded(result: dict[str, Any], stream: bool) -> bool:
     if not isinstance(events, list):
         return False
     visible = False
+    finished = False
     for event in events:
         if not isinstance(event, dict) or 'error' in event:
             return False
         choices = event.get('choices')
-        if not isinstance(choices, list):
+        if stream and choices == []:
+            continue
+        if finished or not isinstance(choices, list) or len(choices) != 1:
             return False
-        for choice in choices:
-            if not isinstance(choice, dict) or choice.get('finish_reason') in ('error', 'content_filter'):
-                return False
-            message = choice.get('delta' if stream else 'message')
-            if not isinstance(message, dict):
-                return False
-            content = message.get('content')
-            if content is not None and not isinstance(content, str):
-                return False
-            if content and content.strip():
-                visible = True
+        choice = choices[0]
+        if not isinstance(choice, dict):
+            return False
+        index = choice.get('index', 0)
+        reason = choice.get('finish_reason')
+        if type(index) is not int or index != 0 or reason not in (None, 'stop', 'length'):
+            return False
+        finished = reason is not None
+        message = choice.get('delta' if stream else 'message')
+        if not isinstance(message, dict) or message.get('role', 'assistant') != 'assistant':
+            return False
+        if message.get('refusal') or message.get('tool_calls') or message.get('function_call'):
+            return False
+        content = message.get('content')
+        if content is not None and not isinstance(content, str):
+            return False
+        if content and content.strip():
+            visible = True
     return visible
 
 

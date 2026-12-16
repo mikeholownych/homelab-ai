@@ -354,3 +354,11 @@ Scoped XERJ missed _finite_argument. Mirror orchestrator_runtime/runtime.py:75�
 at evaluations/engx/qualify.py:529–545. Reject overflowing JSON exponents
 even inside optional nested arguments before any edit in the same turn.
 Retain finite scientific notation.
+
+### D041 single assistant response
+
+XERJ returned no generation_succeeded definition. The single-answer soak
+at evaluations/qualify_single_host.py:240–266,309 requests plain text.
+Only choice zero can supply it. Reject extra choices, non-assistant roles,
+refusals, tool requests, aborted finishes and data after a finish. Keep
+omitted role/index metadata and empty usage trailers compatible.
