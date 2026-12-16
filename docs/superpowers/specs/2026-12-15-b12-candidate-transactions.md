@@ -726,3 +726,21 @@ Conflicting model or state keys raised a duplicate-field error without
 printing a success receipt (tests/test_candidate_restore_contract.py:361–378).
 HTTP responses and service observations were simulated. The run provides
 no new production inference or restoration evidence.
+
+### D150–D153 and D192–D196 controller publication
+
+On 3331e91a, failed service and timer inspections could appear healthy
+(tests/test_gateway_breakpoint_observer.py:259–290). Two tests failed and
+13 passed. With f16e8625, `python -m pytest tests/test_gateway_breakpoint_observer.py -q --tb=short -W error`
+passed all 15. Both upgrade and rollback accepted inherited success over
+failed validation (tests/test_lifecycle_workflows.py:168–210). After the
+guard at playbooks/upgrade.yml:199–205, `python -m pytest tests/test_lifecycle_workflows.py -v --tb=short -W error`
+passed all 35 in the isolated backport tree.
+
+Both controller services loaded qualification-770514a1.release-h6zvm01x.
+The build receipt matched the revision and both CAs. The console binary
+was unchanged. Both staged units passed systemd verification and differed
+only by revision and path. Ansible installed them under both locks after
+checking candidate state. Both timers stayed enabled and active. All seven
+backup and watchdog checksums matched. No live qualification ramp,
+upgrade, rollback or candidate transition was triggered.
