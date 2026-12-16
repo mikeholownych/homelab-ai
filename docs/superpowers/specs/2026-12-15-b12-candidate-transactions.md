@@ -710,3 +710,19 @@ the surviving Ansible child retained the lock, competing recovery exited
 73 and recovery succeeded after release (tests/test_candidate_recovery_transaction.py:378–531).
 These transactions used file-backed local roles and temporary journals.
 Production baseline and restoration remain unverified.
+
+### D408 and D410–D412 installed restoration contracts
+
+The archive of loaded revision 3331e91a matched both installed
+evaluations/engx/verify_production_{gateway,recovery}.py files and
+playbooks/verify_candidate_restoration.yml byte for byte. These three
+files also matched 99ca596e. With its test file, isolated HOME and the
+snapshot's interpreter, `timeout 100 "$s/.venv/bin/python" -m pytest tests/test_candidate_restore_contract.py -q --tb=short -W error`
+passed 21 cases in 5.60 seconds.
+
+The fixtures checked appliance topology, admission and registration,
+replaced-model routing, drain completeness and barrier ownership.
+Conflicting model or state keys raised a duplicate-field error without
+printing a success receipt (tests/test_candidate_restore_contract.py:361–378).
+HTTP responses and service observations were simulated. The run provides
+no new production inference or restoration evidence.
