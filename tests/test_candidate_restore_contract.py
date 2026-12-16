@@ -356,3 +356,11 @@ def test_candidate_barrier_respects_live_writer_lock(tmp_path):
         assert json.loads(path.read_text()) == baseline
     assert transfer(path, baseline, "lead", "candidate", "prepare")
     assert not transfer(path, baseline, "lead", "candidate", "prepare")
+
+
+@pytest.mark.parametrize("state", ["failed", False, {}])
+def test_active_worker_rejects_contradictory_state(gateway_fixture, state):
+    verify, *_, workers = gateway_fixture
+    workers["b0-live-minicpm5-gpu0"]["expected_state"] = state
+    with pytest.raises(AssertionError, match="unexpected worker state"):
+        verify()

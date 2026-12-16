@@ -43,7 +43,8 @@ def main():
                 or type(drain.get("inflight")) is not int or drain["inflight"] < 0):
             raise AssertionError(f"invalid registration or drain status for {worker_id}")
         worker = inventory[worker_id]
-        if (detail.get("expected_state") == "stopped") != worker["stopped"]:
+        expected_state = "stopped" if worker["stopped"] else None
+        if detail.get("expected_state") != expected_state:
             raise AssertionError(f"unexpected worker state for {worker_id}")
         expected_reason = "operator_stopped" if worker["stopped"] else None
         if "blocked_reason" not in detail or detail["blocked_reason"] != expected_reason:
