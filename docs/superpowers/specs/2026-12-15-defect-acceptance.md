@@ -3303,3 +3303,15 @@ passed all 21 tests including dashboard generation parity, host identity,
 current versus retired services, loopback notifier and local reload retry
 (tests/test_observability_as_code.py:116–131,210–406). This replay did
 not exercise live delivery or independent review.
+
+### B22 D469–D472 gateway digest replay at 35d39a1e
+
+With the archived 6133646 status script, current tests/test_gateway_ops.py
+-k 'digest or status_rejects' produced 22 failures and two passes.
+At 7e4be364 all three test_digest_rejects_unconfirmed_history cases
+incorrectly succeeded. scripts/aihost-status:39–43 now requires successful
+query status and rejects partial results. The offline cases at
+tests/test_gateway_ops.py:102–220 cover draining, active incident priority,
+unavailable metrics, invalid history and valid idle zeroes.
+PATH="$PWD/.venv/bin:$PATH" timeout 60 .venv/bin/pytest tests/test_gateway_ops.py -q --tb=short -W error
+passed all 29 tests. Controller CLI only. No live query or independent review.
