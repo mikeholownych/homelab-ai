@@ -2946,3 +2946,16 @@ passed 48 tests covering persistent NUMA drift, CPU change reporting,
 memory boundaries, kernel gate order, HugeTLB size and empty manifests.
 YAML lint passed. No boot configuration changed. Installed acceptance
 and independent review remain open.
+
+### B13 D197 baseline counter replay at 7f5cbd3
+
+At 8408a796 the shadow case at tests/test_validation_aggregation.py:545–587
+returned zero despite forced second-pass changes. The supplied expression
+tracked the live counter instead of preserving the first reading.
+playbooks/commission.yml:163–166 rejected it on replay, leaving the
+checkpoint not_tested and the fixture role state absent.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 240 .venv/bin/python -m pytest tests/test_validation_aggregation.py -q --tb=short -W error`
+passed 59 tests including normal convergence and second-pass drift with
+local role doubles. YAML lint passed. Ansible warned that custom strategy
+plugins are deprecated. Deployment and independent review remain open.
