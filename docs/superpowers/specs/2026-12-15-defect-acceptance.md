@@ -3217,3 +3217,9 @@ With the four probe modules from f0faec54, -k 'route_requires or stream_error or
 At 09503df0 the historical scripts failed ten and passed two cases selected by -k 'canary_requires_complete_answer or ping_requires_completed'. At eca182e0 all twelve contradictory_canary cases failed. An exploratory omitted-type rejection conflicted with tests/test_aiops.py:215–216 and was discarded. scripts/synthetic-canary:30–62,110–136 checks assistant identity, nested failures, refusals, competing calls and malformed containers.
 
 `PATH="$PWD/.venv/bin:$PATH" PYTHONPATH=/tmp/b23-red.oE82dzRt/deps timeout 120 .venv/bin/python -m pytest tests/test_aiops.py -q --tb=short -W error` passed 90 tests including tests/test_aiops.py:390–426,796–838,924–949. All 41 B21 register IDs appear exactly once in the replay headings. Offline only. Controller installation, live acceptance and independent review remain open.
+
+### B22 D064–D066 worker watchdog replay at 490a3c01
+
+With watchdog, ladder and controller defaults from d644d6b3 against current inventory, -k 'units_match_active or draining_requires or restart_limit_retries' failed six checks. At 01404f87 seven of eight incomplete_admin_detail cases failed. scripts/worker_watchdog.py:107–116 now requires explicit clearance and positive capacity using orchestrator_gateway/asgi.py:700, orchestrator_gateway/server.py:280 and orchestrator_runtime/runtime.py:820–841.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_worker_watchdog.py -q --tb=short -W error` passed 62 tests. tests/test_worker_watchdog.py:517–574,664–705 and test_incomplete_admin_detail_keeps_worker_drained cover inventory, fresh readings, restart exhaustion, failed drains and recovery with fake gateway and systemd. Controller deployment, installed acceptance and independent review remain open.
