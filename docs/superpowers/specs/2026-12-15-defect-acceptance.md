@@ -4174,3 +4174,16 @@ frames, malformed tool fragments, split and interleaved tool calls, usage
 trailers and duplicate fields. The tests used mocked providers and temporary
 loopback servers. Each replay verified 48 hashes and loaded the stream
 adapter from the installed release. Both serving gateway PIDs stayed unchanged.
+
+### D024 installed timing and quota checks on 16 December 2026
+
+Each host passed all 53 cases in `tests/test_tiered_quotas.py` from
+`27ffb38e` with warnings treated as errors. The harness verified all 48
+hashes and imported the client registry and runtime from each installed
+gateway release. Both serving gateway PIDs stayed unchanged.
+
+The ASGI and synchronous HTTP fixtures used a controlled clock. Lines
+498–508 verify that three output frames produce two intervals totaling
+six seconds and that the request record matches the histogram average.
+The quota tests used temporary usage files and disposable child processes.
+No production quota state or live worker capacity was used.
