@@ -497,7 +497,7 @@ def finalize_run(run_dir: Path, repo_root: Path, schema_root: Path) -> tuple[int
         if recap_errors:
             errors.append("recap_schema_error /run/ansible/recap")
             recap = None
-        elif target not in recap["hosts"] or recap["hosts"][target]["ok"] == 0:
+        elif target not in recap["hosts"] or recap["hosts"][target]["ok"] <= recap["hosts"][target]["ignored"]:
             errors.append("recap_target_mismatch /run/ansible/recap/hosts")
     manifest["run"]["ansible"]["recap"] = recap
 

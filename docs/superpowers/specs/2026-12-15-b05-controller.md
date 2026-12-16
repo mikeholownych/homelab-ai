@@ -186,3 +186,30 @@ and five test_invalid_lease_blocks_scheduled_writer cases failed at 380df075.
 The updated fence passed all 44 tests in tests/test_reliability_fence.py.
 The clock controls verify the restored owner at 49 seconds and release at
 50 seconds, independently of the 1800-second renewal.
+
+### D100/D044 target work after ignored failures
+
+Ansible includes ignored task failures in the host's ok count. Require
+ok to exceed ignored on the collection target for both logged and
+structured recaps. Preserve a successful target with one real success
+and an ignored failure. Other hosts cannot contribute to this decision.
+
+XERJ ahfix6133646final100 search discover_recap located the historical
+finalizer at line 367. On f72df188 a localhost play with a single ignored
+fail task produced ok=1 ignored=1 failed=0. The regression at
+tests/test_finalize_evidence.py:1021 returned success before the change
+to scripts/finalize_evidence.py:500. The logged and structured cases now
+reject ignored-only work and accept ok=2 ignored=1.
+
+Duplicate trigger review by Codex against the original register:
+
+- D044/D100 (lines 563 and 179) both substitute an unrelated host for the
+  declared target. tests/test_finalize_evidence.py:845 changes both sources.
+- D045/D102 (lines 565 and 183) both reuse a stale successful recap after
+  a failed execution. tests/test_finalize_evidence.py:856 overwrites the
+  log after initial success and checks that the current failed count wins.
+
+Both tests reproduced false success against scripts and schemas archived
+from 004a1374, parent of 7857cc09. Both passed on the updated checkout.
+The full test file passed 32 tests and four subtests. This confirms the
+two duplicate mappings locally. Installed verification remains pending.

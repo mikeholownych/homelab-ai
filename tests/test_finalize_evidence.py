@@ -1016,3 +1016,24 @@ def test_null_runner_recap_requires_current_log(tmp_path):
             assert recap == {"hosts": {"ai-p620-01": counts}, "totals": counts}
         assert runner.read_bytes() == raw
         subprocess.run(["sha256sum", "--quiet", "-c", "SHA256SUMS"], cwd=tmp_path, check=True)
+
+
+def test_ignored_failure_is_not_successful_target_work(tmp_path):
+    from scripts.finalize_evidence import finalize_run, parse_recap
+
+    for structured_only in (True, False):
+        for ok in (1, 2):
+            directory = tmp_path / f"{structured_only}-{ok}"
+            directory.mkdir()
+            metadata = execution_fixture(directory)
+            log = (
+                "PLAY RECAP\n"
+                f"ai-p620-01 : ok={ok} changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=1\n"
+                "other : ok=2 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0\n"
+            )
+            metadata["recap"] = parse_recap(log)
+            write_json(directory / "ansible-run.json", metadata)
+            (directory / "ansible.log").write_text("structured callback\n" if structured_only else log)
+            code, result = finalize_run(directory, REPO_ROOT, REPO_ROOT / "schemas")
+            assert code == (1 if ok == 1 else 0)
+            assert result["status"] == ("incomplete" if ok == 1 else "captured")
