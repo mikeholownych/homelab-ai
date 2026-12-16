@@ -936,3 +936,15 @@ were sequential within their windows. Neither a large prompt nor gateway
 overlap was common to the failures. These records cannot exclude direct
 traffic or retained runtime state. They do not justify lowering gateway
 concurrency or context limits as a remedy.
+
+### Loom attention program acceptance
+
+[HRX issue 3624](https://github.com/ROCm/hrx-system/issues/3624) identifies
+a stale tile index read repaired in [package b3db17de](https://huggingface.co/loom-fun/Qwen-Qwen4-35B-A3B-loom/commit/b3db17de10560f6b5001dbe9f8297e15a4773de3).
+MS-S1 program/llm.loom matched the pre-repair 807a999f file by SHA-256.
+Both package revisions have identical asset locks. Verify the chat program
+digest before scheduling restart. A revision change alone must change
+the unit and trigger the existing guarded handler. A repeat deployment
+of the same verified revision must leave the unit unchanged. Retain 64
+gateway admissions and the separate wait queue. Verify the installed
+program and authenticated remote completion before accepting recovery.
