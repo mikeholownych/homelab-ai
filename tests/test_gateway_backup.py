@@ -5,7 +5,7 @@ import tarfile
 import pytest
 
 from evaluations.backup_gateway_state import extract_snapshot, prune, verify_snapshot
-from evaluations.qualify_gateway_restore import snapshot
+from evaluations.qualify_gateway_restore import restore, snapshot
 from orchestrator_runtime.evidence import EvidenceStore
 
 
@@ -91,11 +91,15 @@ def test_manifest_must_cover_payload(tmp_path, omit):
     (backup / 'snapshot.json').write_text(json.dumps(manifest))
     with pytest.raises(ValueError, match='inventory'):
         verify_snapshot(backup)
+    with pytest.raises(ValueError, match='inventory'):
+        restore(backup, tmp_path / 'restored')
+    assert not (tmp_path / 'restored').exists()
 
 
-def test_damage_blocks_pruning_before_any_deletion(tmp_path):
-    copies = [make_backup(tmp_path, f'20261031T0{i}0000Z-aaaaaaaaaaaa') for i in range(4)]
-    (copies[2] / 'evidence-chain.jsonl').write_bytes(b'bad')
+@pytest.mark.parametrize("count", [3, 4])
+def test_damage_blocks_pruning_before_any_deletion(tmp_path, count):
+    copies = [make_backup(tmp_path, f'20261031T0{i}0000Z-aaaaaaaaaaaa') for i in range(count)]
+    (copies[-2] / 'evidence-chain.jsonl').write_bytes(b'bad')
     with pytest.raises(ValueError, match='hash/size'):
         prune(tmp_path, 2)
     assert all(p.exists() for p in copies)
@@ -274,7 +278,8 @@ def test_controller_preserves_new_snapshot_on_timestamp_tie(tmp_path, monkeypatc
     root = tmp_path / "backups"
     root.mkdir()
     for suffix in ("b", "c"):
-        make_backup(root, "20261031T010000Z-" + suffix * 12)
+        prior = make_backup(root, "20261031T010000Z-" + suffix * 12)
+        (prior / "backup-receipt.json").write_text(json.dumps({"source_host": "mike@10.0.8.5"}))
     live = tmp_path / "live"
     live.mkdir()
     monkeypatch.setenv("ORCHESTRATOR_EVIDENCE_SEGMENT_BYTES", "1024")
@@ -319,3 +324,44 @@ def test_controller_preserves_new_snapshot_on_timestamp_tie(tmp_path, monkeypatc
     assert not scratch.exists() and not list(root.glob(".pending-*"))
     for retained_copy in retained:
         verify_snapshot(retained_copy)
+
+
+def test_retention_does_not_count_other_appliances(tmp_path):
+    import json
+
+    copies = [make_backup(tmp_path, f'20261031T0{i}0000Z-aaaaaaaaaaaa') for i in range(5)]
+    for copy, host in zip(copies, ["t5820", None, "ms-s1", "ms-s1", "ms-s1"]):
+        if host:
+            (copy / "backup-receipt.json").write_text(json.dumps({"source_host": host}))
+    assert prune(tmp_path, 2, published=copies[-1]) == [copies[2].name]
+    assert all(copy.exists() for copy in (copies[0], copies[1], *copies[3:]))
+
+
+@pytest.mark.parametrize("raw", ["{}", '{"source_host":null}', '{"source_host":" "}',
+                                 '{"source_host":"one","source_host":"two"}', "{"])
+def test_ambiguous_source_blocks_all_pruning(tmp_path, raw):
+    copies = [make_backup(tmp_path, f'20261031T0{i}0000Z-aaaaaaaaaaaa') for i in range(4)]
+    (copies[-1] / "backup-receipt.json").write_text(raw)
+    with pytest.raises(ValueError):
+        prune(tmp_path, 2)
+    assert all(copy.exists() for copy in copies)
+
+
+@pytest.mark.parametrize("keep", [-1, 0, True, 1, 31])
+def test_invalid_retention_cannot_delete_snapshots(tmp_path, keep):
+    copies = [make_backup(tmp_path, f'20261031T0{i}0000Z-aaaaaaaaaaaa') for i in range(3)]
+    with pytest.raises(ValueError, match="keep"):
+        prune(tmp_path, keep)
+    assert all(copy.exists() for copy in copies)
+
+
+def test_publish_prunes_only_the_current_source(tmp_path):
+    import json
+
+    copies = [make_backup(tmp_path, f'20261031T0{i}0000Z-aaaaaaaaaaaa') for i in range(6)]
+    for i, copy in enumerate(copies):
+        host = "t5820" if i % 2 else "ms-s1"
+        (copy / "backup-receipt.json").write_text(json.dumps({"source_host": host}))
+    assert prune(tmp_path, 2, published=copies[-1]) == [copies[1].name]
+    assert copies[0].exists()
+    assert prune(tmp_path, 2) == [copies[0].name]

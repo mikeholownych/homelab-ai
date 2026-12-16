@@ -74,7 +74,28 @@ def snapshot_directories(root: Path) -> list[Path]:
     return sorted(p for p in root.iterdir() if NAME.fullmatch(p.name) and p.is_dir() and not p.is_symlink())
 
 
+def snapshot_source(snapshot: Path) -> str | None:
+    """Keep legacy copies without host receipts separate from identified sources."""
+    receipt = snapshot / 'backup-receipt.json'
+    if not receipt.exists():
+        return None
+
+    def unique_fields(pairs):
+        fields = dict(pairs)
+        if len(fields) != len(pairs):
+            raise ValueError('duplicate backup receipt field')
+        return fields
+
+    data = json.loads(receipt.read_text(encoding='utf-8'), object_pairs_hook=unique_fields)
+    host = data.get('source_host') if isinstance(data, dict) else None
+    if not isinstance(host, str) or not host.strip() or host != host.strip():
+        raise ValueError('invalid backup receipt source')
+    return host
+
+
 def prune(root: Path, keep: int, *, published: Path | None = None) -> list[str]:
+    if type(keep) is not int or not 2 <= keep <= 30:
+        raise ValueError('keep must be 2..30')
     snapshots = snapshot_directories(root)
     if published is not None:
         # The random suffix cannot order snapshots made in the same second.
@@ -82,10 +103,16 @@ def prune(root: Path, keep: int, *, published: Path | None = None) -> list[str]:
         snapshots.remove(published)
         snapshots.append(published)
     # Validate the retained set and deletion candidates before the first deletion.
+    groups: dict[str | None, list[Path]] = {}
     for candidate in snapshots:
         verify_snapshot(candidate)
+        groups.setdefault(snapshot_source(candidate), []).append(candidate)
+    expired = {old for group in groups.values() if published is None or published in group
+               for old in group[:-keep]}
     deleted = []
-    for old in snapshots[:-keep]:
+    for old in snapshots:
+        if old not in expired:
+            continue
         shutil.rmtree(old)
         deleted.append(old.name)
     return deleted
