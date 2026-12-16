@@ -32,6 +32,7 @@
 
 - name: Identify recovery of a previously closed candidate gateway
   ansible.builtin.set_fact:
+    r5_checkpoint_enabled: "{{ r5_candidate_recovery is defined and candidate_fence_file is defined }}"
     r5_resume: >-
       {{ r5_candidate_recovery | default(false) | bool and
          (r5_targets | map('extract', r5_initial.json.workers)
@@ -46,6 +47,20 @@
           {{ lookup('ansible.builtin.file', candidate_fence_file) | from_json
              | r5_resume_transfer(candidate_fence_identity, r5_initial) }}
 
+- name: Distinguish incomplete acquisition from a completed fence
+  ansible.builtin.set_fact:
+    r5_partial: "{{ r5_resume and r5_saved.targets is defined }}"
+
+- name: Require the original membership for interrupted acquisition
+  ansible.builtin.assert:
+    that:
+      - r5_checkpoint_enabled
+      - r5_targets | sort in r5_allowed_memberships
+  when: r5_partial
+
+- name: Resume an already completed acquisition
+  when: r5_resume and not r5_partial
+  block:
     - name: Require unchanged live drain ownership
       ansible.builtin.assert:
         that:
@@ -91,8 +106,13 @@
         | rejectattr('drain.state', 'equalto', 'active') | list | length == 0
       - r5_targets | map('extract', r5_initial.json.workers) | rejectattr('last_check_timestamp') | list | length == 0
 
+- name: Require aggregate proof after continuing interrupted acquisition
+  ansible.builtin.set_fact:
+    r5_resume: false
+  when: r5_partial
+
 - name: Close admission through the remote R5 admin API
-  when: not r5_resume
+  when: not r5_resume and not r5_checkpoint_enabled
   ansible.builtin.uri:
     headers: *auth
     ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
@@ -114,6 +134,35 @@
   retries: 0
   delay: 2
   no_log: true
+
+- name: Initialize or resume a private acquisition receipt
+  when: r5_checkpoint_enabled and not r5_resume
+  block:
+    - name: Bind acquisition to the live gateway and target set
+      ansible.builtin.set_fact:
+        r5_checkpoint: >-
+          {{ r5_saved if r5_partial else
+             dict(identity=candidate_fence_identity, targets=r5_targets, owned={}) }}
+
+    - name: Validate all existing drains before continuing acquisition
+      ansible.builtin.set_fact:
+        r5_pending: "{{ r5_checkpoint | r5_pending_drains(candidate_fence_identity, r5_initial) }}"
+
+    - name: Record acquisition intent before the first drain
+      ansible.builtin.copy:
+        dest: "{{ candidate_fence_file }}"
+        mode: "0600"
+        content: "{{ r5_checkpoint | to_json }}"
+      delegate_to: localhost
+      become: false
+
+    - name: Close remaining workers in order with durable acknowledgements
+      ansible.builtin.include_tasks: r5_candidate_close.yml
+      loop: "{{ r5_pending }}"
+
+    - name: Order confirmed responses for the aggregate idle proof
+      ansible.builtin.set_fact:
+        r5_closed: "{{ r5_checkpoint.owned | r5_ordered_receipts(r5_targets) }}"
 
 - name: Require every target drained and idle within the R5 budget
   when: not r5_resume

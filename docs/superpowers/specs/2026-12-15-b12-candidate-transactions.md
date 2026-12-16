@@ -399,3 +399,22 @@ passed in 72.55s. Separate Ansible invocations used simulated HTTP and
 staged state, then real recovery file operations as the local owner.
 Controls cover unchanged baseline, both directions, stale revision and
 committed retry. This does not establish production swap acceptance.
+
+### Interrupted acquisition of multiple drains
+
+Before the first POST and after every accepted worker response, save the
+full target list and only confirmed creation timestamps in the private
+transaction receipt. If the controller exits between workers, an absent
+play must check the run, release, membership and every observed stamp,
+then drain only the still-active remainder. An unacknowledged drain, changed
+stamp or missing owned drain stops recovery before further mutation.
+Never start a worker change until the aggregate idle proof succeeds.
+
+XERJ r5stampfb2645 query r5_closed located the all-active precondition
+at r5_drain.yml:17. At 71a5b52d the second simulated POST failed and
+test_checkpoint_survives_second_worker_failure observed no receipt.
+tasks/r5_candidate_close.yml:30 now persists each successful response.
+PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_candidate_fence_resume.py -q --tb=short
+passed three tests. The two-worker control fails on any repeated first
+POST. Loss between server commit and controller acknowledgement still
+requires server evidence and is intentionally rejected here.

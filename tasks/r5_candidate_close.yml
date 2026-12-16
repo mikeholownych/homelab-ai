@@ -1,0 +1,36 @@
+---
+- name: Close admission through the remote R5 admin API
+  ansible.builtin.uri:
+    headers:
+      Authorization: "Bearer {{ r5_token.content | b64decode | trim }}"
+    ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+    follow_redirects: none
+    use_proxy: false
+    timeout: 5
+    url: "{{ r5_base }}/admin/workers/{{ item | urlencode }}/drain"
+    method: POST
+    status_code: 200
+  register: r5_single
+  failed_when: >-
+    r5_single.status != 200 or r5_single.json.status != 'drained' or r5_single.json.worker_id != item
+    or r5_single.json.created | default(false) is not true
+    or r5_single.json.since | default(none) is not number
+    or r5_single.json.since is boolean or r5_single.json.since <= 0
+  delegate_to: localhost
+  become: false
+  retries: 0
+  delay: 2
+  no_log: true
+
+- name: Retain the confirmed worker receipt
+  ansible.builtin.set_fact:
+    r5_checkpoint: >-
+      {{ r5_checkpoint | combine({'owned': r5_checkpoint.owned | combine({item: r5_single.json.since})}) }}
+
+- name: Save confirmed ownership before attempting another worker
+  ansible.builtin.copy:
+    dest: "{{ candidate_fence_file }}"
+    mode: "0600"
+    content: "{{ r5_checkpoint | to_json }}"
+  delegate_to: localhost
+  become: false

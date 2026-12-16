@@ -116,8 +116,39 @@ def r5_resume_transfer(saved: dict, identity: dict, response: dict) -> dict:
     return {**saved, "owned": owned, "before": before, "phase": phase}
 
 
+def r5_pending_drains(saved: dict, identity: dict, response: dict) -> list[str]:
+    """Only resume acknowledged drains on the same live gateway."""
+    view = response["json"]
+    targets, owned = saved["targets"], saved["owned"]
+    if (saved["identity"] != identity or not identity.get("release")
+            or view.get("release_id") != identity["release"]
+            or not targets or sorted(targets) != sorted(r5_members(view))
+            or not isinstance(owned, dict) or not owned.keys() <= set(targets)
+            or not r5_health_response(response, owned)):
+        raise ValueError("changed acquisition identity")
+    pending = []
+    for worker in targets:
+        drain = view["workers"][worker]["drain"]
+        if worker in owned:
+            stamp = owned[worker]
+            if (isinstance(stamp, bool) or not isinstance(stamp, (int, float))
+                    or not isfinite(stamp) or stamp <= 0 or drain.get("state") != "drained"
+                    or isinstance(drain.get("since"), bool) or drain.get("since") != stamp):
+                raise ValueError("changed drain ownership")
+        elif drain.get("state") == "active":
+            pending.append(worker)
+        else:
+            raise ValueError("unacknowledged drain")
+    return pending
+
+
+def r5_ordered_receipts(owned: dict, targets: list[str]) -> dict:
+    return {"results": [{"json": {"since": owned[key]}} for key in targets]}
+
+
 class FilterModule:
     def filters(self) -> dict:
-        return {"r5_resume_transfer": r5_resume_transfer,
+        return {"r5_pending_drains": r5_pending_drains, "r5_ordered_receipts": r5_ordered_receipts,
+                "r5_resume_transfer": r5_resume_transfer,
                 "r5_matches_receipt": r5_matches_receipt, "r5_members": r5_members, "r5_idle": r5_idle, "r5_ready": r5_ready,
                 "r5_health_response": r5_health_response}

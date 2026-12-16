@@ -40,6 +40,11 @@ def test_resume_completed_fence(tmp_path):
                 argv[2] = argv[2].replace("playbook_dir", "fixture_playbook_dir")
                 step["ansible.builtin.command"]["argv"] = argv
     (tmp_path / "r5_drain.yml").write_text(yaml.safe_dump(tasks))
+    (tmp_path / "r5_candidate_close.yml").write_text(
+        yaml.safe_dump(
+            [{"ansible.builtin.set_fact": {"r5_checkpoint": {"owned": {"lead": 42}}}}]
+        )
+    )
     worker = {"status": "healthy", "last_check_timestamp": "2026-12-15T00:00:00+00:00"}
     variables = {
         "fixture_playbook_dir": str(ROOT / "playbooks"),
@@ -57,7 +62,10 @@ def test_resume_completed_fence(tmp_path):
         "_candidate_production": {
             "orchestrator_gateway_workers": [{"worker_id": "lead"}]
         },
-        "initial": {"workers": {"lead": {**worker, "drain": {"state": "active"}}}},
+        "initial": {
+            "release_id": "fixture-release",
+            "workers": {"lead": {**worker, "drain": {"state": "active"}}},
+        },
         "proof": {
             "release_id": "{{ live_release | default('fixture-release') }}",
             "scheduler": {"active_work": 0, "queued_work": 0},
@@ -204,3 +212,150 @@ def test_resume_completed_fence(tmp_path):
     code, log = run("absent", expected_worker="test")
     assert code == 0, log
     assert run("absent", expected_worker="test", live_release="wrong")[0] != 0
+
+
+def test_partial_drain_only_resumes_confirmed_workers(tmp_path):
+    import pytest
+
+    from filter_plugins import r5
+
+    identity = {"run": "a" * 32, "release": "fixture"}
+    saved = {"identity": identity, "targets": ["lead", "deep"], "owned": {"lead": 42}}
+    workers = {
+        "lead": {"status": "healthy", "drain": {"state": "drained", "since": 42}},
+        "deep": {"status": "healthy", "drain": {"state": "active"}},
+    }
+    view = {"status": 200, "json": {"workers": workers, "release_id": "fixture"}}
+    assert r5.r5_pending_drains(saved, identity, view) == ["deep"]
+    for bad in ({"run": "wrong"}, {"release": "wrong"}):
+        with pytest.raises(ValueError):
+            r5.r5_pending_drains(saved, {**identity, **bad}, view)
+    for bad in ({"state": "active"}, {"state": "drained", "since": 43}):
+        with pytest.raises(ValueError):
+            r5.r5_pending_drains(
+                saved,
+                identity,
+                {
+                    **view,
+                    "json": {
+                        **view["json"],
+                        "workers": {
+                            **workers,
+                            "lead": {"status": "healthy", "drain": bad},
+                        },
+                    },
+                },
+            )
+    workers["deep"]["drain"] = {"state": "drained", "since": 45}
+    with pytest.raises(ValueError):
+        r5.r5_pending_drains(saved, identity, view)
+
+
+def test_checkpoint_survives_second_worker_failure(tmp_path):
+    (tmp_path / "ansible-admin.token").write_text("fixture")
+    receipt = tmp_path / "receipt.json"
+    stamp = "2026-12-15T00:00:00+00:00"
+    active = {
+        "status": "healthy",
+        "last_check_timestamp": stamp,
+        "drain": {"state": "active"},
+    }
+    drained = {**active, "drain": {"state": "drained", "since": 42, "inflight": 0}}
+    initial = {"release_id": "fixture", "workers": {"lead": active, "deep": active}}
+    proof = {
+        "release_id": "fixture",
+        "workers": {"lead": drained, "deep": drained},
+        "scheduler": {"active_work": 0, "queued_work": 0},
+    }
+    variables = {
+        "candidate_fence_file": str(receipt),
+        "candidate_fence_identity": {"run": "a" * 32, "release": "fixture"},
+        "orchestrator_gateway_clients_dir": str(tmp_path),
+        "orchestrator_gateway_remote_host": "localhost",
+        "r5_gateway": True,
+        "r5_allowed_memberships": [["deep", "lead"]],
+        "r5_candidate_recovery": "{{ resume }}",
+        "initial": initial,
+        "proof": proof,
+    }
+    for name in ("r5_drain.yml", "r5_candidate_close.yml"):
+        source = ROOT / "tasks" / name
+        if not source.exists():
+            continue
+        tasks = yaml.safe_load(source.read_text())
+        for task in tasks:
+            if "ansible.builtin.uri" not in task:
+                continue
+            key = task["register"]
+            if key in {"r5_initial", "r5_proof"}:
+                task.pop("ansible.builtin.uri")
+                task["ansible.builtin.set_fact"] = {
+                    key: {
+                        "status": 200,
+                        "json": "{{ initial }}"
+                        if key == "r5_initial"
+                        else "{{ proof }}",
+                    }
+                }
+                for field in (
+                    "until",
+                    "register",
+                    "delegate_to",
+                    "retries",
+                    "delay",
+                    "no_log",
+                ):
+                    task.pop(field, None)
+            else:
+                # Fail on the second POST. Any repeated lead POST also fails.
+                task.pop("ansible.builtin.uri")
+                task.pop("register")
+                for field in ("delegate_to", "retries", "delay", "no_log"):
+                    task.pop(field, None)
+                task["ansible.builtin.set_fact"] = {
+                    key: {
+                        "status": 200,
+                        "json": {
+                            "worker_id": "{{ item }}",
+                            "created": True,
+                            "since": 42,
+                            "status": "drained",
+                        },
+                    }
+                }
+                task["failed_when"] = "(item == 'deep') != resume"
+        (tmp_path / name).write_text(yaml.safe_dump(tasks, sort_keys=False))
+    path = tmp_path / "play.yml"
+
+    def run(resume):
+        play = {
+            "hosts": "localhost",
+            "gather_facts": False,
+            "become": False,
+            "vars": {**variables, "resume": resume},
+            "tasks": [
+                {"ansible.builtin.include_tasks": "r5_drain.yml"},
+                {
+                    "ansible.builtin.assert": {
+                        "that": ["r5_owned == {'lead': 42, 'deep': 42}"]
+                    }
+                },
+            ],
+        }
+        path.write_text(yaml.safe_dump([play], sort_keys=False))
+        return subprocess.run(
+            ["ansible-playbook", "-i", "localhost,", "-c", "local", str(path)],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=40,
+        )
+
+    result = run(False)
+    assert result.returncode and "deep" in result.stdout, result.stdout
+    assert receipt.exists(), result.stdout
+    assert json.loads(receipt.read_text())["owned"] == {"lead": 42}
+    initial["workers"]["lead"] = drained
+    result = run(True)
+    assert result.returncode == 0, result.stdout
