@@ -3724,3 +3724,28 @@ passed six cases (tests/test_monitoring_textfile_metrics.py:385–459).
 Sensor loss, recovery, muted notifications and invalid gateway responses
 were exercised with local fixtures against the matching writer. No production
 fault was injected or alert delivery tested. Independent review remains open.
+
+### Controller incident and digest checks on 16 December 2026
+
+At 690f90bb both installed commands matched the committed scripts byte for
+byte. In an isolated working directory with scripts/aihost-status linked to
+the installed command and a temporary HOME, pytest selected 24 cases from
+tests/test_gateway_ops.py:95–220 with `-k 'digest or rejects_draining'`.
+All passed, including HTTP success during drain, old active incidents,
+unavailable metrics, missing history and idle samples (D469–D472).
+
+The installed scripts/aiops-rca:24–38,53–74 ran with fake gateway and SSH
+transport and a disposable SQLite store. D465 selected 10.0.8.6 and Loom
+for an MS-S1 incident recorded on T5820, then 10.0.8.5 and both local
+workers for a T5820 incident. The embedded query summed two recent 503
+rows to six, excluded past-window and future records, and returned null
+for absent storage. D467–D468 still require installed gateway accounting
+and rotation evidence.
+
+At fa619388 the loaded canary and digest service and timer files matched
+the repository, with no service overrides or pending reload. The canary
+timer triggered at 06:33:41 UTC and the service exited zero at 06:33:43.
+The previous digest run predates the current verification. All 91 cases
+in tests/test_aiops.py passed with warnings treated as errors, including
+isolated retries at lines 552–566 and 949 onward. No operator delivery
+was triggered by these checks. Independent review remains open.
