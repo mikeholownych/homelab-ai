@@ -425,6 +425,7 @@ def test_empty_text_stream_excluded_from_load_latency():
 
 def test_probe_terminal_order_and_identity(monkeypatch):
     import io
+    import json
     from types import SimpleNamespace
     import gateway_load as load
     import gateway_breakpoint_probe as breakpoint
@@ -432,7 +433,14 @@ def test_probe_terminal_order_and_identity(monkeypatch):
     gateway = SimpleNamespace(model="test", headers={}, base="https://offline", context=None, timeout=1)
     final = '{"choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":"stop"}]}'
     usage = '{"choices":[],"usage":{"completion_tokens":2}}'
+    invalid_choices = [
+        {"error": {}}, {"delta": {"error": {}}}, {"delta": {"content": False}},
+        {"delta": {"role": "user"}}, {"delta": {"refusal": "declined"}},
+        {"delta": {"tool_calls": [{}]}}, {"delta": {"function_call": {}}},
+    ]
     for frames, valid in [
+        *[([json.dumps({"choices": [dict(index=0, **bad)]}), final, "[DONE]"], False)
+          for bad in invalid_choices],
         ([final, usage, "[DONE]"], True),
         (["[DONE]", final], False),
         ([final, "[DONE]", usage], False),

@@ -397,3 +397,10 @@ before a second acceptance value or identity can replace the first.
 
 D138 report reads must close the JSON input even on parse failure.
 Follow evaluations/engx/engsum.py:7 at evaluations/engx/report.py:46.
+
+### D146 and D148 contradictory stream deltas
+
+Scoped XERJ missed decode_frame. At evaluations/engx/probe_stream.py:15–36
+reject errors on a choice or delta, nontext content, non-assistant roles,
+refusals and tool requests for text probes. A later normal completion cannot
+restore eligibility for either probe or for successful latency statistics.
