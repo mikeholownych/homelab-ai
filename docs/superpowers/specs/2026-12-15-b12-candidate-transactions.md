@@ -565,3 +565,33 @@ evaluations/engx/verify_production_gateway.py:46–48,
 passed 24 tests. The controller reads this script at playbook invocation
 (playbooks/verify_candidate_restoration.yml:71). Existing pinned snapshots
 are unchanged. Live READY verification remains open.
+
+### Loom attention program acceptance
+
+[HRX issue 3624](https://github.com/ROCm/hrx-system/issues/3624) identifies
+a stale tile index read repaired in [package b3db17de](https://huggingface.co/loom-fun/Qwen-Qwen4-35B-A3B-loom/commit/b3db17de10560f6b5001dbe9f8297e15a4773de3).
+MS-S1 program/llm.loom matched the pre-repair 807a999f file by SHA-256.
+Both package revisions have identical asset locks. Verify the chat program
+digest before scheduling restart. A revision change alone must change
+the unit and trigger the existing guarded handler. A repeat deployment
+of the same verified revision must leave the unit unchanged. Retain 64
+gateway admissions and the separate wait queue. Verify the installed
+program and authenticated remote completion before accepting recovery.
+
+### Authenticated Loom takeover preflight
+
+The health gate at playbooks/inference.yml:142–151 must authenticate
+strict loopback health using the host operator credential. Gateway
+authentication can be required (orchestrator_gateway/asgi.py:232–235).
+Keep the credential off the command line and out of Loom probes. Never
+forward it through proxies or redirects. Missing or unusable credentials
+cannot establish gateway readiness. Preserve the stopped gateway checks.
+
+### Loom package replacement when weights are unchanged
+
+Loom 0.3.0 model/fetch.py:711–755 checks existing installation documents
+and accepts editable programs without a locked source identity. The old
+and corrected model cards differ despite identical asset locks. Give each
+card revision a sibling installation directory. Fetch, program verification
+and the serving unit must agree on that directory. Preserve the unversioned
+installation for rollback. Reapplying one revision must reuse its path.

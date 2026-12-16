@@ -504,3 +504,50 @@ def test_replayed_completion_cannot_reset_retained_feedback(tmp_path):
     assert runtime.complete(request, attempt=2)["response"]["model"] == "engineering/deep"
     assert runtime.previous_outcome("retained", "default") == "fail"
     assert runtime._outcome_index[("default", "retained")]["pool"] == "lead"
+
+
+def test_loom_attention_program_pin_and_restart_identity():
+    from pathlib import Path
+
+    import jinja2
+    import yaml
+
+    role = Path(__file__).resolve().parents[1] / "roles/hrx_loom"
+    config = yaml.safe_load((role / "defaults/main.yml").read_text())
+    assert config["hrx_loom_card_revision"] == "b3db17de10560f6b5001dbe9f8297e15a4773de3"
+    tasks = yaml.safe_load((role / "tasks/main.yml").read_text())
+    steps = next(t["block"] for t in tasks if t["name"].startswith("Install and run pinned Qwen4"))
+    fetch = next(t for t in steps if t.get("register") == "hrx_loom_fetch")
+    verify = next(t for t in steps if t.get("register") == "hrx_loom_program")
+    preview = next(t for t in steps if t.get("register") == "hrx_loom_unit_preview")
+    assert steps.index(fetch) < steps.index(verify) < steps.index(preview)
+    assert verify["ansible.builtin.stat"]["path"] == "{{ hrx_loom_model_dir }}/program/llm.loom"
+    assert verify["ansible.builtin.stat"]["checksum_algorithm"] == "sha256"
+    env = jinja2.Environment()
+    fails = env.compile_expression(verify["failed_when"])
+    for digest, rejected in [
+        ("7b397ac4dfd657c41ea6ea65f6d552c47aaffca09a2135360ae098ffd485c3ac", True),
+        ("d37534144655b199794cb32881686bbff13f6c22e0d27769437f703bfbb644fc", False),
+        ("", True),
+    ]:
+        stat = {"checksum": digest} if digest else {}
+        assert fails(hrx_loom_program={"stat": stat}, **config) is rejected
+    unit = env.from_string((role / "templates/hrx-loom.service.j2").read_text())
+    old = dict(config, hrx_loom_card_revision="807a999fec6b69c119c64e624366cd482c56dcb0")
+    directory = env.from_string(config["hrx_loom_model_dir"])
+    target = directory.render(config)
+    assert target != directory.render(old)
+    assert target == "/var/lib/local-ai/models/loom/Qwen4-35B-A3B-" + config["hrx_loom_card_revision"]
+    rendered = dict(config, hrx_loom_model_dir=target)
+    args = [env.from_string(arg).render(rendered) for arg in fetch["ansible.builtin.command"]["argv"]]
+    assert f"--output={target}" in args
+    assert f"--model={target} " in unit.render(rendered)
+    assert f"WorkingDirectory={target}\n" in unit.render(rendered)
+    assert unit.render(old) != unit.render(config)
+    assert config["hrx_loom_card_revision"] in unit.render(config)
+    for host in ("ai-ms-s1-max-01", "ai-5820-01"):
+        inventory = role.parents[1] / "inventory/production/host_vars" / f"{host}.yml"
+        workers = yaml.safe_load(inventory.read_text())["orchestrator_gateway_workers"]
+        loom = next(w for w in workers if w.get("remote_gateway_worker_id", w["worker_id"]) == "ms-s1-hrx-loom-qwen4")
+        assert loom["revision"].startswith(f"card-{config['hrx_loom_card_revision']}-")
+        assert loom["max_concurrency"] == 64
