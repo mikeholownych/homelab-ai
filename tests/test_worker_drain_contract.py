@@ -516,3 +516,53 @@ def test_lost_ack_controller_recovery(tmp_path):
     variables["r5_saved"] = saved
     view["workers"]["one"]["drain"] = {"state": "drained", "since": stamp}
     assert run(True)["owned"] == {"one": stamp}
+
+
+@pytest.mark.parametrize("status", [200, 204, 302, 503])
+def test_worker_health_requires_direct_http_200(status, tmp_path):
+    import os
+    import subprocess
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    from ansible.plugins.filter.core import FilterModule
+    from jinja2 import Environment, StrictUndefined
+
+    paths = []
+
+    class Health(BaseHTTPRequestHandler):
+        def do_GET(self):
+            paths.append(self.path)
+            self.send_response(status if self.path == "/health" else 200)
+            self.end_headers()
+
+    probe = task("Wait for a healthy report")
+    assert TASKS.index(probe) < TASKS.index(task("Clear pending worker restart"))
+    script = probe["ansible.builtin.command"]["argv"][-1]
+    with HTTPServer(("127.0.0.1", 0), Health) as server:
+        server.timeout = 2
+        worker = {"service_name": "fixture.service", "port": server.server_port}
+        templates = Environment(undefined=StrictUndefined)
+        templates.filters["quote"] = FilterModule().filters()["quote"]
+        rendered = templates.from_string(script).render(
+            llama_item={"value": worker}, inventory_hostname="fixture", hostvars={"fixture": {}})
+        # Simulate the service manager and user switch. Execute real curl on loopback.
+        for name, action in [("systemctl", 'exit "$ACTIVE_RC"'), ("runuser", 'shift 3; exec "$@"')]:
+            stub = tmp_path / name
+            stub.write_text("#!/bin/sh\n" + action + "\n")
+            stub.chmod(0o700)
+        proxy = f"http://127.0.0.1:{server.server_port}" if status == 503 else ""
+        env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", HOME=str(tmp_path),
+                   NO_PROXY="", no_proxy="", http_proxy=proxy, HTTP_PROXY=proxy, ALL_PROXY="", all_proxy="")
+        for active_rc in ("1", "0"):
+            if active_rc == "0":
+                thread = threading.Thread(target=server.handle_request)
+                thread.start()
+            result = subprocess.run(["/bin/bash", "-c", rendered], env=dict(env, ACTIVE_RC=active_rc),
+                                    timeout=6, capture_output=True)
+            if active_rc == "1":
+                assert result.returncode == 42
+            else:
+                thread.join(timeout=3)
+                assert paths == ["/health"]
+                assert (result.returncode == 0) == (status == 200)

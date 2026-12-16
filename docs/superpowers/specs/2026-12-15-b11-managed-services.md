@@ -326,3 +326,10 @@ is cleared at roles/strata_worker/tasks/instance.yml:209–213, the probe
 at lines 182–207 must confirm the installed model on the worker itself.
 A proxy returning the expected ID must not override a stale worker response.
 Preserve the bounded retry schedule and existing redirect rejection.
+
+D165/D418 health before clearing restart intent. XERJ workerunit48179
+located start_worker.yml:32 in the earlier role. The health task at
+roles/llama_cpp_container/tasks/start_worker.yml:157–180 must require
+direct HTTP 200 from the local worker before the pending marker is cleared.
+Redirects, empty 204 responses, proxy successes and unavailable service
+responses must fail. Preserve exit 42 for inactive systemd units.
