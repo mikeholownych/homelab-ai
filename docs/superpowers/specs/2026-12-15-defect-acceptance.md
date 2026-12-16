@@ -1189,7 +1189,7 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D401 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_controller_target_validation_and_lock_order` evaluates the uniqueness assertion against duplicate peer names before lock creation (roles/reconcile_controller/tasks/main.yml:40–49). Implementation `004a137`. |
 | D402 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_maximum_lease_survives_backward_clock` and `test_live_clock_uses_elapsed_time` exercise wall and boot clocks. `test_renewal_preserves_remaining_legacy_lease_on_boot_clock` exposed premature expiry during conversion and now verifies the precise deadline (83–95,117–125). Implementation `036f8e3`. |
 | D403 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_interrupted_promotion_recovers_after_runtime_loss`, `test_final_promotion_sync_failure_preserves_retry` and `test_legacy_promotion_journal_still_recovers` cover durable recovery. `test_promotion_failure_preserves_retry` injects errors and interruptions at both unlink operations, checks restoration and retries promotion (64–82,154–165). Implementation `036f8e3`. |
-| D404 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_failed_preflight_releases_only_current_reservation` verifies cancellation, renewal rollback and rescue ordering. `test_preflight_cancellation_cannot_release_staged_candidate` keeps staged pins protected (132–142 and tasks/reliability_fence.yml:62–93). Two cancelled renewals previously erased a staged lease. test_overlapping_preflight_cancellations_restore_staged_owner now confirms exact owner and deadline restoration, pin continuity and scheduled exclusion. All 31 tests in tests/test_reliability_fence.py passed. Implementation `036f8e3`. |
+| D404 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_failed_preflight_releases_only_current_reservation` verifies cancellation, renewal rollback and rescue ordering. `test_preflight_cancellation_cannot_release_staged_candidate` keeps staged pins protected (132–142 and tasks/reliability_fence.yml:62–93). Two cancelled renewals previously erased a staged lease. test_overlapping_preflight_cancellations_restore_staged_owner now confirms exact owner and deadline restoration, pin continuity and scheduled exclusion. Implementation `036f8e3`. Legacy renewal conversion at `63a62a4` covers `test_cancelled_legacy_renewal_preserves_original_boot_deadline`. Nested renewal handling at `614a3c4` covers `test_nested_legacy_renewal_restores_staged_deadline` and `test_nested_expired_legacy_owner_is_not_revived`. Rollout pending. |
 | D514 | [B06](2026-12-15-b06-activation.md) | Local pass at lines 330–343, 364–368, test_first_install_waits_for_observed_stop and test_first_install_stop_timeout_retains_journal Implementation `e196fbe`. Fresh helper replay and installed digest verification in `27e432b`. Interruption simulated. |
 | D515 | [B06](2026-12-15-b06-activation.md) | Local pass at lines 228–239, 381–393, test_restore_rechecks_after_health, test_async_same_release_restart_requires_replacement_even_after_timeout Implementation `e196fbe`. Fresh helper replay and installed digest verification in `27e432b`. Interruption simulated. |
 | D516 | [B06](2026-12-15-b06-activation.md) | Local pass at lines 196–227, 241–245, test_target_rechecks_after_health, test_delayed_restore_rechecks_baseline Implementation `e196fbe`. Fresh helper replay and installed digest verification in `27e432b`. Interruption simulated. |
@@ -2211,3 +2211,14 @@ With the virtual environment first on PATH,
 `.venv/bin/pytest tests/test_reconcile_reload_gates.py -q --tb=short -k 'runner_rejects_clean or primary_rejects_wrong or secondary_timer_lock or controller_target_validation or extra_unit_uses_fleet'`
 passed five cases at 18c28742. The first three selections failed on
 a07afe22 and passed on 004a1374. No live unit or timer was activated.
+
+### D403 and D404 lease recovery replay through f68df3e7
+
+Export roles/reconcile_controller/files and tasks/reliability_fence.yml
+with the f68df3e7 test file. Run
+`python -m pytest tests/test_reliability_fence.py -q --tb=short -k 'promotion_failure_preserves or interrupted_promotion_recovers or failed_preflight_releases or overlapping_preflight or cancelled_legacy_renewal'`.
+At 7857cc09 all eight promotion cases and both explicit-time cancellation
+cases failed. Exclude the two newer live-clock API cases at that revision.
+At 036f8e35 those ten passed but both cancelled legacy renewal clock
+steps failed. At 63a62a4e all twelve passed. The subsequent mixed-version
+renewal fix has separate evidence in B05. Installed recovery remains open.
