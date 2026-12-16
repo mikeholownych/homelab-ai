@@ -3187,3 +3187,9 @@ With the evaluation modules and cooperative case list from 17a1e5f7, both tests 
 At f03472bf all 11 cases selected by -k 'measured_verdict or zero_escape_verdict or same_stamp' failed. At 5d436928 the initial task_coverage cases failed ten negative checks and passed two controls. evaluations/nexus_e2e/scripts/comparison_summary.py:10–75 checks measured trial dimensions and matching task sets when reported.
 
 `PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_nexus_e2e_comparisons.py -q --tb=short -W error` passed 64 tests. tests/test_nexus_e2e_comparisons.py:21–86,185–249 covers verdicts, signed gaps, token costs, separate archives, escape attribution and task coverage. Synthetic trials only. Independent review and applicable installed acceptance remain open.
+
+### B21 D121–D126 driver replay at 8ef29556
+
+With drivers and scripts from ce0d7986 and current offline fixtures, -k 'exact_submission or incomplete_review or recheck or symbols or test_serving' failed 13 cases and passed one. At 4a9b988f, -k 'duplicate_review or declaration_kind' failed five and passed one. evaluations/nexus_e2e/drivers/dual.py:47–89 now rejects duplicate finding keys and checks the requested declaration kind and name.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_nexus_e2e_drivers.py -q --tb=short -W error` passed all 54 tests. tests/test_nexus_e2e_drivers.py:21–142,240–270 covers file fidelity, review completeness, oracle rechecks, symbol detection, identity drift and worker call counts with offline fixtures. Independent review and applicable installed acceptance remain open.
