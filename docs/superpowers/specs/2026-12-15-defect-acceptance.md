@@ -4298,3 +4298,17 @@ the restart. T5820 and MS-S1 reported ages of 3.70 and 3.64 seconds,
 respectively, each with three workers, three GPUs and zero errors.
 Managed tty1 PIDs 3905188 and 1741325 and unmanaged PIDs 1016294 and
 2282169 were unchanged. No remote console role ran.
+
+### B11 D001 managed console convergence on 16 December 2026
+
+From the pinned `74aee9ef` snapshot, two runs of
+`ansible-playbook -i inventory/production/hosts.yml playbooks/vllm-top-fleet.yml --limit ai-5820-01,ai-ms-s1-max-01`
+passed the feed checks and reached roles/vllm_top_console/tasks/main.yml:75–140.
+Each run reported 10 successful tasks on T5820 and 12 on MS-S1 with
+zero changes, failures or unreachable hosts. No shadow copies or old
+checkouts were present. Actual file removal and archival remain covered
+by the disposable fixtures at tests/test_gateway_release_identity.py:199–260.
+
+Both tty1 services stayed active with PIDs 3905188 and 1741325. Their
+journals returned five and ten entries respectively with no error priorities.
+The unmanaged processes 1016294 and 2282169 retained their original terminals.
