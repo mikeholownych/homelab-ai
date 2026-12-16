@@ -360,3 +360,19 @@ as the output path. The continuous retry check used a mocked clock.
 
 All 40 B20 reports now have replay evidence. Controller promotion, remaining
 runner rollout and independent review are separate outstanding checks.
+
+### B20 and B21 controller backport checks on 16 December
+
+Backport 1ee55e46 carries the benchmark runner and evaluation changes
+from 3e286f55. Inventory and gateway packages matched 13a4a7a7. From
+the backport worktree, using the primary checkout interpreter and the
+backport on PYTHONPATH, separate targeted runs passed:
+
+- `python -m pytest tests/test_benchmark_remediation.py -q --tb=short` (92)
+- `python -m pytest tests/test_single_host_qualification.py -q --tb=short` (80)
+- `python -m pytest tests/test_capability_mix_research_contract.py -q --tb=short` (28)
+
+The last run covers the eight cases that failed against 13a4a7a7 in
+D049–D054. Both proposed unit files passed systemd-analyze --user verify.
+These are source and unit checks. Release receipt verification and
+controller promotion remain separate.
