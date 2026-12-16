@@ -4048,3 +4048,37 @@ revision. The 248541b6 render then changed only the gateway digest.
 Both candidate controller snapshots passed receipt and systemd checks.
 Ansible restored both prior unit files byte for byte in each temporary
 rollback rehearsal. Neither candidate was activated on the hosts.
+
+### B14 D173–D179 installed controller and managed hosts, 16 December 2026
+
+Both reconciliation units selected f52a640c. The installed snapshot passed
+all 28 tests with `python -m pytest tests/test_model_registry_contract.py -q --tb=short -W error -p no:cacheprovider`.
+Effective inventory disabled the registry and declared no models on either
+host. The checks below used the installed tasks on ai-5820-01 and
+ai-ms-s1-max-01 without enabling the registry or downloading weights.
+
+* D176. The available space measured by roles/model_registry/tasks/disk_budget.yml:2–47
+  agreed with `df -B1 --output=avail /var/lib/local-ai/models` within 0.1 GiB
+  on each host. With an 80 GiB reserve, the task accepted 0.125 GiB and
+  rejected 1000000.125 GiB. The rescue checked the failing task, demand
+  and safety floor message. Each host reported 11 successful tasks, one
+  expected rescue and zero changes.
+* D177 and D178. Under a temporary unprivileged cache with redundant path
+  separators, roles/model_registry/tasks/prune_model_revisions.yml:5–40
+  kept the older selected `rev` and removed `REV` and `latest` at keep=1.
+  Both `a/x` and `b/x` retained their distinct contents. The stamp read by
+  roles/model_registry/tasks/read_stamps.yml:2–43 disappeared from the
+  refreshed map after moving only `b/x` outside the revision. Each host
+  passed 14 tasks including cleanup. Production cache contents were untouched.
+
+### B03 D396 installed retention rehearsal, 16 December 2026
+
+Using the backup service's eecd5d09 interpreter and code, copied the seven
+retained snapshots into a private temporary directory under /dev/shm.
+An eighth copy duplicated the latest snapshot with a timestamp earlier
+than all seven. With this copy designated as published and keep=7,
+evaluations/backup_gateway_state.py:96–118 removed only the prior oldest
+copy dated 10 December. The published and original latest manifests matched
+after verification. The production directory list was unchanged and the
+temporary directory was removed. The first scheduled receipt, retention
+outcome and restore under this revision still need verification.
