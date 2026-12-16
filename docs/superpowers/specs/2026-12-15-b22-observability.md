@@ -277,3 +277,19 @@ notification switches were true. Temperature availability and gateway
 scrape success were 1 on each host. GPU and gateway files were 28 seconds
 old on T5820 and 29 seconds old on MS-S1. No live fault was injected or
 notification setting changed. Independent review remains open.
+
+### D067, D068, D070, D071 and D076 aggregation replay on 16 December
+
+The aggregator matching the installed copies (283de212) passed 22 cases
+and failed six. The controller (13a4a7a7) and proposed revision (801b8dd5)
+each passed all 28 selected cases with 44 deselected. The six failures
+cover subsecond precision, an invalid offset, duplicate timestamp, worker
+and termination fields, and excessive nesting in synthetic records
+(tests/test_validation_aggregation.py:875–910). The controller and proposed
+aggregators shared SHA-256
+a8f3da7a832140f9c7dff53dfb5f2afd88668db5ea8335ec69575144388ef30e.
+Installed replacement and independent review remain open.
+
+```sh
+python -m pytest tests/test_validation_aggregation.py -q --tb=short -W error -k 'production_local_validation_targets or invalid_completion_time or gpu_stack_distribution_identity or completion_precision or ambiguous_completion'
+```
