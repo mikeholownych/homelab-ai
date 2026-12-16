@@ -2685,3 +2685,17 @@ is closed on interruption and the caller closes the connection.
 passed all 165 tests. Both inventory release IDs and directories matched
 the artifact digest. These controlled-clock tests use mock connections.
 Installed verification and independent review remain open.
+
+### B11 D001 literal binary cleanup at 252b0c6
+
+At 99281d73 the enabled tagged case in tests/test_gateway_release_identity.py:199–260
+left a literal $HOME-shadow file behind when the expanded path named a directory.
+The inspection and unlink tasks in roles/vllm_top_console/tasks/main.yml:75–99
+now both disable argument expansion. Six disposable localhost Ansible runs
+preserved the expanded directory marker and symlink target. Disabled runs
+kept the configured files. Enabled cleanup removed the literal file and
+the second run reported zero changes.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/pytest tests/test_gateway_release_identity.py -q --tb=short`
+passed 47 tests. Earlier host evidence predates this change. Rollout and
+independent review remain open.
