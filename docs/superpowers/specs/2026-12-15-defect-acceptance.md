@@ -3229,3 +3229,21 @@ With watchdog, ladder and controller defaults from d644d6b3 against current inve
 At 97eb7b2f the historical aggregator and host inventory failed 22 and passed two current tests selected by -k 'production_local_validation_targets or invalid_completion_time or completion_precision or gpu_stack_distribution'. The source only checked the lower time bound. 283de212 introduced timezone and upper-bound checks. 15f0292a hardened precision. At ec4ce73e four new ambiguous_completion cases failed. roles/validation/files/aggregate_validation.py:419–462 now skips repeated JSON fields and recursion failures while retaining subsequent valid records.
 
 `PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_validation_aggregation.py -q --tb=short -W error` passed 72 tests including tests/test_validation_aggregation.py:521–529,600–668,875–909. Inventory and synthetic evidence only. Installed acceptance and independent review remain open.
+
+### B22 D069, D463–D468 incident replay at 6e8c17d2
+
+Against an isolated archive of d644d6b3 with current tests/test_aiops.py,
+-k 'undated or resolution_and_rotation or receiver or late_failure or delayed_trace or rca_uses_incident or rca_counts_terminal'
+gave 11 failures and one pass. The delayed_trace test required a newer
+public_incident import, so D466 relies on the direct missing history
+reproduction at tests/test_aiops.py:83–91. The old receiver merged two
+events, active retention and undated reload failed, and RCA selected the
+wrong host (tests/test_aiops.py:29–82,428–438,461–488).
+Rotation lost the only 504 and a recovered attempt contributed a spurious
+503 (tests/test_aiops.py:491–536). Current middleware and RCA fixtures
+also check expiry at 3600 seconds and unavailable storage.
+
+With the virtual environment on PATH and the temporary HTTP client dependencies
+on PYTHONPATH, timeout 120 .venv/bin/python -m pytest tests/test_aiops.py -q --tb=short -W error
+passed all 90 tests. Offline evidence only. Independent review and installed
+acceptance remain separate.
