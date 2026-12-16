@@ -424,3 +424,23 @@ resolved to the checkout and matched the passing script byte for byte,
 including scripts/aihost-status:40–43. The timer was active and the
 07:00:02 UTC invocation exited zero. Failure paths were tested offline.
 No unit change was required. Independent review remains open.
+
+### Concurrent scrape test contract on 16 December
+
+Fast gate 49738329752 reported a connection reset. The offline fixture
+must accept all 20 loopback connections before dispatch, run ten inference
+requests and ten scrapes concurrently without retries, read every response
+and count exactly ten received inferences. Bound connection and barrier
+waits. Keep production listener settings unchanged. A paused accept loop
+with GatewayServer (orchestrator_gateway/server.py:625–627) inherited a
+backlog of five and timed out on connection seven in a local probe.
+That reproduces queue pressure without establishing the CI reset cause.
+
+The preconnection regression timed out with the inherited backlog.
+A test-only subclass now queues all clients before the accept loop.
+A barrier releases the alternating request types together. Each response
+must contain the expected reply or uptime gauge. The inference counter
+is checked after all requests finish (tests/test_orchestrator_observability.py:520–577).
+Scoped XERJ missed GatewayServer. Local inspection confirmed its inherited
+queue setting. With TMPDIR=/dev/shm the file passed 25 tests. The focused
+case also passed with default temporary storage and warnings as errors.

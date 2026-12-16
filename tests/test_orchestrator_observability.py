@@ -528,51 +528,53 @@ def test_concurrency_and_scrape_isolation(tmp_path):
         EvidenceStore(tmp_path / "evidence.jsonl"),
         metrics=metrics,
     )
-    server = GatewayServer(("127.0.0.1", 0), create_gateway(runtime, "client-secret"))
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
+    from concurrent.futures import ThreadPoolExecutor
+    from contextlib import ExitStack
 
-    errors = []
-    host, port = server.server_address
+    pairs = 10
+    clients = 2 * pairs
+    start = threading.Barrier(clients, timeout=15)
 
-    def do_inference():
-        try:
-            conn = HTTPConnection(host, port)
+    def request(conn: HTTPConnection, inference: bool) -> None:
+        start.wait()
+        if inference:
             body = json.dumps({"messages": [{"role": "user", "content": "hi"}]})
             conn.request("POST", "/v1/chat/completions", body=body, headers={"Authorization": "Bearer client-secret"})
-            resp = conn.getresponse()
-            assert resp.status == 200
-            conn.close()
-        except Exception as e:
-            errors.append(e)
-
-    def do_scrape():
-        try:
-            conn = HTTPConnection(host, port)
+        else:
             conn.request("GET", "/metrics")
-            resp = conn.getresponse()
-            assert resp.status == 200
-            resp.read()
-            conn.close()
-        except Exception as e:
-            errors.append(e)
+        with conn.getresponse() as response:
+            payload = response.read()
+            assert response.status == 200
+            if inference:
+                assert json.loads(payload)["choices"][0]["message"]["content"] == "reply"
+            else:
+                assert b"# TYPE aihost_gateway_uptime_seconds gauge" in payload
 
-    threads = [threading.Thread(target=do_inference) for _ in range(10)] + [
-        threading.Thread(target=do_scrape) for _ in range(10)
-    ]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
+    class ScrapeTestServer(GatewayServer):
+        # Queue the entire fixture before starting the accept loop.
+        request_queue_size = clients
 
-    try:
-        assert not errors, f"Concurrent execution generated errors: {errors}"
-        # Scrapes alone must not create extra inference requests
-        assert metrics.inference_requests_total.get(status="received") == 10.0
-    finally:
-        server.shutdown()
-        server.server_close()
-        thread.join(timeout=2)
+    with ScrapeTestServer(("127.0.0.1", 0), create_gateway(runtime, "client-secret")) as server, ExitStack() as stack:
+        connections = []
+        for _ in range(clients):
+            conn = HTTPConnection(*server.server_address, timeout=2)
+            stack.callback(conn.close)
+            conn.connect()
+            conn.sock.settimeout(15)
+            connections.append(conn)
+
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with ThreadPoolExecutor(max_workers=clients) as pool:
+                results = [pool.submit(request, conn, i % 2 == 0) for i, conn in enumerate(connections)]
+                for result in results:
+                    result.result()
+            # Scrapes alone must not create extra inference requests
+            assert metrics.inference_requests_total.get(status="received") == pairs
+        finally:
+            server.shutdown()
+            thread.join(timeout=2)
 
 
 def test_security_no_credential_or_prompt_disclosure(tmp_path):
