@@ -4327,3 +4327,20 @@ held /dev/dri/renderD129 in the same systemd control group. The effective
 startup timeout was 15 minutes. One direct execution of the readiness shell
 at instance.yml:182–199 required HTTP 200 and the configured model ID and
 passed. No cold start, retry sequence or live drain recovery was triggered.
+
+### B11 D163–D167 and D416–D420 installed controls on 16 December 2026
+
+Five read-only Ansible tasks passed on T5820 with zero changes. The unit
+preview at roles/llama_cpp_container/tasks/main.yml:175–188 matched. The
+enabled GPU 0 service retained PID 716962 and llama-server 716986 held
+renderD128. Strata retained PIDs 716954 and 717199. The runtime user owned
+the nonempty mode 0400 worker key. The drain credential was present, drain
+was enabled, force restart was off and no pending marker or retired paths
+were present. One gateway-user probe from tasks/start_worker.yml:157–180
+required direct HTTP 200 on loopback port 8002 and passed.
+
+The container role, gateway, runtime and contract matched the pinned
+`74aee9ef` tree. With the updated tests at `0f84b01a`,
+`.venv/bin/python -m pytest tests/test_worker_drain_contract.py -q --tb=short -W error`
+passed all 32 cases. Drain transitions, key replacement, restart, retirement,
+GPU lending and failed slot persistence were exercised in fixtures only.
