@@ -332,3 +332,27 @@ tests/test_operations_contract.py:214–263 confirmed literal arguments,
 one trailing source slash, blank input rejection before invocation and
 exit 23 propagation without a false completion entry. No off-host transfer
 was attempted. Independent review remains open.
+
+### D064–D066 worker watchdog replay on 16 December
+
+The installed aihost-worker-watchdog.service was disabled and inactive
+as configured in playbooks/reconcile-controller.yml:14. Its two --unit
+arguments matched roles/reconcile_controller/defaults/main.yml:51–53.
+The unit contains --apply. Leave it disabled during replacement.
+
+Ran the following in isolated copies with fake gateway and systemd adapters:
+
+```sh
+python -m pytest tests/test_worker_watchdog.py -q --tb=short -W error -vv -k 'watchdog_units_match or draining_requires or partial_engine or invalid_stall or restart_limit or incomplete_admin'
+```
+
+The installed 21a50940 executor passed 19 and failed seven, excluding
+the inventory render checked separately above. Controller 13a4a7a7 passed
+20 and failed the same seven. Proposed a587bcf4 passed all 27 including
+the inventory render (tests/test_worker_watchdog.py:517–534). All failures
+were premature undrains on incomplete or invalid admin detail after a
+zero stall reading (tests/test_worker_watchdog.py:766–785). The corrected
+Gateway.ready at scripts/worker_watchdog.py:111 keeps the drain until
+valid detail arrives. Failed-drain retry and single-alert checks passed
+(tests/test_worker_watchdog.py:555–574). Replacement of the disabled
+executor, live gateway stall evidence and independent review remain open.
