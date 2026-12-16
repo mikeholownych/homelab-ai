@@ -3037,3 +3037,9 @@ passed 15 tests including binary size conversion, reserve boundaries,
 oversized volume preservation and VG-specific evidence selection. YAML
 lint passed after shortening the diagnostic. No disks were modified.
 Installed acceptance and independent review remain open.
+
+### B14 D168–D172 SYCL replay at cb1f162
+
+At 44d7fd8c the focused readiness tests failed 3 of 16 cases. The validator accepted extra choices, embedded choice errors and numeric overflow. roles/llama_cpp_sycl/files/validate_llama.py:21–25,80–81,99–105 rejects all three. All 16 focused cases passed after correction.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 210 .venv/bin/python -m pytest tests/test_llama_contract.py -q --tb=short -W error` passed 31 tests including fresh installation, build stamps, activation ordering and fallback identity. Installed acceptance and independent review remain open.
