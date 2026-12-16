@@ -408,3 +408,18 @@ ef5ea3de adds only playbooks/vllm-top-fleet.yml and
 roles/vllm_top_console/tasks/main.yml changes to f8a65a6b. Git comparison
 confirmed both the entire console role and publisher playbook match the
 tested source. Controller publication remains open.
+
+### D001 and D012 controller publication
+
+Both scheduled reconciliation services now load console-ef5ea3de.release-hii_b63f.
+Snapshot validation and the readiness receipt matched ef5ea3de and both
+inventory CAs. The release binary matched f8a65a6b byte for byte. Each
+Ansible template rendered unchanged on its second pass. Only the release
+path and revision differed from the installed units. Both passed
+`systemd-analyze --user verify` before installation.
+
+Ansible installed both units under the two nonblocking snapshot locks.
+After daemon-reload, `systemctl --user show` confirmed both loaded working
+directories. Both timers remained enabled and active. All seven backup and
+watchdog unit checksums matched. This verifies controller publication.
+No reconciliation, console cleanup or publisher restart was forced.
