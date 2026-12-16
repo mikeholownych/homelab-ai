@@ -4792,3 +4792,18 @@ exited zero with the temporary fixture. This exercises Vault mechanics only.
 Production recovery still needs the approved VM, persistent storage, TLS,
 custodian ceremony, real backup and application, policy, auth and audit
 checks in docs/security/issue-4-vault-gap-and-design.md:111–123.
+
+### B04 synthetic authorization and audit recovery on 16 December 2026
+
+The preceding QEMU command with an extended temporary guest fixture exited
+zero with PASS-restored after the audit assertions. The source enabled a
+file audit device and AppRole and issued synthetic role credentials before
+snapshot creation. After source shutdown the fixture moved its audit log
+aside. On the restored target the reader ACL text matched the source, the
+AppRole mount and file device were present, and login with the original
+role credentials issued a token carrying only the reader policy. That token
+read the pre-snapshot value, received HTTP 403 on update and read the same
+unchanged value again. The new log contained a login response, a read
+response matching the request ID and an update error for the fixture key.
+This covers synthetic local audit delivery only. The production checks at
+docs/security/issue-4-vault-gap-and-design.md:111–123 remain open.
