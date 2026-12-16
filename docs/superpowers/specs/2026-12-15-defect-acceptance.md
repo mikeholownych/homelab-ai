@@ -4669,3 +4669,22 @@ and four AIHostGTTHeadroomPredicted events at activation plus 900 seconds
 Matches span 02:30:00 to 17:35:30 UTC on December 16. Two synthetic canary
 events were excluded. This establishes delivery after the December 14
 refusals. D462 still needs evidence for the independent outage reporter.
+
+### D462 installed reporter replay and outage timeline, 16 December 2026
+
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml /tmp/tmp.i6aAoSn2Uz/read.yml`
+passed on Grafana with zero changes. VictoriaMetrics ALERTS since December
+14 showed 28 firing gateway samples, all on December 14. The latest was
+06:20:30 UTC. The installed script's birth time was December 15 at 13:43:55
+and systemctl showed the timer active since 13:44:02 UTC that day. Later
+pending samples through December 16 at 17:31 UTC did not reach firing.
+Both rules require one minute (roles/observability/templates/vmalert-recording-rules.yml.j2:197–209).
+
+The checksum-verified installed command ran five times against a loopback
+fixture with temporary state and captured output. Using historical labels
+for two gateways and one target, simulated pending, firing, repeated firing,
+clear and repeated clear emitted respectively 0, 3, 0, 3 and 0 messages.
+Exact instances and priority prefixes matched and persisted state ended
+empty (roles/observability/files/notify-outages.py:40–51). This verifies
+the installed transition logic without a gateway. Live journal delivery
+during a post-install outage has no observed firing event to check.
