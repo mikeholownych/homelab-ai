@@ -178,3 +178,10 @@ at the assertions on lines 49, 112 and 316 by one floating-point step each.
 Use whole per-second rates and require exact 0.1, 0.2 and 0.8 samples with
 unchanged labels on both 2.45.3 and 3.15.0. Preserve caller rejection,
 both token sources and both cache tiers.
+
+D074 must reject gateway payloads containing the collector's own scrape
+status metric or its HELP/TYPE declarations. Otherwise the appended result
+can contradict the payload or invalidate the textfile. Preserve unrelated
+series with similar prefixes. Scoped XERJ search for gateway_scrape_success
+missed the symbol. Verified the append in roles/monitoring/files/write-textfile-metrics.sh:466–472
+and the failure fixture in tests/test_monitoring_textfile_metrics.py:410–427.
