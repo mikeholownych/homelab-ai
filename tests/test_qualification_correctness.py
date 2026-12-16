@@ -185,7 +185,8 @@ def test_pool_admission_consumes_one_global_request(tmp_path):
     assert adapter.calls == 1
 
 
-def test_alias_budget_survives_restart(tmp_path):
+@pytest.mark.parametrize("restart", [False, True], ids=["same-process", "restart"])
+def test_alias_budget_survives_restart(tmp_path, restart):
     from unittest.mock import Mock
 
     from orchestrator_runtime.clients import ClientRegistry
@@ -197,6 +198,7 @@ def test_alias_budget_survives_restart(tmp_path):
 
     def gateway():
         rt, adapter = runtime(tmp_path)
+        rt.cache = None
         rt.router = Router.from_config([{"id": "default", "match": {}, "pool": "lead"}],
                                        {alias: {"pool": "lead"}})
         rt.clients = ClientRegistry([client], state_path=path)
@@ -211,20 +213,26 @@ def test_alias_budget_survives_restart(tmp_path):
     provider.complete.assert_called_once()
     balance = first.clients.usage("app")
     assert balance["tokens_today"] == 17
+    if restart:
+        first.clients.save_state()
+        second, adapter = gateway()
+        assert second.clients.usage("app") == balance
+    else:
+        second = first
+    result = second.complete(body, client=client)
+    if restart:
+        assert adapter.calls == 0
+    provider.complete.assert_called_once()
+    assert second.clients.usage("app") == balance
     assert balance["models"] == {alias: 17}
     assert balance["pools"] == {"lead": 17}
-    first.clients.save_state()
-    second, adapter = gateway()
-    assert second.clients.usage("app") == balance
-    result = second.complete(body, client=client)
-    assert second.clients.usage("app") == balance
     assert result["status"] == "limited"
     assert result["failure_class"] == "quota_exceeded"
-    assert adapter.calls == 0
 
 
+@pytest.mark.parametrize("probes", [False, True], ids=["minute-only", "with-rejections"])
 @pytest.mark.parametrize("tier", ["model", "pool"])
-def test_full_minute_refills_through_dispatch(tmp_path, monkeypatch, tier):
+def test_full_minute_refills_through_dispatch(tmp_path, monkeypatch, tier, probes):
     from types import SimpleNamespace
     from orchestrator_runtime import clients
 
@@ -236,10 +244,11 @@ def test_full_minute_refills_through_dispatch(tmp_path, monkeypatch, tier):
     now = 0
     monkeypatch.setattr(clients, "time", SimpleNamespace(monotonic=lambda: now))
     rt.clients = clients.ClientRegistry([client])
-    for now in range(0, 121, 10):
+    for now in range(0, 121, 10 if probes else 60):
         if now % 60 == 0:
             assert rt.complete(request(), client=client)["status"] == "ok"
-        assert rt.complete(request(), client=client)["http_status"] == 429
+        if probes:
+            assert rt.complete(request(), client=client)["http_status"] == 429
     assert adapter.calls == 3
 
 

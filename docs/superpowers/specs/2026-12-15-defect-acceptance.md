@@ -2365,3 +2365,21 @@ All 13 cases failed at 6133646f and passed at 345bf96a and bc182c07.
 - D502 (219–250). Overlapping saves persisted five total tokens while
   memory held twelve. Both fixed runs matched the reopened ledger to
   the complete in-memory record.
+
+### B08 D260–D263 qualification replay
+
+Use the preceding export procedure with tests/test_qualification_correctness.py
+from this change in place of the tiered quota file. Run
+`python -m pytest tests/test_qualification_correctness.py -q --tb=short -k 'pool_admission or alias_budget or full_minute or ordinary_quota'`.
+All eight failed at 6133646f and passed at 345bf96a. The complete
+qualification file passed 31 cases on 88926ff2 with the expanded tests.
+
+- D260 (176). The baseline rejected the first call. Fixed runs dispatched
+  once and denied the second call.
+- D261 (188). The baseline dispatched twice without restart and dispatched
+  again after restart. Fixed runs preserved the 17-token alias and pool
+  balances with no second dispatch in either case.
+- D262 (233). Both tiers failed with and without intervening checks.
+  Fixed runs dispatched exactly three times at 0, 60 and 120 seconds.
+- D263 (255). The previous file survived a failed replacement. Ordinary
+  retry restored zero tokens on the baseline and all 17 after the fix.
