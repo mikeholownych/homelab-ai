@@ -1291,6 +1291,24 @@ class RuntimeCredentialTests(unittest.TestCase):
         self.assertIn("AUTH_TOKEN=", renderer)
         self.assertNotRegex(renderer, "admin_password|secret_key")
 
+    def test_grafana_legacy_cleanup_follows_verified_activation(self) -> None:
+        roles = REPO_ROOT / "roles"
+        staging = (roles / "vault_secrets/tasks/main.yml").read_text()
+        self.assertNotIn("/grafana/admin.env", staging)
+        tasks = yaml.safe_load((roles / "observability/tasks/main.yml").read_text())
+        names = [task["name"] for task in tasks]
+        handoff = tasks[names.index("Retire legacy Grafana credentials after activation")]
+        self.assertGreater(tasks.index(handoff), names.index("Enable and start observability services"))
+        self.assertIn("not ansible_check_mode", handoff["when"])
+        self.assertIn("observability_legacy_admin.stat.exists", handoff["when"])
+        flush, verify, health, cleanup = handoff["block"]
+        self.assertEqual(flush["ansible.builtin.meta"], "flush_handlers")
+        self.assertIn("/run/aihost-observability/admin.env", verify["ansible.builtin.shell"])
+        self.assertIn("aihost-observability-secrets.service", verify["ansible.builtin.shell"])
+        self.assertIn("/api/health", health["ansible.builtin.uri"]["url"])
+        self.assertEqual(cleanup["ansible.builtin.file"]["state"], "absent")
+        self.assertTrue(cleanup["ansible.builtin.file"]["path"].endswith("/grafana/admin.env"))
+
     def test_reboot_requires_host_encrypted_environment_restoration(self) -> None:
         templates = REPO_ROOT / "roles/observability/templates"
         unit_name = "aihost-observability-secrets.service"
