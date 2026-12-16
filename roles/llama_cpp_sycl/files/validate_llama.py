@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
 import urllib.error
@@ -15,6 +16,13 @@ from typing import Any, Dict, NoReturn
 
 def _reject_constant(_value: str) -> NoReturn:
     raise ValueError("nonstandard JSON constant")
+
+
+def _finite_float(value: str) -> float:
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("nonfinite JSON number")
+    return number
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -69,7 +77,8 @@ def validate_llama(
             length = response.headers.get("Content-Length")
             if length is not None and (not length.isdecimal() or int(length) != len(raw)):
                 raise ValueError
-            body = json.loads(raw, object_pairs_hook=_unique_object, parse_constant=_reject_constant)
+            body = json.loads(raw, object_pairs_hook=_unique_object, parse_constant=_reject_constant,
+                              parse_float=_finite_float)
             if not isinstance(body, dict) or "error" in body:
                 raise ValueError
             return body
@@ -87,9 +96,12 @@ def validate_llama(
         stage = "inference"
         reply = fetch("/v1/completions", {"model": model, "prompt": "Say hello", "max_tokens": 8})
         choices = reply.get("choices")
-        if reply.get("model") != model or not isinstance(choices, list) or not choices:
+        if reply.get("model") != model or not isinstance(choices, list) or len(choices) != 1:
             raise ValueError
-        text = choices[0].get("text") if isinstance(choices[0], dict) else None
+        choice = choices[0]
+        if not isinstance(choice, dict) or "error" in choice:
+            raise ValueError
+        text = choice.get("text")
         if not isinstance(text, str) or not text.strip():
             raise ValueError
     except (ValueError, HTTPException, urllib.error.HTTPError, RecursionError):

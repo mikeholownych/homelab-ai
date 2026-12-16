@@ -47,3 +47,12 @@ The focused test and all 28 file tests passed. The localhost fixture uses
 a simulated compiler and restart handler. Production inventory does not
 override the disabled defaults at roles/llama_cpp_sycl/defaults/main.yml:8–9.
 No production build or restart was performed.
+
+### D168 single completion and finite response values
+
+XERJ sycl16893317 def validate_llama located validate_llama.py:16.
+At 44d7fd8c roles/llama_cpp_sycl/files/validate_llama.py:72,88–94
+decodes numbers and checks the first choice. For the single prompt
+require exactly one choice with nonempty text and no choice error.
+Reject floating point overflow even in nested metadata. A finite score
+and one valid choice establish service readiness only.

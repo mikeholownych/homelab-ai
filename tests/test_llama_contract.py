@@ -119,6 +119,7 @@ def test_t5820_minicpm5_is_gpu0_only_and_routed_explicitly():
 
 
 @pytest.mark.parametrize("bad", ["health", "models", "completion", "malformed", "oversized", "wrong_model",
+                                 "extra_choice", "choice_error", "overflow",
                                  "short", "interrupted", "duplicate_model", "NaN", "Infinity", "-Infinity", None])
 def test_sycl_readiness_never_certifies_hardware(monkeypatch, bad):
     import io
@@ -131,6 +132,11 @@ def test_sycl_readiness_never_certifies_hardware(monkeypatch, bad):
         "/v1/models": {"data": [{"id": "other" if bad == "models" else "fallback.gguf"}]},
         "/v1/completions": {"model": "fallback.gguf", "choices": [{"text": "" if bad == "completion" else "ok"}]},
     }
+    choices = replies["/v1/completions"]["choices"]
+    if bad == "extra_choice":
+        choices.append({"text": ""})
+    if bad == "choice_error":
+        choices[0]["error"] = "failed"
     if bad == "wrong_model":
         replies["/v1/completions"]["model"] = "other"
     seen = []
@@ -145,6 +151,9 @@ def test_sycl_readiness_never_certifies_hardware(monkeypatch, bad):
             body = body.ljust(1048577) + b"invalid"
         if bad in ("NaN", "Infinity", "-Infinity") and request.data:
             body = b'{"score":' + bad.encode() + b"," + body[1:]
+        if request.data and bad in ("overflow", None):
+            score = b"1e999" if bad else b"1e-3"
+            body = b'{"metadata":{"score":' + score + b"}," + body[1:]
         if bad == "duplicate_model" and request.data:
             body = b'{"model":"other",' + body[1:]
         if bad == "interrupted":
