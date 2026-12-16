@@ -148,7 +148,14 @@ class OpenAIProviderAdapter:
             try:
                 connection.timeout = _remaining(deadline, cancel)
                 connection.request("POST", parts.path, body=payload, headers=headers)
+                _remaining(deadline, cancel)
                 response = connection.getresponse()
+                try:
+                    _remaining(deadline, cancel)
+                except (RequestCancelled, TimeoutError):
+                    # A connection-close response can already own the socket.
+                    response.close()
+                    raise
                 outcome["status"] = response.status
                 outcome["body"] = response.read()
             except BaseException as error:  # noqa: BLE001 - re-raised in the caller thread below

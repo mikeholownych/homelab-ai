@@ -1647,3 +1647,40 @@ print(tiers.get("session", now=103))
         reopened.record("session", "minicpm5", now=104)
         assert reopened.get("session", now=1903) == "loom"
         assert reopened.get("session", now=1904) is None
+
+
+@pytest.mark.parametrize("phase", ["post", "headers"])
+@pytest.mark.parametrize("cancelled", [False, True])
+def test_nonstream_stops_before_next_read(monkeypatch, phase, cancelled):
+    from threading import Event
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from orchestrator_runtime import stream_adapter
+
+    clock = [0.0]
+    cancel = Event()
+    connection = Mock()
+    response = connection.getresponse.return_value
+    response.status = 200
+    monkeypatch.setattr(stream_adapter, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(stream_adapter.http.client, "HTTPConnection", Mock(return_value=connection))
+
+    def finish(*args, **kwargs):
+        if cancelled:
+            cancel.set()
+        else:
+            clock[0] = .015
+        return response
+
+    boundary = connection.request if phase == "post" else connection.getresponse
+    boundary.side_effect = finish
+    adapter = OpenAIProviderAdapter("http://unused", "")
+    with pytest.raises(stream_adapter.RequestCancelled if cancelled else TimeoutError):
+        adapter._send("/v1/chat/completions", b"{}", {}, .015, cancel)
+    boundary.assert_called_once()
+    if phase == "post":
+        connection.getresponse.assert_not_called()
+    else:
+        response.close.assert_called_once()
+    response.read.assert_not_called()
+    connection.close.assert_called_once()
