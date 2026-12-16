@@ -2340,3 +2340,28 @@ All 13 passed at both 345bf96a and 91d28a87.
   cases each left the baseline limit at two. Repeated timeouts raised
   the limit to three. Both fixed runs reduced it to one and kept the
   primary request successful.
+
+### B08 tiered quota replay through bc182c07
+
+Export orchestrator_contract, orchestrator_gateway and orchestrator_runtime
+at each revision. Use tests/test_tiered_quotas.py and
+tests/test_orchestrator_runtime.py from bc182c07. Run
+`python -m pytest tests/test_tiered_quotas.py -q --tb=short -k 'alias_and_pool or tier_refill or completion_utc or save_retries or quota_saves or same_pool_retry or full_minute'`.
+All 13 cases failed at 6133646f and passed at 345bf96a and bc182c07.
+
+- D019/D341/D441/D500 and D020/D342/D442 (145–161, 253–271).
+  The baseline limited the first one-RPM call and the same-pool retry.
+  Removing the global limit exposed a separate charge of 16 tokens to
+  engineering/w instead of the requested alias.
+- D021/D343/D443/D501 and D344/D444 (166–185, 512–529).
+  Both fresh tiers rejected the replenished credit at line 183.
+  Restored tiers failed during the initial burst at line 178.
+  Model and pool failed after a full minute of fractional refills.
+  The global control failed earlier at line 521 and therefore provides
+  no baseline evidence about fractional replenishment.
+- D445/D504 (188–206). The new UTC day contained zero of seven tokens.
+- D022/D345/D446/D503 (209–216). Ordinary retry recovered zero of five
+  tokens after the missing parent directory became available.
+- D502 (219–250). Overlapping saves persisted five total tokens while
+  memory held twelve. Both fixed runs matched the reopened ledger to
+  the complete in-memory record.
