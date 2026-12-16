@@ -4807,3 +4807,16 @@ unchanged value again. The new log contained a login response, a read
 response matching the request ID and an update error for the fixture key.
 This covers synthetic local audit delivery only. The production checks at
 docs/security/issue-4-vault-gap-and-design.md:111–123 remain open.
+
+### D294 installed AppRole verification on 16 December 2026
+
+At 3915c32f, `PATH="$PWD/.venv/bin:$PATH" timeout 180 .venv/bin/python -m pytest tests/test_ops_dr.py -q --tb=short -W error -k 'backup_approle or post_init'`
+passed three tests with 17 deselected. The isolated play used a synthetic
+handoff and simulated export for partial delivery and interrupted retries.
+A separate read-only controller check found both installed AppRole files
+and .verified-pair were nonempty regular root:root files with mode 0400.
+Recomputing the receipt from the two file checksums in role order matched
+the installed receipt (roles/vault_snapshot_backup/tasks/main.yml:118–156).
+No credential or checksum was logged. The backup unit reported success
+at 00:08:52 UTC. This checks the installed pair and previous service result.
+No new export or production interruption was performed.
