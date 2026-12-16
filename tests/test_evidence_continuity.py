@@ -213,3 +213,48 @@ def test_head_remains_readable_during_append(tmp_path, monkeypatch, delay):
             release.set()
         writer.result(timeout=3)
     assert verify_file(path) == (True, 2, store.head, [])
+
+
+def _synchronized_writer(path, barrier, worker, result):
+    store = EvidenceStore(path)
+    ids = []
+    for index in range(4):
+        barrier.wait(timeout=15)
+        ids.append(store.append("parallel", worker=worker, index=index))
+    result.send(ids)
+    result.close()
+
+
+def test_processes_open_same_head_before_simultaneous_appends(tmp_path, monkeypatch):
+    import multiprocessing
+
+    monkeypatch.setenv("ORCHESTRATOR_EVIDENCE_SEGMENT_BYTES", "1048576")
+    path = tmp_path / "events"
+    first = EvidenceStore(path).append("original")
+    ctx = multiprocessing.get_context("spawn")
+    barrier = ctx.Barrier(2)
+    pipes = [ctx.Pipe(duplex=False) for _ in range(2)]
+    writers = [ctx.Process(target=_synchronized_writer, args=(path, barrier, i, pipe[1]))
+               for i, pipe in enumerate(pipes)]
+    try:
+        for writer in writers:
+            writer.start()
+        for writer in writers:
+            writer.join(timeout=25)
+            assert writer.exitcode == 0
+        ids = [first]
+        for reader, _ in pipes:
+            assert reader.poll(1)
+            ids.extend(reader.recv())
+    finally:
+        for writer in writers:
+            if writer.is_alive():
+                writer.kill()
+                writer.join(timeout=5)
+        for reader, sender in pipes:
+            reader.close()
+            sender.close()
+    rows = [json.loads(line) for line in path.read_bytes().splitlines()]
+    assert len(rows) == len(set(ids)) == 9
+    assert {row["evidence_id"] for row in rows} == set(ids)
+    assert verify_file(path) == (True, 9, rows[-1]["record_hash"], [])
