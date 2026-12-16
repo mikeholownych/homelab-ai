@@ -387,3 +387,19 @@ Resizable BAR and PCIe link checks were inapplicable to this integrated
 GPU. Optional PSU telemetry remained untested. This verifies physical
 classification for D077 and D208–D212, excluding inference and aggregate
 report publication.
+
+### D077 installed aggregator with physical evidence on 16 December
+
+Ansible fetch retrieved /usr/local/libexec/local-ai-validate-aggregate
+from MS-S1. It matched roles/validation/files/aggregate_validation.py at
+1037ea07 byte for byte. A private local replay used the preceding physical
+hardware.json and pci.json, the selected profile JSON and node ID
+ai-ms-s1-max-01. All six AMD driver, render, GPU and NPU checks passed.
+No Level Zero, PyTorch XPU or Intel stack check appeared. The overall
+report remained NOT_TESTED because this replay supplied hardware inputs only.
+
+Two simulated copies exercised roles/validation/files/aggregate_validation.py:154–156,190–195,289–323.
+Removing rocm_npu_agent yielded NOT_TESTED for that check. Appending a
+conflicting failed observation yielded BLOCKED for the check and report,
+one blocking failure and exit 1. All three documents passed
+schemas/validation.schema.json. No managed report was replaced.
