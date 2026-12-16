@@ -983,3 +983,20 @@ evaluations/engx/verify_production_gateway.py:46–48,
 passed 24 tests. The controller reads this script at playbook invocation
 (playbooks/verify_candidate_restoration.yml:71). Existing pinned snapshots
 are unchanged. Live READY verification remains open.
+
+### Installed controller verification on 16 December 2026
+
+Both reconciliation units loaded the same 4ee8fde7 snapshot. Its
+evaluations/engx/verify_production_gateway.py matched 35071d8b byte
+for byte. With temporary HOME and TMPDIR and plugin autoload disabled,
+the installed interpreter ran
+`.venv/bin/python -m pytest tests/test_candidate_restore_contract.py -q --tb=short -W error -p no:cacheprovider`.
+All 22 cases passed, including the three contradictory states. The
+backport has two fewer cases than main. The verifier directory, playbook
+and test file matched the pinned commit before and after this replay.
+
+The 19:33 UTC MS-S1 invocation selected 4ee8fde7 but skipped on the
+controller lock while the watchdog ran. Neither this skip nor the
+fixture replay proves live restoration. The staged 1f45d530 Loom
+snapshot retains the verifier and passed isolated controller unit
+rollback to 4ee8fde7. It has not been promoted.
