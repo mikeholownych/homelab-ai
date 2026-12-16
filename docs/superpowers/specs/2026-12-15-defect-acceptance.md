@@ -3842,3 +3842,21 @@ release IDs matched the proposed manifest digest
 8cf2764a7a7e1b719283e79aeedb0f5c2bccbd43a3e5ed1bd8b8ee7f064c6fc5.
 The staging fixtures at tests/test_gateway_release_identity.py:273–306
 are local. Production activation and rollback remain separate checks.
+
+### B06 rollback inputs on 16 December at 10:01 UTC
+
+Read-only Ansible checks on T5820 and MS-S1 passed with two tasks each,
+zero changes and zero failures. Both accepted receipts, RELEASE_ID files,
+process working directories and loaded systemd working directories agreed
+on 442f1a78. All 47 Python file hashes matched the f8a65a6b baseline.
+Neither host had a pending activation journal or required daemon reload.
+Both gateway PIDs remained stable during the check.
+
+The three rollback inputs at roles/orchestrator_gateway/tasks/main.yml:465–483
+were regular, nonempty and root-owned. Unit, environment and readiness modes
+were 0644, 0644 and 0755 respectively. The first probe incorrectly assumed
+private environment file permissions. The rerun checked the declared 0644
+at lines 972–975. No environment values were printed. Terminal receipts
+omit activation file hashes (roles/orchestrator_gateway/files/gateway-activation.py:196–200).
+This confirms input availability only. Render comparison and rollback
+rehearsal remain separate checks.
