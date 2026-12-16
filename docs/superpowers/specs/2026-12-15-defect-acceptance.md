@@ -3588,3 +3588,20 @@ decryption of the current report after clock rollback, preservation of
 unrelated names and no pruning on sync failure. The enabled user timer
 was active but the service had no recorded last exit in the current manager.
 No production archives were pruned.
+
+### B04 retained Vault object verification on 16 December 2026
+
+At 5a5e033b, with the exporter inactive, a separate SMB3 get retrieved
+the single object named in the latest successful 16 December receipt.
+Its encrypted byte count matched. Batch GPG decryption with the installed
+passphrase file and symmetric key caching disabled succeeded. Plaintext
+went through a pipe into the installed validate_snapshot function, matching
+roles/vault_snapshot_backup/files/vault-encrypted-raft-backup.py:92–146.
+Scoped XERJ lookup missed the definition. The installed exporter SHA-256 was
+487330e82912fa3b3055aee47890df897496fc41fa0b7af8f406f551e3e280ca.
+Archive structure, metadata, state length and both internal SHA-256 entries
+passed. The private temporary directory under /run was removed.
+
+The receipt contains size and name only. This check cannot establish an
+independent original digest or authenticate the sealed checksum. Isolated
+Vault restore, custodian unseal and application checks remain open.
