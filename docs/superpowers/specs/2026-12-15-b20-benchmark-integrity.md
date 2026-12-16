@@ -397,3 +397,18 @@ by a failing sentinel. Three invalid durations, infinite request timeout
 and duplicate choices were rejected. The policy-aware check passed on
 both hosts. No workload ran. Check the role entry points for potential
 reinstallation on retired hosts before closing this finding.
+
+### Additional B20 finding — retired benchmark role entry
+
+Both site convergence and explicit benchmark execution must skip the
+benchmarking role when inference_origin_retire_onhost_tools is true,
+even if the host advertises benchmarking capability. An eligible host
+with the retirement flag omitted must still enter both roles. Exercise
+the actual include conditions with a local marker role and no workloads.
+
+Both isolated entry cases failed before the guards at playbooks/site.yml:181–183
+and playbooks/benchmark.yml:15. Afterward both passed, including the
+MS-S1 positive controls. With the virtual environment on PATH,
+`TMPDIR=/dev/shm .venv/bin/pytest tests/test_benchmark_contract.py -q --tb=short`
+passed all 37 tests. Both playbooks passed yamllint. Controller promotion
+and scheduled verification are separate.
