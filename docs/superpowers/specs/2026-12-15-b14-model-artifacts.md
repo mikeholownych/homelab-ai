@@ -83,3 +83,19 @@ the extra choice, choice error and nested numeric overflow checks at lines
 `python -m pytest tests/test_llama_contract.py -q --tb=short -W error`
 passed all 31 cases. This covers the D168–172 source contracts. The replay
 did not contact a GPU, install a binary or restart a service.
+
+### B13 and B14 controller deployment on 16 December 2026
+
+Both scheduled controllers moved directly from 617d1814 to 35ce3a16.
+The release passed snapshot validation and its readiness record matched
+the public CA inputs for both hosts. The vllm-top binary was byte-identical
+to the previous release. Both rendered units passed systemd-analyze verification
+and differed only in snapshot paths and revision identifiers.
+
+With reconciliation and watchdog services idle and both locks held, Ansible
+installed the two user service files. After daemon-reload, systemctl show
+reported both loaded with the new release directory. Both timers were enabled
+and active. All seven backup and watchdog unit checksums were unchanged.
+No host playbook or worker restart was triggered. The B13 scheduled coverage
+limits in 2026-12-15-b13-host-validation.md still apply. Live model registry
+and accelerator acceptance remain separate.
