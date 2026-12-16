@@ -487,3 +487,16 @@ Coverage includes interrupted key and unit changes, retirement failure,
 GPU lending, drain ownership, stale readmission and lost acknowledgements
 (tests/test_worker_drain_contract.py:53–521). The gateway ran in isolation.
 No production drain, restart or candidate transition was exercised.
+
+### D030 installed controller replay
+
+The MS-S1 reconciliation unit loaded 1524157d. Its installed hrx_loom
+role matched the archive recursively. In that archive with disposable
+HOME and tests/test_response_cache.py from f97e1ed0,
+`timeout 180 "$s/.venv/bin/python" -m pytest tests/test_response_cache.py::test_loom_dependency_restart_notifications -q --tb=short -W error`
+passed in 75.88 seconds. The fixture (lines 152–264) exercised local
+Ansible notifications with simulated package and service actions.
+A failed reload suppressed restart. Both reload and restart failures
+recovered on retry and the subsequent run took no service action.
+This verifies roles/hrx_loom/handlers/main.yml:1–13 in isolation.
+No MS-S1 process was contacted or rebaselined.
