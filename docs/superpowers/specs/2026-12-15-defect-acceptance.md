@@ -3077,3 +3077,9 @@ At 1c5ce646 both evidence failure cases in tests/test_orchestrator_observability
 At cb934f88 the focused HTTP regression had 3 failures and 17 passes. The canary renewed on choice errors, message errors and numeric overflow. roles/qualification_canary/files/canary.py:26–30,63–79 now rejects those responses. tests/test_ops_guards.py:92–149 checks preservation of the prior receipt, one request and connection cleanup.
 
 `PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_ops_guards.py -q --tb=short -W error` passed all 42 tests including peer identity changes, empty routes and scheduling. Offline fixtures only. Installed acceptance and independent review remain open.
+
+### B16 cache and outcomes replay at 678d0829
+
+D025, D028–029, D255–258, D319–325, D372–376 and D437–440. At ecfaafc6 the new test in tests/test_response_cache.py:511–522 retrieved a session-specific candidate from get_semantic with similarity 1.0. orchestrator_runtime/cache.py:236–242 now checks the stored key as well as the request fingerprint. The normal runtime lookup already supplied the scoped key.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_response_cache.py -q --tb=short -W error` passed 33 tests locally. Both inventory IDs passed --verify-stage for digest `a3fd8d3a07a6b4d0640ee2c5601d7b321fbbffb2cf8713aaf50831f66c241379`. The exported stage passed 32 tests with `PYTHONPATH="$PWD" timeout 90 python -m pytest tests/test_response_cache.py -q --tb=short -W error -k 'not loom_dependency_restart_notifications'`. Only the unrelated local Loom handler fixture was excluded there. Post-test manifest verification passed. Independent review and installed acceptance remain open.
