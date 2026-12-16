@@ -107,3 +107,19 @@ The cases at tests/test_gateway_fast_admission.py:308,349,429 exercised
 health loss, qualification expiry, shrinking context, valid replanning
 and shadow grants. These were isolated adapter tests. They did not exercise
 a production queue or resolve the distinct D424 spare-slot failure.
+
+### D026, D031 and D326–332 enterprise failover replay
+
+The isolated 35ce3a16 and ecfc6898 archives each passed 18 cases with 28
+deselected. After each run the harness checked that runtime.py,
+circuit_breaker.py and the test module loaded from that archive. The
+breaker implementation matched across revisions.
+
+`pytest tests/test_smart_gateway_enterprise.py --import-mode=importlib -q --tb=short -W error -k 'open_pool or reset_closed or pool_breaker or invalid_explicit or circuit_breaker_fast or recovery_credit or late_pretrip or manual_reset'`
+
+At tests/test_smart_gateway_enterprise.py:105,568–632, both least_busy and
+cost_optimized routing avoided the open pool and used the fallback. Adapter
+call counts confirmed dispatch resumed after reset. Lines 633–725 exercised
+invalid explicit route IDs, recovery credit for current valid probes, late
+results across a manual reset and failures from before the breaker tripped.
+These tests used local adapters. No production breaker was tripped or reset.
