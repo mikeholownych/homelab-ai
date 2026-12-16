@@ -3,6 +3,8 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 
 SCRIPT = Path(__file__).resolve().parents[1] / "roles/hrx_loom/files/loom_takeover_preflight.py"
 SPEC = importlib.util.spec_from_file_location("loom_takeover_preflight", SCRIPT)
@@ -116,7 +118,10 @@ def test_healthy_gateway_path_also_requires_the_integrated_gpu_to_be_idle(tmp_pa
     assert result["failed_checks"] == ["integrated_gpu_not_idle"]
 
 
-def test_healthy_gateway_and_loom_and_idle_gpu_pass_the_full_takeover_preflight(tmp_path, monkeypatch) -> None:
+@pytest.mark.parametrize("counter", [
+    "valid", "scheduler", "capacity", "drain", "engine", "malformed_stats", "model", "server",
+])
+def test_healthy_gateway_and_loom_and_idle_gpu_pass_the_full_takeover_preflight(tmp_path, monkeypatch, counter) -> None:
     health = {
         "ready": True,
         "scheduler": {"active_work": 0, "queued_work": 0},
@@ -135,6 +140,19 @@ def test_healthy_gateway_and_loom_and_idle_gpu_pass_the_full_takeover_preflight(
         }],
         "server": {"held_requests": 0},
     }
+    worker = health["workers"]["loom"]
+    if counter == "scheduler":
+        health["scheduler"]["active_work"] = False
+    elif counter in ("capacity", "drain"):
+        worker[counter]["inflight"] = "0"
+    elif counter == "engine":
+        worker["engine_stats"] = {"requests_running": False, "requests_waiting": 0}
+    elif counter == "malformed_stats":
+        worker["engine_stats"] = []
+    elif counter == "model":
+        loom_status["data"][0]["loom"]["status"]["active_requests"] = False
+    elif counter == "server":
+        loom_status["server"]["held_requests"] = "0"
     monkeypatch.setattr(preflight, "_gateway_health", lambda port: (200, health))
     monkeypatch.setattr(preflight, "_get_json", lambda url: (200, loom_status))
     busy = tmp_path / "gpu_busy_percent"
@@ -142,7 +160,10 @@ def test_healthy_gateway_and_loom_and_idle_gpu_pass_the_full_takeover_preflight(
 
     result = preflight.qualify(8010, "http://127.0.0.1:18080", "Qwen/Qwen4-35B-A3B", [], str(busy))
 
-    assert result == {"ok": True, "mode": "healthy_gateway_idle"}
+    if counter == "valid":
+        assert result == {"ok": True, "mode": "healthy_gateway_idle"}
+    else:
+        assert result["ok"] is False and result["mode"] == "healthy_gateway_not_quiescent"
 
 
 def test_offline_gateway_requires_no_listener_stopped_workers_idle_ready_loom_and_idle_gpu() -> None:
