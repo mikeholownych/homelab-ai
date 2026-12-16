@@ -4614,3 +4614,15 @@ exited zero and finalized at 18:05:56 UTC, matching systemd.
 MS-S1 remains open. At 18:18 UTC systemd reported exec-condition and the
 latest receipt, `ai-ms-s1-max-01/2026-12-16T163032Z`, recorded a9144051.
 That receipt predates the rollout and fails the current revision check.
+
+### B23 operator journal delivery on 16 December 2026
+
+`cmp scripts/aiops-loop ~/.local/bin/aiops-loop` passed for the command
+loaded by aihost-loop.service. For all ten .done markers with change
+times since midnight UTC, the complete message matched a record from
+`journalctl --user -u aihost-loop.service --since '2026-12-16 00:00:00 UTC' -o json --no-pager`
+within two seconds of the marker change. No .pending files remained.
+scripts/aiops-loop:23–28,66–71,126–133 route messages to the journal
+when no endpoint is supplied and rename completed notifications after
+delivery. This verifies local journal delivery only. Independent outage
+notification and external webhook receipt remain unverified.
