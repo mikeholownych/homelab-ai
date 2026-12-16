@@ -831,3 +831,15 @@ lease at roles/reconcile_controller/files/deployment_fence.py:127–128.
 The T5820 skips provide no evidence about concurrent MS-S1 lease state.
 These events explain why the watchdog did not run. They identify
 neither the holder's operation nor the reason for a worker PID change.
+
+### Shared watchdog lease disposition
+
+The deferral is required by docs/specs/reliability-hardening-spec.md:31.
+The installed service matched the entire two-host template rendered from
+the watchdog working directory, including both conditions and both locks
+(roles/inference_health/templates/aihost-watchdog.service.j2:15–21).
+The installed and repository templates matched byte for byte.
+`.venv/bin/pytest tests/test_reliability_health.py -q --tb=short -k 'units_and_roles_are_fenced or controller_locks_end_with_tick or ms_s1_canary_isolates'`
+passed all three selected tests. Retain shared deferral. A one-host canary
+uses a different target list and cannot establish coverage during a skipped
+shared tick. This resolves the lease policy question only.
