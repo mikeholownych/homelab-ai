@@ -492,3 +492,26 @@ def test_reload_preserves_explicit_empty_allowlists_and_zero_context(reload_gate
     updated = rt.clients.clients()[0]
     assert not updated.permits_model("shared") and not updated.permits_pool("aux")
     assert updated.max_context_tokens == 0
+
+
+def test_duplicate_daily_limit_preserves_exhausted_budget(reload_gateway):
+    from orchestrator_runtime.clients import QuotaExceeded
+
+    rt, path = reload_gateway
+    config = json.loads(path.read_text())
+    config["clients"][0]["quota"] = {"tokens_per_day": 73}
+    original = json.dumps(config)
+    path.write_text(original)
+    rt.clients = ClientRegistry.from_file(path)
+    client = rt.clients.clients()[0]
+    rt.clients.charge_tokens(client, 73)
+    router, generation = rt.router, rt._cache_namespace
+    path.write_text(original.replace('"tokens_per_day": 73', '"tokens_per_day": 73, "tokens_per_day": 100'))
+
+    with pytest.raises(ValueError, match="duplicate client registry field"):
+        rt.reload_config()
+    assert rt.router is router and rt._cache_namespace == generation
+    assert rt.clients.clients()[0] is client
+    assert rt.clients.usage("app")["tokens_today"] == 73
+    with pytest.raises(QuotaExceeded, match="daily token"):
+        rt.clients.admit(client)
