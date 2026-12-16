@@ -659,3 +659,22 @@ Given a matching production ID at playbooks/candidate.yml:39–54, require
 the proposed worker to use the lender's GPU before any role executes.
 A different ordinal must leave both configurations untouched. Matching
 ordinals permit the swap. Explicit return must remain available.
+
+### Candidate controller publication at 3331e91a
+
+With the same transaction fixtures from 251288d5 and isolated Ansible,
+`python -m pytest tests/test_candidate_recovery_transaction.py -q --tb=short -W error -k 'appliance or production_evidence or recap or direct_runner'`
+reported 18 failures including subtests on 1524157d. Both 251288d5 and
+the four-file backport passed seven tests and 34 subtests. Fifteen tests
+were deselected. The replay covers appliance selection, production evidence
+and recap validation in tests/test_candidate_recovery_transaction.py:130–305.
+
+The snapshot receipt matched 3331e91a and both public CAs. The console
+binary was unchanged. Both staged units passed systemd verification.
+Under both snapshot locks, neither state root had an unresolved transaction
+(evaluations/engx/candidate_recovery.py:23,171–188). Ansible updated both
+reconciliation units. After daemon-reload both loaded working directories
+matched candidate-fix-3331e91a.release-38iu51na, both timers remained
+enabled and active and seven backup and watchdog checksums matched.
+No candidate swap occurred. Fresh live baseline and restoration evidence
+remain outstanding.
