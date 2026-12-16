@@ -3893,3 +3893,21 @@ From that candidate worktree with the primary virtual environment on PATH,
 passed 49 cases. Lines 273–306 stage the host manifests, verify seals
 twice and reject modified content. This exercise did not activate either
 gateway or change the loaded controller revisions.
+
+### B06 isolated snapshot after renderer safeguard integration on 16 December
+
+Built gateway-f4ee907d.release-ujhbpn8w from the verified remote tip
+f4ee907d. Both loaded controller trees matched a9144051. The candidate
+retains the retirement and renderer guards. Its only differences from
+a9144051 are the eight gateway modules, two production host variable
+files and tests/test_gateway_release_identity.py.
+
+The snapshot receipt matched the source public CAs and revision.
+The console binary matched the loaded snapshot. Both proposed units
+passed systemd-analyze --user verify and Ansible restored both prior
+units in a temporary directory. With the built virtual environment on PATH,
+`TMPDIR=/dev/shm python -m pytest tests/test_gateway_release_identity.py -q --tb=short`
+passed 49 cases and left the snapshot clean. Its gateway digest is
+8cf2764a7a7e1b719283e79aeedb0f5c2bccbd43a3e5ed1bd8b8ee7f064c6fc5.
+No live unit selected this candidate. Peer readiness and installed
+gateway acceptance remain open.
