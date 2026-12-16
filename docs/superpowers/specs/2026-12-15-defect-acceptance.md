@@ -3223,3 +3223,9 @@ At 09503df0 the historical scripts failed ten and passed two cases selected by -
 With watchdog, ladder and controller defaults from d644d6b3 against current inventory, -k 'units_match_active or draining_requires or restart_limit_retries' failed six checks. At 01404f87 seven of eight incomplete_admin_detail cases failed. scripts/worker_watchdog.py:107–116 now requires explicit clearance and positive capacity using orchestrator_gateway/asgi.py:700, orchestrator_gateway/server.py:280 and orchestrator_runtime/runtime.py:820–841.
 
 `PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_worker_watchdog.py -q --tb=short -W error` passed 62 tests. tests/test_worker_watchdog.py:517–574,664–705 and test_incomplete_admin_detail_keeps_worker_drained cover inventory, fresh readings, restart exhaustion, failed drains and recovery with fake gateway and systemd. Controller deployment, installed acceptance and independent review remain open.
+
+### B22 D067–D068, D070–D071, D076 validation replay at af0840c3
+
+At 97eb7b2f the historical aggregator and host inventory failed 22 and passed two current tests selected by -k 'production_local_validation_targets or invalid_completion_time or completion_precision or gpu_stack_distribution'. The source only checked the lower time bound. 283de212 introduced timezone and upper-bound checks. 15f0292a hardened precision. At ec4ce73e four new ambiguous_completion cases failed. roles/validation/files/aggregate_validation.py:419–462 now skips repeated JSON fields and recursion failures while retaining subsequent valid records.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_validation_aggregation.py -q --tb=short -W error` passed 72 tests including tests/test_validation_aggregation.py:521–529,600–668,875–909. Inventory and synthetic evidence only. Installed acceptance and independent review remain open.
