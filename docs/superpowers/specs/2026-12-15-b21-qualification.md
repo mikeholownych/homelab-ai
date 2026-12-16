@@ -481,3 +481,19 @@ The tests required rejection before Markdown publication and accepted the
 valid controls. Lines 21–102 also checked measured verdicts, gaps, token
 costs, per-arm escape rates and preservation of both same-stamp baselines.
 Controller promotion and independent review remain open.
+
+### D121–D126 Nexus driver replay on 16 December
+
+Both reconciliation units selected canary-13a4a7a7.release-o5tdqyfj.
+Installed dual.py, common.py, best_of_n.py, solo.py and engx.py matched
+13a4a7a7. Ran `python -m pytest tests/test_nexus_e2e_drivers.py -q --tb=short -W error -vv`
+in isolated trees using simulated model and identity responses.
+
+The installed copy passed 49 of 54. A repeated claim field hid a finding
+and four declaration checks misread the requested symbol or its kind
+(tests/test_nexus_e2e_drivers.py:245–260). Applying only 8ef29556 to
+evaluations/nexus_e2e/drivers/dual.py:56,74 passed all 54. Proposed
+99d9c685 also passed all 54, including exact submission, oracle recheck,
+review completeness, serving identity and attempt accounting at lines
+21–145 of the test file. Controller promotion and independent review
+remain open.
