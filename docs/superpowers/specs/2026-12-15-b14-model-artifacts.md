@@ -132,3 +132,18 @@ completion on port 8002. It required the MiniCPM5 alias and one nonempty
 choice (roles/llama_cpp_sycl/files/validate_llama.py:87–107). Four worker
 requests total including the failed health request. This establishes service
 readiness only. Physical GPU execution and full model checksum remain unverified.
+
+### T5820 full GGUF digest on 16 December 2026
+
+The local evidence/w1211-04-minicpm5-gpu0/provenance.json:2–6 records
+openbmb/MiniCPM5-15B-A2.5B-GGUF revision 9f0e57b2c67d789c4d746ea10090653fa37886c9.
+The initial low-priority sha256sum check timed out after 75 seconds (124).
+`ansible-playbook -i inventory/production/hosts.yml /tmp/b14hash.LYylFhaY/check.yml --limit ai-5820-01`
+then passed five tasks without changes using a 120-second bound on
+`ionice -c3 nice -n 19 openssl dgst -sha256 -r`. The 15,971,711,008-byte
+MiniCPM5-15B-A2.5B-Q8_0.gguf matched the recorded SHA-256
+`ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03`.
+Host and container paths shared the same inode and device before and after
+hashing. Protected process checks passed at both ends. This verifies local
+provenance only. DRM client 2013233 on 0000:51:00.0 reported 20,461,084 KiB
+resident VRAM. Residency alone does not demonstrate execution.
