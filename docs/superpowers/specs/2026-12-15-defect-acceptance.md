@@ -2319,3 +2319,24 @@ eleven passed with temporary SQLite databases and local adapters.
   selected deep at baseline. Both fixed runs routed it to minicpm5 and
   retained deep for the original session after a prompt edit. The separate
   client isolation case (1503) passed on all three revisions.
+
+### B07 drain persistence and shadow dispatch through 91d28a87
+
+Export orchestrator_contract, orchestrator_gateway and orchestrator_runtime
+at each revision. Copy tests/{fake_llama,test_gateway_platform,test_orchestrator_runtime}.py
+from 91d28a87 into tests. Run
+`python -m pytest tests/test_gateway_platform.py -q --tb=short -k 'overlapping_drain or two_concurrent_worker or shadow_granted or repeated_shadow or malformed_shadow or shadow_replan'`.
+Using local fake workers, 12 cases failed and one passed at 6133646f.
+All 13 passed at both 345bf96a and 91d28a87.
+
+- D298 (816–847, 892). Forcing the older save to finish late lost the
+  persisted drain at restart. The ordinary concurrent two-worker case
+  passed even on the baseline in this run.
+- D299 (851–873, 1359–1394). The baseline sent 4072 tokens to a worker
+  with a 512-token context. After a capacity change it also exceeded
+  the remaining 480 tokens and dispatched despite drain or shutdown
+  during prompt counting. Both fixed runs respected all three boundaries.
+- D300 (851–873, 1240–1261, 1314). A timeout and five malformed output
+  cases each left the baseline limit at two. Repeated timeouts raised
+  the limit to three. Both fixed runs reduced it to one and kept the
+  primary request successful.
