@@ -389,3 +389,22 @@ roles/vllm_top_console/tasks/main.yml:75–100 is absent from the scheduled
 snapshot. The production defaults at roles/vllm_top_console/defaults/main.yml:29–34
 do not contain the synthetic dollar-prefixed name. No live file loss was
 observed. Publisher installation into a fresh home requires separate testing.
+
+### D012 publisher path replay on 16 December 2026
+
+The reconciliation snapshot's playbooks/vllm-top-fleet.yml matched
+f8a65a6b. With tests/test_worker_watchdog.py from e0c4e9f0 and each
+playbook under its own temporary root, run
+`python -m pytest tests/test_worker_watchdog.py -q --tb=short -W error -k fleet_publisher`.
+The pinned playbook failed systemd-analyze verification because the path
+split at the space in controller home. At e0c4e9f0 both installs passed
+inside one test (63 deselected). The second changed zero files, preserved
+mode 0750 and left the unrelated unit intact (lines 409–474).
+
+The live publisher unit passed systemd-analyze --user verify. The running
+executable matched the installed binary and the argument vector preserved
+the CA path. No service activation was needed for this test. Backport
+ef5ea3de adds only playbooks/vllm-top-fleet.yml and
+roles/vllm_top_console/tasks/main.yml changes to f8a65a6b. Git comparison
+confirmed both the entire console role and publisher playbook match the
+tested source. Controller publication remains open.
