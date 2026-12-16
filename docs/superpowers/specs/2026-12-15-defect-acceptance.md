@@ -3270,3 +3270,16 @@ also verifies recovery, muted notifications and invalid limits.
 sh -n roles/monitoring/files/write-textfile-metrics.sh passed.
 PATH="$PWD/.venv/bin:$PATH" timeout 90 .venv/bin/pytest tests/test_monitoring_textfile_metrics.py -q --tb=short
 passed all 20 offline tests. Deployment and independent review remain open.
+
+### B22 D452–D455 telemetry replay at 58a95ff4
+
+On 6133646 the current tests/test_client_telemetry_api.py selection
+-k 'telemetry_matches_strict_health or engine_freshness or admission_total or queue_totals or stopped_worker'
+failed nine cases and passed three. At cbe62e67 test_engine_freshness_before_first_sample
+reported stale false with no observation. orchestrator_runtime/telemetry.py:630–640
+now withholds unobserved stats and preserves separate health and availability.
+timeout 90 python -m pytest tests/test_client_telemetry_api.py -q --tb=short -W error
+passed all 33 tests in the checkout and staged archive. Both host release
+IDs passed gateway-artifact.py --verify-stage with digest
+8cf2764a7a7e1b719283e79aeedb0f5c2bccbd43a3e5ed1bd8b8ee7f064c6fc5.
+Manifest verification passed after testing. Deployment and independent review remain open.
