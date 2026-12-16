@@ -154,3 +154,11 @@ The original hardware profile subtest failed with 32 != 64 at line 91.
 `.venv/bin/pytest tests/test_data_contracts.py -q --tb=short` passed
 14 tests and 14 subtests after the expectation and fixture checks changed.
 The T5820 reconciliation snapshot profile matched the checkout byte for byte.
+
+### D032 storage identity across physical volumes
+
+XERJ storb133298 search "physical volumes" located lvm.yml:33 in the
+indexed preflight. At ae7025a9 roles/storage/tasks/lvm.yml:79–87 takes
+the first matching physical volume. Require exactly one row for each
+expected path before mutation. Reject missing or repeated matches in
+either order. Permit unrelated devices alongside a unique correct match.

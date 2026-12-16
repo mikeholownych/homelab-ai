@@ -79,11 +79,11 @@
 - name: Validate expected physical volumes belong to target volume group
   ansible.builtin.assert:
     that:
-      - item in (storage_pvs_report | map(attribute='pv_name') | list)
+      - (storage_pvs_report | selectattr('pv_name', 'equalto', item) | list | length) == 1
       - >-
         ((storage_pvs_report | selectattr('pv_name', 'equalto', item) | list | first).vg_name
          | default('')) == storage_lvm.vg
-    fail_msg: "Expected PV '{{ item }}' is missing or not a member of volume group '{{ storage_lvm.vg }}'."
+    fail_msg: "Expected PV '{{ item }}' is missing, ambiguous or not a member of volume group '{{ storage_lvm.vg }}'."
   loop: "{{ storage_lvm.expected_pvs }}"
 
 - name: Parse requested sizes in bytes

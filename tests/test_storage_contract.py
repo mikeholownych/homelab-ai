@@ -317,3 +317,20 @@ def test_exact_lvm_capacity() -> None:
                       None, True, f"{threshold}\n"):
             assert not all(check(**{key: {field: value}}, storage_req_size_bytes=threshold,
                                  storage_reserve_bytes=0) for check in checks), (field, value)
+
+
+def test_expected_physical_volume_requires_unique_membership():
+    from jinja2 import Environment
+
+    tasks = load_yaml(STORAGE_ROLE_ROOT / "tasks/lvm.yml")
+    gate = next(t for t in tasks if t["name"].startswith("Validate expected physical volumes"))
+    assert tasks.index(gate) < next(i for i, t in enumerate(tasks) if "community.general.lvol" in t)
+    env = Environment()
+    checks = [env.compile_expression(expr) for expr in gate["ansible.builtin.assert"]["that"]]
+    expected = {"pv_name": "/dev/fixture", "vg_name": "data"}
+    wrong = dict(expected, vg_name="other")
+    unrelated = dict(expected, pv_name="/dev/unrelated")
+    for rows, valid in [([expected, unrelated], True), ([], False), ([wrong], False),
+                        ([expected, wrong], False), ([wrong, expected], False), ([expected] * 2, False)]:
+        assert all(check(storage_lvm={"vg": "data"}, item=expected["pv_name"],
+                         storage_pvs_report=rows) for check in checks) == valid, rows
