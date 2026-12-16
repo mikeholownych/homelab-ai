@@ -3,6 +3,7 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -33,7 +34,7 @@ from .tool_compression import compact_history
 from .failover import ProviderError, can_failover
 from .session_affinity import _SessionTiers, _session_key, _affinity_key, _canonical, _hash
 from .stream_adapter import (InMemoryAdapter, OpenAIProviderAdapter, RequestCancelled,
-                             StreamCancellation, normalize_reasoning_delta, reasoning_of)
+                             StreamCancellation, _unique_fields, normalize_reasoning_delta, reasoning_of)
 from .token_budget import (_AUTO_PIECES, _auto_prompt_estimate, _conservative_prompt_estimate,
                            _token_counts, _cached_prompt_tokens)
 from .smart_router import QualityModel
@@ -71,6 +72,13 @@ def _reject_json_constant(value: str) -> None:
     raise ValueError(f"invalid JSON constant {value}")
 
 
+def _finite_argument(value: str) -> float:
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("nonfinite tool argument")
+    return number
+
+
 def _validate_provider_calls(calls: Any) -> None:
     if not isinstance(calls, list):
         raise ValueError("expected a tool call array")
@@ -90,7 +98,8 @@ def _validate_provider_calls(calls: Any) -> None:
             raise ValueError("invalid function name")
         arguments = function.get("arguments")
         if not isinstance(arguments, str) or not isinstance(
-                json.loads(arguments, parse_constant=_reject_json_constant), dict):
+                json.loads(arguments, parse_constant=_reject_json_constant, parse_float=_finite_argument,
+                           object_pairs_hook=_unique_fields), dict):
             raise ValueError("expected tool arguments as a JSON object")
 
 
@@ -2394,7 +2403,11 @@ class OrchestratorRuntime:
                 for call in calls:
                     fn = call.get("function") if isinstance(call, dict) else None
                     if isinstance(fn, dict) and isinstance(fn.get("arguments"), str):
-                        fn["arguments"] = repair_tool_call_arguments(fn["arguments"])
+                        try:
+                            fn["arguments"] = repair_tool_call_arguments(fn["arguments"])
+                        except (ValueError, RecursionError):
+                            # Leave parser-limit failures for the standard response rejection below.
+                            continue
             if cancel.is_set():
                 raise RequestCancelled()
             call_duration = time.monotonic() - started

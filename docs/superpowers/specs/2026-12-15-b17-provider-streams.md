@@ -95,3 +95,7 @@ On 6133646, python -m pytest tests/test_streaming_backpressure.py -q --tb=short 
 ### D240, D364 and D499 ambiguous JSON members
 
 Reject duplicate object keys at every depth before a provider response can replace an earlier finish reason, tool ID or usage count. Both regular and SSE decoding must raise ProviderError. The ambiguous frame must never reach the callback. XERJ tenstream48165 located _complete_stream at historical line 213. Current decoders are in orchestrator_runtime/stream_adapter.py:249,375.
+
+### D311, D360 and D434 nested argument integrity
+
+The JSON string inside function.arguments must reject duplicate keys at any depth, nonfinite numeric overflow and values beyond parser recursion or integer limits. Return 502 with no tool delivery or held admission slot. Preserve deadline tests when provider decoding supplies keyword arguments. XERJ ahb07drain82173 located the historical runtime call site at runtime.py:2081. Current repair at orchestrator_runtime/runtime.py:2392–2397 precedes validation at :93 and :2546.

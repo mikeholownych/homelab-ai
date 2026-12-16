@@ -1393,9 +1393,9 @@ def test_provider_completion_budget(monkeypatch, phase, cancelled):
     if phase in ("close", "stream_close"):
         connection.close.side_effect = expire
     if phase == "decode":
-        def decode(data):
+        def decode(data, **kwargs):
             expire()
-            return json.loads(data)
+            return json.loads(data, **kwargs)
         monkeypatch.setattr(stream_adapter, "json", SimpleNamespace(loads=decode, dumps=json.dumps))
 
     chunks = []
@@ -1449,10 +1449,14 @@ def test_malformed_calls_never_published(auto_runtime, finish):
     [dict(_provider_call(), function={"arguments": "{}"})],
     [dict(_provider_call(), function={"arguments": "{}", "name": " "})],
     [_provider_call(), _provider_call()], [_provider_call("[]")], [_provider_call('{"x":NaN}')],
+    [_provider_call('{"nested":{"x":1,"x":2}}')], [_provider_call('{"x":1e999}')],
+    [_provider_call('{"x":' + "1" * 5000 + "}")],
+    [_provider_call('{"x":' + "[" * 10000 + "]" * 10000 + "}")],
 ])
 def test_unusable_call_identity_or_arguments(auto_runtime, calls):
     chunks = []
     result = _stream_tools(auto_runtime, "tool_calls", calls, callback=chunks.append)
+    assert auto_runtime.admission.inflight("minicpm5") == 0
     assert result["status"] == "blocked"
     assert result["http_status"] == 502
     assert not chunks
