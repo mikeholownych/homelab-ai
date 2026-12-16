@@ -716,9 +716,8 @@ def test_reboot_marker_stops_commissioning(tmp_path):
     marker = tmp_path / "reboot-required"
     probe = next(t for t in tasks if t.get("register") == "commission_reboot_stat")
     probe["ansible.builtin.stat"]["path"] = str(marker)
-    fact = next(t for t in tasks if "reboot_required" in t.get("ansible.builtin.set_fact", {}))
     play = dict(hosts="localhost", connection="local", gather_facts=False,
-                vars=dict(capabilities=dict(gpu=True)), tasks=[probe, fact, tasks[-1]])
+                vars=dict(capabilities=dict(gpu=True)), tasks=[probe, tasks[-1]])
     local = tmp_path / "reboot.yml"
     local.write_text(yaml.safe_dump([play]))
     for pending in (False, True):
@@ -827,3 +826,37 @@ def test_xpu_count_consistency(tmp_path, extra, status):
     (tmp_path / "xpu-validation.json").write_text(json.dumps(report))
     checks = load_aggregator().discover_evidence_checks(tmp_path, _load_d5820_profile(), {})
     assert checks["pytorch_xpu"]["status"] == status
+
+
+@pytest.mark.parametrize("extra,status", [
+    ({"reboot_required": False}, "reboot_required"),
+    ({"commission_reboot_stat": {"stat": {"exists": False}}}, "not_tested"),
+])
+def test_omix_reboot_evidence_cannot_be_overridden(tmp_path, extra, status):
+    import os
+
+    play = commission_play("omix")
+    play.update(hosts="localhost", connection="local", gather_facts=False, vars={"capabilities": {"gpu": True}})
+    role = tmp_path / "roles/intel_gpu/tasks"
+    role.mkdir(parents=True)
+    (role / "main.yml").write_text("[]\n")
+    marker = tmp_path / "reboot-required"
+    marker.touch()
+    checkpoints = tmp_path / "checkpoints"
+    checkpoints.mkdir()
+    for phase in ("omix", "inference"):
+        (checkpoints / f"{phase}.json").write_text('{"status":"pass"}')
+    local = tmp_path / "attempt.yml"
+    (tmp_path / "commission").mkdir()
+    for path, text in [(local, yaml.safe_dump([play])),
+                       (tmp_path / "commission/begin.yml", (REPO_ROOT / "playbooks/commission/begin.yml").read_text())]:
+        path.write_text(text.replace("/var/lib/local-ai/evidence/checkpoints", str(checkpoints))
+                        .replace("/var/run/reboot-required", str(marker))
+                        .replace("owner: root", "owner: null").replace("group: root", "group: null"))
+    run = subprocess.run([REPO_ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", local,
+                          "--tags", "omix", "-e", json.dumps(extra)], cwd=tmp_path, capture_output=True,
+                         text=True, timeout=45, env={**os.environ, "ANSIBLE_BECOME": "false",
+                                                    "ANSIBLE_CACHE_PLUGIN": "memory"})
+    assert run.returncode != 0, run.stdout + run.stderr
+    assert json.loads((checkpoints / "omix.json").read_text())["status"] == status
+    assert json.loads((checkpoints / "inference.json").read_text())["status"] == "not_tested"

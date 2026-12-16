@@ -221,3 +221,12 @@ At 8408a796 playbooks/commission.yml:169–182 compares a set_fact snapshot
 against the strategy counter. After invalidating stale acceptance, reject
 a preexisting snapshot before either pass. A supplied expression tracking
 the live counter must never turn second-pass drift into a pass.
+
+### D198–D200 OMIX reboot observation integrity
+
+XERJ ahb13c197463 search "reboot checkpoint" returned commission.yml:42
+in the index. At cd8d183a playbooks/commission.yml:285–344 reads the
+marker then trusts two overridable variables. With the marker present,
+an inherited false reboot flag must not bypass the stop or write pass.
+Reject a supplied stat result after invalidation and before installation.
+Require downstream inference evidence to stay not_tested in either case.

@@ -270,6 +270,14 @@
           - pytorch_xpu
           - inference
   tasks:
+    - name: Require a fresh OMIX reboot observation
+      ansible.builtin.assert:
+        that: commission_reboot_stat is undefined
+        fail_msg: A supplied reboot observation cannot verify the installed driver.
+      when:
+        - capabilities.gpu | default(false) | bool
+        - not (rocm_install_enabled | default(false) | bool)
+
     - name: Include Intel GPU role
       ansible.builtin.include_role:
         name: intel_gpu
@@ -286,13 +294,6 @@
       ansible.builtin.stat:
         path: /var/run/reboot-required
       register: commission_reboot_stat
-      when:
-        - capabilities.gpu | default(false) | bool
-        - not (rocm_install_enabled | default(false) | bool)
-
-    - name: Register reboot_required fact
-      ansible.builtin.set_fact:
-        reboot_required: "{{ commission_reboot_stat.stat.exists | default(false) }}"
       when:
         - capabilities.gpu | default(false) | bool
         - not (rocm_install_enabled | default(false) | bool)
@@ -315,9 +316,9 @@
             {
               'schema_version': '1.0.0',
               'phase': 'omix',
-              'status': 'reboot_required' if reboot_required | bool else 'pass',
+              'status': 'reboot_required' if commission_reboot_stat.stat.exists else 'pass',
               'node': inventory_hostname,
-              'reboot_required': reboot_required | bool,
+              'reboot_required': commission_reboot_stat.stat.exists,
               'reboot_verify_command':
                 ('ansible-playbook -i inventory/production/hosts.yml '
                  ~ 'playbooks/reboot-verify.yml --limit ' ~ inventory_hostname),
@@ -341,7 +342,7 @@
       when:
         - capabilities.gpu | default(false) | bool
         - not (rocm_install_enabled | default(false) | bool)
-        - reboot_required | bool
+        - commission_reboot_stat.stat.exists
 
 - name: "Phase 5b: Pinned ROCm stack installation"
   hosts: ai_hosts
