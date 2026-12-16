@@ -724,7 +724,9 @@
         follow_redirects: none
         timeout: 3
       register: observability_migration_health
-      until: observability_migration_health.json.database | default('') == 'ok' and observability_migration_health.status == 200
+      until: >-
+        observability_migration_health.json.database | default('') == 'ok'
+        and observability_migration_health.status == 200
       retries: 4
       delay: 2
 
