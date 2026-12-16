@@ -13,6 +13,13 @@ from typing import Any, Callable
 from .failover import ProviderError
 
 
+def _unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate provider field")
+    return fields
+
+
 def _merge_usage(usage: dict[str, Any], update: dict[str, Any]) -> None:
     """Merge partial usage frames without erasing earlier exact token counts."""
     for key, value in update.items():
@@ -246,7 +253,7 @@ class OpenAIProviderAdapter:
             # rejected the request before generation or side effects began.
             raise ProviderError(f"provider HTTP {status}: {body}", status=status, body=body)
         try:
-            body = json.loads(raw.decode())
+            body = json.loads(raw.decode(), object_pairs_hook=_unique_fields)
         except (ValueError, UnicodeDecodeError) as error:
             raise ProviderError(f"provider request failed: {error}") from error
         choices = body.get("choices")
@@ -372,7 +379,7 @@ class OpenAIProviderAdapter:
                     saw_done = True
                     break
                 try:
-                    event = json.loads(raw)
+                    event = json.loads(raw, object_pairs_hook=_unique_fields)
                 except ValueError as error:
                     raise ProviderError("provider returned malformed SSE data") from error
                 if not isinstance(event, dict):

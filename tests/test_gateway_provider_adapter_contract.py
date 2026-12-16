@@ -207,7 +207,7 @@ def test_worker_records_excludes_stopped_inventory_entries(monkeypatch):
 
 
 def _read_frames(frames, chunks):
-    server, thread = _serve_sse([json.dumps(frame) for frame in frames] + ["[DONE]"])
+    server, thread = _serve_sse([frame if isinstance(frame, str) else json.dumps(frame) for frame in frames] + ["[DONE]"])
     try:
         adapter = OpenAIProviderAdapter(f"http://127.0.0.1:{server.server_address[1]}", "test-token")
         return adapter.complete({"messages": [{"role": "user", "content": "hi"}], "stream": True},
@@ -337,3 +337,29 @@ def test_usage_trailers_cannot_reopen_truncated_stream(late):
         assert output["provider_finish_reason"] == "length"
         assert output["usage"] == counts
     assert chunks == [_frame({"content": "partial"})]
+
+
+@pytest.mark.parametrize("duplicate", [
+    '"finish_reason":"length","finish_reason":"stop"',
+    '"tool_calls":[{"index":0,"id":"one","id":"two"}]',
+    '"usage":{"prompt_tokens":5,"prompt_tokens":0}',
+])
+@pytest.mark.parametrize("stream", [False, True])
+def test_reject_duplicate_provider_fields(duplicate, stream, monkeypatch):
+    choice = {"index": 0, "delta" if stream else "message": {"content": "ok"}}
+    raw = json.dumps({"choices": [choice]})
+    if duplicate.startswith('"usage"'):
+        raw = raw[:-1] + "," + duplicate + "}"
+    elif duplicate.startswith('"tool_calls"'):
+        raw = raw.replace('"content":', duplicate + ',"content":')
+    else:
+        raw = raw.replace('"index":', duplicate + ',"index":')
+    chunks = []
+    with pytest.raises(ProviderError):
+        if stream:
+            _read_frames([raw], chunks)
+        else:
+            adapter = OpenAIProviderAdapter("http://127.0.0.1:9", "test-token")
+            monkeypatch.setattr(adapter, "_send", lambda *args: (200, raw.encode()))
+            adapter.complete({"messages": [{"role": "user", "content": "hi"}]}, timeout=1)
+    assert chunks == []

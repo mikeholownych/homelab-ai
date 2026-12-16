@@ -91,3 +91,7 @@ D307 must close both upstream objects on timeout. D494–495 require one termina
 XERJ tenstream48165 returned no remaining hit. At 3429271 orchestrator_runtime/stream_adapter.py:56–73 retains either spelling internally but exposes only explicitly enabled reasoning_content. Lines 354–365 enforce the deadline. token_budget.py:44–71 and runtime.py:2569–2577 account for generated tokens. tests/test_streaming_backpressure.py:247,335,365,383 cover cleanup, terminal uniqueness, privacy and all three quota totals.
 
 On 6133646, python -m pytest tests/test_streaming_backpressure.py -q --tb=short -k 'expiry_during_queue or connected_responses or peer_preserves or reasoning_only or failed_stream_marks' reproduced nine failures with four passing controls. PYTHONPATH=/tmp/b23-red.oE82dzRt/deps .venv/bin/pytest tests/test_streaming_backpressure.py -q --tb=short passed 42 locally. Ansible verified matching SHA-256 hashes for token_budget.py (fb951049ac8c) and responses.py (4175d8c5ddaa) in both running gateways' working directories.
+
+### D240, D364 and D499 ambiguous JSON members
+
+Reject duplicate object keys at every depth before a provider response can replace an earlier finish reason, tool ID or usage count. Both regular and SSE decoding must raise ProviderError. The ambiguous frame must never reach the callback. XERJ tenstream48165 located _complete_stream at historical line 213. Current decoders are in orchestrator_runtime/stream_adapter.py:249,375.
