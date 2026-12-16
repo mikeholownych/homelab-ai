@@ -115,3 +115,20 @@ alias and model path, port 8002, context 131072 and parallelism 2.
 The container model and host file shared the same device and inode and the
 file had a GGUF header. This check did not hash the full model, verify the
 image digest, issue inference requests or establish GPU execution.
+
+### T5820 container image and D168 readiness on 16 December 2026
+
+At 35ce3a16, `ansible-playbook -i inventory/production/hosts.yml /tmp/b14ready.Xo63knHL/check.yml --limit ai-5820-01`
+passed five tasks with zero changes. After the protected PID checks, Podman
+reported the running container at PID 716986 with the same image ID as
+the inventory reference and that exact reference in RepoDigests
+(inventory/production/host_vars/ai-5820-01.yml:183–196).
+
+An initial root health request failed, consistent with the loopback UID
+restriction at roles/inference_policy/templates/aihost-policy.nft.j2:20.
+Using the gateway account as in roles/llama_cpp_container/tasks/start_worker.yml:157–173,
+the snapshot validator passed health, model discovery and one eight-token-limit
+completion on port 8002. It required the MiniCPM5 alias and one nonempty
+choice (roles/llama_cpp_sycl/files/validate_llama.py:87–107). Four worker
+requests total including the failed health request. This establishes service
+readiness only. Physical GPU execution and full model checksum remain unverified.
