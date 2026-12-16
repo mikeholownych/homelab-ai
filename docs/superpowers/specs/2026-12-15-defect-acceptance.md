@@ -3542,3 +3542,26 @@ restore. All seven source directories remained in place.
 
 This completes isolated recovery for the seven retained gateway copies.
 Controller publication, installed retention and independent review remain open.
+
+### B03 scheduled backup unit deployment on 16 December 2026
+
+The controller backup unit alone now uses backup-eecd5d09.release-tytqoio4
+at eecd5d09c8e4f83dfe5a81c4c67db8ca0f939d18. The prepared release passed
+46 tests in tests/test_gateway_backup.py. Both reconciliation units remained
+on snapshot.release-hglk042q. System and user reconciliation, watchdog and
+backup jobs were inactive before deployment. No snapshot lock was held.
+
+Using playbooks/reconcile-controller.yml with production and localhost
+inventories, limit localhost, tags always,gateway_backup and the absolute
+release path as reconcile_controller_snapshot_dir, check/apply/check
+reported three successful tasks each and 1/1/0 changed. Only service paths
+changed. The loaded working directory matched and no reload was pending.
+The timer file matched its saved copy and the timer was active with next
+trigger 17 December 00:00:11 UTC. No backup or pruning was forced.
+
+Rollback uses the same scoped play with the previous absolute release
+path ending in snapshot.release-hglk042q. The saved prior service SHA-256
+was d9dd105f4020592cd3ec6b486d36f2c6e5129e3b977fe05c86c80a274e56f7f5.
+Verify the first scheduled receipt, retention and recovery before closing
+installed acceptance. A later shared controller publication must also
+verify the resulting backup pin.
