@@ -351,8 +351,8 @@ def test_shutdown_during_planning_prevents_dispatch(tmp_path, monkeypatch):
             assert not runtime.wait_idle(0)
         finally:
             resume.set()
-        assert future.result(timeout=2)["http_status"] == 503
-    assert not runtime.adapters["w"].calls
+        result = future.result(timeout=2)
+        assert (runtime.adapters["w"].calls, result.get("http_status")) == (0, 503)
     assert runtime.inflight_count() == 0
 
 
@@ -373,7 +373,7 @@ def test_selection_evidence_failure_releases_capacity(tmp_path, monkeypatch):
         for _ in range(runtime.admission.aimd_increase_after):
             with pytest.raises(OSError, match="selection evidence"):
                 runtime.complete(tracked_request("fail"))
-            assert runtime.admission.inflight("w") == runtime.inflight_count() == 0
+            assert (runtime.admission.inflight("w"), runtime.inflight_count()) == (0, 0)
             assert runtime.admission.limit("w") == 2
     assert not runtime.adapters["w"].calls
     assert runtime.admission.inflight("w") == runtime.inflight_count() == 0
@@ -400,8 +400,8 @@ def test_shutdown_after_selection_does_not_count_dispatch(tmp_path, monkeypatch)
         return result
 
     monkeypatch.setattr(runtime.evidence, "append", stop_after_selection)
-    assert runtime.complete(tracked_request("shutdown"))["http_status"] == 503
-    assert not runtime.adapters["w"].calls
+    result = runtime.complete(tracked_request("shutdown"))
+    assert (runtime.adapters["w"].calls, result.get("http_status")) == (0, 503)
     assert runtime.admission.inflight("w") == runtime.inflight_count() == 0
     assert_dispatch_counts(runtime, 0)
 
@@ -716,3 +716,35 @@ def test_watchdog_reload_after_all_dropins():
     for changes in product((False, True), repeat=3):
         context = {key: {"changed": value} for key, value in zip(results, changes, strict=True)}
         assert reload_template.render(context) == str(any(changes))
+
+
+def test_duplicate_ids_both_cancelled_before_either_returns(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier, Event
+
+    runtime = tracked_runtime(tmp_path)
+    runtime.admission.set_slots("w", 2)
+    ready = Barrier(3, timeout=3)
+    release = Event()
+    cancellations = [Event(), Event()]
+
+    def complete(request, timeout, **kwargs):
+        ready.wait()
+        assert release.wait(5)
+        return {"content": "ok"}
+
+    monkeypatch.setattr(runtime.adapters["w"], "complete", complete)
+    with ThreadPoolExecutor(2) as executor:
+        calls = [executor.submit(runtime.complete, tracked_request(str(i)), cancel=event)
+                 for i, event in enumerate(cancellations)]
+        try:
+            ready.wait()
+            runtime.begin_shutdown()
+            assert not runtime.wait_idle(0)
+            assert sorted(event.is_set() for event in cancellations) == [True, True]
+            assert runtime.inflight_count() == runtime.admission.inflight("w") == 2
+        finally:
+            release.set()
+        for call in calls:
+            call.result(timeout=2)
+    assert runtime.inflight_count() == runtime.admission.inflight("w") == 0

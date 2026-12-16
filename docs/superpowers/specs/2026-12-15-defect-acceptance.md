@@ -2433,3 +2433,26 @@ the weight check before checking usage. Both fixed runs retained the
 measurement and recovered 45 tokens from disk (11 saved, 17 pending,
 17 in flight). The listener and provider were local test doubles.
 No production process received a signal.
+
+### B09 shutdown and selection replay on 5a76656b with expanded tests
+
+Export orchestrator_contract, orchestrator_gateway and orchestrator_runtime
+at each revision with tests/test_orchestrator_runtime.py and the updated
+tests/test_worker_watchdog.py. Run
+`python -m pytest tests/test_worker_watchdog.py -q --tb=short -k 'duplicate_ids or shutdown_during_planning or selection_evidence_failure or shutdown_after_selection or primary_replan'`.
+All nine failed at 6133646f and passed at 345bf96a and 5a76656b.
+The final checkout watchdog file passed 54 cases.
+
+- D009/D338/D426 (295–329, 721–750). The baseline lost the remaining
+  active call after either queue timeout or peer completion. With both
+  providers blocked it signalled one of two cancellation events. Fixed
+  runs signalled both before release and cleared both counters afterward.
+- D267/D302 (332–356, 392–406). Shutdown during planning or after
+  selection allowed one baseline dispatch. Fixed runs returned 503
+  with zero adapter calls.
+- D301/D336/D425 (359–382). Selection evidence failure left one slot
+  and one tracked request on the baseline. Fixed runs cleared both,
+  preserved the adaptive limit and allowed retry.
+- The three replan cases at 612–651 never reached the injected change
+  on the baseline. Fixed runs dispatched only the stable case. The
+  baseline cannot establish behavior after a replan that never ran.
