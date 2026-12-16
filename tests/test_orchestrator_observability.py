@@ -737,6 +737,11 @@ def test_capacity_mismatch_survives_evidence_failure(tmp_path, monkeypatch, fail
     assert runtime.capacity.blocked_reason("w1") == "model_identity_mismatch"
     assert runtime.health.check(strict=True)[0] == 503
     assert readiness == [503]
+    runtime.capacity._apply(record, replace(state, model_alias=None, limits_version="partial"))
+    assert runtime.health.check(strict=True)[0] == 503
+    assert runtime.complete(request)["status"] != "ok"
+    assert runtime.adapters["w1"].calls == 0
+    assert runtime.capacity.blocked_reason("w1") == "model_identity_mismatch"
     runtime.capacity._apply(record, replace(state, model_alias=record["model_id"], limits_version="correct"))
     assert runtime.health.check(strict=True)[0] == 200
     assert runtime.complete(request)["status"] == "ok"

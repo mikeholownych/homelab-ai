@@ -82,3 +82,7 @@ XERJ canary5891d7c8 located canary_routes at
 roles/qualification_canary/tasks/main.yml:8. Unrelated caller variables
 must not supply the serialized routes, credentials or timer decision.
 Replay a qualified then an empty selection with a conflicting extra variable.
+
+### D333 incomplete follow-up observation
+
+After a model identity mismatch, a capacity observation without a model alias cannot establish recovery. Preserve the block, strict HTTP 503 and zero adapter calls until the engine reports the expected identity. Engines that never published a mismatch retain their existing behavior. XERJ ahb07drain82173 returned no match. orchestrator_runtime/engines.py:138 permits absent aliases and orchestrator_runtime/capacity.py:115–122 replaces the mismatch map on refresh.
