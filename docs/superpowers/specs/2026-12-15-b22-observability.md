@@ -356,3 +356,18 @@ Gateway.ready at scripts/worker_watchdog.py:111 keeps the drain until
 valid detail arrives. Failed-drain retry and single-alert checks passed
 (tests/test_worker_watchdog.py:555–574). Replacement of the disabled
 executor, live gateway stall evidence and independent review remain open.
+
+### D064–D066 disabled executor replacement on 16 December
+
+Prepared a dedicated f7f23e93 snapshot. The user-scoped Ansible render
+matched the previous unit with only the revision and snapshot paths
+substituted. systemd-analyze --user verify passed. All three reconciliation
+checks returned inactive. The scoped Ansible deployment completed eight
+tasks with one change and zero failures. After daemon reload, the installed
+unit matched the render, systemd reported the new working directory and
+the service remained disabled and inactive (playbooks/reconcile-controller.yml:14).
+
+Using the checkout test environment from that installed working directory,
+the preceding pytest selection with -p no:cacheprovider passed 27 cases
+with 37 deselected, including all seven previous failures. The executor
+was never started. Live stall readings and independent review remain open.
