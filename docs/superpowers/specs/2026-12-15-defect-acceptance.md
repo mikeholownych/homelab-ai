@@ -3749,3 +3749,23 @@ The previous digest run predates the current verification. All 91 cases
 in tests/test_aiops.py passed with warnings treated as errors, including
 isolated retries at lines 552–566 and 949 onward. No operator delivery
 was triggered by these checks. Independent review remains open.
+
+### D467–D468 installed module replay on 16 December 2026
+
+Ansible resolved each live gateway PID's working directory to release
+442f1a78 and checked the same PID after inspection. Both hosts matched
+f625dd45 for orchestrator_runtime/failures.py:26–39 (SHA-256
+`961fa164bc9ef66f8818db52c41ad926687151a7c508c4cc813a294ccaaaad6b`)
+and orchestrator_gateway/asgi_limits.py:118–134
+(`9105589cc2d7801a5026ee63ca00f7b8b108ebf5a5b802359be5c6d3c19ab9d2`).
+Both read-only SQLite queries returned zero rows in the preceding hour.
+
+Ansible fetched those two T5820 modules. After byte comparison, an isolated
+Python process selected them by fully qualified import name and verified
+both file paths before invoking pytest on tests/test_aiops.py:491 onward
+with -k test_rca_counts_terminal_http_errors_across_rotation. All four
+cases passed using disposable storage, local dependencies and the controller
+RCA query. Coverage included missing storage, rotation, a recovered provider
+and their combined sequence. Production traffic and logs were untouched.
+No live nonzero count or production rotation was observed. Recheck module
+identity at gateway promotion. Independent review remains open.
