@@ -577,3 +577,14 @@ The fixtures cover duplicate measurements and task coverage
 exclusive archive claims (tests/test_nexus_e2e_drivers.py:120–245).
 Temporary archives used memory-backed storage. These results establish
 test behavior only and do not demonstrate persistence across power loss.
+
+### Reporting and backport source comparison on 16 December
+
+On 1ee55e46, with TMPDIR=/dev/shm and the backport on PYTHONPATH,
+`python -m pytest tests/test_evaluation_reporting.py -q --tb=short -p no:cacheprovider`
+passed 42 cases including truncated history, final attempt identity and
+contradictory packet fields (tests/test_evaluation_reporting.py:54–119).
+Across the eight changed test files the separate B20 and B21 backport
+runs passed 464 cases. A scoped git diff against 3e286f55 confirmed
+identical contents for all 12 changed implementation files and eight
+regression files. These results cover the backport before installation.
