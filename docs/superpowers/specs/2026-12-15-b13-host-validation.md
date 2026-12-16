@@ -162,3 +162,11 @@ indexed preflight. At ae7025a9 roles/storage/tasks/lvm.yml:79–87 takes
 the first matching physical volume. Require exactly one row for each
 expected path before mutation. Reject missing or repeated matches in
 either order. Permit unrelated devices alongside a unique correct match.
+
+### D078 XPU count consistency
+
+XERJ ahb13agg77413 search xpu located aggregate_validation.py:276.
+roles/pytorch_xpu/files/validate_xpu.py:9–27 emits integer device counts.
+When a PASS report contains both historical and current count fields,
+each must be an integer matching the profile. Reject contradictory or
+float-valued counts. Keep support for consistent historical evidence.

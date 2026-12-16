@@ -328,8 +328,11 @@ def discover_evidence_checks(
             status = doc.get("status")
             if str(status).lower() == "pass" and (
                 type(observed) is not int or observed != expected
-                or doc.get("expected_count", doc.get("expected_device_count", expected)) != expected
-                or doc.get("device_count", observed) != observed
+                or any(
+                    type(doc[key]) is not int or doc[key] != expected
+                    for key in ("expected_count", "expected_device_count", "device_count")
+                    if key in doc
+                )
                 or doc.get("physical_acceptance", True) is not True
                 or "target_device_index" in doc
             ):

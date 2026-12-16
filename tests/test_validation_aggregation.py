@@ -808,3 +808,17 @@ def test_commission_rejects_pinned_results(tmp_path, tag, keys):
                          env={**os.environ, "ANSIBLE_BECOME": "false", "ANSIBLE_CACHE_PLUGIN": "memory"})
     assert json.loads(receipt.read_text())["status"] == "not_tested"
     assert run.returncode != 0 and "Runtime results cannot be overridden" in run.stdout
+
+
+@pytest.mark.parametrize("extra,status", [
+    ({"expected_device_count": 2, "device_count": 2}, "PASS"),
+    ({"expected_device_count": 1}, "FAIL"),
+    ({"expected_count": 2.0}, "FAIL"),
+    ({"device_count": 2.0}, "FAIL"),
+])
+def test_xpu_count_consistency(tmp_path, extra, status):
+    report = dict(status="PASS", observed_count=2, expected_count=2, physical_acceptance=True)
+    report.update(extra)
+    (tmp_path / "xpu-validation.json").write_text(json.dumps(report))
+    checks = load_aggregator().discover_evidence_checks(tmp_path, _load_d5820_profile(), {})
+    assert checks["pytorch_xpu"]["status"] == status
