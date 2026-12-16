@@ -3769,3 +3769,22 @@ RCA query. Coverage included missing storage, rotation, a recovered provider
 and their combined sequence. Production traffic and logs were untouched.
 No live nonzero count or production rotation was observed. Recheck module
 identity at gateway promotion. Independent review remains open.
+
+### D069, D220, D463, D464 and D466 installed receiver replay on 16 December 2026
+
+Both live gateway working directories resolved to 442f1a78. Ansible
+verified unchanged gateway PIDs during inspection. Both copies matched
+c5c852c6 for orchestrator_runtime/aiops.py:39–158 (SHA-256
+`514aeaa379ce0bbeaca93bb88aaebb93aa3daad840370ba935291ce80a395a54`)
+and orchestrator_gateway/asgi.py:226
+(`0669a25ef89263c076d1573f2492f376f28941075acddda50a4df04fc01518cc`).
+
+Ansible fetched both T5820 modules for a byte comparison and isolated
+pytest replay. The harness verified both import paths at session finish.
+With warnings treated as errors, 11 cases passed in tests/test_aiops.py
+(lines 13–104, 428–460, 543–551 and 709–745). Coverage included concurrent
+correlation, grouped webhook redaction, independent resolution, delayed
+firing and trace handling, recurrence after restart and retention of active
+incidents during rotation. The replay used local dependencies, an in-process
+HTTP client and disposable state. No live webhook was sent. Independent
+review and confirmation at the next gateway release remain open.
