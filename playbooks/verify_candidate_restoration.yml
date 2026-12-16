@@ -9,6 +9,8 @@
     - name: Require a transaction evidence directory
       ansible.builtin.assert:
         that:
+          - ansible_play_hosts_all | length == 1
+          - candidate_production_host is not defined or ansible_play_hosts_all == [candidate_production_host]
           - candidate_evidence_root is defined
           - verification_stage in ['baseline', 'restored']
     - name: Create private controller verification evidence
@@ -82,7 +84,8 @@
               'replaced': llama_cpp_container_candidate_profiles[candidate].replaces_gateway_worker_id,
               'probe_pools': {'engineering/lead': orchestrator_gateway_model_aliases['engineering/lead'].pool,
                               'engineering/deep': orchestrator_gateway_model_aliases['engineering/deep'].pool},
-              'probe_id': candidate_run_id | default('standalone-recovery-verification'),
+              'probe_id': verification_probe_id
+                          | default(candidate_run_id | default('standalone-recovery-verification')),
               'appliance': production_verification.stdout | from_json} | to_json }}
       delegate_to: localhost
       become: false

@@ -72,7 +72,32 @@ def production_verifier(root: Path, name: str) -> bool:
     return "verify_candidate_restoration.yml" in (Path(name).name, source_path(root, name).name)
 
 
-def evidence_digest(path: Path) -> str | None:
+def complete_probes(probes: object, replaced: object) -> bool:
+    """Require the production verifier's exact set of successful requests."""
+    if not isinstance(replaced, str) or not replaced.strip() or not isinstance(probes, list):
+        return False
+    pending = {"engineering/lead", "engineering/deep", replaced}
+    requests = set()
+    for probe in probes:
+        if not isinstance(probe, dict):
+            return False
+        model = probe.get("model")
+        observed = probe.get("observed_model")
+        digest = probe.get("request_sha256")
+        if (not isinstance(model, str) or model not in pending
+                or not isinstance(observed, str) or not observed.strip()
+                or (model == replaced and observed != replaced)
+                or probe.get("passed") is not True or probe.get("finish_reason") != "stop"
+                or type(probe.get("content_chars")) is not int or probe["content_chars"] < len("READY")
+                or not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest)
+                or digest in requests):
+            return False
+        pending.remove(model)
+        requests.add(digest)
+    return not pending
+
+
+def evidence_digest(path: Path, probe_id: str | None = None) -> str | None:
     """Require the production verifier's decisions and restoration comparison inputs."""
     if path.is_symlink() or not path.is_file():
         return None
@@ -81,6 +106,8 @@ def evidence_digest(path: Path) -> str | None:
         data = json.loads(raw)
         if not isinstance(data, dict) or not all(data.get(key) is True for key in (
                 "appliance_verified", "tls_verified", "production_verified")):
+            return None
+        if probe_id is not None and data.get("probe_id") != probe_id:
             return None
         if not all(isinstance(data.get(key), str) and data[key].strip()
                    for key in ("kernel", "gateway_release", "registry_sha256")):
@@ -92,8 +119,7 @@ def evidence_digest(path: Path) -> str | None:
                 and all(isinstance(service, dict) and service.get("ActiveState") == "active"
                         and re.fullmatch(r"[1-9][0-9]*", str(service.get("MainPID", "")))
                         for service in services.values())
-                and isinstance(probes, list) and bool(probes)
-                and all(isinstance(probe, dict) and probe.get("passed") is True for probe in probes))
+                and complete_probes(probes, data.get("replaced_model")))
         return hashlib.sha256(raw).hexdigest() if valid else None
     except (OSError, ValueError, TypeError, OverflowError, RecursionError):
         return None
@@ -106,21 +132,28 @@ def verified_evidence(path: Path) -> bool:
 def executed_hosts(output) -> set[str]:
     """Read only the last default Ansible recap, excluding skipped-only hosts."""
     hosts = set()
+    seen = set()
     in_recap = False
     invalid = False
     output.seek(0)
     for line in output:
         if line.startswith(b"PLAY RECAP"):
             hosts.clear()
+            seen.clear()
             invalid = False
             in_recap = True
         elif in_recap and line.strip():
             match = re.fullmatch(
-                rb"(\S+)\s+:\s+ok=(\d+)\s+changed=\d+\s+unreachable=0\s+failed=0\s+skipped=\d+"
-                rb"(?:\s+rescued=\d+\s+ignored=(\d+))?", line.strip())
-            if not match:
+                rb"(\S+)\s+:\s+ok=(\d{1,19})\s+changed=(\d{1,19})\s+unreachable=0\s+failed=0\s+skipped=\d{1,19}"
+                rb"(?:\s+rescued=\d{1,19}\s+ignored=(\d{1,19}))?", line.strip())
+            if not match or match[1] in seen:
                 invalid = True
-            elif int(match[2]) > int(match[3] or 0):
+                continue
+            seen.add(match[1])
+            ok, changed, ignored = int(match[2]), int(match[3]), int(match[4] or 0)
+            if changed > ok or ignored > ok:
+                invalid = True
+            elif ok > ignored:
                 hosts.add(os.fsdecode(match[1]))
     return set() if invalid else hosts
 
@@ -202,7 +235,14 @@ def execute(args) -> int:
             record["events"].append({"phase": phase, "at": time.time()})
             atomic_record(record_path, record)
 
-        def play(name, variables):
+        if args.action != "run" and record["phase"] in {"prepared", "baseline"}:
+            record["experiment_outcome"] = "not_started"
+            transition("baseline_rejected")
+            return 0
+
+        production = production_verifier(root, record["verify_playbook"])
+
+        def play(name, variables, *, appliance=True):
             # Recheck before each operation; a changed checkout blocks recovery
             # instead of converging whatever happens to be present now.
             if identity(root, inventory) != record["identity"]:
@@ -214,6 +254,12 @@ def execute(args) -> int:
             evidence.mkdir(mode=0o700, exist_ok=True)
             variables = {"candidate": record["candidate"], **variables, "candidate_run_id": record["run_id"],
                          "candidate_evidence_root": str(evidence)}
+            baseline_stage = variables.get("verification_stage") == "baseline"
+            if production and appliance and not baseline_stage:
+                if not record.get("production_host"):
+                    print("Missing production baseline hostname", file=sys.stderr)
+                    return 65
+                variables["candidate_production_host"] = record["production_host"]
             if variables.get("candidate_state") == "absent":
                 variables["candidate_drill_fail_restore"] = (
                     record.get("allow_restore_fault", False) and (state / "restore-fault").exists())
@@ -253,23 +299,29 @@ def execute(args) -> int:
                     output.seek(0)
                     shutil.copyfileobj(output, sys.stdout.buffer)
                     sys.stdout.buffer.flush()
-                if rc == 0 and not executed_hosts(output):
+                if rc:
+                    return rc
+                hosts = executed_hosts(output)
+                if not hosts:
                     print("Ansible reported no executed hosts", file=sys.stderr)
                     return 65
-                return rc
-
-        if args.action != "run" and record["phase"] in {"prepared", "baseline"}:
-            record["experiment_outcome"] = "not_started"
-            transition("baseline_rejected")
-            return 0
+                if production and appliance:
+                    if baseline_stage and len(hosts) == 1:
+                        record["production_host"] = next(iter(hosts))
+                    if hosts != {record.get("production_host")}:
+                        print("Production appliance recap mismatch", file=sys.stderr)
+                        return 65
+                return 0
 
         transition("prepared" if args.action == "run" else "recovering")
         if args.action == "run" and record["baseline_playbook"]:
             transition("baseline")
-            baseline_rc = play(record["baseline_playbook"], {"verification_stage": "baseline"})
-            if not baseline_rc and production_verifier(root, record["verify_playbook"]):
+            baseline_probe = uuid.uuid4().hex
+            baseline_rc = play(record["baseline_playbook"], {"verification_stage": "baseline",
+                                                             "verification_probe_id": baseline_probe})
+            if not baseline_rc and production:
                 baseline = state / record["run_id"] / "baseline.json"
-                record["baseline_sha256"] = evidence_digest(baseline)
+                record["baseline_sha256"] = evidence_digest(baseline, baseline_probe)
                 if not record["baseline_sha256"]:
                     baseline_rc = 65
             record["baseline_returncode"] = baseline_rc
@@ -290,7 +342,7 @@ def execute(args) -> int:
                 record["deploy_returncode"] = experiment_rc
                 if experiment_rc == 0 and record["experiment_playbook"]:
                     transition("experiment")
-                    experiment_rc = play(record["experiment_playbook"], {"candidate": record["candidate"]})
+                    experiment_rc = play(record["experiment_playbook"], {"candidate": record["candidate"]}, appliance=False)
                     record["experiment_returncode"] = experiment_rc
                 record["experiment_outcome"] = (
                     "not_requested" if experiment_rc == 0 and not record["experiment_playbook"]
@@ -305,7 +357,6 @@ def execute(args) -> int:
                 transition("restore_failed")
                 return 2
             transition("verifying")
-            production = production_verifier(root, record["verify_playbook"])
             evidence = state / record["run_id"] / "restored.json"
             if production and (evidence.exists() or evidence.is_symlink()):
                 # A successful recap must not reuse a previous recovery attempt's receipt.
@@ -315,9 +366,11 @@ def execute(args) -> int:
             if production and (not expected or evidence_digest(baseline) != expected):
                 verified = 65
             else:
-                verified = play(record["verify_playbook"], {"candidate": record["candidate"]})
+                restored_probe = uuid.uuid4().hex
+                verified = play(record["verify_playbook"], {"candidate": record["candidate"],
+                                                          "verification_probe_id": restored_probe})
                 if production and not verified and (
-                        not verified_evidence(evidence) or evidence_digest(baseline) != expected):
+                        not evidence_digest(evidence, restored_probe) or evidence_digest(baseline) != expected):
                     verified = 65
             record["verify_returncode"] = verified
             if verified:

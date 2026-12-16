@@ -22,6 +22,7 @@
     - name: Require a declared candidate profile
       ansible.builtin.assert:
         that:
+          - candidate_production_host is not defined or ansible_play_hosts_all == [candidate_production_host]
           - candidate is defined
           - candidate in llama_cpp_container_candidate_profiles
           - candidate_state in ['present', 'absent']
@@ -46,6 +47,8 @@
       ansible.builtin.assert:
         that:
           - lender.enabled | default(true) | bool
+          - lender.gpu | string is match("^[0-9]+$")
+          - _candidate_profile.worker.gpu | string == lender.gpu | string
           - lender.state | default('started') == 'started'
           - lender.worker_id | default(_candidate_profile.replaces) == _candidate_profile.replaces_gateway_worker_id
           - gateway_lender.state | default('started') == 'started'
