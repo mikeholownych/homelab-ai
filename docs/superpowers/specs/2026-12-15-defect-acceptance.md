@@ -2745,3 +2745,19 @@ the unit file on simulated inspection and stop failures and removed it
 after success. yamllint and offline ansible-lint passed for the role task
 file. No production worker or service manager was exercised. Deployment
 and independent review remain open.
+
+### B11 D160–D162 Strata replay at 67b36e9
+
+At b9dd153a, with a local HTTP proxy enabled for the stale-model case,
+the probe accepted the proxy's matching ID. With the proxy enabled for
+all cases the original probe also missed the worker redirect. The direct
+curl request at roles/strata_worker/tasks/instance.yml:187 now passes
+only the matching HTTP 200 response in tests/test_strata_worker_contract.py:179–226.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_strata_worker_contract.py -q --tb=short -W error`
+passed all eight tests. D160 dispatch exclusions (32–61), D161 interrupted
+transition and failed drain (108–176), and D162 delay calculations (75–83)
+passed locally. Seven intervals of 129 seconds cover the configured 900
+seconds. This verifies the schedule without a live startup. yamllint and
+offline ansible-lint passed on the task file. Deployment, installed timing
+and independent review remain open.
