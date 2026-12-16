@@ -4641,3 +4641,17 @@ One VMAlert metrics read showed 2312 alerts sent, 10 dial errors across
 29 dials and zero connection read or write errors. These cumulative
 counters describe the separate notifier and cannot date the failures or
 establish receipt during an outage. No notification was triggered.
+
+### D462 notifier failure window on 16 December 2026
+
+The Grafana task in
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml /tmp/tmp.TJMEvvqvNU/read.yml`
+found ten connection refusals between 05:22:42 and 05:27:27 UTC on
+14 December in the current VMAlert invocation. The count matches the ten
+dial errors. No later refusal appeared in the sampled 2000 journal records.
+The gateway task failed because journalctl returned 1 for the webhook
+filter. A diagnostic rerun with /tmp/tmp.I5TDijGbf6/read.yml confirmed
+empty output and stderr, and found 29 incident files, most recently
+modified at 17:37:04 UTC on 16 December. Local traces also feed this
+store (orchestrator_runtime/aiops.py:80–92), so these timestamps alone
+cannot prove webhook recovery. Both reads made zero host changes.
