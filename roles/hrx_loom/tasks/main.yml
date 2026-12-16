@@ -227,6 +227,16 @@
       changed_when: hrx_loom_fetch.rc == 0
       when: not ansible_check_mode
 
+    # The asset lock does not cover the attention program.
+    - name: Verify the pinned Loom chat program before scheduling restart
+      ansible.builtin.stat:
+        path: "{{ hrx_loom_model_dir }}/program/llm.loom"
+        checksum_algorithm: sha256
+        follow: false
+      register: hrx_loom_program
+      failed_when: hrx_loom_program.stat.checksum | default('') != hrx_loom_program_sha256
+      when: not ansible_check_mode
+
     - name: Set model package ownership and read permissions
       ansible.builtin.file:
         path: "{{ hrx_loom_model_dir }}"
