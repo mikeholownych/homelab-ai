@@ -892,3 +892,25 @@ hashed to SHA-256
 `262feec50ccb49da62b9fb873cdf9afcdfcbda12b97a5e7c2b8c5e4be8162b06`.
 This verifies the recovery logic examined above. It leaves authenticated
 peer completion untested.
+
+### GPU page faults before all three driver recoveries
+
+MS-S1 kernel 7.0.0-48-generic attributed AMDGPU gfxhub page faults on
+0000:bd:00.0 to loom-serve thread amd-numa-0 in three distinct processes.
+Each group included SQC (data), PERMISSION_FAULTS 0x3 and ring 24.
+
+| UTC on 16 December | Loom PID | PASID | Page fault records | Loom driver failure UTC |
+| --- | ---: | ---: | ---: | --- |
+| 01:54:59 | 33717 | 78 | 1 | 01:55:03.844799 |
+| 05:37:41 | 1408964 | 152 | 10 | 05:37:46.157576 |
+| 10:18:04 | 1485850 | 156 | 2 | 10:18:08.385250 |
+
+Read-only kernel query via Ansible (40 matching lines returned, limit 60)
+
+```sh
+journalctl --utc --no-pager -o short-iso -k --since='2026-12-16 01:54 UTC' --until='2026-12-16 10:19 UTC' --grep='Process loom-serve|Faulty UTCL2|PERMISSION_FAULTS|gfxhub.*page fault' -n 60 | sort | uniq -c
+```
+
+The first fault affected the protected PID before the 503. Recurrence
+across invocations rules out restart alone as a durable fix. The journal
+does not distinguish an invalid application access from a driver defect.
