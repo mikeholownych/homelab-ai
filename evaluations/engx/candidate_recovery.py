@@ -132,21 +132,28 @@ def verified_evidence(path: Path) -> bool:
 def executed_hosts(output) -> set[str]:
     """Read only the last default Ansible recap, excluding skipped-only hosts."""
     hosts = set()
+    seen = set()
     in_recap = False
     invalid = False
     output.seek(0)
     for line in output:
         if line.startswith(b"PLAY RECAP"):
             hosts.clear()
+            seen.clear()
             invalid = False
             in_recap = True
         elif in_recap and line.strip():
             match = re.fullmatch(
-                rb"(\S+)\s+:\s+ok=(\d+)\s+changed=\d+\s+unreachable=0\s+failed=0\s+skipped=\d+"
-                rb"(?:\s+rescued=\d+\s+ignored=(\d+))?", line.strip())
-            if not match:
+                rb"(\S+)\s+:\s+ok=(\d{1,19})\s+changed=(\d{1,19})\s+unreachable=0\s+failed=0\s+skipped=\d{1,19}"
+                rb"(?:\s+rescued=\d{1,19}\s+ignored=(\d{1,19}))?", line.strip())
+            if not match or match[1] in seen:
                 invalid = True
-            elif int(match[2]) > int(match[3] or 0):
+                continue
+            seen.add(match[1])
+            ok, changed, ignored = int(match[2]), int(match[3]), int(match[4] or 0)
+            if changed > ok or ignored > ok:
+                invalid = True
+            elif ok > ignored:
                 hosts.add(os.fsdecode(match[1]))
     return set() if invalid else hosts
 

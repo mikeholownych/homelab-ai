@@ -242,6 +242,10 @@ for host in (hosts.read_text().split() if hosts.exists() else ['fixture']):
         result = self.run_tool("run", *args)
         self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
         self.assertEqual((self.external / "calls").read_text().splitlines(), ["baseline"])
+        multiple.write_text("fixture fixture")
+        result = self.run_tool("run", *args)
+        self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
+        self.assertEqual((self.external / "calls").read_text().splitlines(), ["baseline", "baseline"])
         multiple.unlink()
         for stage, expected in (("present", 1), ("absent", 2), ("restored", 3)):
             with self.subTest(stage=stage):
@@ -291,6 +295,13 @@ for host in (hosts.read_text().split() if hosts.exists() else ['fixture']):
             with self.subTest(row=row):
                 self.assertFalse(hosts(good + row))
         self.assertFalse(hosts(good.replace("ignored=0", "ignored=2")))
+        self.assertEqual(hosts(good + "PLAY RECAP ***\n" + good), {"fixture"})
+        for rows in (good + good, good + good.replace("ok=2 changed=1", "ok=0 changed=0"),
+                     good.replace("changed=1", "changed=3"),
+                     good + "other : ok=1 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=2\n",
+                     good.replace("ok=2", "ok=" + "9" * 5000)):
+            with self.subTest(length=len(rows), prefix=rows[:100]):
+                self.assertFalse(hosts(rows))
 
     def test_no_matching_hosts_cannot_verify_restoration(self):
         inventory = self.root / "inventory.json"

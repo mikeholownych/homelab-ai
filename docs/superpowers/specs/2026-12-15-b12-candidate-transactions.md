@@ -616,3 +616,12 @@ handling before verifier lookup, pytest tests/test_candidate_recovery_transactio
 -q --tb=short -k 'appliance_guard or predeployment or pins_one_appliance'
 passed three tests and nine subtests. Both playbooks passed yamllint and
 Ansible syntax checks. These were isolated checks with no live swap.
+
+### D043 and D405 recap consistency
+
+XERJ b12candidate043819 located execute at candidate_recovery.py:71 in
+the reference. The final recap parser at evaluations/engx/candidate_recovery.py:132–151
+must reject duplicate host rows, including skipped duplicates, and changed
+or ignored counts exceeding ok. Unparseable counts must fail verification
+without aborting recovery. Reset duplicate tracking at each recap header.
+A repeated production baseline hostname must stop before deployment.
