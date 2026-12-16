@@ -3205,3 +3205,9 @@ With engx.py from 148b3d67 and current local dependencies the original harness f
 The three reporting scripts from fe1eed84 failed 23 tests and passed five with current offline fixtures before expansion. At f8dc141c the 14 new trial_identity and conflicting_packet cases failed. evaluations/nexus_e2e/scripts/analyze_complementarity.py:37–77 now checks task and repetition types and duplicate JSON fields. The warnings-as-errors run also exposed three unclosed input failures fixed at evaluations/engx/report.py:46–47.
 
 `PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_evaluation_reporting.py -q --tb=short -W error` passed all 42 tests. tests/test_evaluation_reporting.py:13–124 covers partial archives, duplicate trials, Boolean acceptance, incomplete budget history, terminal attribution and packet integrity. Offline only. Independent review and applicable installed acceptance remain open.
+
+### B21 D145–D149 gateway probe replay at 7c6ebf58
+
+With the four probe modules from f0faec54, -k 'route_requires or stream_error or heartbeat_loss or load_latency or long_output_budget or breakpoint_rejects' failed all seven selected checks. At 23dc7e30 a choice-level error followed by valid text incorrectly passed. evaluations/engx/probe_stream.py:25–43 now rejects nested errors and malformed text deltas. The regression was folded into the existing frame sequence test with six additional cases.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_gateway_sustained_probe.py -q --tb=short -W error` passed 27 tests. tests/test_gateway_sustained_probe.py:311–465 exercises worker identity, stream errors, observer loss, latency exclusion and long-output budget with offline fixtures. No live sustained or breakpoint traffic. Independent review and applicable installed acceptance remain open.
