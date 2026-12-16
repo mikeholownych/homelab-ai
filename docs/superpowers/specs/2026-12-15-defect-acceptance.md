@@ -3326,3 +3326,24 @@ records a failed drain, lets b proceed and surfaces the exception after
 writing evidence. Tests check redaction and no service actions.
 PATH="$PWD/.venv/bin:$PATH" timeout 90 .venv/bin/python -m pytest tests/test_worker_watchdog.py -q --tb=short -W error
 passed 64 tests. Controller deployment and independent acceptance remain open.
+
+### B23 D220–D226, D473–D476 and D480 replay at 25e7f1d3
+
+With 6133646 code and current tests/test_aiops.py, nine failures and one
+pass covered delayed firing, canary replay, interrupted first write, health
+503, current worker failure, truncated reservation, controller contention
+and legacy approval. Replacing only scripts/aiops-rca in that temporary
+archive to supply the current report header helper, all twelve changed
+cause, triage failure and unsuccessful dispatch retry fixtures failed
+(tests/test_aiops.py:599–621,841–846).
+
+At 70515a32 an empty start file caused IndexError before notification.
+scripts/synthetic-canary:160–177 now publishes the reconstructed timestamp
+by replacement. tests/test_aiops.py:949–969 verifies firing retry and
+resolution share one identity. With the temporary HTTP client dependencies
+on PYTHONPATH, timeout 120 .venv/bin/python -m pytest tests/test_aiops.py -q --tb=short -W error
+passed all 91 tests. No external notification or service action was attempted.
+
+The register and batch-linked ledger rows have identical ID sets, 517 unique
+IDs across 23 batches. This reconciliation covers local evidence only.
+Independent review, rollout and installed acceptance remain separate.
