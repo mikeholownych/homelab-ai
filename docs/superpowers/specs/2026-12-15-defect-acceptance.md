@@ -3133,3 +3133,9 @@ At d0208c16 both ambiguous_response_chain tests failed when a duplicate null val
 Against ee6d48f1 the final invalid_clients selection failed 3 cases and passed the malformed digest control. orchestrator_runtime/clients.py:24–29,189 now rejects duplicate JSON fields before publication. tests/test_client_telemetry_api.py:614–650 checks continued authentication and matching cached and bypassed routes after rejection. Other cases cover pending balances, exhausted buckets, HTTP credential rotation and per-client telemetry eviction.
 
 `PATH="$PWD/.venv/bin:$PATH" PYTHONPATH=/tmp/b23-red.oE82dzRt/deps timeout 120 .venv/bin/python -m pytest tests/test_client_telemetry_api.py -q --tb=short -W error` passed 32 tests locally. Both inventory IDs passed --verify-stage for digest `9197467eea9f72c8c0fbeb9212aa0a26236f3d5ad9a30b6176e3b87ee92c37dd`. All 32 passed in the exported stage and the final manifest matched. No production credentials changed. Installed acceptance and independent review remain open.
+
+### B20 D042 duration replay at 78d6c05
+
+At 5a07df9b three direct calls with 3005.5, infinity and NaN reached the mocked monitor constructor. The 3006 control was rejected. evaluations/qualify_single_host.py:31–35 now validates the integer range before calculating the required count. tests/test_single_host_qualification.py:234–264,332–339 checks rejection before credentials or monitoring and every supported second against the 500-request budget.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 150 .venv/bin/python -m pytest tests/test_single_host_qualification.py -q --tb=short -W error` passed 65 offline tests. No live soak ran. Independent review remains open.
