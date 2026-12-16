@@ -783,3 +783,19 @@ candidate state checks passed. Only snapshot paths and revisions changed.
 Both timers remained enabled and active and all seven backup and watchdog
 checksums matched. This resolves the three deployment items in the
 cross-check above. No production transaction or reconciliation was forced.
+
+### MS-S1 controller evidence around the 16 December PID discrepancy
+
+The user journal for aihost-reconcile-ai-ms-s1-max-01.service recorded
+UNIT_RESULT=exec-condition at 01:32:03 UTC. There is no corresponding
+01:xx Ansible receipt. The eight available non-simulated runs starting
+00:35:05, 02:34:06, 03:35:07, 04:32:06, 05:32:40, 06:30:20, 07:33:30
+and 09:32:51 UTC exited zero. Each ansible.log showed successful local
+model discovery and direct health checks and no HRX Loom handler execution.
+
+All five revisions shared roles/hrx_loom/tasks/main.yml blob a69025bf.
+The only changed Loom task in each log was the fetch, which reports
+change on every zero exit (lines 206–228). That result alone cannot
+establish a model change. Lines 349–373 test local endpoints. The seven
+runs after the 01:55 peer failure do not establish authenticated remote
+completion, the cause of the PID change or a replacement worker baseline.
