@@ -767,3 +767,19 @@ With isolated HOME and the current test file,
 passed 44 tests and failed three nested renewal cases
 (tests/test_reliability_fence.py:456–490). Replacing only the fence module
 with the version backported in 83020033 passed all 47. No live lease changed.
+
+### D044–D046 shared controller deployment
+
+The finalizer on 770514a1 accepted ignored-only target work and a failed
+loop item without a subsequent recap. In isolation,
+`timeout 120 "$s/.venv/bin/python" -m pytest tests/test_finalize_evidence.py -q --tb=short -W error`
+initially failed two cases and passed 31. With the corrections at
+scripts/finalize_evidence.py:220,500 all 33 tests and four subtests passed.
+
+Both reconciliation services now load evidence-617d1814.release-k9oogovs.
+The installed finalizer and deployment fence matched the tested files
+byte for byte. Ansible installed the units under both locks after the
+candidate state checks passed. Only snapshot paths and revisions changed.
+Both timers remained enabled and active and all seven backup and watchdog
+checksums matched. This resolves the three deployment items in the
+cross-check above. No production transaction or reconciliation was forced.
