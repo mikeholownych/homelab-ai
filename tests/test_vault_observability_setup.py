@@ -148,3 +148,40 @@ def test_setup_preserves_concurrent_credentials(monkeypatch, tmp_path, status, v
         module.main()
     assert methods == (["GET", "POST"] if valid else ["GET"])
     assert not (tmp_path / "observability-approle").exists()
+
+
+@pytest.mark.parametrize("fault", ["duplicate_before", "duplicate_after", "nested_type", "reordered"])
+def test_renderer_verifies_unambiguous_json(monkeypatch, tmp_path, fault):
+    import io
+
+    token = tmp_path / "token"
+    token.write_text("fixture")
+    token.chmod(0o400)
+    monkeypatch.setattr(module.ssl, "create_default_context", Mock())
+    vault = module.Vault("https://vault.invalid", tmp_path / "ca", token)
+    values = dict(module.new_secrets(), extra=[{"enabled": True}])
+    methods = []
+
+    def respond(request, **kwargs):
+        methods.append(request.get_method())
+        if request.data:
+            values.update(module.json.loads(request.data)["data"])
+        if len(methods) == 3 and fault == "nested_type":
+            values["extra"][0]["enabled"] = 1
+        body = module.json.dumps({"data": {"metadata": {"version": 1 if len(methods) == 1 else 2},
+                                           "data": values}}, sort_keys=len(methods) == 3)
+        if (fault, len(methods)) in {("duplicate_before", 1), ("duplicate_after", 3)}:
+            body = body.replace('"enabled":', '"enabled": "private-fragment", "enabled":')
+        response = io.BytesIO(body.encode())
+        response.status = 200
+        return response
+
+    monkeypatch.setattr(module.urllib.request, "urlopen", respond)
+    if fault == "reordered":
+        module.rotate_renderer(vault)
+    else:
+        message = "Invalid Vault response" if fault == "duplicate_before" else "may have succeeded"
+        with pytest.raises(SystemExit, match=message) as error:
+            module.rotate_renderer(vault)
+        assert "private-fragment" not in str(error.value)
+    assert methods == (["GET"] if fault == "duplicate_before" else ["GET", "POST", "GET"])

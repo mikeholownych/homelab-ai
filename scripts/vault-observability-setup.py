@@ -38,6 +38,13 @@ def new_secrets() -> dict[str, str]:
     return values
 
 
+def unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate Vault response field")
+    return fields
+
+
 class VaultServerError(SystemExit):
     """A server error may follow a committed write."""
 
@@ -57,7 +64,11 @@ class Vault:
         try:
             with urllib.request.urlopen(req, context=self.context, timeout=15) as response:
                 raw = response.read()
-                return response.status, (json.loads(raw) if raw else {})
+                try:
+                    body = json.loads(raw, object_pairs_hook=unique_fields) if raw else {}
+                except (ValueError, RecursionError):
+                    raise VaultServerError("Invalid Vault response") from None
+                return response.status, body
         except urllib.error.HTTPError as error:
             if allow_missing and error.code == 404:
                 return 404, {}
@@ -95,7 +106,8 @@ def rotate_renderer(vault: Vault) -> None:
         record = response["data"]
         observed = record["metadata"]["version"]
         verified = (status == 200 and type(observed) is int and observed == version + 1
-                    and record["data"] == expected)
+                    and json.dumps(record["data"], sort_keys=True, allow_nan=False)
+                    == json.dumps(expected, sort_keys=True, allow_nan=False))
     except (SystemExit, http.client.HTTPException, OSError, ValueError, KeyError, TypeError):
         raise SystemExit(message) from None
     if not verified:
