@@ -4602,3 +4602,15 @@ Across the nine affected archives, 571 tests passed per gateway. Archived
 test files matched the checkout. Each run verified the same 48 aa2ee767
 manifest entries before and after pytest. Gateway PIDs 3727037 and 4100974
 remained unchanged. This closes the checksum evidence gap for these runs.
+
+### Scheduled reconciliation after the 74aee9ef rollout, 16 December 2026
+
+The T5820 timer fired at 18:01:04 UTC. Receipt
+`ai-5820-01/2026-12-16T180111Z` passed `sha256sum --check SHA256SUMS`.
+The manifest and Ansible run both matched the controller checkout at
+74aee9ef. The non-simulated reconcile.yml run targeted only ai-5820-01,
+exited zero and finalized at 18:05:56 UTC, matching systemd.
+
+MS-S1 remains open. At 18:18 UTC systemd reported exec-condition and the
+latest receipt, `ai-ms-s1-max-01/2026-12-16T163032Z`, recorded a9144051.
+That receipt predates the rollout and fails the current revision check.
