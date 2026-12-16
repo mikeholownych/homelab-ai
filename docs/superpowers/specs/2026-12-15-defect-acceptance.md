@@ -4688,3 +4688,19 @@ Exact instances and priority prefixes matched and persisted state ended
 empty (roles/observability/files/notify-outages.py:40–51). This verifies
 the installed transition logic without a gateway. Live journal delivery
 during a post-install outage has no observed firing event to check.
+
+### D462 installed journal delivery on 16 December 2026
+
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml /tmp/tmp.1S8ZL0eAuX/check.yml`
+passed on Grafana. Transient unit d462-test-111ce6cf92 ran the verified
+installed reporter four times in a private network with only a loopback
+VMAlert fixture. It used the dynamic user, journal output, priority parsing
+and address restrictions from roles/observability/templates/aihost-outages.service.j2:6–16
+with a temporary runtime directory in place of production state.
+
+Two firing responses followed by two empty responses produced exactly two
+stdout records in the system journal for this unit. FIRING had priority 2
+and RESOLVED had priority 5, both for OrchestratorGatewayDown instance
+d462-test.invalid. The runtime directory was removed. This demonstrates
+independent journal delivery without gateway access under simulated outage
+conditions. No production outage or external notification was triggered.
