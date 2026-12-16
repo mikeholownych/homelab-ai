@@ -261,3 +261,12 @@ uses English labels anywhere in the header. Prefer the numeric VGA,
 must not hide an accelerator or bypass its link check. An unrelated PCI
 class with VGA in its device name must not supply GPU driver evidence.
 Preserve label-based discovery when numeric class fields are absent.
+
+### D212 contradictory ROCm agent names
+
+XERJ b13hw0796721 def parse_rocminfo located collect_hardware.py:203.
+At b621cd27 roles/hardware_inventory/files/collect_hardware.py:231–238
+keeps only the first Name field. Preserve each disputed top-level name
+with unknown type so classify_hardware.py:315–318 blocks NPU acceptance
+even alongside a healthy DSP. Ignore nested ISA names. Repeated identical
+agent names remain unambiguous.

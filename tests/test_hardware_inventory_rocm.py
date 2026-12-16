@@ -162,7 +162,8 @@ def test_integrated_gpu_without_link_fields(monkeypatch, controller):
 
 
 @pytest.mark.parametrize("kind", ["DSP", "CPU", "GPU", None, "mixed", "missing_type",
-                                  "conflicting_types", "spaced_types", "spaced_name"])
+                                  "conflicting_types", "spaced_types", "spaced_name",
+                                  "cpu_first", "dsp_first"])
 def test_npu_identity_requires_dsp(kind):
     path = ROOT / "roles/hardware_validation/files/classify_hardware.py"
     spec = importlib.util.spec_from_file_location("classify_hardware", path)
@@ -177,6 +178,11 @@ def test_npu_identity_requires_dsp(kind):
             raw += "  Device Type: DSP\n  Device Type : CPU\n"
         if kind == "conflicting_types":
             raw += "  Device Type: DSP\n  Device Type: CPU\n"
+        observed["rocm"]["agents"] = load_collector().parse_rocminfo(raw)
+    elif kind in ("cpu_first", "dsp_first"):
+        names = ("cpu", "aie2p") if kind == "cpu_first" else ("aie2p", "cpu")
+        raw = ROCMINFO_STRIX_HALO + "*******\nAgent 4\n*******\n"
+        raw += f"  Name: {names[0]}\n  Name : {names[1]}\n  Device Type: DSP\n"
         observed["rocm"]["agents"] = load_collector().parse_rocminfo(raw)
     elif kind == "spaced_name":
         raw = ROCMINFO_STRIX_HALO + "*******\nAgent 4\n*******\n  Name : aie2p\n  Device Type: CPU\n"
@@ -254,3 +260,9 @@ def test_device_name_cannot_override_pci_class():
 def test_display_label_without_numeric_class():
     text = linked_gpu("3D controller").replace(" [0302]", "")
     assert load_collector().parse_lspci(text, "")[0]["device_id"] == "1586"
+
+
+def test_nested_isa_name_does_not_conflict_with_agent():
+    raw = ("*******\nAgent 1\n*******\n  Name: aie2p\n  Name: aie2p\n  Device Type: DSP\n"
+           "  ISA Info:\n    ISA 1\n      Name: nested\n")
+    assert load_collector().parse_rocminfo(raw) == [{"name": "aie2p", "device_type": "DSP"}]
