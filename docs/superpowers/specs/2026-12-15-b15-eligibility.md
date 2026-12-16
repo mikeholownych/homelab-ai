@@ -123,3 +123,20 @@ call counts confirmed dispatch resumed after reset. Lines 633–725 exercised
 invalid explicit route IDs, recovery credit for current valid probes, late
 results across a manual reset and failures from before the breaker tripped.
 These tests used local adapters. No production breaker was tripped or reset.
+
+### D230–232 and D333–335 provider eligibility replay
+
+`pytest tests/test_orchestrator_observability.py --import-mode=importlib -q --tb=short -W error -k 'stale_observation or clock_adjustment or health_updates or expired_worker or last_worker_drain or capacity_mismatch or recovery_evidence or blank_recovery'`
+
+Controller source 35ce3a16 passed nine cases and failed both D333 variants
+at tests/test_orchestrator_observability.py:740–748. After a confirmed wrong
+model, an observation without an alias restored strict readiness to HTTP 200
+instead of retaining 503. This occurred with either evidence event failing.
+Replacing only orchestrator_runtime/capacity.py with 34899379 in a fresh
+archive passed all 11 cases. Lines 121–125 retain the identity mismatch
+until the worker supplies identity evidence. The proposed ecfc6898 source
+also passed all 11, including zero adapter calls while blocked and one
+after the expected model returned. Each run deselected 14 cases and verified
+the loaded runtime, capacity and test module paths inside its own archive.
+D333 still requires gateway rollout and installed verification. No live
+worker identity was modified.
