@@ -2812,3 +2812,19 @@ release identity, typed idle counters, observation deadlines and unavailable
 journal evidence. Lines 259 onward verify interrupted streaks and timer
 failures using simulated commands and clocks. Deployment, live recovery
 and independent review remain open.
+
+### B12 D192–D196 lifecycle validation provenance at 3ac6864
+
+At 771286f8 both inherited_validation cases in tests/test_lifecycle_workflows.py:167–169
+returned zero and wrote upgrade-transition.json despite the fixture's
+failing validation. An extra variable supplied a prior zero return code.
+playbooks/upgrade.yml:199–204 now rejects pre-existing results before
+receipt inspection and component dispatch. Both local tagged runs stopped
+at that assertion and produced no receipt.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 200 .venv/bin/python -m pytest tests/test_lifecycle_workflows.py -q --tb=short -W error`
+passed all 35 tests covering registry authorization, tagged validation,
+component dispatch and completion evidence. yamllint and offline
+ansible-lint passed for playbooks/upgrade.yml. The fixture substitutes
+validation results and does not perform a live upgrade or rollback.
+Controller rollout and independent review remain open.
