@@ -4499,7 +4499,20 @@ with warnings as errors. Both checks passed on both hosts without warnings,
 and gateway PIDs 3727037 and 4100974 remained unchanged.
 
 Pending strict replays on the current release, each under tests/:
-test_gateway_fast_admission.py, test_orchestrator_observability.py,
+test_orchestrator_observability.py,
 test_streaming_backpressure.py, test_response_cache.py,
 test_gateway_provider_adapter_contract.py, test_client_telemetry_api.py,
 test_responses_endpoint.py and test_tiered_quotas.py.
+
+### B09 and B15 strict admission replay on 16 December 2026
+
+From controller 74aee9ef,
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml /tmp/tmp.rmrPvLKUY7/probe.yml`
+passed all 59 tests in tests/test_gateway_fast_admission.py on each host
+using the installed admission and runtime modules, disposable state and
+inventory limits from the pinned controller. This included drain failure
+and serialization (lines 185–207), changed grants and shadow dispatch
+(lines 308–429) and queue contention (line 566). The regenerated aa2ee767
+manifest passed strict verification of all 48 entries before and after
+each run without warnings. Gateway PIDs 3727037 and 4100974 were stable.
+No live queue or drain state was changed.
