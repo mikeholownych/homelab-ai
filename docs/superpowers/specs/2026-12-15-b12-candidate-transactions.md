@@ -858,3 +858,19 @@ MainPID 2496064, start time 10:18:12 UTC and NRestarts 0. Its invocation
 differs from the 01:55 start. The current restart counter cannot establish
 continuity across those invocations. The check changed zero tasks.
 Peer inference and approval of a replacement PID baseline remain open.
+
+### Host-local recovery attribution on 16 December 2026
+
+The MS-S1 journal for aihost-hrx-loom-watchdog.service from 01:54
+through 10:19 UTC returned four recovery requests and no restart-limit
+suppression messages. Driver fault requests at 01:55:07 and 10:18:12
+match the manager restart and later process start above to the second.
+The intervening requests were gateway failures at 05:18:28 and a driver
+fault at 05:38:15. The controller watchdog recaps exclude neither source
+of local recovery.
+
+In roles/hrx_loom/files/loom_watchdog.py:56–77 the driver fault label
+covers either driver_failure or DATA_LOSS(15) within the invocation's
+last 45 seconds. The log precedes try-restart. It establishes the local
+watchdog's decision, without identifying which marker occurred or proving
+the cause of the 503. Recheck the live invocation before peer acceptance.
