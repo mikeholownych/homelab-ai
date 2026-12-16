@@ -260,3 +260,20 @@ matched the rendered template by name with vLLM recording rules disabled.
 55 rules. The installed outage notifier and timer matched the role files
 byte for byte. This verifies provisioning. Authenticated Grafana rendering,
 external delivery and independent review remain separate checks.
+
+### D073–D075 installed textfile writers on 16 December
+
+At edc15310, `sh -n roles/monitoring/files/write-textfile-metrics.sh` passed.
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/python -m pytest tests/test_monitoring_textfile_metrics.py -q --tb=short -W error`
+passed 20 cases. Tests at lines 385–450 use synthetic sensors and HTTP
+responses to verify alarm retention and recovery, muted notifications,
+invalid limits and replacement of stale or contradictory gateway samples.
+
+Read-only Ansible checks on ai-5820-01 and ai-ms-s1-max-01 found the same
+installed writer SHA-256 as the tested script,
+ef97cf841c92c9176675cdd770a83855023e4a31573ea04f3b581dfab35daadc.
+Both metrics timers were active, both services last exited 0 and both
+notification switches were true. Temperature availability and gateway
+scrape success were 1 on each host. GPU and gateway files were 28 seconds
+old on T5820 and 29 seconds old on MS-S1. No live fault was injected or
+notification setting changed. Independent review remains open.
