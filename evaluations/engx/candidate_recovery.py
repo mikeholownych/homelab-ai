@@ -72,6 +72,31 @@ def production_verifier(root: Path, name: str) -> bool:
     return "verify_candidate_restoration.yml" in (Path(name).name, source_path(root, name).name)
 
 
+def complete_probes(probes: object, replaced: object) -> bool:
+    """Require the production verifier's exact set of successful requests."""
+    if not isinstance(replaced, str) or not replaced.strip() or not isinstance(probes, list):
+        return False
+    pending = {"engineering/lead", "engineering/deep", replaced}
+    requests = set()
+    for probe in probes:
+        if not isinstance(probe, dict):
+            return False
+        model = probe.get("model")
+        observed = probe.get("observed_model")
+        digest = probe.get("request_sha256")
+        if (not isinstance(model, str) or model not in pending
+                or not isinstance(observed, str) or not observed.strip()
+                or (model == replaced and observed != replaced)
+                or probe.get("passed") is not True or probe.get("finish_reason") != "stop"
+                or type(probe.get("content_chars")) is not int or probe["content_chars"] < len("READY")
+                or not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest)
+                or digest in requests):
+            return False
+        pending.remove(model)
+        requests.add(digest)
+    return not pending
+
+
 def evidence_digest(path: Path) -> str | None:
     """Require the production verifier's decisions and restoration comparison inputs."""
     if path.is_symlink() or not path.is_file():
@@ -92,8 +117,7 @@ def evidence_digest(path: Path) -> str | None:
                 and all(isinstance(service, dict) and service.get("ActiveState") == "active"
                         and re.fullmatch(r"[1-9][0-9]*", str(service.get("MainPID", "")))
                         for service in services.values())
-                and isinstance(probes, list) and bool(probes)
-                and all(isinstance(probe, dict) and probe.get("passed") is True for probe in probes))
+                and complete_probes(probes, data.get("replaced_model")))
         return hashlib.sha256(raw).hexdigest() if valid else None
     except (OSError, ValueError, TypeError, OverflowError, RecursionError):
         return None

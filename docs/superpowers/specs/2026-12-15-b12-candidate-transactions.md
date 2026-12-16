@@ -548,3 +548,27 @@ passed (19 tests). A single appliance baseline request with retries off
 and candidate=qwen38-lead on ai-5820-01 confirmed both service PIDs against
 the protected baseline. No TLS inference or swap occurred in this check.
 Existing single-service baseline receipts cannot establish Strata continuity.
+
+### D410–411 controller receipt validation
+
+Before accepting baseline or restored evidence, require the two production
+aliases and the replaced public model recorded by the gateway verifier.
+Allow a shared probe when that model is itself an alias. Each requested
+model must occur once with observed identity, stop termination, nonempty
+content and distinct request hashes. Reject a missing probe, duplicate
+or bare pass flag even when the Ansible recap succeeded.
+
+XERJ b12candidate043819 search execute located candidate_recovery.py:71
+in the reference snapshot. At 21a50940 the controller accepted seven
+malformed receipts and proceeded beyond an incomplete baseline. The
+producer now records replaced_model at verify_production_gateway.py:82.
+The controller checks the probe set at candidate_recovery.py:75–120.
+Earlier receipts without that field fail closed. Use the original pinned
+source for any already running transaction.
+
+PATH prepended with .venv/bin, pytest tests/test_candidate_recovery_transaction.py
+-q --tb=short passed 20 tests and 22 subtests. A simulated gateway
+round trip passed, as did checking the three historical completion fields
+with the MiniCPM5 model supplied separately. Neither establishes current
+live availability. The 21a50940 pre-swap baseline failed with HTTP 503
+during lead inference. No candidate was deployed.

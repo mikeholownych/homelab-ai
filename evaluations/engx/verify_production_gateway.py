@@ -79,7 +79,7 @@ def main():
         if not evidence["passed"]:
             raise RuntimeError(json.dumps(evidence, sort_keys=True))
         completions.append(evidence)
-    print(json.dumps({**appliance, "gateway_workers": workers,
+    print(json.dumps({**appliance, "gateway_workers": workers, "replaced_model": replaced["model"],
                       "completions": completions, "tls_verified": True, "production_verified": True}))
 
 

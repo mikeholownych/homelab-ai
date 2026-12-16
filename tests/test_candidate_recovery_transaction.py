@@ -21,6 +21,13 @@ recovery = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(recovery)
 
 
+def production_probes():
+    models = ("engineering/lead", "engineering/deep", "engineering/minicpm5")
+    return [{"model": model, "observed_model": model, "passed": True,
+             "finish_reason": "stop", "content_chars": 5, "request_sha256": str(i) * 64}
+            for i, model in enumerate(models)]
+
+
 @unittest.skipUnless(ANSIBLE, "requires Ansible")
 class DurableRecovery(unittest.TestCase):
     def setUp(self):
@@ -120,7 +127,7 @@ print('fixture : ok=1 changed=0 unreachable=0 failed=0 skipped=0')
                     appliance_verified=True, tls_verified=True, production_verified=True,
                     registry_sha256="a" * 64, kernel="fixture", gateway_release="/fixture",
                     services={"fixture.service": {"ActiveState": "active", "MainPID": pid}},
-                    completions=[{"passed": True}])))
+                    replaced_model="engineering/minicpm5", completions=production_probes())))
                 self.assertEqual(recovery.verified_evidence(path), valid)
 
     def test_production_evidence_required_before_swap_and_after_restore(self):
@@ -137,7 +144,22 @@ print('fixture : ok=1 changed=0 unreachable=0 failed=0 skipped=0')
             appliance_verified=True, tls_verified=True, production_verified=True,
             registry_sha256="a" * 64, kernel="fixture", gateway_release="/fixture",
             services={"fixture.service": {"ActiveState": "active", "MainPID": "1"}},
-            completions=[{"passed": True}])))
+            replaced_model="engineering/minicpm5", completions=production_probes())))
+        valid = json.loads(baseline.read_text())
+        lead, deep, direct = valid["completions"]
+        for probes in ([{"passed": True}], [lead, deep], [lead, direct], [lead, deep, lead],
+                       [lead, deep, dict(direct, observed_model="other")],
+                       [lead, deep, dict(direct, request_sha256=lead["request_sha256"])],
+                       [lead, deep, dict(direct, finish_reason="length")]):
+            with self.subTest(probes=probes):
+                baseline.write_text(json.dumps(dict(valid, completions=probes)))
+                self.assertFalse(recovery.verified_evidence(baseline))
+        baseline.write_text(json.dumps(dict(valid, completions=[lead, deep])))
+        result = self.run_tool("run", *args)
+        self.assertEqual(result.returncode, 4)
+        self.assertEqual(calls.read_text().splitlines(), ["baseline"])
+        calls.unlink()
+        baseline.write_text(json.dumps(valid))
         result = self.run_tool("run", *args)
         self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
         self.assertEqual(self.record()["phase"], "verification_failed")
