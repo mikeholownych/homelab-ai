@@ -4761,3 +4761,12 @@ Each manifest and Ansible run matched its controller checkout at
 run targeted its own host, exited zero and finalized as complete.
 This closes scheduled reconciliation for 74aee9ef only. The staged Loom
 revision b67a266d was outside these runs.
+
+### B12 candidate failure execution replay on 16 December 2026
+
+At dfa89489, `PATH="$PWD/.venv/bin:$PATH" timeout 360 .venv/bin/python -m pytest tests/test_candidate_failure_execution.py -q --tb=short -W error -n 3`
+passed all 15 tests and 15 subtests in 99.88 seconds (exit 0).
+This resolves the incomplete 150-second run. The localhost fixtures
+copy the production play and substitute roles (tests/test_candidate_failure_execution.py:25–45).
+Controller interruption and explicit recovery were exercised locally
+(lines 310–345). Fresh live baseline and restoration receipts remain open.
