@@ -2008,3 +2008,32 @@ failed all six on d644d6b3 and passed all six on its child 345bf96.
 The unmodified checkout passed all 42 cases with
 `.venv/bin/pytest tests/test_gateway_restore_qualification.py -q --tb=short`.
 These are local results. Installed acceptance and independent review remain open.
+
+### D281–D283 exporter replay through 3d76e3f6
+
+Export roles/vault_snapshot_backup from 83b9e1b9 and d644d6b3 into
+separate directories. Use tests/test_vault_snapshot_backup.py from
+3d76e3f6 with simulated Vault and SMB. Exclude the early helper-based
+attempt because the parent lacks export_snapshot. In temporary copies
+route the seven invalid data cases at line 93 through export_response(data)
+to exercise main on both revisions. Assert len(data) > 1024 for each.
+The missing state case originally passed the old size check's rejection
+path, so add a hex ID from 2048 random bytes to the otherwise unchanged
+metadata before calculating its checksum to exercise the larger archive.
+
+`python -m pytest tests/test_vault_snapshot_backup.py -q --tb=short -k 'interrupted_same_second or reject_invalid_snapshot or environment_matches'`
+gave nine failures and one pass on the parent and ten passes on d644d6b3.
+
+- D281 (line 180) left one remote key after an interrupted second upload.
+  The fix preserved the first object and used a separate key for the partial upload.
+- D282 (line 93) accepted JSON, bad digest, bad size, missing checksums,
+  absent metadata, absent state and truncated gzip. The fix rejected all
+  seven before encryption or upload.
+- D283 (line 100) passed the default path control but ignored the custom
+  directory. After correction both renders matched all four destinations
+  at roles/vault_snapshot_backup/tasks/main.yml:39,48,59,70.
+
+The unchanged checkout passed 21 tests with
+`.venv/bin/pytest tests/test_vault_snapshot_backup.py -q --tb=short`.
+This replay used no real credentials or NAS. Independent review and
+installed restore acceptance remain open.
