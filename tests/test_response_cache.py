@@ -249,10 +249,12 @@ def test_loom_dependency_restart_notifications(tmp_path):
     assert not marker.exists()
 
     unit_marker = tmp_path / "restart.pending.unit"
-    for failure in ("restart_failed", "reload_failed"):
+    for failure in ("reload_failed", "restart_failed"):
         cmd[-1] = json.dumps(dict(variables, unit_changed=True, **{failure: True}))
         run = subprocess.run(cmd, cwd=tmp_path, env=env, text=True, capture_output=True, timeout=30)
         assert run.returncode != 0 and "observed-reload" in run.stdout
+        actions = ["reload"] if failure == "reload_failed" else ["reload", "restarted"]
+        assert re.findall(r"observed-(\w+)", run.stdout) == actions
         retained = unit_marker.is_file()
         for expected in (["reload", "restarted"], []):
             cmd[-1] = json.dumps(variables)

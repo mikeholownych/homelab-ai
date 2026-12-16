@@ -305,3 +305,10 @@ playbooks/vllm-top-fleet.yml:41–58 must preserve the binary and certificate
 pattern as separate complete arguments even when HOME contains spaces.
 Check the installed unit with systemd-analyze verify where available,
 without starting a service. Repeat the existing installation checks.
+
+D030 reload failure ordering. XERJ loomfixd03082147 located the Loom
+validation block at main.yml:23 in the reference. The current unit change
+notifies both handlers at roles/hrx_loom/tasks/main.yml:293–302.
+With forced handlers, a failed reload must prevent restarting against
+the previous definition. Retain the pending transition for a verified retry.
+Check the exact handler sequence for each failure.
