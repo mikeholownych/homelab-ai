@@ -338,3 +338,25 @@ D041). Applying 3308f81a as well reproduced the proposed evaluator exactly.
 In the 85ad6a3f archive, `python -m pytest tests/test_single_host_qualification.py -q --tb=short -W error -vv`
 passed all 80 cases. No live soak ran. Controller promotion and independent
 review remain open.
+
+### D063 worker watchdog exit behavior on 16 December
+
+The loaded aihost-worker-watchdog.service points to snapshot.release-hglk042q
+and is inactive and disabled as configured by playbooks/reconcile-controller.yml:14.
+It is separate from aihost-watchdog.service. No service state changed.
+A copy of its installed code passed the four current tests selected by
+`-k 'once_exit or once_fails or continuous_watchdog'` at
+tests/test_worker_watchdog.py:476–515,610–616. In a 52f30619 archive,
+`python -m pytest tests/test_worker_watchdog.py -q --tb=short -W error -vv`
+passed all 64 cases.
+
+Separate Python subprocesses invoked scripts.worker_watchdog as __main__
+with --once, a temporary token and mocked HTTP, without --apply. Both the
+installed and proposed modules returned 0 with a dry-run record matching
+the evidence file and 1 for either a cycle error or evidence append failure.
+Only the exception type appeared on failure. Empty metrics produced no
+record, so the append check used a synthetic 500-second stall and a directory
+as the output path. The continuous retry check used a mocked clock.
+
+All 40 B20 reports now have replay evidence. Controller promotion, remaining
+runner rollout and independent review are separate outstanding checks.
