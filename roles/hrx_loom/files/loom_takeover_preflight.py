@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import math
 import socket
@@ -10,6 +11,25 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+from pathlib import Path
+
+
+def _gateway_health(
+    port: int, token_path: Path = Path("/etc/local-ai/orchestrator/clients/operator.token")
+) -> tuple[int | None, dict | None]:
+    # Direct loopback connection keeps the bearer out of proxies and redirects.
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+    try:
+        token = token_path.read_text(encoding="ascii").strip()
+        if not token or not token.isprintable() or " " in token:
+            return None, None
+        connection.request("GET", "/health?strict=true", headers={"Authorization": f"Bearer {token}"})
+        response = connection.getresponse()
+        return response.status, json.load(response) if response.status == 200 else None
+    except (OSError, ValueError, http.client.HTTPException):
+        return None, None
+    finally:
+        connection.close()
 
 
 def _get_json(url: str, timeout: float = 3.0) -> tuple[int | None, dict | None]:
@@ -211,7 +231,7 @@ def qualify(
     legacy_units: list[str],
     gpu_busy_path: str,
 ) -> dict:
-    health_status, health = _get_json(f"http://127.0.0.1:{gateway_port}/health?strict=true")
+    health_status, health = _gateway_health(gateway_port)
     try:
         with open(gpu_busy_path, encoding="ascii") as source:
             gpu_busy = int(source.read().strip())
