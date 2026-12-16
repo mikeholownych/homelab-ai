@@ -19,6 +19,20 @@
   become: false
   no_log: true
 
+- name: Record verified candidate readmission before releasing any drain
+  ansible.builtin.copy:
+    dest: "{{ candidate_fence_file }}"
+    mode: "0600"
+    content: >-
+      {{ dict(identity=candidate_fence_identity, owned=r5_owned, targets=r5_targets,
+              readmitting=true) | to_json }}
+  delegate_to: localhost
+  become: false
+  when:
+    - r5_gateway | bool
+    - orchestrator_gateway_candidate_fenced | default(false) | bool
+    - candidate_fence_file is defined
+
 - name: Readmit only the verified R5 targets
   ansible.builtin.uri:
     headers:

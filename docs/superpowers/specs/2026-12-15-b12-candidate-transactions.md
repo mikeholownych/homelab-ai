@@ -464,3 +464,19 @@ interpreter running -m pytest -W error tests/test_worker_drain_contract.py
 Fast gate limit after setup consumed 164 seconds. Allow 25 minutes for
 the job with identical selection, preserving individual test timeouts.
 Hosted confirmation remains required.
+
+### Interrupted readmission
+
+After fresh release and membership proof and before the first conditional
+undrain, replace the transfer receipt with a private readmission intent.
+An absent retry observing mixed admission must retain unchanged closed
+workers, reacquire only active workers under a new acquisition ID and
+prove aggregate idle before worker mutation. Reject changed stamps or
+membership before another POST. Never replay a completed transfer.
+
+XERJ r5stampfb2645 query r5_open located r5_restore.yml:33. At fa0aaca0
+test_interrupted_candidate_readmission failed because the pre-POST
+receipt was absent. tasks/r5_restore.yml:21 now records readmission
+after the freshness check. .venv/bin/pytest tests/test_reconcile_reload_gates.py
+-q --tb=short passed 26 tests, including real Ansible receipt creation
+and simulated mixed membership with a changed ownership control.

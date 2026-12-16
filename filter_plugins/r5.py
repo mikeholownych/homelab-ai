@@ -2,6 +2,7 @@
 
 import hashlib
 import re
+import secrets
 from datetime import datetime
 from math import isfinite
 from typing import Any
@@ -97,6 +98,18 @@ def r5_matches_receipt(saved: dict, identity: dict, response: dict) -> bool:
 
 def r5_resume_transfer(saved: dict, identity: dict, response: dict) -> dict:
     """Select the live side without inferring ownership from timestamps alone."""
+    if saved.get("readmitting") is True:
+        targets, owned = saved["targets"], saved["owned"]
+        view = response["json"]
+        if (saved["identity"] != identity or not isinstance(owned, dict)
+                or sorted(owned) != sorted(targets) or sorted(targets) != sorted(r5_members(view))):
+            raise ValueError("changed readmission identity or membership")
+        retained = {key: stamp for key, stamp in owned.items()
+                    if view["workers"][key]["drain"]["state"] != "active"}
+        checkpoint = {"identity": identity, "targets": targets, "owned": retained,
+                      "acquisition": secrets.token_hex(16)}
+        r5_pending_drains(checkpoint, identity, response)
+        return checkpoint
     if "transfer" not in saved:
         return saved
     pending = saved["transfer"]
