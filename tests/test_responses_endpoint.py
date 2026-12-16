@@ -678,7 +678,8 @@ def test_invalid_delta_preserves_partial_output(gateway, bad):
     assert item["content"][0]["text"] == "valid"
 
 
-@pytest.mark.parametrize("conflict", ["error", "refusal", "tool_calls", "function_call", "role", "multiple"])
+@pytest.mark.parametrize("conflict", ["error", "choice_error", "message_error", "refusal",
+                                      "tool_calls", "function_call", "role", "multiple"])
 def test_compaction_rejects_contradictory_stopped_summary(gateway, conflict):
     client, complete = gateway
     message = {"content": "summary"}
@@ -686,6 +687,10 @@ def test_compaction_rejects_contradictory_stopped_summary(gateway, conflict):
     chat = {"choices": [choice]}
     if conflict == "error":
         chat["error"] = {"message": "provider failure"}
+    elif conflict == "choice_error":
+        choice["error"] = {"message": "provider failure"}
+    elif conflict == "message_error":
+        message["error"] = {"message": "provider failure"}
     elif conflict == "multiple":
         chat["choices"].append(choice)
     else:
@@ -823,3 +828,23 @@ def test_busy_save_after_completion_without_history(persistent_gateway, monkeypa
     assert data["status"] == "completed" and data["store"] is False
     assert [part["text"] for item in data["output"] if item["type"] == "message"
             for part in item["content"]] == ["ok"]
+
+
+@pytest.mark.parametrize("level", ["envelope", "choice", "message", None])
+def test_summary_provider_does_not_discard_errors(monkeypatch, level):
+    from orchestrator_runtime.runtime import OpenAIProviderAdapter, ProviderError
+
+    message = {"role": "assistant", "content": "summary"}
+    choice = {"index": 0, "finish_reason": "stop", "message": message}
+    envelope = {"choices": [choice]}
+    if level:
+        target = {"envelope": envelope, "choice": choice, "message": message}[level]
+        target["error"] = {"message": "provider failure"}
+    adapter = OpenAIProviderAdapter("http://127.0.0.1:9", "")
+    monkeypatch.setattr(adapter, "_send", lambda *args: (200, json.dumps(envelope).encode()))
+    request = {"messages": [{"role": "user", "content": "summarize"}]}
+    if level:
+        with pytest.raises(ProviderError):
+            adapter.complete(request, timeout=1)
+    else:
+        assert adapter.complete(request, timeout=1)["content"] == "summary"

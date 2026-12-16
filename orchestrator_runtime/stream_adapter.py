@@ -256,6 +256,8 @@ class OpenAIProviderAdapter:
             body = json.loads(raw.decode(), object_pairs_hook=_unique_fields)
         except (ValueError, UnicodeDecodeError) as error:
             raise ProviderError(f"provider request failed: {error}") from error
+        if not isinstance(body, dict) or body.get("error") is not None:
+            raise ProviderError("invalid provider completion envelope")
         choices = body.get("choices")
         if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
             raise ProviderError("provider returned a choice count outside the gateway n=1 contract")
@@ -263,6 +265,8 @@ class OpenAIProviderAdapter:
         if type(choice.get("index")) is not int or choice["index"] != 0:
             raise ProviderError("provider returned a missing or non-zero choice index for the gateway n=1 contract")
         message = choice.get("message") or {}
+        if choice.get("error") is not None or not isinstance(message, dict) or message.get("error") is not None:
+            raise ProviderError("invalid provider completion message")
         content = message.get("content")
         output = {
             "content": content if isinstance(content, str) else "",

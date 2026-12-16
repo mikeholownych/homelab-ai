@@ -382,6 +382,7 @@ class Compaction(Response):
         choice = choices[0]
         message = choice.get("message")
         if (choice.get("finish_reason") != "stop" or not isinstance(message, dict)
+                or choice.get("error") is not None or message.get("error") is not None
                 or message.get("role", "assistant") != "assistant" or message.get("refusal") is not None
                 or message.get("tool_calls") not in (None, []) or message.get("function_call") is not None
                 or not isinstance(message.get("content"), str) or not message["content"].strip()):
