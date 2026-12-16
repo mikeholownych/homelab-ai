@@ -308,3 +308,20 @@ vllm-top binary matched the previous build byte for byte and both rendered
 units passed systemd verification. These checks cover preparation only.
 They do not establish controller activation or live commissioning, storage
 changes or tuning on either host.
+
+### Scheduled coverage at a26d5e28
+
+Both rendered controllers select reconcile.yml. At playbooks/reconcile.yml:6–19
+that play imports inference and records a stamp. The roles at
+playbooks/inference.yml:174–212 omit the B13 roles. A successful scheduled
+stamp therefore cannot verify these changes on either host.
+
+Production ansible-inventory --host resolved storage_lvm.enabled and
+features.os_tuning to true on both targets. See inventory/production/host_vars/
+ai-5820-01.yml:29,64–65 and ai-ms-s1-max-01.yml:32,424–425.
+Storage applies through playbooks/baseline.yml:44–51 and tuning through
+playbooks/site.yml:69–72. Neither is dormant. The separate validation path
+at playbooks/validate.yml:17–37 selects inventory, classification, tuning
+discovery and aggregation with tuning mutations disabled. Keep live storage
+and tuning acceptance separate from that path and from the commissioning
+evidence checks at playbooks/commission.yml:418–448.
