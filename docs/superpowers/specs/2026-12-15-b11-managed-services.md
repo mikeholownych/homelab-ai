@@ -343,3 +343,18 @@ serving after two seconds even though the client could still be starting.
 Keep the fixture serving until the subprocess exits and stop it on failure.
 A 2.25 second shell startup delay must still allow exactly one direct
 request. Preserve the production curl deadline at roles/inference_service/tasks/main.yml:222–225.
+
+### Container worker health fixture lifetime
+
+At e4fd0ab3 tests/test_worker_drain_contract.py:521–568 accepts requests
+for two seconds while the subprocess has six seconds to finish. Require
+exactly one direct health request after a 2.25 second startup delay and
+zero requests when the service is inactive. Keep the restart marker gate
+at roles/llama_cpp_container/tasks/start_worker.yml:157–186 unchanged.
+Scoped XERJ lookup missed the test symbol. Verified both paths locally.
+
+With BASH_ENV delaying the active shell by 2.25 seconds, the HTTP 200
+node raised TimeoutExpired at e4fd0ab3 and passed in 3.16 seconds with
+the listener running until client completion. PYTHONPATH=. PYTHONWARNINGS=error
+timeout 150 .venv-gateway-test/bin/python -m pytest tests/test_worker_drain_contract.py -q --tb=short -W error
+passed all 32 tests. No production timeout or service behavior changed.

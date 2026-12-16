@@ -540,7 +540,6 @@ def test_worker_health_requires_direct_http_200(status, tmp_path):
     assert TASKS.index(probe) < TASKS.index(task("Clear pending worker restart"))
     script = probe["ansible.builtin.command"]["argv"][-1]
     with HTTPServer(("127.0.0.1", 0), Health) as server:
-        server.timeout = 2
         worker = {"service_name": "fixture.service", "port": server.server_port}
         templates = Environment(undefined=StrictUndefined)
         templates.filters["quote"] = FilterModule().filters()["quote"]
@@ -554,15 +553,20 @@ def test_worker_health_requires_direct_http_200(status, tmp_path):
         proxy = f"http://127.0.0.1:{server.server_port}" if status == 503 else ""
         env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", HOME=str(tmp_path),
                    NO_PROXY="", no_proxy="", http_proxy=proxy, HTTP_PROXY=proxy, ALL_PROXY="", all_proxy="")
-        for active_rc in ("1", "0"):
-            if active_rc == "0":
-                thread = threading.Thread(target=server.handle_request)
-                thread.start()
-            result = subprocess.run(["/bin/bash", "-c", rendered], env=dict(env, ACTIVE_RC=active_rc),
-                                    timeout=6, capture_output=True)
-            if active_rc == "1":
-                assert result.returncode == 42
-            else:
-                thread.join(timeout=3)
-                assert paths == ["/health"]
-                assert (result.returncode == 0) == (status == 200)
+        # Keep the listener alive through shell startup and observe both service states.
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05})
+        thread.start()
+        try:
+            for active_rc in ("1", "0"):
+                result = subprocess.run(["/bin/bash", "-c", rendered], env=dict(env, ACTIVE_RC=active_rc),
+                                        timeout=6, capture_output=True)
+                if active_rc == "1":
+                    assert result.returncode == 42
+                    assert paths == []
+                else:
+                    assert paths == ["/health"]
+                    assert (result.returncode == 0) == (status == 200)
+        finally:
+            server.shutdown()
+            thread.join(timeout=3)
+            assert not thread.is_alive()
