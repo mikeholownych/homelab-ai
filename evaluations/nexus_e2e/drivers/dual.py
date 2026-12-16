@@ -46,8 +46,14 @@ PAIRINGS = {
 
 def parse_findings(text: str) -> list[dict]:
     """Extract a JSON list of findings from reviewer text."""
+    def unique_fields(pairs: list[tuple[str, object]]) -> dict:
+        fields = dict(pairs)
+        if len(fields) != len(pairs):
+            raise ValueError("duplicate review field")
+        return fields
+
     fence = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text.strip(), re.S)
-    data = json.loads(fence.group(1) if fence else text)
+    data = json.loads(fence.group(1) if fence else text, object_pairs_hook=unique_fields)
     if not isinstance(data, list):
         raise ValueError("expected a findings array")
     findings = []
@@ -66,20 +72,20 @@ def parse_findings(text: str) -> list[dict]:
 
 
 def missing_declaration(claim: str, content: str) -> str | None:
-    match = re.search(
-        r"\b(?:missing|undefined|no)\s+(?:function|class)\s+`?([a-z_]\w*)\b"
-        r"|\b(?:function|class)\s+`?([a-z_]\w*)`?\s+(?:is\s+)?(?:missing|undefined|never defined)\b",
-        claim, re.I,
-    )
+    declaration = r"(function|class)\s+(?:named\s+)?`?([a-z_]\w*)\b"
+    match = re.search(r"\b(?:missing|undefined|no)\s+" + declaration, claim, re.I)
+    if not match:
+        match = re.search(r"\b" + declaration + r"`?\s+(?:is\s+)?(?:missing|undefined|never defined)\b", claim, re.I)
     if not match:
         return None
-    name = match.group(1) or match.group(2)
+    kind, name = match.groups()
+    node_types = (ast.ClassDef,) if kind.lower() == "class" else (ast.FunctionDef, ast.AsyncFunctionDef)
     try:
         tree = ast.parse(content)
     except SyntaxError:
         return None
     for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.name == name:
+        if isinstance(node, node_types) and node.name == name:
             return None
     return name
 

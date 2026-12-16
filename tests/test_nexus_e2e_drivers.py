@@ -240,3 +240,21 @@ def test_simultaneous_archive_claims_are_exclusive_per_arm(tmp_path):
     assert results.count(None) == 1
     assert tmp_path / "packets" / "dual-lead-deep" in results
     assert bon.reserve_packets(tmp_path, "bon3-lead").is_dir()
+
+
+def test_duplicate_review_claim_cannot_hide_finding(monkeypatch):
+    reply = response('[{"file":"app.py","claim":"TODO","claim":"unrelated"}]')
+    rec = evaluate(monkeypatch, reply)
+    assert not rec["accepted"]
+    assert not rec["review"]["ran"] and rec["review"]["clean"] is None
+
+
+@pytest.mark.parametrize("claim,missing", [
+    ("Missing function named Fetch", None),
+    ("Missing function named `Get`", "Get"),
+    ("Missing class Fetch", "Fetch"),
+    ("Function Client is missing", "Client"),
+    ("Class Client is missing", None),
+])
+def test_declaration_kind_and_name(claim, missing):
+    assert dual.missing_declaration(claim, BODY + "class Client: pass\n") == missing

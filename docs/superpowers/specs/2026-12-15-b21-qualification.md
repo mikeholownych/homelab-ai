@@ -371,3 +371,10 @@ best_of_n.py:106–126 report task counts and repetitions. When present,
 require positive integer dimensions consistent with the measured trials
 and each task denominator. Compare the same task IDs across all supplied
 per-task breakdowns, including repair. Allow differing replication counts.
+
+### D122 and D125 findings interpretation
+
+XERJ returned no scoped snapshot match. In evaluations/nexus_e2e/drivers/dual.py:47–83
+reject duplicate JSON fields before grading. A missing declaration claim must
+match both the symbol spelling and declaration kind. Interpret "named" as a
+qualifier when followed by a name. Preserve async function recognition.
