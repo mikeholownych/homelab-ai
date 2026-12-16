@@ -129,6 +129,27 @@ def test_committed_dashboards_match_the_generator_and_are_well_formed():
             assert panel["targets"], panel["title"]
 
 
+def test_loom_age_uses_plotted_time_even_when_evaluator_repeats_samples():
+    board = json.loads((OBS / "grafana/dashboards/aihost-host.json").read_text())
+    panel = next(p for p in board["panels"] if p["title"] == "Loom telemetry scrape age")
+    target, = panel["targets"]
+    assert target["range"] and target["expr"] == "aihost_hrx_loom_metrics_scrape_timestamp_seconds * 1000"
+    transform, = panel["transformations"]
+    assert transform["id"] == "calculateField"
+    options = transform["options"]
+    assert options["mode"] == "binary" and options["replaceFields"] and options["timeSeries"]
+    binary = options["binary"]
+    assert binary["operator"] == "-"
+    assert binary["left"]["matcher"] == {"id": "byName", "options": "Time"}
+    assert binary["right"]["matcher"] == {"id": "byName", "options": target["legendFormat"]}
+    assert panel["fieldConfig"]["defaults"]["unit"] == "ms"
+    samples = [(30, 0), (45, 0), (60, 0), (75, 70)]
+    scale = int(target["expr"].split()[-1])
+    frames = [{"Time": t * 1000, target["legendFormat"]: attempt * scale} for t, attempt in samples]
+    left, right = (binary[side]["matcher"]["options"] for side in ("left", "right"))
+    assert [frame[left] - frame[right] for frame in frames] == [30000, 45000, 60000, 5000]
+
+
 def test_hrx_loom_dashboard_and_template_alerts_cover_live_engine_telemetry():
     host_dashboard = json.loads((OBS / "grafana/dashboards/aihost-host.json").read_text())
     panel_exprs = {target["expr"] for panel in host_dashboard["panels"] for target in panel.get("targets", [])}
@@ -139,7 +160,7 @@ def test_hrx_loom_dashboard_and_template_alerts_cover_live_engine_telemetry():
     outcome = next(panel for panel in host_dashboard["panels"] if panel.get("title") == "Loom telemetry scrape outcome")
     age = next(panel for panel in host_dashboard["panels"] if panel.get("title") == "Loom telemetry scrape age")
     assert outcome["fieldConfig"]["defaults"]["unit"] == "short"
-    assert age["fieldConfig"]["defaults"]["unit"] == "s"
+    assert age["fieldConfig"]["defaults"]["unit"] == "ms"
 
     template = (ROOT / "roles/observability/templates/vmalert-recording-rules.yml.j2").read_text()
     for alert in ("HRXLoomMetricsScrapeFailed", "HRXLoomMetricsScrapeStale", "HRXLoomMetricsBridgeMissing"):

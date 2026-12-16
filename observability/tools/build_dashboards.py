@@ -295,8 +295,24 @@ def host() -> dict:
                   ("loom_serve_model_output_tokens_total", "output {{model}}")], unit="short")
     b.timeseries("Loom telemetry scrape outcome", "1 means the local textfile bridge received a valid Loom metrics payload; 0 means the bridge ran but could not collect it. Missing series means the bridge itself is not being scraped.",
                  [("aihost_hrx_loom_metrics_scrape_success", "scrape success")], unit="short", min_=0, max_=1)
-    b.timeseries("Loom telemetry scrape age", "Seconds since the latest local scrape attempt. A fresh timestamp with success=0 indicates the bridge ran but could not collect a valid Loom metrics payload.",
-                 [("time() - aihost_hrx_loom_metrics_scrape_timestamp_seconds", "scrape age")], unit="s", min_=0)
+    # VictoriaMetrics may repeat the last evaluated value at the live edge.
+    # Grafana's Time field tracks the plotted timestamp in milliseconds.
+    b.timeseries("Loom telemetry scrape age",
+                 "Elapsed time from the latest observed scrape attempt to each plotted point. "
+                 "A fresh attempt with success=0 means collection failed. Missing data means age is unknown.",
+                 [("aihost_hrx_loom_metrics_scrape_timestamp_seconds * 1000", "attempt ms")],
+                 unit="ms", min_=0, no_data_text="No scrape timestamp")
+    b.panels[-1]["transformations"] = [{
+        "id": "calculateField",
+        "options": {
+            "mode": "binary", "alias": "scrape age", "replaceFields": True, "timeSeries": True,
+            "binary": {
+                "left": {"matcher": {"id": "byName", "options": "Time"}},
+                "operator": "-",
+                "right": {"matcher": {"id": "byName", "options": "attempt ms"}},
+            },
+        },
+    }]
 
     b.row("Host Disk, Network and Services")
     b.timeseries("Filesystem free space", "Free share of the root and local-ai model filesystems.",

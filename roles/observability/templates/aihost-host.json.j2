@@ -1550,7 +1550,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
-      "description": "Seconds since the latest local scrape attempt. A fresh timestamp with success=0 indicates the bridge ran but could not collect a valid Loom metrics payload.",
+      "description": "Elapsed time from the latest observed scrape attempt to each plotted point. A fresh attempt with success=0 means collection failed. Missing data means age is unknown.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -1562,7 +1562,8 @@
             }
           },
           "min": 0,
-          "unit": "s"
+          "noDataText": "No scrape timestamp",
+          "unit": "ms"
         },
         "overrides": []
       },
@@ -1589,13 +1590,39 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "time() - aihost_hrx_loom_metrics_scrape_timestamp_seconds",
-          "legendFormat": "scrape age",
+          "expr": "aihost_hrx_loom_metrics_scrape_timestamp_seconds * 1000",
+          "legendFormat": "attempt ms",
           "range": true,
           "refId": "A"
         }
       ],
       "title": "Loom telemetry scrape age",
+      "transformations": [
+        {
+          "id": "calculateField",
+          "options": {
+            "alias": "scrape age",
+            "binary": {
+              "left": {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Time"
+                }
+              },
+              "operator": "-",
+              "right": {
+                "matcher": {
+                  "id": "byName",
+                  "options": "attempt ms"
+                }
+              }
+            },
+            "mode": "binary",
+            "replaceFields": true,
+            "timeSeries": true
+          }
+        }
+      ],
       "type": "timeseries"
     },
     {
