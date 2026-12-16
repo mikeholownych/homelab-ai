@@ -478,6 +478,7 @@ def test_lost_candidate_acknowledgement(tmp_path, transport):
 def test_lost_ack_controller_recovery(tmp_path):
     import json
     import subprocess
+    import sys
 
     from tests.test_tiered_quotas import drain_runtime
 
@@ -503,7 +504,7 @@ def test_lost_ack_controller_recovery(tmp_path):
                          "request_id": close["ansible.builtin.uri"]["headers"]["X-AIHost-Drain-ID"]},
                 "tasks": tasks}
         path.write_text(yaml.safe_dump([play]))
-        result = subprocess.run([root / ".venv/bin/ansible-playbook", "-i", "localhost,", "-c", "local", path],
+        result = subprocess.run([Path(sys.executable).with_name("ansible-playbook"), "-i", "localhost,", "-c", "local", path],
                                 cwd=root, capture_output=True, text=True, check=False, timeout=30)
         assert result.returncode == 0, result.stdout
         return json.loads(receipt.read_text())

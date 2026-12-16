@@ -442,3 +442,25 @@ a missing response from disposable gateway state. PATH="$PWD/.venv/bin:$PATH"
 .venv/bin/pytest tests/test_worker_drain_contract.py -q --tb=short
 passed 28 tests. Desired release digest
 442f1a78d1bf59a1226e777d6022dd7e8adde73ef7b4d218826a7799fc0efbb4.
+
+### Installed acceptance and isolated CI on 16 December
+
+At 32882bb3 MS-S1 and T5820 accepted the 442f1a78 release above.
+The orchestrator plays reported 106 and 111 successful tasks respectively.
+Both passed the protected PID, accepted journal, running directory and
+recomputed digest checks. The last 50 gateway journal entries on each
+host contained zero priority 3 or higher severity errors. Controller
+deployment reported 19 successful tasks. The three controller working
+directories matched 32882bb3 and all timers were active. The installed
+worker drain contract passed 28 tests. No production candidate swap occurred.
+
+Given only the locked gateway test environment, recovery must use the
+Ansible executable alongside the interpreter, as at
+tests/test_worker_drain_contract.py:373. Job 153057963152 failed at
+line 506 on a missing controller .venv. A clean export reproduced the
+same error. With the sibling executable, PYTHONPATH=. and the gateway
+interpreter running -m pytest -W error tests/test_worker_drain_contract.py
+-q --tb=short, all 28 passed. Job 153057963090 exhausted the 15-minute
+Fast gate limit after setup consumed 164 seconds. Allow 25 minutes for
+the job with identical selection, preserving individual test timeouts.
+Hosted confirmation remains required.
