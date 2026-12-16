@@ -651,3 +651,11 @@ verify_production_gateway.py:47 in the original snapshot. At 33af38bd line 22
 decodes all three HTTP response types. Given conflicting model or drain state
 keys, even when the final value matches inventory, reject the response before
 printing a success receipt. A single matching value must still pass.
+
+### D413–D414 physical lender identity
+
+XERJ candswap413885 search "replaces gateway worker" located candidate.yml:7.
+Given a matching production ID at playbooks/candidate.yml:39–54, require
+the proposed worker to use the lender's GPU before any role executes.
+A different ordinal must leave both configurations untouched. Matching
+ordinals permit the swap. Explicit return must remain available.

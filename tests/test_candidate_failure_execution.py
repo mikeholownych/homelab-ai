@@ -46,7 +46,7 @@ class CandidateFailureExecution(unittest.TestCase):
             "candidate": "fixture",
             "llama_cpp_container_digest": "sha256:" + "a" * 64,
             "fixture_state": str(self.state),
-            "llama_cpp_container_workers": {"lead": {"state": "started"},
+            "llama_cpp_container_workers": {"lead": {"gpu": 0, "state": "started"},
                                              "deep": {"state": "started"}},
             "orchestrator_gateway_workers": [
                 {"worker_id": "lead", "state": "started", "pool": "lead"},
@@ -54,7 +54,7 @@ class CandidateFailureExecution(unittest.TestCase):
             "orchestrator_gateway_model_aliases": {"engineering/lead": {"pool": "lead"}},
             "llama_cpp_container_candidate_profiles": {"fixture": {
                 "replaces": "lead", "replaces_gateway_worker_id": "lead",
-                "worker": {"state": "started"},
+                "worker": {"gpu": 0, "state": "started"},
                 "gateway_worker": {"worker_id": "candidate-fixture", "pool": "candidate",
                                    "runtime_image_digest": "sha256:" + "a" * 64}}},
         }
@@ -161,9 +161,10 @@ class CandidateFailureExecution(unittest.TestCase):
             ({"state": "stopped"}, {}),
             ({}, {"state": "stopped"}),
             ({}, {"role": "candidate"}),
+            ({"gpu": 1}, {}),
         ]:
             with self.subTest(worker=worker, gateway=gateway):
-                self.variables["llama_cpp_container_workers"]["lead"] = {"state": "started", **worker}
+                self.variables["llama_cpp_container_workers"]["lead"] = {"gpu": 0, "state": "started", **worker}
                 self.variables["orchestrator_gateway_workers"][0] = {
                     "worker_id": "lead", "state": "started", "pool": "lead", **gateway}
                 result = self.run_play()

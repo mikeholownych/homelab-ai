@@ -47,6 +47,8 @@
       ansible.builtin.assert:
         that:
           - lender.enabled | default(true) | bool
+          - lender.gpu | string is match("^[0-9]+$")
+          - _candidate_profile.worker.gpu | string == lender.gpu | string
           - lender.state | default('started') == 'started'
           - lender.worker_id | default(_candidate_profile.replaces) == _candidate_profile.replaces_gateway_worker_id
           - gateway_lender.state | default('started') == 'started'
