@@ -2612,3 +2612,39 @@ passed all 109 without the filter under a 60-second timeout, with one warning.
 
 The in-process client and simulated providers do not establish installed
 shutdown behavior. Independent review remains open.
+
+### B10 listener, shutdown and shadow replay through db932c3e
+
+Each isolated export used its own orchestrator_contract, orchestrator_runtime
+and orchestrator_gateway with db932c3e tests/test_gateway_platform.py,
+tests/fake_llama.py and tests/test_orchestrator_runtime.py. Line numbers
+below refer to tests/test_gateway_platform.py.
+
+`timeout 75 python -m pytest tests/test_gateway_platform.py -q --tb=short -W error -k 'listener_exit or sync_listener or shutdown or zero_grace or shadow'`
+gave 25 failures and two passes at 6133646f. All 27 passed at both
+345bf96a and db932c3e, including the shadow replan cases at 1383.
+
+- D351/D510 (1050–1076). Each listener position exited zero at baseline.
+  Both fixed exports ran cleanup once, stopped the peer and exited one.
+  roles/orchestrator_gateway/templates/orchestrator-gateway.service.j2:32
+  specifies Restart=on-failure. No systemd restart was exercised.
+- D354 (1079–1098). The remote listener omitted the body limit at baseline.
+  Both constructors now receive 2500000 bytes in the mocked sync setup.
+- D352/D353/D511 (933–944, 1101–1140, 1288–1294). Baseline dispatched
+  after shutdown, lost inflight accounting during validation and charging,
+  and failed the zero-grace idle check after completion. Fixed exports
+  refused dispatch, tracked both stages and recognized idle after return.
+- D377/D378 (1155–1183). Rejected submission previously raised RuntimeError
+  and streamed input yielded no comparison. Primary success now survives
+  rejection and a nonstreaming replay produces comparison evidence.
+- D379/D380 (1186–1204). Both changed arguments and changed finish reasons
+  previously counted as identical while equivalent outputs hashed differently.
+  Equality and hash checks now agree and both finish reasons are recorded.
+- D381 (1264–1285, 1338–1349). Repeated timeouts raised capacity to three
+  at baseline. The fixed limit was one after timeouts and in each of five
+  malformed output cases. No failed replay retained a reservation.
+- D382 (1207–1261). Baseline waited for admission and submitted three jobs.
+  Both fixed exports avoided waiting and limited submission to two jobs,
+  cancelling both at shutdown and releasing all reservations.
+
+Installed behavior and independent review remain open.
