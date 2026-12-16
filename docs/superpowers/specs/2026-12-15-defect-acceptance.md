@@ -4441,3 +4441,21 @@ Identical inputs produced identical outputs within this sample. The
 previous comparison had the opposite outcome with another probe ID.
 Neither prompt form reliably establishes readiness across IDs. Preserve
 the verifier and compare fresh IDs after the guarded Loom update.
+
+### D030 staged Loom takeover and rollback checks on 16 December 2026
+
+The b67a266d controller snapshot passed readiness validation. Both rendered
+controller units passed systemd-analyze verification and isolated Ansible
+rollback to the installed 74aee9ef units. The gateway artifact manifest
+remained identical (aa2ee767). Read-only Ansible SHA-256 checks matched
+the live gateway.env and systemd unit on both hosts to 74aee9ef. The
+b67a266d renders changed only the Loom card revision in each gateway.env.
+The MS-S1 service matched the candidate template after removal of the
+new revision comment and revision-specific model directory suffix.
+No managed files changed.
+
+With s pointing to the built b67a266d controller snapshot,
+`PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest "$s/tests/test_hrx_loom_takeover_preflight.py" -p no:cacheprovider -q --tb=short -W error`
+passed all ten cases. These tests do not establish live idleness or
+authorize a new worker PID baseline. Worker activation, live recovery and
+post-activation checks remain open.
