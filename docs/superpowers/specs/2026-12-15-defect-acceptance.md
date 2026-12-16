@@ -2558,3 +2558,13 @@ At 6133646f 23 failed and two passed. At 345bf96a and d8d12657 all 25 passed.
   while preserving the first waiter's preferred worker. All 59 tests in
   the checkout file passed. Both release pins and directories matched the
   computed artifact digest. Production rollout and concurrency checks remain open.
+
+### B09 D427 validation cancellation at 3dbd509
+
+Running `python -m pytest tests/test_gateway_failover.py -q --tb=short -W error -k capacity_recovery`
+failed all nine cases at 6133646f. At 345bf96a and 41555ad1 seven passed.
+Cancellation during validation returned success and raised capacity to three
+or reported rejection at two. Both verdicts now return cancellation at two.
+The next successful call restores capacity. All 42 cases passed without the
+filter in the checkout. Both inventory release directories and IDs matched
+the computed digest. Deployment and independent review remain open.
