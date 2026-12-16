@@ -1165,7 +1165,7 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D219 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_backup_retention_preserves_configured_key` verifies decryption after pruning with an archive-shaped key filename. `test_backup_clock_regression` decrypts the new report with eight future-dated copies. `test_backup_retention_ignores_unrelated_timestamp_lookalikes` failed before restricting pruning to regular files with valid timestamps (scripts/aihost-backup:18–26,52–56). Directory sync failure at publication now preserves all eight prior archives and the new link. tests/test_ops_dr.py:190–222 reproduced missing sync before the fix. All nine tests passed after the change. Implementation `a07afe2`. |
 | D284 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_ambiguous_health_never_invokes_init` confirms missing, non-boolean and absent health responses leave the CLI untouched (vault-init-handoff.py:143–151). Implementation `5ed07ca`. |
 | D285 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_blank_recovery_values_are_never_published` rejects blank shares and tokens before writing any file (vault-init-handoff.py:73–84). Implementation `5ed07ca`. |
-| D286 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_preflight_collision_preserves_other_writers_file` and `test_failed_publication_sync_preserves_reused_temporary_name` verify cleanup ownership. `test_recovery_publication_syncs_directory_after_each_rename` checks three ordered file and directory sync pairs. `test_resume_retries_failed_final_directory_sync` initially missed the second error. The retry now fails until sync succeeds and preserves all three inodes (vault-init-handoff.py:21–46,85–91). Two additional publication tests at tests/test_vault_post_init.py:460–490 reproduced a concurrent overwrite and missing filesystem capability check. All 25 tests passed after exclusive publication and preflight checks. Implementation `5ed07ca`. |
+| D286 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_preflight_collision_preserves_other_writers_file` and `test_failed_publication_sync_preserves_reused_temporary_name` verify cleanup ownership. `test_recovery_publication_syncs_directory_after_each_rename` checks three ordered file and directory sync pairs. `test_resume_retries_failed_final_directory_sync` initially missed the second error. The retry now fails until sync succeeds and preserves all three inodes (vault-init-handoff.py:21–46,85–91). Concurrent publication and preflight capability checks are covered at tests/test_vault_post_init.py:460,526. Implementation `5ed07ca`. |
 | D287 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_existing_records_need_no_bootstrap_files` makes no writes with an empty seed directory. `test_missing_seed_required_for_absent_record` fails before writing (vault-post-init.py:253–268 and playbooks/vault-post-init.yml:34–62). Implementation `5ed07ca`. |
 | D288 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_converge_unseals_realistic_http_503_then_continues` reports unseal as the only change and then reports no changes on repeat (vault-post-init.py:337–340,388–389). Implementation `5ed07ca`. |
 | D289 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_production_worker_roster` exposed duplicate worker2 when retired llama.cpp inventory remained. roles/vault_platform_credentials/templates/platform-credentials.json.j2:16–22 now filters stopped workers of both engines, retaining llama.cpp on 8002 and Strata on 8001. Implementation `6b2a724`. |
@@ -2057,3 +2057,27 @@ a changed marker and a reduced selection could proceed after interruption.
 remained red until 78a4c9d2 (line 595). Both passed at edde621f.
 `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_ops_dr.py -q --tb=short`
 passed all 20 cases locally. No production rotation or reload was performed.
+
+### Vault initialization replay through 786cc1c0
+
+Export roles/vault_post_init/files and playbooks/vault-post-init.yml
+from 70a92acb and 5ed07cad separately. Copy tests/test_vault_post_init.py
+from 786cc1c0 into both exports. Use mocked Vault responses, simulated
+CLI invocation and temporary private directories.
+
+`python -m pytest tests/test_vault_post_init.py -q --tb=short -k 'ambiguous_health or blank_recovery or recovery_publication_syncs or existing_records or missing_seed or converge_unseals'`
+produced five failures and one passing control on 70a92acb. All six
+passed on 5ed07cad. The focused replay excludes an unrelated mock setup
+failure from a wider selection because the parent lacks sync_directory.
+
+| ID | Test line | Parent failure | Corrected outcome |
+| --- | --- | --- | --- |
+| D284 | 443 | Missing initialized field invoked the init CLI mock | All ambiguous health fixtures stopped before CLI invocation |
+| D285 | 452 | Empty share accepted | Blank share or token rejected before publication |
+| D286 | 538 | Three file syncs without directory syncs | Each file sync followed by directory sync after publication |
+| D287 | 303,310 | Existing records required an absent gateway_client seed | Existing records required no writes. Absent records still required seed material on both revisions |
+| D288 | 253 | Successful unseal reported unchanged | Unseal counted once and repeat convergence reported unchanged |
+
+`.venv/bin/pytest tests/test_vault_post_init.py -q --tb=short` passed
+all 27 tests at 786cc1c0. This checks sync ordering without simulating
+power loss. Production recovery and independent review remain open.
