@@ -72,14 +72,15 @@
     - vllm_top_console_enabled | bool
     - not ansible_check_mode
 
-- name: Inspect shadow paths without following links
+# The stat module expands environment variables in paths. Match unlink's literal argv.
+- name: Identify shadow symlinks or regular files
   tags: [console_cleanup]
-  ansible.builtin.stat:
-    path: "{{ item }}"
-    follow: false
-    get_checksum: false
-    get_mime: false
-    get_attributes: false
+  ansible.builtin.command:
+    argv: [test, -L, "{{ item }}", -o, -f, "{{ item }}"]
+    expand_argument_vars: false
+  changed_when: false
+  failed_when: vllm_top_console_shadow_entries.rc not in [0, 1]
+  check_mode: false
   loop: "{{ vllm_top_console_shadow_paths }}"
   register: vllm_top_console_shadow_entries
   when: vllm_top_console_enabled | bool
@@ -95,7 +96,7 @@
     label: "{{ item.item }}"
   when:
     - vllm_top_console_enabled | bool
-    - item.stat.isreg | default(false) or item.stat.islnk | default(false)
+    - item.rc | default(1) == 0
   changed_when: true
 
 # command creates/removes use glob patterns. Check the literal manifest instead.
