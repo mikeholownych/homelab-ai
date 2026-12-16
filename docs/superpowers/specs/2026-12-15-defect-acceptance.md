@@ -3258,3 +3258,15 @@ passed all 27 current tests. The recorder at tests/test_operations_contract.py:2
 checked literal arguments, normalized trailing slashes, rejected empty paths
 and propagated exit 23 without appending success. This reconfirms the prior
 local replay in 2026-12-15-b22-observability.md:85. No transfer was attempted.
+
+### B22 D073–D075 monitoring replay at fba10171
+
+The 6133646 monitoring role failed all six current fixtures selected with
+-k 'sensor_loss or disabled_notifications or failed_gateway_scrape or invalid_gpu_limit'.
+At e509a1a4 the new D074 fixture emitted contradictory scrape results.
+roles/monitoring/files/write-textfile-metrics.sh:453–457 now rejects reserved
+samples and declarations. tests/test_monitoring_textfile_metrics.py:385–458
+also verifies recovery, muted notifications and invalid limits.
+sh -n roles/monitoring/files/write-textfile-metrics.sh passed.
+PATH="$PWD/.venv/bin:$PATH" timeout 90 .venv/bin/pytest tests/test_monitoring_textfile_metrics.py -q --tb=short
+passed all 20 offline tests. Deployment and independent review remain open.
