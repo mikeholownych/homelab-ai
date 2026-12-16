@@ -678,3 +678,19 @@ matched candidate-fix-3331e91a.release-38iu51na, both timers remained
 enabled and active and seven backup and watchdog checksums matched.
 No candidate swap occurred. Fresh live baseline and restoration evidence
 remain outstanding.
+
+### Installed candidate failure and restoration replay
+
+The loaded T5820 controller at 3331e91a supplied the Ansible environment
+and archive. The archived playbooks/candidate.yml matched the installed
+file byte for byte. With temporary HOME and the test file from bbab0f15,
+`timeout 360 "$s/.venv/bin/python" -m pytest tests/test_candidate_failure_execution.py -q --tb=short -W error`
+passed 15 tests and 15 subtests in 212.28 seconds.
+
+The localhost fixture checked inventory cleanup, inactivity before removal,
+lender GPU and digest mismatches, admission fencing, explicit restoration,
+and preservation of failure status after worker, gateway and post-swap
+faults. Controller interruption required explicit recovery. Lock contention
+and holder death were exercised locally (tests/test_candidate_failure_execution.py:110–389).
+File-backed roles replaced live services. This supplies no live baseline
+or appliance restoration receipt.
