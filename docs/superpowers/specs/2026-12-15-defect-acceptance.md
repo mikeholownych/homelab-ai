@@ -1925,3 +1925,28 @@ The controller installation passed 19 tasks with seven changes.
 Both reconciliation services and the watchdog resolved to 9d63eea8,
 with matching state.py and both host variable files. All three timers
 were active. This verifies local deployment independently of hosted CI.
+
+### Duplicate trigger checks through 5612a016
+
+- D046 and D402 (register lines 567 and 201) both delete a maximum lease
+  after a one-second rollback. In separate temporary directories, reserve
+  at 100 with ttl 7200 and check at 99. At 6133646 the check returned allow,
+  deleted the file and admitted scheduled execution. At 5612a016 it
+  returned skip, rejected scheduled execution, preserved identical lease
+  bytes and allowed expiry at 7300. See deployment_fence.py:117–130.
+  `.venv/bin/pytest tests/test_reliability_fence.py -q --tb=short`
+  passed 44 cases including tests/test_reliability_fence.py:251–256.
+- D159 and D005 (register lines 23 and 27) use the same undefined name in
+  the same commit branch. The six-case replay above at f1956c02 already
+  establishes this mapping.
+- D398 and D098 (register lines 191 and 173) differ in severity but share
+  the same false retry condition at 6133646 in
+  roles/reconcile_controller/tasks/main.yml:46–56. An unchanged checkout
+  and existing executable skip bootstrap regardless of prior failure.
+  tests/test_reconcile_reload_gates.py:191–207,241–260 creates that
+  executable before failing and checks four bootstrap calls over two
+  revisions with same-revision retries. This is a source comparison
+  using prior test evidence. Only the lease replay ran again here.
+
+These checks establish trigger equivalence. Independent acceptance and
+production deployment verification remain separate.
