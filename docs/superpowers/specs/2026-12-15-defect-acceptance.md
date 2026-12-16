@@ -4281,3 +4281,20 @@ executable instead hashed to
 Its installed ExecStart lacks the quoting at playbooks/vllm-top-fleet.yml:41–55.
 D012 requires a publisher update and fresh delivery checks. This read-only
 inspection did not exercise removal of files on production hosts.
+
+### B11 D012 installed publisher verification on 16 December 2026
+
+The production inventory did not select localhost. From the verified
+`74aee9ef` snapshot, the publisher-only invocation was
+`ansible-playbook -i localhost, -e "ansible_python_interpreter=$PWD/.venv/bin/python" playbooks/vllm-top-fleet.yml --limit localhost`.
+It reported seven successful tasks, three changes and zero failures.
+The previous binary, unit and CA files were backed up before the change.
+
+At 17:37:42 UTC the enabled publisher started as PID 1606191. Its running
+executable matched the snapshot byte for byte. ExecStart quoted both paths
+as specified in playbooks/vllm-top-fleet.yml:41–55. The last 50 entries
+requested returned 25 with no error priorities. Both fleet files postdated
+the restart. T5820 and MS-S1 reported ages of 3.70 and 3.64 seconds,
+respectively, each with three workers, three GPUs and zero errors.
+Managed tty1 PIDs 3905188 and 1741325 and unmanaged PIDs 1016294 and
+2282169 were unchanged. No remote console role ran.
