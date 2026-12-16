@@ -2761,3 +2761,19 @@ passed locally. Seven intervals of 129 seconds cover the configured 900
 seconds. This verifies the schedule without a live startup. yamllint and
 offline ansible-lint passed on the task file. Deployment, installed timing
 and independent review remain open.
+
+### B11 D163–D167 and D416–D420 worker replay at fdd6377
+
+At 0eaf2944 the health probe accepted HTTP 204, HTTP 302 and a proxy
+success for a worker returning HTTP 503. The loopback test at
+tests/test_worker_drain_contract.py:521–568 uses real curl and substitutes
+systemctl and runuser. roles/llama_cpp_container/tasks/start_worker.yml:157–190
+now requires direct HTTP 200 before marker removal when health checks are
+enabled. An inactive unit still returns 42.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 150 .venv/bin/python -m pytest tests/test_worker_drain_contract.py -q --tb=short -W error`
+passed all 32 cases including required drain credentials, conditional
+readmission, interrupted key and unit updates, retirement failure,
+GPU lending, idle checks and slot persistence. yamllint and offline
+ansible-lint passed on the task file. Production deployment, installed
+verification and independent review remain open.
