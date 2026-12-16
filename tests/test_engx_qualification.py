@@ -256,6 +256,8 @@ def test_structured_output_requires_no_tool_calls(calls, expected):
     '{"path":"invoice.py","meta":NaN}',
     '{"path":"invoice.py","meta":Infinity}',
     '{"path":"invoice.py","meta":-Infinity}',
+    '{"path":"invoice.py","meta":[1e999]}',
+    '{"path":"invoice.py","meta":-1e999}',
 ])
 def test_ambiguous_arguments_reject_entire_turn(raw, monkeypatch):
     bad = call("read_file", path="invoice.py")
@@ -269,3 +271,7 @@ def test_ambiguous_arguments_reject_entire_turn(raw, monkeypatch):
     assert not result["pass"]
     assert not q.check_single(gateway(reply(bad)))["pass"]
     assert not q.check_parallel(gateway(reply(TEST_READ, bad)))["pass"]
+
+
+def test_finite_argument_exponent():
+    assert q._json_or_none('{"meta":[1e100]}') == {"meta": [1e100]}

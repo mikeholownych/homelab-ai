@@ -347,3 +347,10 @@ The two failing assertions at lines 26 and 105 predate these contracts.
 - `evaluations/nexus_e2e/drivers/dual.py:47–53` at `f03472bf` requires
   a JSON array. Reject prose and non-array JSON while accepting an explicit
   empty array and fenced findings.
+
+### D016 and D139 numeric argument parity
+
+Scoped XERJ missed _finite_argument. Mirror orchestrator_runtime/runtime.py:75–79,101
+at evaluations/engx/qualify.py:529–545. Reject overflowing JSON exponents
+even inside optional nested arguments before any edit in the same turn.
+Retain finite scientific notation.

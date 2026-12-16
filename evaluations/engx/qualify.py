@@ -15,6 +15,7 @@ The result file carries `capability_evidence`, keyed by the serving artifact dig
 from `orchestrator_gateway_capability_evidence` (a pass or fail per capability, with evidence id and date), so a
 VERIFIED capability always points at the run that verified it."""
 import ast
+import math
 from pathlib import Path
 import re
 import uuid
@@ -533,13 +534,20 @@ def _json_or_none(text: object) -> dict | None:
             raise ValueError("duplicate JSON key")
         return fields
 
+    def finite_float(value: str) -> float:
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError("nonfinite JSON number")
+        return number
+
     def reject_constant(value: str) -> None:
         raise ValueError(f"invalid JSON constant: {value}")
 
     if not isinstance(text, str):
         return None
     try:
-        parsed = json.loads(text, object_pairs_hook=unique_object, parse_constant=reject_constant)
+        parsed = json.loads(text, object_pairs_hook=unique_object,
+                            parse_constant=reject_constant, parse_float=finite_float)
         return parsed if isinstance(parsed, dict) else None
     except (ValueError, RecursionError):
         return None
