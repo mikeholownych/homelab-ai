@@ -403,3 +403,24 @@ Removing rocm_npu_agent yielded NOT_TESTED for that check. Appending a
 conflicting failed observation yielded BLOCKED for the check and report,
 one blocking failure and exit 1. All three documents passed
 schemas/validation.schema.json. No managed report was replaced.
+
+### D078 current Intel XPU evidence on 16 December 2026
+
+The installed T5820 validator and aggregator matched the SHA-256 digests
+of roles/pytorch_xpu/files/validate_xpu.py and roles/validation/files/aggregate_validation.py
+at 433ab6db. From controller a9144051,
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml /tmp/xpu39.pl9F0oxp/check.yml --limit ai-5820-01 -e "root=$PWD"`
+ran roles/pytorch_xpu/tasks/collect_validation.yml:2–42 once in a fresh
+temporary directory. Ten tasks succeeded. Changes were temporary directory
+creation, transfer of the report to the controller and directory removal.
+Both worker units and their child processes retained their PIDs.
+
+PyTorch 2.12.1+xpu saw both Arc Pro B65 devices in one process. Each
+reported 31.891 GiB and returned 3.0 for the tensor sum. The local aggregator
+combined that report with the earlier physical hardware and PCI files.
+Level Zero and PyTorch XPU passed. Omitting the XPU report yielded
+NOT_TESTED for that check. Changing only observed_count to one in a
+simulated copy yielded BLOCKED and exit 1. All three reports passed
+schemas/validation.schema.json. This verifies the collection role and
+aggregation separately. The complete validation play was not run and
+the hardware-only report remained NOT_TESTED overall.
