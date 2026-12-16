@@ -3065,3 +3065,9 @@ PYTHONPATH="$PWD" timeout 90 python -m pytest tests/test_smart_gateway_enterpris
 ```
 
 For each release ID on the temporary stage, appending a comment to orchestrator_runtime/circuit_breaker.py caused both --preflight and --verify-stage to reject the content against ARTIFACT.json. Restoring the file passed --verify-stage for each ID. Independent review and installed verification remain open.
+
+### B15 D230–D232 and D333–D335 health replay at 34899379
+
+At 1c5ce646 both evidence failure cases in tests/test_orchestrator_observability.py:716–748 returned strict HTTP 200 after a partial observation omitted the alias. orchestrator_runtime/capacity.py:121–125 now retains the mismatch. Both regressions verify HTTP 503, no dispatch and subsequent recovery on matching identity.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 90 .venv/bin/python -m pytest tests/test_orchestrator_observability.py -q --tb=short -W error` passed 25 cases including stale and expired workers, concurrent registry updates, drain and recovery actions. Both inventory IDs passed --verify-stage at digest `3b14e1940ba6cd554d5e9c6bcab1bd0bd5b95f9a6d865ddbeda194facf143695`. The same 25 tests passed in the exported stage with PYTHONPATH set to that directory. Post-test manifest verification passed. Earlier admission and breaker runs used the prior digest. Independent review and installed acceptance remain open.
