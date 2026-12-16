@@ -2856,3 +2856,15 @@ gateway counts through rescue, inventory profiles and retired unit names,
 and retained unit files for failed stops or missing or active status
 (tests/test_candidate_failure_execution.py:110–172,199–217).
 No live swap. Controller rollout and independent review remain open.
+
+### B13 D032–D035 storage and Netplan replay at ee808b1
+
+At ae7025a9 tests/test_storage_contract.py:322–336 accepted two conflicting
+volume groups for one device when the expected row came first. The check
+in roles/storage/tasks/lvm.yml:79–87 now requires one matching row.
+The focused unique_membership case passed after the change.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_storage_contract.py -q --tb=short -W error`
+passed 15 tests covering mount identity, size and reserve arithmetic,
+tag propagation and staged Netplan retry using local fixtures. YAML lint
+passed. Managed-host acceptance and independent review remain open.
