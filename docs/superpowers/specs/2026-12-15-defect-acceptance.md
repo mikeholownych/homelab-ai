@@ -1162,7 +1162,7 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D036 | [B04](2026-12-15-b04-vault.md) | Duplicate of D281. Same-day destination reuse in `test_repeat_export_preserves_previous_object` also covered by the interrupted upload check. Implementation `d644d6b`. Codex confirmed trigger equivalence with `test_interrupted_same_second_upload` on 83b9e1b9 and `e661ad1`. Live restoration pending. |
 | D217 | [B04](2026-12-15-b04-vault.md) | Duplicate of D282. The JSON variant of `test_reject_invalid_snapshot_before_export` rejects the 1,212-byte error document with zero GPG or SMB calls. Implementation `d644d6b`. Codex confirmed trigger equivalence with `test_json_error_response_never_reaches_encryption` on 83b9e1b9 and `e661ad1`. Live restoration pending. |
 | D218 | [B04](2026-12-15-b04-vault.md) | Duplicate of D281. `test_repeat_export_preserves_previous_object` checks two distinct remote objects and the original bytes. Implementation `d644d6b`. Codex confirmed trigger equivalence with `test_interrupted_same_second_upload` on 83b9e1b9 and `e661ad1`. Live restoration pending. |
-| D219 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_backup_retention_preserves_configured_key` verifies decryption after pruning with an archive-shaped key filename. `test_backup_clock_regression` decrypts the new report with eight future-dated copies. `test_backup_retention_ignores_unrelated_timestamp_lookalikes` failed before restricting pruning to regular files with valid timestamps (scripts/aihost-backup:18–26,52–56). Directory sync failure at publication now preserves all eight prior archives and the new link. tests/test_ops_dr.py:190–222 reproduced missing sync before the fix. All nine tests passed after the change. Implementation `a07afe2`. |
+| D219 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_backup_retention_preserves_configured_key` verifies decryption after pruning with an archive-shaped key filename. `test_backup_clock_regression` decrypts the new report with eight future-dated copies. `test_backup_retention_ignores_unrelated_timestamp_lookalikes` failed before restricting pruning to regular files with valid timestamps (scripts/aihost-backup:18–30,59–63). Directory sync failure at publication now preserves all eight prior archives and the new link. tests/test_ops_dr.py:190–222 reproduced missing sync before the fix. The four retention cases passed at 0c56fd75. Implementation `a07afe2`. |
 | D284 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_ambiguous_health_never_invokes_init` confirms missing, non-boolean and absent health responses leave the CLI untouched (vault-init-handoff.py:143–151). Implementation `5ed07ca`. |
 | D285 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_blank_recovery_values_are_never_published` rejects blank shares and tokens before writing any file (vault-init-handoff.py:73–84). Implementation `5ed07ca`. |
 | D286 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_preflight_collision_preserves_other_writers_file` and `test_failed_publication_sync_preserves_reused_temporary_name` verify cleanup ownership. `test_recovery_publication_syncs_directory_after_each_rename` checks three ordered file and directory sync pairs. `test_resume_retries_failed_final_directory_sync` initially missed the second error. The retry now fails until sync succeeds and preserves all three inodes (vault-init-handoff.py:21–46,85–91). Concurrent publication and preflight capability checks are covered at tests/test_vault_post_init.py:460,526. Implementation `5ed07ca`. |
@@ -2120,3 +2120,24 @@ files with mode 0400. One simulated export succeeded across the two final runs.
 passed all 20 tests in the unchanged checkout. The local fixture replaces
 systemd with a command and omits root ownership. This replay establishes
 retry behavior locally. It does not exercise interruption on the live controller.
+
+### D219 retention replay through 0c56fd75
+
+Export scripts/aihost-backup separately at 5ed07cad and a07afe22 with
+tests/test_ops_dr.py from 0c56fd75. Run
+`python -m pytest tests/test_ops_dr.py -q --tb=short -k 'backup_clock_regression or backup_retention or backup_directory_sync'`.
+All four failed on the parent. The new archive lost its retention slot,
+unrelated timestamp lookalikes were removed, directory sync failure was
+never triggered and an archive-shaped key disappeared. All four passed
+on a07afe22 and at 0c56fd75. The script was identical at both revisions.
+
+Additional local recovery check using a temporary mode 0600 key named
+aihost-20000101T000000000000Z.tar.gz.enc in the archive directory.
+Generate reports/index with successive values 1 through 9, invoking
+scripts/aihost-backup after each write. Rename the first eight outputs
+to dates 99990101 through 99990108 with time 000000000000Z before the
+next invocation. Leave the ninth at its actual timestamp. Decrypt every
+remaining archive using OpenSSL AES-256-CBC with PBKDF2 and the original
+key file. Reading reports/index from each gzip tar returned exactly
+2 through 9 once each. This checks retained content under a simulated
+clock rollback using temporary data. Independent review remains open.
