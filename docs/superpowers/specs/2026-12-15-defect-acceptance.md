@@ -3958,3 +3958,17 @@ both earlier copies before recovering from the second backup. The new
 restore preserved chain continuity and recovered the original bytes.
 The damaged first backup still failed validation (D276 and D391).
 Only synthetic data was used.
+
+### D044, D045 and D100–D102 installed controller finalization on 16 December
+
+Both reconciliation units selected handoff-a9144051.release-e4l53mat.
+The installed scripts/finalize-evidence.py, scripts/finalize_evidence.py,
+scripts/validate_contract.py and scripts/run-ansible-snapshot matched
+05d0979a byte for byte. The schemas directory also matched. In a disposable
+directory with isolated HOME and PYTHONPATH, copies of those installed
+files and schemas plus the current test and schema fixtures passed
+`python -m pytest tests/test_finalize_evidence.py -q --tb=short`
+(33 tests and four subtests). tests/test_finalize_evidence.py:845–869,
+972–990,1042–1054 exercise wrong-host success, changed logs, interrupted
+execution and failed loop items. This verifies the installed finalizer on
+synthetic inputs. It does not certify a live run or independent review.
