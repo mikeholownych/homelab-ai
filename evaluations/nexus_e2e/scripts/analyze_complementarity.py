@@ -41,7 +41,16 @@ def load_arm_packets(spec: str) -> ArmPackets:
     else:
         path = Path(spec)
         label = path.stem
-    payload = json.loads(path.read_text(encoding="utf-8"))
+
+    def unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        fields = dict(pairs)
+        if len(fields) != len(pairs):
+            raise SystemExit(f"{path} contains duplicate JSON fields")
+        return fields
+
+    payload = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
+    if not isinstance(payload, dict):
+        raise SystemExit(f"{path} requires an archive object")
     packets = payload.get("packets")
     if not isinstance(packets, list):
         raise SystemExit(f"{path} has no 'packets' list")
@@ -50,8 +59,14 @@ def load_arm_packets(spec: str) -> ArmPackets:
     trials: dict[tuple[str, int], bool] = {}
     per_task: dict[str, list[bool]] = {}
     for pkt in packets:
-        task_id = str(pkt["task_id"])
-        rep = int(pkt.get("rep", 1))
+        if not isinstance(pkt, dict):
+            raise SystemExit(f"{path} requires packet objects")
+        task_id = pkt.get("task_id")
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise SystemExit(f"{path} requires a nonblank task_id")
+        rep = pkt.get("rep", 1)
+        if type(rep) is not int or rep < 1:
+            raise SystemExit(f"{path} requires a positive integer rep for {task_id!r}")
         if (task_id, rep) in trials:
             raise SystemExit(f"{path} has duplicate trial for {task_id!r} rep {rep}")
         ok = pkt.get("accepted")

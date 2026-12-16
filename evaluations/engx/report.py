@@ -43,7 +43,8 @@ def med(values):
 
 
 def load(path, override):
-    d = json.load(open(path))
+    with open(path, encoding="utf-8") as stream:
+        d = json.load(stream)
     cond = override.get(d["label"]) or d.get("meta", {}).get("condition") or "UNLABELLED"
     return d, cond
 

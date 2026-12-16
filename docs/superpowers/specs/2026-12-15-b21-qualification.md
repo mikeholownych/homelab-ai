@@ -385,3 +385,15 @@ XERJ returned no scoped attempt_metrics definition. At evaluations/engx/engx.py:
 reject negative, nonfinite or unrepresentable timings, fractional token counts
 and overflowing time-to-first-token estimates before grading. Keep zero and
 absent timing values supported. Record one failed attempt and preserve the next trial.
+
+### D136–137 packet identity and acceptance
+
+XERJ found no scoped load_arm_packets match. Match the trial identity from
+evaluations/nexus_e2e/drivers/solo.py:95–96 in
+evaluations/nexus_e2e/scripts/analyze_complementarity.py:37–62.
+Require a nonblank string task ID and a positive integer repetition.
+Keep the omitted repetition default of one. Reject duplicate JSON fields
+before a second acceptance value or identity can replace the first.
+
+D138 report reads must close the JSON input even on parse failure.
+Follow evaluations/engx/engsum.py:7 at evaluations/engx/report.py:46.

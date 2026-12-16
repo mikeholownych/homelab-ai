@@ -102,3 +102,22 @@ def test_invalid_attempt_history_cannot_inflate_counts(numbers):
     result = dict(id="sample", success=False, attempts=2, history=history)
     with pytest.raises(ValueError, match="attempt"):
         report.run_section(dict(label="fixture", results=[result]), "THINKING_ON_BOUNDED")
+
+
+@pytest.mark.parametrize("fields", [
+    {"task_id": None}, {"task_id": 1}, {"task_id": "  "}, {"task_id": []},
+    {"task_id": "x", "rep": True}, {"task_id": "x", "rep": "1"},
+    {"task_id": "x", "rep": 1.5}, {"task_id": "x", "rep": 0},
+    {"task_id": "x", "rep": -1}, {"task_id": "x", "rep": None}, {},
+])
+def test_trial_identity_is_not_coerced(tmp_path, fields):
+    with pytest.raises(SystemExit, match="task_id|rep"):
+        load(tmp_path, [dict(accepted=True, **fields)])
+
+
+@pytest.mark.parametrize("extra", ['"accepted":false', '"rep":2', '"task_id":"y"'])
+def test_conflicting_packet_fields(tmp_path, extra):
+    path = tmp_path / "arm.json"
+    path.write_text('{"packets":[{' + extra + ',"task_id":"x","rep":1,"accepted":true}]}')
+    with pytest.raises(SystemExit, match="duplicate"):
+        analysis.load_arm_packets(str(path))
