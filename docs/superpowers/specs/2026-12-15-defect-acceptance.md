@@ -2973,3 +2973,16 @@ reboot_required and a supplied stat left OMIX not_tested.
 passed 61 tests including skipped and inherited runtime checks. YAML lint
 passed. The Intel role was a double. No live driver installation or
 reboot occurred. Deployment and independent review remain open.
+
+### B13 D201–D203 validation replay at 15f0292
+
+At 254fbe10 tests/test_validation_aggregation.py:866–888 exposed three
+non-object check crashes and two false passes for a +00:60 offset and
+a completion one nanosecond in the future. The aggregator at
+roles/validation/files/aggregate_validation.py:168–170,441–455 now blocks
+malformed required records and checks gateway timestamps with a T separator,
+seconds, optional decimal fraction and Z or signed HH:MM offset.
+All seven focused cases passed including the exact upper bound.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 240 .venv/bin/python -m pytest tests/test_validation_aggregation.py -q --tb=short -W error`
+passed all 68 tests. Deployment and independent review remain open.
