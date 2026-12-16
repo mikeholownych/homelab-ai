@@ -170,3 +170,11 @@ roles/pytorch_xpu/files/validate_xpu.py:9–27 emits integer device counts.
 When a PASS report contains both historical and current count fields,
 each must be an integer matching the profile. Reject contradictory or
 float-valued counts. Keep support for consistent historical evidence.
+
+### D080–D081 repeated PCI observations
+
+XERJ b13hw0796721 def classify located classify_hardware.py:22 in the
+snapshot. At 9cd8644d roles/hardware_validation/files/classify_hardware.py:82
+indexes PCI rows by address. Require exactly one row for each approved GPU
+address regardless of order or case. An earlier contradictory UUID or XPU
+ordinal must block physical acceptance even if the last record is correct.

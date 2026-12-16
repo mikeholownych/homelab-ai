@@ -350,6 +350,7 @@ def test_d5820_healthy_still_uses_level_zero_path():
 
 
 @pytest.mark.parametrize("case", ["missing_flag", "numeric_flag", "duplicate", "uuid_conflict", "ordinal_missing",
+                                  "pci_duplicate_uuid", "pci_duplicate_ordinal",
                                   "gpu_alias", "pci_alias", "raw_alias", "compact_duplicate",
                                   "ordinal_alias", "ordinal_negative", "ordinal_range", "no_source", "low_confidence"])
 def test_incomplete_or_conflicting_observations_cannot_commission(case):
@@ -361,6 +362,10 @@ def test_incomplete_or_conflicting_observations_cannot_commission(case):
         del observed["simulated"]
     elif case == "numeric_flag":
         observed["simulated"] = 0
+    elif case in ("pci_duplicate_uuid", "pci_duplicate_ordinal"):
+        first = observed["pci"][0]
+        conflict = {"level_zero_uuid": "different"} if case == "pci_duplicate_uuid" else {"xpu_ordinal": 1}
+        observed["pci"].insert(0, dict(first, vendor_id="ffff", **conflict))
     elif case == "compact_duplicate":
         duplicate = devices[0]["uuid"].replace("-", "")
         for record in (devices[1], observed["gpus"][1], observed["pci"][1]):

@@ -3,6 +3,7 @@
 
 import argparse
 import json
+from collections import Counter
 from pathlib import Path
 from uuid import UUID
 
@@ -79,9 +80,10 @@ def classify(profile, observed):
                          "All intended accelerators must enumerate; only approved PCI devices count."))
     identities = [{"bdf": gpu.get("bdf"), "vendor_id": gpu.get("vendor_id"),
                    "device_id": gpu.get("device_id")} for gpu in approved_gpus]
+    pci_counts = Counter(str(item["bdf"]).lower() for item in pci if item.get("bdf"))
     pci_by_bdf = {str(item.get("bdf", "")).lower(): item for item in pci if item.get("bdf")}
     model_ok = len(approved_gpus) == expected_gpus and all(
-        str(gpu.get("bdf", "")).lower() in pci_by_bdf
+        pci_counts[str(gpu.get("bdf", "")).lower()] == 1
         and _norm_id(pci_by_bdf[str(gpu.get("bdf", "")).lower()].get("vendor_id", "")) ==
         _norm_id(gpu.get("vendor_id", ""))
         and _norm_id(pci_by_bdf[str(gpu.get("bdf", "")).lower()].get("device_id", "")) ==
@@ -158,6 +160,7 @@ def classify(profile, observed):
     corr_xpu = [c["xpu_ordinal"] for c in correlated_gpus if c["xpu_ordinal"] is not None]
     bijective_ok = (
         len(correlated_gpus) == expected_gpus
+        and all(pci_counts[bdf] == 1 for bdf in corr_bdfs)
         and len(corr_bdfs) == expected_gpus and len(set(corr_bdfs)) == expected_gpus
         and len(corr_renders) == expected_gpus and len(set(corr_renders)) == expected_gpus
         and len(corr_cards) == expected_gpus and len(set(corr_cards)) == expected_gpus
