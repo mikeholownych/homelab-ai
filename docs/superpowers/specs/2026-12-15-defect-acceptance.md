@@ -2777,3 +2777,22 @@ readmission, interrupted key and unit updates, retirement failure,
 GPU lending, idle checks and slot persistence. yamllint and offline
 ansible-lint passed on the task file. Production deployment, installed
 verification and independent review remain open.
+
+### B12 D043 and D405 recap integrity at d794abc
+
+At 1d50d418 duplicate baseline rows for one host allowed a simulated
+deployment to finish successfully. Duplicate rows, inconsistent counters
+and an oversized integer produced six failures including subtests.
+evaluations/engx/candidate_recovery.py:132–158 now tracks all hosts per
+recap and bounds decimal counters to 19 digits before conversion.
+tests/test_candidate_recovery_transaction.py:231–261 and 284–304 verify
+exit 4 with only baseline execution, reset at the next recap and rejection
+of malformed counters.
+
+With the virtual environment on PATH, `timeout 100 .venv/bin/python -m pytest tests/test_candidate_recovery_transaction.py -q --tb=short -W error -k 'recap or production or predeployment or controller_requires or no_matching_hosts or direct_runner or appliance_guard'`
+passed 11 tests and 34 subtests including D047 and D048. The unfiltered
+180-second run exited 124 after 21 progress dots without a summary.
+Collection confirmed wrapper_death was last. A separate 105-second run
+with `-k wrapper_death` passed in 21.29 seconds. These local fixtures
+do not verify controller deployment or live restoration. Independent
+review remains open.
