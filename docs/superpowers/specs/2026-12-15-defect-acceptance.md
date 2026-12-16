@@ -3127,3 +3127,9 @@ At d2fce9bc the contradictory_stopped and summary_provider selection failed 5 of
 At d0208c16 both ambiguous_response_chain tests failed when a duplicate null value replaced the primary history ID. scripts/aihost-local-failover:28–32,92 now rejects duplicate fields with HTTP 400. tests/test_gateway_failover.py:526–532 checks both host fixtures and zero upstream dispatches.
 
 `PATH="$PWD/.venv/bin:$PATH" PYTHONPATH=/tmp/b23-red.oE82dzRt/deps timeout 120 .venv/bin/python -m pytest tests/test_gateway_failover.py -q --tb=short -W error` passed 44 tests. The loopback switch at tests/test_gateway_failover.py:350–424 checked primary continuation, standby HTTP 409, explicit full replay, routing controls and separate upstream and caller IDs. The local user service was inactive. No production switch or service activation occurred. Independent review and installed acceptance remain open.
+
+### B19 D259 and D447–D451 registry replay at 26d5da65
+
+Against ee6d48f1 the final invalid_clients selection failed 3 cases and passed the malformed digest control. orchestrator_runtime/clients.py:24–29,189 now rejects duplicate JSON fields before publication. tests/test_client_telemetry_api.py:614–650 checks continued authentication and matching cached and bypassed routes after rejection. Other cases cover pending balances, exhausted buckets, HTTP credential rotation and per-client telemetry eviction.
+
+`PATH="$PWD/.venv/bin:$PATH" PYTHONPATH=/tmp/b23-red.oE82dzRt/deps timeout 120 .venv/bin/python -m pytest tests/test_client_telemetry_api.py -q --tb=short -W error` passed 32 tests locally. Both inventory IDs passed --verify-stage for digest `9197467eea9f72c8c0fbeb9212aa0a26236f3d5ad9a30b6176e3b87ee92c37dd`. All 32 passed in the exported stage and the final manifest matched. No production credentials changed. Installed acceptance and independent review remain open.
