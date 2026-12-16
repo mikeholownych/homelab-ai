@@ -72,3 +72,14 @@ Replacing only the task file with the version from 39db4c1c yielded 28
 passes with the same snapshot interpreter and collections. Both runs used
 `python -m pytest tests/test_model_registry_contract.py -q --tb=short -W error`.
 The controller still needs the exact pin checks before B14 acceptance.
+
+### Combined controller source at 35ce3a16
+
+The backport includes the D173 and D179 pin checks. All 28 model registry
+tests passed from its clean archive. The llama_cpp_sycl role matched main
+at 235a0bb1. Using main's tests/test_llama_contract.py in that archive added
+the extra choice, choice error and nested numeric overflow checks at lines
+128–157. With the a26d5e28 interpreter and isolated HOME,
+`python -m pytest tests/test_llama_contract.py -q --tb=short -W error`
+passed all 31 cases. This covers the D168–172 source contracts. The replay
+did not contact a GPU, install a binary or restart a service.
