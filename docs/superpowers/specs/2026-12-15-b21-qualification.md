@@ -413,3 +413,19 @@ invalidates both probes even with a matching answer. Allow an omitted
 function type per tests/test_aiops.py:215–216 and require string arguments for ping. Preserve omitted speaker
 metadata and usage trailers. Malformed containers must fail without
 logging response data.
+
+### EngX qualification replay on 16 December
+
+D016–D018, D133–D134 and D139–D144 map to tests/test_engx_qualification.py.
+Both loaded reconciliation units referenced canary-13a4a7a7.release-o5tdqyfj.
+Its qualify.py matched 13a4a7a7. With current tests and separate copies of
+evaluations/engx, ran `python -m pytest tests/test_engx_qualification.py -q --tb=short -W error -vv`.
+
+The installed copy passed 68 of 70. At lines 253–277, nested 1e999 and
+negative -1e999 allowed a mocked write earlier in the same turn. Applying
+only 5012456c to qualify.py passed all 70. The a118a00d archive also passed
+all 70, including rejection before edits, single and parallel call rejection
+and acceptance of finite 1e100. Lines 37–179 also exercise structured
+responses, loop completion, needle and context limits, artifact attribution
+and repeated runs. This was offline replay with fixture responses.
+Controller promotion and independent review remain open.
