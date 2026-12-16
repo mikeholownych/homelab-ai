@@ -4187,3 +4187,16 @@ The ASGI and synchronous HTTP fixtures used a controlled clock. Lines
 six seconds and that the request record matches the histogram average.
 The quota tests used temporary usage files and disposable child processes.
 No production quota state or live worker capacity was used.
+
+### B18 installed Responses API on 16 December 2026
+
+Each installed gateway passed all 115 cases in `tests/test_responses_endpoint.py`
+from `da03d120` with warnings treated as errors. The harness verified all
+48 file hashes and imported the Responses and state modules from the running
+release directory. Both serving PIDs stayed unchanged.
+
+The in-process ASGI tests cover D002–D004, D006, D312–D315, D365–D368 and
+D487–D490. Lines 622–843 exercise unavailable history, partial output,
+shutdown, compacted parallel calls, failed persistence and provider errors.
+These tests used fixture credentials and temporary state. D483–D486 concern
+the separate local failover script and are outside this replay.
