@@ -3145,3 +3145,9 @@ At 5a07df9b three direct calls with 3005.5, infinity and NaN reached the mocked 
 At 8d2b4e62 the focused selection (-k 'ambiguous or duplicate_stop or invalid_expression') failed eight cases and passed one. evaluations/capability_mix/orchestration_probe.py:34–105,166–201 rejects duplicate fields, ambiguous completions and invalid tool turns before fixture delivery or full credit.
 
 `PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_capability_mix_research_contract.py -q --tb=short -W error` passed 28 tests. tests/test_capability_mix_research_contract.py:57–202 covers interruption and failure contradictions, calculator arguments and exact answers, routing stop conditions and CAIS mode and budget drift. Offline only. Independent review and applicable installed acceptance remain open.
+
+### B20 D055–062, D108–115, D180–183, D186–191 benchmark replay at 54bf82b5
+
+At d5e05e0f the focused selection (-k 'invalid_terminal_metrics or invalid_vllm_terminal') failed eight cases and passed eleven. roles/benchmarking/files/run_benchmark.py:484–500,688–735 now rejects duplicate stream fields and malformed timing evidence with request metadata retained.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_benchmark_remediation.py -q --tb=short -W error` passed all 92 tests. tests/test_benchmark_remediation.py:563–952 exercises sampling, abort and deadline handling, workload and identity checks, raw evidence, correctness, transport classification and completion metrics. Offline replay only. Installation via roles/benchmarking/tasks/main.yml:4–24, installed acceptance and independent review remain open.
