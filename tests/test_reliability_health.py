@@ -108,7 +108,7 @@ def test_health_tick_and_readmission_are_bound_to_drain(watchdog, tmp_path, monk
     view.update(drain=drained)
     tick.request.side_effect = [health, (200, {"status": "active"})]
     tick.readmit(selected)
-    tick.request.assert_called_with("/admin/workers/gpu/undrain", {})
+    tick.request.assert_called_with("/admin/workers/gpu/undrain", {}, expected_since=str(view["drain"]["since"]))
 
 
 def test_validation_requires_success_for_every_local_pool(watchdog):
@@ -157,7 +157,7 @@ def test_late_readiness_recovers_only_our_drain(watchdog, tmp_path):
     path.write_text(json.dumps({"gpu": {"pending": {"worker": "gpu", "since": 5000, "before": "2026-12-15T10:00:00+00:00"}}}))
     tick.request = Mock(side_effect=[health, (200, ""), health, (200, {"status": "active"})])
     assert tick.inspect(path) == {}
-    tick.request.assert_called_with("/admin/workers/gpu/undrain", {})
+    tick.request.assert_called_with("/admin/workers/gpu/undrain", {}, expected_since=str(view["drain"]["since"]))
 
 
 def test_loom_authentication_and_readiness_are_mandatory():
@@ -284,7 +284,7 @@ def test_missing_observation_preserves_recovery(recovery_tick, workers):
     health = (200, {"workers": {"gpu": view}})
     tick.request.side_effect = [health, (200, ""), health, (200, {"status": "active"})]
     assert tick.inspect(path) == {}
-    tick.request.assert_called_with("/admin/workers/gpu/undrain", {})
+    tick.request.assert_called_with("/admin/workers/gpu/undrain", {}, expected_since=str(view["drain"]["since"]))
 
 
 def test_watchdog_drain_receipt_survives_missing_proof(recovery_tick, watchdog, monkeypatch, tmp_path):
@@ -407,6 +407,7 @@ def test_stale_readmission_survives_until_fresh_tick(recovery_tick, watchdog, mo
     tick.request.side_effect = [health, (200, ""), health, (200, {"status": "active"})]
     assert tick.inspect(path) == {}
     assert json.loads(path.read_text()) == {"gpu": {"restart": 5100}}
+    assert tick.request.call_args.kwargs == {"expected_since": "5100"}
     assert [call.args for call in tick.request.call_args_list if call.args[0].endswith("/undrain")] == [
         ("/admin/workers/gpu/undrain", {})]
 
@@ -431,3 +432,54 @@ def test_watchdog_gauge_uses_exact_labels_and_finite_values(watchdog):
     assert watchdog.gauge(metrics, "metric", 'worker_id="w"') == 121
     assert not watchdog.pressure('aihost_gpu_vram_used_bytes{gpu="0"} 1e999\n'
                                  'aihost_gpu_vram_total_bytes{gpu="0"} 1e999', 0)
+
+
+def test_watchdog_readmission_cannot_release_replacement_drain(watchdog, tmp_path, monkeypatch):
+    import json
+    from unittest.mock import Mock
+    from orchestrator_runtime import CapabilityRegistry, EvidenceStore, InMemoryAdapter, OrchestratorRuntime
+    from tests.test_orchestrator_runtime import worker
+
+    runtime = OrchestratorRuntime(CapabilityRegistry([worker("gpu")]), {"gpu": InMemoryAdapter("ok")},
+                                  EvidenceStore(tmp_path / "events.jsonl"), state_path=tmp_path / "gateway.json")
+    tick = watchdog.Gateway.__new__(watchdog.Gateway)
+    tick.host, tick.context = "fixture", None
+    tick.config = {"admin": "fixture"}
+    tick.workers = {"gpu": ("unit.service", 0, "model")}
+    path = tmp_path / "state.json"
+    original = runtime.drain("gpu")["since"]
+    pending = {"worker": "gpu", "since": original, "before": "2026-12-15T10:00:00Z"}
+    path.write_text(json.dumps({"gpu": {"pending": pending}}))
+    conn = Mock()
+    monkeypatch.setattr(watchdog.http.client, "HTTPSConnection", Mock(return_value=conn))
+    attempts = []
+
+    def respond():
+        _, url, _, headers = conn.request.call_args.args
+        status = 200
+        if url == "/metrics":
+            body = ""
+        elif url == "/health":
+            drain = {"state": "drained", "since": runtime.admission.drained()["gpu"], "inflight": 0}
+            body = {"workers": {"gpu": {"status": "healthy", "drain": drain,
+                                        "last_check_timestamp": "2026-12-15T10:01:00Z"}}}
+        else:
+            assert url == "/admin/workers/gpu/undrain"
+            attempts.append(headers.get("X-AIHost-Drain-Since"))
+            runtime.undrain("gpu")
+            runtime.admission.drain("gpu", since=original + 1)
+            runtime.save_state()
+            body = runtime.undrain("gpu", expected_since=attempts[-1])
+            status = body.get("http_status", 200)
+        response = Mock(status=status)
+        response.read.return_value = json.dumps(body).encode()
+        return response
+
+    conn.getresponse.side_effect = respond
+    with pytest.raises(ValueError, match="gateway request failed"):
+        tick.inspect(path)
+    assert json.loads(path.read_text())["gpu"]["pending"] == pending
+    assert tick.inspect(path) == {}
+    assert "pending" not in json.loads(path.read_text())["gpu"]
+    assert attempts == [str(original)]
+    assert runtime.admission.drained()["gpu"] == original + 1
