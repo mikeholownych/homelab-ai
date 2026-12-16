@@ -126,3 +126,19 @@ the controller stream_adapter.py lacks _unique_fields. Adding the adapter
 from 0d7f7eae to that isolated patch passed all 26 selected cases. The
 complete proposed source at 0d7f7eae also passed 26 with 143 deselected.
 Keep both modules together in the gateway artifact. No live requests ran.
+
+### D240, D305, D363–364, D435–436, D496 and D499 adapter replay
+
+`python -m pytest tests/test_gateway_provider_adapter_contract.py -q --tb=short -W error`
+used loopback fixtures and mocked provider replies. Both source archives
+passed terminal delivery, conflicting tool IDs, split names and usage
+trailer checks at tests/test_gateway_provider_adapter_contract.py:228–339.
+
+Controller 13a4a7a7 passed 28 cases and failed all six duplicate-field
+cases at lines 342–366. Streaming and nonstreaming replies with repeated
+finish reasons, tool IDs or prompt token counts failed to raise ProviderError.
+Applying only the stream_adapter.py diff from 458a4413 to the controller
+archive passed all 34 cases. Proposed revision 5c1e00ee also passed 34.
+The decoder uses _unique_fields at orchestrator_runtime/stream_adapter.py:16,256,386
+in that revision. Each run verified the loaded adapter, runtime and test
+paths under its own archive. Installed gateway verification remains open.
