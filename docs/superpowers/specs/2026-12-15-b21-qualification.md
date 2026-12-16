@@ -563,3 +563,17 @@ and 34 cases respectively. The harness used simulated responses to
 verify that malformed usage or timing records preserve the next trial
 and that interrupted writes preserve the existing archive
 (tests/test_engx_harness.py:70–126). No live inference was requested.
+
+### Nexus controller backport verification on 16 December
+
+Separate runs from 1ee55e46 with the primary checkout interpreter,
+PYTHONPATH set to the backport and TMPDIR=/dev/shm passed:
+
+- `python -m pytest tests/test_nexus_e2e_comparisons.py -q --tb=short -p no:cacheprovider` (64)
+- `python -m pytest tests/test_nexus_e2e_drivers.py -q --tb=short -p no:cacheprovider` (54)
+
+The fixtures cover duplicate measurements and task coverage
+(tests/test_nexus_e2e_comparisons.py:185–215), serving identity and
+exclusive archive claims (tests/test_nexus_e2e_drivers.py:120–245).
+Temporary archives used memory-backed storage. These results establish
+test behavior only and do not demonstrate persistence across power loss.
