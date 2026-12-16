@@ -34,41 +34,94 @@
   failed_when: vault_secrets_mount.rc != 0 or vault_secrets_mount.stdout | trim != 'tmpfs'
   when: not ansible_check_mode
 
-- name: Install isolated environment files without logging values
-  ansible.builtin.template:
-    src: "{{ role_path }}/../observability/templates/grafana-{{ item }}.env.j2"
-    dest: "/run/aihost-observability/{{ item }}.env"
-    owner: root
-    group: root
-    mode: "0600"
-  loop: [admin, renderer]
-  diff: false
-  no_log: true
-  notify: Reload observability services
-
-# Keep the matched pair in one authenticated envelope. Only the encrypted
-# archive can reach persistent storage, even when provisioning is interrupted.
-- name: Seal a changed credential pair for autonomous recovery after reboot
-  ansible.builtin.shell: |
-    set -euo pipefail
-    umask 077
-    target=/etc/aihost-grafana.cred
-    if test -f "$target" &&
-      systemd-creds decrypt --name=grafana.tar "$target" - | tar --compare -f - admin.env renderer.env >/dev/null; then
-      exit 0
-    fi
-    stage=$(mktemp /etc/.aihost-grafana.XXXXXXXX)
-    trap 'rm -f "$stage"' EXIT
-    tar -cf - admin.env renderer.env | systemd-creds encrypt --name=grafana.tar --with-key=host - - > "$stage"
-    systemd-creds decrypt --name=grafana.tar "$stage" - | tar --compare -f - admin.env renderer.env
-    mv -f "$stage" "$target"
-    echo sealed
-  args:
-    executable: /bin/bash
-    chdir: /run/aihost-observability
-  timeout: 20
-  register: vault_secrets_seal
-  changed_when: "'sealed' in vault_secrets_seal.stdout_lines"
+- name: Publish the Grafana environment as one matched pair
   when: not ansible_check_mode
-  no_log: true
-  diff: false
+  block:
+    - name: Allocate a private sibling on runtime tmpfs
+      ansible.builtin.tempfile:
+        state: directory
+        path: /run
+        prefix: .aihost-grafana-
+      register: vault_secrets_stage
+      changed_when: false
+
+    - name: Verify staging storage before rendering either secret
+      ansible.builtin.command:
+        argv: [findmnt, --noheadings, --types, tmpfs, --target, "{{ vault_secrets_stage.path }}"]
+      changed_when: false
+
+    - name: Install isolated environment files without logging values
+      ansible.builtin.template:
+        src: "{{ role_path }}/../observability/templates/grafana-{{ item }}.env.j2"
+        dest: "{{ vault_secrets_stage.path }}/{{ item }}.env"
+        owner: root
+        group: root
+        mode: "0600"
+      loop: [admin, renderer]
+      changed_when: false
+      diff: false
+      no_log: true
+
+    # Keep the matched pair in one authenticated envelope. Only the encrypted
+    # archive can reach persistent storage, even when provisioning is interrupted.
+    - name: Seal a changed credential pair for autonomous recovery after reboot
+      ansible.builtin.shell: |
+        set -euo pipefail
+        umask 077
+        target=/etc/aihost-grafana.cred
+        live=/run/aihost-observability
+        exec 9>"$live.lock"
+        flock -n 9
+        test ! -L "$live"
+        test -d "$live"
+        unexpected=$(find "$live" -mindepth 1 -maxdepth 1 ! \( -type f \( -name admin.env -o -name renderer.env \) \) -print -quit)
+        test -z "$unexpected"
+        if test -f "$target" && test ! -L "$target" &&
+          cmp -s admin.env "$live/admin.env" && cmp -s renderer.env "$live/renderer.env" &&
+          systemd-creds decrypt --name=grafana.tar "$target" - |
+            tar --compare -C "$live" -f - admin.env renderer.env >/dev/null &&
+          test "$(stat -c '%a:%u:%g' "$live/admin.env" "$live/renderer.env")" = $'600:0:0\n600:0:0'; then
+          exit 0
+        fi
+        stage=$(mktemp /etc/.aihost-grafana.XXXXXXXX)
+        trap 'rm -f "$stage"' EXIT
+        tar -cf - admin.env renderer.env | systemd-creds encrypt --name=grafana.tar --with-key=host - - > "$stage"
+        systemd-creds decrypt --name=grafana.tar "$stage" - | tar --compare -f - admin.env renderer.env
+        python3 - "$live" "$stage" "$target" <<'PY'
+        import ctypes
+        import os
+        import sys
+
+        live, archive, target = sys.argv[1:]
+        exchange = ctypes.CDLL(None, use_errno=True).renameat2
+        staged = os.getcwdb()
+
+        def swap():
+            # Linux AT_FDCWD and RENAME_EXCHANGE keep both filenames visible together.
+            if exchange(-100, staged, -100, os.fsencode(live), 2):
+                raise OSError(ctypes.get_errno(), "Grafana environment exchange failed")
+
+        swap()
+        try:
+            os.replace(archive, target)
+        except OSError:
+            swap()
+            raise
+        PY
+        echo sealed
+      args:
+        executable: /bin/bash
+        chdir: "{{ vault_secrets_stage.path }}"
+      timeout: 20
+      register: vault_secrets_seal
+      changed_when: "'sealed' in vault_secrets_seal.stdout_lines"
+      notify: Reload observability services
+      no_log: true
+      diff: false
+  always:
+    - name: Remove staged or superseded credentials from tmpfs
+      ansible.builtin.file:
+        path: "{{ vault_secrets_stage.path }}"
+        state: absent
+      when: vault_secrets_stage.path is defined
+      changed_when: false

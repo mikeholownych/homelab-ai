@@ -1273,6 +1273,9 @@ class RuntimeCredentialTests(unittest.TestCase):
 
     def test_grafana_secrets_require_verified_tmpfs_and_private_writes(self) -> None:
         tasks = yaml.safe_load((REPO_ROOT / "roles/vault_secrets/tasks/main.yml").read_text())
+        publication = tasks[-1]
+        self.assertEqual(publication["always"][0]["ansible.builtin.file"]["state"], "absent")
+        tasks = tasks[:-1] + publication["block"]
         writes = [task for task in tasks if "ansible.builtin.template" in task]
         self.assertEqual(len(writes), 1)
         self.assertIn("tmpfs", str(tasks[:tasks.index(writes[0])]))
@@ -1280,7 +1283,8 @@ class RuntimeCredentialTests(unittest.TestCase):
         self.assertIs(write["no_log"], True)
         self.assertIs(write["diff"], False)
         config = write["ansible.builtin.template"]
-        self.assertTrue(config["dest"].startswith("/run/aihost-observability/"))
+        self.assertEqual(tasks[-4]["ansible.builtin.tempfile"]["path"], "/run")
+        self.assertTrue(config["dest"].startswith("{{ vault_secrets_stage.path }}/"))
         self.assertEqual(("root", "0600"), (config["owner"], config["mode"]))
         templates = REPO_ROOT / "roles/observability/templates"
         for suffix, filename in (("", "admin.env"), ("-image-renderer", "renderer.env")):
@@ -1353,11 +1357,17 @@ class RuntimeCredentialTests(unittest.TestCase):
 
     def test_envelope_is_idempotent_and_failed_rotation_preserves_previous_pair(self) -> None:
         tasks = yaml.safe_load((REPO_ROOT / "roles/vault_secrets/tasks/main.yml").read_text())
-        command = next(t["ansible.builtin.shell"] for t in tasks if "ansible.builtin.shell" in t)
+        command = next(t["ansible.builtin.shell"] for t in tasks[-1]["block"] if "ansible.builtin.shell" in t)
         with tempfile.TemporaryDirectory() as tmp:
             # Substitute the host-key provider, never create a system key or touch system paths.
             root = Path(tmp)
             command = command.replace("/etc/", f"{root}/")
+            active = root / "live"
+            active.mkdir(mode=0o700)
+            stage = root / "stage"
+            stage.mkdir(mode=0o700)
+            command = command.replace("/run/aihost-observability", str(active))
+            command = command.replace("600:0:0", f"600:{os.getuid()}:{os.getgid()}")
             helper = root / "systemd-creds"
             helper.write_text(
                 '#!/bin/bash\nif [ "$1" = decrypt ]; then base64 -d "$3"; '
@@ -1365,23 +1375,43 @@ class RuntimeCredentialTests(unittest.TestCase):
             )
             helper.chmod(0o700)
             for name in ("admin.env", "renderer.env"):
-                (root / name).write_text("fixture")
+                (stage / name).write_text("fixture")
+                (stage / name).chmod(0o600)
 
             def seal(fail: bool = False) -> subprocess.CompletedProcess[str]:
                 return subprocess.run(
-                    ["bash", "-c", command], timeout=5, cwd=root, capture_output=True, text=True,
+                    ["bash", "-c", command], timeout=5, cwd=stage, capture_output=True, text=True,
                     env={"PATH": tmp + os.pathsep + os.defpath, "FAIL_SEAL": str(int(fail))},
                 )
 
             envelope = root / "aihost-grafana.cred"
             self.assertEqual("sealed", seal().stdout.strip())
             original = envelope.read_bytes()
+            for name in ("admin.env", "renderer.env"):
+                (stage / name).write_text("fixture")
+                (stage / name).chmod(0o600)
             self.assertEqual("", seal().stdout)
-            (root / "renderer.env").write_text("changed fixture")
+            for name in ("admin.env", "renderer.env"):
+                (stage / name).write_text("changed fixture")
             self.assertNotEqual(0, seal(fail=True).returncode)
             self.assertEqual(original, envelope.read_bytes())
+            previous = root / "previous"
+            envelope.rename(previous)
+            envelope.mkdir()
+            self.assertNotEqual(0, seal().returncode)
+            envelope.rmdir()
+            previous.rename(envelope)
+            extra = active / "unrelated"
+            extra.write_text("preserve")
+            self.assertNotEqual(0, seal().returncode)
+            self.assertEqual(extra.read_text(), "preserve")
+            extra.unlink()
+            for name in ("admin.env", "renderer.env"):
+                self.assertEqual((active / name).read_text(), "fixture")
             self.assertEqual("sealed", seal().stdout.strip())
             self.assertNotEqual(original, envelope.read_bytes())
+            for name in ("admin.env", "renderer.env"):
+                self.assertEqual((active / name).read_text(), "changed fixture")
 
     def test_vault_helper_output_is_private_including_retry_and_rollback(self) -> None:
         path = REPO_ROOT / "roles/vault_platform_credentials/tasks/main.yml"
