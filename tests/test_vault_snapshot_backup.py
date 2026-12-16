@@ -14,6 +14,7 @@ import pytest
 import yaml
 
 
+JSON_ERROR = json.dumps({"error": "x" * 1200}, separators=(",", ":")).encode()
 ROLE = Path(__file__).resolve().parents[1] / "roles/vault_snapshot_backup"
 spec = importlib.util.spec_from_file_location("exporter", ROLE / "files/vault-encrypted-raft-backup.py")
 exporter = importlib.util.module_from_spec(spec)
@@ -85,7 +86,7 @@ def test_repeat_export_preserves_previous_object(backup, tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("data", [
-    json.dumps({"error": "x" * 1200}).encode(), archive(bad_hash=True), archive(bad_size=True),
+    JSON_ERROR, archive(bad_hash=True), archive(bad_size=True),
     archive(missing="SHA256SUMS"), archive(missing="meta.json"), archive(missing="state.bin"),
     archive()[:-6],
 ], ids=["json", "hash", "size", "checksums", "metadata", "state", "truncated"])
@@ -142,4 +143,63 @@ def test_reject_concatenated_snapshots(backup, tmp_path):
 def test_reject_ambiguous_raft_metadata_before_export(backup, tmp_path, metadata):
     with pytest.raises(RuntimeError, match="Raft snapshot"):
         exporter.export_snapshot(archive(metadata=metadata), tmp_path / "unused")
+    assert backup == ({}, [])
+
+
+@pytest.fixture
+def export_response(backup, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    for key in ("ROLE_ID_FILE", "SECRET_ID_FILE", "PASSPHRASE_FILE", "CA"):
+        path = tmp_path / key
+        path.write_text("fixture")
+        monkeypatch.setenv("VAULT_BACKUP_" + key, str(path))
+    monkeypatch.setenv("VAULT_BACKUP_ADDR", "https://fixture.invalid")
+    real_stat = Path.stat
+
+    def stat(path, *args, **kwargs):
+        if path.parent == tmp_path and path.name in {"ROLE_ID_FILE", "SECRET_ID_FILE", "PASSPHRASE_FILE"}:
+            return SimpleNamespace(st_uid=0, st_mode=0o600)
+        return real_stat(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", stat)
+    monkeypatch.setattr(exporter.ssl, "create_default_context", Mock())
+    clock = Mock()
+    clock.now.return_value = exporter.datetime.datetime(2026, 12, 16, tzinfo=exporter.datetime.timezone.utc)
+    monkeypatch.setattr(exporter.datetime, "datetime", clock)
+
+    def export(data):
+        login = io.BytesIO(b'{"auth":{"client_token":"fixture","lease_duration":300}}')
+        monkeypatch.setattr(exporter.urllib.request, "urlopen", Mock(side_effect=[login, io.BytesIO(data)]))
+        exporter.main()
+
+    return export
+
+
+def test_interrupted_same_second_upload(backup, export_response, monkeypatch):
+    remote, _ = backup
+    export_response(archive())
+    previous = remote.copy()
+    assert len(previous) == 1
+    run = exporter.run
+
+    def interrupt(cmd):
+        if cmd[-1].startswith("put "):
+            _, src, dest = cmd[-1].split()
+            remote[dest] = Path(src).read_bytes()[:64]
+            raise RuntimeError("upload interrupted")
+        run(cmd)
+
+    monkeypatch.setattr(exporter, "run", interrupt)
+    with pytest.raises(RuntimeError, match="upload interrupted"):
+        export_response(archive())
+    assert len(remote) == 2 and previous.items() <= remote.items()
+
+
+def test_json_error_response_never_reaches_encryption(backup, export_response):
+    data = JSON_ERROR
+    assert len(data) == 1212
+    with pytest.raises(RuntimeError, match="Raft snapshot"):
+        export_response(data)
     assert backup == ({}, [])
