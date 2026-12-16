@@ -168,3 +168,15 @@ The controller passed 51 of 53 cases. Its two failures involved duplicate
 drain fields (duplicate-drained and duplicate-worker, B09, 42f676a2).
 The proposed revision passed all 53. This completes isolated replay coverage
 of the 33 B17 reports. Installed replay and independent review remain open.
+
+### D311, D360 and D434 portable nesting bound
+
+Both installed interpreters accepted 10,000 nested arrays on 16 December.
+For provider function arguments, allow up to 128 simultaneously open JSON
+objects and arrays including the required root object. This explicit limit
+leaves room for nested structured inputs while keeping validation independent
+of interpreter recursion settings. Ignore delimiters inside escaped strings.
+Reject the 129th container before decoding, release admission and return
+HTTP 502 without tool delivery. XERJ located the historical runtime at
+runtime.py:2245. The current argument decoder is in
+orchestrator_runtime/runtime.py:99–103 at bb7c90b0.

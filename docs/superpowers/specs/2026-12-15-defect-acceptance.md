@@ -4229,3 +4229,14 @@ The local pass does not establish this behavior on the installed interpreters.
 Separately, the schema test failed to import `rpds.rpds` from the temporary
 controller dependency bundle. Deployment schema validation remains unverified
 in this replay. Neither test sent production inference requests.
+
+### B17 portable argument validation candidate on 16 December 2026
+
+The new boundary test at tests/test_orchestrator_runtime.py:1446 failed
+at depth 129 before the change and passed at depth 128. With the explicit
+pre-decode check, all 171 cases passed locally and on each host using
+Python 3.14.4 in the gateway virtual environment. The host harness copied
+the deployed packages into temporary storage, replaced runtime.py there
+and supplied the CPython 3.14 rpds wheel for schema validation. The original
+10,000-array case and the schema test passed. Both gateway PIDs stayed
+unchanged. D311, D360 and D434 still require rollout and installed replay.

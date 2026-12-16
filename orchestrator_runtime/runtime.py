@@ -79,6 +79,31 @@ def _finite_argument(value: str) -> float:
     return number
 
 
+_MAX_ARGUMENT_DEPTH = 128
+
+
+def _check_argument_depth(arguments: str) -> None:
+    """Bound nesting before decoding. Leave syntax validation to json.loads."""
+    depth = 0
+    quoted = escaped = False
+    for char in arguments:
+        if quoted:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                quoted = False
+        elif char == '"':
+            quoted = True
+        elif char in "[{":
+            depth += 1
+            if depth > _MAX_ARGUMENT_DEPTH:
+                raise ValueError("excessive tool argument nesting")
+        elif char in "]}":
+            depth -= 1
+
+
 def _validate_provider_calls(calls: Any) -> None:
     if not isinstance(calls, list):
         raise ValueError("expected a tool call array")
@@ -97,7 +122,10 @@ def _validate_provider_calls(calls: Any) -> None:
         if not isinstance(name, str) or not name.strip():
             raise ValueError("invalid function name")
         arguments = function.get("arguments")
-        if not isinstance(arguments, str) or not isinstance(
+        if not isinstance(arguments, str):
+            raise ValueError("expected tool arguments as a JSON object")
+        _check_argument_depth(arguments)
+        if not isinstance(
                 json.loads(arguments, parse_constant=_reject_json_constant, parse_float=_finite_argument,
                            object_pairs_hook=_unique_fields), dict):
             raise ValueError("expected tool arguments as a JSON object")
