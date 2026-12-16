@@ -34,7 +34,7 @@
 
 - name: Inspect existing mount points
   ansible.builtin.command:
-    cmd: "findmnt --json --output TARGET,SOURCE,FSTYPE,MAJ:MIN --mountpoint {{ storage_lvm.mount_path | quote }}"
+    cmd: "findmnt --json --output TARGET,SOURCE,FSTYPE,MAJ:MIN,FSROOT --mountpoint {{ storage_lvm.mount_path | quote }}"
   register: storage_findmnt_cmd
   failed_when: storage_findmnt_cmd.rc not in [0, 1] or storage_findmnt_cmd.stderr | trim | length > 0
   changed_when: false
@@ -79,11 +79,11 @@
 - name: Validate expected physical volumes belong to target volume group
   ansible.builtin.assert:
     that:
-      - item in (storage_pvs_report | map(attribute='pv_name') | list)
+      - (storage_pvs_report | selectattr('pv_name', 'equalto', item) | list | length) == 1
       - >-
         ((storage_pvs_report | selectattr('pv_name', 'equalto', item) | list | first).vg_name
          | default('')) == storage_lvm.vg
-    fail_msg: "Expected PV '{{ item }}' is missing or not a member of volume group '{{ storage_lvm.vg }}'."
+    fail_msg: "Expected PV '{{ item }}' is missing, ambiguous or not a member of volume group '{{ storage_lvm.vg }}'."
   loop: "{{ storage_lvm.expected_pvs }}"
 
 - name: Parse requested sizes in bytes
@@ -141,13 +141,14 @@
       - mounted | length == 1
       - mounted[0].target == storage_lvm.mount_path
       - mounted[0].fstype == storage_lvm.fstype
+      - mounted[0].fsroot | default("") == "/"
       - (storage_existing_lv.lv_kernel_major | int(-1)) >= 0
       - (storage_existing_lv.lv_kernel_minor | int(-1)) >= 0
       - >-
         mounted[0]['maj:min'] ==
         ((storage_existing_lv.lv_kernel_major | trim) ~ ':' ~ (storage_existing_lv.lv_kernel_minor | trim))
     fail_msg: >-
-      Target mount path '{{ storage_lvm.mount_path }}' is already mounted with another device or filesystem:
+      Target mount path '{{ storage_lvm.mount_path }}' has an unexpected device, filesystem or mount root:
       {{ storage_findmnt_cmd.stdout }}
   when: storage_findmnt_cmd.rc == 0
 
