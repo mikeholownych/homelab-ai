@@ -1291,6 +1291,35 @@ class RuntimeCredentialTests(unittest.TestCase):
         self.assertIn("AUTH_TOKEN=", renderer)
         self.assertNotRegex(renderer, "admin_password|secret_key")
 
+    def test_grafana_cleanup_requires_enabled_renderer_activation(self) -> None:
+        from jinja2 import Environment
+
+        tasks = yaml.safe_load((REPO_ROOT / "roles/observability/tasks/main.yml").read_text())
+        handoff = next(t for t in tasks if t["name"] == "Retire legacy Grafana credentials after activation")
+        guard = handoff["block"][1]["ansible.builtin.shell"]
+        environment = Environment()
+        environment.filters["bool"] = bool
+        template = environment.from_string(guard)
+        stub = """
+        systemctl() {
+            case "$*" in
+                *is-active*renderer*) test "$STATE" != down ;;
+                *show*renderer*)
+                    test "$STATE" != stale || return 0
+                    echo '/run/aihost-observability/renderer.env (ignore_errors=no)' ;;
+                *is-active*) return 0 ;;
+                *show*) echo '/run/aihost-observability/admin.env (ignore_errors=no)' ;;
+                *) return 1 ;;
+            esac
+        }
+        """
+        for enabled, state, allowed in [(True, "down", False), (True, "stale", False),
+                                        (True, "ready", True), (False, "down", True)]:
+            with self.subTest(enabled=enabled, state=state):
+                script = template.render(observability_grafana_image_renderer_enabled=enabled)
+                result = subprocess.run(["/bin/sh", "-c", stub + script], env={"STATE": state}, timeout=5)
+                self.assertEqual(result.returncode == 0, allowed)
+
     def test_grafana_legacy_cleanup_follows_verified_activation(self) -> None:
         roles = REPO_ROOT / "roles"
         staging = (roles / "vault_secrets/tasks/main.yml").read_text()
