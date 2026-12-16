@@ -426,3 +426,18 @@ Both loaded retirement-fc53f99e.release-bukx2l_4 and both timers remained
 enabled and active. All seven backup and watchdog unit checksums matched.
 No gateway or worker restart occurred. Scheduled execution of fc53f99e
 and subsequent runner presence checks remain outstanding.
+
+### MS-S1 scheduled receipt and runner verification on 16 December
+
+Run 2026-12-16T103345Z used fc53f99e in both non-simulated receipts,
+limited reconcile.yml to ai-ms-s1-max-01 and exited zero. Finalization
+was complete with a null recap. Systemd reported success at 10:38:38 UTC.
+`sha256sum --check SHA256SUMS` verified ansible-run.json, ansible.log and
+manifest.json in the run directory. The log contained no benchmarking
+role tasks. This run predates the a9144051 controller deployment.
+
+The separate read-only Ansible check after the run confirmed the T5820
+runner was absent. MS-S1 retained the root-owned 0755 runner with digest
+52ddac162bf5c068b296b98171feb7d897741d893c29909b90426634b09f3d8b.
+The five offline input checks above passed again on MS-S1. Neither host
+changed. The scheduled receipt establishes controller execution only.
