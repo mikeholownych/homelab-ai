@@ -103,7 +103,8 @@ def test_healthy_gateway_path_also_requires_the_integrated_gpu_to_be_idle(tmp_pa
         }],
         "server": {"held_requests": 0},
     }
-    monkeypatch.setattr(preflight, "_get_json", lambda url: (200, loom_status if url.endswith("/v1/status") else payload))
+    monkeypatch.setattr(preflight, "_gateway_health", lambda port: (200, payload))
+    monkeypatch.setattr(preflight, "_get_json", lambda url: (200, loom_status))
     monkeypatch.setattr(preflight, "_systemd_state", lambda _unit: None)
     monkeypatch.setattr(preflight, "_port_open", lambda _port: False)
     busy = tmp_path / "gpu_busy_percent"
@@ -134,7 +135,8 @@ def test_healthy_gateway_and_loom_and_idle_gpu_pass_the_full_takeover_preflight(
         }],
         "server": {"held_requests": 0},
     }
-    monkeypatch.setattr(preflight, "_get_json", lambda url: (200, loom_status if url.endswith("/v1/status") else health))
+    monkeypatch.setattr(preflight, "_gateway_health", lambda port: (200, health))
+    monkeypatch.setattr(preflight, "_get_json", lambda url: (200, loom_status))
     busy = tmp_path / "gpu_busy_percent"
     busy.write_text("0\n", encoding="ascii")
 
@@ -197,3 +199,39 @@ def test_lack_of_metrics_series_fails_closed() -> None:
     assert not ok
     assert "loom_active_requests_nonzero_or_missing" in failures
     assert "loom_queued_requests_nonzero_or_missing" in failures
+
+
+def test_gateway_health_uses_host_token_only_on_loopback(tmp_path, monkeypatch):
+    import http.client
+    import io
+
+    token = tmp_path / "operator.token"
+    token.write_text("fixture-only\n")
+    calls = []
+
+    class Connection:
+        def __init__(self, host, port, timeout):
+            assert (host, port, timeout) == ("127.0.0.1", 8010, 3)
+
+        def request(self, method, path, *, headers):
+            calls.append((method, path, headers))
+
+        def getresponse(self):
+            response = io.BytesIO(b'{"ready":true}')
+            response.status = status
+            return response
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(http.client, "HTTPConnection", Connection)
+    status = 200
+    assert preflight._gateway_health(8010, token) == (200, {"ready": True})
+    status = 302
+    assert preflight._gateway_health(8010, token) == (302, None)
+    for content in ("", "invalid\nheader"):
+        token.write_text(content)
+        assert preflight._gateway_health(8010, token) == (None, None)
+    token.unlink()
+    assert preflight._gateway_health(8010, token) == (None, None)
+    assert calls == [("GET", "/health?strict=true", {"Authorization": "Bearer fixture-only"})] * 2

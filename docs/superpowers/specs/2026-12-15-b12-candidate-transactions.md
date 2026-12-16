@@ -948,3 +948,12 @@ the unit and trigger the existing guarded handler. A repeat deployment
 of the same verified revision must leave the unit unchanged. Retain 64
 gateway admissions and the separate wait queue. Verify the installed
 program and authenticated remote completion before accepting recovery.
+
+### Authenticated Loom takeover preflight
+
+The health gate at playbooks/inference.yml:142–151 must authenticate
+strict loopback health using the host operator credential. Gateway
+authentication can be required (orchestrator_gateway/asgi.py:232–235).
+Keep the credential off the command line and out of Loom probes. Never
+forward it through proxies or redirects. Missing or unusable credentials
+cannot establish gateway readiness. Preserve the stopped gateway checks.
