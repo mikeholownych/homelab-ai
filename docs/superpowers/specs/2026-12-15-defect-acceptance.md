@@ -3401,3 +3401,20 @@ passed the delayed case in 3.21 seconds. This demonstrates a reproducible
 race but does not establish the hosted runner's scheduling history.
 PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/pytest tests/test_single_host_qualification.py -q --tb=short
 passed 80 tests. No production behavior changed.
+
+### Gateway CI worker drain recovery replay at 6777a8bb
+
+Quality job 153057963152 failed test_lost_ack_controller_recovery at
+32882bb3. An isolated archive without a controller .venv reproduced
+FileNotFoundError for .venv/bin/ansible-playbook. The fa0aaca0 fix in
+tests/test_worker_drain_contract.py:478–518 resolves Ansible beside
+the executing interpreter and verifies ownership after a lost response.
+
+uv pip check passed for the Python 3.12.3 gateway environment. Offline
+uv pip sync --dry-run --require-hashes against requirements-gateway-test.lock
+reported no changes across 32 packages. The first current archive omitted
+tests/test_asgi_worker_slot_route.py, ansible.cfg and filter_plugins and
+failed five tests. Restoring those paths from 6777a8bb with no controller
+.venv present, PYTHONPATH=. PYTHONWARNINGS=error timeout 150 .venv-gateway-test/bin/python -m pytest tests/test_worker_drain_contract.py -q --tb=short -W error
+passed all 32 cases in 47.95 seconds. This verifies the local recovery
+fixture. Hosted quality run 49726775257 was queued when checked.
