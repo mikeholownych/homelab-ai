@@ -2796,3 +2796,19 @@ Collection confirmed wrapper_death was last. A separate 105-second run
 with `-k wrapper_death` passed in 21.29 seconds. These local fixtures
 do not verify controller deployment or live restoration. Independent
 review remains open.
+
+### B12 D150–D153 observer verification at 1c9e148
+
+At 1b56cec9 the second of three simulated samples returned nonzero from
+systemctl show but included ActiveState=active. The observer declared
+recovery at that point. evaluations/engx/gateway_breakpoint_observe.py:161–218
+now discards failed unit output, records unit_error and avoids attributing
+root cgroup statistics to an unknown service. Failed timer queries no
+longer publish active from partial stdout.
+
+`.venv/bin/python -m pytest tests/test_gateway_breakpoint_observer.py -q --tb=short -W error`
+passed 15 cases. tests/test_gateway_breakpoint_observer.py:67–256 covers
+release identity, typed idle counters, observation deadlines and unavailable
+journal evidence. Lines 259 onward verify interrupted streaks and timer
+failures using simulated commands and clocks. Deployment, live recovery
+and independent review remain open.
