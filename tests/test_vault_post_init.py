@@ -292,13 +292,32 @@ class VaultPostInitTests(unittest.TestCase):
             self.assertTrue(fake.mounts)
             self.assertIn("file/", fake.audit)
 
+            for source in seed.iterdir():
+                source.unlink()
+            seed.rmdir()
+            original = {path: fields.copy() for path, fields in fake.secrets.items()}
             with patch.object(helper, "VaultAPI", return_value=fake):
                 fake.sealed = True
                 args = ("https://vault.invalid:8200", Path("ca"), Path("token"), handoff, seed, key_file)
                 result = helper.converge(*args)
                 self.assertTrue(result["changed"])
                 self.assertEqual(result["changed_resources"], ["unseal"])
+                self.assertEqual(result["seeded_records"], [])
+                key_file.unlink()
                 self.assertFalse(helper.converge(*args)["changed"])
+                self.assertEqual(fake.secrets, original)
+
+                name = next(iter(helper.SEEDS))
+                path, _ = helper.SEEDS[name]
+                del fake.secrets[path]
+                seed.mkdir(mode=0o700)
+                source = seed / name
+                source.write_text(f"synthetic-{name}-credential\n")
+                source.chmod(0o400)
+                result = helper.converge(*args)
+                self.assertEqual(result["seeded_records"], [name])
+                self.assertEqual(result["changed_resources"], ["workload-secret-bootstrap"])
+                self.assertEqual(fake.secrets, original)
 
     def test_existing_records_need_no_bootstrap_files(self):
         helper = load_helper()
