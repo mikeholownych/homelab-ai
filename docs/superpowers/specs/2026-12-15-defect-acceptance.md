@@ -4105,5 +4105,19 @@ per gateway contained no errors at priority 3 or higher severity.
 
 Both user reconciliation services loaded the verified `f28f04da` snapshot.
 Their timers were enabled and active. Backup and watchdog units retained
-their checksums. Scheduled execution under the new pins, installed D333
-capacity behavior and the separate Loom worker upgrade remain open.
+their checksums. Scheduled execution under the new pins and the separate
+Loom worker upgrade remain open.
+
+### D333 installed gateway replay on 16 December 2026
+
+Ansible resolved each running gateway's working directory, checked its
+release ID and all 48 hashes, then ran the installed virtual environment's
+Python with a temporary pytest harness and the test file from `8da2b604`.
+All 25 tests in `tests/test_orchestrator_observability.py` passed on each
+host with warnings treated as errors. Both gateway PIDs stayed unchanged.
+
+At lines 717–750, the two evidence-write failures each left strict health
+at HTTP 503 during the failed write and after an incomplete model update.
+No request reached the test adapter until the correct model identity
+restored HTTP 200 and one successful dispatch. The replay used isolated
+runtime instances. It did not inject faults into the serving gateways.
