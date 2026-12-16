@@ -610,3 +610,34 @@ def test_stream_response_headers_before_start(upstream, monkeypatch, outcome):
         response.readline.assert_not_called()
     response.close.assert_called_once_with()
     connection.close.assert_called_once_with()
+
+
+def test_cancelled_streams_do_not_earn_capacity(tmp_path):
+    from orchestrator_runtime.stream_adapter import RequestCancelled
+
+    class RecoveringAdapter(InfiniteStreamAdapter):
+        cancelling = True
+
+        def complete(self, request, timeout, cancel, on_stream_start, on_stream_chunk, **kwargs):
+            on_stream_start()
+            if self.cancelling:
+                cancel.set()
+                raise RequestCancelled()
+            on_stream_chunk({"choices": [{"delta": {"content": "ok"}}]})
+            return {"content": "ok", "tool_calls": []}
+
+    adapter = RecoveringAdapter()
+    runtime = streaming_runtime(tmp_path, adapter, slots=4)
+    admission = runtime.admission
+    admission.acquire(admission.new_ticket("lead"), lambda: ["w"])
+    admission.release("w", ok=False)
+    assert admission.limit("w") == 2
+    for _ in range(admission.aimd_increase_after):
+        assert run_stream(runtime, [])["status"] == "cancelled"
+    assert admission.limit("w") == 2
+    assert admission.inflight("w") == runtime.inflight_count() == 0
+
+    adapter.cancelling = False
+    for _ in range(admission.aimd_increase_after):
+        assert run_stream(runtime, [])["status"] == "ok"
+    assert admission.limit("w") == 3

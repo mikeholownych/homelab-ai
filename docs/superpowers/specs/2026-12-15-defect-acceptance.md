@@ -2479,3 +2479,24 @@ after the fix.
   false success at 01236aee. Both now preserve the file, keep the worker
   locally drained, return 503 and reject restart. Both inventory pins and
   release directories match the new gateway digest. Deployment pending.
+
+### B09 streaming cancellation replay on 72805571 with expanded tests
+
+Export orchestrator_contract, orchestrator_gateway and orchestrator_runtime
+with tests/test_orchestrator_runtime.py and the updated streaming test file.
+Run `python -m pytest tests/test_streaming_backpressure.py -q --tb=short -k 'stream_selection_failure or stream_start_cancellation or unsupported_stream_keeps or stream_cancellation_is_terminal or cancelled_streams_do_not_earn'`.
+All ten failed at 6133646f and passed at 345bf96a and 72805571.
+All 47 checkout streaming tests passed.
+
+- D236/D238 (156–178). Selection evidence failure leaked the only slot.
+  Unsupported streaming halved capacity from eight to four. Fixed runs
+  freed both reservations and preserved the unsupported worker's limit.
+- D237/D239 (182–230, 433–447). Baseline partial returns and late frames
+  reported success. Timeout, disconnect and provider exceptions reported
+  blocked. Explicit cancellation lost the stream flag. Fixed runs checked
+  worker and model attribution, timing, cancellation evidence and output
+  suppression, including cancellation at stream start.
+- D339 (test_cancelled_streams_do_not_earn_capacity). Five explicit
+  cancellations raised the baseline limit from two to three. Both fixed
+  runs held it at two with zero outstanding calls and raised it to three
+  after five subsequent successes.
