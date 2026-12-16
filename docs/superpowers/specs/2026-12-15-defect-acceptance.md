@@ -4000,3 +4000,22 @@ passed all 49 cases without skips. Lines 82–120 check matching commits
 before each of six mutations, including two hidden from Git status.
 The commit verifier is test-only. Both inventory entries use SHA-256.
 This result establishes neither gateway activation nor CI for c6fae4a2.
+
+### D100–D102 live finalization on 16 December 2026
+
+Both scheduled reconcile.yml runs had null structured recaps. Reading
+the installed scripts/finalize_evidence.py:389–420 discover_recap result
+from each run reproduced the exact host and totals in its captured
+manifest (tests/test_finalize_evidence.py:992–1019). The controller,
+manifest and runner revisions matched a9144051. Neither run was simulated.
+Both had exit code zero, complete finalization and zero failed, unreachable,
+rescued or ignored tasks. Each run passed `sha256sum --check SHA256SUMS`
+for ansible.log, ansible-run.json and manifest.json.
+
+| Host | Run UTC | Completed UTC | OK | Changed | Skipped |
+| --- | --- | --- | ---: | ---: | ---: |
+| ai-5820-01 | 2026-12-16T160510Z | 16:10:01 | 243 | 1 | 206 |
+| ai-ms-s1-max-01 | 2026-12-16T153506Z | 15:39:07 | 170 | 2 | 212 |
+
+This verifies normal log-based finalization. Interrupted and wrong-host
+inputs remain isolated tests. Neither run includes the new Loom candidate.
