@@ -278,3 +278,33 @@ At 4164a906 roles/storage/tasks/lvm.yml:37,135–152 compares the target,
 filesystem and kernel device. For whole-volume mounts, require findmnt
 FSROOT / as well. Reject an unknown root and a bind mount of a subdirectory
 on the same device before any mutation. A root mount via a device alias passes.
+
+## Controller snapshot verification on 16 December 2026
+
+The five backports from baseline `617d1814` through `a26d5e28` change eight
+files. All eight match main at `5662d995`. The regression files came from
+main. Each ran separately in an isolated checkout with warnings as errors.
+
+| Test file under tests/ | Baseline failures | Backport | Passing after change |
+| --- | ---: | --- | ---: |
+| test_validation_aggregation.py | 16 | 124a0b65 | 72 |
+| test_hardware_inventory_rocm.py | 6 | 461f454c | 30 |
+| test_hardware_validation.py | 4 | 87b9c067 | 69 |
+| test_storage_contract.py | 2 | 31abdbf3 | 15 |
+| test_tuning_contract.py | 3 | a26d5e28 | 48 |
+
+The initial storage runs also failed the tag guard because Ansible lacked
+the collection path. With collections available, the baseline guard passed
+and the mount identity and unique membership tests still failed. Replaying
+the complete file with the built snapshot's LVM tasks passed all 15 cases.
+
+```sh
+HOME="$p" ANSIBLE_COLLECTIONS_PATH="$s/.ansible/collections" "$s/.venv/bin/python" -m pytest tests/test_storage_contract.py -q --tb=short -W error
+```
+
+Here `p` is the isolated test checkout and `s` is the built snapshot.
+The snapshot readiness record matched both production CA inputs. The
+vllm-top binary matched the previous build byte for byte and both rendered
+units passed systemd verification. These checks cover preparation only.
+They do not establish controller activation or live commissioning, storage
+changes or tuning on either host.
