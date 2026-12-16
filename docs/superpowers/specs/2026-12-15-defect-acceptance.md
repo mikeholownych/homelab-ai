@@ -2383,3 +2383,28 @@ qualification file passed 31 cases on 88926ff2 with the expanded tests.
   Fixed runs dispatched exactly three times at 0, 60 and 120 seconds.
 - D263 (255). The previous file survived a failed replacement. Ordinary
   retry restored zero tokens on the baseline and all 17 after the fix.
+
+### B08 D346–D350 administrative and in-place reload through 47e6a8f2
+
+Export orchestrator_contract, orchestrator_gateway and orchestrator_runtime
+at each revision. Copy tests/test_enterprise_phase4.py and
+tests/test_orchestrator_runtime.py from 47e6a8f2 into tests. Run
+`python -m pytest tests/test_enterprise_phase4.py -q --tb=short -k 'reload or invalid_registry or route_failure or bad_client_record'`.
+At 6133646f 29 failed and three passed. At 345bf96a and 47e6a8f2 all
+32 passed. These tests use local registries and in-memory adapters.
+
+- D346/D349 (351–361, 413–419, 431–474). Malformed JSON changed the
+  baseline router and a missing file raised no error. The invalid route,
+  18 invalid client records and three malformed registry structures also
+  failed. Both fixed revisions retained the existing configuration.
+- D347 (364–373). Baseline usage fell from 73 to zero. Fixed revisions
+  retained all 73 tokens and updated the existing handler registry.
+- D348 (376–382, 422–428). The baseline returned weight 1.0 for both
+  retained weight 9 and explicit weight 7. Both fixed revisions kept
+  the latency sample and applied the expected weight.
+- D350 (385–410). Both an existing cache entry and an answer completing
+  across reload returned stale lead output on the baseline. Fixed runs
+  fetched aux after reload and reused it on the subsequent request.
+- Explicit empty clients, JWT-only configuration and empty allowlists
+  with a zero context limit passed on all revisions. Signal delivery
+  requires a separate replay.
