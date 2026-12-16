@@ -1015,3 +1015,19 @@ After the change, `.venv/bin/pytest tests/test_hrx_loom_takeover_preflight.py -q
 passed 17 cases. Ansible ran the edited script once against MS-S1 with
 the 1f45d530 inventory. It returned healthy_gateway_idle for the live
 numeric counters. No worker was restarted.
+
+### Offline Loom metrics must prove model-specific inactivity
+
+XERJ ahb07drain82173 did not include the standalone role. At a23f1eda
+roles/hrx_loom/files/loom_takeover_preflight.py:78–92 matches model
+substrings and reads the last token. Require a distinct model label,
+read the sample before any timestamp and reject ambiguous or invalid
+samples even alongside an idle series. Preserve exact numeric comparisons
+for zero activity and open admission. Negative GPU utilization cannot
+establish idle hardware in either path.
+
+Eight added cases failed before the correction. With an additional
+offline negative GPU case, `.venv/bin/pytest tests/test_hrx_loom_takeover_preflight.py -q --tb=short -W error`
+passed 26 cases. One read-only MS-S1 /metrics request parsed one series
+each for active requests, queued requests and admission. This validates
+the live format only. The gateway remained online.

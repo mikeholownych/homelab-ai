@@ -5,12 +5,13 @@ from __future__ import annotations
 import argparse
 import http.client
 import json
-import math
+import re
 import socket
 import subprocess
 import sys
 import urllib.error
 import urllib.request
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 
@@ -75,20 +76,38 @@ def _port_open(port: int) -> bool:
         return False
 
 
-def _prometheus_values(text: str, metric: str, model: str) -> list[float]:
-    values: list[float] = []
+_LABEL = re.compile(r'\s*([a-zA-Z_][a-zA-Z_0-9]*)\s*=\s*("(?:[^"\\]|\\["\\n])*")\s*([,}])')
+_SAMPLE = re.compile(r'\s+([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)(?:\s+-?[0-9]+)?\s*')
+
+
+def _prometheus_values(text: str, metric: str, model: str) -> list[Decimal]:
+    """Read Loom gauges without treating a timestamp or a different label as evidence."""
+    values: list[Decimal] = []
     for line in text.splitlines():
-        if not line.startswith(metric + "{") or "model=" + json.dumps(model) not in line:
+        line = line.lstrip()
+        if not line.startswith(metric + "{"):
             continue
-        fields = line.rsplit(None, 1)
-        if len(fields) != 2:
+        labels: dict[str, str] = {}
+        pos = len(metric) + 1
+        while True:
+            match = _LABEL.match(line, pos)
+            if not match or match[1] in labels:
+                return []
+            labels[match[1]] = match[2]
+            pos = match.end()
+            if match[3] == "}":
+                break
+        if "model" not in labels:
+            return []
+        if labels["model"] != json.dumps(model, ensure_ascii=False):
             continue
+        sample = _SAMPLE.fullmatch(line, pos)
+        if not sample:
+            return []
         try:
-            value = float(fields[1])
-        except ValueError:
-            continue
-        if math.isfinite(value):
-            values.append(value)
+            values.append(Decimal(sample[1]))
+        except InvalidOperation:
+            return []
     return values
 
 
@@ -218,7 +237,7 @@ def _offline_gateway_is_quiescent(
             failures.append("loom_queued_requests_nonzero_or_missing")
         if not admission or any(value != 1 for value in admission):
             failures.append("loom_admission_not_open")
-    if gpu_busy is None or gpu_busy > 2:
+    if gpu_busy is None or not 0 <= gpu_busy <= 2:
         failures.append("integrated_gpu_not_idle")
     return not failures, failures
 
@@ -239,14 +258,14 @@ def qualify(
     if health_status == 200:
         loom_status_code, loom_status = _get_json(loom_base.rstrip("/") + "/v1/status")
         loom_idle, loom_failures = _healthy_loom_is_idle(loom_status if loom_status_code == 200 else None, model)
-        if _healthy_gateway_is_idle(health) and loom_idle and gpu_busy is not None and gpu_busy <= 2:
+        if _healthy_gateway_is_idle(health) and loom_idle and gpu_busy is not None and 0 <= gpu_busy <= 2:
             return {"ok": True, "mode": "healthy_gateway_idle"}
         failures = []
         if not _healthy_gateway_is_idle(health):
             failures.append("gateway_work_not_idle")
         if not loom_idle:
             failures.extend(loom_failures)
-        if gpu_busy is None or gpu_busy > 2:
+        if gpu_busy is None or not 0 <= gpu_busy <= 2:
             failures.append("integrated_gpu_not_idle")
         return {"ok": False, "mode": "healthy_gateway_not_quiescent", "failed_checks": failures}
 
