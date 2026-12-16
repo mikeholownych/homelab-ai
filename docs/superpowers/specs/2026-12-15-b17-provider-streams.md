@@ -142,3 +142,18 @@ archive passed all 34 cases. Proposed revision 5c1e00ee also passed 34.
 The decoder uses _unique_fields at orchestrator_runtime/stream_adapter.py:16,256,386
 in that revision. Each run verified the loaded adapter, runtime and test
 paths under its own archive. Installed gateway verification remains open.
+
+### D307, D491–495 and D497–498 backpressure replay
+
+`python -m pytest tests/test_streaming_backpressure.py -q --tb=short -W error`
+passed 47 cases on controller source 13a4a7a7, including the eight mapped
+defects at tests/test_streaming_backpressure.py:257,345,375,393,519,544.
+Two additional cases at lines 647–672 showed that cancellation or deadline
+expiry during the start callback still caused a reader thread to be constructed.
+
+Applying only c6e979ae's stream_adapter.py change to that archive passed
+all 49 cases. The budget check immediately after on_start() prevented reader
+construction and reads, and both response and connection closed once.
+Proposed e9cad455 also passed all 49. All three runs checked ASGI, runtime,
+adapter and test module paths inside their respective archives. These were
+isolated checks. The gateway rollout and installed replay are pending.
