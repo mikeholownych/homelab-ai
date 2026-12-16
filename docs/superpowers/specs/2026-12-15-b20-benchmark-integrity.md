@@ -412,3 +412,17 @@ MS-S1 positive controls. With the virtual environment on PATH,
 `TMPDIR=/dev/shm .venv/bin/pytest tests/test_benchmark_contract.py -q --tb=short`
 passed all 37 tests. Both playbooks passed yamllint. Controller promotion
 and scheduled verification are separate.
+
+### Retirement guard controller deployment on 16 December
+
+Controller fc53f99e differs from 1ee55e46 only in both playbooks and
+tests/test_benchmark_contract.py. The same 37 tests passed on this revision.
+The pending gateway branch includes the guards at a166ba08. Snapshot
+validation, public CA receipt comparison, binary comparison and systemd
+verification passed. Ansible restored both previous units in a temporary
+directory before rollout. With reconciliation and watchdog services idle
+and both reconciliation locks held, Ansible installed both controller units.
+Both loaded retirement-fc53f99e.release-bukx2l_4 and both timers remained
+enabled and active. All seven backup and watchdog unit checksums matched.
+No gateway or worker restart occurred. Scheduled execution of fc53f99e
+and subsequent runner presence checks remain outstanding.
