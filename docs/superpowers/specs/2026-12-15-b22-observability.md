@@ -288,8 +288,15 @@ and termination fields, and excessive nesting in synthetic records
 (tests/test_validation_aggregation.py:875–910). The controller and proposed
 aggregators shared SHA-256
 a8f3da7a832140f9c7dff53dfb5f2afd88668db5ea8335ec69575144388ef30e.
-Installed replacement and independent review remain open.
+Independent review remains open.
 
 ```sh
 python -m pytest tests/test_validation_aggregation.py -q --tb=short -W error -k 'production_local_validation_targets or invalid_completion_time or gpu_stack_distribution_identity or completion_precision or ambiguous_completion'
 ```
+
+After the reconciliation checks returned inactive, the validation-only
+Ansible play replaced /usr/local/libexec/local-ai-validate-aggregate on
+both hosts. Each reported six successful tasks, one change and zero
+failures. Both installed hashes matched the passing revision above, with
+root ownership and mode 0755. No worker was restarted or live validation
+workload run.
