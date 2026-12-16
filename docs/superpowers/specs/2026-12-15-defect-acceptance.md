@@ -4820,3 +4820,21 @@ the installed receipt (roles/vault_snapshot_backup/tasks/main.yml:118–156).
 No credential or checksum was logged. The backup unit reported success
 at 00:08:52 UTC. This checks the installed pair and previous service result.
 No new export or production interruption was performed.
+
+### Compression fallback under automatic routing
+
+Given a MiniCPM5 compression helper returning provider error 400,
+both the default and maximum reasoning profiles must dispatch exactly
+one parent request with the untouched tool history. The maximum profile
+must exercise Deep as the parent. Count calls across all adapters.
+XERJ ahb07drain82173 located the import near runtime.py:27. Current
+orchestrator_runtime/runtime.py:1535–1547 dispatches the helper separately
+and orchestrator_runtime/tool_compression.py:54–56 preserves the history.
+
+At 0b601253 the added maximum-profile case reproduced the one-call
+assertion from run 49774910093. The revised test observed MiniCPM5
+then Deep and verified the original history at dispatch and on return.
+The historical run did not record the parent worker, so its route is
+unconfirmed. Both focused cases passed and
+`.venv/bin/pytest tests/test_orchestrator_runtime.py -q --tb=short`
+passed 172 tests. No production routing changed.

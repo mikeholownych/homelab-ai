@@ -1256,17 +1256,37 @@ def test_compress_stale_tools(auto_runtime, header, size, expected):
         assert final == original
 
 
-def test_compression_fallback(auto_runtime):
+@pytest.mark.parametrize("profile", [None, "max"])
+def test_compression_fallback(auto_runtime, profile):
     from orchestrator_runtime import ProviderError
     from unittest.mock import Mock
-    adapter = Mock(complete=Mock(side_effect=[ProviderError("down", status=400), {"content": "ok", "tool_calls": []}]))
-    auto_runtime.adapters["minicpm5"] = adapter
+    from copy import deepcopy
+    from functools import partial
+
+    calls = []
+
+    def complete(worker, request, timeout, **kwargs):
+        calls.append((worker, deepcopy(request["messages"])))
+        if len(calls) == 1:
+            raise ProviderError("down", status=400)
+        return {"content": "ok", "tool_calls": []}
+
+    for worker in auto_runtime.adapters:
+        auto_runtime.adapters[worker] = Mock(complete=partial(complete, worker))
     messages = [{"role": "tool", "content": "abc" * 500} for _ in range(3)]
-    result = auto_runtime.complete({"model": "engineering/auto", "messages": messages},
-                                   cache_headers={"X-AIHost-Compress-Tool-Outputs": "true"})
+    original = deepcopy(messages)
+    result = auto_runtime.complete(
+        {"model": "engineering/auto", "messages": messages},
+        reasoning_profile=profile,
+        cache_headers={"X-AIHost-Compress-Tool-Outputs": "true"},
+    )
     assert result["status"] == "ok"
-    assert adapter.complete.call_count == 2
-    assert adapter.complete.call_args.args[0]["messages"] == messages
+    helper, parent = calls
+    assert helper[0] == "minicpm5" and helper[1][0]["role"] == "system"
+    assert parent == (result["route"]["worker_id"], original)
+    assert messages == original
+    if profile == "max":
+        assert parent[0] == "deep"
 
 
 def test_helper_pool_rejection_releases_slot(auto_runtime):
