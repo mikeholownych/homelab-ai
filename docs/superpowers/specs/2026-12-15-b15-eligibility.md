@@ -140,3 +140,18 @@ after the expected model returned. Each run deselected 14 cases and verified
 the loaded runtime, capacity and test module paths inside its own archive.
 D333 still requires gateway rollout and installed verification. No live
 worker identity was modified.
+
+### D227–229 and D477–479 canary replay
+
+`python -m pytest tests/test_ops_guards.py -q --tb=short -W error -k '(canary or peer_renewal) and not synthetic'`
+
+With the same inventory and gateway packages from 35ce3a16, the controller
+role passed 32 cases and failed three. Numeric overflow, a choice error and
+a message error each renewed a receipt incorrectly. Using the role from
+72c9138d passed 35 cases with seven deselected. The harness checked the
+loaded canary and engines paths inside each archive. The HTTP fixture checks
+receipt preservation and one request and close per response at
+tests/test_ops_guards.py:141–148. Peer identity, empty selection and local
+Ansible scheduling checks at lines 151–257 passed on both versions.
+The role and test in backport 13a4a7a7 match 72c9138d. Controller and
+managed-host rollout remain open. No production canary ran in this replay.
