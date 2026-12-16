@@ -71,6 +71,25 @@ def read_lease(path: Path) -> dict:
     return lease
 
 
+def convert_lease_deadlines(lease: dict, now: int, elapsed: float) -> None:
+    """Preserve cancellation deadlines across mixed legacy and boot-clock renewals."""
+    current = lease
+    while True:
+        if "boot_deadline" not in current:
+            current["boot_deadline"] = elapsed + (current["expires"] - now)
+        if "previous" not in current:
+            return
+        previous = current["previous"]
+        if "boot_deadline" in previous:
+            expired = previous["boot_deadline"] <= elapsed
+        else:
+            expired = previous["expires"] <= now
+        if expired:
+            del current["previous"]
+            return
+        current = previous
+
+
 class Deployment:
     def __init__(self, runtime: Path, config: Path, host: str):
         self.schema = SCHEMA[host]
@@ -150,14 +169,8 @@ class Deployment:
                 if elapsed is not None:
                     deadline = elapsed + ttl
                     if lease:
-                        # Convert legacy expiry once, then rely solely on elapsed time.
-                        previous = lease.get("boot_deadline")
-                        if previous is None:
-                            previous = elapsed + (lease["expires"] - now)
-                            # A cancelled preflight must restore the original duration
-                            # on the same boot clock, without inheriting the renewal.
-                            lease["boot_deadline"] = previous
-                        deadline = max(deadline, previous)
+                        convert_lease_deadlines(lease, now, elapsed)
+                        deadline = max(deadline, lease["boot_deadline"])
                     reservation["boot_deadline"] = deadline
                 if lease:
                     # A pending renewal may itself need to roll back to a staged

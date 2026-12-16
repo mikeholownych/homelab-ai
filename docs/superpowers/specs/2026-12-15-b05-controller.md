@@ -232,3 +232,23 @@ lone failure and a failure after a completed recap stay incomplete.
 A completed rescue with matching counters passes. The focused selection
 `-k failed_loop_item` passed, followed by 33 tests and four subtests with
 `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_finalize_evidence.py -q --tb=short`.
+
+### D404 nested legacy renewal across controller upgrades
+
+A 036f8e35 renewal may carry a boot deadline while its previous staged
+owner has only wall expiry. When a new controller renews again, convert
+every still-live ancestor to the boot clock before saving the rollback
+chain. Drop expired ancestry. Cancelling both renewals after a wall step
+must restore the original staged deadline, without extending or shortening
+it. XERJ def run under ahfix6133646lease402 located deployment_fence.py:60.
+At f68df3e7 the conversion at lines 149–165 only covers the immediate owner.
+
+A staged receipt expiring at wall time 160, renewed at wall 110 and
+boot 500 by 036f8e35, then renewed by f68df3e7, allowed scheduled work
+at boot 501 after cancelling both renewals at wall 99999. The tests at
+tests/test_reliability_fence.py:453 onward reproduced early loss, late
+release and revival of an expired owner. convert_lease_deadlines in
+roles/reconcile_controller/files/deployment_fence.py:74 now handles the
+whole chain on renewal. All three nested tests passed and
+`.venv/bin/pytest tests/test_reliability_fence.py -q --tb=short`
+passed 47 cases after refactoring. No host clocks or live leases changed.

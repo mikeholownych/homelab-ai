@@ -450,3 +450,38 @@ def test_invalid_lease_blocks_scheduled_writer(state, invalid):
         with pytest.raises(ValueError, match="Invalid deployment lease"):
             state.run(operation)
         assert state.lease.read_bytes() == original
+
+
+@pytest.mark.parametrize("wall", [1, 99999])
+def test_nested_legacy_renewal_restores_staged_deadline(state, monkeypatch, wall):
+    owner = state.run("reserve", now=100, ttl=60)
+    state.run("manual", now=101, owner=owner, pins=PIN)
+    first = state.run("reserve", now=110, owner=owner, ttl=1800)
+    # 036f8e35 attached elapsed time only to the new preflight.
+    receipt = fence.read(state.lease)
+    receipt["boot_deadline"] = 2300
+    fence.write(state.lease, receipt)
+    monkeypatch.setattr(fence.time, "time", lambda: 110)
+    monkeypatch.setattr(fence.time, "clock_gettime", lambda clock: 500)
+    second = state.run("reserve", owner=first, ttl=1800)
+    monkeypatch.setattr(fence.time, "time", lambda: wall)
+    monkeypatch.setattr(fence.time, "clock_gettime", lambda clock: 501)
+    state.run("cancel", owner=second)
+    state.run("cancel", owner=first)
+    assert state.run("verify", owner=owner, pins=PIN) == PIN
+    monkeypatch.setattr(fence.time, "clock_gettime", lambda clock: 549)
+    assert state.run("check") == "skip"
+    monkeypatch.setattr(fence.time, "clock_gettime", lambda clock: 550)
+    assert state.run("check") == "allow"
+
+
+def test_nested_expired_legacy_owner_is_not_revived(state, monkeypatch):
+    owner = state.run("reserve", now=100, ttl=60)
+    first = state.run("reserve", now=110, owner=owner, ttl=1800)
+    monkeypatch.setattr(fence.time, "time", lambda: 200)
+    monkeypatch.setattr(fence.time, "clock_gettime", lambda clock: 20)
+    second = state.run("reserve", owner=first)
+    monkeypatch.setattr(fence.time, "time", lambda: 1)
+    state.run("cancel", owner=second)
+    state.run("cancel", owner=first)
+    assert state.run("check") == "allow"
