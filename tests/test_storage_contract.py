@@ -81,13 +81,15 @@ def test_mount_requires_exact_device_target_and_type():
 
     tasks = load_yaml(STORAGE_ROLE_ROOT / "tasks/lvm.yml")
     task = next(t for t in tasks if t["name"].startswith("Validate mountpoint"))
+    probe = next(t for t in tasks if t.get("register") == "storage_findmnt_cmd")
+    assert "FSROOT" in probe["ansible.builtin.command"]["cmd"]
     env = Environment()
     env.filters["from_json"] = json.loads
     env.tests["search"] = lambda text, pattern: re.search(pattern, text)
     checks = [env.compile_expression(expr) for expr in task["ansible.builtin.assert"]["that"]]
 
     def accepted(**updates):
-        row = {"target": "/data", "source": "/dev/mapper/vg-local--ai", "maj:min": "253:7", "fstype": "xfs"}
+        row = {"target": "/data", "source": "/dev/mapper/vg-local--ai", "maj:min": "253:7", "fstype": "xfs", "fsroot": "/"}
         row.update(updates)
         return all(check(storage_lvm={"lv": "local-ai", "mount_path": "/data", "fstype": "xfs"},
                          storage_existing_lv={"lv_kernel_major": "253", "lv_kernel_minor": "7"},
@@ -99,6 +101,8 @@ def test_mount_requires_exact_device_target_and_type():
     assert not accepted(**{"maj:min": "253:8", "source": "/dev/vg/local-ai-backup"})
     assert not accepted(fstype="ext4")
     assert not accepted(target="/other")
+    assert not accepted(fsroot="/other", source="/dev/mapper/vg-local--ai[/other]")
+    assert not accepted(fsroot=None)
 
 
 def test_lvm_units_and_reserve():
@@ -190,7 +194,7 @@ def test_ansible_lvm_report_and_size(tmp_path):
     checks = [t for t in tasks if t["name"].startswith((
         "Validate target volume group", "Parse requested", "Validate existing filesystem", "Validate mountpoint"))]
     checks.append({"ansible.builtin.assert": {"that": ["storage_req_size_bytes | int == 536870912"]}})
-    row = {"target": "/data", "source": "/dev/mapper/vg-local--ai", "maj:min": "253:7", "fstype": "xfs"}
+    row = {"target": "/data", "source": "/dev/mapper/vg-local--ai", "maj:min": "253:7", "fstype": "xfs", "fsroot": "/"}
     play = dict(hosts="localhost", connection="local", gather_facts=False, tasks=checks,
                 vars=dict(storage_lvm=dict(vg="vg", lv="local-ai", size="512m", mount_path="/data", fstype="xfs"),
                           storage_target_vg=dict(vg_name="vg"), storage_vgs_report=[dict(vg_name="vg")],

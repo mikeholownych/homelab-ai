@@ -270,3 +270,11 @@ keeps only the first Name field. Preserve each disputed top-level name
 with unknown type so classify_hardware.py:315–318 blocks NPU acceptance
 even alongside a healthy DSP. Ignore nested ISA names. Repeated identical
 agent names remain unambiguous.
+
+### D213 mounted filesystem root
+
+XERJ storb133298 search "mount target" located lvm.yml:15 in the snapshot.
+At 4164a906 roles/storage/tasks/lvm.yml:37,135–152 compares the target,
+filesystem and kernel device. For whole-volume mounts, require findmnt
+FSROOT / as well. Reject an unknown root and a bind mount of a subdirectory
+on the same device before any mutation. A root mount via a device alias passes.
