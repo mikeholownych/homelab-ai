@@ -446,3 +446,21 @@ a second trial reaching format validation. Lines 15–88 covered mutation
 verdicts, corpus digest changes, failed attempt accounting, empty selections
 and interrupted archive writes. Lines 119–125 checked valid timing estimates.
 These were offline fixtures. Controller promotion and review remain open.
+
+### D135–D138 reporting replay on 16 December
+
+Both controller units referenced canary-13a4a7a7.release-o5tdqyfj. Its
+engsum.py, report.py and analyze_complementarity.py matched 13a4a7a7.
+Ran `python -m pytest tests/test_evaluation_reporting.py -q --tb=short -W error -vv`
+in three isolated trees with current tests. The installed copy passed 25
+of 42. Eleven invalid trial identities and three conflicting packet fields
+failed the rejection checks at tests/test_evaluation_reporting.py:108–123.
+Three terminal classification cases at lines 80–96 failed on unclosed
+report inputs with warnings treated as errors.
+
+Applying only 4ccbb2d2's changes to evaluations/engx/report.py:46 and
+evaluations/nexus_e2e/scripts/analyze_complementarity.py:37–75 passed
+all 42, as did f4af8fe9. The tests also cover partial archive exclusion,
+duplicate trials, distinct repetitions, strict boolean acceptance and
+incomplete budget history at lines 13–77. Controller promotion and
+independent review remain open.
