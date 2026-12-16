@@ -874,3 +874,21 @@ covers either driver_failure or DATA_LOSS(15) within the invocation's
 last 45 seconds. The log precedes try-restart. It establishes the local
 watchdog's decision, without identifying which marker occurred or proving
 the cause of the 503. Recheck the live invocation before peer acceptance.
+
+### MS-S1 fault markers and invocation continuity
+
+On 16 December the Loom unit journal contained both `driver_failure`
+and `DATA_LOSS(15)` at 01:55:03.844799, 05:37:46.157576 and
+10:18:08.385250 UTC. The first event precedes the 01:55:04 gateway
+failure. Each falls inside the corresponding watchdog's 45-second
+window. The 05:18:28 gateway recovery has no matching driver marker.
+The timing does not establish the underlying driver cause.
+
+The 15:27 UTC observation still showed active PID 2496064 and invocation
+`d11b128e77a4416e9a3c4e698ac878a3` from 10:18:12. No later fault markers
+appeared in the six matching journal entries since 01:54 (limit 60).
+The installed watchdog and roles/hrx_loom/files/loom_watchdog.py both
+hashed to SHA-256
+`262feec50ccb49da62b9fb873cdf9afcdfcbda12b97a5e7c2b8c5e4be8162b06`.
+This verifies the recovery logic examined above. It leaves authenticated
+peer completion untested.
