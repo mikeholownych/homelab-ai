@@ -2932,3 +2932,17 @@ priority and online governor data and checks task ordering. The refresh
 at roles/os_tuning/tasks/main.yml:151 precedes emission at line 205.
 This is local ordering evidence. Live convergence, deployment and
 independent review remain open.
+
+### B13 D090–D095 tuning replay at bbd4f0c
+
+Against the 24fa7fcb gate, test_boot_reservation_matches_capacity_check
+failed its second localhost assertion because hugepages=99999 passed with
+reservations disabled. roles/os_tuning/tasks/safety_gates.yml:14–20 now
+checks count and both size options against the capacity-checked declaration.
+All eight local Ansible cases passed with the revised gate.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 150 .venv/bin/python -m pytest tests/test_tuning_contract.py -q --tb=short -W error`
+passed 48 tests covering persistent NUMA drift, CPU change reporting,
+memory boundaries, kernel gate order, HugeTLB size and empty manifests.
+YAML lint passed. No boot configuration changed. Installed acceptance
+and independent review remain open.
