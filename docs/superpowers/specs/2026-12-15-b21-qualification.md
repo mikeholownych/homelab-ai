@@ -497,3 +497,19 @@ evaluations/nexus_e2e/drivers/dual.py:56,74 passed all 54. Proposed
 review completeness, serving identity and attempt accounting at lines
 21–145 of the test file. Controller promotion and independent review
 remain open.
+
+### D145–D149 gateway probe replay on 16 December
+
+Both controller units referenced canary-13a4a7a7.release-o5tdqyfj. The four
+probe modules, two playbooks, benchmark defaults and both host variable
+files in the baseline replay matched that release byte for byte. Ran
+`python -m pytest tests/test_gateway_sustained_probe.py -q --tb=short -W error -vv`
+in isolated trees using local fixtures. No live load was generated.
+
+The installed copy passed 26 of 27. At tests/test_gateway_sustained_probe.py:426–467
+a choice carrying an error followed by text, stop and DONE was graded as
+successful. Applying only 7c6ebf58 to evaluations/engx/probe_stream.py:31–39
+passed all 27, as did 0fc5441a. The tests check both probe paths and exclude
+failed streams from median latency. Lines 311–425 also check exact route
+fields, heartbeat loss after recovery and the minimum long-output budget.
+Controller promotion and independent review remain open.
