@@ -354,7 +354,7 @@ orchestrator_gateway_workers:
     port: 18080
     public_model_id: engineering/qwen4-loom
     model_id: Qwen/Qwen4-35B-A3B
-    revision: "card-807a999fec6b69c119c64e624366cd482c56dcb0-checkpoint-900d704785a9c33062361bf7d773655f99d30fe6-\
+    revision: "card-b3db17de10560f6b5001dbe9f8297e15a4773de3-checkpoint-900d704785a9c33062361bf7d773655f99d30fe6-\
       model-06c1bf24df22f0045948928730f4ac8169a81f30"
     artifact_digest: sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928
     # Fingerprint of the installed locked Python runtime, not a container image.
@@ -368,8 +368,7 @@ orchestrator_gateway_workers:
     capabilities: [navigation, reasoning, structured_output, tool_call_proposal, vision]
     # The running Loom model card advertises context_length=1,048,576. Its elastic pool enforces physical memory.
     context_limit: 1048576
-    # Loom rows=4 is an initial allocation hint; max_sessions is unset and concurrency grows within
-    # memory/connection limits.
+    # The chat preset has 32 active sessions and 64 pending requests. Keep 64 HTTP admissions.
     max_concurrency: 64
     resource_envelope:
       source: loom-card-and-live-status
