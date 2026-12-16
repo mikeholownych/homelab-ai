@@ -2141,3 +2141,32 @@ remaining archive using OpenSSL AES-256-CBC with PBKDF2 and the original
 key file. Reading reports/index from each gzip tar returned exactly
 2 through 9 once each. This checks retained content under a simulated
 clock rollback using temporary data. Independent review remains open.
+
+### D097, D098, D397, D398 and D399 publication replay through 06b22e79
+
+Use a temporary local repository with three commits A, B and C. Keep
+Cargo version 1.2.3 throughout. Record the source revision in a tracked
+file, the successful bootstrap revision in .venv/ready and the build
+revision in a comment in the generated version-reporting shell script.
+Ignore both build directories. At a07afe22 run the seven Ansible tasks
+starting at roles/reconcile_controller/tasks/main.yml:35 on localhost
+without async or polling. Never install units. At 06b22e79 run
+roles/reconcile_controller/files/prepare_snapshot.py:87–137 with the
+same build fixtures and a temporary public CA.
+
+| Operation | Old active source / bootstrap / build | Current active source / bootstrap / build |
+| --- | --- | --- |
+| Publish A | A / A / A | A / A / A |
+| Fail B bootstrap after creating launcher | B / A / A | A / A / A |
+| Retry B successfully | B / A / A | B / B / B |
+| Fail C build before replacing binary | C / C / A | B / B / B |
+| Retry C successfully | C / C / A | C / C / C |
+
+Both old failures exited 2. Both old retries exited 0 despite stale
+artifacts. The current publisher retained the prior physical path on
+failure, then switched on retry. A second invocation for each successful
+revision returned changed=false with the same physical path.
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_reconcile_reload_gates.py -q --tb=short`
+passed 26 cases including both variants at tests/test_reconcile_reload_gates.py:191–292.
+The active path was inspected after each step. No live timer or concurrent
+reader was started. Installed acceptance and independent review remain open.
