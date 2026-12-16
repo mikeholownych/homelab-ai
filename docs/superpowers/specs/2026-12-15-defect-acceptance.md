@@ -3181,3 +3181,9 @@ With qualify.py from ee4bbd43 and current local dependencies the selection -k 's
 With the evaluation modules and cooperative case list from 17a1e5f7, both tests selected by -k 'malicious_case_exercises or empty_generations' failed. At be815739 all 15 new cases selected by -k 'one_assistant or late_text' failed. evaluations/qualify_single_host.py:240–277 now rejects ambiguous choices, incorrect indices, refusals, non-assistant messages, tool calls, aborted finishes and late choices.
 
 `PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_single_host_qualification.py -q --tb=short -W error` passed 80 tests. tests/test_single_host_qualification.py:267–329,444–502 covers untrusted claims, worker, scope, authority and validation changes, empty generation receipts and malformed replies. No live soak. Independent review and applicable installed acceptance remain open.
+
+### B21 D116–D120 comparison replay at 76f68367
+
+At f03472bf all 11 cases selected by -k 'measured_verdict or zero_escape_verdict or same_stamp' failed. At 5d436928 the initial task_coverage cases failed ten negative checks and passed two controls. evaluations/nexus_e2e/scripts/comparison_summary.py:10–75 checks measured trial dimensions and matching task sets when reported.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_nexus_e2e_comparisons.py -q --tb=short -W error` passed 64 tests. tests/test_nexus_e2e_comparisons.py:21–86,185–249 covers verdicts, signed gaps, token costs, separate archives, escape attribution and task coverage. Synthetic trials only. Independent review and applicable installed acceptance remain open.
