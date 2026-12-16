@@ -4499,7 +4499,7 @@ with warnings as errors. Both checks passed on both hosts without warnings,
 and gateway PIDs 3727037 and 4100974 remained unchanged.
 
 Pending strict replays on the current release, each under tests/:
-test_gateway_provider_adapter_contract.py, test_client_telemetry_api.py,
+test_client_telemetry_api.py,
 test_responses_endpoint.py and test_tiered_quotas.py.
 
 ### B09 and B15 strict admission replay on 16 December 2026
@@ -4554,3 +4554,15 @@ passed strict SHA-256 checks before and after each run. Gateway PIDs
 At 67127e36, `PATH="$PWD/.venv/bin:$PATH" timeout 160 .venv/bin/python -m pytest tests/test_response_cache.py -q --tb=short -W error -k test_loom_`
 passed the two remaining tests with 32 deselected. Restart notifications
 and package identity were verified locally without a live worker restart.
+
+### B17 strict provider adapter replay on 16 December 2026
+
+From controller 74aee9ef,
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml /tmp/tmp.XmwtjXDrSa/probe.yml`
+passed all 34 tests in tests/test_gateway_provider_adapter_contract.py
+on each gateway with warnings treated as errors. Lines 228–348 exercised
+terminal choices, fragmented tool calls, usage trailers and duplicate
+provider fields using simulated responses. The harness verified release-local
+stream adapter and runtime imports. All 48 aa2ee767 manifest entries passed
+strict SHA-256 checks before and after each run. Gateway PIDs 3727037
+and 4100974 remained unchanged.
