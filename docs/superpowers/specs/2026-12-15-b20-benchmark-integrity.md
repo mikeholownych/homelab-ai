@@ -273,3 +273,17 @@ SHA-256 52ddac162bf5c068b296b98171feb7d897741d893c29909b90426634b09f3d8b.
 No benchmark was launched. MS-S1 installation, deployed execution and
 independent review remain open. The scheduled controller still uses the
 earlier source. P620 is uncommissioned (inventory/production/hosts.yml:40–42).
+
+### D049–D054 capability mix replay on 16 December
+
+Ran `python -m pytest tests/test_capability_mix_research_contract.py -q --tb=short -W error -vv`
+with current tests in isolated archives including scripts and runtime
+dependencies. Both revisions passed the contradictory benchmark and valid
+control cases at lines 62–80 and reasoning policy checks at lines 116–139
+and 158–176. Controller 13a4a7a7 passed 20 of 28. Duplicate calculator
+expressions received a fixture result, six ambiguous final answers earned
+too much credit and a duplicate stop rule was accepted (lines 143–155,
+180–200). Applying only 55737d12's evaluations/capability_mix/orchestration_probe.py
+change to that archive passed all 28. Proposed 03ebf9a5 also passed all 28.
+These checks used mocked responses. No live gateway, controller deployment
+or independent review was involved.
