@@ -2500,3 +2500,20 @@ All 47 checkout streaming tests passed.
   cancellations raised the baseline limit from two to three. Both fixed
   runs held it at two with zero outstanding calls and raised it to three
   after five subsequent successes.
+
+### B09 D295–D297 watchdog replay and ownership race at 9c768d0
+
+Hold the tests and gateway modules at 669b3a22 and vary only
+roles/inference_health/files. Run
+`python -m pytest tests/test_reliability_health.py -q --tb=short -k 'watchdog_defers or readmit_rejects or missing_observation or incomplete_drain or readmit_requires or invalid_drain_receipt or stale_readmission or watchdog_drain_receipt'`.
+At 6133646f 22 failed and the stale-to-fresh tick passed. All 23 passed
+at 07d33ae0 and 669b3a22. Coverage includes busy drain responses and
+health proofs, older or ambiguous timestamps, missing workers and
+incomplete ownership observations.
+
+The new replacement_drain case failed separately at 669b3a22.
+A simulated HTTPS transport replaced the drain after the health check
+and passed the actual request header to the runtime. The fixed watchdog
+received a conflict, preserved pending recovery, then retired the stale
+record without releasing the replacement drain. All 51 checkout cases
+passed. Controller rollout and installed verification remain pending.
