@@ -187,3 +187,11 @@ uses "not exposed by Linux sources" when firmware evidence is unavailable.
 Treat this marker and the shorter "not exposed" fixture marker as missing
 even with an authoritative true value. Ignore case and whitespace.
 Retain the positive bios_setup_export control.
+
+### D086 exact sysctl readback
+
+XERJ b13tun0869231 search sysctl located the tuning role main.yml.
+At 424f3fd2 roles/os_tuning/tasks/apply_memory.yml:43–44 converts malformed
+readback to zero or truncates fractions. Require successful command exit and
+the declared integer in decimal form. Empty, invalid and fractional output
+must fail even for a zero target. A matching zero must pass.

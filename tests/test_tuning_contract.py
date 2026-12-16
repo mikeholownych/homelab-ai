@@ -597,3 +597,17 @@ def test_single_power_change_survives_matching_attribute(tmp_path, monkeypatch):
             helper.main()
         assert result.value.code == 3
         assert changed.read_text().strip() == "performance"
+
+
+def test_sysctl_readback_requires_exact_integer():
+    from jinja2 import Environment
+
+    verify = next(task for task in load_yaml(ROLE_DIR / "tasks/apply_memory.yml")
+                  if task["name"].startswith("Verify active sysctl"))
+    failed = Environment().compile_expression(verify["failed_when"])
+    for output, rc, target, reject in [
+        ("0", 0, 0, False), ("10\n", 0, 10, False), ("0", 1, 0, True),
+        ("", 0, 0, True), ("unknown", 0, 0, True), ("10.5", 0, 10, True),
+    ]:
+        assert failed(os_tuning_sysctl_active=dict(stdout=output, rc=rc),
+                      item=dict(value=target)) is reject, output
