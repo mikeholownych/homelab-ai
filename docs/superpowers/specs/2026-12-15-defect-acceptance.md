@@ -3024,3 +3024,16 @@ disputed names with unknown type. Both cases and the nested ISA control passed.
 `PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_hardware_inventory_rocm.py -q --tb=short -W error`
 passed 30 tests using local fixtures. Deployment, physical NPU qualification
 and independent review remain open.
+
+### B13 D213–D216 LVM replay at 36ff993
+
+At 4164a906 tests/test_storage_contract.py:77–105 accepted a subdirectory
+bind mount on the expected kernel device. roles/storage/tasks/lvm.yml:37,144
+now requires FSROOT / for the declared volume. The focused case passed
+and local findmnt JSON supplied the expected fsroot key.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_storage_contract.py -q --tb=short -W error`
+passed 15 tests including binary size conversion, reserve boundaries,
+oversized volume preservation and VG-specific evidence selection. YAML
+lint passed after shortening the diagnostic. No disks were modified.
+Installed acceptance and independent review remain open.
