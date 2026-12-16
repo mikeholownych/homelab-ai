@@ -4499,7 +4499,7 @@ with warnings as errors. Both checks passed on both hosts without warnings,
 and gateway PIDs 3727037 and 4100974 remained unchanged.
 
 Pending strict replays on the current release, each under tests/:
-test_streaming_backpressure.py, test_response_cache.py,
+test_response_cache.py,
 test_gateway_provider_adapter_contract.py, test_client_telemetry_api.py,
 test_responses_endpoint.py and test_tiered_quotas.py.
 
@@ -4528,3 +4528,15 @@ commands. The harness checked release-local capacity and runtime imports.
 All 48 aa2ee767 manifest entries passed strict SHA-256 verification before
 and after both runs. Gateway PIDs 3727037 and 4100974 stayed unchanged.
 Worker failures and recovery were simulated in disposable state.
+
+### B17 strict streaming replay on 16 December 2026
+
+From controller 74aee9ef,
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml /tmp/tmp.I7eifr9Ml5/probe.yml`
+passed all 49 tests in tests/test_streaming_backpressure.py on each
+gateway with warnings treated as errors. The harness verified the loaded
+stream adapter and runtime paths against the running release. Cases at
+lines 330–647 exercised queue order, cancellation, partial output,
+deadline handling and capacity accounting with isolated providers.
+All 48 aa2ee767 manifest entries passed strict SHA-256 checks before
+and after each run. Gateway PIDs 3727037 and 4100974 remained unchanged.
