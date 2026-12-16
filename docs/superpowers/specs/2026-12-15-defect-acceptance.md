@@ -4498,7 +4498,7 @@ test_orchestrator_runtime.py replay. Both hosts passed all 171 tests
 with warnings as errors. Both checks passed on both hosts without warnings,
 and gateway PIDs 3727037 and 4100974 remained unchanged.
 
-Only tests/test_tiered_quotas.py still needs strict replay on this release.
+All nine affected files passed strict replay. See the quota verification below.
 
 ### B09 and B15 strict admission replay on 16 December 2026
 
@@ -4589,3 +4589,16 @@ The tests used isolated fixtures. The harness checked release-local
 Responses, state, session affinity and runtime imports. All 48 aa2ee767
 manifest entries passed strict SHA-256 verification before and after each
 run. Gateway PIDs 3727037 and 4100974 remained unchanged.
+
+### B08 strict quota verification on 16 December 2026
+
+From controller 74aee9ef,
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml /tmp/tmp.fmxBQh8pXW/probe.yml`
+passed all 53 tests in tests/test_tiered_quotas.py per gateway with warnings
+treated as errors. Lines 419–716 cover stream timing, refill, concurrent
+publication and rotation. Both hosts reported zero changes.
+
+Across the nine affected archives, 571 tests passed per gateway. Archived
+test files matched the checkout. Each run verified the same 48 aa2ee767
+manifest entries before and after pytest. Gateway PIDs 3727037 and 4100974
+remained unchanged. This closes the checksum evidence gap for these runs.
