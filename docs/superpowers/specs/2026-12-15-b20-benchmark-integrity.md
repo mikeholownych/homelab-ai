@@ -253,3 +253,23 @@ roles/benchmarking/files/run_benchmark.py:484–514,675–706 must reject duplic
 stream fields and malformed llama timing metadata as INVALID_RESPONSE with
 attempt identity intact. Require positive integer counts and finite positive
 timings. An explicit invalid count cannot fall back to a second count.
+
+### Runner replay and T5820 installation on 16 December
+
+For D055–D062, D108–D115, D180–D183 and D186–D191, isolated archives ran
+`python -m pytest tests/test_benchmark_remediation.py -q --tb=short -W error -vv`.
+Controller 13a4a7a7 passed 84 and failed eight at lines 901 and 944
+(one ambiguous vLLM event and seven llama terminal metric cases).
+Proposed 70dbba2d passed all 92. The two runner blobs match the parent
+and result of 54bf82b5 respectively.
+
+Reconciliation was inactive. The T5820 benchmark capability was enabled
+but /usr/local/libexec/local-ai-run-benchmark was absent. A temporary
+Ansible play limited to ai-5820-01 with tag benchmark applied the install
+and verification settings from roles/benchmarking/tasks/main.yml:1–28
+with overwrite disabled and Python syntax validation. Four tasks passed,
+one changed. The regular root:root 0755 file matched the tested runner
+SHA-256 52ddac162bf5c068b296b98171feb7d897741d893c29909b90426634b09f3d8b.
+No benchmark was launched. MS-S1 installation, deployed execution and
+independent review remain open. The scheduled controller still uses the
+earlier source. P620 is uncommissioned (inventory/production/hosts.yml:40–42).
