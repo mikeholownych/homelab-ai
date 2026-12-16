@@ -4405,3 +4405,20 @@ rejected it (request SHA-256 e124b0ac93af6c61844d7c818fa815b9d0473e2ea80472e5541
 The four requests ended before deep and direct inference. No baseline
 receipt was written and no swap ran. Recheck lead response handling before
 attempting the transaction. The response length alone cannot identify a cause.
+
+### B12 Loom response comparison on 16 December 2026
+
+One appliance health check and four uncached TLS completions used the
+pinned verifier's headers and settings (evaluations/engx/verify_production_gateway.py:23–29,69–74).
+With a new shared probe ID the original system and user messages returned
+exact READY on both engineering/lead and engineering/qwen4-loom.
+Removing the system message on lead produced 421 characters without
+READY. The single user prompt from roles/inference_health/files/watchdog.py:157
+returned exact READY on lead. All four reported engineering/qwen4-loom,
+stop and zero separate reasoning characters. No output contained think tags.
+
+These observations rule out a persistent failure of the lead alias.
+The probe ID differed from the rejected baseline, so the comparison
+cannot distinguish input sensitivity from intermittent worker behavior.
+No production receipt was issued. Retain the strict check and the unique
+probe ID. Do not substitute the simpler prompt to obtain a passing result.
