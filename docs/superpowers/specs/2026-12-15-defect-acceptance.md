@@ -1173,7 +1173,7 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D291 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_migration_cleanup_preserves_reused_stage_names` and `test_migration_interruption_removes_unpublished_stage` cover name reuse and interrupted sync. `test_rollback_replace_failure_cleans_private_stage` checks cleanup after failed rollback publication. `test_metadata_failure_closes_private_file_descriptors` exposed an open descriptor on ownership failure. Both paths now share staging and close the descriptor (96–100,124–140,187–191). Implementation `6b2a724`. |
 | D292 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_rotation_cannot_acknowledge_unverified_clients` covers partial selections across current and legacy receipts including interrupted marker updates. `test_rotation_interleaving_and_replay` checks lock contention, stale completion and retry of the newer pending reload. See playbooks/files/rotate_clients.py:120–164 and playbooks/rotate_tokens.yml:103–111. `test_rotation_completion_rechecks_partial_successor` checks interrupted staging and `test_rotation_reserves_scope_before_first_token` checks partial selection after interruption. `test_rotation_retries_registry_sync_before_reload_completion` verifies retry after a failed sync. Implementation `a07afe2`, `380df07`, `78a4c9d`. |
 | D293 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_rotation_interleaving_and_replay` rejects A after B both before and after completion, preserving token bytes (playbooks/files/rotate_clients.py:101–110). Implementation `a07afe2`. |
-| D294 | [B04](2026-12-15-b04-vault.md) | Local pass. `test_post_init_retries_backup_install_without_reissuing_credentials` checks unconditional handoff after workload delivery and the change-based export condition (playbooks/vault-post-init.yml:120–135 and roles/vault_snapshot_backup/tasks/main.yml:44–65,118–125). tests/test_ops_dr.py test_post_init_workload_interruption_replays_backup_role reproduced the skipped backup on 6133646 and verified the corrected retry with unchanged handoff and one simulated export. Local Ansible replay in test_backup_approle_partial_install_resumes_locally installed RoleID alone, then SecretID on retry. Both mode 0400 files matched their sources and the unchanged pass skipped the export condition. All 12 tests in tests/test_ops_dr.py passed. Installed invocation and ownership verified in the B04 credential recovery entry. Implementation `a07afe2`. Test snapshot through 98639b5f `39cab3f`. |
+| D294 | [B04](2026-12-15-b04-vault.md) | Local pass. `test_post_init_retries_backup_install_without_reissuing_credentials` checks unconditional handoff after workload delivery and the change-based export condition (playbooks/vault-post-init.yml:120–135 and roles/vault_snapshot_backup/tasks/main.yml:44–65,118–155). tests/test_ops_dr.py test_post_init_workload_interruption_replays_backup_role reproduced the skipped backup on 6133646 and verified the corrected retry with unchanged handoff and one simulated export. Local Ansible replay in test_backup_approle_partial_install_resumes_locally installed RoleID alone, then SecretID on retry. Both mode 0400 files matched their sources and the unchanged pass skipped the export condition. The B04 installed check verified export and file ownership with existing credentials. Implementation `a07afe2` removed the issuance condition. `ac5f19f` isolated the verification result on retry. Test snapshot through 98639b5f `39cab3f`. |
 | D096 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_extra_unit_uses_fleet_snapshot_and_host_specific_fence` verifies the secondary journal directory in roles/reconcile_controller/templates/aihost-reconcile.service.j2:14. The three-run check exercised both gates. Implementation `004a137`. |
 | D097 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_failed_snapshot_never_publishes_and_retry_rebuilds` preserves a legacy checkout and then a previous release on bootstrap and build failure. Helper lines 27–42 and 59–75 publish only after validation. Implementation `004a137`. Current test file snapshot `f2dee8d`. |
 | D098 | [B05](2026-12-15-b05-controller.md) | Green locally. A replaced launcher now forces a fresh build before execution. The bootstrap variant of `test_failed_snapshot_never_publishes_and_retry_rebuilds` leaves an executable before failing. Retry rebuilds the same commit and subsequent deployment is unchanged. Implementation `004a137`. Current test file snapshot `f2dee8d`. |
@@ -2100,3 +2100,23 @@ failed 12 cases on the parent and passed all 12 on the fix.
 
 The separate mixed migration finding in B04 used simulated service
 restarts. Installed verification and independent review remain pending.
+
+### D294 export retry attribution through 9256a445
+
+Use playbooks/vault-post-init.yml and roles/vault_snapshot_backup/tasks/main.yml
+from 8843e893 and ac5f19fc separately. In both temporary copies of
+tests/test_ops_dr.py:323–415 from 9256a445, select the verification task
+by either its old or new register name. Leave the role conditions and
+the caller's unrelated snapshot_verification.changed=false unchanged.
+Use the repository virtual environment on PATH and local synthetic roles.
+
+`python -m pytest tests/test_ops_dr.py -q --tb=short -k post_init_workload_interruption`
+failed at 8843e893 because no export file existed after retry. At ac5f19fc
+the same handoff survived workload interruption, failed export, successful
+retry and unchanged convergence. The installed copies matched the original
+files with mode 0400. One simulated export succeeded across the two final runs.
+
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_ops_dr.py -q --tb=short`
+passed all 20 tests in the unchanged checkout. The local fixture replaces
+systemd with a command and omits root ownership. This replay establishes
+retry behavior locally. It does not exercise interruption on the live controller.
