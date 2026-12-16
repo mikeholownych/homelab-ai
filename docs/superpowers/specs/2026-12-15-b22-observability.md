@@ -371,3 +371,15 @@ Using the checkout test environment from that installed working directory,
 the preceding pytest selection with -p no:cacheprovider passed 27 cases
 with 37 deselected, including all seven previous failures. The executor
 was never started. Live stall readings and independent review remain open.
+
+### D065 installed parser and live stall gauges on 16 December
+
+At 09:17:34 UTC the f7f23e93 snapshot interpreter ran Gateway.stalled()
+once and Gateway.ready(worker) for each configured local worker against
+the authenticated T5820 TLS gateway (scripts/worker_watchdog.py:38–58,
+90–94,111–122). Both b0-live-minicpm5-gpu0 and b0-live-strata-deep-worker
+returned an explicit 0.0 stalled seconds, 0.0 running requests and
+readiness true. The three GETs exercised the installed parser and live
+admin response format. No drain, restart or readmission was attempted.
+Fault handling remains supported by the isolated replay above. Independent
+review remains open.
