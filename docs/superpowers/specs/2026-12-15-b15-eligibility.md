@@ -189,3 +189,22 @@ fourteen-day extension for matching identity. Changing only the remote
 worker ID or only the remote model ID independently returned the original
 expiry (orchestrator_runtime/engines.py:29–48). No production receipt
 was renewed. This checks identity binding without live inference.
+
+### D026, D031 and D326–332 installed routing on 16 December 2026
+
+The first disposable harness lacked the locked httpx2 backend. Test
+collection failed under warnings-as-errors. Indenting the manifest inside
+the shell heredoc also left 47 malformed lines. Discard that run. Earlier
+harnesses using the same indentation cannot establish full file parity
+from a non-strict checksum exit code alone.
+
+For the retry, the scratch package included hash-checked httpx2 and
+httpcore2 from requirements-gateway-test.lock:12–14. The controller
+required 48 manifest entries and each host ran
+`sha256sum --strict -c --quiet` on the unindented list in the running
+gateway's release directory before importing its routing and breaker code.
+From 74aee9ef, `.venv/bin/ansible-playbook -i inventory/production/hosts.yml /tmp/tmp.xfaj9OCTRz/probe.yml`
+passed three tasks per host with zero changes. Both aa2ee767 releases
+passed the 18 enterprise failover cases selected above with 28 deselected
+and warnings treated as errors. Both gateway PIDs remained unchanged.
+Adapters and evidence files were isolated. No live breaker was tripped.
