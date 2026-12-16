@@ -555,6 +555,37 @@ class VaultInitHandoffTests(unittest.TestCase):
                 helper.persist_record({"unseal_keys_b64": ["share"], "root_token": "token"}, root)
             self.assertEqual(events, ["file", 1, "file", 2, "file", 3])
 
+    def test_resume_rejects_foreign_handoff_before_publication(self):
+        helper = load_helper(SCRIPT.with_name("vault-init-handoff.py"))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            record = {"unseal_keys_b64": ["share"], "root_token": "token"}
+            with patch.object(helper.os, "geteuid", return_value=os.geteuid() + 1):
+                with self.assertRaises(helper.InitError):
+                    helper.persist_record(record, root)
+            self.assertEqual(list(root.iterdir()), [])
+
+    def test_resume_record_validates_before_read_and_completes_once(self):
+        helper = load_helper(SCRIPT.with_name("vault-init-handoff.py"))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "vault-init-record.json"
+            path.symlink_to(root / "missing")
+            with self.assertRaises(helper.InitError):
+                helper.resume_record(root)
+            path.unlink()
+            path.write_text('{"unseal_keys_b64":["share"],"root_token":"token"}\n')
+            path.chmod(0o600)
+            with self.assertRaises(helper.InitError):
+                helper.resume_record(root)
+            path.chmod(0o400)
+            inode = path.stat().st_ino
+            self.assertTrue(helper.resume_record(root)["changed"])
+            self.assertFalse(helper.resume_record(root)["changed"])
+            self.assertEqual(path.stat().st_ino, inode)
+            self.assertEqual((root / "vault-unseal.key").read_text(), "share\n")
+            self.assertEqual((root / "vault-root-token").read_text(), "token\n")
+
     def test_resume_retries_failed_final_directory_sync(self):
         helper = load_helper(SCRIPT.with_name("vault-init-handoff.py"))
         record = {"unseal_keys_b64": ["share"], "root_token": "token"}

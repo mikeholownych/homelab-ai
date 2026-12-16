@@ -70,10 +70,33 @@ def read_health(address: str, ca_file: Path) -> dict:
         raise InitError(f"Vault health check failed ({type(error).__name__})") from None
 
 
-def persist_record(record: dict, handoff: Path) -> dict:
+def validate_handoff(handoff: Path) -> None:
     info = handoff.lstat()
-    if not stat.S_ISDIR(info.st_mode) or stat.S_ISLNK(info.st_mode) or info.st_mode & 0o077:
-        raise InitError("Recovery handoff directory must be a private, regular directory")
+    if not stat.S_ISDIR(info.st_mode):
+        raise InitError("Recovery handoff path must be a directory, not a symlink")
+    if info.st_uid != os.geteuid():
+        raise InitError("Recovery handoff directory must be owned by the executing operator")
+    if stat.S_IMODE(info.st_mode) != 0o700:
+        raise InitError("Recovery handoff directory must have mode 0700")
+
+
+def resume_record(handoff: Path) -> dict:
+    validate_handoff(handoff)
+    try:
+        fd = os.open(handoff / "vault-init-record.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError as error:
+        raise InitError("Cannot open saved recovery record") from error
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
+                or stat.S_IMODE(info.st_mode) != 0o400):
+            raise InitError("Saved recovery record must be an operator-owned regular file with mode 0400")
+        record = json.load(stream)
+    return persist_record(record, handoff)
+
+
+def persist_record(record: dict, handoff: Path) -> dict:
+    validate_handoff(handoff)
     shares = record.get("unseal_keys_b64")
     if not isinstance(shares, list) or len(shares) != 1 or not isinstance(shares[0], str) or not shares[0].strip():
         raise InitError("Vault init response did not contain the configured single unseal share")
@@ -94,13 +117,7 @@ def persist_record(record: dict, handoff: Path) -> dict:
 def preflight_init_handoff(handoff: Path) -> None:
     """Prove private recovery files can be atomically persisted before init."""
     try:
-        info = handoff.lstat()
-        if not stat.S_ISDIR(info.st_mode) or stat.S_ISLNK(info.st_mode):
-            raise InitError("Recovery handoff path must be a directory, not a symlink")
-        if info.st_uid != os.geteuid():
-            raise InitError("Recovery handoff directory must be owned by the executing operator")
-        if stat.S_IMODE(info.st_mode) != 0o700:
-            raise InitError("Recovery handoff directory must have mode 0700")
+        validate_handoff(handoff)
 
         for name in ("vault-init-record.json", "vault-unseal.key", "vault-root-token"):
             target = handoff / name
@@ -185,8 +202,7 @@ def main() -> None:
     args = parser.parse_args()
     handoff = Path(args.handoff_dir)
     if args.resume_record:
-        record = json.loads((handoff / "vault-init-record.json").read_text(encoding="utf-8"))
-        result = persist_record(record, handoff)
+        result = resume_record(handoff)
     else:
         result = initialize(args.vault_addr, Path(args.ca_cert), args.vault_bin, handoff)
     print(json.dumps(result, sort_keys=True))
