@@ -3860,3 +3860,19 @@ at lines 972–975. No environment values were printed. Terminal receipts
 omit activation file hashes (roles/orchestrator_gateway/files/gateway-activation.py:196–200).
 This confirms input availability only. Render comparison and rollback
 rehearsal remain separate checks.
+
+### B06 isolated activation comparison on 16 December
+
+Compared 1ee55e46 and 8e9511b6 using local Ansible with the controller
+Python interpreter and each revision's production inventory. The entire
+gateway role was unchanged, including gateway-readiness.py. For both hosts
+the unit and environment templates at roles/orchestrator_gateway/tasks/main.yml:969–998
+produced byte-identical output after substituting the 442f1a78 digest
+with 8cf2764a. These four comparisons cover desired state only.
+
+The disk-backed run was interrupted after three passes during slow journal
+writes. The complete rerun passed 51 cases with
+`TMPDIR=/dev/shm PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_activation_journal.py -q --tb=short`.
+The rehearsal used temporary files and simulated service control and health
+(tests/test_gateway_activation_journal.py:25–52). Live rollback and
+power-loss durability remain unverified by this run.
