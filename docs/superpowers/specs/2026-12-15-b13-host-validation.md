@@ -351,3 +351,20 @@ matched all eight online CPUs with empty mismatch lists. The output of
 `sysctl -n vm.swappiness vm.dirty_ratio vm.dirty_background_ratio vm.zone_reclaim_mode`
 matched 1, 10, 5 and 0 exactly (profiles/tuning/d5820_dual_b65.yml:14–16,47–51).
 This confirms current values only. It does not exercise enforcement or reboot persistence.
+
+### T5820 hardware classification on 16 December 2026
+
+From 35ce3a16, `ansible-playbook -i inventory/production/hosts.yml /tmp/b13hw.tKUhEX47/check.yml --limit ai-5820-01`
+ran the inventory collector once with the selected d5820_dual_b65 profile
+(inventory/production/host_vars/ai-5820-01.yml:11 and
+roles/hardware_inventory/tasks/main.yml:29–40). The one changed task wrote
+private JSON files on the controller. After correcting their local ownership
+while retaining mode 0600, the same observation was classified locally with
+`python roles/hardware_validation/files/classify_hardware.py --profile "$p/expected.json" --observed "$p/observed.json" --output-dir "$p/out"`
+where p is the temporary play directory.
+
+The classifier exited 0 with 12 passes. Machine, CPU, GPU count and model,
+absence of unexpected GPUs, GPU memory, Level Zero, dual PCI address correlation,
+Resizable BAR, above-4G decoding, PCIe link health and memory capacity passed.
+PSU inventory remained informational and not tested. No host configuration
+changed. This classification does not exercise inference or commissioning.
