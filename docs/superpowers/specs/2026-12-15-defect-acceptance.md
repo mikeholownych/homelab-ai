@@ -3624,3 +3624,21 @@ roles/observability/tasks/aiops.yml:2–27. Its timer was active and the
 runtime code first, so these comparisons used the checkout directly.
 No webhook was sent. Token validity, delivery and live series joins
 remain separate checks.
+
+### B22 live series joins on 16 December 2026
+
+At fcbe1f58 eight instant queries on Grafana's local VictoriaMetrics used
+evaluation timestamp 1797400699. Four worker_info series had four unique
+(instance, gpu) keys. The matching (instance, worker_id) health series
+all reported 1, aged 3.13 seconds on T5820 and 14.22 seconds on MS-S1.
+The dashboard sum at observability/tools/build_dashboards.py:101 counts
+four gateway entries, including both the Loom peer alias and local Loom.
+All four scheduler queue series reported zero.
+
+The card energy join in roles/observability/templates/vmalert-recording-rules.yml.j2:79–85
+matched GPU 0 to MiniCPM5 and GPU 1 to Strata on T5820. Only those workers
+had positive 15-minute engine generation rates and recorded joules per
+token. Both Loom rates were zero. No Loom card energy join was observed.
+Scoped XERJ lookup missed the metric, verified against the template directly.
+This sample does not establish live inference, protected process identity,
+admission availability or telemetry behavior on the pending gateway release.
