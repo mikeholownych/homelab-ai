@@ -6,9 +6,9 @@ import argparse
 from pathlib import Path
 
 if __package__:
-    from .comparison_summary import read_summary
+    from .comparison_summary import read_summary, require_same_tasks
 else:
-    from comparison_summary import read_summary
+    from comparison_summary import read_summary, require_same_tasks
 
 
 def main() -> int:
@@ -38,6 +38,7 @@ def main() -> int:
         attempts = repair_corpus.get("max_attempts") if isinstance(repair_corpus, dict) else None
         if type(attempts) is not int or attempts < 2:
             raise SystemExit("sequential repair requires corpus.max_attempts >= 2")
+    require_same_tasks(solo, bon, repair)
     lines = [
         "# Best-of-n vs solo (execution-gated)",
         "",

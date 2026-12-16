@@ -6,9 +6,9 @@ import argparse
 from pathlib import Path
 
 if __package__:
-    from .comparison_summary import read_summary
+    from .comparison_summary import read_summary, require_same_tasks
 else:
-    from comparison_summary import read_summary
+    from comparison_summary import read_summary, require_same_tasks
 
 
 def load_summary(evidence: Path, name: str) -> dict | None:
@@ -35,6 +35,7 @@ def main() -> int:
     missing_solo = [k for k, v in solo.items() if v is None]
     if missing_solo:
         raise SystemExit(f"missing solo summaries: {missing_solo}")
+    require_same_tasks(*solo.values(), *dual.values())
     best_solo_name = max(
         ((k, v["accepted_rate"]) for k, v in solo.items() if v),
         key=lambda kv: kv[1],

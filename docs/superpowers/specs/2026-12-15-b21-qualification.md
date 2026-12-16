@@ -362,3 +362,12 @@ at evaluations/qualify_single_host.py:240–266,309 requests plain text.
 Only choice zero can supply it. Reject extra choices, non-assistant roles,
 refusals, tool requests, aborted finishes and data after a finish. Keep
 omitted role/index metadata and empty usage trailers compatible.
+
+### D116–117 and D119–120 comparison coverage
+
+XERJ found no scoped read_summary definition. Producers in
+evaluations/nexus_e2e/drivers/solo.py:144–164, dual.py:380–407 and
+best_of_n.py:106–126 report task counts and repetitions. When present,
+require positive integer dimensions consistent with the measured trials
+and each task denominator. Compare the same task IDs across all supplied
+per-task breakdowns, including repair. Allow differing replication counts.

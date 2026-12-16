@@ -11,6 +11,8 @@ def _validate_counts(path: Path, data: dict) -> None:
     counts = data["per_task_pass"]
     if not isinstance(counts, dict) or not counts:
         raise SystemExit(f"{path.name} requires nonempty per_task_pass")
+    if data.get("tasks", len(counts)) != len(counts):
+        raise SystemExit(f"{path.name} per_task_pass contradicts tasks")
     passes = trials = 0
     for task, value in counts.items():
         if not task.strip() or not isinstance(value, str) or not re.fullmatch(r"[0-9]+/[0-9]+", value):
@@ -21,6 +23,8 @@ def _validate_counts(path: Path, data: dict) -> None:
             raise SystemExit(f"{path.name} has invalid per_task_pass counts") from exc
         if not total or accepted > total:
             raise SystemExit(f"{path.name} has impossible per_task_pass counts")
+        if data.get("reps", total) != total:
+            raise SystemExit(f"{path.name} per_task_pass contradicts reps")
         passes += accepted
         trials += total
     if data.get("n_trials", trials) != trials:
@@ -44,8 +48,12 @@ def read_summary(path: Path, *, expected_arm: str | None = None) -> dict:
         raise SystemExit(f"{path.name} requires a nonempty arm")
     if expected_arm is not None and arm != expected_arm:
         raise SystemExit(f"{path.name} must identify arm {expected_arm}")
-    if "n_trials" in data and (type(data["n_trials"]) is not int or data["n_trials"] <= 0):
-        raise SystemExit(f"{path.name} requires positive n_trials")
+    for key in ("n_trials", "tasks", "reps"):
+        if key in data and (type(data[key]) is not int or data[key] <= 0):
+            raise SystemExit(f"{path.name} requires positive {key}")
+    if all(key in data for key in ("n_trials", "tasks", "reps")):
+        if data["tasks"] * data["reps"] != data["n_trials"]:
+            raise SystemExit(f"{path.name} n_trials contradicts tasks and reps")
     for key in ("accepted_rate", "escape_rate", "oracle_coverage_rate", "mean_tokens_per_task"):
         value = data.get(key)
         if value is None and key != "accepted_rate":
@@ -57,3 +65,9 @@ def read_summary(path: Path, *, expected_arm: str | None = None) -> dict:
     if "per_task_pass" in data:
         _validate_counts(path, data)
     return data
+
+
+def require_same_tasks(*summaries: dict | None) -> None:
+    task_sets = {frozenset(row["per_task_pass"]) for row in summaries if row and "per_task_pass" in row}
+    if len(task_sets) > 1:
+        raise SystemExit("per_task_pass must cover the same tasks across comparison arms")
