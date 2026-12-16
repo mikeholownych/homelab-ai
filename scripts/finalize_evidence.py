@@ -217,7 +217,7 @@ def parse_recap(text: str) -> dict[str, dict[str, object]]:
             seen_recap = True
             in_recap = True
             continue
-        if line.startswith(("PLAY [", "TASK [", "RUNNING HANDLER [", "fatal: [")):
+        if line.startswith(("PLAY [", "TASK [", "RUNNING HANDLER [", "fatal: [", "failed: [")):
             execution_pending = True
             in_recap = False
         if not in_recap:

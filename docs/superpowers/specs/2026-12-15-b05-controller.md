@@ -213,3 +213,22 @@ Both tests reproduced false success against scripts and schemas archived
 from 004a1374, parent of 7857cc09. Both passed on the updated checkout.
 The full test file passed 32 tests and four subtests. This confirms the
 two duplicate mappings locally. Installed verification remains pending.
+
+### D102 interrupted loop result
+
+A failed loop item in a truncated log must prevent reuse of structured
+success or an earlier successful recap. Require a subsequent populated
+recap, preserving the normal semantics for a completed, rescued failure.
+Never include item data in the finalization reason. XERJ def parse_recap
+under ahfix6133646final100 found the original parser at line 196. The
+current parser at ad938944 scripts/finalize_evidence.py:200–249 recognizes
+fatal results but omits failed loop items. Its caller at lines 400–418
+falls back to structured success when no recap was detected.
+
+At ad938944 the new test at tests/test_finalize_evidence.py:1042
+observed exit zero for a lone failed item. The parser now treats a
+failed item as pending execution until fresh counters arrive. Both a
+lone failure and a failure after a completed recap stay incomplete.
+A completed rescue with matching counters passes. The focused selection
+`-k failed_loop_item` passed, followed by 33 tests and four subtests with
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_finalize_evidence.py -q --tb=short`.

@@ -1037,3 +1037,24 @@ def test_ignored_failure_is_not_successful_target_work(tmp_path):
             code, result = finalize_run(directory, REPO_ROOT, REPO_ROOT / "schemas")
             assert code == (1 if ok == 1 else 0)
             assert result["status"] == ("incomplete" if ok == 1 else "captured")
+
+
+def test_failed_loop_item_requires_subsequent_recap(tmp_path):
+    from scripts.finalize_evidence import finalize_run, parse_recap
+
+    metadata = execution_fixture(tmp_path)
+    args = tmp_path, REPO_ROOT, REPO_ROOT / "schemas"
+    log = tmp_path / "ansible.log"
+    recap = log.read_text()
+    failure = "failed: [ai-p620-01] (item=private-detail) => failed task\n"
+    for prefix in ("", recap):
+        log.write_text(prefix + failure)
+        code, result = finalize_run(*args)
+        assert code == 1 and result["finalization"]["state"] == "incomplete"
+        assert "private-detail" not in json.dumps(result["finalization"])
+        assert (tmp_path / "SHA256SUMS").exists()
+    rescued = recap.replace("rescued=0", "rescued=1")
+    metadata["recap"] = parse_recap(rescued)
+    write_json(tmp_path / "ansible-run.json", metadata)
+    log.write_text(failure + rescued)
+    assert finalize_run(*args)[0] == 0
