@@ -183,9 +183,11 @@ def test_sycl_fresh_install_creates_bin():
 
 
 def test_sycl_default_model_and_alias():
+    import json
     from jinja2 import Environment
 
     env = Environment()
+    env.filters["to_json"] = json.dumps
     env.filters["basename"] = lambda p: Path(p).name
     unit = env.from_string((REPO_ROOT / "roles/llama_cpp_sycl/templates/llama-server.service.j2").read_text())
     assert '-m "/var/lib/local-ai/models/fallback.gguf" --alias "fallback.gguf" ' in unit.render(llama_cpp_sycl_model_path=None)
@@ -379,7 +381,7 @@ def test_sycl_service_and_validator_agree_on_model_arguments(tmp_path: Path):
     role = REPO_ROOT / "roles/llama_cpp_sycl"
     validator = next(task for task in load_yaml("roles/llama_cpp_sycl/tasks/main.yml")
                      if task["name"].startswith("Run llama.cpp SYCL live validator"))
-    paths = [None, "/srv/models/Model A/Case Sensitive.gguf"]
+    paths = [None, "/srv/models/Model A/Case Sensitive.gguf", "/srv/models/星🌙.gguf"]
     plays = []
     for index, path in enumerate(paths):
         settings = load_yaml("roles/llama_cpp_sycl/defaults/main.yml")

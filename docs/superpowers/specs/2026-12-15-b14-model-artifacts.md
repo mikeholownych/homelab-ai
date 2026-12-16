@@ -182,3 +182,19 @@ passed all 32 cases. systemd-analyze verify accepted both rendered units
 with /usr/bin/true substituted for the absent native binary. The native
 role defaults disable installation and activation (defaults/main.yml:8–9)
 and production inventory enables neither. No worker rollout applies.
+
+### D172 Unicode model identity
+
+The native service must pass the configured UTF-8 model path and basename
+unchanged, including characters outside the Basic Multilingual Plane.
+Systemd interprets JSON surrogate pairs as separate escapes. A local oneshot
+argument capture reproduced corruption of both arguments for 星🌙.gguf.
+
+The new case failed at tests/test_llama_contract.py:407 before the change.
+The template at roles/llama_cpp_sycl/templates/llama-server.service.j2:20
+now uses Ansible JSON quoting with ensure_ascii=false. Local systemd user
+oneshots captured the rendered arguments with Python in place of llama-server.
+Default, quoted paths containing %n and ${HOME}, and Unicode all round-tripped.
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_llama_contract.py -q --tb=short -W error`
+passed 32 tests. Native installation and service are disabled by default
+(roles/llama_cpp_sycl/defaults/main.yml:8–9) without production overrides.
