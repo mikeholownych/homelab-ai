@@ -105,8 +105,15 @@ class Gateway:
         return json.loads(self._call(f"/admin/workers/{worker}/undrain", "POST")).get("status") == "active"
 
     def ready(self, worker: str) -> bool:
-        detail = (json.loads(self._call("/admin/workers")).get("workers") or {}).get(worker) or {}
-        return bool(detail.get("capacity")) and not detail.get("blocked_reason")
+        payload = json.loads(self._call("/admin/workers"))
+        workers = payload.get("workers") if isinstance(payload, dict) else None
+        detail = workers.get(worker) if isinstance(workers, dict) else None
+        if not isinstance(detail, dict) or detail.get("registered") is not True:
+            return False
+        capacity = detail.get("capacity")
+        limit = capacity.get("concurrency_limit") if isinstance(capacity, dict) else None
+        return (type(limit) is int and limit > 0
+                and "blocked_reason" in detail and detail["blocked_reason"] is None)
 
 
 class Systemd:

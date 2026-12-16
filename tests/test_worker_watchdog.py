@@ -756,3 +756,29 @@ def test_duplicate_ids_both_cancelled_before_either_returns(tmp_path, monkeypatc
         for call in calls:
             call.result(timeout=2)
     assert runtime.inflight_count() == runtime.admission.inflight("w") == 0
+
+
+@pytest.mark.parametrize("change", [
+    {"registered": False}, {"registered": 1}, {"capacity": "unknown"},
+    {"capacity": {"concurrency_limit": False}}, {"capacity": {"concurrency_limit": 0}},
+    {"blocked_reason": ""}, {"blocked_reason": "capacity_unknown"}, None,
+])
+def test_incomplete_admin_detail_keeps_worker_drained(monkeypatch, change):
+    import json
+    from scripts.worker_watchdog import Gateway, run_once
+
+    gw, sd, ladder = FakeGateway({"w": 200}), FakeSystemd(), Ladder()
+    detail = {"registered": True, "capacity": {"concurrency_limit": 1}, "blocked_reason": None}
+    snapshot = dict(detail, **(change or {}))
+    if change is None:
+        del snapshot["blocked_reason"]
+    monkeypatch.setattr(gw, "_call", lambda path: json.dumps({"workers": {"w": snapshot}}), raising=False)
+    monkeypatch.setattr(gw, "ready", lambda worker: Gateway.ready(gw, worker))
+    kwargs = dict(apply=True, evidence=lambda _: None, verify_started={})
+    run_once(gw, sd, ladder, {"w": "unit"}, 0, **kwargs)
+    gw.stalled_map = {"w": 0}
+    run_once(gw, sd, ladder, {"w": "unit"}, 60, **kwargs)
+    assert gw.calls == [("drain", "w")] and not sd.calls
+    snapshot = detail
+    run_once(gw, sd, ladder, {"w": "unit"}, 61, **kwargs)
+    assert gw.calls[-1] == ("undrain", "w")

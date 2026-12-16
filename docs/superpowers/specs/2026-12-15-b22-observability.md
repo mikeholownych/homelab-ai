@@ -178,3 +178,11 @@ at the assertions on lines 49, 112 and 316 by one floating-point step each.
 Use whole per-second rates and require exact 0.1, 0.2 and 0.8 samples with
 unchanged labels on both 2.45.3 and 3.15.0. Preserve caller rejection,
 both token sources and both cache tiers.
+
+### D065 explicit readiness
+
+Scoped XERJ missed parse_stalled. Both admin endpoints use worker_detail
+(orchestrator_gateway/server.py:280 and orchestrator_runtime/runtime.py:820–841).
+At scripts/worker_watchdog.py:107–109 require explicit registration,
+positive integer concurrency capacity and an explicit null blocked_reason.
+An incomplete observation cannot authorize undrain even with a zero gauge.
