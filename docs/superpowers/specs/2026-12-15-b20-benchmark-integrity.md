@@ -304,3 +304,21 @@ correctness failures, interruptions, model mismatch and hidden host failure.
 Lines 83–149 verify physical versus simulated evidence and per-host counters.
 No controller repin was needed for these files. This verifies the installed
 validator on fixtures. Physical benchmark acceptance and review remain open.
+
+### D184–D185 installed scheduling and catalog checks on 16 December
+
+Both controller units selected canary-13a4a7a7.release-o5tdqyfj. Its
+benchmark tasks, defaults, playbook, benchmark schema, catalog filter and
+test file matched c29eeb9c byte for byte. Using the controller environment,
+temporary HOME and each tree on its own PYTHONPATH, ran
+`python -m pytest tests/test_benchmark_contract.py -q --tb=short -W error -p no:cacheprovider -vv`.
+All 35 tests passed in each tree with no skips.
+
+D184 covered fresh and repeated real and simulated output paths
+(tests/test_benchmark_contract.py:235–286). Local Ansible ran the simulated
+schedule twice in reverse profile order and checked both indexes and cards
+(lines 333–371). D185 rejected invalid sizing inputs and preserved the
+oversized valid sibling alongside invalid and exact-fit variants (lines
+290–330). No production schedule ran. The controller runner still hashes
+to d3366e7c59f1 versus 52ddac162bf5 in the proposed tree. These results
+do not close the runner rollout or independent review.
