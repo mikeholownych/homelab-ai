@@ -245,3 +245,11 @@ also request another tool. Duplicate JSON fields invalidate calculator arguments
 before fixture delivery and invalidate routing decisions before scoring.
 Retain omitted finish metadata for existing fixtures. For D054 the XERJ
 _describe_alias lookup resolves locally at orchestrator_runtime/runtime.py:1043.
+
+### D062, D110, D187 and D191 stream evidence
+
+XERJ scoped lookup for stream_vllm_completion returned no hits. Local
+roles/benchmarking/files/run_benchmark.py:484–514,675–706 must reject duplicate
+stream fields and malformed llama timing metadata as INVALID_RESPONSE with
+attempt identity intact. Require positive integer counts and finite positive
+timings. An explicit invalid count cannot fall back to a second count.

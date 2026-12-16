@@ -896,6 +896,7 @@ def test_concurrent_abort_preserves_both_started_attempts(monkeypatch, failure):
     *[{"choices": [{"finish_reason": value}]} for value in
       ("error", "abort", "content_filter", " ", False, ["stop"], {"reason": "stop"})],
     {"error": {"message": "failed"}}, b"{bad", {"choices": [None]}, {"choices": [{"text": 42}]},
+    b'{"choices":[{"finish_reason":"error","finish_reason":"stop"}]}',
 ])
 def test_invalid_vllm_terminal_cannot_be_rescued_by_done(monkeypatch, terminal):
     mod = load_harness()
@@ -929,3 +930,21 @@ def test_llama_error_at_stop_is_invalid(monkeypatch):
                 "timings": {"predicted_n": 2, "predicted_ms": 50}})
     result = mod._run_one_request(base_args(mod, runtime="llama"), None, "p", None, RUN_ID, "measured", 0)
     assert result["failure_code"] == "INVALID_RESPONSE"
+
+
+@pytest.mark.parametrize("terminal", [
+    b'{"stop":false,"stop":true,"timings":{"predicted_n":2,"predicted_ms":10}}',
+    {"stop": True, "timings": ["invalid"]},
+    {"stop": True, "timings": {"predicted_n": True, "predicted_ms": 10}},
+    {"stop": True, "tokens_predicted": 0, "timings": {"predicted_n": 2, "predicted_ms": 10}},
+    {"stop": True, "timings": {"predicted_n": 2, "predicted_ms": "10"}},
+    {"stop": True, "timings": {"predicted_n": 2, "predicted_per_second": True}},
+    {"stop": True, "timings": {"predicted_n": 2, "predicted_per_second": 10**400}},
+])
+def test_llama_invalid_terminal_metrics(monkeypatch, terminal):
+    mod = load_harness()
+    mock_stream(mod, monkeypatch, {"content": "partial"}, terminal)
+    result = mod.probe_llama_completion("http://localhost", None, "p", 12, 1,
+                                        request_id="attempt", sample_class="warmup")
+    assert result["failure_code"] == "INVALID_RESPONSE"
+    assert result["request_id"] == "attempt" and result["sample_class"] == "warmup"
