@@ -365,3 +365,71 @@ def test_publish_prunes_only_the_current_source(tmp_path):
     assert prune(tmp_path, 2, published=copies[-1]) == [copies[1].name]
     assert copies[0].exists()
     assert prune(tmp_path, 2) == [copies[0].name]
+
+
+def test_retained_transfers_restore_independently(tmp_path):
+    import json
+    import subprocess
+    import sys
+    from evaluations.backup_gateway_state import transfer_snapshot
+
+    source = tmp_path / "source"
+    copies = tmp_path / "copies"
+    source.mkdir()
+    copies.mkdir()
+    store = EvidenceStore(source / "evidence-chain.jsonl", anchor_stream=io.StringIO())
+
+    def run(op, src, dst):
+        assert not dst.exists()
+        return json.loads(
+            subprocess.check_output(
+                [
+                    sys.executable,
+                    "-m",
+                    "evaluations.qualify_gateway_restore",
+                    op,
+                    "--source",
+                    src,
+                    "--target",
+                    dst,
+                ],
+                timeout=6,
+            )
+        )
+
+    targets = []
+    for i in range(1, 4):
+        store.append("fixture")
+        (source / "gateway-state.json").write_text(
+            json.dumps({"drained": {"fixture": i}})
+        )
+        (source / "client-usage.json").write_text(json.dumps({"fixture": i}))
+        staging = tmp_path / str(i)
+        run("snapshot", source, staging)
+        target = copies / f"20261216T00000{i}Z-aaaaaaaaaaaa"
+        targets.append(target)
+        target.mkdir()
+        transfer_snapshot(
+            ["tar", "-C", str(staging), "-cf", "-", "."], target, timeout=5
+        )
+        (target / "backup-receipt.json").write_text('{"source_host":"fixture"}')
+        assert verify_snapshot(target) == verify_snapshot(staging)
+    bad = targets[1] / "client-usage.json"
+    old = bad.read_bytes()
+    bad.write_bytes(b"{}")
+    with pytest.raises(ValueError, match="hash/size"):
+        prune(copies, 2, published=target)
+    assert all(t.exists() for t in targets)
+    bad.write_bytes(old)
+    assert prune(copies, 2, published=target) == [targets[0].name]
+    for i, t in enumerate(targets[1:], 2):
+        dst = tmp_path / f"restored{i}"
+        result = run("restore", t, dst)
+        assert (
+            result["passed"]
+            and result["continuity_preserved"]
+            and result["restored_records"] == i + 1
+        )
+        for name in ["gateway-state.json", "client-usage.json"]:
+            assert (dst / name).read_bytes() == (tmp_path / str(i) / name).read_bytes()
+        assert verify_snapshot(t)["evidence_records"] == i
