@@ -404,3 +404,12 @@ Scoped XERJ missed decode_frame. At evaluations/engx/probe_stream.py:15–36
 reject errors on a choice or delta, nontext content, non-assistant roles,
 refusals and tool requests for text probes. A later normal completion cannot
 restore eligibility for either probe or for successful latency statistics.
+
+### D481–482 assistant evidence
+
+Scoped XERJ missed valid_tool. At scripts/synthetic-canary:35–44,92–114
+a refusal, nested error, wrong speaker or competing function request
+invalidates both probes even with a matching answer. Allow an omitted
+function type per tests/test_aiops.py:215–216 and require string arguments for ping. Preserve omitted speaker
+metadata and usage trailers. Malformed containers must fail without
+logging response data.

@@ -28,19 +28,36 @@ def valid_text(content: str, seconds: float) -> bool:
 
 
 def valid_choice(choice: dict) -> bool:
+    if not isinstance(choice, dict) or "error" in choice:
+        return False
     index = choice.get("index", 0)
     return type(index) is int and index == 0
 
 
+def valid_assistant(message: object) -> bool:
+    return (isinstance(message, dict) and "error" not in message
+            and message.get("role", "assistant") == "assistant"
+            and message.get("refusal") is None and message.get("function_call") is None)
+
+
 def valid_tool(data: dict) -> bool:
-    choices = data.get("choices") or []
-    if "error" in data or len(choices) != 1 or choices[0].get("finish_reason") != "tool_calls":
+    choices = data.get("choices")
+    if "error" in data or not isinstance(choices, list) or len(choices) != 1:
         return False
-    calls = choices[0]["message"].get("tool_calls") or []
-    if not valid_choice(choices[0]) or len(calls) != 1 or calls[0].get("type", "function") != "function":
+    choice = choices[0]
+    if not valid_choice(choice) or choice.get("finish_reason") != "tool_calls":
         return False
-    function = calls[0]["function"]
-    return function.get("name") == "ping" and json.loads(function.get("arguments", "null")) == {}
+    message = choice.get("message")
+    if not valid_assistant(message):
+        return False
+    calls = message.get("tool_calls")
+    if not isinstance(calls, list) or len(calls) != 1 or not isinstance(calls[0], dict):
+        return False
+    function = calls[0].get("function")
+    if calls[0].get("type", "function") != "function" or not isinstance(function, dict):
+        return False
+    arguments = function.get("arguments")
+    return function.get("name") == "ping" and isinstance(arguments, str) and json.loads(arguments) == {}
 
 
 def decode_frame(raw: bytes) -> dict:
@@ -93,17 +110,19 @@ def probe(payload: dict) -> bool:
             if "error" in chunk:
                 return False
             choices = chunk.get("choices")
-            if not choices:
+            if choices == [] or (choices is None and isinstance(chunk.get("usage"), dict)):
                 continue  # Usage-only chunk.
-            if stopped or len(choices) != 1 or not valid_choice(choices[0]):
+            if stopped or not isinstance(choices, list) or len(choices) != 1 or not valid_choice(choices[0]):
                 return False
             choice = choices[0]
             finish = choice.get("finish_reason")
             if finish not in (None, "stop"):
                 return False
             stopped = finish == "stop"
-            delta = choice.get("delta") or {}
-            if delta.get("tool_calls") or delta.get("function_call"):
+            delta = choice.get("delta", {})
+            if not valid_assistant(delta) or delta.get("tool_calls") not in (None, []):
+                return False
+            if delta.get("content") is not None and not isinstance(delta["content"], str):
                 return False
             content = delta.get("content") or ""
             parts.append(content)
@@ -113,7 +132,7 @@ def probe(payload: dict) -> bool:
                 if first >= 5:
                     return False
         return False
-    except ValueError:
+    except (ValueError, RecursionError):
         return False
     finally:
         conn.close()

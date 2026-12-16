@@ -917,3 +917,30 @@ def test_local_notification_without_push_endpoint(tmp_path, monkeypatch, capsys)
     deliver(pending)
     assert capsys.readouterr().err.splitlines() == [message]
     assert not pending.exists()
+
+
+@pytest.mark.parametrize("stream", [True, False])
+@pytest.mark.parametrize("fault", ["role", "refusal", "error", "choice_error", "function_call", "malformed"])
+def test_contradictory_canary_response(monkeypatch, capsys, stream, fault):
+    import io
+    import runpy
+    from types import SimpleNamespace
+
+    canary = runpy.run_path("scripts/synthetic-canary")
+    call = {"type": "function", "function": {"name": "ping", "arguments": "{}"}}
+    message = {"content": "OK"} if stream else {"tool_calls": [call]}
+    choice = {"finish_reason": "stop" if stream else "tool_calls"}
+    if fault == "choice_error":
+        choice["error"] = {}
+    elif fault == "malformed":
+        message = ["private"]
+    else:
+        message[fault] = {"role": "user", "refusal": "private", "error": {}, "function_call": {}}[fault]
+    choice["delta" if stream else "message"] = message
+    body = json.dumps({"choices": [choice]}).encode()
+    response = io.BytesIO(b"data: " + body + b"\ndata: [DONE]\n" if stream else body)
+    response.status = 200
+    conn = SimpleNamespace(request=lambda *args: None, getresponse=lambda: response, close=response.close)
+    monkeypatch.setitem(canary["ops"], "gateway", lambda *_: (conn, {}))
+    assert not canary["probe"](canary["TEXT" if stream else "TOOL"])
+    assert response.closed and "private" not in capsys.readouterr().out
