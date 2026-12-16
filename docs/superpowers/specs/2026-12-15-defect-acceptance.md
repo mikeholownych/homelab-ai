@@ -4749,3 +4749,15 @@ units matched MS-S1 in check mode. All four tests in tests/test_loom_watchdog.py
 passed. The rendered worker unit matched the installed unit after removing
 the revision comment and directory suffix. Both retain 127.0.0.1:18080
 and 52613349376 memory bytes. No worker restart or transfer was initiated.
+
+### Scheduled reconciliation verified on both hosts, 16 December 2026
+
+MS-S1 receipt `ai-ms-s1-max-01/2026-12-16T183329Z` finalized at 18:37:47
+UTC. The service exited successfully at 18:37:48 UTC. This supersedes the
+earlier skipped invocation. Both this receipt and T5820 receipt
+`ai-5820-01/2026-12-16T180111Z` passed `sha256sum --strict --check SHA256SUMS`.
+Each manifest and Ansible run matched its controller checkout at
+`74aee9efaa273696c672fa4cc98e02e4e7b3de46`. Each non-simulated reconcile.yml
+run targeted its own host, exited zero and finalized as complete.
+This closes scheduled reconciliation for 74aee9ef only. The staged Loom
+revision b67a266d was outside these runs.
