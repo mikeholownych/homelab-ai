@@ -72,10 +72,3 @@
   when: not ansible_check_mode
   no_log: true
   diff: false
-
-- name: Remove legacy persistent Grafana credentials after migration
-  ansible.builtin.file:
-    path: "{{ observability_config_dir }}/grafana/admin.env"
-    state: absent
-  diff: false
-  no_log: true

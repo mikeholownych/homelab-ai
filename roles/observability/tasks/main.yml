@@ -637,13 +637,30 @@
   register: observability_units_installed
   tags: [observability]
 
+# The legacy file doubles as a retry marker if an earlier run stopped
+# after writing the units but before reloading systemd and the services.
+- name: Detect pending Grafana credential activation
+  ansible.builtin.stat:
+    path: "{{ observability_config_dir }}/grafana/admin.env"
+    get_checksum: false
+    get_mime: false
+  register: observability_legacy_admin
+  changed_when: observability_legacy_admin.stat.exists
+  notify: Reload observability services
+  when:
+    - observability_install_enabled | bool
+    - observability_stack_status == 'commissioned'
+    - observability_grafana_enabled | bool
+    - not ansible_check_mode
+  tags: [observability]
+
 - name: Reload systemd for new observability units
   ansible.builtin.systemd:
     daemon_reload: true
   when:
     - observability_install_enabled | bool
     - observability_stack_status == 'commissioned'
-    - observability_units_installed.changed
+    - observability_units_installed.changed or observability_legacy_admin.changed
     - not ansible_check_mode
   tags: [observability]
 
@@ -678,3 +695,42 @@
     - observability_vmalert_enabled | bool
     - observability_stack_status == 'commissioned'
   tags: [observability, aiops]
+
+- name: Retire legacy Grafana credentials after activation
+  when:
+    - observability_install_enabled | bool
+    - observability_stack_status == 'commissioned'
+    - observability_grafana_enabled | bool
+    - not ansible_check_mode
+    - observability_legacy_admin.stat.exists
+  tags: [observability]
+  block:
+    - name: Apply pending service changes before credential cleanup
+      ansible.builtin.meta: flush_handlers
+
+    - name: Verify loaded Grafana environment and recovery service
+      ansible.builtin.shell: |
+        set -eu
+        systemctl is-active --quiet aihost-observability-secrets.service
+        systemctl is-active --quiet aihost-observability-grafana.service
+        files=$(systemctl show aihost-observability-grafana.service -p EnvironmentFiles --value)
+        test "$files" = "/run/aihost-observability/admin.env (ignore_errors=no)"
+      changed_when: false
+
+    - name: Require healthy Grafana storage before retiring the previous environment
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ observability_grafana_http_port }}/api/health"
+        use_proxy: false
+        follow_redirects: none
+        timeout: 3
+      register: observability_migration_health
+      until: observability_migration_health.json.database | default('') == 'ok' and observability_migration_health.status == 200
+      retries: 4
+      delay: 2
+
+    - name: Remove legacy persistent Grafana credentials after migration
+      ansible.builtin.file:
+        path: "{{ observability_config_dir }}/grafana/admin.env"
+        state: absent
+      diff: false
+      no_log: true
