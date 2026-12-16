@@ -369,3 +369,36 @@ def test_scheduled_index_ansible_repeat(tmp_path):
             card = json.loads(Path(output).read_text())
             assert card["simulated"] is True
             assert card["duration"]["test_type"] == profile
+
+
+@pytest.mark.parametrize("entry", ["site", "benchmark"])
+def test_retired_host_never_enters_benchmark_role(tmp_path: Path, entry: str) -> None:
+    import subprocess
+    import sys
+
+    (include,) = [
+        task for play in load_yaml(f"playbooks/{entry}.yml")
+        for task in play.get("tasks", [])
+        if task.get("ansible.builtin.include_role", {}).get("name") == "benchmarking"
+    ]
+    include["ansible.builtin.include_role"]["name"] = "benchmark_marker"
+    marker = tmp_path / "roles/benchmark_marker/tasks"
+    marker.mkdir(parents=True)
+    (marker / "main.yml").write_text("- ansible.builtin.set_fact:\n    entered: true\n")
+    playbook = tmp_path / "check.yml"
+    plays = []
+    for host, expected in [("ai-5820-01", False), ("ai-ms-s1-max-01", True)]:
+        inventory = load_yaml(f"inventory/production/host_vars/{host}.yml")
+        variables = {key: inventory[key] for key in ("capabilities", "inference_origin_retire_onhost_tools")
+                     if key in inventory}
+        plays.append({
+            "hosts": host, "gather_facts": False, "vars": variables,
+            "tasks": [include, {"ansible.builtin.assert": {
+                "that": f"(entered | default(false)) == {expected}",
+            }}],
+        })
+    playbook.write_text(yaml.safe_dump(plays))
+    subprocess.run([
+        str(Path(sys.executable).with_name("ansible-playbook")),
+        "-i", "ai-5820-01,ai-ms-s1-max-01,", "-c", "local", str(playbook),
+    ], cwd=tmp_path, check=True, timeout=30)
