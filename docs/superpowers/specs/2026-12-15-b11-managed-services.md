@@ -291,3 +291,10 @@ check before the shared reload, the fixture recorded one reload across
 the two retry passes and no per-worker daemon reload argument.
 `.venv/bin/pytest tests/test_worker_drain_contract.py -q --tb=short`
 passed 25 tests. Both modified role files passed yamllint and ansible-lint.
+
+D001 literal shadow paths. The role indexed under elevenconsole82147
+(main.yml:36) predates the inspection and unlink tasks now at
+roles/vllm_top_console/tasks/main.yml:75–99. Both operations must use
+the same literal filename. A configured binary with a dollar-prefixed
+variable name must be removed only when enabled, leaving its expanded
+counterpart untouched. Repeated cleanup must converge.

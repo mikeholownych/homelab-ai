@@ -199,6 +199,12 @@ def test_gateway_preflight_and_verification_precede_publication():
 def test_console_cleanup_respects_enablement(tmp_path, enabled, tagged):
     binary = tmp_path / "vllm-top"
     binary.write_text("local build")
+    literal = tmp_path / "$HOME-shadow"
+    literal.write_text("literal binary")
+    expanded = tmp_path / (str(Path.home()).lstrip("/") + "-shadow")
+    expanded.parent.mkdir(parents=True, exist_ok=True)
+    expanded.mkdir()
+    (expanded / "marker").write_text("keep")
     other = tmp_path / "unmanaged"
     other.write_text("keep")
     directory = tmp_path / "unexpected directory"
@@ -218,7 +224,7 @@ def test_console_cleanup_respects_enablement(tmp_path, enabled, tagged):
         "vars": {
             "ansible_python_interpreter": sys.executable,
             "vllm_top_console_enabled": enabled,
-            "vllm_top_console_shadow_paths": [str(binary), str(directory), str(link)],
+            "vllm_top_console_shadow_paths": [str(binary), str(directory), str(link), str(literal)],
             "vllm_top_console_superseded_source": str(checkout),
         },
     }]))
@@ -235,6 +241,8 @@ def test_console_cleanup_respects_enablement(tmp_path, enabled, tagged):
         assert other.read_text() == "keep"
         assert marker.read_text() == "preserve"
         assert link.is_symlink() == (enabled is not True)
+        assert literal.exists() == (enabled is not True)
+        assert (expanded / "marker").read_text() == "keep"
         if enabled is True:
             assert not binary.exists()
             assert (archived / "Cargo.toml").read_text() == "user source"
