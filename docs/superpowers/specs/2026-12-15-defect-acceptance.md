@@ -4082,3 +4082,28 @@ copy dated 10 December. The published and original latest manifests matched
 after verification. The production directory list was unchanged and the
 temporary directory was removed. The first scheduled receipt, retention
 outcome and restore under this revision still need verification.
+
+### B06 and B15 gateway rollout on 16 December 2026
+
+Both hosts accepted the gateway-only revision `f28f04da` over `f52a640c`.
+The release digest was
+`8cf2764a7a7e1b719283e79aeedb0f5c2bccbd43a3e5ed1bd8b8ee7f064c6fc5`
+in `inventory/production/host_vars/ai-5820-01.yml:361` and
+`inventory/production/host_vars/ai-ms-s1-max-01.yml:223` at that revision.
+Each run used `ansible-playbook -i inventory/production/hosts.yml playbooks/inference.yml --limit <host> --tags orchestrator`.
+
+| Host | Ansible ok | Changed | Protected processes unchanged during deployment |
+| --- | ---: | ---: | --- |
+| ai-5820-01 | 112 | 19 | llama-server 716986 and Strata 717199 |
+| ai-ms-s1-max-01 | 107 | 19 | Loom 3626361 with unchanged systemd invocation |
+
+Both runs had zero failures, unreachable hosts, rescues or ignored errors.
+Each active gateway ran from the inventory release directory with an accepted
+receipt and no pending activation. All 48 file hashes matched on each host.
+The unit and environment matched their renders. The last 50 journal entries
+per gateway contained no errors at priority 3 or higher severity.
+
+Both user reconciliation services loaded the verified `f28f04da` snapshot.
+Their timers were enabled and active. Backup and watchdog units retained
+their checksums. Scheduled execution under the new pins, installed D333
+capacity behavior and the separate Loom worker upgrade remain open.
