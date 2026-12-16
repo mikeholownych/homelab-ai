@@ -3700,3 +3700,27 @@ roles/observability/templates/aihost-observability-grafana.service.j2:14
 with the installed unit before considering a scoped migration. Preserve
 the existing encryption key per docs/observability.md:104. No restart
 or credential rotation was attempted.
+
+### D073–D075 monitoring writer verification on 16 December 2026
+
+Both reconciliation services loaded f8a65a6b, the monitoring backport of
+fba10171 onto 21a50940. Both timers remained enabled and active. The separate
+backup service retained eecd5d09. The backup and two watchdog unit checksums
+were unchanged. The monitoring-only Ansible deployment backed up the old
+writer on each host and installed the new writer at the destination from
+roles/monitoring/tasks/main.yml:105–113. Each oneshot completed successfully
+and wrote a newer gateway.prom with exactly one successful scrape status and
+additional samples (06:28:50 UTC on MS-S1 and 06:28:51 UTC on T5820).
+
+Ansible readback on both hosts matched the tested writer SHA-256
+`ef97cf841c92c9176675cdd770a83855023e4a31573ea04f3b581dfab35daadc`.
+Both environments enabled notifications, used warning and critical thresholds
+of 75 and 85 °C and margins of 25 and 15 °C respectively, consistent with
+roles/monitoring/templates/monitoring.env.j2:7–11. Both gpu.prom files
+reported temperature availability 1 and severity 0.
+
+`timeout 60 .venv/bin/pytest tests/test_monitoring_textfile_metrics.py -q --tb=short -k 'sensor_loss or disabled_notifications or invalid_gpu_limit or failed_gateway_scrape'`
+passed six cases (tests/test_monitoring_textfile_metrics.py:385–459).
+Sensor loss, recovery, muted notifications and invalid gateway responses
+were exercised with local fixtures against the matching writer. No production
+fault was injected or alert delivery tested. Independent review remains open.
