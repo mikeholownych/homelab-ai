@@ -4164,3 +4164,13 @@ synthetic workers. Lines 284–344 check bounded reader cleanup and ordering.
 Lines 433–518 check cancellation, deadlines and preservation of terminal
 outcomes across close errors. The harness supplied temporary HTTP test
 client dependencies. No production inference requests were made.
+
+### B17 installed provider adapter on 16 December 2026
+
+Both hosts passed all 34 cases in `tests/test_gateway_provider_adapter_contract.py`
+from `9d8b7b2b` with warnings treated as errors. The file covers D240, D305,
+D363, D364, D435, D436, D496 and D499. Lines 228–364 exercise terminal
+frames, malformed tool fragments, split and interleaved tool calls, usage
+trailers and duplicate fields. The tests used mocked providers and temporary
+loopback servers. Each replay verified 48 hashes and loaded the stream
+adapter from the installed release. Both serving gateway PIDs stayed unchanged.
