@@ -60,3 +60,15 @@ and one valid choice establish service readiness only.
 ### D173 and D179 exact pin boundaries
 
 Reject trailing newlines in model keys, revisions and SHA-256 strings before constructing URLs, cache paths or stamps. A normal pinned revision with a nested artifact must still validate. XERJ reg173849621 identified model_stamp, currently filter_plugins/aihost_validators.py:201–205. Pin validation runs in roles/model_registry/tasks/main.yml:16–33 before downloads.
+
+### Controller replay for D173 and D179
+
+Compared with main at 8f117501, snapshot a26d5e28 matched the tracked
+llama_cpp_sycl role, validator filter and all model_registry files except
+roles/model_registry/tasks/main.yml:19–31. In an isolated archive of that
+snapshot, the current tests/test_model_registry_contract.py:399 accepted
+a revision consisting of main followed by a newline (1 failure, 27 passes).
+Replacing only the task file with the version from 39db4c1c yielded 28
+passes with the same snapshot interpreter and collections. Both runs used
+`python -m pytest tests/test_model_registry_contract.py -q --tb=short -W error`.
+The controller still needs the exact pin checks before B14 acceptance.
