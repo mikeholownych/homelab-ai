@@ -2699,3 +2699,18 @@ the second run reported zero changes.
 `PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/pytest tests/test_gateway_release_identity.py -q --tb=short`
 passed 47 tests. Earlier host evidence predates this change. Rollout and
 independent review remain open.
+
+### B11 D012 publisher launch path at 3c96bed
+
+At 844a92be, tests/test_worker_watchdog.py:409–473 installed the unit
+under a temporary controller home containing a space. systemd-analyze
+verify failed because the executable ended at the first space.
+With playbooks/vllm-top-fleet.yml:41–55 quoting both arguments, verification
+passed and the command retained the complete executable and CA pattern.
+The second Ansible run reported zero changes and preserved the existing
+directory mode and unrelated service.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 100 .venv/bin/python -m pytest tests/test_worker_watchdog.py -q --tb=short -W error`
+passed 54 cases. `.venv/bin/yamllint playbooks/vllm-top-fleet.yml` passed.
+The fixture stops before activation. Deployment, live publication and
+independent review remain unverified.
