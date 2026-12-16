@@ -142,6 +142,23 @@
     - /etc/local-ai/orchestrator
   when: orchestrator_gateway_enabled | bool
 
+- name: Check for an existing HTTP error counter database
+  ansible.builtin.stat:
+    path: /var/log/local-ai/failures/http-errors.sqlite
+  register: orchestrator_gateway_error_database
+  when: orchestrator_gateway_enabled | bool
+
+- name: Set ownership on the existing HTTP error counter database
+  ansible.builtin.file:
+    path: /var/log/local-ai/failures/http-errors.sqlite
+    state: file
+    owner: "{{ orchestrator_gateway_user }}"
+    group: "{{ orchestrator_gateway_group }}"
+    mode: "0640"
+  when:
+    - orchestrator_gateway_enabled | bool
+    - orchestrator_gateway_error_database.stat.exists
+
 - name: Check for a CAIS authoritative directory in the inventory
   ansible.builtin.stat:
     path: "{{ orchestrator_gateway_cais_source_dir }}/capabilities.json"

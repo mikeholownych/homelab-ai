@@ -78,6 +78,10 @@ tests/test_gateway_ops.py:169–190 reproduced six false successes before the ch
 
 D467 and D468 require independent replays for missing evidence, 51 terminal errors, and a recovered provider attempt alongside one terminal failure. Missing storage must not short-circuit either count assertion.
 
+### Installed HTTP error counter storage follow-up
+
+`FailureContext.finish_error` stores counters in `/var/log/local-ai/failures/http-errors.sqlite`. The gateway systemd unit creates that directory for `aihost-gateway`, but a pre-existing database can retain root ownership and become unwritable under the service account. Before restarting the service, the gateway role must repair ownership and mode on an existing database without creating a replacement or changing its contents. Validate the role task ordering and file attributes in a targeted regression test, then verify both production hosts report the database owned by `aihost-gateway:aihost-gateway` and that the persistence warning stops after new terminal errors.
+
 D069 and D463–D468 replay on 6133646 failed 12 of 13 selected cases. Independent rotation and recovered-provider cases in tests/test_aiops.py:491–539 both failed on baseline. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_aiops.py -q --tb=short` passed all 70 cases locally with one Starlette TestClient deprecation warning. Storage and gateway fixtures were local.
 
 D072 must also preserve rsync failure status without writing a success marker. Check null inputs and normalize repeated trailing source slashes.
