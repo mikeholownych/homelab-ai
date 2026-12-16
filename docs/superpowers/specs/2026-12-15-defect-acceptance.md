@@ -3012,3 +3012,15 @@ compatibility control passed.
 `PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_hardware_inventory_rocm.py -q --tb=short -W error`
 passed 27 tests including integrated link exemptions, later BAR sizes and
 bound driver provenance. Live collection and independent review remain open.
+
+### B13 D212 ROCm NPU identity replay at 1c78519
+
+At b621cd27 both cpu_first and dsp_first cases in
+tests/test_hardware_inventory_rocm.py:165–198 allowed physical acceptance
+despite conflicting top-level agent names. The collector at
+roles/hardware_inventory/files/collect_hardware.py:231–244 now retains
+disputed names with unknown type. Both cases and the nested ISA control passed.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_hardware_inventory_rocm.py -q --tb=short -W error`
+passed 30 tests using local fixtures. Deployment, physical NPU qualification
+and independent review remain open.
