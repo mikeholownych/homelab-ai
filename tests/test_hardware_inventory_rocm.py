@@ -233,3 +233,24 @@ def test_spaced_npu_name_preserves_conflicting_agent():
 def test_blank_agent_name_does_not_consume_device_type():
     raw = "*******\nAgent 1\n*******\n  Name:   \n  Device Type: DSP\n"
     assert load_collector().parse_rocminfo(raw) == []
+
+
+@pytest.mark.parametrize("code", ["0300", "0302", "0380"])
+def test_numeric_display_class_without_label(code):
+    collector = load_collector()
+    text = linked_gpu("Class", "Kernel driver in use: amdgpu").replace("0302", code)
+    assert [row["kernel_driver"] for row in collector.parse_lspci(text, "")] == ["amdgpu"]
+    header = text.splitlines()[0]
+    assert collector.parse_lspci(header, "", strix_profile())[0]["current_width"] is None
+    with pytest.raises(RuntimeError, match="PCIe link"):
+        collector.parse_lspci(header, "")
+
+
+def test_device_name_cannot_override_pci_class():
+    text = linked_gpu("Audio device").replace("[0302]: AMD", "[0403]: VGA audio")
+    assert load_collector().parse_lspci(text, "") == []
+
+
+def test_display_label_without_numeric_class():
+    text = linked_gpu("3D controller").replace(" [0302]", "")
+    assert load_collector().parse_lspci(text, "")[0]["device_id"] == "1586"

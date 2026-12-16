@@ -251,3 +251,13 @@ simulated observations to pass comparison without physical acceptance.
 playbooks/commission.yml:430–442 must reject inherited result or report
 variables before dispatch, after invalidating both checkpoints. Only a
 fresh physical pass may write both acceptance records.
+
+### D208–D211 numeric display class discovery
+
+XERJ b13hw0796721 def parse_lspci located collect_hardware.py:50.
+At 1e4bc045 roles/hardware_inventory/files/collect_hardware.py:69–76
+uses English labels anywhere in the header. Prefer the numeric VGA,
+3D and display class fields from lspci -Dnnvv. An unknown class label
+must not hide an accelerator or bypass its link check. An unrelated PCI
+class with VGA in its device name must not supply GPU driver evidence.
+Preserve label-based discovery when numeric class fields are absent.

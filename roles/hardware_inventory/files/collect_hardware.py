@@ -67,7 +67,14 @@ def parse_lspci(text, slots_text, profile=None):
     devices = []
     for section in text.strip().split("\n\n"):
         lines = section.splitlines()
-        if not lines or not re.search(r"VGA|Display controller|3D controller", lines[0], re.I):
+        if not lines:
+            continue
+        # Prefer the numeric class over translated labels and device names.
+        pci_class = re.search(r"\[([0-9a-fA-F]{4})\]:", lines[0])
+        if pci_class:
+            if pci_class[1] not in {"0300", "0302", "0380"}:
+                continue
+        elif not re.search(r"VGA|Display controller|3D controller", lines[0], re.I):
             continue
         identity = re.search(r"^([0-9a-fA-F:.]+).*\[([0-9a-fA-F]{4}):([0-9a-fA-F]{4})\]", lines[0])
         cap = re.search(r"LnkCap:.*Speed (\d+(?:\.\d+)?)GT/s, Width x(\d+)", section)
