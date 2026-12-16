@@ -3093,3 +3093,9 @@ PYTHONPATH="$PWD" timeout 90 python -m pytest tests/test_tiered_quotas.py -q --t
 ```
 
 tests/test_tiered_quotas.py:417–508,550–567 exercised orchestrator_gateway/asgi.py:434 and server.py:520. Both transports reported zero intervals for reset, empty and single-output streams, one eight-second interval for buffered tool publication, and two intervals totaling six seconds for three outputs under the fixture clock. The recorded average agreed with the histogram. orchestrator_runtime/runtime.py:2765–2766 consumes that average and vllm-top/src/fleet/telemetry.rs:122–123 reads the histogram sum and count. No live streaming or dashboard verification was performed. Independent review remains open.
+
+### B17 D240, D305, D363–364, D435–436, D496 and D499 provider replay at 458a4413
+
+At a13c0e16 all six duplicate_provider_fields cases failed. Regular and streaming decoders accepted conflicting finish reasons, tool identifiers and usage counts. orchestrator_runtime/stream_adapter.py:16–20,256,382 rejects duplicate fields before delivery. tests/test_gateway_provider_adapter_contract.py:228–365 covers terminal ordering, interleaving, identity, usage preservation and the new malformed payloads.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_gateway_provider_adapter_contract.py -q --tb=short -W error` passed 34 tests. Both release IDs passed --verify-stage at digest `a29e195573946a7e27d1f3bb21ad9babc9ba99335d044051e65825114275a26e`. All 34 passed in the exported stage and post-test manifest verification passed. The D024 timing replay used the preceding digest. Installed acceptance and independent review remain open.
