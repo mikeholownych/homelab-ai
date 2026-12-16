@@ -317,3 +317,18 @@ engine freshness (tests/test_client_telemetry_api.py:665–760,818–826).
 The fix in 58a95ff4 (orchestrator_runtime/telemetry.py:630–643) withholds
 missing observations while preserving healthy worker availability.
 Gateway promotion, installed verification and independent review remain open.
+
+### D072 evidence sync replay on 16 December
+
+Compared roles/monitoring/{defaults/main.yml,tasks/main.yml,
+tasks/evidence_sync.yml,templates/sync-evidence.sh.j2} byte for byte with
+the 13a4a7a7 controller snapshot. All four matched. Production inventory
+has no enable override. The default is false (defaults/main.yml:17) and
+the timer follows that setting (tasks/evidence_sync.yml:40–41).
+
+`.venv/bin/pytest tests/test_operations_contract.py -q --tb=short -k evidence_sync`
+passed three tests with 24 deselected. The local recorder at
+tests/test_operations_contract.py:214–263 confirmed literal arguments,
+one trailing source slash, blank input rejection before invocation and
+exit 23 propagation without a false completion entry. No off-host transfer
+was attempted. Independent review remains open.
