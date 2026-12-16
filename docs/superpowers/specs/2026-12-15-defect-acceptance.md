@@ -3565,3 +3565,26 @@ was d9dd105f4020592cd3ec6b486d36f2c6e5129e3b977fe05c86c80a274e56f7f5.
 Verify the first scheduled receipt, retention and recovery before closing
 installed acceptance. A later shared controller publication must also
 verify the resulting backup pin.
+
+### B04 controller export and retention checks on 16 December 2026
+
+At 32659c57 the installed Vault exporter and timer SHA-256 values matched
+roles/vault_snapshot_backup/files. The service matched the rendered template
+with no drop-ins or pending reload. The four configured credential paths
+matched templates/vault-backup.env.j2:2–5. File ownership and permissions
+matched roles/vault_snapshot_backup/tasks/main.yml:18–102,144–152.
+The timer was enabled and active. The service succeeded at 00:08:52 UTC.
+The latest uploaded_verified receipt named a nonempty object dated today.
+This records the exporter's download, decryption and comparison at upload
+(roles/vault_snapshot_backup/files/vault-encrypted-raft-backup.py:149–190).
+Fresh retrieval and isolated Vault recovery with the custodian remain open.
+
+D219 concerns a separate controller command. The installed aihost-backup
+matched scripts/aihost-backup byte for byte. In a private scratch directory
+with scripts/aihost-backup linked to the installed command, pytest ran
+tests/test_ops_dr.py -k 'backup_clock_regression or backup_retention or backup_directory_sync'.
+Four passed, 16 deselected. Disposable inputs verified key survival,
+decryption of the current report after clock rollback, preservation of
+unrelated names and no pruning on sync failure. The enabled user timer
+was active but the service had no recorded last exit in the current manager.
+No production archives were pruned.
