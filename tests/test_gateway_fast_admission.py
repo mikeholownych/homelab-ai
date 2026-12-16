@@ -594,3 +594,37 @@ def test_full_queue_orders_competing_grants(waiting_priority, new_priority, prev
     assert controller.inflight("shared") == controller.inflight("fallback") == 0
     for client in ("waiting", "new"):
         assert controller._served[("pool", client)] == 1 + int(client == previous)
+
+
+@pytest.mark.parametrize("workers", [("first", "first"), ("first", "second")])
+def test_full_queue_reserves_one_slot_per_waiter(workers: tuple[str, str]) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    from orchestrator_runtime.admission import AdmissionController
+
+    controller = AdmissionController(queue_max=1, max_wait_seconds=3)
+    controller.set_slots("first", workers.count("first"))
+    choices = tuple(dict.fromkeys(workers))
+    for worker_id in workers:
+        assert controller.acquire(controller.new_ticket("pool"), lambda: choices) == worker_id
+    ready = Event()
+
+    def candidates():
+        ready.set()
+        return choices
+
+    with ThreadPoolExecutor(1) as executor:
+        pending = executor.submit(controller.acquire, controller.new_ticket("pool"), candidates)
+        assert ready.wait(1)
+        with controller._cond:
+            assert controller.queue_depth() == 1
+            for worker_id in workers:
+                controller.release(worker_id, ok=True)
+            arrival = controller.new_ticket("pool", priority="background")
+            granted = controller.acquire(arrival, lambda: choices)
+            assert granted == workers[1]
+        assert pending.result(timeout=2) == workers[0]
+        for worker_id in workers:
+            controller.release(worker_id, ok=True)
+    assert controller.queue_depth() == 0
+    assert all(controller.inflight(worker_id) == 0 for worker_id in workers)
