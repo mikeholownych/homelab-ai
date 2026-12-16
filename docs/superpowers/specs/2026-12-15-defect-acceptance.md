@@ -2408,3 +2408,28 @@ At 6133646f 29 failed and three passed. At 345bf96a and 47e6a8f2 all
 - Explicit empty clients, JWT-only configuration and empty allowlists
   with a zero context limit passed on all revisions. Signal delivery
   requires a separate replay.
+
+### B08 D505–D509 administrative and signal replay through 5df4180b
+
+Use the preceding export procedure with tests/test_resilience_reload_egress.py
+in place of the enterprise test file. Both test files come from 5df4180b.
+Run `python -m pytest tests/test_resilience_reload_egress.py -q --tb=short -k 'admin_reload or sighup_during'`.
+All six failed at 6133646f and passed at 345bf96a and 5df4180b.
+The full checkout file passed all 14 tests.
+
+- D505 (199–210). Reload reduced 28 tokens to the 11 already saved.
+  Both fixed revisions retained and persisted all 28.
+- D506 (213–229). Admission after reload erased the 17 in-flight tokens.
+  Both fixed runs kept 17 against engineering/w1 and its original lead pool.
+- D507/D509 (233–244). The baseline switched to deep despite malformed
+  JSON and accepted a missing file. Both fixed runs rejected both inputs
+  and retained lead, registry identity and cache namespace.
+- D508 (247–253). The baseline reset weight 9 to 2. Fixed runs kept
+  weight 9 and the 45 ms latency measurement.
+
+The subprocess (296–355) sent itself SIGHUP during inference and ran
+reload on its main thread. The baseline reached the new route but failed
+the weight check before checking usage. Both fixed runs retained the
+measurement and recovered 45 tokens from disk (11 saved, 17 pending,
+17 in flight). The listener and provider were local test doubles.
+No production process received a signal.
