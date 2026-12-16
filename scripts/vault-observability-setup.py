@@ -76,7 +76,24 @@ def rotate_renderer(vault: Vault) -> None:
     token = "".join(secrets.choice(ALPHABET) for _ in range(FIELDS["renderer_token"]))
     if token in current:
         raise SystemExit("Renderer token collision")
-    vault.call("POST", KV_PATH, {"options": {"cas": version}, "data": dict(values, renderer_token=token)})
+    expected = dict(values, renderer_token=token)
+    message = "Renderer write may have succeeded. Verify Vault state before retrying."
+    try:
+        status, _ = vault.call("POST", KV_PATH, {"options": {"cas": version}, "data": expected})
+    except (OSError, ValueError):
+        raise SystemExit(message) from None
+    if status not in (200, 204):
+        raise SystemExit(message)
+    try:
+        status, response = vault.call("GET", KV_PATH)
+        record = response["data"]
+        observed = record["metadata"]["version"]
+        verified = (status == 200 and type(observed) is int and observed == version + 1
+                    and record["data"] == expected)
+    except (SystemExit, OSError, ValueError, KeyError, TypeError):
+        raise SystemExit(message) from None
+    if not verified:
+        raise SystemExit(message)
 
 
 def write_private(path: Path, value: str) -> None:

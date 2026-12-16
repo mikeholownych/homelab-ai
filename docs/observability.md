@@ -97,7 +97,10 @@ On migration rotate the renderer token in Vault because older units embedded it.
 Use `scripts/vault-observability-setup.py --rotate-renderer --token-file FILE --ca-cert CA`
 with a protected short-lived token limited to read and update on the Grafana KV path.
 This operation requires an existing version with three distinct credentials, preserves
-all other fields and uses a version check to reject concurrent updates. On conflict
+all other fields and uses a version check to reject concurrent updates.
+After writing, the command must read back the next version and verify every field.
+If verification fails, the write may already have succeeded. Check the current
+version before taking any further action. On a write conflict,
 review the current version before retrying. The setup flag `--rotate` replaces all three
 values and is unsafe for this migration.
 The role seals the pair with the machine-specific systemd host key for reboot.

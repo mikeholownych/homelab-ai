@@ -27,15 +27,21 @@ def test_policy_is_read_only_on_the_observability_path():
 def test_renderer_only_cli(monkeypatch, capsys):
     old = dict(module.new_secrets(), extra={"keep": True})
     vault = Mock()
-    vault.call.return_value = 200, {"data": {"data": old.copy(), "metadata": {"version": 7}}}
+    monkeypatch.setattr(module.secrets, "choice", lambda alphabet: "x")
+    vault.call.side_effect = [
+        (200, {"data": {"data": old.copy(), "metadata": {"version": 7}}}),
+        (200, {"data": {"version": 8}}),
+        (200, {"data": {"data": dict(old, renderer_token="x" * 40), "metadata": {"version": 8}}}),
+    ]
     monkeypatch.setattr(module, "Vault", Mock(return_value=vault))
     monkeypatch.setattr(module.sys, "argv", ["setup", "--rotate-renderer", "--token-file", "file", "--ca-cert", "ca"])
     assert module.main() == 0
-    token = vault.call.call_args.args[2]["data"]["renderer_token"]
+    token = vault.call.call_args_list[1].args[2]["data"]["renderer_token"]
     assert len(token) == 40 and token not in old.values()
     assert vault.call.call_args_list == [
         call("GET", module.KV_PATH),
         call("POST", module.KV_PATH, {"options": {"cas": 7}, "data": dict(old, renderer_token=token)}),
+        call("GET", module.KV_PATH),
     ]
     assert module.json.loads(capsys.readouterr().out) == {"renderer_rotated": True}
 
@@ -61,3 +67,24 @@ def test_conflict_never_retries():
     with pytest.raises(SystemExit, match="conflict"):
         module.rotate_renderer(vault)
     assert vault.call.call_count == 2
+
+
+@pytest.mark.parametrize("fault", ["key", "token", "version", "missing", "unavailable"])
+def test_unverified_rotation_stops_without_retry(monkeypatch, fault):
+    old = module.new_secrets()
+    monkeypatch.setattr(module.secrets, "choice", lambda alphabet: "x")
+    observed = dict(old, renderer_token="x" * 40)
+    if fault == "key":
+        observed["secret_key"] = "changed"
+    if fault == "token":
+        observed = old
+    record = {"data": observed, "metadata": {"version": 10 if fault == "version" else 9}}
+    vault = Mock()
+    vault.call.side_effect = [
+        (200, {"data": {"data": old, "metadata": {"version": 8}}}),
+        (200, {"data": {"version": 9}}),
+        SystemExit("unavailable") if fault == "unavailable" else (200, {} if fault == "missing" else {"data": record}),
+    ]
+    with pytest.raises(SystemExit, match="may have succeeded"):
+        module.rotate_renderer(vault)
+    assert [c.args[0] for c in vault.call.call_args_list] == ["GET", "POST", "GET"]
