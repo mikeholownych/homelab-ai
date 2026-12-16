@@ -886,3 +886,24 @@ def test_completion_precision(stamp, status, tmp_path):
                                      recorded_at=stamp)))
     now = dt.datetime(2026, 10, 11, tzinfo=dt.timezone.utc)
     assert load_aggregator()._inference_check(chain, ["gpu"], 24, now)["status"] == status
+
+
+@pytest.mark.parametrize("extra", [
+    '"recorded_at":"2030-01-01T00:00:00Z"',
+    '"worker_id":"other"',
+    '"termination":"error"',
+    '"nested":' + '[' * 10000 + '0' + ']' * 10000,
+], ids=["future", "worker", "termination", "deep"])
+def test_ambiguous_completion_cannot_supply_coverage(extra, tmp_path):
+    import datetime as dt
+
+    check = load_aggregator()._inference_check
+    now = dt.datetime(2026, 10, 11, tzinfo=dt.timezone.utc)
+    valid = json.dumps(dict(event="response_validated", worker_id="gpu", termination="stop",
+                            recorded_at="2026-10-11T00:00:00Z"))
+    chain = tmp_path / "chain"
+    invalid = "{" + extra + "," + valid[1:]
+    chain.write_text(invalid)
+    assert check(chain, ["gpu"], 24, now)["status"] == "NOT_TESTED"
+    chain.write_text(invalid + "\n" + valid)
+    assert check(chain, ["gpu"], 24, now)["status"] == "PASS"

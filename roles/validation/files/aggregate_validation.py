@@ -416,6 +416,13 @@ def _tail_lines(path: Path, max_bytes: int = 4 * 1024 * 1024) -> list[str]:
     return data[1:] if size > max_bytes else data  # the first line may be partial
 
 
+def _unique_evidence_fields(pairs: list[tuple[str, Any]]) -> Dict[str, Any]:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate evidence field")
+    return fields
+
+
 def _inference_check(evidence: Path, workers: list[str], window_hours: float, now: datetime.datetime) -> Dict[str, Any]:
     """Each production worker served a validated completion recently, observed in the gateway's evidence chain (the host
     may not originate inference itself). No traffic is NOT_TESTED, not a failure."""
@@ -430,8 +437,8 @@ def _inference_check(evidence: Path, workers: list[str], window_hours: float, no
     last: Dict[str, str] = {}
     for line in lines:
         try:
-            record = json.loads(line)
-        except ValueError:
+            record = json.loads(line, object_pairs_hook=_unique_evidence_fields)
+        except (ValueError, RecursionError):
             continue
         if not isinstance(record, dict):
             continue

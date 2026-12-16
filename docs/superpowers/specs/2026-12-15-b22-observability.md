@@ -9,7 +9,7 @@ The command `.venv/bin/pytest tests/test_worker_watchdog.py -q --tb=short` moved
 Verify service and completion coverage independently for each GPU. Accept the exact 24-hour cutoff and reject timestamps one microsecond outside either boundary.
 The T5820 service and inference gates must cover both active local workers, excluding stopped rollback services and remote peers. Applicability reasons must identify the deployed engines (inventory/production/host_vars/ai-5820-01.yml:41–54,185–186,291,603–604,629,725). Exercise the inventory inputs passed by roles/validation/tasks/main.yml:64–68 with simulated systemctl and evidence. Reject future and timezone-naive records without losing other valid observations (roles/validation/files/aggregate_validation.py:424–439,494–509).
 
-All four production inventory cases failed before the target correction. Afterward `.venv/bin/pytest tests/test_validation_aggregation.py -q --tb=short` passed 31 tests. Existing timestamp guards at aggregate_validation.py:426–431 already covered D070–071. Additional fixtures verify that invalid timestamps cannot satisfy the gate or erase valid offset-aware evidence.
+All four production inventory cases failed before the target correction. Afterward `.venv/bin/pytest tests/test_validation_aggregation.py -q --tb=short` passed 31 tests. The parent 97eb7b2f checked only the lower bound. Commit 283de212 added the upper bound and timezone guard for D070–071. Additional fixtures verify that invalid timestamps cannot satisfy the gate or erase valid offset-aware evidence.
 
 ## D069 Undated alerts
 After restart, only the latest of three legacy copies may remain active. A later recurrence after explicit resolution must get a distinct identity and subsequent retries must retain it.
@@ -186,3 +186,10 @@ Scoped XERJ missed parse_stalled. Both admin endpoints use worker_detail
 At scripts/worker_watchdog.py:107–109 require explicit registration,
 positive integer concurrency capacity and an explicit null blocked_reason.
 An incomplete observation cannot authorize undrain even with a zero gauge.
+
+### D070–071 completion record integrity
+
+Scoped XERJ missed _inference_check. At roles/validation/files/aggregate_validation.py:430–455
+discard an entire ambiguous JSON line before selecting a timestamp or worker.
+Repeated fields must never replace a future timestamp or a different worker.
+A record beyond decoder recursion limits cannot interrupt later observations.
