@@ -2918,3 +2918,17 @@ passed six cases including failed command, zero and fractional output.
 passed 46 tests including tests/test_tuning_contract.py:494–522 using
 local Ansible with matched, missing and mismatched telemetry. YAML lint
 passed. Managed-host rollout and independent review remain open.
+
+### B13 D087–D089 CPU power replay at b57e992
+
+At 34d80fc6 test_epp_requires_known_online_cpus returned accepted code 5
+for a missing CPU list. roles/os_tuning/files/set_cpu_power.py:44–47
+now returns 1 for missing or invalid lists in both modes. The focused
+test passed including unsupported EPP on a known CPU.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 150 .venv/bin/python -m pytest tests/test_tuning_contract.py -q --tb=short -W error`
+passed 47 tests. tests/test_tuning_contract.py:419–471 exercises exit
+priority and online governor data and checks task ordering. The refresh
+at roles/os_tuning/tasks/main.yml:151 precedes emission at line 205.
+This is local ordering evidence. Live convergence, deployment and
+independent review remain open.
