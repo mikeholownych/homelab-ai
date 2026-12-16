@@ -423,3 +423,19 @@ After daemon-reload, `systemctl --user show` confirmed both loaded working
 directories. Both timers remained enabled and active. All seven backup and
 watchdog unit checksums matched. This verifies controller publication.
 No reconciliation, console cleanup or publisher restart was forced.
+
+### D037–D039 production applicability at c08d9460
+
+`ansible-inventory --list` resolved inference_service_enabled to false for
+both hosts in both the installed ef5ea3de snapshot and the checkout.
+See inventory/production/host_vars/ai-5820-01.yml:205 and
+inventory/production/host_vars/ai-ms-s1-max-01.yml:86. The include at
+roles/inference_worker/tasks/main.yml:18–24 skips this role even with
+worker definitions present. No running worker requires rotation or
+retirement through this role.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 150 .venv/bin/python -m pytest tests/test_single_host_qualification.py -q --tb=short -W error -k 'worker or retirement'`
+passed 27 cases with 53 deselected. The installed role matches D037 and
+D039. Its only difference from the tested role is the missing proxy
+bypass in both curl branches at roles/inference_service/tasks/main.yml:219–225.
+Include D038 in the next controller promotion before enabling this role.
