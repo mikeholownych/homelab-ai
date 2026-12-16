@@ -4655,3 +4655,17 @@ empty output and stderr, and found 29 incident files, most recently
 modified at 17:37:04 UTC on 16 December. Local traces also feed this
 store (orchestrator_runtime/aiops.py:80–92), so these timestamps alone
 cannot prove webhook recovery. Both reads made zero host changes.
+
+### VMAlert webhook recovery confirmed on 16 December 2026
+
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml /tmp/tmp.tVPsKh3WcY/read.yml`
+passed with zero changes. Eight T5820 event keys matched SHA-256 over
+the empty trace identifier, historical ALERTS_FOR_STATE labels excluding
+__name__, and UTC firing timestamp serialized with sorted JSON keys.
+Local traces use a filename instead (orchestrator_runtime/aiops.py:73–79,90–97).
+Four AIHostRapidMemoryClimb events matched at activation plus 300 seconds
+and four AIHostGTTHeadroomPredicted events at activation plus 900 seconds
+(roles/observability/templates/vmalert-recording-rules.yml.j2:391–408).
+Matches span 02:30:00 to 17:35:30 UTC on December 16. Two synthetic canary
+events were excluded. This establishes delivery after the December 14
+refusals. D462 still needs evidence for the independent outage reporter.
