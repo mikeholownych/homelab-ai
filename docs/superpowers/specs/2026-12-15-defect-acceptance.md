@@ -3684,3 +3684,19 @@ the plotted timestamps gave ages in seconds of 48, 63, 18, 33, 48, 63,
 18, 33, 48, 63, 17, 32 and 47. All nine unchanged-attempt intervals
 advanced by 15 seconds and three new attempts reset the age. This checks
 the stored settings and live data. Browser rendering remains unverified.
+
+### Grafana provisioning discrepancy on 16 December 2026
+
+At ba450f2c systemd on grafana showed Grafana and its image renderer
+active. The canonical panel 28 render route for the dashboard at
+docs/observability.md:156 returned HTTP 302 to login on loopback.
+No rendered image was obtained. The reason for the redirect remains
+unconfirmed. No secret values were printed or changed.
+
+The running Grafana unit used /etc/local-ai/observability/grafana/admin.env
+(root-owned regular file, 0600). The independent secrets service was
+not installed. Compare roles/observability/tasks/main.yml:605–628 and
+roles/observability/templates/aihost-observability-grafana.service.j2:14
+with the installed unit before considering a scoped migration. Preserve
+the existing encryption key per docs/observability.md:104. No restart
+or credential rotation was attempted.
