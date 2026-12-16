@@ -4732,3 +4732,20 @@ before and after verification. The version command reported Vault v2.1.1
 and the service PID remained stable. This establishes the source binary
 for the isolated restore described at docs/security/issue-4-vault-gap-and-design.md:111–123.
 No snapshot was applied.
+
+### MS-S1 Loom staging checks on 16 December 2026
+
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml /tmp/tmp.vsLDme9weR/cache.yml`
+verified the installed chat tokenizer, BF16 projector, Q8_0 MTP and Q4_K_M
+model by size and SHA-256 against the b3db17de asset lock. The 807a999f
+and b3db17de lockfiles both hashed to
+ce8cb7f65cafbda3a9c30d2bf84ae7799dab306a83d3cb8183c5a327f32fe43a.
+The alternate Q4_K_M MTP is outside the chat selection. This does not
+verify the new program or guarantee cache reuse during loom-fetch
+(roles/hrx_loom/tasks/main.yml:207–237).
+
+With candidate b67a266d the watchdog probe and both rendered watchdog
+units matched MS-S1 in check mode. All four tests in tests/test_loom_watchdog.py
+passed. The rendered worker unit matched the installed unit after removing
+the revision comment and directory suffix. Both retain 127.0.0.1:18080
+and 52613349376 memory bytes. No worker restart or transfer was initiated.
