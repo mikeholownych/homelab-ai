@@ -4626,3 +4626,18 @@ scripts/aiops-loop:23–28,66–71,126–133 route messages to the journal
 when no endpoint is supplied and rename completed notifications after
 delivery. This verifies local journal delivery only. Independent outage
 notification and external webhook receipt remain unverified.
+
+### D462 live outage evidence on 16 December 2026
+
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml /tmp/tmp.LPc2tn1DRT/read.yml`
+passed on grafana with zero changes. The installed reporter matched
+roles/observability/files/notify-outages.py (SHA-256
+3a56a593cdb260ac820fb37efeb5e9bc041f93e3b39308610afca29129ff0d51).
+The retained aihost-outages.service journal since December 15 contained
+no matching FIRING or RESOLVED transitions (lines 40–51). Its destination
+is the local journal (roles/observability/templates/aihost-outages.service.j2:11–17).
+
+One VMAlert metrics read showed 2312 alerts sent, 10 dial errors across
+29 dials and zero connection read or write errors. These cumulative
+counters describe the separate notifier and cannot date the failures or
+establish receipt during an outage. No notification was triggered.
