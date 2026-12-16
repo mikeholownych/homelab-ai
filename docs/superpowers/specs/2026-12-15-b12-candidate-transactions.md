@@ -914,3 +914,25 @@ journalctl --utc --no-pager -o short-iso -k --since='2026-12-16 01:54 UTC' --unt
 The first fault affected the protected PID before the 503. Recurrence
 across invocations rules out restart alone as a durable fix. The journal
 does not distinguish an invalid application access from a driver defect.
+
+### Request size and overlap at the three GPU failures
+
+Read-only analysis of the MS-S1 gateway evidence chain paired every
+worker_selected event with its request ID's response_validated or
+execution_failed event within 180 seconds either side of each fault.
+Field definitions are in orchestrator_runtime/runtime.py:2219–2228.
+None of the failed selections reported exact prompt counts.
+
+| Fault UTC | Estimated prompt | Completion cap | Messages | Selected to failure | Overlapping gateway requests observed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 01:54:59 | 59 | 128 | 2 | 4.306 s | 0 |
+| 05:37:41 | 73637 | 8192 | 51 | 22.278 s | 0 |
+| 10:18:04 | 80586 | 8192 | 87 | 23.639 s | 0 |
+
+The first selection at 01:54:59.542 preceded the PID 33717 kernel event
+at 01:54:59.558549 by about 17 ms. The later windows included successful
+requests estimated at 73353 and 80352 tokens. All nine observed pairs
+were sequential within their windows. Neither a large prompt nor gateway
+overlap was common to the failures. These records cannot exclude direct
+traffic or retained runtime state. They do not justify lowering gateway
+concurrency or context limits as a remedy.
