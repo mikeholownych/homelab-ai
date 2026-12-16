@@ -3083,3 +3083,13 @@ At cb934f88 the focused HTTP regression had 3 failures and 17 passes. The canary
 D025, D028–029, D255–258, D319–325, D372–376 and D437–440. At ecfaafc6 the new test in tests/test_response_cache.py:511–522 retrieved a session-specific candidate from get_semantic with similarity 1.0. orchestrator_runtime/cache.py:236–242 now checks the stored key as well as the request fingerprint. The normal runtime lookup already supplied the scoped key.
 
 `PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_response_cache.py -q --tb=short -W error` passed 33 tests locally. Both inventory IDs passed --verify-stage for digest `a3fd8d3a07a6b4d0640ee2c5601d7b321fbbffb2cf8713aaf50831f66c241379`. The exported stage passed 32 tests with `PYTHONPATH="$PWD" timeout 90 python -m pytest tests/test_response_cache.py -q --tb=short -W error -k 'not loom_dependency_restart_notifications'`. Only the unrelated local Loom handler fixture was excluded there. Post-test manifest verification passed. Independent review and installed acceptance remain open.
+
+### B17 D024 staged stream timing replay at 5a7256af
+
+Both host release IDs passed --verify-stage for digest `a3fd8d3a07a6b4d0640ee2c5601d7b321fbbffb2cf8713aaf50831f66c241379`. In the exported stage with the checkout virtual environment on PATH, 53 tests passed with one Starlette TestClient deprecation warning. Post-test manifest verification passed.
+
+```sh
+PYTHONPATH="$PWD" timeout 90 python -m pytest tests/test_tiered_quotas.py -q --tb=short -W error -W 'default:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning'
+```
+
+tests/test_tiered_quotas.py:417–508,550–567 exercised orchestrator_gateway/asgi.py:434 and server.py:520. Both transports reported zero intervals for reset, empty and single-output streams, one eight-second interval for buffered tool publication, and two intervals totaling six seconds for three outputs under the fixture clock. The recorded average agreed with the histogram. orchestrator_runtime/runtime.py:2765–2766 consumes that average and vllm-top/src/fleet/telemetry.rs:122–123 reads the histogram sum and count. No live streaming or dashboard verification was performed. Independent review remains open.
