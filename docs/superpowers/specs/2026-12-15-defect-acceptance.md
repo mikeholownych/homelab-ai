@@ -3372,3 +3372,21 @@ exited 124 after 46 progress marks. The same file with timeout 100 and
 -k interrupted_source_install passed one case in 40.87 seconds. With
 timeout 120 and -k 'not interrupted_source_install' the other 46 passed
 in 57.00 seconds. These were isolated local release checks.
+
+### B12 protected worker discrepancy on 16 December 2026
+
+The local b12release.AavMWODR guard.yml:11–24 required MS-S1 Loom MainPID
+33717. The 01:15 UTC guard-ai-ms-s1-max-01.log recap passed four tasks
+with no changes or failures. The controller journal for
+aihost-reconcile-ai-ms-s1-max-01.service recorded lease-skip at 01:32.
+The aihost-watchdog.service MS-S1 recaps at 01:47:26, 01:49:48, 01:52:08,
+01:54:22 and 01:56:44 each reported zero changed, unreachable and failed
+tasks. These surround the 01:55:04 lead baseline failure recorded in
+2026-12-15-b12-candidate-transactions.md:571–574. A restart task name in
+the journal alone does not establish dispatch.
+
+The subsequent peer.yml:6 guard did not establish the expected identity.
+The controller records cannot attribute a service transition or prove
+that it caused HTTP 503. Preserve the original baseline until the peer
+invocation, service manager lifecycle and failure window can be checked.
+No remote command, replacement baseline or rollout was performed here.
