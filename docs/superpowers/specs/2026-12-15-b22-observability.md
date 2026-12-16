@@ -212,3 +212,12 @@ response carrying a valid zero sample must leave current gateway evidence
 visible and return nonzero. A complete success with that sample remains
 valid. XERJ scoped definition search missed history. Checked scripts/aihost-status:26–57,108–116
 and tests/test_gateway_ops.py:177–195 directly.
+
+### Follow-up to D457, host energy panel
+
+At 1ab606b4 observability/tools/build_dashboards.py:240–241 returned two
+measurements and four unscoped zeros for four worker entries. Preserve
+(instance, worker_id) in the series and legend. Return zero only for a
+worker with measured card energy and zero generation rate. Omit unknown
+energy. Package watts from roles/monitoring/files/write-textfile-metrics.sh:210–217
+are not a cumulative card counter. Scoped XERJ search missed the metric.

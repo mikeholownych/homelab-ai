@@ -354,6 +354,22 @@ def test_example_scrapes_produce_energy_per_token(tmp_path):
         "promql_expr_test": [{"expr": record, "eval_time": "15m", "exp_samples": [
             {"labels": record + '{instance="ai-5820-01",worker_id="w1"}', "value": 2}]}],
     }
+    board = json.loads((OBS / "grafana/dashboards/aihost-host.json").read_text())
+    panel = next(p for p in board["panels"] if p["title"].startswith("Energy per generated token"))
+    target = panel["targets"][0]
+    case["input_series"].extend([
+        series(node, 'aihost_gpu_energy_joules_total{domain="card",gpu="1"', "0+120x16"),
+        series(gateway, 'aihost_worker_info{worker_id="idle",gpu="1"', "1x16"),
+        series(gateway, 'aihost_engine_generation_tokens_total{worker_id="idle"', "0x16"),
+        series(gateway, 'aihost_worker_info{worker_id="unknown",gpu="2"', "1x16"),
+        series(gateway, 'aihost_engine_generation_tokens_total{worker_id="unknown"', "0x16"),
+    ])
+    case["promql_expr_test"].append({
+        "expr": target["expr"], "eval_time": "15m", "exp_samples": [
+            {"labels": record + '{instance="ai-5820-01",worker_id="w1"}', "value": 2},
+            {"labels": '{instance="ai-5820-01",worker_id="idle"}', "value": 0},
+        ],
+    })
     fixture = tmp_path / "energy.yml"
     fixture.write_text(yaml.safe_dump({"rule_files": [str(RULES)], "tests": [case]}))
     result = subprocess.run([PROMTOOL, "test", "rules", str(fixture)], capture_output=True, text=True, timeout=10)

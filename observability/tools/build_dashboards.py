@@ -237,8 +237,17 @@ def host() -> dict:
                  [("aihost:gpu_utilization_ratio:rate5m", "gpu{{gpu}}")], unit="percentunit", min_=0, max_=1)
     b.timeseries("GPU power (W) and cap", "Whole-card power from the energy counter versus configured card power cap.",
                  [("aihost:gpu_power_watts:rate5m", "power gpu{{gpu}}"), ("aihost_gpu_power_cap_watts", "cap gpu{{gpu}}")], unit="watt")
-    b.timeseries("Energy per generated token, idle included (J)", "Card energy over 15 minutes divided by tokens generated, idle time included, so it falls as utilisation rises.",
-                 [("(aihost:joules_per_generated_token_incl_idle:rate15m) or (sum by (worker_id) (0 * aihost_worker_info))", "{{worker_id}}")], unit="joule", no_data_text="0 (idle)")
+    idle_energy = (
+        'sum by (instance, worker_id) (0 * rate(aihost_gpu_energy_joules_total{domain="card"}[15m]) '
+        '* on (instance, gpu) group_left (worker_id) aihost_worker_info) '
+        'and on (instance, worker_id) (sum by (instance, worker_id) '
+        '(rate(aihost_engine_generation_tokens_total[15m])) == 0)'
+    )
+    b.timeseries("Energy per generated token, idle included (J)",
+                 "Card energy over 15 minutes divided by generated tokens. Zero indicates idle workers "
+                 "with card energy data. Workers without a card counter are omitted.",
+                 [(f"aihost:joules_per_generated_token_incl_idle:rate15m or on (instance, worker_id) ({idle_energy})",
+                   "{{instance}} / {{worker_id}}")], unit="joule", no_data_text="No card energy or token data")
     b.timeseries("Temperature: sensors vs limit", "Package, VRAM, PCIe, and memory controller sensors with kernel-reported critical limits.",
                  [('aihost_gpu_temperature_celsius{sensor=~"pkg|vram|pcie|mctrl|edge"}', "{{sensor}} gpu{{gpu}}"),
                   ('aihost_gpu_temperature_limit_celsius{sensor=~"pkg|vram|edge"}', "limit {{sensor}} gpu{{gpu}}")], unit="celsius")
