@@ -2245,3 +2245,20 @@ The full journal file passed all 51 cases at 07f8c74c.
 
 These runs simulate service transitions. Installed acceptance and independent
 review remain separate.
+
+### B06 health races and D517 receipt recovery through 8549892f
+
+Repeat the preceding temporary-tree procedure with the 8549892f test file
+and `-k 'rechecks_after_health or partial_receipt or nonfinite_receipt or commit_replay or duplicate_receipt or partial_terminal'`.
+
+| Helper | Passed / 20 | Observed change |
+| --- | --- | --- |
+| 6133646f | 0 | Premature terminal responses, missed exceptions and failed cleanup recovery |
+| e196fbe | 7 | Five health and manifest checks (lines 448–497) and two pending receipt checks (394–412) passed |
+| 918f3468 | 16 | Seven incomplete commit receipts and two duplicate status cases (510–546) also passed |
+| 2ed43cc0 | 20 | Fresh instances recovered accepted and restored receipts after SystemExit and OSError during deletion (551–579) |
+| 8549892f | 20 | All selected cases still passed |
+
+The helper and test file are unchanged between 2ed43cc0 and 8549892f.
+The checkout helper SHA-256 matches the recorded 2ed43cc0 deployment
+digest above. This comparison does not establish current host state.
