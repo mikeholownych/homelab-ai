@@ -161,6 +161,15 @@ def test_component_transition_runs_inside_role(component, role):
     ("upgrade", {"rc": 1}, False), ("rollback", {"rc": 0, "skipped": True}, False),
 ])
 def test_tagged_completion_evidence(tmp_path, mode, result, accepted):
+    check_completion(tmp_path, mode, result, accepted)
+
+
+@pytest.mark.parametrize("mode", ["upgrade", "rollback"])
+def test_inherited_validation_cannot_authorize_completion(tmp_path, mode):
+    check_completion(tmp_path, mode, {"rc": 1}, False, inherited=True)
+
+
+def check_completion(tmp_path, mode, result, accepted, inherited=False):
     import os
     import subprocess
     import sys
@@ -195,6 +204,8 @@ def test_tagged_completion_evidence(tmp_path, mode, result, accepted):
     mode = "rollback" if tag == "rollback" else "upgrade"
     values = dict(upgrade_component="vllm", upgrade_mode=mode, upgrade_target_version="fixture",
                   upgrade_registry_entry={"current": "old"}, ansible_python_interpreter=sys.executable)
+    if inherited:
+        values["validation_run"] = {"rc": 0}
     if tag == "lifecycle":
         del values["upgrade_mode"]
     cmd = [str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,", str(play),
@@ -216,6 +227,9 @@ def test_tagged_completion_evidence(tmp_path, mode, result, accepted):
     assert artifact.exists() == accepted
     if accepted:
         assert json.loads(artifact.read_text())["mode"] == mode
+    elif inherited:
+        assert "Reject pre-existing validation results" in run.stdout
+        assert "Inspect the previous completion receipt" not in run.stdout
     else:
         assert "Require successful independent validation" in run.stdout
     if retry:

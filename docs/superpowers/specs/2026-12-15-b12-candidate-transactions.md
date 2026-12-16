@@ -634,3 +634,12 @@ an unsuccessful systemctl show must not contribute a stable sample even
 when partial stdout says ActiveState=active. Treat errors and timeouts
 as missing unit evidence, record the failure without stderr and allow
 the next observation to begin a fresh stability sequence.
+
+### D193/D196 validation result provenance
+
+XERJ b12up192491 located upgrade_target_version in upgrade.yml.
+The completion assertion at playbooks/upgrade.yml:249–253 relies on the
+result registered at roles/validation/tasks/main.yml:73. An inherited
+validation_run can shadow the current result. Reject pre-existing results
+before archiving prior evidence or dispatching a transition. Exercise both
+upgrade and rollback with a supplied success and failing validation.
