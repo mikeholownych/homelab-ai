@@ -178,7 +178,9 @@
         name: benchmarking
         apply:
           tags: [converge]
-      when: capabilities.benchmarking | default(false) | bool
+      when:
+        - capabilities.benchmarking | default(false) | bool
+        - not (inference_origin_retire_onhost_tools | default(false) | bool)
       tags:
         - site
         - foundation
