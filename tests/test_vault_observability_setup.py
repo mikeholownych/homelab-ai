@@ -88,3 +88,38 @@ def test_unverified_rotation_stops_without_retry(monkeypatch, fault):
     with pytest.raises(SystemExit, match="may have succeeded"):
         module.rotate_renderer(vault)
     assert [c.args[0] for c in vault.call.call_args_list] == ["GET", "POST", "GET"]
+
+
+@pytest.mark.parametrize("fault", ["write", "readback", "server"])
+def test_renderer_interrupted_http_requires_verification(monkeypatch, tmp_path, fault):
+    import http.client
+    import io
+    import json
+    import urllib.error
+
+    token = tmp_path / "token"
+    token.write_text("fixture")
+    token.chmod(0o400)
+    monkeypatch.setattr(module.ssl, "create_default_context", Mock())
+    vault = module.Vault("https://vault.invalid", tmp_path / "ca", token)
+    methods = []
+
+    def respond(request, **kwargs):
+        methods.append(request.get_method())
+        if len(methods) == 1:
+            data = {"data": {"data": module.new_secrets(), "metadata": {"version": 8}}}
+        elif fault == "server":
+            raise urllib.error.HTTPError(request.full_url, 503, "fixture", {}, None)
+        elif fault == "write" or len(methods) == 3:
+            raise http.client.IncompleteRead(b"private-fragment")
+        else:
+            data = {"data": {"version": 9}}
+        response = io.BytesIO(json.dumps(data).encode())
+        response.status = 200
+        return response
+
+    monkeypatch.setattr(module.urllib.request, "urlopen", respond)
+    with pytest.raises(SystemExit, match="may have succeeded") as error:
+        module.rotate_renderer(vault)
+    assert "private-fragment" not in str(error.value)
+    assert methods == ["GET", "POST"] + (["GET"] if fault == "readback" else [])

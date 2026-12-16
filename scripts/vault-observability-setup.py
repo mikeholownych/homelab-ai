@@ -10,6 +10,7 @@ stdout is a JSON object of booleans. Uses the operator's root token file and CA 
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import secrets
 import ssl
@@ -37,6 +38,10 @@ def new_secrets() -> dict[str, str]:
     return values
 
 
+class VaultServerError(SystemExit):
+    """A server error may follow a committed write."""
+
+
 class Vault:
     def __init__(self, address: str, ca: Path, token_file: Path):
         if token_file.stat().st_mode & 0o077:
@@ -56,7 +61,8 @@ class Vault:
         except urllib.error.HTTPError as error:
             if allow_missing and error.code == 404:
                 return 404, {}
-            raise SystemExit(f"Vault {method} {path} failed with HTTP {error.code}") from None
+            failure = VaultServerError if error.code >= 500 else SystemExit
+            raise failure(f"Vault {method} {path} failed with HTTP {error.code}") from None
 
 
 def rotate_renderer(vault: Vault) -> None:
@@ -80,7 +86,7 @@ def rotate_renderer(vault: Vault) -> None:
     message = "Renderer write may have succeeded. Verify Vault state before retrying."
     try:
         status, _ = vault.call("POST", KV_PATH, {"options": {"cas": version}, "data": expected})
-    except (OSError, ValueError):
+    except (VaultServerError, http.client.HTTPException, OSError, ValueError):
         raise SystemExit(message) from None
     if status not in (200, 204):
         raise SystemExit(message)
@@ -90,7 +96,7 @@ def rotate_renderer(vault: Vault) -> None:
         observed = record["metadata"]["version"]
         verified = (status == 200 and type(observed) is int and observed == version + 1
                     and record["data"] == expected)
-    except (SystemExit, OSError, ValueError, KeyError, TypeError):
+    except (SystemExit, http.client.HTTPException, OSError, ValueError, KeyError, TypeError):
         raise SystemExit(message) from None
     if not verified:
         raise SystemExit(message)
