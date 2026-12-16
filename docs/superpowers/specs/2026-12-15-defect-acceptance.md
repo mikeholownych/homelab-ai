@@ -2868,3 +2868,15 @@ The focused unique_membership case passed after the change.
 passed 15 tests covering mount identity, size and reserve arithmetic,
 tag propagation and staged Netplan retry using local fixtures. YAML lint
 passed. Managed-host acceptance and independent review remain open.
+
+### B13 D077–D078 hardware aggregation replay at 0211e77
+
+At 8827ee27 tests/test_validation_aggregation.py:813–824 reproduced
+three false passes with a contradictory expected_device_count or a float
+in expected_count or device_count. roles/validation/files/aggregate_validation.py:325–340
+now validates every supplied count. All four focused cases passed.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 240 .venv/bin/python -m pytest tests/test_validation_aggregation.py -q --tb=short -W error`
+passed 58 tests including ROCm classifier output, ambiguous observations
+and independent XPU collection with a local stub. Physical qualification,
+deployment and independent review remain open.
