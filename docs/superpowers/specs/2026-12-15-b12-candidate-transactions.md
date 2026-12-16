@@ -530,3 +530,21 @@ the digest matched the gateway artifact at inventory line 891
 Both successful playbooks reported three tasks OK and zero changes.
 This establishes local availability and one model hash only. Candidate
 startup, routing and restoration still require a live transaction.
+
+### Protect the unaffected Strata service during candidate recovery
+
+The baseline and restored appliance receipts must include every enabled,
+running Strata unit alongside the llama.cpp workers. A changed GPU 0
+lender PID is expected after restoration. A changed GPU 1 Strata PID
+must reject restoration even if the scheduler and inference probes pass.
+Use the same legacy and instance selection as roles/strata_worker/tasks/main.yml:8–41.
+
+XERJ strataguardc7eee601 search replaced_service located the identity
+comparison at verify_production_recovery.py:80. At c7eee601 the rendered
+appliance inputs accepted a changed Strata PID and omitted an enabled
+instance. After extending playbooks/verify_candidate_restoration.yml:29–39,
+both cases and the entire tests/test_candidate_restore_contract.py file
+passed (19 tests). A single appliance baseline request with retries off
+and candidate=qwen38-lead on ai-5820-01 confirmed both service PIDs against
+the protected baseline. No TLS inference or swap occurred in this check.
+Existing single-service baseline receipts cannot establish Strata continuity.

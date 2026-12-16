@@ -30,17 +30,18 @@ def test_production_configuration_is_remembered_before_the_merge_and_restored_on
     assert "ansible.builtin.fail" in rescue[-1]  # the run still fails: a restored abort is not a success
 
 
-def restoration_inputs():
+def restoration_inputs(**overrides):
     from jinja2 import Environment
 
     inventory = yaml.safe_load(Path("inventory/production/host_vars/ai-5820-01.yml").read_text())
     tasks = yaml.safe_load(Path("playbooks/verify_candidate_restoration.yml").read_text())[0]["tasks"]
     env = Environment()
-    env.filters.update(to_json=json.dumps, from_json=json.loads, b64decode=str)
+    env.filters.update(to_json=json.dumps, from_json=json.loads, b64decode=str, bool=bool)
     inventory.update(candidate=next(iter(inventory["llama_cpp_container_candidate_profiles"])),
                      verification_stage="baseline", production_verification={"stdout": '{"appliance_verified":true}'},
                      verification_credentials={"results": [{"content": key} for key in ("qualification", "admin", "operator")]},
                      orchestrator_gateway_port=8010, orchestrator_gateway_release_dir="/release")
+    inventory.update(overrides)
     return [json.loads(env.from_string(task["ansible.builtin.command"]["stdin"]).render(inventory))
             for task in tasks if "ansible.builtin.command" in task]
 
@@ -199,16 +200,38 @@ def test_production_topology_in_appliance_verifier(monkeypatch, capsys):
     monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **kw: io.StringIO(
         '{"scheduler":{"available_workers":3,"configured_workers":3}}'))
 
+    pids = {}
+
     def output(cmd, **kwargs):
         if cmd[0] == "uname":
             return "kernel"
         if cmd[1] == "list-units":
             return ""
-        return "ActiveState=active\nMainPID=42\nWorkingDirectory=/release"
+        return f"ActiveState=active\nMainPID={pids.get(cmd[2], 42)}\nWorkingDirectory=/release"
 
     monkeypatch.setattr(subprocess, "check_output", output)
     main()
+    baseline = json.loads(capsys.readouterr().out)
+    assert baseline["appliance_verified"] is True
+    baseline.update(production_verified=True, tls_verified=True)
+    params.update(verification_stage="restored", baseline=baseline)
+    pids[params["replaced_service"]] = 43
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(params)))
+    main()
     assert json.loads(capsys.readouterr().out)["appliance_verified"] is True
+    pids["aihost-strata-worker.service"] = 44
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(params)))
+    with pytest.raises(AssertionError, match="unaffected worker changed"):
+        main()
+
+
+def test_protected_strata_instances():
+    instances = [{"service_name": "live.service"}, {"service_name": "off.service", "enabled": False},
+                 {"service_name": "old.service", "state": "stopped"}]
+    for enabled in (True, False):
+        params, _ = restoration_inputs(strata_worker_instances=instances, strata_worker_enabled=enabled)
+        names = {worker["service_name"] for worker in params["workers"].values()}
+        assert names == {params["replaced_service"]} | ({"live.service"} if enabled else set())
 
 
 def test_optimized_appliance_verification(monkeypatch, capsys):

@@ -26,8 +26,19 @@
           - -c
           - "{{ lookup('file', playbook_dir ~ '/../evaluations/engx/verify_production_recovery.py') }}"
         stdin: >-
+          {%- set ns = namespace(workers=llama_cpp_container_workers) -%}
+          {%- if strata_worker_enabled | default(false) | bool -%}
+          {%- set legacy = {'service_name': strata_worker_service_name | default('aihost-strata-worker.service')} -%}
+          {%- for unit in strata_worker_instances | default([legacy], true) -%}
+          {%- if unit.enabled | default(true) | bool and
+                 unit.state | default('started') not in ['stopped', 'absent'] -%}
+          {%- set ns.workers = dict(ns.workers,
+                **{('strata:' ~ unit.service_name): {'service_name': unit.service_name}}) -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {%- endif -%}
           {{ {'verification_stage': verification_stage,
-              'workers': llama_cpp_container_workers,
+              'workers': ns.workers,
               'configured_gateway_workers': orchestrator_gateway_workers
                                             | map(attribute='state', default='running')
                                             | reject('equalto', 'stopped') | list | length,
