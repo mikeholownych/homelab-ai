@@ -166,6 +166,8 @@ def build_validation_document(
 
     for check_id, check_spec in spec.items():
         user_check = checks_data.get(check_id, {})
+        if not isinstance(user_check, dict):
+            user_check = {"status": "FAIL", "observed": wrap_summary_value("Invalid check record")}
         status = user_check.get("status", "NOT_TESTED")
         severity = user_check.get("severity", check_spec["severity"])
         if status not in ("PASS", "FAIL", "BLOCKED", "NOT_TESTED", "NOT_APPLICABLE"):
@@ -328,8 +330,11 @@ def discover_evidence_checks(
             status = doc.get("status")
             if str(status).lower() == "pass" and (
                 type(observed) is not int or observed != expected
-                or doc.get("expected_count", doc.get("expected_device_count", expected)) != expected
-                or doc.get("device_count", observed) != observed
+                or any(
+                    type(doc[key]) is not int or doc[key] != expected
+                    for key in ("expected_count", "expected_device_count", "device_count")
+                    if key in doc
+                )
                 or doc.get("physical_acceptance", True) is not True
                 or "target_device_index" in doc
             ):
@@ -411,6 +416,13 @@ def _tail_lines(path: Path, max_bytes: int = 4 * 1024 * 1024) -> list[str]:
     return data[1:] if size > max_bytes else data  # the first line may be partial
 
 
+def _unique_evidence_fields(pairs: list[tuple[str, Any]]) -> Dict[str, Any]:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate evidence field")
+    return fields
+
+
 def _inference_check(evidence: Path, workers: list[str], window_hours: float, now: datetime.datetime) -> Dict[str, Any]:
     """Each production worker served a validated completion recently, observed in the gateway's evidence chain (the host
     may not originate inference itself). No traffic is NOT_TESTED, not a failure."""
@@ -425,19 +437,28 @@ def _inference_check(evidence: Path, workers: list[str], window_hours: float, no
     last: Dict[str, str] = {}
     for line in lines:
         try:
-            record = json.loads(line)
-        except ValueError:
+            record = json.loads(line, object_pairs_hook=_unique_evidence_fields)
+        except (ValueError, RecursionError):
             continue
         if not isinstance(record, dict):
             continue
         if record.get("event") != "response_validated" or record.get("termination") not in ("stop", "tool_calls"):
             continue
         worker, at = record.get("worker_id"), str(record.get("recorded_at", ""))
+        # fromisoformat normalizes invalid offset minutes and truncates sub-microseconds.
+        timestamp = re.fullmatch(
+            r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
+            r"(?:[.]([0-9]+))?(?:Z|[+-][0-9]{2}:[0-5][0-9])", at
+        )
+        if not timestamp:
+            continue
         try:
             when = datetime.datetime.fromisoformat(at)
         except ValueError:
             continue
         if when.tzinfo is None or worker not in workers or not cutoff <= when <= now:
+            continue
+        if when == now and (timestamp.group(1) or "")[6:].strip("0"):
             continue
         stamp = when.astimezone(datetime.timezone.utc).isoformat(timespec="microseconds")
         if stamp > last.get(worker, ""):
