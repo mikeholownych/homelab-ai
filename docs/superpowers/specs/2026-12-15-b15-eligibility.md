@@ -82,3 +82,7 @@ XERJ canary5891d7c8 located canary_routes at
 roles/qualification_canary/tasks/main.yml:8. Unrelated caller variables
 must not supply the serialized routes, credentials or timer decision.
 Replay a qualified then an empty selection with a conflicting extra variable.
+
+### D227 and D477 contradictory canary responses
+
+An otherwise valid OK reply carrying a choice or message error, or a JSON number that overflows to infinity, must leave the previous receipt intact. Require one request and close the connection in every case. XERJ ahb07drain82173 located the effective_expiry reference in runtime.py:36. orchestrator_runtime/engines.py:29–46 consumes the receipt written by roles/qualification_canary/files/canary.py:105–111.

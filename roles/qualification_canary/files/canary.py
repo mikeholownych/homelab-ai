@@ -2,6 +2,7 @@
 """One bounded, non-retrying completion for each explicitly qualified production route."""
 import http.client
 import json
+import math
 import os
 import tempfile
 from datetime import datetime, timedelta, timezone
@@ -20,6 +21,13 @@ def _unique_fields(pairs: list[tuple[str, object]]) -> dict:
 
 def _reject_constant(value: str) -> None:
     raise ValueError("invalid JSON constant")
+
+
+def _finite_float(value: str) -> float:
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("nonfinite JSON number")
+    return number
 
 
 def probe(route: dict) -> tuple[int, str | None]:
@@ -51,7 +59,8 @@ def probe(route: dict) -> tuple[int, str | None]:
         length = response.getheader("Content-Length")
         if length is not None and (not length.isdecimal() or int(length) != len(raw)):
             return response.status, None
-        doc = json.loads(raw, object_pairs_hook=_unique_fields, parse_constant=_reject_constant)
+        doc = json.loads(raw, object_pairs_hook=_unique_fields, parse_constant=_reject_constant,
+                         parse_float=_finite_float)
         if not isinstance(doc, dict) or doc.get("error") is not None or doc.get("model") != route["model_id"]:
             return response.status, None
         if route.get("remote_gateway_worker_id") and (
@@ -61,7 +70,8 @@ def probe(route: dict) -> tuple[int, str | None]:
         if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
             return response.status, None
         message = choices[0].get("message")
-        if (not isinstance(message, dict) or message.get("role") != "assistant"
+        if (choices[0].get("error") is not None or not isinstance(message, dict)
+                or message.get("error") is not None or message.get("role") != "assistant"
                 or message.get("tool_calls") not in (None, [])
                 or message.get("refusal") is not None or message.get("function_call") is not None
                 or not isinstance(message.get("content"), str) or message["content"].strip() != "OK"):
