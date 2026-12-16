@@ -3211,3 +3211,9 @@ The three reporting scripts from fe1eed84 failed 23 tests and passed five with c
 With the four probe modules from f0faec54, -k 'route_requires or stream_error or heartbeat_loss or load_latency or long_output_budget or breakpoint_rejects' failed all seven selected checks. At 23dc7e30 a choice-level error followed by valid text incorrectly passed. evaluations/engx/probe_stream.py:25–43 now rejects nested errors and malformed text deltas. The regression was folded into the existing frame sequence test with six additional cases.
 
 `PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_gateway_sustained_probe.py -q --tb=short -W error` passed 27 tests. tests/test_gateway_sustained_probe.py:311–465 exercises worker identity, stream errors, observer loss, latency exclusion and long-output budget with offline fixtures. No live sustained or breakpoint traffic. Independent review and applicable installed acceptance remain open.
+
+### B21 D481–D482 synthetic canary replay at 3967c0c4
+
+At 09503df0 the historical scripts failed ten and passed two cases selected by -k 'canary_requires_complete_answer or ping_requires_completed'. At eca182e0 all twelve contradictory_canary cases failed. An exploratory omitted-type rejection conflicted with tests/test_aiops.py:215–216 and was discarded. scripts/synthetic-canary:30–62,110–136 checks assistant identity, nested failures, refusals, competing calls and malformed containers.
+
+`PATH="$PWD/.venv/bin:$PATH" PYTHONPATH=/tmp/b23-red.oE82dzRt/deps timeout 120 .venv/bin/python -m pytest tests/test_aiops.py -q --tb=short -W error` passed 90 tests including tests/test_aiops.py:390–426,796–838,924–949. All 41 B21 register IDs appear exactly once in the replay headings. Offline only. Controller installation, live acceptance and independent review remain open.
