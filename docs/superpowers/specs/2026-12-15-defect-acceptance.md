@@ -3502,3 +3502,21 @@ acceptance is documented in the B12 specification at lines 444–455.
 | D467–D468 | Gateway counters and controller RCA | Verify terminal status accounting across rotation and installed aggregation together. |
 | D221–D226 D473–D476 | Controller incident automation | Command links matched. Verify report binding, contention, retries and operator notification with isolated state and fake dispatch. D223 also depends on gateway health evidence. |
 | D480–D482 | Synthetic canary | Installed link matched. Verify scheduled invocation and delivery retry without sending test notices to operators. |
+
+### B03 retained gateway backup recovery on 16 December 2026
+
+The user manager showed aihost-gateway-backup.service last exited
+successfully at 00:02:23 UTC with keep 7. Its executable and working
+directory referenced snapshot.release-hglk042q. Git blob comparisons
+matched 21a50940 for both evaluation scripts and orchestrator_runtime/evidence.py.
+Only evidence.py also matched ee82a27b. Per-source retention and stricter
+state validation still require controller publication.
+
+Using ee82a27b, evaluations/backup_gateway_state.py:31–49 verified the newest
+of seven retained copies (20261216T000101Z-9e9bc4374725). The source receipt
+parsed. evaluations/qualify_gateway_restore.py:253–293 restored into a new
+private temporary directory. The chain advanced from 103810 to 103811
+records with continuity preserved, valid state JSON and two legacy
+attachments, one genesis-attested. The temporary directory was removed.
+No pruning ran. This verifies one real archive with checkout code only.
+The other six copies, installed retention, and independent review remain open.
