@@ -164,8 +164,12 @@
           echo "SERVICE_INACTIVE" >&2
           exit 42
         fi
-        exec runuser -u "{{ hostvars[inventory_hostname].orchestrator_gateway_user | default('aihost-gateway') }}" -- \
-          curl --fail --silent --show-error --max-time 10 "http://127.0.0.1:{{ llama_item.value.port }}/health"
+        gateway_user={{ hostvars[inventory_hostname].orchestrator_gateway_user | default('aihost-gateway') | quote }}
+        status=$(runuser -u "$gateway_user" -- curl -q --noproxy '*' --fail --silent --show-error \
+          --max-time 10 --output /dev/null --write-out '%{http_code}' \
+          "http://127.0.0.1:{{ llama_item.value.port }}/health") || exit 1
+        test "$status" = 200
+    expand_argument_vars: false
   register: llama_cpp_container_health
   changed_when: false
   failed_when: llama_cpp_container_health.rc == 42

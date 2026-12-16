@@ -184,7 +184,7 @@
     set -euo pipefail
     if id aihost-gateway >/dev/null 2>&1; then RUN="runuser -u aihost-gateway --"; else RUN=""; fi
     url={{ ('http://' ~ strata_worker_instance.host ~ ':' ~ strata_worker_instance.port ~ '/v1/models') | quote }}
-    $RUN curl -q -sf -m 5 -w '\n%{http_code}' "$url" |
+    $RUN curl -q -sf -m 5 --noproxy '*' -w '\n%{http_code}' "$url" |
       python3 -c '
     import json, sys
     body, _, status = sys.stdin.read().rpartition("\n")
