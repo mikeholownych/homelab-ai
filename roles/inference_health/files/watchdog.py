@@ -132,14 +132,17 @@ class Gateway:
         self.context = ssl.create_default_context(cafile=config["ca"])
         self.config = config
 
-    def request(self, path: str, body: dict | None = None) -> tuple[int, Any]:
+    def request(self, path: str, body: dict | None = None, *,
+                expected_since: str | None = None) -> tuple[int, Any]:
         workload = path == "/v1/chat/completions"
         credential = self.config["workload" if workload else "admin"].strip()
+        headers = {"Authorization": f"Bearer {credential}", "Content-Type": "application/json"}
+        if expected_since is not None:
+            headers["X-AIHost-Drain-Since"] = expected_since
         conn = http.client.HTTPSConnection(self.host, 8443, context=self.context, timeout=60 if workload else 8)
         try:
             conn.request("POST" if body is not None else "GET", path,
-                         None if body is None else json.dumps(body),
-                         {"Authorization": f"Bearer {credential}", "Content-Type": "application/json"})
+                         None if body is None else json.dumps(body), headers)
             result = conn.getresponse()
             data = result.read(4_194_304).decode()
             if result.status != 200 and not (result.status == 503 and (workload or path == "/health")):
@@ -247,7 +250,9 @@ class Gateway:
         if view["status"] != "healthy" or observation(view.get("last_check_timestamp")) <= observation(selected["before"]):
             raise ValueError("await fresh health")
         require_idle({"status": drain["state"], "inflight": drain["inflight"]})
-        if self.request(f"/admin/workers/{worker}/undrain", {})[1]["status"] != "active":
+        # Ownership can change between the health read and the gateway write.
+        _, result = self.request(f"/admin/workers/{worker}/undrain", {}, expected_since=str(drain["since"]))
+        if result["status"] != "active":
             raise ValueError("readmission failed")
 
 
