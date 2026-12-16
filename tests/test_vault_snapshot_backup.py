@@ -203,3 +203,22 @@ def test_json_error_response_never_reaches_encryption(backup, export_response):
     with pytest.raises(RuntimeError, match="Raft snapshot"):
         export_response(data)
     assert backup == ({}, [])
+
+
+def test_download_must_produce_fresh_plaintext(backup, export_response, monkeypatch, capsys):
+    remote, _ = backup
+    export_response(archive())
+    previous = remote.copy()
+    capsys.readouterr()
+    run = exporter.run
+
+    def missing_output(cmd):
+        if cmd[0] == "gpg" and Path(cmd[-1]).name == "downloaded.gpg":
+            return
+        run(cmd)
+
+    monkeypatch.setattr(exporter, "run", missing_output)
+    with pytest.raises(RuntimeError, match="NAS snapshot verification failed"):
+        export_response(archive())
+    assert "uploaded_verified" not in capsys.readouterr().out
+    assert previous.items() <= remote.items()

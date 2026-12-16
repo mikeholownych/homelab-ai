@@ -176,6 +176,7 @@ def export_snapshot(snapshot: bytes, passphrase_path: Path) -> None:
         digest = hashlib.sha256(snapshot).digest()
         if hashlib.sha256(restored.read_bytes()).digest() != digest:
             raise RuntimeError("Local encrypted snapshot verification failed")
+        downloaded_plain = directory / "downloaded.snap"
         remote_directory = os.environ["VAULT_BACKUP_SMB_DIRECTORY"]
         share = os.environ["VAULT_BACKUP_SMB_SHARE"]
         run(["smbclient", share, "-N", "-m", "SMB3", "-D", remote_directory, "-c", f"put {encrypted} {filename}"])
@@ -183,9 +184,9 @@ def export_snapshot(snapshot: bytes, passphrase_path: Path) -> None:
         run([
             "gpg", "--homedir", str(gnupg), "--batch", "--yes", "--pinentry-mode", "loopback",
             "--passphrase-file", str(passphrase_path), "--decrypt",
-            "--output", str(restored), str(downloaded),
+            "--output", str(downloaded_plain), str(downloaded),
         ])
-        if hashlib.sha256(restored.read_bytes()).digest() != digest:
+        if not downloaded_plain.is_file() or hashlib.sha256(downloaded_plain.read_bytes()).digest() != digest:
             raise RuntimeError("NAS snapshot verification failed after download")
         print(f"{{\"result\":\"uploaded_verified\",\"filename\":\"{filename}\",\"encrypted_bytes\":{encrypted.stat().st_size}}}")
 
