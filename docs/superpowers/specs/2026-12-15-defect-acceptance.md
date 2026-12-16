@@ -1108,6 +1108,10 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 
 `.venv/bin/pytest tests/test_aiops.py -q --tb=short` passed 55 tests with one Starlette deprecation warning. Verified independent resolution, retention across reload, late trace status, both inventory destinations with simulated SSH and terminal response counts at 3599 and 3600 seconds. No installed gateway or remote service check was performed.
 
+### B22 final HTTP counter installed verification, 2026-12-16
+
+The gateway log-root traversal and existing database ownership tasks were deployed to both production gateways. T5820 deployment `12807e97` and MS-S1 gateway-only deployment `e3441e50` passed; MS-S1 skipped the unrelated Loom takeover preflight while retaining reliability fencing, same-run authenticated generation validation and promotion. Its final status was HTTP 200 with healthy admission and the expected content-addressed release. One authenticated unsupported-path request returned 404 on each gateway; each database immediately reported one final 404 in the current second. The gateway identity passed an immediate SQLite write transaction with rollback through each service mount namespace. A two-minute journal query after the probes found no persistence warning. This is installed counter-path evidence for B22 and does not close the remaining B22 requirements or the plan-wide per-ID reviewer audit.
+
 ## B22 gateway digest
 
 `.venv/bin/pytest tests/test_gateway_ops.py -q --tb=short` passed 14 tests. An HTTP 200 non-metrics payload and a truncated historical sample failed before correction. The actual idle registry renderer supplied the positive control (orchestrator_runtime/metrics.py:803–812). No live gateway or history query was used.
