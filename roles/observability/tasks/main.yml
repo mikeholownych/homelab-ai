@@ -715,6 +715,11 @@
         systemctl is-active --quiet aihost-observability-grafana.service
         files=$(systemctl show aihost-observability-grafana.service -p EnvironmentFiles --value)
         test "$files" = "/run/aihost-observability/admin.env (ignore_errors=no)"
+        {% if observability_grafana_image_renderer_enabled | bool %}
+        systemctl is-active --quiet aihost-observability-grafana-image-renderer.service
+        files=$(systemctl show aihost-observability-grafana-image-renderer.service -p EnvironmentFiles --value)
+        test "$files" = "/run/aihost-observability/renderer.env (ignore_errors=no)"
+        {% endif %}
       changed_when: false
 
     - name: Require healthy Grafana storage before retiring the previous environment
