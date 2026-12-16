@@ -441,3 +441,18 @@ runner was absent. MS-S1 retained the root-owned 0755 runner with digest
 52ddac162bf5c068b296b98171feb7d897741d893c29909b90426634b09f3d8b.
 The five offline input checks above passed again on MS-S1. Neither host
 changed. The scheduled receipt establishes controller execution only.
+
+### Installed stream parser after a9144051 reconciliation on 16 December
+
+After runs 2026-12-16T160510Z on T5820 and 2026-12-16T153506Z on MS-S1,
+Ansible stat confirmed the runner remained absent on T5820 and root-owned
+0755 with the same 52ddac16 digest on MS-S1. All five offline checks above
+passed again. Ansible fetch copied the MS-S1 executable to a disposable
+directory. It matched roles/benchmarking/files/run_benchmark.py at 470bc2ec
+byte for byte. With isolated HOME and PYTHONPATH, the fetched executable
+passed six synthetic stream cases from tests/test_benchmark_remediation.py:687,911–932.
+
+`python -m pytest tests/test_benchmark_remediation.py -q --tb=short -k 'vllm_terminal_accepts_usage_trailer or vllm_choice_after_finish_is_invalid or llama_error_at_stop_is_invalid or stream_needs_terminal_event'`
+
+The replay covered missing termination, usage trailers, late choices and
+errors accompanying stop. No live workload or inference was requested.
