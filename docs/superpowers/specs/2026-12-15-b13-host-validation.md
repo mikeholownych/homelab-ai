@@ -230,3 +230,14 @@ marker then trusts two overridable variables. With the marker present,
 an inherited false reboot flag must not bypass the stop or write pass.
 Reject a supplied stat result after invalidation and before installation.
 Require downstream inference evidence to stay not_tested in either case.
+
+### D201–D203 malformed validation and timestamp precision
+
+XERJ ahb13agg77413 def _inference_check located aggregate_validation.py:358.
+At 254fbe10 roles/validation/files/aggregate_validation.py:168–176 assumes
+a check object. A malformed blocking record must produce BLOCKED even
+when the other checks pass. Lines 438–445 must reject malformed offsets
+and preserve the upper time bound for fractional seconds beyond Python
+microsecond precision. Accept equivalent exact instants and earlier
+nanosecond observations. The producer uses UTC ISO timestamps at
+orchestrator_runtime/evidence.py:407.

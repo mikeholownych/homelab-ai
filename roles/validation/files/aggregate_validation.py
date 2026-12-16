@@ -166,6 +166,8 @@ def build_validation_document(
 
     for check_id, check_spec in spec.items():
         user_check = checks_data.get(check_id, {})
+        if not isinstance(user_check, dict):
+            user_check = {"status": "FAIL", "observed": wrap_summary_value("Invalid check record")}
         status = user_check.get("status", "NOT_TESTED")
         severity = user_check.get("severity", check_spec["severity"])
         if status not in ("PASS", "FAIL", "BLOCKED", "NOT_TESTED", "NOT_APPLICABLE"):
@@ -436,11 +438,20 @@ def _inference_check(evidence: Path, workers: list[str], window_hours: float, no
         if record.get("event") != "response_validated" or record.get("termination") not in ("stop", "tool_calls"):
             continue
         worker, at = record.get("worker_id"), str(record.get("recorded_at", ""))
+        # fromisoformat normalizes invalid offset minutes and truncates sub-microseconds.
+        timestamp = re.fullmatch(
+            r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
+            r"(?:[.]([0-9]+))?(?:Z|[+-][0-9]{2}:[0-5][0-9])", at
+        )
+        if not timestamp:
+            continue
         try:
             when = datetime.datetime.fromisoformat(at)
         except ValueError:
             continue
         if when.tzinfo is None or worker not in workers or not cutoff <= when <= now:
+            continue
+        if when == now and (timestamp.group(1) or "")[6:].strip("0"):
             continue
         stamp = when.astimezone(datetime.timezone.utc).isoformat(timespec="microseconds")
         if stamp > last.get(worker, ""):

@@ -860,3 +860,29 @@ def test_omix_reboot_evidence_cannot_be_overridden(tmp_path, extra, status):
     assert run.returncode != 0, run.stdout + run.stderr
     assert json.loads((checkpoints / "omix.json").read_text())["status"] == status
     assert json.loads((checkpoints / "inference.json").read_text())["status"] == "not_tested"
+
+
+@pytest.mark.parametrize("record", [None, [], "PASS"])
+def test_malformed_blocking_record(record):
+    mod = load_aggregator()
+    checks = {name: {"status": "PASS"} for name in mod.REQUIRED_CHECKS_SPEC}
+    checks["gpu_count"] = record
+    doc = mod.build_validation_document(node_id="test", environment="production", hardware_profile="p620_dual_b65",
+                                        git_sha="0" * 40, simulated=True, checks_data=checks)
+    assert doc["status"] == "BLOCKED"
+
+
+@pytest.mark.parametrize("stamp,status", [
+    ("2026-10-11T00:00:00.000000001Z", "NOT_TESTED"),
+    ("2026-10-11T01:00:00+00:60", "NOT_TESTED"),
+    ("2026-10-11T01:00:00.000000000+01:00", "PASS"),
+    ("2026-10-10T23:59:59.999999999Z", "PASS"),
+])
+def test_completion_precision(stamp, status, tmp_path):
+    import datetime as dt
+
+    chain = tmp_path / "chain"
+    chain.write_text(json.dumps(dict(event="response_validated", worker_id="gpu", termination="stop",
+                                     recorded_at=stamp)))
+    now = dt.datetime(2026, 10, 11, tzinfo=dt.timezone.utc)
+    assert load_aggregator()._inference_check(chain, ["gpu"], 24, now)["status"] == status
