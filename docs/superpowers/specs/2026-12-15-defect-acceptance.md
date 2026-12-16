@@ -3121,3 +3121,9 @@ tests/test_streaming_backpressure.py:257–280 verifies rejection after dequeue 
 At d2fce9bc the contradictory_stopped and summary_provider selection failed 5 of 12 cases. orchestrator_runtime/stream_adapter.py:259–270 now rejects provider errors before normalization. orchestrator_gateway/responses.py:377–390 rejects errors in the choice or message even when the runtime returns a stopped textual completion. The endpoint tests require HTTP 502 without replacement output.
 
 `PATH="$PWD/.venv/bin:$PATH" PYTHONPATH=/tmp/b23-red.oE82dzRt/deps timeout 120 .venv/bin/python -m pytest tests/test_responses_endpoint.py -q --tb=short -W error` passed 115 tests locally. Both inventory IDs passed --verify-stage for digest `f050cf7509daff77fcfa05e52b90526d62867bdb1004c342b440719c5c997d09`. The exported stage passed 115 tests and post-test manifest verification. D483–486 require separate forwarder replay. Independent review and installed acceptance remain open.
+
+### B18 D483–D486 forwarder replay at cb50187
+
+At d0208c16 both ambiguous_response_chain tests failed when a duplicate null value replaced the primary history ID. scripts/aihost-local-failover:28–32,92 now rejects duplicate fields with HTTP 400. tests/test_gateway_failover.py:526–532 checks both host fixtures and zero upstream dispatches.
+
+`PATH="$PWD/.venv/bin:$PATH" PYTHONPATH=/tmp/b23-red.oE82dzRt/deps timeout 120 .venv/bin/python -m pytest tests/test_gateway_failover.py -q --tb=short -W error` passed 44 tests. The loopback switch at tests/test_gateway_failover.py:350–424 checked primary continuation, standby HTTP 409, explicit full replay, routing controls and separate upstream and caller IDs. The local user service was inactive. No production switch or service activation occurred. Independent review and installed acceptance remain open.
