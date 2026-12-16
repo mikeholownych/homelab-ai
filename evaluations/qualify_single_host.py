@@ -29,11 +29,10 @@ SECONDS_PER_COMPLETION = 6
 
 
 def minimum_completions(duration: int) -> int:
-    required = duration // SECONDS_PER_COMPLETION
-    if duration < 120 or required > MAX_SOAK_REQUESTS:
-        maximum = (MAX_SOAK_REQUESTS + 1) * SECONDS_PER_COMPLETION - 1
-        raise ValueError(f'soak duration must be 120..{maximum} seconds')
-    return required
+    maximum = (MAX_SOAK_REQUESTS + 1) * SECONDS_PER_COMPLETION - 1
+    if type(duration) is not int or not 120 <= duration <= maximum:
+        raise ValueError(f'soak duration must be an integer in 120..{maximum} seconds')
+    return duration // SECONDS_PER_COMPLETION
 
 
 def percentile(values: list[float], fraction: float) -> float | None:

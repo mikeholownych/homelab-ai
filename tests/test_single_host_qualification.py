@@ -254,13 +254,14 @@ def test_soak_duration_checked_before_credentials(monkeypatch, tmp_path, duratio
     assert not output.exists()
 
 
-def test_impossible_soak_rejected_before_monitor_start(monkeypatch, tmp_path):
+@pytest.mark.parametrize("duration", [3006, 3005.5, float("inf"), float("nan")])
+def test_impossible_soak_rejected_before_monitor_start(monkeypatch, tmp_path, duration):
     from unittest.mock import Mock
     from evaluations import qualify_single_host as runner
 
     monkeypatch.setattr(runner.threading, "Thread", Mock(side_effect=AssertionError("monitor started")))
     with pytest.raises(ValueError, match="duration"):
-        runner.soak(Mock(), 3006, tmp_path / "unused", {})
+        runner.soak(Mock(), duration, tmp_path / "unused", {})
 
 
 def test_malicious_case_exercises_untrusted_claims(monkeypatch):

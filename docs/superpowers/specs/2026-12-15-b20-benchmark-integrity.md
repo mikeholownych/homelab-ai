@@ -232,3 +232,7 @@ T5820 correctly lacked the runner per inventory/production/host_vars/ai-5820-01.
 and roles/inference_origin/defaults/main.yml:15. The development workstation
 has a different copy (0f68c647d653) outside the production host group.
 No physical workload was started.
+
+### D042 direct duration validation
+
+Direct calls must enforce the CLI integer contract before division and monitor creation. Reject infinity, NaN and fractional values above 3005 even when floor division would leave the apparent count within budget. XERJ ahb07drain82173 had no minimum_completions hit. See evaluations/qualify_single_host.py:31–36,270–271,351 and docs/GATEWAY-SINGLE-HOST-QUALIFICATION.md:20.
