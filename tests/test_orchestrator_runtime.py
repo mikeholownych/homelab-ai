@@ -1443,6 +1443,22 @@ def test_malformed_calls_never_published(auto_runtime, finish):
     assert result["failure_class"] == "invalid_provider_response" and result["http_status"] == 502
 
 
+@pytest.mark.parametrize("depth", [128, 129])
+def test_provider_argument_nesting_limit(auto_runtime, depth):
+    value = json.dumps('quoted " [ { ] } ' * 150 + chr(92))
+    arguments = '{"x":' + "[" * (depth - 1) + value + "]" * (depth - 1) + "}"
+    chunks = []
+    result = _stream_tools(auto_runtime, "tool_calls", [_provider_call(arguments)], callback=chunks.append)
+    assert auto_runtime.admission.inflight("minicpm5") == 0
+    if depth == 128:
+        assert result["status"] == "ok"
+        assert chunks
+    else:
+        assert result["status"] == "blocked"
+        assert result["http_status"] == 502
+        assert not chunks
+
+
 @pytest.mark.parametrize("calls", [
     [{"function": {"arguments": "{}"}}], [dict(_provider_call(), id="")],
     [dict(_provider_call(), id=" ")], [dict(_provider_call(), type=None)],
