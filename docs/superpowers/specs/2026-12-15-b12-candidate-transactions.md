@@ -843,3 +843,18 @@ The installed and repository templates matched byte for byte.
 passed all three selected tests. Retain shared deferral. A one-host canary
 uses a different target list and cannot establish coverage during a skipped
 shared tick. This resolves the lease policy question only.
+
+### MS-S1 lifecycle evidence on 16 December 2026
+
+A read-only Ansible check of PID 1 journal fields for
+`UNIT=aihost-hrx-loom.service` from 01:10 through 02:00 UTC found a
+stop at 01:55:07.143155, a completed restart job at 01:55:07.478428
+and a successful start at 01:55:07.479734. This sequence follows the
+01:55:04 gateway observation by about three seconds. It establishes an
+invocation change but cannot identify the caller or explain the earlier 503.
+
+The subsequent systemctl observation reported active/running with
+MainPID 2496064, start time 10:18:12 UTC and NRestarts 0. Its invocation
+differs from the 01:55 start. The current restart counter cannot establish
+continuity across those invocations. The check changed zero tasks.
+Peer inference and approval of a replacement PID baseline remain open.
