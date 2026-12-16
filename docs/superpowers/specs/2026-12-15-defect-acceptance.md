@@ -4459,3 +4459,21 @@ With s pointing to the built b67a266d controller snapshot,
 passed all ten cases. These tests do not establish live idleness or
 authorize a new worker PID baseline. Worker activation, live recovery and
 post-activation checks remain open.
+
+### B13 D087–D088 CPU discovery rollout and D095 manifest on 16 December 2026
+
+Both installed CPU helpers still matched the parent of b57e9925 (66cf7f73).
+The collectors remained current (acb4d238). Ansible backed up and replaced
+only /usr/local/libexec/local-ai-set-cpu-power from controller 74aee9ef.
+Both installed SHA-256 values matched
+5eca468c262683aa5cb383a0b5e960fc4df65b9f5c8c164c7c0bce71955ac1d5.
+A second copy changed neither host. Missing online CPU discovery now
+fails even for EPP alone (roles/os_tuning/files/set_cpu_power.py:44–47).
+
+On T5820, `/usr/local/libexec/local-ai-set-cpu-power --validate --governor performance --epp performance`
+matched both attributes on all eight online CPUs with zero writes.
+MS-S1 baseline manages neither attribute (profiles/tuning/baseline.yml:15–16).
+`PATH="$PWD/.venv/bin:$PATH" timeout 150 .venv/bin/python -m pytest tests/test_tuning_contract.py -q --tb=short -W error`
+passed 48 tests. `python3 kernel/checksums/validate_checksums.py` verified
+the two config fragments and metadata template in the tracked manifest.
+This covers inputs only. No kernel image was installed or verified.
