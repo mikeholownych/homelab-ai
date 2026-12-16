@@ -3071,3 +3071,9 @@ For each release ID on the temporary stage, appending a comment to orchestrator_
 At 1c5ce646 both evidence failure cases in tests/test_orchestrator_observability.py:716–748 returned strict HTTP 200 after a partial observation omitted the alias. orchestrator_runtime/capacity.py:121–125 now retains the mismatch. Both regressions verify HTTP 503, no dispatch and subsequent recovery on matching identity.
 
 `PATH="$PWD/.venv/bin:$PATH" timeout 90 .venv/bin/python -m pytest tests/test_orchestrator_observability.py -q --tb=short -W error` passed 25 cases including stale and expired workers, concurrent registry updates, drain and recovery actions. Both inventory IDs passed --verify-stage at digest `3b14e1940ba6cd554d5e9c6bcab1bd0bd5b95f9a6d865ddbeda194facf143695`. The same 25 tests passed in the exported stage with PYTHONPATH set to that directory. Post-test manifest verification passed. Earlier admission and breaker runs used the prior digest. Independent review and installed acceptance remain open.
+
+### B15 D227–D229 and D477–D479 canary replay at 72c9138
+
+At cb934f88 the focused HTTP regression had 3 failures and 17 passes. The canary renewed on choice errors, message errors and numeric overflow. roles/qualification_canary/files/canary.py:26–30,63–79 now rejects those responses. tests/test_ops_guards.py:92–149 checks preservation of the prior receipt, one request and connection cleanup.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_ops_guards.py -q --tb=short -W error` passed all 42 tests including peer identity changes, empty routes and scheduling. Offline fixtures only. Installed acceptance and independent review remain open.
