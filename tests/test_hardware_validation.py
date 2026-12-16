@@ -505,3 +505,19 @@ def test_d5820_installed_memory(usable_gib: float, expected: str) -> None:
     assert checks["memory_capacity"]["status"] == ("pass" if expected == "pass" else "fail")
     assert checks["psu_inventory"]["status"] == "not_tested"
     assert result["physical_acceptance"] is False
+
+
+@pytest.mark.parametrize("source,accepted", [
+    ("not exposed by Linux sources", False),
+    ("  Not  Exposed  ", False),
+    ("bios_setup_export", True),
+])
+def test_firmware_source_markers(source, accepted):
+    profile = yaml.safe_load((ROOT / "profiles/hardware/p620_dual_b65.yml").read_text())
+    observed = json.loads((ROOT / "tests/fixtures/hardware/healthy.json").read_text())
+    observed["simulated"] = False
+    observed["firmware"]["above_4g_decoding"]["source"] = source
+    result = load_classifier().classify(profile, observed)
+    assert result["physical_acceptance"] is accepted
+    if not accepted:
+        assert result["status"] == "not_tested"

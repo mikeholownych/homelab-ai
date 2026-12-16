@@ -192,8 +192,9 @@ def _above_4g_check(profile, observed):
     above4g = observed.get("firmware", {}).get("above_4g_decoding", {})
     above4g_value = above4g.get("value") if isinstance(above4g, dict) else None
     source = above4g.get("source") if isinstance(above4g, dict) else None
+    normalized_source = " ".join(source.lower().split()) if isinstance(source, str) else ""
     if above4g_value is None or (above4g_value is True and (
-            not isinstance(source, str) or not source.strip() or source.strip().lower() == "unknown"
+            normalized_source in {"", "unknown", "not exposed", "not exposed by linux sources"}
             or above4g.get("confidence") != "authoritative")):
         return {"rule": "above_4g_decoding_enabled", "expected": True, "observed": above4g,
                 "status": profile["firmware"]["above_4g_decoding"]["undiscoverable_status"],

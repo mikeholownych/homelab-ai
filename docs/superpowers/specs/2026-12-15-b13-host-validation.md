@@ -178,3 +178,12 @@ snapshot. At 9cd8644d roles/hardware_validation/files/classify_hardware.py:82
 indexes PCI rows by address. Require exactly one row for each approved GPU
 address regardless of order or case. An earlier contradictory UUID or XPU
 ordinal must block physical acceptance even if the last record is correct.
+
+### D082 unavailable firmware sources
+
+XERJ b13hw0796721 def _above_4g_check located classify_hardware.py:154
+in the snapshot. At c3489ebd roles/hardware_inventory/files/collect_hardware.py:338
+uses "not exposed by Linux sources" when firmware evidence is unavailable.
+Treat this marker and the shorter "not exposed" fixture marker as missing
+even with an authoritative true value. Ignore case and whitespace.
+Retain the positive bios_setup_export control.
