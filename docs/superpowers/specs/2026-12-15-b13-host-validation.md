@@ -443,3 +443,12 @@ both workers' completion evidence and Intel stack acceptance
 their temporary host directories. This verifies installed aggregation
 with existing observations. It does not establish new commissioning,
 reboot persistence or publication of a complete validation play.
+
+### Additional finding — MS-S1 live validation inputs
+
+The exclusive Loom deployment must check the active worker, gateway,
+node exporter and metrics timer, controller stamp and a recent validated
+completion from the selected worker. An inactive required unit fails.
+A retired worker's completion cannot satisfy the live worker check.
+Keep Vault access untested until its applicability or credentials are
+established. Use existing evidence without originating inference.

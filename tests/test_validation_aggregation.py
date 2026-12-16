@@ -907,3 +907,29 @@ def test_ambiguous_completion_cannot_supply_coverage(extra, tmp_path):
     assert check(chain, ["gpu"], 24, now)["status"] == "NOT_TESTED"
     chain.write_text(invalid + "\n" + valid)
     assert check(chain, ["gpu"], 24, now)["status"] == "PASS"
+
+
+def test_ms_s1_live_validation_targets(tmp_path, monkeypatch):
+    import datetime as dt
+
+    host = yaml.safe_load((REPO_ROOT / "inventory/production/host_vars/ai-ms-s1-max-01.yml").read_text())
+    mod = load_aggregator()
+    worker = host["hrx_loom_worker_id"]
+    assert host["hrx_loom_enabled"] and host["hrx_loom_exclusive"]
+    assert host["validation_inference_workers"] == [worker]
+    assert host["validation_gateway_evidence"] == "/var/lib/aihost-gateway/evidence-chain.jsonl"
+    assert host["validation_reconcile_stamp"] == "/var/lib/local-ai/evidence/reconcile-last.json"
+    units = host["validation_required_units"]
+    assert {"aihost-hrx-loom.service", "aihost-orchestrator-gateway.service",
+            "prometheus-node-exporter.service", "aihost-metrics.timer"} <= set(units)
+    chain = tmp_path / "chain.jsonl"
+    now = dt.datetime(2026, 12, 16, tzinfo=dt.timezone.utc)
+    for inactive, source in [(None, worker), ("aihost-hrx-loom.service", "ms-s1-hip-qwen38-27b")]:
+        monkeypatch.setattr(mod, "_systemctl", lambda verb, name: "inactive" if name == inactive else "active")
+        chain.write_text(json.dumps(dict(event="response_validated", worker_id=source,
+                                         termination="stop", recorded_at=now.isoformat())) + "\n")
+        checks = mod.observe_live_checks({}, required_units=units, reconcile_stamp=None, vault_config=None,
+                                         inference_workers=host["validation_inference_workers"],
+                                         gateway_evidence=str(chain), now=now)
+        assert checks["required_services"]["status"] == ("FAIL" if inactive else "PASS")
+        assert checks["single_gpu_inference"]["status"] == ("PASS" if source == worker else "NOT_TESTED")
