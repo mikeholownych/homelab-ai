@@ -16,11 +16,11 @@
 - name: Validate every declared model pin
   ansible.builtin.assert:
     that:
-      - item.value.repo_id is match('^[A-Za-z0-9][A-Za-z0-9._/-]*$')
+      - item.value.repo_id is match('^[A-Za-z0-9][A-Za-z0-9._/-]*\\Z')
       - item.value.repo_id is not match('(^|/)\\.\\.')
       - item.value.revision is string
-      - item.key is match('^[A-Za-z0-9_-][A-Za-z0-9._-]*$')
-      - item.value.revision is match('^[A-Za-z0-9_-][A-Za-z0-9._-]*$')
+      - item.key is match('^[A-Za-z0-9_-][A-Za-z0-9._-]*\\Z')
+      - item.value.revision is match('^[A-Za-z0-9_-][A-Za-z0-9._-]*\\Z')
       - "[item.value.repo_id] | aihost_safe_model_paths"
       - item.value.artifacts | map(attribute='path') | aihost_safe_model_paths
       - item.value.revision not in ['main', 'master', 'HEAD']
@@ -28,7 +28,7 @@
       - item.value.artifacts | length > 0
       - >-
         item.value.artifacts | selectattr('path', 'defined') | selectattr('sha256', 'defined')
-        | selectattr('sha256', 'match', '^[a-f0-9]{64}$') | list | length == (item.value.artifacts | length)
+        | selectattr('sha256', 'match', '^[a-f0-9]{64}\\Z') | list | length == (item.value.artifacts | length)
       - item.value.size_gib is defined
       - item.value.size_gib | float > 0
     fail_msg: >-

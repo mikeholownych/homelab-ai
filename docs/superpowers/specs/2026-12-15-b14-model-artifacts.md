@@ -47,3 +47,7 @@ The focused test and all 28 file tests passed. The localhost fixture uses
 a simulated compiler and restart handler. Production inventory does not
 override the disabled defaults at roles/llama_cpp_sycl/defaults/main.yml:8–9.
 No production build or restart was performed.
+
+### D173 and D179 exact pin boundaries
+
+Reject trailing newlines in model keys, revisions and SHA-256 strings before constructing URLs, cache paths or stamps. A normal pinned revision with a nested artifact must still validate. XERJ reg173849621 identified model_stamp, currently filter_plugins/aihost_validators.py:201–205. Pin validation runs in roles/model_registry/tasks/main.yml:16–33 before downloads.
