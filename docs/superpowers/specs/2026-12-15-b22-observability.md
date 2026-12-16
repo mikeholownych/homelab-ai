@@ -405,3 +405,22 @@ orchestrator_runtime/{aiops,failures}.py and orchestrator_gateway/{asgi,
 asgi_limits}.py matched the previously verified gateway archive byte for
 byte. These four files and the RCA script were unchanged in the proposed
 revision. No live incidents were submitted. Independent review remains open.
+
+### D469–D472 scheduled digest and status replay on 16 December
+
+In separate archives with the same regression file, ran
+`python -m pytest tests/test_gateway_ops.py -q --tb=short -W error -k 'digest or status'`.
+Controller snapshot 13a4a7a7 passed 22 and failed three. It returned
+success for missing status, explicit error and partial history responses
+(tests/test_gateway_ops.py:208–218). Revision 39f90f4e passed all 25
+selected cases with four deselected. The fixtures also exercised draining
+with HTTP 200 and 503, old active incidents ahead of resolutions, retained
+health during metrics failure and measured zero versus missing history
+(tests/test_gateway_ops.py:102–205).
+
+The loaded user service runs ~/.local/bin/aihost-status --digest as
+specified in roles/observability/files/aihost-digest.service:9. That link
+resolved to the checkout and matched the passing script byte for byte,
+including scripts/aihost-status:40–43. The timer was active and the
+07:00:02 UTC invocation exited zero. Failure paths were tested offline.
+No unit change was required. Independent review remains open.
