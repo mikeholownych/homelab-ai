@@ -205,3 +205,11 @@ roles/os_tuning/tasks/apply_cpu_power.yml:51,71 accepts that outcome.
 Require exit 1 during application and validation if CPU discovery fails,
 including EPP-only profiles. Reserve exit 5 for an absent optional
 attribute on a known online CPU. Do not write on discovery failure.
+
+### D092 boot reservation consistency
+
+XERJ b13tun0869231 search "hugepages capacity safety" located main.yml:5.
+At 24fa7fcb roles/os_tuning/tasks/main.yml:69–82 merges raw boot options
+after safety_gates.yml:4–23 checks only structured reservations.
+Reject raw HugeTLB counts or page sizes outside the capacity-checked
+declaration before enforcement. Allow exact duplicates and unrelated settings.

@@ -628,3 +628,33 @@ def test_epp_requires_known_online_cpus(tmp_path, monkeypatch):
         assert not (freq / attribute).exists()
         online.write_text("0")
         assert helper.apply_to_cpus(attribute, "performance", validate) == 5
+
+
+def test_boot_reservation_matches_capacity_check(tmp_path):
+    import os
+
+    gate = load_yaml(ROLE_DIR / "tasks/safety_gates.yml")[0]
+    tasks = []
+    for enabled, arg, valid in [
+        (False, "transparent_hugepage=never", True),
+        (False, "hugepages=99999", False),
+        (True, "hugepages=4", True),
+        (True, "hugepagesz=2M", True),
+        (True, "default_hugepagesz=2M", True),
+        (True, "hugepages=99999", False),
+        (True, "hugepagesz=1G", False),
+        (True, "default_hugepagesz=1G", False),
+    ]:
+        profile = dict(hugepages=dict(enabled=enabled, size_kib=2048, count=4), kernel=dict(cmdline=[arg]))
+        tasks.append({"ansible.builtin.set_fact": {"os_tuning_config": {"os_tuning": profile}}})
+        tasks.append(dict(gate, register="decision", ignore_errors=True))
+        tasks.append({"ansible.builtin.assert": {"that": [f"(decision is succeeded) == {valid}"]}})
+    play = dict(hosts="localhost", gather_facts=False, connection="local", tasks=tasks,
+                vars=dict(os_tuning_observed=dict(memory_policy=dict(host_memory_gib=16)),
+                          os_tuning_hugepages_max_host_memory_pct=25))
+    path = tmp_path / "capacity.yml"
+    path.write_text(yaml.safe_dump([play]))
+    result = subprocess.run([REPO_ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", path], cwd=tmp_path,
+                            env={**os.environ, "ANSIBLE_CACHE_PLUGIN": "memory", "ANSIBLE_BECOME": "false"},
+                            timeout=40, text=True, capture_output=True)
+    assert result.returncode == 0, result.stdout + result.stderr
