@@ -458,3 +458,17 @@ Ansible installed them under both snapshot locks. After daemon-reload,
 states. Both timers were enabled and active. All seven backup and watchdog
 unit checksums matched. No worker restart or manual reconciliation was
 requested. Live worker behavior and independent acceptance remain open.
+
+### T5820 direct readiness from installed 1524157d
+
+The loaded controller working directory supplied the inventory, Ansible
+executable and two task bodies. A temporary play ran only the command at
+roles/llama_cpp_container/tasks/start_worker.yml:157–173 and shell at
+roles/strata_worker/tasks/instance.yml:182–201 once each without retry
+or failure overrides. The worker1 health endpoint on 8002 returned 200.
+Strata on 8001 returned 200 with the installed profile model ID in data.
+Both service MainPIDs and both worker process identities matched their
+protected baseline before and after the probes. The play limited to
+ai-5820-01 reported four successes, zero changes and zero failures.
+This checks readiness only. It does not exercise restart, drain,
+generation, or MS-S1 behavior.
