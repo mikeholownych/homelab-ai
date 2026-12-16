@@ -109,3 +109,20 @@ http_status. These four cases failed with and without the isolated
 transport patch. Proposed source 8cf2764a passed all 13 parameter cases
 at tests/test_orchestrator_runtime.py:1446–1462, including HTTP 502,
 zero published chunks and no retained slot. This was an offline replay.
+
+### Runtime replay and parser dependency
+
+D241–243, D306, D308–311, D358–362 and D432–434 map to
+tests/test_orchestrator_runtime.py:1441–1485,1575–1595. Both archives used
+13a4a7a7 host variables for the router fixture. The harness checked paths
+for the runtime, stream adapter and test module after pytest returned.
+
+`python -m pytest tests/test_orchestrator_runtime.py -q --tb=short -W error -k 'malformed_calls or nonscalar_finish or tool_fragment or incomplete_tool_generation or unusable_call'`
+
+Controller 13a4a7a7 passed 22 cases and failed four at lines 1452–1462
+(duplicate keys, overflow, oversized integer and excessive nesting).
+Applying only the runtime.py diff from 2021db5b failed at import because
+the controller stream_adapter.py lacks _unique_fields. Adding the adapter
+from 0d7f7eae to that isolated patch passed all 26 selected cases. The
+complete proposed source at 0d7f7eae also passed 26 with 143 deselected.
+Keep both modules together in the gateway artifact. No live requests ran.
