@@ -500,3 +500,25 @@ A failed reload suppressed restart. Both reload and restart failures
 recovered on retry and the subsequent run took no service action.
 This verifies roles/hrx_loom/handlers/main.yml:1–13 in isolation.
 No MS-S1 process was contacted or rebaselined.
+
+### B11 acceptance cross-check at a22d7163
+
+All 19 register entries map to the following evidence. Independent review
+remains open for every entry.
+
+| IDs | Evidence and limits |
+| --- | --- |
+| D001, D012 | Controller publication and publisher verification above. Cleanup exercised in fixtures only. |
+| D030 | Installed role replay above. MS-S1 identity and live readiness remain unresolved. |
+| D037–D039 | Both inventories disable generic inference. Isolated tests and worker snapshot publication cover these tasks. |
+| D160–D162 | T5820 selected the legacy instance. All three installed artifacts matched. Direct readiness passed. Startup failure and delayed readiness were simulated. |
+| D163–D167 | Installed role replay covered drain ownership, interrupted changes, retirement and GPU lending. Live readiness passed without a swap. |
+| D416–D420 | The same 32-case replay covered missing credentials, both idle checks, slot failure and existing drains (tests/test_worker_drain_contract.py:53–183,185–287). No production drain was issued. |
+
+For D160–D162, a temporary check-mode play used the loaded snapshot's
+roles/strata_worker/tasks/main.yml:22–41 legacy selection and the three
+preview tasks in tasks/instance.yml:67–96 with absolute source paths.
+`ansible-playbook -i "$s/inventory/production/hosts.yml" "$d/preview.yml" --limit ai-5820-01 --check`
+returned six successes, zero changes and zero failures. The run config,
+expert profile and systemd unit matched. Protected process checks passed
+before and after. This did not measure GPU allocation or restart latency.
