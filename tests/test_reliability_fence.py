@@ -167,8 +167,28 @@ def test_deploy_checks_condition_between_validation_and_promotion():
     assert "reconcile_probe.rc != 1" in tasks
 
 
-@pytest.mark.parametrize("rc", [0, 2])
-def test_deploy_restores_only_active_target_units(tmp_path, rc):
+def test_gateway_only_deploy_is_fenced_and_skips_inference_takeover():
+    playbook = ROOT / "playbooks/gateway-only.yml"
+    assert playbook.is_file()
+    source = playbook.read_text()
+    assert "reliability_fence.yml" in source
+    assert "name: gateway" in source
+    assert "reliability_validate.yml" in source
+    assert "reliability_promote.yml" in source
+    assert "reliability_converged: true" in source
+    assert "inference.yml" not in source
+
+    deploy = (ROOT / "scripts/deploy-host.sh").read_text()
+    assert "--gateway-only" in deploy
+    assert "playbooks/gateway-only.yml" in deploy
+
+
+@pytest.mark.parametrize("rc,scope,expected_playbook", [
+    (0, "", "playbooks/site.yml"),
+    (2, "", "playbooks/site.yml"),
+    (17, "--gateway-only", "playbooks/gateway-only.yml"),
+])
+def test_deploy_restores_only_active_target_units(tmp_path, rc, scope, expected_playbook):
     import os
     import subprocess
 
@@ -181,7 +201,7 @@ def test_deploy_restores_only_active_target_units(tmp_path, rc):
     for name, body in {
         "git": "exit 0",
         "python": "echo '{}'",
-        "ansible-playbook": f"echo play >> calls; exit {rc}",
+        "ansible-playbook": f"echo play >> calls; printf '%s\\n' \"$*\" >> play-args; exit {rc}",
         "systemctl": """
 case "$*" in
     is-active*) exit 4 ;;
@@ -194,13 +214,15 @@ esac""",
         tool = tools / name
         tool.write_text("#!/bin/sh\n" + body + "\n")
         tool.chmod(0o700)
-    result = subprocess.run(["bash", str(wrapper), HOST], timeout=10,
+    args = ["bash", str(wrapper), HOST] + ([scope] if scope else [])
+    result = subprocess.run(args, timeout=10,
                             env=dict(os.environ, PATH=f"{tools}:/usr/bin:/bin"))
     assert result.returncode == rc
     assert (tmp_path / "calls").read_text().splitlines() == [
         "--user stop aihost-reconcile.timer", "play", *(["play"] if rc == 0 else []),
         "--user start aihost-reconcile.timer",
     ]
+    assert (tmp_path / "play-args").read_text().splitlines()[0].startswith(expected_playbook + " ")
 
 
 def test_original_owner_can_bind_retry_key_without_accepting_another_owner(state):

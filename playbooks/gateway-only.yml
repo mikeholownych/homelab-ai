@@ -1,0 +1,33 @@
+---
+- name: Deploy only the gateway role under the normal reliability fence
+  hosts: inference
+  gather_facts: true
+  become: true
+  tags: [converge]
+  pre_tasks:
+    - name: Fence manual gateway deployments and resolve scheduled pins
+      ansible.builtin.import_tasks: ../tasks/reliability_fence.yml
+      tags: [always, fence]
+  tasks:
+    - name: Converge the gateway role without inference takeover
+      ansible.builtin.import_role:
+        name: gateway
+      tags: [orchestrator]
+
+    - name: Record completion of the gateway convergence for this host
+      ansible.builtin.set_fact:
+        reliability_converged: true
+      when: not ansible_check_mode
+
+- name: Validate and promote the gateway deployment
+  hosts: "ai-5820-01:ai-ms-s1-max-01"
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Validate authenticated production generation
+      ansible.builtin.import_tasks: ../tasks/reliability_validate.yml
+      tags: [validate]
+
+    - name: Promote only after same-run gateway convergence and validation
+      ansible.builtin.import_tasks: ../tasks/reliability_promote.yml
+      tags: [never, promote]

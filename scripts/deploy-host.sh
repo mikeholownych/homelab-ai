@@ -3,11 +3,21 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 host=${1:-}
+deployment_scope=${2:-full}
 case "$host" in
     ai-5820-01) profile=t5820; unit=aihost-reconcile ;;
     ai-ms-s1-max-01) profile=ms-s1; unit=aihost-reconcile-ai-ms-s1-max-01 ;;
-    *) echo "Use make deploy HOST=ai-5820-01 or HOST=ai-ms-s1-max-01" >&2; exit 2 ;;
+    *) echo "Use scripts/deploy-host.sh <host> [--gateway-only]" >&2; exit 2 ;;
 esac
+case "$deployment_scope" in
+    full) playbook=playbooks/site.yml ;;
+    --gateway-only) playbook=playbooks/gateway-only.yml ;;
+    *) echo "Use scripts/deploy-host.sh <host> [--gateway-only]" >&2; exit 2 ;;
+esac
+if [[ $# -gt 2 ]]; then
+    echo "Use scripts/deploy-host.sh <host> [--gateway-only]" >&2
+    exit 2
+fi
 mkdir -p .ansible
 exec 9>".ansible/deploy-$host.lock"
 flock -n 9 || { echo "Deployment already running for $host" >&2; exit 1; }
@@ -88,7 +98,7 @@ idle "$unit.service"
 idle aihost-watchdog.service
 
 # Promotion consumes the validation facts and lease token from this same invocation.
-timeout --kill-after=15s 6600s .venv/bin/ansible-playbook playbooks/site.yml \
+timeout --kill-after=15s 6600s .venv/bin/ansible-playbook "$playbook" \
     --limit "$host" --tags fence,converge,validate,promote \
     -e deploy_mode=manual -e reliability_lease_ttl=7200 -e reliability_lease_renew=true -e "$pins"
 
