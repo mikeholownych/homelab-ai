@@ -3247,3 +3247,14 @@ With the virtual environment on PATH and the temporary HTTP client dependencies
 on PYTHONPATH, timeout 120 .venv/bin/python -m pytest tests/test_aiops.py -q --tb=short -W error
 passed all 90 tests. Offline evidence only. Independent review and installed
 acceptance remain separate.
+
+### B22 D072 evidence sync replay at 9496f904
+
+With roles/monitoring archived from 6133646 and the current test copied
+into the temporary tree, -k rendered_evidence_sync_arguments failed at
+tests/test_operations_contract.py:222 because the installer used copy.
+PATH="$PWD/.venv/bin:$PATH" timeout 60 .venv/bin/pytest tests/test_operations_contract.py -q --tb=short
+passed all 27 current tests. The recorder at tests/test_operations_contract.py:227–263
+checked literal arguments, normalized trailing slashes, rejected empty paths
+and propagated exit 23 without appending success. This reconfirms the prior
+local replay in 2026-12-15-b22-observability.md:85. No transfer was attempted.
