@@ -3520,3 +3520,25 @@ records with continuity preserved, valid state JSON and two legacy
 attachments, one genesis-attested. The temporary directory was removed.
 No pruning ran. This verifies one real archive with checkout code only.
 The other six copies, installed retention, and independent review remain open.
+
+### B03 remaining retained copies on 16 December 2026
+
+At 9e41c37e the backup service was inactive. A bounded local replay called
+evaluations/backup_gateway_state.py:31–49,77–93 and
+evaluations/qualify_gateway_restore.py:253–293 on the other six copies.
+Each receipt matched the newest source. Manifest verification, continuity,
+JSON validation and byte comparison of each included gateway-state.json
+and client-usage.json passed. Each probe wrote only to its private temporary
+restore. All seven source directories remained in place.
+
+| Archive | Original records | Restored including probe |
+| --- | ---: | ---: |
+| 20261210T000206Z-25b197f2160d | 98418 | 98419 |
+| 20261211T000108Z-bba22b2eaf56 | 99840 | 99841 |
+| 20261212T000308Z-3ddc19774fe1 | 100027 | 100028 |
+| 20261213T000052Z-67d23d347cb1 | 100277 | 100278 |
+| 20261214T000352Z-4cf25343f3c7 | 101770 | 101771 |
+| 20261215T140212Z-096329fbcdb5 | 103617 | 103618 |
+
+This completes isolated recovery for the seven retained gateway copies.
+Controller publication, installed retention and independent review remain open.
