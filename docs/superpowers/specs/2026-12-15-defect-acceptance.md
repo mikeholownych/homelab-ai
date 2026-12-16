@@ -4477,3 +4477,29 @@ MS-S1 baseline manages neither attribute (profiles/tuning/baseline.yml:15–16).
 passed 48 tests. `python3 kernel/checksums/validate_checksums.py` verified
 the two config fragments and metadata template in the tracked manifest.
 This covers inputs only. No kernel image was installed or verified.
+
+### Installed gateway test evidence correction on 16 December 2026
+
+An audit of retained disposable gateway probe playbooks and logs found
+twelve runs with test passes and two malformed-checksum warnings per run
+(one per host). The indented manifest checked the dependency lock alone.
+The affected runs covered nine distinct test files including retries.
+Their pytest outcomes stand, but the inline checks do not prove package
+identity. The separate release acceptance playbook used an unindented
+manifest. The failed enterprise collection was superseded by the strict
+B15 run recorded in 2026-12-15-b15-eligibility.md:193–210.
+
+The 74aee9ef artifact tool regenerated 48 entries for aa2ee767. The list
+matched the deployment manifest exactly. Only orchestrator_runtime/runtime.py
+differed from f28f04da. From the pinned controller,
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml /tmp/tmp.WKIErNSIPD/probe.yml`
+ran `sha256sum --strict -c --quiet` before and after the isolated
+test_orchestrator_runtime.py replay. Both hosts passed all 171 tests
+with warnings as errors. Both checks passed on both hosts without warnings,
+and gateway PIDs 3727037 and 4100974 remained unchanged.
+
+Pending strict replays on the current release, each under tests/:
+test_gateway_fast_admission.py, test_orchestrator_observability.py,
+test_streaming_backpressure.py, test_response_cache.py,
+test_gateway_provider_adapter_contract.py, test_client_telemetry_api.py,
+test_responses_endpoint.py and test_tiered_quotas.py.
