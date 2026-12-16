@@ -243,3 +243,20 @@ in displayed time must increase age by 15 seconds. A new scrape resets
 the age and a missing bridge must remain distinguishable from a fresh
 scrape. Preserve latency compensation for unrelated panels. Verify the
 provisioned panel and its range behavior separately.
+
+### D456–D462 provisioned dashboard and rule comparison on 16 December
+
+At 953cca72, `PATH="$PWD/.venv/bin:$PATH" .venv/bin/python -m pytest tests/test_observability_as_code.py -q --tb=short -W error`
+passed all 22 cases. Tests at lines 116–152,181–202,231–409 and 418–445
+cover generator consistency, plotted time, idle values, rule evaluation,
+energy joins, inventory worker alerts, outage notification and reload retry.
+
+Ansible fetch limited to grafana copied five files into temporary local
+storage without modifying the VM. The installed inference dashboard's 53
+panels and the host dashboard's 35 panels matched their respective generated
+JSON arrays and both descriptions matched. The four installed VMAlert groups
+matched the rendered template by name with vLLM recording rules disabled.
+`promtool check rules /tmp/b22live.YL6xw9KU/recording-rules.yml` accepted all
+55 rules. The installed outage notifier and timer matched the role files
+byte for byte. This verifies provisioning. Authenticated Grafana rendering,
+external delivery and independent review remain separate checks.
