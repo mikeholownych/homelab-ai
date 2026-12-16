@@ -2296,3 +2296,26 @@ ResponseStore.put after the provider call and raised database is locked.
 At 565d1161 with the new tests all 109 endpoint cases passed. Both new
 cases observed SQLITE_BUSY and received completed text with store=false.
 The stream ended with exactly one response.completed event.
+
+### B07 session tier replay through afc6e02c
+
+Export orchestrator_contract, orchestrator_gateway, orchestrator_runtime
+and inventory/production/host_vars/ai-5820-01.yml from each revision.
+Use tests/test_orchestrator_runtime.py from afc6e02c and run
+`python -m pytest tests/test_orchestrator_runtime.py -q --tb=short -k 'session_tier or auto_tier_write or unavailable_tier or auto_explicit_session'`.
+At 6133646f ten failed and one passed. At 345bf96a and afc6e02c all
+eleven passed with temporary SQLite databases and local adapters.
+
+- D252/D369. The writer-held case (1295–1316) and child process (1615–1649)
+  both failed on the read-side DELETE at orchestrator_runtime/state.py:52.
+  The fixed child saw the committed deep tier throughout the competing
+  write and successfully upgraded to loom after rollback.
+- D253/D370. The injected write error (1319–1338) propagated from
+  orchestrator_runtime/runtime.py:1661 on the baseline. Both fixed
+  runs returned the answer after one adapter call and one attempted write.
+  The closed database (1341) and five malformed tier cases (1491) also
+  failed before the fix and passed afterward.
+- D254. Without contention, a second session with the same prompt wrongly
+  selected deep at baseline. Both fixed runs routed it to minicpm5 and
+  retained deep for the original session after a prompt edit. The separate
+  client isolation case (1503) passed on all three revisions.
