@@ -552,3 +552,14 @@ lines 391–423 and 796–836. No reinstall of these commands was needed.
 
 All 41 B21 reports have replay evidence. Promotion of the other controller
 tools and independent review remain open.
+
+### EngX controller backport verification on 16 December
+
+On 1ee55e46 with the backport on PYTHONPATH and the primary checkout
+interpreter, separate runs of
+`python -m pytest tests/test_engx_qualification.py -q --tb=short` and
+`python -m pytest tests/test_engx_harness.py -q --tb=short` passed 70
+and 34 cases respectively. The harness used simulated responses to
+verify that malformed usage or timing records preserve the next trial
+and that interrupted writes preserve the existing archive
+(tests/test_engx_harness.py:70–126). No live inference was requested.
