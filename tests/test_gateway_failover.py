@@ -490,3 +490,33 @@ def test_local_error_request_id(ids):
         finally:
             conn.close()
             thread.join(timeout=3)
+
+
+@pytest.mark.parametrize("verdict", [True, False])
+def test_capacity_recovery_cancelled_during_validation(gateway, monkeypatch, verdict):
+    from tests.test_gateway_fast_admission import hold
+
+    admission = gateway.admission
+    admission.set_slots("lead", 4)
+    hold(gateway, "lead")
+    admission.release("lead", ok=False)
+    for _ in range(admission.aimd_increase_after - 1):
+        assert gateway.complete(shared_request())["status"] == "ok"
+    assert admission.limit("lead") == 2
+    cancel = Event()
+
+    def validate(output):
+        cancel.set()
+        return verdict
+
+    with monkeypatch.context() as patch:
+        patch.setattr(gateway, "validator", validate)
+        result = gateway.complete(dict(shared_request(), request_id="during-validation"), cancel=cancel)
+    assert cancel.is_set()
+    assert (result["status"], admission.limit("lead")) == ("cancelled", 2)
+    assert gateway.inflight_count() == admission.inflight("lead") == 0
+    events = [row["event"] for row in gateway.evidence.records() if row.get("request_id") == "during-validation"]
+    assert events.count("request_cancelled") == 1
+    assert "response_validated" not in events and "response_rejected" not in events
+    assert gateway.complete(shared_request())["status"] == "ok"
+    assert admission.limit("lead") == 3

@@ -2239,6 +2239,16 @@ class OrchestratorRuntime:
                 released = True
                 self.admission.release(worker.worker_id, ok=ok, duration=duration, distress=distress)
 
+        def cancelled_result() -> dict[str, Any]:
+            release(None)
+            reason = entry.get("cancel_reason") or ("deadline" if deadline is not None and time.monotonic() >= deadline
+                                                    else "gateway_shutdown" if self.shutting_down.is_set() else "client_disconnect")
+            return self._cancelled(
+                request_id, client_id, route.get("pool") or worker.pool, reason, queued=False,
+                plan=plan, stream=bool(original.get("stream")), priority=priority,
+                duration=time.monotonic() - started, queue_wait=ticket.wait_seconds if ticket else None,
+            )
+
         def record_failure(message: str, call_duration: float) -> None:
             if hasattr(self, "telemetry"):
                 try:
@@ -2392,14 +2402,7 @@ class OrchestratorRuntime:
                 self.router.latency_tracker.record(worker.worker_id, route.get("pool") or worker.pool, duration=call_duration)
             self.health.record_worker_observation(worker.worker_id, healthy=True, duration=call_duration)
         except RequestCancelled:
-            release(None)
-            reason = entry.get("cancel_reason") or ("deadline" if deadline is not None and time.monotonic() >= deadline
-                                                    else "gateway_shutdown" if self.shutting_down.is_set() else "client_disconnect")
-            return self._cancelled(
-                request_id, client_id, route.get("pool") or worker.pool, reason, queued=False,
-                plan=plan, stream=bool(original.get("stream")), priority=priority,
-                duration=time.monotonic() - started, queue_wait=ticket.wait_seconds if ticket else None,
-            )
+            return cancelled_result()
         except TimeoutError:
             call_duration = time.monotonic() - started
             # A request exhausting its time budget is not a worker liveness
@@ -2514,6 +2517,8 @@ class OrchestratorRuntime:
             # A responsive provider earns capacity only after its output passes validation.
             if self.validator is not None:
                 is_valid = bool(self.validator(output))
+                if cancel.is_set():
+                    return cancelled_result()
                 self.metrics.authority_validations_total.inc(outcome="accepted" if is_valid else "rejected")
                 if not is_valid:
                     self.metrics.inference_completions_total.inc(worker_id=worker.worker_id, outcome="failed", failure_class="external_validation")
@@ -2565,6 +2570,8 @@ class OrchestratorRuntime:
                         "http_status": 502, "request_id": request_id,
                         "message": "provider completed without user-facing content"}
 
+            if cancel.is_set():
+                return cancelled_result()
             release(True, duration=call_duration)
         finally:
             if not released:
