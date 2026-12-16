@@ -154,7 +154,7 @@ def _matches_snapshot(path: Path, previous: bytes | None, metadata: tuple[int, i
     )
 
 
-def apply_transaction(targets, restart_units, restart, verify_new, verify_old) -> None:
+def apply_transaction(targets, restart_units, restart, verify_new, verify_old, *, observed: dict[Path, bytes] | None = None) -> None:
     """Stage a credential set, promote it, and restore the last working set on failure."""
     prepared = []
     pending = set()
@@ -162,6 +162,13 @@ def apply_transaction(targets, restart_units, restart, verify_new, verify_old) -
     snapshots = {}
     promoted = []
     try:
+        # Monitor matching credentials without acquiring permission to rewrite them.
+        for path, expected in (observed or {}).items():
+            info = path.lstat()
+            metadata = (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode))
+            if not _matches_snapshot(path, expected, metadata):
+                raise RuntimeError("Credential changed before staging")
+            snapshots[path] = desired[path] = (expected, metadata)
         for path, text, owner, group in targets:
             path = Path(path)
             info = path.lstat() if path.exists() or path.is_symlink() else None
@@ -172,12 +179,12 @@ def apply_transaction(targets, restart_units, restart, verify_new, verify_old) -
             original = (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode)) if info else None
             snapshots[path] = (previous, original)
             content = text.encode("utf-8")
+            desired[path] = (content, metadata)
             if previous == content and info and (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode)) == metadata:
                 continue
             temporary = _stage_file(path, content, metadata)
             pending.add(temporary)
             prepared.append((path, temporary))
-            desired[path] = (content, metadata)
             if Path(temporary).read_bytes() != content:
                 raise RuntimeError(f"Staged credential validation failed: {path.name}")
 
@@ -192,7 +199,7 @@ def apply_transaction(targets, restart_units, restart, verify_new, verify_old) -
             restart(unit)
         verify_new()
         # A healthy process may be serving cached credentials after file drift.
-        for path in promoted:
+        for path in desired:
             if not _matches_snapshot(path, *desired[path]):
                 raise RuntimeError("Promoted credential mismatch")
         return
@@ -226,7 +233,7 @@ def apply_transaction(targets, restart_units, restart, verify_new, verify_old) -
         except Exception:
             rollback_errors.append("previous credential boundary validation")
         # A healthy service may still be using credentials cached before restart.
-        for path in promoted:
+        for path in snapshots:
             try:
                 if not _matches_snapshot(path, *snapshots[path]):
                     rollback_errors.append("restored file mismatch")
@@ -318,13 +325,17 @@ def main() -> None:
         previous[name] = read_regular_file(worker_key_file(worker), f"{name} token file").strip()
 
     targets = []
+    observed = {}
     files_changed = []
 
-    def add_target(path: Path, content: str, name: str, owner=None, group=None):
+    def add_target(path: Path, content: str, name: str, owner=None, group=None) -> bool:
         path = Path(path)
-        if not path.exists() or path.read_text() != content:
+        if not path.exists() or path.read_bytes() != content.encode("utf-8"):
             targets.append((path, content, owner, group))
             files_changed.append(name)
+            return True
+        observed[path] = content.encode("utf-8")
+        return False
 
     add_target(Path(paths["vllm_compat"]), values["vllm_compat"] + "\n", "vllm_compat")
     for client in clients:
@@ -336,10 +347,7 @@ def main() -> None:
     changed_workers = []
     for name, worker in workers.items():
         owner = worker.get("owner")
-        before_text = worker_key_file(worker).read_text() if worker_key_file(worker).exists() else None
-        if before_text != values[name] + "\n":
-            targets.append((worker_key_file(worker), values[name] + "\n", owner, owner))
-            files_changed.append(f"{name}_token_file")
+        if add_target(worker_key_file(worker), values[name] + "\n", f"{name}_token_file", owner, owner):
             changed_workers.append(name)
 
     def worker_urls(name: str) -> tuple[str, str]:
@@ -401,6 +409,7 @@ def main() -> None:
             restart,
             lambda: evidence.update(validate_boundary(values, "new")),
             lambda: validate_boundary(previous, "old"),
+            observed=observed,
         )
         evidence = {"before": before, "after": evidence}
     else:

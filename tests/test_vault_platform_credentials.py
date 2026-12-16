@@ -513,3 +513,32 @@ def test_migration_interruption_removes_unpublished_stage(tmp_path):
         helper.apply_transaction([(target, "next", None, None)], [], None, lambda: None, lambda: None)
     assert list(tmp_path.iterdir()) == [target]
     assert target.read_text() == "previous"
+
+
+@pytest.mark.parametrize("rollback", [False, True])
+@pytest.mark.parametrize("observe", [False, True])
+def test_mixed_migration_detects_unchanged_credential_drift(tmp_path, rollback, observe):
+    helper = load_script("aihost-vault-apply-credentials.py", "mixed_drift")
+    changed = tmp_path / "changed"
+    unchanged = tmp_path / "unchanged"
+    changed.write_text("previous")
+    unchanged.write_text("matching")
+    inode = unchanged.stat().st_ino
+    calls = []
+
+    def restart(unit):
+        calls.append(unit)
+        if rollback and len(calls) == 1:
+            raise RuntimeError("restart failed")
+        unchanged.write_text("other writer")
+
+    targets = [(changed, "next", None, None)]
+    if not observe:
+        targets.append((unchanged, "matching", None, None))
+    with pytest.raises(RuntimeError, match="rollback could not restore"):
+        helper.apply_transaction(targets, ["worker"], restart, lambda: None, lambda: None,
+                                 observed={unchanged: b"matching"} if observe else {})
+    assert calls == ["worker", "worker"]
+    assert changed.read_text() == "previous"
+    assert unchanged.stat().st_ino == inode
+    assert unchanged.read_text() == "other writer"
