@@ -4200,3 +4200,17 @@ D487–D490. Lines 622–843 exercise unavailable history, partial output,
 shutdown, compacted parallel calls, failed persistence and provider errors.
 These tests used fixture credentials and temporary state. D483–D486 concern
 the separate local failover script and are outside this replay.
+
+### B19 installed client registry and telemetry on 16 December 2026
+
+Each host passed all 33 cases in `tests/test_client_telemetry_api.py`
+from `3d695b0d` with warnings treated as errors. This covers D259 and
+D447–D451. The harness verified 48 hashes and loaded the client registry
+and telemetry modules from each running release directory. Both serving
+gateway PIDs remained unchanged.
+
+Lines 529–615 check client isolation, eviction order, retained usage and
+credential rotation. Lines 665–818 check telemetry against strict health,
+queue totals, record ownership and administrative reload behavior. The tests
+used temporary loopback servers and in-process ASGI with fixture clients.
+Production credentials were unchanged.
