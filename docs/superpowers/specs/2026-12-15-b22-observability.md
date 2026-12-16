@@ -200,3 +200,9 @@ can contradict the payload or invalidate the textfile. Preserve unrelated
 series with similar prefixes. Scoped XERJ search for gateway_scrape_success
 missed the symbol. Verified the append in roles/monitoring/files/write-textfile-metrics.sh:466–472
 and the failure fixture in tests/test_monitoring_textfile_metrics.py:410–427.
+
+D455 covers cold starts. Until a worker has an engine observation, return
+null observation time and age, stale true and no cache values. Worker health
+remains independent. The scoped XERJ definition search missed engine_stats_fresh.
+Local references are orchestrator_runtime/health.py:30–32,309–317 and
+orchestrator_runtime/telemetry.py:625–646.

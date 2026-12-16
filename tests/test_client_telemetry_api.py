@@ -813,3 +813,14 @@ def test_admin_reload_preserves_usage_and_rotates_http_access(tmp_path, monkeypa
         assert runtime.clients.usage("alice")["tokens_today"] == 23
         runtime.clients.save_state()
         assert ClientRegistry.from_file(path, state_path=state).usage("alice")["tokens_today"] == 23
+
+
+def test_engine_freshness_before_first_sample(telemetry_runtime):
+    _, health = telemetry_runtime.health.check(strict=True)
+    rows = aggregate_observation(telemetry_runtime)["workers"]
+    assert len(rows) == 2
+    for row in rows:
+        assert row["healthy"] and row["available"]
+        assert health["workers"][row["worker_id"]]["engine_stats"] is None
+        assert row["freshness"] == {"observed_at": None, "age_seconds": None, "stale": True}
+        assert all(value is None for value in row["cache"].values())

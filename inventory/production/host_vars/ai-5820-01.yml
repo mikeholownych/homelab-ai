@@ -358,9 +358,9 @@ inference_policy_gateway_client_cidrs: [10.0.8.95/32, 10.0.8.6/32, 10.0.8.2/32]
 inference_policy_enabled: true
 inference_origin_retire_onhost_tools: true
 orchestrator_gateway_auto_context_limit: 131072
-orchestrator_gateway_release_id: t5820-gateway-sha256-9197467eea9f72c8c0fbeb9212aa0a26236f3d5ad9a30b6176e3b87ee92c37dd
+orchestrator_gateway_release_id: t5820-gateway-sha256-8cf2764a7a7e1b719283e79aeedb0f5c2bccbd43a3e5ed1bd8b8ee7f064c6fc5
 orchestrator_gateway_release_dir: >-
-  /var/lib/aihost/releases/t5820-gateway-sha256-9197467eea9f72c8c0fbeb9212aa0a26236f3d5ad9a30b6176e3b87ee92c37dd
+  /var/lib/aihost/releases/t5820-gateway-sha256-8cf2764a7a7e1b719283e79aeedb0f5c2bccbd43a3e5ed1bd8b8ee7f064c6fc5
 # Two MiniCPM5 slots, one deep slot, and 64 Loom peer slots, with 32 queued requests in each active pool.
 orchestrator_gateway_http_dispatch_limit: 163
 orchestrator_gateway_http_client_dispatch_limit: 163
