@@ -611,3 +611,20 @@ def test_sysctl_readback_requires_exact_integer():
     ]:
         assert failed(os_tuning_sysctl_active=dict(stdout=output, rc=rc),
                       item=dict(value=target)) is reject, output
+
+
+def test_epp_requires_known_online_cpus(tmp_path, monkeypatch):
+    helper = load_module("power", HELPER_PATH)
+    monkeypatch.setattr(helper, "Path", lambda _: tmp_path)
+    attribute = "energy_performance_preference"
+    freq = tmp_path / "cpu0/cpufreq"
+    freq.mkdir(parents=True)
+    online = tmp_path / "online"
+    for validate in (True, False):
+        online.unlink(missing_ok=True)
+        assert helper.apply_to_cpus(attribute, "performance", validate) == 1
+        online.write_text("0,3-1")
+        assert helper.apply_to_cpus(attribute, "performance", validate) == 1
+        assert not (freq / attribute).exists()
+        online.write_text("0")
+        assert helper.apply_to_cpus(attribute, "performance", validate) == 5

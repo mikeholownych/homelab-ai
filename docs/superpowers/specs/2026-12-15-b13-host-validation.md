@@ -195,3 +195,13 @@ At 424f3fd2 roles/os_tuning/tasks/apply_memory.yml:43–44 converts malformed
 readback to zero or truncates fractions. Require successful command exit and
 the declared integer in decimal form. Empty, invalid and fractional output
 must fail even for a zero target. A matching zero must pass.
+
+### D087–D089 CPU discovery errors
+
+XERJ b13tun0869231 search governor located set_cpu_power.py:80 in the
+snapshot. At 34d80fc6 roles/os_tuning/files/set_cpu_power.py:44–47
+classifies a missing online CPU list as optional EPP unavailability.
+roles/os_tuning/tasks/apply_cpu_power.yml:51,71 accepts that outcome.
+Require exit 1 during application and validation if CPU discovery fails,
+including EPP-only profiles. Reserve exit 5 for an absent optional
+attribute on a known online CPU. Do not write on discovery failure.
