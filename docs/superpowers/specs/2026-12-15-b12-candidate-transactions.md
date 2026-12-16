@@ -799,3 +799,18 @@ change on every zero exit (lines 206–228). That result alone cannot
 establish a model change. Lines 349–373 test local endpoints. The seven
 runs after the 01:55 peer failure do not establish authenticated remote
 completion, the cause of the PID change or a replacement worker baseline.
+
+### MS-S1 watchdog coverage on 16 December
+
+The local user journal for aihost-watchdog.service from 01:00 to 02:15 UTC
+contained 14 MS-S1 recaps, each reporting zero changes, zero unreachable
+hosts and zero failures. The 01:54:22 and 01:56:44 recaps bracket the
+01:55:04 peer failure. The restart task heading alone does not indicate
+a restart. The operation at roles/inference_health/tasks/recover.yml:42–47
+depends on the inspection result selecting a unit.
+
+Between the 01:11:08 and 01:47:26 recaps, systemd recorded 16
+UNIT_RESULT=exec-condition events. There is no continuous watchdog
+coverage for this interval. These controller records cannot identify
+the host process that replaced the protected PID. Retain the original
+baseline pending host lifecycle evidence.
