@@ -3808,3 +3808,20 @@ unterminated tails, rotation interruptions, ordered streaming and concurrent
 processes sharing a head. All faults used disposable files. No production
 chain was read or changed. This check covers the module and receipt only.
 Full release verification at promotion and independent review remain open.
+
+### Deployment differences after B20 and B21 controller promotion
+
+On 16 December, both loaded reconciliation units selected 1ee55e46.
+Comparing that commit to 726bbd53 with docs and tests excluded identified
+24 changed files. The following groups count files, not defect reports.
+
+| Files | Deployment evidence and remaining checks |
+| ---: | --- |
+| 10 | Eight gateway modules and two production host variable files. Preserve the paired 442f1a78 pins until promotion of 8cf2764a and verify both installed releases after activation. |
+| 6 | Byte comparisons against the loaded gateway backup directory (backup and restore qualification), both watchdog directories and the installed status and synthetic canary links matched 726bbd53. Keep these separate pins. The new backup still needs a scheduled receipt. |
+| 1 | The Vault credential helper matched 886b2d83, the installed revision recorded in B04. Its deployment role is invoked by playbooks/vault-post-init.yml:111–118. |
+| 6 | Grafana dashboard JSON, template, generator, two role task files and Vault setup CLI. See B22 for dashboard evidence. Preserve the encryption key and verify migration before removing legacy credentials. The old vault_secrets main task deletes the file prematurely. Do not use that snapshot for migration. The site preflight selects a different task file (playbooks/site.yml:23–29). |
+| 1 | Local failover script. Retain offline coverage until the optional listener is deployed. |
+
+The last successful controller exits at 09:07:08 and 09:38:13 UTC both
+preceded promotion. Neither proves scheduled execution of 1ee55e46.
