@@ -21,6 +21,13 @@ from typing import Any, Iterable
 SCOPES = ("workload", "qualification", "monitoring", "admin", "telemetry")
 
 
+def _unique_registry_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate client registry field")
+    return fields
+
+
 def token_digest(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -179,7 +186,7 @@ class ClientRegistry:
     # ------------------------------------------------------------------ construction
     @classmethod
     def from_file(cls, path: str | Path, *, state_path: str | Path | None = None) -> "ClientRegistry":
-        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        raw = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=_unique_registry_fields)
         if not isinstance(raw, dict):
             raise ValueError("client registry must be an object")
         entries = raw.get("clients", [] if raw.get("jwt_secret") or raw.get("jwt_public_key") else None)

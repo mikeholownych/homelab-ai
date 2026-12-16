@@ -611,12 +611,22 @@ def test_reload_rotates_credentials_in_place(rotated_registry):
     assert original.authenticate("Bearer new").client_id == "alice"
 
 
-def test_invalid_clients_leave_cached_and_uncached_route_unchanged(tmp_path, monkeypatch):
+@pytest.mark.parametrize("invalid", ["digest", "registry", "identity", "quota"])
+def test_invalid_clients_leave_cached_and_uncached_route_unchanged(tmp_path, monkeypatch, invalid):
     from dataclasses import replace
     from orchestrator_runtime.routing import RouteRule, Router
 
     path = tmp_path / "clients.json"
-    path.write_text(json.dumps({"clients": [{"client_id": "alice", "token_sha256": "short"}]}))
+    digest = token_digest("fixture")
+    entry = '{"client_id":"alice","token_sha256":"' + digest + '"}'
+    if invalid == "digest":
+        entry = entry.replace(digest, "short")
+    elif invalid == "identity":
+        entry = '{"client_id":"other",' + entry[1:]
+    elif invalid == "quota":
+        entry = '{"quota":{"requests_per_minute":1,"requests_per_minute":2},' + entry[1:]
+    prefix = '{"clients":[],' if invalid == "registry" else "{"
+    path.write_text(prefix + '"clients":[' + entry + "]}")
     monkeypatch.setenv("ORCHESTRATOR_CLIENTS_FILE", str(path))
     monkeypatch.setenv("ORCHESTRATOR_ROUTES", json.dumps([{"id": "next", "pool": "deep"}]))
     monkeypatch.setenv("ORCHESTRATOR_MODEL_ALIASES", "{}")
@@ -627,8 +637,11 @@ def test_invalid_clients_leave_cached_and_uncached_route_unchanged(tmp_path, mon
         EvidenceStore(tmp_path / "events.jsonl"), router=Router([RouteRule("original", "lead")]))
     body = {"messages": [{"role": "user", "content": "hello"}], "temperature": 0}
     assert runtime.complete(body)["headers"]["X-AIHost-Cache"] == "MISS"
-    with pytest.raises(ValueError, match="token_sha256"):
+    original_clients = runtime.clients = ClientRegistry([Client("old", token_digest("old"), frozenset({"workload"}))])
+    with pytest.raises(ValueError, match="token_sha256" if invalid == "digest" else "duplicate"):
         runtime.reload_config()
+    assert original_clients.authenticate("Bearer old").client_id == "old"
+    assert runtime.clients is original_clients
     cached = runtime.complete(body)
     bypass = runtime.complete(dict(body, cache=False))
     assert cached["headers"]["X-AIHost-Cache"] == "HIT"
