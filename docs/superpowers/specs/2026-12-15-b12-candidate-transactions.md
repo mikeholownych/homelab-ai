@@ -814,3 +814,20 @@ UNIT_RESULT=exec-condition events. There is no continuous watchdog
 coverage for this interval. These controller records cannot identify
 the host process that replaced the protected PID. Retain the original
 baseline pending host lifecycle evidence.
+
+### Lease attribution for the 16 December coverage gap
+
+Filtering the controller user journal between 01:10 and 01:50 UTC for
+`lease-skip` and extracting only the host argument from each condition
+process identified all 16 skipped watchdog invocations. MS-S1 accounted
+for 01:13:19 and 01:15:24. T5820 accounted for the remaining 14 from
+01:17:27 through 01:45:14. The separate MS-S1 reconciliation condition
+also reported a lease skip at 01:32:03.
+
+The shared unit checks each host before launching the play
+(roles/inference_health/templates/aihost-watchdog.service.j2:16).
+The installed watchdog revision cee03b93 returns skip on an existing
+lease at roles/reconcile_controller/files/deployment_fence.py:127–128.
+The T5820 skips provide no evidence about concurrent MS-S1 lease state.
+These events explain why the watchdog did not run. They identify
+neither the holder's operation nor the reason for a worker PID change.
