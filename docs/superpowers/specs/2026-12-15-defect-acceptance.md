@@ -3605,3 +3605,22 @@ passed. The private temporary directory under /run was removed.
 The receipt contains size and name only. This check cannot establish an
 independent original digest or authenticate the sealed checksum. Isolated
 Vault restore, custodian unseal and application checks remain open.
+
+### B22 evaluator and notification configuration on 16 December 2026
+
+At b0a41c28 one Ansible read on grafana queried /api/v1/rules once.
+All 55 group/name pairs matched the inventory render. All reported ok,
+including 31 inactive alerts and 24 recording rules. Installed rules
+SHA-256 b2dd3863a78a7490e76faacea84192a15840da66b90d9d5a44281b168efce943
+matched the saved December 15 render. Its parsed YAML equaled the fresh
+render despite differences in scalar formatting. No reload was warranted.
+
+The evaluator unit and CA matched the rendered unit and inventory CA.
+Running notifier arguments matched roles/observability/templates/aihost-observability-vmalert.service.j2:14–17.
+The token was a nonempty root-owned regular file with mode 0600.
+The outage script, timer and rendered service matched the artifacts at
+roles/observability/tasks/aiops.yml:2–27. Its timer was active and the
+05:56:57 UTC invocation succeeded. Scoped XERJ search ranked unrelated
+runtime code first, so these comparisons used the checkout directly.
+No webhook was sent. Token validity, delivery and live series joins
+remain separate checks.
