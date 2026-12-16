@@ -4376,3 +4376,19 @@ passed four tests and nine subtests with eleven deselected. Stop failures,
 inactivity checks and gateway counts during rescue were exercised in
 fixtures. The live observation establishes current cleanup only. Fresh
 baseline and restoration receipts remain outstanding.
+
+### B12 recovery receipt validation on 16 December 2026
+
+The T5820 controller's active.json referenced 0eee2ca26e454c83ab471467a84fd07a
+with phase restored_verified and verifier exit 0. Both receipts were from
+26 November on gateway 957a01d4. Each had two completions, no replaced_model
+and no observed_model fields. Calling verified_evidence directly from the
+pinned 74aee9ef controller returned False for both baseline.json and
+restored.json (evaluations/engx/candidate_recovery.py:75–129). Neither
+receipt qualifies the current release. Both files were preserved.
+
+The pinned recovery module and playbooks/candidate.yml matched c330e62d.
+`PATH="$PWD/.venv/bin:$PATH" timeout 150 .venv/bin/python -m pytest tests/test_candidate_recovery_transaction.py -q --tb=short -W error -k 'production_evidence or production_verifier or rejected_baseline or verification_failure_blocks or recovery_refuses or no_matching_hosts'`
+passed seven tests and thirteen subtests with fifteen deselected. Recovery
+after failed verification was isolated. A current production baseline
+must pass before a swap can supply new restoration evidence.
