@@ -195,6 +195,12 @@ def test_strata_readiness_matches_installed_profile():
 
     class Models(BaseHTTPRequestHandler):
         def do_GET(self):
+            if self.path != "/v1/models":
+                # An inherited proxy can serve a cached match for a stale worker.
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(valid)
+                return
             self.send_response(status)
             if status == 302:
                 self.send_header("Location", "/other")
@@ -205,13 +211,15 @@ def test_strata_readiness_matches_installed_profile():
         server.timeout = 2
         instance = dict(host="127.0.0.1", port=server.server_port, config=str(profile))
         script = env.from_string(probe["ansible.builtin.shell"]).render(strata_worker_instance=instance)
+        proxy = f"http://127.0.0.1:{server.server_port}"
         for status, body, ready in [(200, valid, True), (302, valid, False), (200, b"invalid", False),
                                     (200, b'{"data":[]}', False), (200, b'{"data":[{"id":"stale"}]}', False)]:
             thread = threading.Thread(target=server.handle_request)
             thread.start()
             try:
                 run = subprocess.run(["bash", "-c", "id() { return 1; }\n" + script],
-                                     env=dict(os.environ, NO_PROXY="*", no_proxy="*"),
+                                     env=dict(os.environ, NO_PROXY="", no_proxy="",
+                                              http_proxy=proxy, HTTP_PROXY=proxy),
                                      timeout=7, capture_output=True)
             finally:
                 thread.join(timeout=3)

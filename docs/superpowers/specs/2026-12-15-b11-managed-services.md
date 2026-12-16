@@ -319,3 +319,10 @@ must reach the configured worker directly even with HTTP proxy variables
 set. Exercise the rendered probe with and without fixture authentication
 under a local proxy setting. Require an origin-form /v1/models request
 and reject redirects. Never send real credentials in this test.
+
+D161/D162 direct Strata readiness. XERJ stratab11d16084512 located
+instance.yml:29 in the reference. Before the current pending restart
+is cleared at roles/strata_worker/tasks/instance.yml:209–213, the probe
+at lines 182–207 must confirm the installed model on the worker itself.
+A proxy returning the expected ID must not override a stale worker response.
+Preserve the bounded retry schedule and existing redirect rejection.
