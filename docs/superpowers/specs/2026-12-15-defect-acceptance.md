@@ -3642,3 +3642,28 @@ token. Both Loom rates were zero. No Loom card energy join was observed.
 Scoped XERJ lookup missed the metric, verified against the template directly.
 This sample does not establish live inference, protected process identity,
 admission availability or telemetry behavior on the pending gateway release.
+
+### B22 host dashboard and Loom readback on 16 December 2026
+
+At 2afcb734 the host dashboard deployment preserved the 29 existing
+entries apart from the energy fix and layout changes, adding the tracked
+Loom row and five panels. The previous JSON SHA-256 was
+dd67e0c2bf2d616c43dfad6638fb7dcdefb85f891800db545bb41a49d8cfe7dc.
+Grafana stored 35 entries. At 1797400745 the stored energy query returned
+two positive T5820 measurements instead of six series including four zeros.
+
+The ordered 11 Loom expressions from the Grafana resource matched
+observability/tools/build_dashboards.py:284–299 via the generated JSON.
+Eight bounded VictoriaMetrics requests used requested time 1797400971.
+Each raw metric had one MS-S1 series. Admission was open with zero active
+or queued requests. Counters showed two completions, 46 input tokens,
+two output tokens and zero failures, cancellations or rejections.
+These values came from samples without dashboard fallbacks.
+
+Scrape success was 1. The attempt timestamp 1797400921 was 50 seconds
+before the requested time. The initial age expression returned 20.513
+seconds. A subsequent evaluation at the same requested timestamp returned
+35.384 seconds with time() at 1797400956.382. The evaluator clock differed
+from the requested timestamp near the live edge. This check establishes
+telemetry presence only. It does not identify the running process or
+qualify the gateway inference path.
