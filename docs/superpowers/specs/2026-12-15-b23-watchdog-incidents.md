@@ -101,3 +101,23 @@ links resolved to the passing checkout scripts. Both user timers were
 active. The loaded loop and canary services used those links and last
 exited zero at 09:20:26 and 09:19:22 UTC respectively. No live fault or
 remediation was triggered by the replay. Independent review remains open.
+
+### D007, D008, D010 and D011 installed replay on 16 December
+
+The disabled, inactive worker watchdog unit selected f7f23e93. Its
+scripts/worker_watchdog.py, orchestrator_runtime/health.py,
+orchestrator_runtime/watchdog.py and tests/test_worker_watchdog.py
+matched the checkout at fcc0f2c2 byte for byte. From the unit working
+directory, the snapshot interpreter passed 33 cases with 31 deselected.
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD" .venv/bin/python -m pytest tests/test_worker_watchdog.py -q --tb=short -W error -p no:cacheprovider -k 'restart_limit or draining_requires or partial_engine or invalid_stall or incomplete_admin or failed_drain or drain_exception or once_exit or once_fails or continuous_watchdog' -vv
+```
+
+The tests verified isolation before a single alert, retained drains on
+incomplete inputs, one attempt per worker per pass and peer evidence
+after an exception (tests/test_worker_watchdog.py:537–609,672–704,766–804).
+Single runs failed on cycle or evidence errors and continuous mode retried
+(lines 492–516 and 610–619). Gateway and service actions were simulated.
+The live idle readings are recorded under D065 in the B22 specification.
+Independent review remains open.
