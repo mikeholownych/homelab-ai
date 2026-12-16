@@ -139,7 +139,8 @@ def test_cais_rejects_reasoning_drift_before_bundle(tmp_path, monkeypatch, mode,
     assert not args.out.exists()
 
 
-def test_invalid_expression_never_receives_fixture_result(tmp_path, monkeypatch):
+@pytest.mark.parametrize("arguments", ['{"expression":"1 7*19"}', '{"expression":"19*19","expression":"17*19"}'])
+def test_invalid_expression_never_receives_fixture_result(tmp_path, monkeypatch, arguments):
     from unittest.mock import Mock
     probe = _orchestration_probe_module()
     token = tmp_path / "fixture"
@@ -147,7 +148,7 @@ def test_invalid_expression_never_receives_fixture_result(tmp_path, monkeypatch)
     monkeypatch.setattr(sys, "argv", ["probe", "--base", "https://unused", "--ca", "unused",
                                     "--model", "alias", "--prompts-dir", str(RES / "prompts"),
                                     "--token-file", str(token), "--out", str(tmp_path)])
-    post = Mock(side_effect=[_calculator('{"expression":"1 7*19"}'), _reply(content="{}")])
+    post = Mock(side_effect=[_calculator(arguments), _reply(content="{}")])
     monkeypatch.setattr(probe, "_post", post)
     assert probe.main() == 1
     assert post.call_count == 2
@@ -173,3 +174,27 @@ def test_cais_malformed_reasoning_never_reaches_gateway(tmp_path, monkeypatch):
         with pytest.raises(SystemExit, match="reasoning"):
             runner.run(args)
     observe.assert_not_called()
+
+
+@pytest.mark.parametrize("kind", ["multiple", "error", "refusal", "length", "tool_calls", "role"])
+def test_ambiguous_final_answer(kind):
+    probe = _orchestration_probe_module()
+    scenario = json.loads((RES / "prompts/orch_tools.json").read_text())
+    first = _calculator('{"expression":"17*19"}')
+    final = _reply(content="323")
+    choice = final["choices"][0]
+    if kind == "multiple":
+        final["choices"].append({"message": {"content": "324"}})
+    elif kind == "error":
+        final["error"] = {"message": "failed"}
+    elif kind == "length":
+        choice["finish_reason"] = "length"
+    else:
+        choice["message"][kind] = {"role": "user", "refusal": "no", "tool_calls": [{}]}[kind]
+    assert probe.score_tools(scenario, first, final)[0] == 1
+
+
+def test_duplicate_stop_rule():
+    probe = _orchestration_probe_module()
+    reply = _reply(content='{"hop":"lead","stop_when":"","stop_when":"done"}')
+    assert probe.score_route({"expect_hop": "lead"}, reply)[0] == 0

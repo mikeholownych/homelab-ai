@@ -236,3 +236,12 @@ No physical workload was started.
 ### D042 direct duration validation
 
 Direct calls must enforce the CLI integer contract before division and monitor creation. Reject infinity, NaN and fractional values above 3005 even when floor division would leave the apparent count within budget. XERJ ahb07drain82173 had no minimum_completions hit. See evaluations/qualify_single_host.py:31–36,270–271,351 and docs/GATEWAY-SINGLE-HOST-QUALIFICATION.md:20.
+
+### D051–053 unambiguous completion evidence
+
+At evaluations/capability_mix/orchestration_probe.py:37–90,150–168 require one
+assistant choice without error, refusal or truncation. A final answer cannot
+also request another tool. Duplicate JSON fields invalidate calculator arguments
+before fixture delivery and invalidate routing decisions before scoring.
+Retain omitted finish metadata for existing fixtures. For D054 the XERJ
+_describe_alias lookup resolves locally at orchestrator_runtime/runtime.py:1043.
