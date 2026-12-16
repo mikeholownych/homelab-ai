@@ -90,3 +90,20 @@ After a model identity mismatch, a capacity observation without a model alias ca
 ### D227 and D477 contradictory canary responses
 
 An otherwise valid OK reply carrying a choice or message error, or a JSON number that overflows to infinity, must leave the previous receipt intact. Require one request and close the connection in every case. XERJ ahb07drain82173 located the effective_expiry reference in runtime.py:36. orchestrator_runtime/engines.py:29–46 consumes the receipt written by roles/qualification_canary/files/canary.py:105–111.
+
+### D013, D014 and D233–235 queued eligibility replay
+
+The three gateway packages in controller 35ce3a16 matched f8a65a6b by
+git diff. Separate archives of 35ce3a16 and ecfc6898 each passed 15 cases
+with 44 deselected. Both used the current test and worker fixture copied
+into a local tests package. An initial run referencing the main checkout's
+test path imported its runtime and was discarded. After pytest.main returned,
+the harness asserted that runtime.py, admission.py and the test module all
+resolved under the corresponding archive.
+
+`pytest tests/test_gateway_fast_admission.py --import-mode=importlib -q --tb=short -W error -k 'grant_rechecks_worker or changed_grant_still_serves'`
+
+The cases at tests/test_gateway_fast_admission.py:308,349,429 exercised
+health loss, qualification expiry, shrinking context, valid replanning
+and shadow grants. These were isolated adapter tests. They did not exercise
+a production queue or resolve the distinct D424 spare-slot failure.
