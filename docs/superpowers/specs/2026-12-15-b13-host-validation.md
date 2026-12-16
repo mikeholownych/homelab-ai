@@ -325,3 +325,18 @@ at playbooks/validate.yml:17–37 selects inventory, classification, tuning
 discovery and aggregation with tuning mutations disabled. Keep live storage
 and tuning acceptance separate from that path and from the commissioning
 evidence checks at playbooks/commission.yml:418–448.
+
+### T5820 storage verification on 16 December 2026
+
+From deployed controller 35ce3a16, a temporary play included the storage
+role's lvm task file with runtime management disabled. It also required an
+enabled declaration, an existing LV and successful findmnt and blkid probes
+so an absent device or mount could not skip acceptance.
+
+`ansible-playbook -i inventory/production/hosts.yml /tmp/b13storage.UQN9uNTv/check.yml --check --limit ai-5820-01 -e storage_manage_runtime=false`
+returned 16 ok, 12 skipped, zero changed, failed or unreachable.
+Both expected PVs had unique membership in ubuntu-vg. The existing
+local-ai-lv met the 550 GiB minimum. The XFS mount at /var/lib/local-ai
+matched the kernel device and filesystem root (inventory/production/host_vars/ai-5820-01.yml:64–74,
+roles/storage/tasks/lvm.yml:67–153). Creation, formatting, mounting and
+evidence writes were excluded. This check covers only the existing T5820 layout.
