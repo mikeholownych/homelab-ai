@@ -2667,3 +2667,21 @@ failed 18 and passed two at 6133646f. All 20 passed at 345bf96a and 490611b0.
   All 49 checkout tests passed without the filter with one Starlette warning.
   Both inventory IDs and release directories matched the artifact digest.
   Deployment and independent review remain open.
+
+### B10 D428 and D429 transport handoffs at c0b21d2
+
+Isolated exports of the contract, runtime and gateway used the expanded
+tests/test_orchestrator_runtime.py with
+`timeout 30 python -m pytest tests/test_orchestrator_runtime.py -q --tb=short -W error -k 'nonstream or provider_completion_budget'`.
+6133646f failed 19 and passed four. Both 345bf96a and d038c3ba passed
+19 including the final poll checks at 1520–1566 but failed all four
+test_nonstream_stops_before_next_read cases.
+
+The worker now rechecks its budget after POST and after headers
+(orchestrator_runtime/stream_adapter.py:150–159). A cancellation or
+15 ms deadline prevents the next blocking read. The acquired response
+is closed on interruption and the caller closes the connection.
+`timeout 60 .venv/bin/python -m pytest tests/test_orchestrator_runtime.py -q --tb=short -W error`
+passed all 165 tests. Both inventory release IDs and directories matched
+the artifact digest. These controlled-clock tests use mock connections.
+Installed verification and independent review remain open.
