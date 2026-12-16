@@ -2728,3 +2728,20 @@ Dependency-only changes still restarted once without a reload.
 passed all 32 tests. yamllint and offline ansible-lint passed on the
 handler file. The fixture simulated pip and service operations. Live
 deployment, worker readiness and independent review remain open.
+
+### B11 D037–D039 local replay and direct readiness at 735c366
+
+At 4a257ef6 all three worker_probe_http_status variants in
+tests/test_single_host_qualification.py:341–384 sent absolute proxy URLs
+when http_proxy pointed at the loopback fixture. Both curl branches in
+roles/inference_service/tasks/main.yml:219–225 now bypass proxy settings.
+The fixture saw only /v1/models with the intended authentication and
+rejected HTTP 302 even when the response contained the expected model.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 150 .venv/bin/python -m pytest tests/test_single_host_qualification.py -q --tb=short -W error`
+passed all 62 cases. D037 (95–168) retained credential restart intent
+on interruption and converged after cleanup. D039 (411–442) preserved
+the unit file on simulated inspection and stop failures and removed it
+after success. yamllint and offline ansible-lint passed for the role task
+file. No production worker or service manager was exercised. Deployment
+and independent review remain open.
