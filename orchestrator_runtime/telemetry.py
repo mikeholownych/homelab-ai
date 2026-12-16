@@ -630,14 +630,14 @@ class TelemetryService:
         # Freshness
         observed_at = None
         age_seconds = None
-        stale = False
+        stale = True
         if engine_stats and "observed_at" in engine_stats:
             observed_at = datetime.fromtimestamp(engine_stats["observed_at"], timezone.utc).isoformat()
             age = time.time() - engine_stats["observed_at"]
             age_seconds = round(age, 2)
             stale = worker_meta.get("status") == "stopped" or not engine_stats_fresh(age)
-            if stale:
-                engine_stats = None
+        if stale:
+            engine_stats = None
 
         freshness_dict = {
             "observed_at": observed_at,
