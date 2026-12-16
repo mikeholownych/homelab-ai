@@ -3911,3 +3911,22 @@ passed 49 cases and left the snapshot clean. Its gateway digest is
 8cf2764a7a7e1b719283e79aeedb0f5c2bccbd43a3e5ed1bd8b8ee7f064c6fc5.
 No live unit selected this candidate. Peer readiness and installed
 gateway acceptance remain open.
+
+### D046 and D402 installed snapshot replay
+
+On 16 December the loaded watchdog working directory selected cee03b93
+and both controller units selected a9144051. Each deployment_fence.py
+matched its own Git revision. In separate temporary roots, the current
+tests/test_reliability_fence.py imported each installed files directory
+through a symlink with bytecode disabled. Both passed the two cases at
+lines 251–267 selected by
+`-k 'maximum_lease_survives_backward_clock or live_clock_uses_elapsed_time'`.
+The maximum lease blocked scheduled work at time 99 after acquisition
+at 100. The boot clock case preserved expiry across wall clock jumps.
+
+The loaded watchdog ExecStart supplied deploy_mode=scheduled, matching
+roles/inference_health/templates/aihost-watchdog.service.j2:21.
+tasks/reliability_fence.yml:48–62 restricts reservation to manual mode
+and lines 109–115 run the scheduled check. This replay covers the shared
+trigger against both installed implementations with temporary lease
+state. It excludes live clock changes and independent reviewer sign-off.
