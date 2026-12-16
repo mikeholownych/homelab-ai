@@ -408,6 +408,8 @@ def test_shutdown_after_selection_does_not_count_dispatch(tmp_path, monkeypatch)
 
 def test_fleet_publisher_installs_on_fresh_controller(tmp_path):
     import os
+    import shlex
+    import shutil
     from pathlib import Path
     import subprocess
     import sys
@@ -433,7 +435,7 @@ def test_fleet_publisher_installs_on_fresh_controller(tmp_path):
         cert.parent.mkdir(parents=True)
         cert.write_text(f"fixture CA for {host}")
 
-    home = tmp_path / "home"
+    home = tmp_path / "controller home"
     home.mkdir()
     units = home / ".config/systemd/user"
     assert not units.exists()
@@ -453,7 +455,13 @@ def test_fleet_publisher_installs_on_fresh_controller(tmp_path):
             assert pin.read_text() == f"fixture CA for {host}"
             assert pin.stat().st_mode & 0o777 == 0o600
         unit = units / "vllm-top-publisher.service"
-        assert f"ExecStart={home}/.local/lib/aihost-vllm-top/vllm-top --cluster --publish" in unit.read_text()
+        if not attempt and shutil.which("systemd-analyze"):
+            subprocess.run(["systemd-analyze", "verify", str(unit)], check=True, timeout=15, env=env)
+        command = next(line.removeprefix("ExecStart=") for line in unit.read_text().splitlines()
+                       if line.startswith("ExecStart="))
+        assert shlex.split(command) == [
+            str(installed), "--cluster", "--publish", "--ca-cert", str(base / "{host}.crt"),
+        ]
         assert unit.stat().st_mode & 0o777 == 0o644
         if not attempt:
             assert units.stat().st_mode & 0o777 == 0o700

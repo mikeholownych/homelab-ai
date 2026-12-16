@@ -298,3 +298,10 @@ roles/vllm_top_console/tasks/main.yml:75–99. Both operations must use
 the same literal filename. A configured binary with a dollar-prefixed
 variable name must be removed only when enabled, leaving its expanded
 counterpart untouched. Repeated cleanup must converge.
+
+D012 publisher launch paths. XERJ elevend012pub7914 located the unit copy
+at vllm-top-fleet.yml:31 in the original play. The current service at
+playbooks/vllm-top-fleet.yml:41–58 must preserve the binary and certificate
+pattern as separate complete arguments even when HOME contains spaces.
+Check the installed unit with systemd-analyze verify where available,
+without starting a service. Repeat the existing installation checks.
