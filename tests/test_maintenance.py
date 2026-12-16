@@ -36,7 +36,7 @@ def test_make_maintenance_commands():
         assert gate in verify
     assert "bootstrap-tools" not in verify and "pip install" not in verify
     for target in ("deploy", "recover"):
-        result = subprocess.run(["make", target, "HOST=all"], cwd=ROOT, capture_output=True, timeout=5)
+        result = subprocess.run(["make", target, "HOST=all"], check=False, cwd=ROOT, capture_output=True, timeout=5)
         assert result.returncode != 0
 
 
@@ -79,7 +79,7 @@ def test_status_renders_with_and_without_membership(tmp_path):
         fixture.write_text(yaml.safe_dump([play]))
         result = subprocess.run(
             [ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", "-c", "local", fixture],
-            cwd=ROOT, text=True, capture_output=True, timeout=30,
+            check=False, cwd=ROOT, text=True, capture_output=True, timeout=30,
         )
         assert (result.returncode == 0) == success, result.stdout
         if not success:
@@ -88,3 +88,24 @@ def test_status_renders_with_and_without_membership(tmp_path):
             assert "worker-a" in result.stdout
         else:
             assert "unavailable" in result.stdout
+
+
+def test_collection_bootstraps_bypass_incomplete_galaxy_cache():
+    import shlex
+    import subprocess
+
+    commands = {
+        "bootstrap-tools": subprocess.check_output(
+            ["make", "--no-print-directory", "-n", "bootstrap-tools"], cwd=ROOT, text=True, timeout=5
+        ).splitlines()[-1],
+    }
+    for name in (".github/workflows/quality.yml", "tests/integration/Dockerfile.baseline",
+                 "tests/integration/Dockerfile.resolute"):
+        (line,) = (line for line in (ROOT / name).read_text().splitlines()
+                 if "ansible-galaxy collection install" in line)
+        commands[name] = line.strip().split(maxsplit=1)[1]
+    for name, command in commands.items():
+        executable, *args = shlex.split(command)
+        assert Path(executable).name == "ansible-galaxy"
+        requirements = "/tmp/requirements.yml" if "Dockerfile" in name else "requirements.yml"
+        assert args == ["collection", "install", "--no-cache", "-r", requirements], name

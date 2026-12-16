@@ -199,3 +199,21 @@ vmalert unit. Keep delegation resolvable when skipped and require live
 mode for activation. The observability_gate_check.yml check then passed
 27 tasks including the final NOT_TESTED assertion. YAML and role lint
 passed. Hosted quality still requires confirmation.
+
+### Galaxy bootstrap reliability, 16 December 2026
+
+Hosted Fast gate 49647044972 attempt 2 failed resolving community.general
+from a cache entry with expires and paginated but no results. Attempt 3
+passed that step without source changes. Given incomplete server metadata,
+the Make bootstrap, quality workflow and both harness builds must bypass
+the Galaxy response cache. Keep the same requirements file, fail on
+installation error, and never delete a shared cache. A real network outage
+may still fail bootstrap. XERJ galaxyfixdc53af67 query collection install
+located the bootstrap recipe at Makefile:43-45 on dc53af67.
+
+tests/test_maintenance.py::test_collection_bootstraps_bypass_incomplete_galaxy_cache
+failed on the missing flag, then passed with all four paths updated.
+.venv/bin/pytest tests/test_maintenance.py -q --tb=short passed six tests.
+Both local Noble and Resolute harness clients advertised --no-cache.
+The local install reused installed collections, so only clean runner
+evidence can establish fresh hosted resolution.

@@ -33,7 +33,7 @@ RUN apt-get update \
 
 COPY requirements.yml /tmp/requirements.yml
 
-RUN ansible-galaxy collection install -r /tmp/requirements.yml
+RUN ansible-galaxy collection install --no-cache -r /tmp/requirements.yml
 
 WORKDIR /workspace
 
