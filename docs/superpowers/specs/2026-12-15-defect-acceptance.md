@@ -3972,3 +3972,18 @@ files and schemas plus the current test and schema fixtures passed
 972–990,1042–1054 exercise wrong-host success, changed logs, interrupted
 execution and failed loop items. This verifies the installed finalizer on
 synthetic inputs. It does not certify a live run or independent review.
+
+### D098 and D398 installed bootstrap verification on 16 December
+
+Both controller services use a9144051e28ac31769320b4e880ca6d9ae03bf96.
+The installed reconcile_controller role matched 4b6c89a7 excluding Python
+caches. The live readiness file matched the recomputed record for both
+gateway CAs and both executables. Checkout and version validation passed
+(roles/reconcile_controller/files/prepare_snapshot.py:45–66,92–101).
+
+With a copy of the installed role and isolated HOME and PYTHONPATH,
+`python -m pytest tests/test_reconcile_reload_gates.py -q --tb=short -k failed_snapshot_never_publishes_and_retry_rebuilds`
+passed both cases. tests/test_reconcile_reload_gates.py:191–292 injects
+bootstrap and build failures across two revisions. The previous target
+survived each failure, retries rebuilt, and subsequent unchanged runs
+skipped publication. No failure was injected into the live controller.
