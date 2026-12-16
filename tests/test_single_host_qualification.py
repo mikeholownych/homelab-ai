@@ -372,15 +372,17 @@ def test_worker_probe_http_status(worker_tasks, status, joined, tmp_path):
         # The same fixture distinguishes absolute proxy URLs from direct requests.
         proxy = f"http://127.0.0.1:{server.server_port}"
         script = env.from_string(task["ansible.builtin.shell"]).render(item=worker)
-        server.timeout = 2
-        thread = threading.Thread(target=server.handle_request)
+        # Keep accepting until the probe exits, including delayed shell startup.
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05})
         thread.start()
         try:
             run = subprocess.run(["/bin/bash", "-c", "id() { return 1; }\n" + script],
                                  env=dict(os.environ, NO_PROXY="", no_proxy="", http_proxy=proxy, HTTP_PROXY=proxy),
                                  timeout=6, capture_output=True)
         finally:
+            server.shutdown()
             thread.join(timeout=3)
+            assert not thread.is_alive()
     assert requests == [("/v1/models", "Bearer fixture" if joined else None)]
     assert (run.returncode == 0) == (status == 200)
 

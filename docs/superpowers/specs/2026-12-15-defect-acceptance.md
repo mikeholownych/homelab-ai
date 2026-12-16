@@ -3390,3 +3390,14 @@ The controller records cannot attribute a service transition or prove
 that it caused HTTP 503. Preserve the original baseline until the peer
 invocation, service manager lifecycle and failure window can be checked.
 No remote command, replacement baseline or rollout was performed here.
+
+### B11 D038 delayed client replay
+
+Fast gate 49708961745 on d038c3ba reported TimeoutExpired on the 200-False
+probe. With BASH_ENV pointing to a temporary file containing sleep 2.25,
+the same node at 7cdb9ad5 timed out in 7.10 seconds. Serving through
+subprocess completion at tests/test_single_host_qualification.py:375–386
+passed the delayed case in 3.21 seconds. This demonstrates a reproducible
+race but does not establish the hosted runner's scheduling history.
+PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/pytest tests/test_single_host_qualification.py -q --tb=short
+passed 80 tests. No production behavior changed.

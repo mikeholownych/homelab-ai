@@ -333,3 +333,13 @@ roles/llama_cpp_container/tasks/start_worker.yml:157–180 must require
 direct HTTP 200 from the local worker before the pending marker is cleared.
 Redirects, empty 204 responses, proxy successes and unavailable service
 responses must fail. Preserve exit 42 for inactive systemd units.
+
+### D038 loopback fixture lifetime
+
+Fast gate job 153124464178 exceeded the subprocess timeout for HTTP 200
+with separate model arguments. Scoped XERJ lookup missed the test. At
+tests/test_single_host_qualification.py:375–384 the listener stopped
+serving after two seconds even though the client could still be starting.
+Keep the fixture serving until the subprocess exits and stop it on failure.
+A 2.25 second shell startup delay must still allow exactly one direct
+request. Preserve the production curl deadline at roles/inference_service/tasks/main.yml:222–225.
