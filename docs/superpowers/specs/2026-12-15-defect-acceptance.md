@@ -2959,3 +2959,17 @@ checkpoint not_tested and the fixture role state absent.
 passed 59 tests including normal convergence and second-pass drift with
 local role doubles. YAML lint passed. Ansible warned that custom strategy
 plugins are deprecated. Deployment and independent review remain open.
+
+### B13 D198–D200 commissioning checkpoint replay at 2251ba7
+
+At cd8d183a both test_omix_reboot_evidence_cannot_be_overridden cases
+returned zero with the marker present. playbooks/commission.yml:275,296,319–321,345
+rejects supplied stat evidence and uses the fresh observation directly.
+Both localhost cases at tests/test_validation_aggregation.py:835–865
+stopped with inference not_tested. A false reboot flag left OMIX
+reboot_required and a supplied stat left OMIX not_tested.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 240 .venv/bin/python -m pytest tests/test_validation_aggregation.py -q --tb=short -W error`
+passed 61 tests including skipped and inherited runtime checks. YAML lint
+passed. The Intel role was a double. No live driver installation or
+reboot occurred. Deployment and independent review remain open.
