@@ -56,3 +56,7 @@ decodes numbers and checks the first choice. For the single prompt
 require exactly one choice with nonempty text and no choice error.
 Reject floating point overflow even in nested metadata. A finite score
 and one valid choice establish service readiness only.
+
+### D173 and D179 exact pin boundaries
+
+Reject trailing newlines in model keys, revisions and SHA-256 strings before constructing URLs, cache paths or stamps. A normal pinned revision with a nested artifact must still validate. XERJ reg173849621 identified model_stamp, currently filter_plugins/aihost_validators.py:201–205. Pin validation runs in roles/model_registry/tasks/main.yml:16–33 before downloads.

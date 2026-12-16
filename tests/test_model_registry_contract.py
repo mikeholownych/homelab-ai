@@ -378,3 +378,24 @@ def test_model_parent_must_not_redirect_writes_or_retention(tmp_path: Path) -> N
         result = run(phase)
         assert result.returncode == 0, result.stdout + result.stderr
         assert (cache / "m").is_dir()
+
+
+def test_model_pin_requires_exact_strings():
+    from ansible.plugins.test.core import match
+    from jinja2 import Environment
+
+    env = Environment()
+    env.tests["match"] = match
+    env.filters.update(load_filters())
+    task = load_yaml(ROLE_DIR / "tasks/main.yml")[2]
+    checks = [env.compile_expression(expr) for expr in task["ansible.builtin.assert"]["that"]]
+
+    def valid(key="model", revision="v1", digest="a" * 64):
+        model = {"repo_id": "org/model", "revision": revision, "size_gib": 1,
+                 "artifacts": [{"path": "nested/x", "sha256": digest}]}
+        return all(check(item={"key": key, "value": model}) for check in checks)
+
+    assert valid()
+    assert not valid(revision="main\n")
+    assert not valid(key="model\n")
+    assert not valid(digest="a" * 64 + "\n")
