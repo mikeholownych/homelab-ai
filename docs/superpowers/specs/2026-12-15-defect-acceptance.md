@@ -2648,3 +2648,22 @@ gave 25 failures and two passes at 6133646f. All 27 passed at both
   cancelling both at shutdown and releasing all reservations.
 
 Installed behavior and independent review remain open.
+
+### B10 streaming replay and callback boundary at c6e979a
+
+With 490611b0 fixtures in isolated contract, runtime and gateway exports,
+`timeout 30 python -m pytest tests/test_streaming_backpressure.py -q --tb=short -W error -W default::starlette.exceptions.StarletteDeprecationWarning -k 'cancelled_stream_never or expiry_during or full_queue or bounded_reader or budget_ends or stream_close_error or stream_response_headers'`
+failed 18 and passed two at 6133646f. All 20 passed at 345bf96a and 490611b0.
+
+- D355 (284–342). Baseline exceeded 36 reads. Fixed consumers retained
+  64 ordered chunks and released blocked readers on all three exits.
+- D357 (244–253). Pre-cancellation went from one POST to none.
+- D356/D430/D431 (257–280,451–516,583–612). Baseline accepted late DONE
+  and delivered expired content. Fixed polling rejected both at 10 and
+  48 ms against 10 ms and preserved terminal outcomes through cleanup.
+- D355/D430 follow-up (648–672). Both stream_start_stops cases constructed
+  a reader at 490611b0. The check at orchestrator_runtime/stream_adapter.py:324
+  now skips reader creation after cancellation or expiry during on_start.
+  All 49 checkout tests passed without the filter with one Starlette warning.
+  Both inventory IDs and release directories matched the artifact digest.
+  Deployment and independent review remain open.
