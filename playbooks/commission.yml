@@ -160,6 +160,11 @@
         commission_pending:
           - baseline_idempotency
   tasks:
+    - name: Reject a preexisting baseline change counter
+      ansible.builtin.assert:
+        that: commission_first_changes is undefined
+        fail_msg: A preexisting baseline counter cannot establish an unchanged second pass.
+
     - name: Converge baseline roles
       ansible.builtin.import_tasks: commission/baseline.yml
 

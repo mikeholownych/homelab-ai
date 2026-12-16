@@ -542,7 +542,7 @@ def test_commission_acceptance_guards():
     assert "force: false" not in (REPO_ROOT / "playbooks/commission.yml").read_text()
 
 
-@pytest.mark.parametrize("drift", [False, True])
+@pytest.mark.parametrize("drift", [False, True, "shadow"])
 def test_baseline_checkpoint_requires_unchanged_second_run(tmp_path, drift):
     import os
     import shutil
@@ -569,11 +569,16 @@ def test_baseline_checkpoint_requires_unchanged_second_run(tmp_path, drift):
         path.write_text(path.read_text().replace("/var/lib/local-ai/evidence/checkpoints", str(tmp_path))
                         .replace("owner: root", "owner: null").replace("group: root", "group: null"))
     result = subprocess.run([REPO_ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", local,
-                             "--tags", "baseline_idempotency"], cwd=tmp_path, capture_output=True,
+                             "--tags", "baseline_idempotency",
+                             *(["-e", json.dumps({"commission_first_changes": "{{ commission_host_changes }}"})]
+                               if drift == "shadow" else [])], cwd=tmp_path, capture_output=True,
                             text=True, timeout=45, env={**os.environ, "ANSIBLE_BECOME": "false",
                                                         "ANSIBLE_CACHE_PLUGIN": "memory"})
     record = json.loads(checkpoint.read_text())
-    if drift:
+    if drift == "shadow":
+        assert result.returncode != 0 and "preexisting baseline" in result.stdout, result.stdout + result.stderr
+        assert record["status"] == "not_tested" and not (tmp_path / "state").exists()
+    elif drift:
         assert result.returncode != 0 and "second baseline pass" in result.stdout, result.stdout + result.stderr
         assert record["status"] != "pass"
     else:

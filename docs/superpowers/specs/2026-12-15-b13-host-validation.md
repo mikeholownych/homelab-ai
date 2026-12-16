@@ -213,3 +213,11 @@ At 24fa7fcb roles/os_tuning/tasks/main.yml:69–82 merges raw boot options
 after safety_gates.yml:4–23 checks only structured reservations.
 Reject raw HugeTLB counts or page sizes outside the capacity-checked
 declaration before enforcement. Allow exact duplicates and unrelated settings.
+
+### D197 first-pass counter provenance
+
+XERJ ahb13c197463 search "baseline idempotency" located commission.yml:19.
+At 8408a796 playbooks/commission.yml:169–182 compares a set_fact snapshot
+against the strategy counter. After invalidating stale acceptance, reject
+a preexisting snapshot before either pass. A supplied expression tracking
+the live counter must never turn second-pass drift into a pass.
