@@ -196,6 +196,13 @@
           lifecycle registry; that commit is the authorization point.
       tags: [upgrade, rollback]
 
+    # Extra variables can shadow the result registered by the validation role.
+    - name: Reject pre-existing validation results before transition
+      ansible.builtin.assert:
+        that: validation_run is not defined
+        fail_msg: The validation role must produce a fresh result for this transition.
+      tags: [upgrade, rollback]
+
     - name: Inspect the previous completion receipt before dispatch
       ansible.builtin.stat:
         path: "{{ upgrade_evidence_dir }}/upgrade-transition.json"
