@@ -219,9 +219,9 @@
     {% if item.api_key_env is defined %}
     key=$(sed -n 's/^[^=]*=//p' {{ item.env_file | quote }})
     test -n "$key"
-    printf 'Authorization: Bearer %s\n' "$key" | $RUN curl -q -sf -m 5 -w '\n%{http_code}' -H @- "$url" |
+    printf 'Authorization: Bearer %s\n' "$key" | $RUN curl -q --noproxy '*' -sf -m 5 -w '\n%{http_code}' -H @- "$url" |
     {% else %}
-    $RUN curl -q -sf -m 5 -w '\n%{http_code}' "$url" |
+    $RUN curl -q --noproxy '*' -sf -m 5 -w '\n%{http_code}' "$url" |
     {% endif %}
       python3 -c '
     import json, sys

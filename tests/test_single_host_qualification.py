@@ -339,7 +339,7 @@ def test_every_supported_soak_duration_fits_the_request_budget():
 
 
 @pytest.mark.parametrize("status,joined", [(200, False), (302, False), (200, True)])
-def test_worker_probe_http_status(worker_tasks, status, joined):
+def test_worker_probe_http_status(worker_tasks, status, joined, tmp_path):
     from http.server import BaseHTTPRequestHandler, HTTPServer
     import os
     import subprocess
@@ -347,8 +347,11 @@ def test_worker_probe_http_status(worker_tasks, status, joined):
     from ansible.plugins.filter.core import FilterModule
     from jinja2 import Environment, StrictUndefined
 
+    requests = []
+
     class Models(BaseHTTPRequestHandler):
         def do_GET(self):
+            requests.append((self.path, self.headers.get("Authorization")))
             self.send_response(status)
             if status == 302:
                 self.send_header("Location", "/other")
@@ -361,15 +364,23 @@ def test_worker_probe_http_status(worker_tasks, status, joined):
     with HTTPServer(("127.0.0.1", 0), Models) as server:
         args = ["--served-model-name=expected"] if joined else ["--served-model-name", "expected"]
         worker = {"host": "127.0.0.1", "port": server.server_port, "command": ["serve", *args]}
+        if joined:
+            key = tmp_path / "fixture.env"
+            key.write_text("KEY=fixture\n")
+            worker.update(api_key_env="KEY", env_file=str(key))
+        # The same fixture distinguishes absolute proxy URLs from direct requests.
+        proxy = f"http://127.0.0.1:{server.server_port}"
         script = env.from_string(task["ansible.builtin.shell"]).render(item=worker)
         server.timeout = 2
         thread = threading.Thread(target=server.handle_request)
         thread.start()
         try:
             run = subprocess.run(["/bin/bash", "-c", "id() { return 1; }\n" + script],
-                                 env=dict(os.environ, NO_PROXY="*", no_proxy="*"), timeout=6, capture_output=True)
+                                 env=dict(os.environ, NO_PROXY="", no_proxy="", http_proxy=proxy, HTTP_PROXY=proxy),
+                                 timeout=6, capture_output=True)
         finally:
             thread.join(timeout=3)
+    assert requests == [("/v1/models", "Bearer fixture" if joined else None)]
     assert (run.returncode == 0) == (status == 200)
 
 

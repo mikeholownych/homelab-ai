@@ -312,3 +312,10 @@ notifies both handlers at roles/hrx_loom/tasks/main.yml:293–302.
 With forced handlers, a failed reload must prevent restarting against
 the previous definition. Retain the pending transition for a verified retry.
 Check the exact handler sequence for each failure.
+
+D038 direct worker readiness. XERJ d037workers20165 returned main.yml
+without line numbers. Both curl branches at roles/inference_service/tasks/main.yml:219–225
+must reach the configured worker directly even with HTTP proxy variables
+set. Exercise the rendered probe with and without fixture authentication
+under a local proxy setting. Require an origin-form /v1/models request
+and reject redirects. Never send real credentials in this test.
