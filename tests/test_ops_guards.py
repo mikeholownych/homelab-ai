@@ -91,7 +91,8 @@ def test_renewal_is_bounded_and_identity_scoped(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("case", ["valid", "missing", "empty", "wrong", "model", "served", "tool", "multiple",
                                   "oversize", "error", "refusal", "function_call", "bad_tools",
-                                  "short", "duplicate_model", "duplicate_answer", "nonfinite"])
+                                  "short", "duplicate_model", "duplicate_answer", "nonfinite",
+                                  "overflow", "choice_error", "message_error"])
 def test_canary_validates_actual_http_completion(case, tmp_path, monkeypatch):
     import json
     from roles.qualification_canary.files import canary
@@ -109,6 +110,10 @@ def test_canary_validates_actual_http_completion(case, tmp_path, monkeypatch):
            "choices": [{"message": message, "finish_reason": "stop"}] * (2 if case == "multiple" else 1)}
     if case == "error":
         doc["error"] = {"message": "provider failure"}
+    if case == "choice_error":
+        doc["choices"][0]["error"] = {"message": "provider failure"}
+    if case == "message_error":
+        message["error"] = {"message": "provider failure"}
     if case == "refusal":
         message["refusal"] = "declined"
     if case == "function_call":
@@ -125,6 +130,8 @@ def test_canary_validates_actual_http_completion(case, tmp_path, monkeypatch):
         raw = raw.replace(b'"content":', b'"content":"NO","content":')
     if case == "nonfinite":
         raw = b'{"usage":NaN,' + raw[1:]
+    if case == "overflow":
+        raw = b'{"usage":1e999,' + raw[1:]
     headers = {"X-AIHost-Served-Model": "wrong" if case == "served" else route["remote_model_id"],
                "Content-Length": str(len(raw) + (case == "short"))}
     response.getheader.side_effect = headers.get

@@ -86,3 +86,7 @@ Replay a qualified then an empty selection with a conflicting extra variable.
 ### D333 incomplete follow-up observation
 
 After a model identity mismatch, a capacity observation without a model alias cannot establish recovery. Preserve the block, strict HTTP 503 and zero adapter calls until the engine reports the expected identity. Engines that never published a mismatch retain their existing behavior. XERJ ahb07drain82173 returned no match. orchestrator_runtime/engines.py:138 permits absent aliases and orchestrator_runtime/capacity.py:115–122 replaces the mismatch map on refresh.
+
+### D227 and D477 contradictory canary responses
+
+An otherwise valid OK reply carrying a choice or message error, or a JSON number that overflows to infinity, must leave the previous receipt intact. Require one request and close the connection in every case. XERJ ahb07drain82173 located the effective_expiry reference in runtime.py:36. orchestrator_runtime/engines.py:29–46 consumes the receipt written by roles/qualification_canary/files/canary.py:105–111.
