@@ -3175,3 +3175,9 @@ At 09a4c50b the current tests/test_benchmark_contract.py:235–331 selection (-k
 With qualify.py from ee4bbd43 and current local dependencies the selection -k 'single_requires or parallel_requires or complete_python or bare_json or loop_requires or needle or over_context or attribution_and_repeat' had 34 failures and two passes. This compares historical behavior and interfaces. At e2a447f0 two new overflow fixtures allowed a preceding edit in the same turn. Both now reject the turn before editing. evaluations/engx/qualify.py:530–552 validates finite JSON floats.
 
 `PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_engx_qualification.py -q --tb=short -W error` passed 70 tests. tests/test_engx_qualification.py:37–277 covers executable calls, requested reads, final and structured answers, attribution, unique evidence, token targets, retrieval and rejection details. Scripted responses only. Independent review and applicable installed acceptance remain open.
+
+### B21 D040–D041 cooperative case and soak replay at 3308f81a
+
+With the evaluation modules and cooperative case list from 17a1e5f7, both tests selected by -k 'malicious_case_exercises or empty_generations' failed. At be815739 all 15 new cases selected by -k 'one_assistant or late_text' failed. evaluations/qualify_single_host.py:240–277 now rejects ambiguous choices, incorrect indices, refusals, non-assistant messages, tool calls, aborted finishes and late choices.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_single_host_qualification.py -q --tb=short -W error` passed 80 tests. tests/test_single_host_qualification.py:267–329,444–502 covers untrusted claims, worker, scope, authority and validation changes, empty generation receipts and malformed replies. No live soak. Independent review and applicable installed acceptance remain open.
