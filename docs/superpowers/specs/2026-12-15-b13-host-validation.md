@@ -340,3 +340,14 @@ local-ai-lv met the 550 GiB minimum. The XFS mount at /var/lib/local-ai
 matched the kernel device and filesystem root (inventory/production/host_vars/ai-5820-01.yml:64–74,
 roles/storage/tasks/lvm.yml:67–153). Creation, formatting, mounting and
 evidence writes were excluded. This check covers only the existing T5820 layout.
+
+### T5820 CPU and memory readback on 16 December 2026
+
+At 35ce3a16, `ansible-playbook -i inventory/production/hosts.yml /tmp/b13cpu.DDWfB58z/check.yml --limit ai-5820-01`
+confirmed the selected d5820_dual_b65 profile and completed six tasks with
+zero changes or failures. The snapshot's roles/os_tuning/files/set_cpu_power.py
+ran with `--validate --governor performance --epp performance`. Both reports
+matched all eight online CPUs with empty mismatch lists. The output of
+`sysctl -n vm.swappiness vm.dirty_ratio vm.dirty_background_ratio vm.zone_reclaim_mode`
+matched 1, 10, 5 and 0 exactly (profiles/tuning/d5820_dual_b65.yml:14–16,47–51).
+This confirms current values only. It does not exercise enforcement or reboot persistence.
