@@ -2714,3 +2714,17 @@ directory mode and unrelated service.
 passed 54 cases. `.venv/bin/yamllint playbooks/vllm-top-fleet.yml` passed.
 The fixture stops before activation. Deployment, live publication and
 independent review remain unverified.
+
+### B11 D030 forced handler ordering at 642f86d
+
+At b3fdd8af the added assertion in tests/test_response_cache.py:257
+observed reload followed by restart despite a failed reload under
+`--force-handlers`. roles/hrx_loom/handlers/main.yml:2–13 now records
+the reload result and suppresses that restart. The local fixture retained
+the unit marker, retried reload and restart once and then converged.
+Dependency-only changes still restarted once without a reload.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 160 .venv/bin/python -m pytest tests/test_response_cache.py -q --tb=short -W error`
+passed all 32 tests. yamllint and offline ansible-lint passed on the
+handler file. The fixture simulated pip and service operations. Live
+deployment, worker readiness and independent review remain open.
