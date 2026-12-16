@@ -155,3 +155,20 @@ tests/test_ops_guards.py:141–148. Peer identity, empty selection and local
 Ansible scheduling checks at lines 151–257 passed on both versions.
 The role and test in backport 13a4a7a7 match 72c9138d. Controller and
 managed-host rollout remain open. No production canary ran in this replay.
+
+### D227 and D477 installation on 16 December 2026
+
+Both scheduled controller units now load 13a4a7a7. Snapshot validation,
+both CA inputs, binary parity and systemd unit verification passed.
+Reconciliation and watchdog services were idle before installation. With
+both reconciliation locks held, both timers stayed enabled and active and
+all seven backup and watchdog unit checksums matched.
+
+From the new snapshot, `ansible-playbook -i inventory/production/hosts.yml /tmp/b13host.l3enWBCZ/helper15.yml --limit ai-5820-01,ai-ms-s1-max-01`
+applied only roles/qualification_canary/tasks/main.yml:22–26 after checking
+each existing file against the old and new digests. Both hosts reported
+five successful tasks, one change and zero failures. Each installed helper
+was root-owned, mode 0755, SHA-256
+`4a25de36996b5c9e8f44a15d48f58b9d2ce9d37e47308a055b409f8bb53f4290`.
+No canary was invoked, no receipts were renewed and no worker or gateway
+was restarted. D333 remains outside this controller backport.
