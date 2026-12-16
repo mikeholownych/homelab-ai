@@ -4150,3 +4150,17 @@ On the controller, `.venv/bin/pytest tests/test_response_cache.py -q --tb=short`
 passed all 34 cases including the role simulation at line 152 and the Loom
 pin check at line 525. These checks cover the proposed worker role in main.
 The installed gateway revision `f28f04da` retains the earlier Loom pin.
+
+### B17 installed streaming backpressure on 16 December 2026
+
+Each gateway passed all 49 cases in `tests/test_streaming_backpressure.py`
+from `a14298ca` with warnings treated as errors. This covers the regressions
+linked to D307, D491–D495 and D497–D498. The harness checked 48 hashes and
+imported the stream adapter from the running release directory on each
+host. Both serving PIDs stayed unchanged.
+
+The disconnect cases at line 50 used temporary loopback listeners and
+synthetic workers. Lines 284–344 check bounded reader cleanup and ordering.
+Lines 433–518 check cancellation, deadlines and preservation of terminal
+outcomes across close errors. The harness supplied temporary HTTP test
+client dependencies. No production inference requests were made.
