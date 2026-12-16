@@ -287,3 +287,20 @@ too much credit and a duplicate stop rule was accepted (lines 143–155,
 change to that archive passed all 28. Proposed 03ebf9a5 also passed all 28.
 These checks used mocked responses. No live gateway, controller deployment
 or independent review was involved.
+
+### D104–D107 installed controller validator on 16 December
+
+Both loaded reconciliation units reported the same working directory,
+canary-13a4a7a7.release-o5tdqyfj. The 23 installed files comprising
+scripts/__init__.py, scripts/validate_contract.py, schemas, schema fixtures
+and tests/test_contract_validation.py matched SHA-256 values from 37f37e5c.
+Git showed no changes to these inputs between 13a4a7a7 and 37f37e5c.
+
+In that directory, with temporary HOME, bytecode writes disabled and
+PYTHONPATH set to the release directory, ran
+`.venv/bin/python -m pytest tests/test_contract_validation.py -q --tb=short -W error -p no:cacheprovider`.
+All 26 tests and 17 subtests passed. Lines 39–82 invoke the CLI with
+correctness failures, interruptions, model mismatch and hidden host failure.
+Lines 83–149 verify physical versus simulated evidence and per-host counters.
+No controller repin was needed for these files. This verifies the installed
+validator on fixtures. Physical benchmark acceptance and review remain open.
