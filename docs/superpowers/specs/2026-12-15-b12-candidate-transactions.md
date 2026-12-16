@@ -694,3 +694,19 @@ faults. Controller interruption required explicit recovery. Lock contention
 and holder death were exercised locally (tests/test_candidate_failure_execution.py:110–389).
 File-backed roles replaced live services. This supplies no live baseline
 or appliance restoration receipt.
+
+### Durable recovery on installed controller revision 3331e91a
+
+The archive matched the loaded controller's playbooks/candidate.yml and
+evaluations/engx/candidate_recovery.py byte for byte. With disposable HOME,
+the installed environment and transaction and role fixtures from 57f02fe9,
+`timeout 480 "$s/.venv/bin/python" -m pytest tests/test_candidate_recovery_transaction.py -v --tb=short -W error`
+passed all 22 tests and 36 subtests in 168.85 seconds.
+
+The tests rejected changed source, incomplete recaps and absent hosts.
+Failed verification blocked a new transaction until recovery. SIGINT
+restored the fixture with the experiment marked incomplete. After SIGKILL
+the surviving Ansible child retained the lock, competing recovery exited
+73 and recovery succeeded after release (tests/test_candidate_recovery_transaction.py:378–531).
+These transactions used file-backed local roles and temporary journals.
+Production baseline and restoration remain unverified.
