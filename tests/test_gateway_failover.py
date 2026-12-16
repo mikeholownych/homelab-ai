@@ -469,10 +469,9 @@ def test_local_error_request_id(ids):
     handler = runpy.run_path("scripts/aihost-local-failover")["Forwarder"]
     with HTTPServer(("127.0.0.1", 0), handler) as server:
         server.authorization = b"Bearer local"
-        server.timeout = 3
-        thread = Thread(target=server.handle_request, daemon=True)
-        thread.start()
         conn = HTTPConnection(*server.server_address, timeout=3)
+        thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05})
+        thread.start()
         try:
             conn.putrequest("GET", "/v1/models")
             for value in ids:
@@ -489,7 +488,9 @@ def test_local_error_request_id(ids):
                 assert UUID(values[0]).version == 4
         finally:
             conn.close()
+            server.shutdown()
             thread.join(timeout=3)
+            assert not thread.is_alive()
 
 
 @pytest.mark.parametrize("verdict", [True, False])
