@@ -218,9 +218,12 @@ def test_predecessor_head_must_match_sealed_bytes(tmp_path, monkeypatch):
     assert not verify_file(path)[0]
 
 
-def test_valid_drain_state_round_trip(tmp_path, monkeypatch):
+@pytest.mark.parametrize("with_proof", [False, True])
+def test_valid_drain_state_round_trip(tmp_path, monkeypatch, with_proof):
     source, _ = source_state(tmp_path, monkeypatch)
     raw = b'{"drained":{"w":1.5,"v":2},"drain_revisions":{"w":0,"v":3}}'
+    if with_proof:
+        raw = json.dumps(dict(json.loads(raw), drain_proofs={"v": {"digest": "a" * 64, "revision": 3}})).encode()
     (source / 'gateway-state.json').write_bytes(raw)
     snapshot(source, tmp_path / 'backup')
     assert restore(tmp_path / 'backup', tmp_path / 'target')['passed']
@@ -368,3 +371,25 @@ def test_ambiguous_inventory_rejected_before_restore_and_retention(tmp_path, inv
     with pytest.raises(ValueError, match="inventory"):
         restore(backup, target)
     assert not target.exists()
+
+
+@pytest.mark.parametrize("raw", [
+    b'{"drain_proofs":[]}', b'{"drain_proofs":null}',
+    '{}'.encode('utf-16'), '{}'.encode('utf-8-sig'),
+], ids=["proof-list", "proof-null", "utf16", "bom"])
+def test_unloadable_gateway_state_is_never_certified(tmp_path, monkeypatch, raw):
+    import hashlib
+    from evaluations.backup_gateway_state import verify_snapshot
+
+    source, _ = source_state(tmp_path, monkeypatch)
+    backup = tmp_path / "copy"
+    manifest = snapshot(source, backup)
+    name = "gateway-state.json"
+    (source / name).write_bytes(raw)
+    (backup / name).write_bytes(raw)
+    manifest["files"][name] = dict(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
+    (backup / "snapshot.json").write_text(json.dumps(manifest))
+    for operation in (lambda: verify_snapshot(backup), lambda: snapshot(source, tmp_path / "invalid"),
+                      lambda: restore(backup, tmp_path / "restore")):
+        with pytest.raises(ValueError, match="state"):
+            operation()

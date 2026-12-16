@@ -75,7 +75,10 @@ def legacy_name(path: str) -> str:
 def validate_state(name: str, raw: bytes) -> None:
     if len(raw) > 1024**2:
         raise ValueError('oversized state')
-    state = json.loads(raw)
+    try:
+        state = json.loads(raw.decode('utf-8'))
+    except (ValueError, RecursionError) as error:
+        raise ValueError('invalid state JSON') from error
     if not isinstance(state, dict):
         raise ValueError('invalid state')
     if name != 'gateway-state.json':
@@ -90,6 +93,8 @@ def validate_state(name: str, raw: bytes) -> None:
     revisions = state.get('drain_revisions', {})
     if not isinstance(revisions, dict) or any(type(n) is not int or n < 0 for n in revisions.values()):
         raise ValueError('invalid gateway state revisions')
+    if not isinstance(state.get('drain_proofs', {}), dict):
+        raise ValueError('invalid gateway state drain proofs')
 
 
 def snapshot(source: Path, target: Path) -> dict:
