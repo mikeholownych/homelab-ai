@@ -38,6 +38,19 @@ features:
   ray_enabled: false
   distributed_vllm_enabled: false
 
+validation_not_applicable:
+  vllm_service: "Exclusive Loom serves the MS-S1 model."
+  dual_gpu_inference: "MS-S1 has one integrated GPU."
+  llama_cpp_fallback: "Both HIP and Vulkan llama.cpp workers are disabled."
+validation_required_units:
+  - aihost-hrx-loom.service
+  - aihost-orchestrator-gateway.service
+  - prometheus-node-exporter.service
+  - aihost-metrics.timer
+validation_reconcile_stamp: /var/lib/local-ai/evidence/reconcile-last.json
+validation_inference_workers: [ms-s1-hrx-loom-qwen4]
+validation_gateway_evidence: /var/lib/aihost-gateway/evidence-chain.jsonl
+
 users_local_ai_manage_device_groups: true
 users_local_ai_device_groups:
   - render
