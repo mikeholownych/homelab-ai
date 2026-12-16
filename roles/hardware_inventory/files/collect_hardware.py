@@ -67,7 +67,14 @@ def parse_lspci(text, slots_text, profile=None):
     devices = []
     for section in text.strip().split("\n\n"):
         lines = section.splitlines()
-        if not lines or not re.search(r"VGA|Display controller|3D controller", lines[0], re.I):
+        if not lines:
+            continue
+        # Prefer the numeric class over translated labels and device names.
+        pci_class = re.search(r"\[([0-9a-fA-F]{4})\]:", lines[0])
+        if pci_class:
+            if pci_class[1] not in {"0300", "0302", "0380"}:
+                continue
+        elif not re.search(r"VGA|Display controller|3D controller", lines[0], re.I):
             continue
         identity = re.search(r"^([0-9a-fA-F:.]+).*\[([0-9a-fA-F]{4}):([0-9a-fA-F]{4})\]", lines[0])
         cap = re.search(r"LnkCap:.*Speed (\d+(?:\.\d+)?)GT/s, Width x(\d+)", section)
@@ -222,13 +229,19 @@ def parse_rocminfo(text):
     """Parse rocminfo Agent blocks into name/device_type/marketing_name; GPU coarse pool -> memory_gib."""
     agents = []
     for block in re.split(r"^\*{3,}\s*\nAgent \d+\s*\n\*{3,}\s*$", text or "", flags=re.M)[1:]:
-        name = re.search(r"^[ \t]*Name[ \t]*:([^\n]*)", block, re.M)
-        if not name or not name.group(1).strip():
+        fields = re.findall(r"^([ \t]*)Name[ \t]*:([^\n]*)", block, re.M)
+        if not fields:
+            continue
+        # Nested ISA records have their own Name fields below the agent.
+        depth = min(len(indent.expandtabs()) for indent, _ in fields)
+        names = {value.strip() for indent, value in fields if len(indent.expandtabs()) == depth}
+        if len(names) != 1 or "" in names:
+            agents.extend({"name": name, "device_type": None} for name in sorted(names) if name)
             continue
         # Retain ambiguous agents so a second, valid DSP cannot mask conflicting evidence.
         types = {value.strip().upper() for value in re.findall(r"^[ \t]*Device[ \t]+Type[ \t]*:([^\n]*)", block, re.M)}
         device_type = types.pop() if len(types) == 1 else None
-        agent = {"name": name.group(1).strip(), "device_type": device_type or None}
+        agent = {"name": names.pop(), "device_type": device_type or None}
         marketing = re.search(r"^\s*Marketing Name:\s*(.+?)\s*$", block, re.M)
         if marketing and marketing.group(1) != agent["name"]:
             agent["marketing_name"] = marketing.group(1)
