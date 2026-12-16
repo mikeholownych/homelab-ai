@@ -480,3 +480,18 @@ receipt was absent. tasks/r5_restore.yml:21 now records readmission
 after the freshness check. .venv/bin/pytest tests/test_reconcile_reload_gates.py
 -q --tb=short passed 26 tests, including real Ansible receipt creation
 and simulated mixed membership with a changed ownership control.
+
+### Recovery regression check after the readmission change
+
+At 619e97b2, `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_candidate_fence_resume.py -q --tb=short`
+passed all three cases in 113.84 seconds. The prepared and committed
+receipts recovered with the expected worker, while a changed drain
+revision or wrong release failed (tests/test_candidate_fence_resume.py:182–214).
+After the second POST failed, the receipt retained only the first worker
+and retry completed without repeating that POST (lines 254–361).
+
+Byte comparison against the installed reconciliation controller at
+98639b5f matched the test file, filter_plugins/r5.py and the candidate_fence,
+r5_drain, r5_candidate_barrier, r5_candidate_close and r5_restore task files.
+The tests ran in the checkout with temporary receipts and simulated gateway
+responses. Live candidate replacement and restoration remain unverified.
