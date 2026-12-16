@@ -4392,3 +4392,16 @@ The pinned recovery module and playbooks/candidate.yml matched c330e62d.
 passed seven tests and thirteen subtests with fifteen deselected. Recovery
 after failed verification was isolated. A current production baseline
 must pass before a swap can supply new restoration evidence.
+
+### B12 T5820 production baseline rejection on 16 December 2026
+
+On controller 74aee9ef, a standalone qwen36-lead baseline using
+playbooks/verify_candidate_restoration.yml with retries reduced to zero
+in a private copy passed appliance, model discovery and admission checks.
+The first completion reached engineering/qwen4-loom via engineering/lead.
+It stopped with 386 content characters and zero separate reasoning
+characters. The exact READY check at evaluations/engx/verify_production_gateway.py:74–89
+rejected it (request SHA-256 e124b0ac93af6c61844d7c818fa815b9d0473e2ea80472e5541defcae1a7330d).
+The four requests ended before deep and direct inference. No baseline
+receipt was written and no swap ran. Recheck lead response handling before
+attempting the transaction. The response length alone cannot identify a cause.
