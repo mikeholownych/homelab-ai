@@ -1961,3 +1961,24 @@ changed the corresponding test file. The audit resolved 111 distinct
 seven-character revisions in HEAD history. The comparison covers test
 functions only. Fixture behavior, implementation attribution, command
 results, reviewer decisions and installed behavior require separate evidence.
+
+### D394–D396 implementation replay at 4688b7ee
+
+Export evaluations/backup_gateway_state.py, evaluations/qualify_gateway_restore.py,
+orchestrator_runtime, orchestrator_gateway and orchestrator_contract separately
+from d644d6b3 and its child 345bf96. Run the same controller main entry point
+in fresh processes with temporary roots, simulated SSH commands and a local
+tar subprocess. The release fixture uses the T5820 prefix. These local checks
+exercise the original inline transfer as well as its replacement.
+
+| ID | Stimulus | d644d6b3 | 345bf96 |
+| --- | --- | --- | --- |
+| D394 | Fail snapshot with source unavailable, then time out remote cleanup | Cleanup timeout masked the failure and left one pending directory | Original diagnostic surfaced and no pending directory remained |
+| D395 | Replace archive producer with a child sleeping one second. Scale the transfer timer and original communicate deadline to 100 ms | Empty archive error after 1.03 s | TimeoutExpired after 0.10 s and no pending directory |
+| D396 | Publish one real snapshot with default keep=7 | Reported seven retained | Reported one retained |
+
+The corresponding regression cases start at tests/test_gateway_backup.py:128,
+146 and 109. At 4688b7ee, `.venv/bin/pytest tests/test_gateway_backup.py -q --tb=short`
+passed 45 cases. D396 concerns the count on first publication. The later
+per-appliance retention change at f419d70c is separate. No installed backup
+or production connection was used. Independent review remains open.
