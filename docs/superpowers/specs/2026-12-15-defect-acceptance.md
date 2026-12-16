@@ -2538,3 +2538,23 @@ Eight failed and three passed at 6133646f. All eleven passed at
 - D340 (265, 955). The baseline timed out despite an eligible idle worker.
   Both fixed runs used the idle worker. All three revisions passed the
   synchronized competing-ticket control, including same-client FIFO.
+
+### B09 D423–D424 drain and queue replay at 711fba2
+
+Export orchestrator_contract, orchestrator_gateway and orchestrator_runtime
+with tests/test_orchestrator_runtime.py and tests/test_gateway_fast_admission.py
+from d8d12657. Run
+`python -m pytest tests/test_gateway_fast_admission.py -q --tb=short -k 'fast_drain or fast_idle or full_queue or ticket_expires or ticket_on_wake'`.
+At 6133646f 23 failed and two passed. At 345bf96a and d8d12657 all 25 passed.
+
+- D423 (207–251). Delaying drain publication left lead drained on restart
+  despite an active in-memory worker. Fixed runs serialized undrain and
+  reopened the same empty drain set.
+- D424 (256–289, 387–423, 566–597). The baseline rejected eligible idle
+  workers and mishandled expired waiters. Fixed runs honored competing
+  priority, fair share and arrival order.
+- D424 follow-up. Both new one_slot_per_waiter cases failed on d8d12657
+  with a full queue despite two free slots. Both now grant surplus capacity
+  while preserving the first waiter's preferred worker. All 59 tests in
+  the checkout file passed. Both release pins and directories matched the
+  computed artifact digest. Production rollout and concurrency checks remain open.
