@@ -4499,7 +4499,6 @@ with warnings as errors. Both checks passed on both hosts without warnings,
 and gateway PIDs 3727037 and 4100974 remained unchanged.
 
 Pending strict replays on the current release, each under tests/:
-test_response_cache.py,
 test_gateway_provider_adapter_contract.py, test_client_telemetry_api.py,
 test_responses_endpoint.py and test_tiered_quotas.py.
 
@@ -4540,3 +4539,18 @@ lines 330–647 exercised queue order, cancellation, partial output,
 deadline handling and capacity accounting with isolated providers.
 All 48 aa2ee767 manifest entries passed strict SHA-256 checks before
 and after each run. Gateway PIDs 3727037 and 4100974 remained unchanged.
+
+### B16 strict response cache replay on 16 December 2026
+
+From controller 74aee9ef,
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml /tmp/tmp.3n2arlaU1d/probe.yml`
+passed 32 tests in tests/test_response_cache.py on each installed gateway
+with two Loom role tests deselected. Coverage included concurrent feedback,
+replay and session-scoped canary isolation (lines 473–523). Both gateways
+loaded release-local cache and runtime modules. All 48 aa2ee767 entries
+passed strict SHA-256 checks before and after each run. Gateway PIDs
+3727037 and 4100974 remained unchanged.
+
+At 67127e36, `PATH="$PWD/.venv/bin:$PATH" timeout 160 .venv/bin/python -m pytest tests/test_response_cache.py -q --tb=short -W error -k test_loom_`
+passed the two remaining tests with 32 deselected. Restart notifications
+and package identity were verified locally without a live worker restart.
