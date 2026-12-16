@@ -163,3 +163,22 @@ drm-cycles-ccs advanced from 160234705586 to 160236909176 (2,203,590 cycles).
 This confirms GPU compute activity by that worker during the request window.
 Other traffic was not isolated, so the delta cannot be attributed exclusively
 to this request or used as a per-request performance measurement.
+
+### D172 native service and validator argument agreement
+
+Render the native service and validator argv with the same role defaults.
+A null path selects /var/lib/local-ai/models/fallback.gguf. A configured
+path with spaces must remain a single model argument and its basename
+must reach both the service alias and the readiness probe unchanged.
+
+At 65a93091 the new Ansible rendering test failed because the model
+argument stopped at /srv/models/Model. The validator expected the full
+basename. The template now quotes the path and alias individually and
+escapes systemd expansion markers. Both scoped XERJ searches missed
+the symbol. Local references were roles/llama_cpp_sycl/tasks/main.yml:381
+and roles/llama_cpp_sycl/templates/llama-server.service.j2:18–22.
+`PATH="$PWD/.venv/bin:$PATH" timeout 150 .venv/bin/python -m pytest tests/test_llama_contract.py -q --tb=short -W error`
+passed all 32 cases. systemd-analyze verify accepted both rendered units
+with /usr/bin/true substituted for the absent native binary. The native
+role defaults disable installation and activation (defaults/main.yml:8–9)
+and production inventory enables neither. No worker rollout applies.

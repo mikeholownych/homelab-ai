@@ -188,7 +188,7 @@ def test_sycl_default_model_and_alias():
     env = Environment()
     env.filters["basename"] = lambda p: Path(p).name
     unit = env.from_string((REPO_ROOT / "roles/llama_cpp_sycl/templates/llama-server.service.j2").read_text())
-    assert "-m /var/lib/local-ai/models/fallback.gguf --alias fallback.gguf " in unit.render(llama_cpp_sycl_model_path=None)
+    assert '-m "/var/lib/local-ai/models/fallback.gguf" --alias "fallback.gguf" ' in unit.render(llama_cpp_sycl_model_path=None)
 
 
 def test_build_probe_requires_complete_matching_install(tmp_path):
@@ -369,3 +369,40 @@ fi
     assert retry.returncode == 0 and "RUNNING HANDLER" in retry.stdout, retry.stdout + retry.stderr
     assert plain.read_text().strip() == commit
     assert json.loads(stamp.read_text())["sha256"] == hashlib.sha256(b"rebuilt").hexdigest()
+
+
+def test_sycl_service_and_validator_agree_on_model_arguments(tmp_path: Path):
+    import os
+    import shlex
+    import subprocess
+
+    role = REPO_ROOT / "roles/llama_cpp_sycl"
+    validator = next(task for task in load_yaml("roles/llama_cpp_sycl/tasks/main.yml")
+                     if task["name"].startswith("Run llama.cpp SYCL live validator"))
+    paths = [None, "/srv/models/Model A/Case Sensitive.gguf"]
+    plays = []
+    for index, path in enumerate(paths):
+        settings = load_yaml("roles/llama_cpp_sycl/defaults/main.yml")
+        if path is not None:
+            settings["llama_cpp_sycl_model_path"] = path
+        plays.append(dict(hosts="localhost", connection="local", gather_facts=False, vars=settings,
+                          tasks=[{"ansible.builtin.template": {
+                              "src": str(role / "templates/llama-server.service.j2"),
+                              "dest": str(tmp_path / f"{index}.service"), "mode": "0600"}},
+                              {"ansible.builtin.debug": {"msg": validator["ansible.builtin.command"]["argv"]},
+                               "register": "probe"},
+                              {"ansible.builtin.assert": {"that": [
+                                  "probe.msg[probe.msg.index('--model') + 1] == " +
+                                  repr(Path(path or "fallback.gguf").name)]}}]))
+    playbook = tmp_path / "render.yml"
+    playbook.write_text(yaml.safe_dump(plays))
+    result = subprocess.run([REPO_ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", playbook],
+                            cwd=tmp_path, capture_output=True, text=True, timeout=30,
+                            env={**os.environ, "ANSIBLE_BECOME": "false", "ANSIBLE_CACHE_PLUGIN": "memory"})
+    assert result.returncode == 0, result.stdout + result.stderr
+    for index, path in enumerate(paths):
+        unit = (tmp_path / f"{index}.service").read_text()
+        argv = shlex.split(next(line for line in unit.splitlines() if line.startswith("ExecStart=")))
+        expected = path or "/var/lib/local-ai/models/fallback.gguf"
+        assert argv[argv.index("-m") + 1] == expected
+        assert argv[argv.index("--alias") + 1] == Path(expected).name
