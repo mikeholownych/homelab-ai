@@ -4136,3 +4136,17 @@ The wire test at line 115 used in-process ASGI. Lines 207–600 cover drain
 serialization, grant revalidation, waiter expiry, cancellation and queue
 ordering with synthetic workers. This does not establish live saturation
 behavior or production throughput.
+
+### B16 installed cache and outcome replay on 16 December 2026
+
+On each host, the installed gateway passed all 32 runtime cases from
+`tests/test_response_cache.py` at `0b74cea1` after verification of the
+release directory and 48 file hashes. The first run also collected two
+controller tests that failed to import YAML and Jinja2. Repeating with
+`-k "not test_loom_"` selected only the runtime cases. Both gateway PIDs
+remained unchanged. The fixtures used isolated state and in-memory workers.
+
+On the controller, `.venv/bin/pytest tests/test_response_cache.py -q --tb=short`
+passed all 34 cases including the role simulation at line 152 and the Loom
+pin check at line 525. These checks cover the proposed worker role in main.
+The installed gateway revision `f28f04da` retains the earlier Loom pin.
