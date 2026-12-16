@@ -2906,3 +2906,15 @@ including the authoritative BIOS export control.
 passed 66 local tests including tests/test_hardware_validation.py:403–431
 for multiple BAR sizes, approved integrated GPU link exemptions and
 bound driver provenance. Live qualification, rollout and review remain open.
+
+### B13 D086 sysctl replay at e50649d
+
+At 424f3fd2 test_sysctl_readback_requires_exact_integer accepted empty
+stdout for a zero target. roles/os_tuning/tasks/apply_memory.yml:43–44
+now compares trimmed output with decimal text. The focused Jinja test
+passed six cases including failed command, zero and fractional output.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 150 .venv/bin/python -m pytest tests/test_tuning_contract.py -q --tb=short -W error`
+passed 46 tests including tests/test_tuning_contract.py:494–522 using
+local Ansible with matched, missing and mismatched telemetry. YAML lint
+passed. Managed-host rollout and independent review remain open.
