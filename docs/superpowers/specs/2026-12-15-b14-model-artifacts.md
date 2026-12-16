@@ -99,3 +99,19 @@ and active. All seven backup and watchdog unit checksums were unchanged.
 No host playbook or worker restart was triggered. The B13 scheduled coverage
 limits in 2026-12-15-b13-host-validation.md still apply. Live model registry
 and accelerator acceptance remain separate.
+
+### T5820 installed worker identity on 16 December 2026
+
+At 35ce3a16, roles/inference_worker/tasks/main.yml:2–8 selects the container
+worker configured in inventory/production/host_vars/ai-5820-01.yml:175–200.
+The native SYCL build and fallback installation checks therefore require
+separate isolated evidence.
+
+`ansible-playbook -i inventory/production/hosts.yml /tmp/b14live.5CAoV3B0/check.yml --limit ai-5820-01`
+passed both read-only tasks with zero changes. Both protected service PIDs and
+worker process names at the expected PIDs matched. The running llama-server
+selected level_zero:0, affinity mask 0 and SYCL0. It used the expected MiniCPM5
+alias and model path, port 8002, context 131072 and parallelism 2.
+The container model and host file shared the same device and inode and the
+file had a GGUF header. This check did not hash the full model, verify the
+image digest, issue inference requests or establish GPU execution.
