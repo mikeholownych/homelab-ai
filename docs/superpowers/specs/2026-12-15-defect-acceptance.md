@@ -2584,3 +2584,31 @@ failed all four at 6133646f and passed all four at 345bf96a and f9ca0184.
   tracked planning as busy, refused dispatch and released all reservations.
 
 These runs used a loopback provider. Installed acceptance and review remain open.
+
+### B10 D244–D247 Responses replay through b83f1c46
+
+Isolated exports of orchestrator_contract, orchestrator_runtime and
+orchestrator_gateway used the b83f1c46 endpoint tests and worker fixture.
+Strict warning handling stopped collection at tests/test_responses_endpoint.py:8
+on all three revisions. Retaining the Starlette TestClient deprecation as a
+visible warning, run the following with the checkout virtual environment.
+
+```sh
+timeout 30 python -m pytest tests/test_responses_endpoint.py -q --tb=short -W error -W default::starlette.exceptions.StarletteDeprecationWarning -k 'runtime_shutdown or partial_generation_failure or compaction_rejects_unusable or compaction_rejects_contradictory or test_compact or invalid_delta_preserves'
+```
+
+6133646f failed 28 and passed three. Both 345bf96a and b83f1c46 passed
+all 31 including related compaction and continuation controls. The checkout
+passed all 109 without the filter under a 60-second timeout, with one warning.
+
+- D244 (tests/test_responses_endpoint.py:469–493,703–738). Both shutdown
+  paths lost the terminal event at baseline. The runtime test now observes
+  exactly one failure, partial reasoning retained and zero reservations.
+- D245 (500–514,682–700). Eight unusable summaries and six contradictory
+  stopped responses now yield HTTP 502 without replacement history.
+- D246/D247 (469–493). Reasoning alone changed from dispatch_unknown to
+  generation_started. Mixed output changed from in_progress to incomplete
+  across reasoning, text and the tool call.
+
+The in-process client and simulated providers do not establish installed
+shutdown behavior. Independent review remains open.
