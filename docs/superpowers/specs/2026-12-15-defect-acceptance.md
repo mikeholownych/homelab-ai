@@ -2262,3 +2262,27 @@ and `-k 'rechecks_after_health or partial_receipt or nonfinite_receipt or commit
 The helper and test file are unchanged between 2ed43cc0 and 8549892f.
 The checkout helper SHA-256 matches the recorded 2ed43cc0 deployment
 digest above. This comparison does not establish current host state.
+
+### B07 Responses history and compaction replay at a3061b53
+
+Export orchestrator_contract, orchestrator_gateway and orchestrator_runtime
+together at each revision. Copy tests/test_responses_endpoint.py from
+a3061b53 into the export and run
+`python -m pytest tests/test_responses_endpoint.py -q --tb=short -k 'locked_history or history_io or tier_activity or chained_instructions_do or single_turn_cannot or compaction_requires or compact_retains'`.
+At 6133646f ten failed and two passed. Two additional TestClient portal
+teardown errors are excluded from the defect count. All twelve passed at
+345bf96a. The complete endpoint file passed 107 tests at a3061b53.
+
+- D248/D316/D317/D371 (tests 354–411). Both response modes failed on
+  the DELETE during history lookup at 6133646f orchestrator_runtime/state.py:52.
+  Both instrumented reads ran on the event loop. These failures precede
+  the save, so they do not independently reproduce a save-only failure.
+  Fixed runs exercised failed writes, completed delivery and store=false.
+- D318 (413–424). Tier activity left expired response rows on the baseline.
+- D249 (426–436). The baseline replay began with the user turn instead
+  of the new system instructions.
+- D250/D251 (440–448 and 600–608). Single turns with matched or orphaned
+  results and single turns following system or developer preambles all
+  returned 200 before the fix. All four now return 400 before dispatch.
+  Multi-turn orphan rejection and valid tool-turn retention (336) passed
+  on both revisions and serve as controls.
