@@ -3435,3 +3435,70 @@ is part of the workload under test. No Reviewed-by trailers were found
 in 6133646..2264caf3. These checks establish traceability only. Per-case
 review, trigger equivalence, rollout applicability and installed outcomes
 still require confirmation under delivery rule 6.
+
+### Rollout applicability by defect at 6abb0981
+
+Use this table with the individual regression rows above. Each range is
+inclusive. The last column describes the remaining check unless it explicitly
+records evidence. No row grants independent acceptance. For conditional
+roles, verify applicability against inventory before applying anything.
+A dormant feature can be checked in isolation without enabling it in production.
+
+The controller comparison at a79d6f20 identified 56 differing files. The
+subsequent changes through 6abb0981 touched tests and documentation only.
+The gateway group below requires both hosts to accept the 8cf2764a release,
+with matching receipt, running directory, artifact digest, worker identity,
+health and relevant installed regression evidence. Historical 442f1a78
+acceptance is documented in the B12 specification at lines 444–455.
+
+| Defect IDs | Target | Evidence or outstanding check |
+| --- | --- | --- |
+| D005 D154–D156 D159 | CI and disposable harnesses | No service rollout. Confirm locked imports, release identity, tuning and cleanup in hosted jobs. |
+| D157–D158 D514–D517 | Gateway packaging and activation | Local staging passed. Verify production dependencies, sealed install, journal completion and rollback evidence on each host. Exercise injected failures only in isolation. |
+| D027 D268–D271 D383–D386 | Gateway evidence store | Verify the accepted release and replay rotation, restart and chain checks on disposable data. |
+| D015 D272–D280 D387–D396 | Gateway backup and restore | Refresh controller backup code. Verify manifest, retention and recovery in an empty isolated destination before relying on pruning. |
+| D036 D217–D218 D281–D283 | Vault snapshot export | Compare exporter and credential paths. Verify retained object integrity and isolated restoration with the custodian. |
+| D219 | Backup retention | Verify the installed backup command preserves the configured decryption key and newest valid archive. |
+| D284–D288 D294 | Vault provisioning | Exercise bootstrap, sealed startup and handoff retry on an isolated VM. Never initialize production for a replay. |
+| D289–D293 | Platform credentials | B04 lines 139–143 record earlier helper verification. Compare current helper bytes and roster. Exercise migration and rotation on isolated credentials. |
+| D096–D103 D397–D404 | Controller deployment and leases | Verify published snapshot, unit bindings, execution metadata, promotion recovery and fence behavior. |
+| D248–D254 D298–D300 D316–D318 D369–D371 | Gateway state | Verify restart, contention and durable recovery with the installed modules and temporary storage. |
+| D019–D022 D260–D263 D341–D350 D441–D446 D500–D509 | Gateway accounting | Replay quota and reload cases after the B19 configuration checks. |
+| D009 D023 D236–D239 D264–D267 D301–D304 D336–D340 D421–D427 | Gateway admission | Verify drain ownership, queue, cancellation and restart behavior on the accepted release. |
+| D295–D297 | Controller inference health | Verify the active recovery play uses the updated snapshot and retains drains when evidence is incomplete. |
+| D244–D247 D351–D357 D377–D382 D428–D431 D510–D513 | Gateway lifecycle | Replay deadline, shutdown and stream cancellation cases with isolated providers. |
+| D001 D012 | Console fleet | Check publisher and enabled console hosts, including preservation of unmanaged terminals. |
+| D030 | MS-S1 Loom | Resolve the B12 identity discrepancy before verifying handler behavior and readiness. |
+| D037–D039 | Inference service role | Validate enabled instances, direct worker model probes and retirement behavior. |
+| D160–D162 | Strata role | Confirm managed instance selection, unit contents and GPU ownership. |
+| D163–D167 D416–D420 | Container llama role | Verify installed restart intent, slot handling and drain ownership. Preserve existing drains. |
+| D151–D153 | Controller qualification probes | Verify typed idle evidence, deadlines and unavailable journal handling in an isolated replay. |
+| D414–D415 | Candidate cleanup | Verify inventory cleanup names, successful stop and explicit inactivity before production startup. |
+| D043–D048 D150 D405–D413 | Candidate workflow | Refresh the controller snapshot and verify fresh baseline and restoration receipts. The failed lead baseline establishes no swap acceptance. |
+| D192–D196 | Lifecycle plays | Verify transitions, defaults and rollback on disposable targets before an applicable upgrade. |
+| D032–D035 D213–D216 | Host baseline, network and storage | Compare intended device and network state. Replay destructive paths only on disposable devices. |
+| D077–D085 D197–D212 D067–D068 D070–D071 D076 | Inventory and validation | Verify installed collector, classifier and aggregation logic against current local worker inventory and fresh observations. |
+| D086–D094 | OS tuning | Check applicable host controls, effective values and idempotence. |
+| D095 | Kernel manifest validator | No running service. Require a nonempty verified manifest before kernel use. |
+| D168–D172 | SYCL role | Check applicable device, binary, launch options and model identity without displacing active workers. |
+| D173–D179 | Model registry | Confirm artifact path, size, stamp and retention checks on the managed source. Use isolated pruning fixtures. |
+| D013–D014 D026 D031 D230–D235 D326–D335 | Gateway eligibility | Confirm current health, admission and peer selection using both accepted gateways. |
+| D227–D229 D477–D479 | Qualification canary | Check deployed canary and model identity. D228 also needs the gateway peer identity check. |
+| D025 D028–D029 D255–D258 D319–D325 D372–D376 D437–D440 | Gateway routing and cache | Compare cold and warm decisions on the accepted release. |
+| D024 D240–D243 D305–D311 D358–D364 D432–D436 D491–D499 | Gateway provider handling | Verify malformed and interrupted responses with synthetic providers on installed code. |
+| D002–D004 D006 D312–D315 D365–D368 D487–D490 | Gateway Responses API | Verify chained requests, compaction and failover on the accepted release. |
+| D483–D486 | Local failover command | Verify the actual client entry point and its selection behavior against pinned endpoints. |
+| D259 D447–D451 | Gateway clients | Verify reload, usage continuity and telemetry isolation before repeating B08. |
+| D042 D049–D054 D104–D107 D016–D018 D040–D041 D116–D149 | Qualification tools | Refresh applicable snapshot copies. Check evaluator, driver and reporting behavior with offline inputs. No long qualification ramp implied. |
+| D055–D062 D108–D115 D180–D191 | Benchmarking | Compare the staged runner and validation logic. Verify interrupted and rejected runs using fixtures. |
+| D063–D064 D066 D007 D010–D011 | Controller worker watchdog | Disabled by playbooks/reconcile-controller.yml:14. Refresh snapshot and test in isolation. Preserve disabled state. |
+| D065 D008 | Gateway and worker watchdog | Verify exported stall readings on the accepted gateway and offline readmission decisions in the disabled controller executor. |
+| D069 D220 D463–D464 D466 | Gateway incident receiver | Replay grouped, delayed, resolved and retained incidents against installed modules with temporary storage. |
+| D072 | Evidence sync | Disabled by default. Check rendered paths and failure propagation with a recorder. No external transfer required for that check. |
+| D073–D075 | Monitoring writer | Compare installed writer and environment. Verify stale scrape replacement, sensor loss and notification settings. |
+| D452–D455 | Gateway telemetry | Staged checks passed. Verify worker availability, queue totals and cold-start freshness on accepted code. |
+| D456–D462 | Grafana and alerting | Earlier dashboard, evaluator and notifier evidence appears above. Verify current rules, series joins, service roster and independent outage delivery. |
+| D465 D469–D472 | Controller RCA and digest | Installed command links matched checkout. Verify host selection, degraded health and history reporting. |
+| D467–D468 | Gateway counters and controller RCA | Verify terminal status accounting across rotation and installed aggregation together. |
+| D221–D226 D473–D476 | Controller incident automation | Command links matched. Verify report binding, contention, retries and operator notification with isolated state and fake dispatch. D223 also depends on gateway health evidence. |
+| D480–D482 | Synthetic canary | Installed link matched. Verify scheduled invocation and delivery retry without sending test notices to operators. |
