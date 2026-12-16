@@ -235,7 +235,8 @@ class ResponseCache:
 
         with self._lock:
             for entry in reversed(self._entries.values()):
-                if entry.request_key != request_key:
+                # This API cannot establish the client or session of a scoped entry.
+                if entry.key != request_key or entry.request_key != request_key:
                     continue
                 if entry.model_id and entry.model_id != target_model:
                     continue

@@ -506,3 +506,17 @@ def test_replayed_completion_cannot_reset_retained_feedback(tmp_path):
     assert runtime.complete(request, attempt=2)["response"]["model"] == "engineering/deep"
     assert runtime.previous_outcome("retained", "default") == "fail"
     assert runtime._outcome_index[("default", "retained")]["pool"] == "lead"
+
+
+def test_semantic_lookup_cannot_return_session_scoped_canary():
+    cache = ResponseCache(semantic_enabled=True)
+    request = {"temperature": 0, "model": "engineering/auto",
+               "messages": [{"role": "user", "content": "Explain the model routing policy"}]}
+    scoped = cache.compute_key(request, scope={"client": "a", "affinity": "canary"})
+    cache.set(scoped, {"model": "candidate"}, request=request)
+    assert cache.get_semantic(request) == (None, 0.0)
+    cache.set(cache.compute_key(request), {"model": "production"}, request=request)
+    assert cache.get(scoped)["model"] == "candidate"
+    hit, similarity = cache.get_semantic(request)
+    assert hit["model"] == "production"
+    assert similarity == 1.0

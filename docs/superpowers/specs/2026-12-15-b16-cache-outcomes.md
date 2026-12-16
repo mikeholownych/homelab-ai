@@ -45,3 +45,7 @@ Two clients may reuse an ID on cache hits for different pools. Each report must 
 XERJ ahb07drain82173 found report_outcome at runtime.py:767 in the older snapshot. At 363b3ae orchestrator_runtime/runtime.py:928–974 records evidence before counting and scopes retained outcomes by client. The cache path at :1521–1545 restores serving headers and remembers the hit. tests/test_response_cache.py:404 and :428 exercise real completions, evidence, metrics and subsequent pool selection.
 
 Against 6133646, python -m pytest tests/test_response_cache.py -q --tb=short -k 'shared_id or outcome or feedback or cache_hit or replayed_completion' reproduced eight failures. Cached IDs returned not_found, the context header was absent, a failed write retained fail, and all four competing reports were accepted. PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_response_cache.py -q --tb=short passed all 32 tests locally. No live feedback was submitted.
+
+### D320 and D374 compatibility lookup isolation
+
+XERJ ahb07drain82173 located cache_key in runtime.py:1330. The current runtime scopes exact lookups by client and session at orchestrator_runtime/runtime.py:1536–1546. The optional get_semantic compatibility API has no session argument. It must skip scoped entries even when prompt text is identical, preserve scoped exact hits and return only a matching unscoped entry. Exercise both entries together, with the scoped response most recent.
