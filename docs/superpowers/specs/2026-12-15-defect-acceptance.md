@@ -4719,3 +4719,16 @@ byte comparisons after extraction passed. Decryption with a wrong
 credential name failed as expected. The real host key was absent before
 and after. This exercised bootstrap only. The production rotation still
 requires a scoped read/update token (scripts/vault-observability-setup.py:112–128).
+
+### Vault recovery binary identity on 16 December 2026
+
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml /tmp/tmp.wTtB5bJVWz/pin.yml`
+passed on vault-vm with zero changes. The cached Linux amd64 2.1.1 archive
+matched the SHA-256 pin at roles/vault_server/defaults/main.yml:5–9.
+Its vault member and the running executable both hashed to
+9884f0701448caa8b466b8360d1113dc7e1289596d3a8715b3231d08243046a5.
+The process executable and /usr/local/bin/vault shared the same inode
+before and after verification. The version command reported Vault v2.1.1
+and the service PID remained stable. This establishes the source binary
+for the isolated restore described at docs/security/issue-4-vault-gap-and-design.md:111–123.
+No snapshot was applied.
