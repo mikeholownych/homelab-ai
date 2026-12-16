@@ -532,6 +532,8 @@ def test_full_minute_after_fractional_refills(monkeypatch, tier):
 @pytest.mark.parametrize("payload", [
     pytest.param('{"drained":{"one":' + '9' * 400 + '}}', id="oversized-stamp"),
     pytest.param('[' * 20000, id="nested-state"),
+    pytest.param('{"drained":{"two":1},"drained":{}}', id="duplicate-drained"),
+    pytest.param('{"drained":{"two":1,"two":2}}', id="duplicate-worker"),
 ])
 def test_invalid_state_during_drain(tmp_path, payload):
     runtime = drain_runtime(tmp_path)

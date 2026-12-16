@@ -631,8 +631,15 @@ class OrchestratorRuntime:
     def _read_drains(self) -> tuple[dict[str, float], dict[str, int], dict[str, Any]]:
         if self.state_path is None:
             return {}, {}, {}
+
+        def unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+            fields = dict(pairs)
+            if len(fields) != len(pairs):
+                raise ValueError("duplicate field in gateway drain state")
+            return fields
+
         try:
-            state = json.loads(self.state_path.read_text(encoding="utf-8"))
+            state = json.loads(self.state_path.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
         except RecursionError as exc:
             raise ValueError("excessive nesting in gateway drain state") from exc
         except FileNotFoundError:
