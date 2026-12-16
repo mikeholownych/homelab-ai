@@ -2456,3 +2456,26 @@ The final checkout watchdog file passed 54 cases.
 - The three replan cases at 612–651 never reached the injected change
   on the baseline. Fixed runs dispatched only the stable case. The
   baseline cannot establish behavior after a replan that never ran.
+
+### B09 drain publication and recovery at 42f676a
+
+Export orchestrator_contract, orchestrator_gateway and orchestrator_runtime
+with the updated tests/test_tiered_quotas.py and tests/test_orchestrator_runtime.py.
+Run `python -m pytest tests/test_tiered_quotas.py -q --tb=short -k drain`.
+At 6133646f 15 failed and one passed. At 01236aee only the two new
+duplicate-key cases failed. All 53 checkout tests in this file passed
+after the fix.
+
+- D023/D264/D421/D512 (291–338). Both HTTP implementations returned
+  200 on failed drain and undrain publication. Fixed runs returned 503,
+  preserved the previous bytes and recovered after retry and restart.
+- D265/D423/D513 (347–415). Baseline concurrent writers lost one drain,
+  stale shutdown dropped another and a stale pending change undid a
+  child process undrain. The unrelated pending change case passed before
+  and after. Fixed runs reopened the expected worker sets.
+- D266/D422 (381–389). The baseline failed startup validation checks
+  for truncated, unreadable and malformed state. Fixed runs rejected all.
+- D422/D512 follow-up (532–547). Repeated drained or worker keys produced
+  false success at 01236aee. Both now preserve the file, keep the worker
+  locally drained, return 503 and reject restart. Both inventory pins and
+  release directories match the new gateway digest. Deployment pending.
