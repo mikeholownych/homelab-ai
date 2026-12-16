@@ -439,3 +439,22 @@ passed 27 cases with 53 deselected. The installed role matches D037 and
 D039. Its only difference from the tested role is the missing proxy
 bypass in both curl branches at roles/inference_service/tasks/main.yml:219–225.
 Include D038 in the next controller promotion before enabling this role.
+
+### Worker controller publication at 1524157d
+
+The two reconciliation services now load workers-1524157d.release-du8vlyyw.
+This resolves the D038 publication item above. The five backported roles
+match b7dcaba4, including the Loom reload guard, direct inference,
+container and Strata probes, and strict SYCL response validation.
+The isolated Strata run initially lacked inventory. With the snapshot
+inventory and filters linked, all eight tests passed using
+`python -m pytest tests/test_strata_worker_contract.py -q --tb=short -W error`.
+
+Snapshot validation and the readiness receipt matched both gateway CAs.
+The console binary matched ef5ea3de. Both rendered units passed
+`systemd-analyze --user verify` and differed only in revision and path.
+Ansible installed them under both snapshot locks. After daemon-reload,
+`systemctl --user show` confirmed both working directories and loaded
+states. Both timers were enabled and active. All seven backup and watchdog
+unit checksums matched. No worker restart or manual reconciliation was
+requested. Live worker behavior and independent acceptance remain open.
