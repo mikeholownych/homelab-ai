@@ -4770,3 +4770,25 @@ This resolves the incomplete 150-second run. The localhost fixtures
 copy the production play and substitute roles (tests/test_candidate_failure_execution.py:25–45).
 Controller interruption and explicit recovery were exercised locally
 (lines 310–345). Fresh live baseline and restoration receipts remain open.
+
+### B04 synthetic Vault Raft recovery on 16 December 2026
+
+The Vault 2.1.1 archive matched roles/vault_server/defaults/main.yml:5–9
+and the executable matched the SHA-256 recorded above for vault-vm.
+A disposable Ubuntu 6.8.0-155-generic initramfs guest reported only lo.
+The guest used two sequential single-node Vault servers with distinct
+empty Raft directories, independent single-share initialization and
+loopback HTTP. Both reported sealed after initialization and became
+active after unseal. The source wrote a KV marker, saved a snapshot,
+overwrote the marker and read back the new value before shutdown.
+The target accepted the synthetic snapshot via snapshot-force, resealed,
+then accepted the source unseal key. The health endpoint returned HTTP
+success with initialized true, sealed false and standby false. Reading
+the marker with the source token returned the original value.
+Only phase names and the PASS-restored result were emitted by the drill.
+
+`timeout 210 qemu-system-x86_64 -accel tcg -cpu max -smp 2 -m 3072 -nodefaults -nic none -display none -serial stdio -no-reboot -kernel os/boot/vmlinuz-$(uname -r) -initrd initrd -append 'console=ttyS0 quiet panic=1'`
+exited zero with the temporary fixture. This exercises Vault mechanics only.
+Production recovery still needs the approved VM, persistent storage, TLS,
+custodian ceremony, real backup and application, policy, auth and audit
+checks in docs/security/issue-4-vault-gap-and-design.md:111–123.
