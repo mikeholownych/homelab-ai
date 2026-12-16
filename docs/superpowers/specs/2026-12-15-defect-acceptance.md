@@ -3788,3 +3788,23 @@ firing and trace handling, recurrence after restart and retention of active
 incidents during rotation. The replay used local dependencies, an in-process
 HTTP client and disposable state. No live webhook was sent. Independent
 review and confirmation at the next gateway release remain open.
+
+### B02 installed evidence module replay on 16 December 2026
+
+For D027, D268–D271 and D383–D386, read-only Ansible checks on both
+gateways found an accepted last.json with target_release equal to RELEASE_ID
+and the running process directory name (442f1a78). Gateway PIDs stayed
+unchanged through inspection. Each fetched orchestrator_runtime/evidence.py
+matched 61772d1d byte for byte and had SHA-256
+`7152992c2b1cea0b6e224877795427d05d069b5d8efa0d2e6686195bbbf7a4c0`.
+
+Each host had a separate local replay directory with the fetched module,
+an empty package initializer and an unchanged copy of
+tests/test_evidence_continuity.py:1–260. With HOME and PYTHONPATH set
+to that directory, the controller virtual environment ran
+`python -m pytest test_evidence_continuity.py -q --tb=short -W error`.
+All 13 cases passed separately for T5820 and MS-S1, including torn and
+unterminated tails, rotation interruptions, ordered streaming and concurrent
+processes sharing a head. All faults used disposable files. No production
+chain was read or changed. This check covers the module and receipt only.
+Full release verification at promotion and independent review remain open.
