@@ -2222,3 +2222,26 @@ cases failed. Exclude the two newer live-clock API cases at that revision.
 At 036f8e35 those ten passed but both cancelled legacy renewal clock
 steps failed. At 63a62a4e all twelve passed. The subsequent mixed-version
 renewal fix has separate evidence in B05. Installed recovery remains open.
+
+### B06 D514–D517 activation recovery replay at 07f8c74c
+
+Use tests/test_gateway_activation_journal.py from 07f8c74c with each
+revision of roles/orchestrator_gateway/files/gateway-activation.py in
+a temporary tree. Run
+`python -m pytest tests/test_gateway_activation_journal.py -q --tb=short -k 'first_install or async_same_release or delayed_restore or malformed_history'`.
+All 11 selected cases failed at 6133646f and passed at e196fbe.
+The full journal file passed all 51 cases at 07f8c74c.
+
+- D514 (lines 302–330) reported a completed stop while active and lost
+  the timeout journal. The fixed helper waits for inactivity and retains
+  pending state on timeout.
+- D515 (lines 333–354) reported restoration before the invocation changed.
+  Replay verifies a single restart and eventual recovery after timeout.
+- D516 (lines 358–379) accepted both content and permission drift.
+  Both cases now require baseline repair before recovery completes.
+- D517 (lines 383–392) failed on truncated, null, array and deeply nested
+  history. Recovery now replaces each with the pending transaction receipt.
+  The selector also matched two impossible stopped_first_install receipts.
+
+These runs simulate service transitions. Installed acceptance and independent
+review remain separate.
