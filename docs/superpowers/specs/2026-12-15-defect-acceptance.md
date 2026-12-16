@@ -3283,3 +3283,23 @@ passed all 33 tests in the checkout and staged archive. Both host release
 IDs passed gateway-artifact.py --verify-stage with digest
 8cf2764a7a7e1b719283e79aeedb0f5c2bccbd43a3e5ed1bd8b8ee7f064c6fc5.
 Manifest verification passed after testing. Deployment and independent review remain open.
+
+### B22 D456–D462 observability replay at f1dded10
+
+With current inventory and fixtures, the archived 6133646 observability
+role and examples failed all eight checks selected by -k 'workers_healthy
+or energy_scrapes or deployed_host_rules or gateway_outage or outage_notifier
+or worker_down or example_scrapes or promtool_unit'. Isolating each of
+AihostWorkerEngineStatsMissing and AihostMetricsFileStale in its own rule
+group with observability/prometheus/tests/aihost.rules.test.yml:338–383
+gave empty alerts at eight minutes on 6133646 and the expected warning
+for instance a only on current rules.
+
+promtool check rules observability/prometheus/rules/aihost.rules.yml
+accepted 44 rules. promtool test rules observability/prometheus/tests/aihost.rules.test.yml
+passed including distinct 2 and 30 degree headroom and one critical alert.
+PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/pytest tests/test_observability_as_code.py -q --tb=short
+passed all 21 tests including dashboard generation parity, host identity,
+current versus retired services, loopback notifier and local reload retry
+(tests/test_observability_as_code.py:116–131,210–406). This replay did
+not exercise live delivery or independent review.
