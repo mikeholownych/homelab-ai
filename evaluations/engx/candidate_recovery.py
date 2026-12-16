@@ -97,7 +97,7 @@ def complete_probes(probes: object, replaced: object) -> bool:
     return not pending
 
 
-def evidence_digest(path: Path) -> str | None:
+def evidence_digest(path: Path, probe_id: str | None = None) -> str | None:
     """Require the production verifier's decisions and restoration comparison inputs."""
     if path.is_symlink() or not path.is_file():
         return None
@@ -106,6 +106,8 @@ def evidence_digest(path: Path) -> str | None:
         data = json.loads(raw)
         if not isinstance(data, dict) or not all(data.get(key) is True for key in (
                 "appliance_verified", "tls_verified", "production_verified")):
+            return None
+        if probe_id is not None and data.get("probe_id") != probe_id:
             return None
         if not all(isinstance(data.get(key), str) and data[key].strip()
                    for key in ("kernel", "gateway_release", "registry_sha256")):
@@ -290,10 +292,12 @@ def execute(args) -> int:
         transition("prepared" if args.action == "run" else "recovering")
         if args.action == "run" and record["baseline_playbook"]:
             transition("baseline")
-            baseline_rc = play(record["baseline_playbook"], {"verification_stage": "baseline"})
+            baseline_probe = uuid.uuid4().hex
+            baseline_rc = play(record["baseline_playbook"], {"verification_stage": "baseline",
+                                                             "verification_probe_id": baseline_probe})
             if not baseline_rc and production_verifier(root, record["verify_playbook"]):
                 baseline = state / record["run_id"] / "baseline.json"
-                record["baseline_sha256"] = evidence_digest(baseline)
+                record["baseline_sha256"] = evidence_digest(baseline, baseline_probe)
                 if not record["baseline_sha256"]:
                     baseline_rc = 65
             record["baseline_returncode"] = baseline_rc
@@ -339,9 +343,11 @@ def execute(args) -> int:
             if production and (not expected or evidence_digest(baseline) != expected):
                 verified = 65
             else:
-                verified = play(record["verify_playbook"], {"candidate": record["candidate"]})
+                restored_probe = uuid.uuid4().hex
+                verified = play(record["verify_playbook"], {"candidate": record["candidate"],
+                                                          "verification_probe_id": restored_probe})
                 if production and not verified and (
-                        not verified_evidence(evidence) or evidence_digest(baseline) != expected):
+                        not evidence_digest(evidence, restored_probe) or evidence_digest(baseline) != expected):
                     verified = 65
             record["verify_returncode"] = verified
             if verified:

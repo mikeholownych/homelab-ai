@@ -572,3 +572,24 @@ round trip passed, as did checking the three historical completion fields
 with the MiniCPM5 model supplied separately. Neither establishes current
 live availability. The 21a50940 pre-swap baseline failed with HTTP 503
 during lead inference. No candidate was deployed.
+
+### Reject replay across verification attempts
+
+Generate a fresh probe ID for each baseline and restored invocation,
+including every retry of the same transaction. Include it in the actual
+inference prompt and verifier output. A copied baseline or prior restored
+receipt must fail even if written after the archive step and accompanied
+by a successful Ansible recap. Keep the original baseline digest pinned.
+
+XERJ b12candidate043819 search execute located candidate_recovery.py:71
+in the reference snapshot. At d60332e0 replaying baseline bytes as a new
+restored receipt returned 0 instead of 3. The controller now compares
+the per-invocation ID at evaluations/engx/candidate_recovery.py:110,
+passed through playbooks/verify_candidate_restoration.yml:85 into the
+prompt and result at evaluations/engx/verify_production_gateway.py:65,83.
+The transaction test rejects both a baseline copy and a previous retry's
+receipt before accepting a fresh one. With .venv/bin first on PATH,
+pytest tests/test_candidate_recovery_transaction.py -q --tb=short passed
+20 tests and 22 subtests. Two offline renders with simulated HTTP produced
+six distinct request hashes. This covers replay of unchanged evidence
+under the trusted verifier assumption. No live probes were sent.

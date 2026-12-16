@@ -80,7 +80,8 @@ def main():
             raise RuntimeError(json.dumps(evidence, sort_keys=True))
         completions.append(evidence)
     print(json.dumps({**appliance, "gateway_workers": workers, "replaced_model": replaced["model"],
-                      "completions": completions, "tls_verified": True, "production_verified": True}))
+                      "probe_id": probe_id, "completions": completions,
+                      "tls_verified": True, "production_verified": True}))
 
 
 if __name__ == "__main__":
