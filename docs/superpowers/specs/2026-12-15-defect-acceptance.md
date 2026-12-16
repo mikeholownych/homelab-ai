@@ -4359,3 +4359,20 @@ The pinned role matched main at `f8c0d342`.
 passed all 80 cases. Credential restart intent, model identity, direct
 HTTP readiness and failed retirement were exercised in fixtures. No
 enabled worker in this role required a live model probe. No services changed.
+
+### B12 D413–D415 candidate cleanup on 16 December 2026
+
+The active T5820 controller snapshot matched 74aee9ef byte for byte for
+playbooks/candidate.yml, roles/llama_cpp_container/tasks/main.yml and
+inventory/production/host_vars/ai-5820-01.yml. Candidate profiles, retired
+names and production workers matched 6a96898f. Read-only Ansible checks
+of all five profile units and both retired units from inventory lines
+755–960 found LoadState=not-found, ActiveState=inactive, MainPID=0 and
+no file or symlink under /etc/systemd/system for each.
+
+The whole file reached 150 seconds after seven dots (exit 124).
+`PATH="$PWD/.venv/bin:$PATH" timeout 150 .venv/bin/python -m pytest tests/test_candidate_failure_execution.py -q --tb=short -W error -k 'invalid_lender or gateway_count or production_profiles or candidate_retirement'`
+passed four tests and nine subtests with eleven deselected. Stop failures,
+inactivity checks and gateway counts during rescue were exercised in
+fixtures. The live observation establishes current cleanup only. Fresh
+baseline and restoration receipts remain outstanding.
