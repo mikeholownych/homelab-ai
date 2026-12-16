@@ -533,3 +533,22 @@ were incorrectly accepted (lines 479–509). Applying only 3308f81a passed
 all 30, independently of the B20 duration fix. Proposed dcc81851 passed
 all 30 too. This used simulated responses. Controller promotion and
 independent review remain open.
+
+### D481–D482 synthetic canary replay on 16 December
+
+The active user timer invokes aihost-synthetic-canary.service. Its configured
+~/.local/bin/synthetic-canary and sibling aihost-status resolved to checkout
+scripts matching 8f2d2ac0 byte for byte. The last recorded service exit was
+0 at 08:49:17 UTC. This records service status only. No cycle was triggered.
+
+Ran `python -m pytest tests/test_aiops.py -q --tb=short -W error -vv -k 'canary or ping_requires'`
+with isolated homes and fixture responses. The reconciliation snapshot
+13a4a7a7 passed 28 of 41. Applying only 3967c0c4 cleared all 12 contradictory
+text and tool cases at tests/test_aiops.py:922–946. The remaining interrupted
+write failure at line 949 belongs to D480. Adding 25e7f1d3 reproduced the
+installed script exactly. Copies of the installed commands passed all 41,
+including completion, frame boundaries and conflicting finish checks at
+lines 391–423 and 796–836. No reinstall of these commands was needed.
+
+All 41 B21 reports have replay evidence. Promotion of the other controller
+tools and independent review remain open.
