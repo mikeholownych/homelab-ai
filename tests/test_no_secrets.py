@@ -1387,9 +1387,20 @@ class RuntimeCredentialTests(unittest.TestCase):
             envelope = root / "aihost-grafana.cred"
             self.assertEqual("sealed", seal().stdout.strip())
             original = envelope.read_bytes()
+            pending = root / "live.reload-pending"
             for name in ("admin.env", "renderer.env"):
                 (stage / name).write_text("fixture")
                 (stage / name).chmod(0o600)
+            self.assertEqual("sealed", seal().stdout.strip())
+            handlers = yaml.safe_load((REPO_ROOT / "roles/observability/handlers/main.yml").read_text())
+            ack = next(t for t in handlers if t["name"] == "Confirm Grafana credential activation")
+            self.assertIn("observability_restart_results is succeeded", ack["when"])
+            self.assertIn(ack["name"], tasks[-1]["block"][-1]["notify"])
+            script = ack["ansible.builtin.shell"].replace("/run/aihost-observability", str(active))
+            for generation in ("stale", str(stage)):
+                subprocess.run(["bash", "-c", script], check=True, capture_output=True, timeout=5,
+                               env={"PATH": os.defpath, "PUBLISHED_STAGE": generation})
+                self.assertEqual(pending.exists(), generation == "stale")
             self.assertEqual("", seal().stdout)
             for name in ("admin.env", "renderer.env"):
                 (stage / name).write_text("changed fixture")
@@ -1408,6 +1419,14 @@ class RuntimeCredentialTests(unittest.TestCase):
             extra.unlink()
             for name in ("admin.env", "renderer.env"):
                 self.assertEqual((active / name).read_text(), "fixture")
+            normal = command
+            command = command.replace("os.replace(archive, target)", "os.replace(archive, target); os._exit(77)")
+            self.assertEqual(77, seal().returncode)
+            command = normal
+            self.assertNotEqual(original, envelope.read_bytes())
+            for name in ("admin.env", "renderer.env"):
+                self.assertEqual((active / name).read_text(), "fixture")
+            self.assertTrue(pending.is_file())
             self.assertEqual("sealed", seal().stdout.strip())
             self.assertNotEqual(original, envelope.read_bytes())
             for name in ("admin.env", "renderer.env"):

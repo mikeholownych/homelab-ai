@@ -3,6 +3,7 @@
   ansible.builtin.systemd_service:
     name: "{{ item.name }}.service"
     state: restarted
+  register: observability_restart_results
   loop:
     - {name: aihost-observability-victoriametrics, enabled: "{{ observability_vm_enabled | default(true) | bool }}"}
     - {name: aihost-observability-vmalert, enabled: "{{ observability_vmalert_enabled | default(true) | bool }}"}
@@ -31,3 +32,30 @@
     path: "{{ observability_config_dir }}/.gateway-reload-pending"
     state: absent
   listen: Apply gateway recording rules
+
+# Handlers execute in definition order. Only acknowledge the generation
+# whose notification ran after the service restart loop succeeded.
+- name: Confirm Grafana credential activation
+  ansible.builtin.shell: |
+    set -euo pipefail
+    live=/run/aihost-observability
+    exec 9>"$live.lock"
+    flock -n 9
+    if test -f "$live.reload-pending" && test "$(cat "$live.reload-pending")" = "$PUBLISHED_STAGE"; then
+      rm -- "$live.reload-pending"
+      echo acknowledged
+    fi
+  args:
+    executable: /bin/bash
+  environment:
+    PUBLISHED_STAGE: "{{ vault_secrets_stage.path }}"
+  register: observability_credential_ack
+  changed_when: "'acknowledged' in observability_credential_ack.stdout_lines"
+  when:
+    - observability_install_enabled | default(false) | bool
+    - observability_stack_status == 'commissioned'
+    - observability_grafana_enabled | default(true) | bool
+    - observability_restart_results is defined
+    - observability_restart_results is succeeded
+    - observability_restart_results is not skipped
+    - not ansible_check_mode
