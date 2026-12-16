@@ -368,3 +368,22 @@ absence of unexpected GPUs, GPU memory, Level Zero, dual PCI address correlation
 Resizable BAR, above-4G decoding, PCIe link health and memory capacity passed.
 PSU inventory remained informational and not tested. No host configuration
 changed. This classification does not exercise inference or commissioning.
+
+### MS-S1 hardware classification on 16 December 2026
+
+The a9144051 controller collector, classifier and MS-S1 profile matched
+8097cec0 byte for byte. From that snapshot, with p=/tmp/ms-hw.pJJ1tlY4,
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml "$p/check.yml" --limit ai-ms-s1-max-01`
+ran the collector once. The sole changed task wrote private controller
+files (0600 in a 0700 directory). No host configuration changed.
+
+`.venv/bin/python roles/hardware_validation/files/classify_hardware.py --profile "$p/expected.json" --observed "$p/observed.json" --output-dir "$p/out"`
+exited zero with simulated=false and 13 passes. ROCm reported gfx1151
+as GPU with 61.3 GiB and aie2p as DSP. The GPU driver, render node,
+amdxdna module and /dev/accel/accel0 checks passed
+(roles/hardware_validation/files/classify_hardware.py:273–328,
+profiles/hardware/ms_s1_max_strix_halo.yml:71–74). Above-4G decoding,
+Resizable BAR and PCIe link checks were inapplicable to this integrated
+GPU. Optional PSU telemetry remained untested. This verifies physical
+classification for D077 and D208–D212, excluding inference and aggregate
+report publication.
