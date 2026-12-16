@@ -99,3 +99,13 @@ Reject duplicate object keys at every depth before a provider response can repla
 ### D311, D360 and D434 nested argument integrity
 
 The JSON string inside function.arguments must reject duplicate keys at any depth, nonfinite numeric overflow and values beyond parser recursion or integer limits. Return 502 with no tool delivery or held admission slot. Preserve deadline tests when provider decoding supplies keyword arguments. XERJ ahb07drain82173 located the historical runtime call site at runtime.py:2081. Current repair at orchestrator_runtime/runtime.py:2392–2397 precedes validation at :93 and :2546.
+
+### Tool argument replay on 16 December 2026
+
+In the [B10 runtime replay](2026-12-15-b10-lifecycle.md#d428-and-d429-transport-replay-on-16-december-2026),
+installed source 442f1a78 returned ok for duplicate nested keys and numeric
+overflow. A 5,000-digit integer and 10,000 nested arrays returned no
+http_status. These four cases failed with and without the isolated
+transport patch. Proposed source 8cf2764a passed all 13 parameter cases
+at tests/test_orchestrator_runtime.py:1446–1462, including HTTP 502,
+zero published chunks and no retained slot. This was an offline replay.
