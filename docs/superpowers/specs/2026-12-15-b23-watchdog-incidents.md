@@ -78,3 +78,26 @@ delivery and reuse that identity through retries and resolution. Publish
 new timestamps by replacement as for delivery acknowledgments. Scoped XERJ
 lookup missed cycle. Checked scripts/synthetic-canary:153–177 and
 tests/test_aiops.py:552–565 locally.
+
+### D220–D226, D473–D476 and D480 replay on 16 December
+
+Ran the same test file in isolated controller and proposed archives.
+
+```sh
+python -m pytest tests/test_aiops.py -q --tb=short -W error -vv -k 'delayed_firing or changed_cause or health_503 or recovery_requires or truncated or retry_dispatch or failed_push or busy_cli or triage_failures or failure_notification or dispatch_rejects or canary_replays or canary_recovers or local_notification or remediation_policy or failed_remediation or loop_'
+```
+
+Controller 13a4a7a7 passed 31 cases. Its only failure was an IndexError
+after an interrupted first canary write. Revision abfd9872 passed all 32
+with 59 deselected. The recovery fixture confirms persistence before
+delivery and one start time across two firing attempts and resolution
+(tests/test_aiops.py:949–969, scripts/synthetic-canary:153–177).
+The selection also covered delayed events, changed causes, notification
+and dispatch retries, worker eligibility, audit truncation and preserved
+budgets during contention (tests/test_aiops.py:543–700,746–795,841–923).
+
+The installed aiops-loop, aiops-remediate, aiops-rca and synthetic-canary
+links resolved to the passing checkout scripts. Both user timers were
+active. The loaded loop and canary services used those links and last
+exited zero at 09:20:26 and 09:19:22 UTC respectively. No live fault or
+remediation was triggered by the replay. Independent review remains open.
