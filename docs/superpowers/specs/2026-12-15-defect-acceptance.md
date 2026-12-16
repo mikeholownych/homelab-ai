@@ -3667,3 +3667,20 @@ seconds. A subsequent evaluation at the same requested timestamp returned
 from the requested timestamp near the live edge. This check establishes
 telemetry presence only. It does not identify the running process or
 qualify the gateway inference path.
+
+### B22 Loom scrape-age rollout on 16 December 2026
+
+At e67f426e the Grafana-only Ansible run saved the installed host dashboard
+(SHA-256 66015e861125dfb1e9ee73de9779f68be77be86f2ac28d5e0f1aa47f76f96593),
+checked it against the prior revision, replaced the dashboard and verified
+the installed checksum. Six tasks succeeded. Only the age panel changed.
+After the provisioning interval, the Grafana resource contained the
+calculateField subtraction and millisecond unit from
+observability/tools/build_dashboards.py:298–313.
+
+One three-minute VictoriaMetrics query using the stored target returned
+13 samples. Replaying the stored field selection and subtraction against
+the plotted timestamps gave ages in seconds of 48, 63, 18, 33, 48, 63,
+18, 33, 48, 63, 17, 32 and 47. All nine unchanged-attempt intervals
+advanced by 15 seconds and three new attempts reset the age. This checks
+the stored settings and live data. Browser rendering remains unverified.
