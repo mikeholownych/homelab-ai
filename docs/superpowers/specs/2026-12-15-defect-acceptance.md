@@ -4214,3 +4214,18 @@ credential rotation. Lines 665–818 check telemetry against strict health,
 queue totals, record ownership and administrative reload behavior. The tests
 used temporary loopback servers and in-process ASGI with fixture clients.
 Production credentials were unchanged.
+
+### B17 installed runtime failure on 16 December 2026
+
+**Open for D311, D360 and D434.** Both installed gateways at `f28f04da`
+passed 167 of 169 cases in `tests/test_orchestrator_runtime.py` from
+`0efb95d4`. Each replay verified 48 hashes before running isolated fixtures.
+At lines 1446–1462, `test_unusable_call_identity_or_arguments[calls12]`
+returned `ok` for an argument containing 10,000 nested arrays. The contract
+requires a blocked result, HTTP 502 and no delivered chunks. The first
+status assertion failed, so the later assertions remain unverified.
+The local pass does not establish this behavior on the installed interpreters.
+
+Separately, the schema test failed to import `rpds.rpds` from the temporary
+controller dependency bundle. Deployment schema validation remains unverified
+in this replay. Neither test sent production inference requests.
