@@ -41,7 +41,7 @@
   check_mode: false
   failed_when: >-
     os_tuning_sysctl_active.rc != 0
-    or (os_tuning_sysctl_active.stdout | trim | int) != (item.value | int)
+    or (os_tuning_sysctl_active.stdout | trim) != (item.value | string)
   when:
     - os_tuning_apply_mutations | bool
     - not ansible_check_mode

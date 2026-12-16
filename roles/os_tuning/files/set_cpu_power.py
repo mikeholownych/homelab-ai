@@ -10,7 +10,7 @@ Exit codes:
   4  (--validate only) active state does not match the requested values
   5  requested attribute does not exist on this platform (e.g. no EPP on
      CPUs without amd-pstate/intel_pstate support) - recorded, never fatal
-  1  hard failure (permission denied, write error, no cpufreq at all)
+  1  hard failure (CPU discovery failed, permission denied, write error, no cpufreq at all)
 """
 
 import argparse
@@ -44,7 +44,7 @@ def apply_to_cpus(attribute, value, validate_only):
     cpus = online_cpus()
     if not cpus:
         print(json.dumps({"status": "unavailable", "reason": "online CPU list unavailable or invalid"}))
-        return 1 if attribute == "scaling_governor" else 5
+        return 1
     missing_attribute = False
     for cpu in cpus:
         attribute_path = cpu / "cpufreq" / attribute
