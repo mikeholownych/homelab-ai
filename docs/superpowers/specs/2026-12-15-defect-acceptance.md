@@ -2841,3 +2841,18 @@ keys at any depth. Both cases passed on replay with no receipt.
 passed 21 tests including registration counts, release checks, replaced model
 coverage, identity and drain validation with simulated services and HTTP.
 Live recovery and independent review remain outstanding.
+
+### B12 D413–D415 candidate rollback replay at 8fb9d47
+
+At 333dd729 test_invalid_lender_fails_before_any_role dispatched both
+fixture roles for a GPU 1 lender and GPU 0 candidate. Their files caused
+three subsequent subtest failures. The mismatch now runs last.
+playbooks/candidate.yml:49–53 checks GPU identity for deployment only.
+All five invalid lender subtests passed on replay.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 240 .venv/bin/python -m pytest tests/test_candidate_failure_execution.py -q --tb=short -W error`
+passed 15 tests and 15 subtests in 226.11s. Local role doubles checked
+gateway counts through rescue, inventory profiles and retired unit names,
+and retained unit files for failed stops or missing or active status
+(tests/test_candidate_failure_execution.py:110–172,199–217).
+No live swap. Controller rollout and independent review remain open.
