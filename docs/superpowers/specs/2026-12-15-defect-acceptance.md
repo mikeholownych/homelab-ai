@@ -2517,3 +2517,24 @@ and passed the actual request header to the runtime. The fixed watchdog
 received a conflict, preserved pending recovery, then retired the stale
 record without releasing the replacement drain. All 51 checkout cases
 passed. Controller rollout and installed verification remain pending.
+
+### B09 provider and queue replay through 2dd2361f with updated ordering control
+
+Export orchestrator_contract, orchestrator_gateway and orchestrator_runtime
+with tests/fake_llama.py, tests/test_orchestrator_runtime.py and the updated
+tests/test_gateway_platform.py. Run
+`python -m pytest tests/test_gateway_platform.py -q --tb=short -k 'provider_send_enforces or provider_rechecks_budget or provider_close_error or waiting_request_rechecks or disjoint_waiter or priority_then'`.
+Eight failed and three passed at 6133646f. All eleven passed at
+345bf96a and 2dd2361f.
+
+- D303/D304 (980, 1000, 1335). The baseline accepted a pre-cancelled
+  request and a 60 ms response against a 20 ms deadline. Cancellation
+  and deadline expiry during connection construction also went unnoticed.
+  Close errors masked both terminal outcomes. Fixed runs prevented
+  dispatch on pre-send cancellation or expiry and retained terminal
+  exceptions. Active requests and ordinary close errors passed throughout.
+- D337 (929). The baseline completed on a worker marked unhealthy while
+  waiting. Fixed runs sent no requests to that worker.
+- D340 (265, 955). The baseline timed out despite an eligible idle worker.
+  Both fixed runs used the idle worker. All three revisions passed the
+  synchronized competing-ticket control, including same-client FIFO.

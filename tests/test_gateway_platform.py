@@ -263,31 +263,37 @@ def test_queue_full_and_max_wait_return_429_with_retry_after(fakes, tmp_path):
 
 
 def test_priority_then_fair_share_then_arrival_order():
+    from concurrent.futures import ThreadPoolExecutor
+
     controller = AdmissionController(queue_max=10, max_wait_seconds=5)
     controller.set_slots("w", 1)
     assert controller.acquire(controller.new_ticket("p"), lambda: ["w"]) == "w"  # occupy the only slot
-    order: list[str] = []
+    order: list[int] = []
     tickets = [controller.new_ticket("p", priority="background", client_id="a"),
                controller.new_ticket("p", priority="interactive", client_id="a"),
                controller.new_ticket("p", priority="interactive", client_id="a"),
                controller.new_ticket("p", priority="interactive", client_id="b")]
 
-    def wait(ticket, label):
-        controller.acquire(ticket, lambda: ["w"])
-        order.append(label)
-        time.sleep(0.05)
+    def wait(ticket, ready):
+        def eligible():
+            ready.set()
+            return ["w"]
+
+        controller.acquire(ticket, eligible)
+        order.append(ticket.seq)
         controller.release("w", ok=True)
 
-    threads = [threading.Thread(target=wait, args=(t, f"{t.priority}:{t.client_id}:{t.seq}")) for t in tickets]
-    for thread in threads:
-        thread.start()
-        time.sleep(0.05)
-    controller.release("w", ok=True)
-    for thread in threads:
-        thread.join()
-    # interactive before background; client "a" was already served once, so "b" goes before a's second request
-    assert [o.split(":")[0] for o in order] == ["interactive", "interactive", "interactive", "background"]
-    assert order[1].split(":")[1] == "b"
+    with ThreadPoolExecutor(len(tickets)) as executor:
+        ready = [threading.Event() for _ in tickets]
+        futures = [executor.submit(wait, ticket, event) for ticket, event in zip(tickets, ready)]
+        try:
+            assert all(event.wait(2) for event in ready)
+        finally:
+            controller.release("w", ok=True)
+        for future in futures:
+            future.result(timeout=5)
+    # Interactive before background, with b served between a's two FIFO requests.
+    assert order == [tickets[i].seq for i in (1, 3, 2, 0)]
 
 
 def test_deadline_expires_while_queued_with_504(fakes, tmp_path):
