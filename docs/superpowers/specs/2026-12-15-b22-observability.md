@@ -300,3 +300,20 @@ both hosts. Each reported six successful tasks, one change and zero
 failures. Both installed hashes matched the passing revision above, with
 root ownership and mode 0755. No worker was restarted or live validation
 workload run.
+
+### D452–D455 gateway telemetry replay on 16 December
+
+Ran pytest with `tests/test_client_telemetry_api.py -q --tb=short -W error -vv`
+in separate archives of 13a4a7a7 and 92fef31f using the same controller
+host variables. Verified that the ASGI, runtime, telemetry, client and
+test modules loaded from each archive.
+
+The controller passed 11 of 12 telemetry cases and 29 of 33 overall.
+It reported fresh engine data before the first sample (D455). The other
+three failures covered invalid registry, identity and quota reloads in B19.
+The proposed revision passed all 33. The telemetry cases cover strict
+health, drained and stale workers, queue totals, stopped workers and
+engine freshness (tests/test_client_telemetry_api.py:665–760,818–826).
+The fix in 58a95ff4 (orchestrator_runtime/telemetry.py:630–643) withholds
+missing observations while preserving healthy worker availability.
+Gateway promotion, installed verification and independent review remain open.
