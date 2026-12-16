@@ -159,10 +159,18 @@ def kernel_oom_count(since: str) -> int | None:
 
 
 def snapshot(since: str | None = None) -> dict:
-    result = run(["systemctl", "show", "aihost-orchestrator-gateway.service",
-                  "-p", "ActiveState", "-p", "SubState", "-p", "MainPID",
-                  "-p", "MemoryCurrent", "-p", "MemoryMax", "-p", "TasksCurrent", "-p", "ControlGroup"])
-    unit = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+    unit = {}
+    unit_error = None
+    try:
+        result = run(["systemctl", "show", "aihost-orchestrator-gateway.service",
+                      "-p", "ActiveState", "-p", "SubState", "-p", "MainPID",
+                      "-p", "MemoryCurrent", "-p", "MemoryMax", "-p", "TasksCurrent", "-p", "ControlGroup"])
+        if result.returncode:
+            unit_error = f"exit {result.returncode}"
+        else:
+            unit = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        unit_error = type(error).__name__
     health, health_error = None, None
     try:
         raw = json.loads(monitoring_read("/health?strict=true"))
@@ -188,7 +196,7 @@ def snapshot(since: str | None = None) -> dict:
     cgroup_events = {}
     for name in ("memory.current", "memory.max", "memory.events"):
         try:
-            cgroup_stats[name] = (cgroup / name).read_text().strip()
+            cgroup_stats[name] = (cgroup / name).read_text().strip() if unit.get("ControlGroup") else None
         except OSError:
             cgroup_stats[name] = None
     for line in (cgroup_stats.get("memory.events") or "").splitlines():
@@ -198,15 +206,19 @@ def snapshot(since: str | None = None) -> dict:
                 cgroup_events[fields[0]] = int(fields[1])
             except ValueError:
                 continue
-    timer = run(["systemctl", "is-active", "aihost-gateway-activation-recovery.timer"])
+    try:
+        timer = run(["systemctl", "is-active", "aihost-gateway-activation-recovery.timer"])
+        timer_state = timer.stdout.strip() if not timer.returncode else None
+    except (OSError, subprocess.TimeoutExpired):
+        timer_state = None
     oom_matches = kernel_oom_count(since) if since else None
     return {"captured_utc": datetime.now(timezone.utc).isoformat(), "host": os.uname().nodename,
-            "unit": unit, "health": health, "health_error": health_error,
-            "release": release_metadata(),
+            "unit": unit, "unit_error": unit_error, "health": health, "health_error": health_error,
+            "release": release_metadata() if not unit_error else {"available": False, "reason": unit_error},
             "host_memory_kib": memory, "host_cpu_stat": cpu_stat, "gpu": gpu_metrics(),
             "gateway_cgroup": cgroup_stats, "gateway_cgroup_events": cgroup_events,
             "gateway_metrics": gateway_metrics(),
-            "recovery_timer": timer.stdout.strip(), "kernel_oom_message_count_since_test_start": oom_matches}
+            "recovery_timer": timer_state, "kernel_oom_message_count_since_test_start": oom_matches}
 
 
 def recovery(failure_time: str, timeout_seconds: int, interval_seconds: int, stable_samples: int) -> dict:

@@ -254,3 +254,40 @@ def test_idle_gates_reject_coerced_scheduler_values():
             assert not passed(workers=value)
         for value in (1, "false", False, None):
             assert not passed(ready=value)
+
+
+def test_failed_service_observation_breaks_recovery_streak():
+    healthy = subprocess.CompletedProcess([], 0, "ActiveState=active\n", "")
+    health = b'{"ready":true,"scheduler":{"active_work":0,"queued_work":0}}'
+    for failed in (subprocess.CompletedProcess([], 1, healthy.stdout, "diagnostic"),
+                   subprocess.TimeoutExpired("systemctl", 10), OSError("missing")):
+        clock = [0]
+        with patch.object(observer, "run", side_effect=[healthy, healthy, failed, healthy, healthy, healthy]), \
+                patch.object(Path, "read_text", return_value=""), \
+                patch.object(observer, "monitoring_read", return_value=health), \
+                patch.object(observer, "gpu_metrics"), patch.object(observer, "gateway_metrics"), \
+                patch.object(observer, "release_metadata"), \
+                patch.object(observer.time, "monotonic", side_effect=lambda: clock[0]), \
+                patch.object(observer.time, "sleep", side_effect=lambda delay: clock.__setitem__(0, clock[0] + delay)):
+            result = observer.recovery("2026-01-01T00:00:00Z", 3, 1, 2)
+        assert not result["recovered"]
+        assert result["stable_samples_observed"] == 1
+        assert len(result["samples"]) == 3
+        interrupted = result["samples"][1]
+        assert interrupted["unit"] == {}
+        assert interrupted["release"]["available"] is False
+        assert all(value is None for value in interrupted["gateway_cgroup"].values())
+        assert interrupted["unit_error"] in {"exit 1", "TimeoutExpired", "OSError"}
+
+
+def test_failed_timer_inspection_cannot_report_active():
+    unit = subprocess.CompletedProcess([], 0, "ActiveState=active\n", "")
+    for timer in (subprocess.CompletedProcess([], 1, "active\n", ""), subprocess.TimeoutExpired("systemctl", 10)):
+        with patch.object(observer, "run", side_effect=[unit, timer]), \
+                patch.object(Path, "read_text", return_value=""), \
+                patch.object(observer, "monitoring_read", side_effect=OSError), \
+                patch.object(observer, "gpu_metrics"), patch.object(observer, "gateway_metrics"), \
+                patch.object(observer, "release_metadata"):
+            sample = observer.snapshot()
+        assert sample["unit"]["ActiveState"] == "active"
+        assert sample["recovery_timer"] is None

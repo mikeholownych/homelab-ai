@@ -625,3 +625,12 @@ must reject duplicate host rows, including skipped duplicates, and changed
 or ignored counts exceeding ok. Unparseable counts must fail verification
 without aborting recovery. Reset duplicate tracking at each recap header.
 A repeated production baseline hostname must stop before deployment.
+
+### D152 recovery requires successful service observation
+
+XERJ b12obs15088423 located recovery at gateway_breakpoint_observe.py:192.
+In evaluations/engx/gateway_breakpoint_observe.py:161–165 and 224–235,
+an unsuccessful systemctl show must not contribute a stable sample even
+when partial stdout says ActiveState=active. Treat errors and timeouts
+as missing unit evidence, record the failure without stderr and allow
+the next observation to begin a fresh stability sequence.
