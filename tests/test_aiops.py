@@ -944,3 +944,26 @@ def test_contradictory_canary_response(monkeypatch, capsys, stream, fault):
     monkeypatch.setitem(canary["ops"], "gateway", lambda *_: (conn, {}))
     assert not canary["probe"](canary["TEXT" if stream else "TOOL"])
     assert response.closed and "private" not in capsys.readouterr().out
+
+
+def test_canary_recovers_interrupted_first_write(tmp_path):
+    import runpy
+    from datetime import datetime
+
+    cycle = runpy.run_path("scripts/synthetic-canary")["cycle"]
+    state = tmp_path / "synthetic-start"
+    state.touch()
+    events = []
+
+    def offline(event):
+        events.append(event)
+        assert state.read_text().strip() == event["startsAt"]
+        raise TimeoutError
+
+    with pytest.raises(TimeoutError):
+        cycle(lambda _: True, offline, state)
+    assert cycle(lambda _: True, events.append, state)
+    assert [event["status"] for event in events] == ["firing", "firing", "resolved"]
+    assert len({event["startsAt"] for event in events}) == 1
+    assert datetime.fromisoformat(events[0]["startsAt"]).tzinfo is not None
+    assert not state.exists()

@@ -159,16 +159,19 @@ def cycle(check: Callable, emit: Callable, state: Path) -> bool:
             passed = False
     if passed and not state.exists():
         return True
-    if not state.exists():
+    lines = state.read_text().splitlines() if state.exists() else []
+    pending = state.with_name(state.name + ".tmp")
+    if not lines or not lines[0].strip():
+        # A legacy interrupted write has no usable start time. Bind retries before delivery.
         state.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        state.write_text(datetime.now(timezone.utc).isoformat())
-    lines = state.read_text().splitlines()
+        lines = [datetime.now(timezone.utc).isoformat()]
+        pending.write_text(lines[0])
+        pending.replace(state)
     event = {"startsAt": lines[0], "labels": {
         "alertname": "AIHostSyntheticCanaryFailed", "host": HOST, "device": "engineering/auto"}}
     if not passed or lines[1:] != ["delivered"]:
         emit(dict(event, status="firing"))
         if lines[1:] != ["delivered"]:
-            pending = state.with_suffix(".tmp")
             pending.write_text(lines[0] + "\ndelivered\n")
             pending.replace(state)
     if passed:

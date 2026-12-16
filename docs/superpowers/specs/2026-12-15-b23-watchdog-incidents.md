@@ -69,3 +69,12 @@ worker its turn. Emit both outcomes without private response text before
 reporting the cycle error to the CLI. Do not advance the failed worker.
 Scoped XERJ lookup missed run_once. Verified scripts/worker_watchdog.py:80–83,101–102,181–198,212–214,253–261
 and orchestrator_runtime/watchdog.py:145–147.
+
+### D480 interrupted first write
+
+An empty legacy synthetic-start file records a failure whose timestamp
+was never persisted. Reconstruct the start at detection, persist before
+delivery and reuse that identity through retries and resolution. Publish
+new timestamps by replacement as for delivery acknowledgments. Scoped XERJ
+lookup missed cycle. Checked scripts/synthetic-canary:153–177 and
+tests/test_aiops.py:552–565 locally.
