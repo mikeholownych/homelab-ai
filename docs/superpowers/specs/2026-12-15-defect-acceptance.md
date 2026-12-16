@@ -4121,3 +4121,18 @@ at HTTP 503 during the failed write and after an incomplete model update.
 No request reached the test adapter until the correct model identity
 restored HTTP 200 and one successful dispatch. The replay used isolated
 runtime instances. It did not inject faults into the serving gateways.
+
+### Installed admission controls on 16 December 2026
+
+Both hosts passed all 59 cases in `tests/test_gateway_fast_admission.py`
+from `f03234a6` with warnings treated as errors. The harness checked the
+running release directory against inventory and verified 48 hashes before
+importing admission and runtime modules from the installed release.
+Gateway PIDs 4008912 and 3580388 stayed unchanged.
+
+The budget tests at lines 72–94 used defaults, the environment template
+and only the relevant worker and dispatch fields from `f28f04da`.
+The wire test at line 115 used in-process ASGI. Lines 207–600 cover drain
+serialization, grant revalidation, waiter expiry, cancellation and queue
+ordering with synthetic workers. This does not establish live saturation
+behavior or production throughput.
