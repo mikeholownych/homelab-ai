@@ -157,3 +157,14 @@ construction and reads, and both response and connection closed once.
 Proposed e9cad455 also passed all 49. All three runs checked ASGI, runtime,
 adapter and test module paths inside their respective archives. These were
 isolated checks. The gateway rollout and installed replay are pending.
+
+### D024 timing replay on 16 December
+
+The file-backed pytest harness ran tests/test_tiered_quotas.py with
+`-q --tb=short -W error -vv` against isolated archives. All 11 stream timing
+cases passed on both 13a4a7a7 and 29a83a6f (tests/test_tiered_quotas.py:417–510,550).
+The stale shutdown multiprocessing case also passed in both archives.
+The controller passed 51 of 53 cases. Its two failures involved duplicate
+drain fields (duplicate-drained and duplicate-worker, B09, 42f676a2).
+The proposed revision passed all 53. This completes isolated replay coverage
+of the 33 B17 reports. Installed replay and independent review remain open.
