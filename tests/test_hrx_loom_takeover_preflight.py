@@ -119,7 +119,7 @@ def test_healthy_gateway_path_also_requires_the_integrated_gpu_to_be_idle(tmp_pa
 
 
 @pytest.mark.parametrize("counter", [
-    "valid", "scheduler", "capacity", "drain", "engine", "malformed_stats", "model", "server",
+    "valid", "scheduler", "capacity", "drain", "engine", "malformed_stats", "model", "server", "negative_gpu",
 ])
 def test_healthy_gateway_and_loom_and_idle_gpu_pass_the_full_takeover_preflight(tmp_path, monkeypatch, counter) -> None:
     health = {
@@ -156,7 +156,7 @@ def test_healthy_gateway_and_loom_and_idle_gpu_pass_the_full_takeover_preflight(
     monkeypatch.setattr(preflight, "_gateway_health", lambda port: (200, health))
     monkeypatch.setattr(preflight, "_get_json", lambda url: (200, loom_status))
     busy = tmp_path / "gpu_busy_percent"
-    busy.write_text("0\n", encoding="ascii")
+    busy.write_text("-1\n" if counter == "negative_gpu" else "0\n", encoding="ascii")
 
     result = preflight.qualify(8010, "http://127.0.0.1:18080", "Qwen/Qwen4-35B-A3B", [], str(busy))
 
@@ -166,7 +166,8 @@ def test_healthy_gateway_and_loom_and_idle_gpu_pass_the_full_takeover_preflight(
         assert result["ok"] is False and result["mode"] == "healthy_gateway_not_quiescent"
 
 
-def test_offline_gateway_requires_no_listener_stopped_workers_idle_ready_loom_and_idle_gpu() -> None:
+@pytest.mark.parametrize("gpu_busy", [0, -1])
+def test_offline_gateway_requires_no_listener_stopped_workers_idle_ready_loom_and_idle_gpu(gpu_busy) -> None:
     metrics = "\n".join(
         [
             'loom_serve_model_active_requests{model="Qwen/Qwen4-35B-A3B",kind="text"} 0',
@@ -182,10 +183,10 @@ def test_offline_gateway_requires_no_listener_stopped_workers_idle_ready_loom_an
         {"status": "ready", "model": "Qwen/Qwen4-35B-A3B"},
         metrics,
         "Qwen/Qwen4-35B-A3B",
-        0,
+        gpu_busy,
     )
-    assert ok
-    assert failures == []
+    assert ok == (gpu_busy == 0)
+    assert failures == ([] if ok else ["integrated_gpu_not_idle"])
 
 
 def test_offline_gateway_fails_closed_when_any_quiescence_signal_is_missing_or_nonzero() -> None:
@@ -256,3 +257,21 @@ def test_gateway_health_uses_host_token_only_on_loopback(tmp_path, monkeypatch):
     token.unlink()
     assert preflight._gateway_health(8010, token) == (None, None)
     assert calls == [("GET", "/health?strict=true", {"Authorization": "Bearer fixture-only"})] * 2
+
+
+@pytest.mark.parametrize("sample", [
+    'other_model="target"} 0',
+    'model="other",model="target"} 0',
+    'model="target"} 1 0',
+    'model="target"} 1e-400',
+    'model="target"} 0\nactive{model="target",kind="image"} NaN',
+    'model="target"} 0\nactive{model="target",kind="image"} invalid',
+])
+def test_offline_activity_requires_unambiguous_idle_samples(sample):
+    values = preflight._prometheus_values("active{" + sample, "active", "target")
+    assert not values or any(value != 0 for value in values)
+
+
+def test_offline_activity_reads_value_before_timestamp():
+    metrics = 'active{kind="text",model="target"} 0 1234\nactive{model="other"} 1'
+    assert preflight._prometheus_values(metrics, "active", "target") == [0]
