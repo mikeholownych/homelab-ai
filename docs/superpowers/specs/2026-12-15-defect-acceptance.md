@@ -3151,3 +3151,9 @@ At 8d2b4e62 the focused selection (-k 'ambiguous or duplicate_stop or invalid_ex
 At d5e05e0f the focused selection (-k 'invalid_terminal_metrics or invalid_vllm_terminal') failed eight cases and passed eleven. roles/benchmarking/files/run_benchmark.py:484–500,688–735 now rejects duplicate stream fields and malformed timing evidence with request metadata retained.
 
 `PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_benchmark_remediation.py -q --tb=short -W error` passed all 92 tests. tests/test_benchmark_remediation.py:563–952 exercises sampling, abort and deadline handling, workload and identity checks, raw evidence, correctness, transport classification and completion metrics. Offline replay only. Installation via roles/benchmarking/tasks/main.yml:4–24, installed acceptance and independent review remain open.
+
+### B20 D063 watchdog exit replay at 54aa7508
+
+With only scripts/worker_watchdog.py loaded from 45dfcf94 through a temporary scripts package path, the current tests/test_worker_watchdog.py:476–514,610–616 selection (-k 'once_exit or once_fails or continuous_watchdog') failed both error exits with 0 instead of 1. The successful cycle and continuous retry controls passed. The implementation from 519cd33 at scripts/worker_watchdog.py:245–259 propagates the one-shot failure to sys.exit and logs only the exception type.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_worker_watchdog.py -q --tb=short -W error` passed all 54 tests. Offline replay only. Independent review and installed acceptance remain open.
