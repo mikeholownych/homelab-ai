@@ -513,3 +513,23 @@ passed all 27, as did 0fc5441a. The tests check both probe paths and exclude
 failed streams from median latency. Lines 311–425 also check exact route
 fields, heartbeat loss after recovery and the minimum long-output budget.
 Controller promotion and independent review remain open.
+
+### D040–D041 single-host qualification replay on 16 December
+
+Both loaded reconciliation units selected canary-13a4a7a7.release-o5tdqyfj.
+The evaluator, case runner, cooperative cases and orchestrator_contract
+archive at 13a4a7a7 matched the installed files by SHA-256. Using the
+release interpreter and current tests in isolated trees, ran
+`python -m pytest tests/test_single_host_qualification.py -q --tb=short -W error -vv -k 'malicious_case or unknown_case or soak_requires or empty_generations or soak_late'`.
+
+D040 passed on the installed source. Replacing only evaluations/run_contracts.py
+with the parent version of 34582b1f failed all six malicious_case or
+unknown_case checks. The version at 34582b1f passed all six, including
+altered authority, scope, validation and worker identity (lines 267–311).
+
+D041 accounted for all 15 failures among 30 selected controller cases.
+Fourteen malformed assistant generations and text after an empty finish
+were incorrectly accepted (lines 479–509). Applying only 3308f81a passed
+all 30, independently of the B20 duration fix. Proposed dcc81851 passed
+all 30 too. This used simulated responses. Controller promotion and
+independent review remain open.
