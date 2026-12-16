@@ -2568,3 +2568,19 @@ or reported rejection at two. Both verdicts now return cancellation at two.
 The next successful call restores capacity. All 42 cases passed without the
 filter in the checkout. Both inventory release directories and IDs matched
 the computed digest. Deployment and independent review remain open.
+
+### B09 D266 and D267 isolated gateway platform replay
+
+With checkout fixtures and each revision's runtime, contract and gateway,
+`timeout 30 python -m pytest tests/test_gateway_platform.py -q --tb=short -W error -k 'truncated_drain or drain_restart or shutdown_while_counting or shutdown_during_planning'`
+failed all four at 6133646f and passed all four at 345bf96a and f9ca0184.
+
+- D266 (tests/test_gateway_platform.py:882–913). The original test stopped
+  at an acknowledged failed write. The independent restart dispatched once
+  and returned ok on truncated JSON at baseline. Both fixed revisions
+  rejected startup and dispatched once only after recovery with {}.
+- D267 (tests/test_gateway_platform.py:933–944,1101–1116). Baseline
+  planning allowed a provider request after shutdown. Both fixed revisions
+  tracked planning as busy, refused dispatch and released all reservations.
+
+These runs used a loopback provider. Installed acceptance and review remain open.

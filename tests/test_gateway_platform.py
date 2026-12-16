@@ -895,6 +895,24 @@ def test_drain_restart_failure_boundaries(fakes, tmp_path):
     assert not fake.requests
 
 
+def test_truncated_drain_state_prevents_dispatch_on_restart(fakes, tmp_path):
+    fake = fakes()
+    workers = [(llama_worker("w", fake), fake)]
+    state = tmp_path / "gateway-state.json"
+    state.write_text('{"drained":{"w":')
+    try:
+        runtime = build(tmp_path, workers, state_path=state)
+    except ValueError:
+        assert not fake.requests
+    else:
+        result = runtime.complete(chat())
+        pytest.fail(f"accepted truncated state, status={result['status']}, calls={len(fake.requests)}")
+
+    state.write_text("{}")
+    assert build(tmp_path, workers, state_path=state).complete(chat())["status"] == "ok"
+    assert len(fake.requests) == 1
+
+
 def test_two_concurrent_worker_drains_survive_restart(fakes, tmp_path):
     from concurrent.futures import ThreadPoolExecutor
 
