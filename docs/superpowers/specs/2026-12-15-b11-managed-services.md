@@ -367,3 +367,25 @@ reach /v1/models directly exactly once per case even when Bash starts
 and stop the fixture on failure. The scoped XERJ definition search missed
 the fixture, verified at tests/test_strata_worker_contract.py:179–226
 on c057fdf2. Its two-second listener can expire before the client runs.
+
+### D001 and D012 console checks on 16 December 2026
+
+Both scheduled reconciliation units referenced snapshot.release-ntf4b6op
+at f8a65a6b. Its console task file matched that commit. Read-only Ansible
+checks found both consoles enabled and running on /dev/tty1 with no
+pending daemon reload. Each /usr/local/bin/vllm-top was root-owned,
+mode 0755 and reported 1.2.4. The controller publisher was enabled and
+running. Both installed CA files matched evidence/<host>/gateway-ca.crt.
+No terminal sessions were opened and no live cleanup ran.
+
+Archive roles/vllm_top_console from each revision into separate temporary
+homes. Copy tests/test_gateway_release_identity.py from a7c95c7e under
+tests/ and run
+`python -m pytest tests/test_gateway_release_identity.py -q --tb=short -W error -k console_cleanup`.
+At f8a65a6b both disabled cases passed but enabled cleanup left the literal
+$HOME-shadow file in place (line 244). At a7c95c7e all three cases passed
+including repeat convergence. The fix from 252b0c65 at
+roles/vllm_top_console/tasks/main.yml:75–100 is absent from the scheduled
+snapshot. The production defaults at roles/vllm_top_console/defaults/main.yml:29–34
+do not contain the synthetic dollar-prefixed name. No live file loss was
+observed. Publisher installation into a fresh home requires separate testing.
