@@ -3876,3 +3876,20 @@ writes. The complete rerun passed 51 cases with
 The rehearsal used temporary files and simulated service control and health
 (tests/test_gateway_activation_journal.py:25–52). Live rollback and
 power-loss durability remain unverified by this run.
+
+### B06 gateway candidate after retirement guard promotion on 16 December
+
+Both loaded controller working directories resolved to fc53f99e with
+clean tracked files. The local and remote backport/gateway-8cf2764a
+heads matched a166ba08461a310faae5181ea7d57bbf8e6db652. Its diff against
+fc53f99e contains only eight gateway modules, two host variable files and
+tests/test_gateway_release_identity.py. The gateway packages, deployment
+role, production inventory, both guarded playbooks and release test match
+d7edeed8. The computed digest was
+8cf2764a7a7e1b719283e79aeedb0f5c2bccbd43a3e5ed1bd8b8ee7f064c6fc5.
+
+From that candidate worktree with the primary virtual environment on PATH,
+`TMPDIR=/dev/shm python -m pytest tests/test_gateway_release_identity.py -q --tb=short`
+passed 49 cases. Lines 273–306 stage the host manifests, verify seals
+twice and reject modified content. This exercise did not activate either
+gateway or change the loaded controller revisions.
