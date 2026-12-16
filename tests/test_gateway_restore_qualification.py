@@ -197,8 +197,15 @@ def test_relocated_legacy_can_be_backed_up_and_missing_attachment_fails(tmp_path
     second = snapshot(tmp_path / 'restored', tmp_path / 'second')
     assert second['legacy_attachments'] == manifest['legacy_attachments']
     name = manifest['legacy_attachments'][0]['snapshot_file']
+    # The second backup must restore independently of both earlier copies.
+    (tmp_path / 'restored').rename(tmp_path / 'retired')
+    (tmp_path / 'retired' / name).unlink()
     del manifest['files'][name]
     (backup / name).unlink()
+    recovered = tmp_path / "recovered"
+    result = restore(tmp_path / "second", recovered)
+    assert result["continuity_preserved"] and result["legacy_attachments"] == 1
+    assert (recovered / name).read_bytes() == b"original"
     (backup / 'snapshot.json').write_text(json.dumps(manifest))
     with pytest.raises(ValueError, match='attachment'):
         restore(backup, tmp_path / 'invalid')
