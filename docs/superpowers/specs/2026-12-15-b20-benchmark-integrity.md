@@ -322,3 +322,19 @@ oversized valid sibling alongside invalid and exact-fit variants (lines
 290–330). No production schedule ran. The controller runner still hashes
 to d3366e7c59f1 versus 52ddac162bf5 in the proposed tree. These results
 do not close the runner rollout or independent review.
+
+### D042 isolated duration replay on 16 December
+
+Both loaded controller units used the same release. Its qualify_single_host.py
+matched 13a4a7a7 byte for byte. In an archive of that revision, current
+tests/test_single_host_qualification.py with `-k soak` passed 17 and failed
+18. At lines 258–264, 3005.5, infinity and NaN reached the mocked monitor
+constructor. Applying only 78d6c059 to the evaluator passed all 11 duration
+checks, including CLI rejection before credential loading and the completion
+budget for every integer from 120 to 3005 seconds (lines 234–264,332–339).
+
+The 15 remaining failures were generation checks at lines 479–509 (B21
+D041). Applying 3308f81a as well reproduced the proposed evaluator exactly.
+In the 85ad6a3f archive, `python -m pytest tests/test_single_host_qualification.py -q --tb=short -W error -vv`
+passed all 80 cases. No live soak ran. Controller promotion and independent
+review remain open.
