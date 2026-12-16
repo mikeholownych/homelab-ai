@@ -3347,3 +3347,28 @@ passed all 91 tests. No external notification or service action was attempted.
 The register and batch-linked ledger rows have identical ID sets, 517 unique
 IDs across 23 batches. This reconciliation covers local evidence only.
 Independent review, rollout and installed acceptance remain separate.
+
+### Deployment reconciliation against a79d6f20
+
+On 16 December the user service manager reported the same WorkingDirectory
+(snapshot.release-hglk042q) for both reconciliation units, gateway backup,
+watchdog and worker watchdog. Across 992 tracked paths under roles, scripts,
+inventory, playbooks, evaluations, orchestrator_runtime, orchestrator_gateway,
+orchestrator_contract, tasks and plugins, 935 regular files matched, the lab
+group_vars symlink target matched and 56 files differed. All 56 installed
+copies matched 21a50940. Reproduce the change list with
+git diff --name-only 21a50940 a79d6f20 -- roles scripts inventory playbooks evaluations orchestrator_runtime orchestrator_gateway orchestrator_contract tasks plugins.
+
+| Component | Evidence and remaining acceptance |
+| --- | --- |
+| Controller | Republish the reviewed snapshot after the MS-S1 baseline is reconciled. Check all five working directories, backup and recovery tools, deployment fence and timer state. The diff includes 20 role files, 16 evaluation files, five plays and five scripts. Do not execute commissioning, tuning or candidate changes just to publish source. |
+| Worker watchdog | Disabled and inactive with no PID, consistent with playbooks/reconcile-controller.yml:10–16. Keep that setting. The separate inference_health recovery path invokes its own watchdog at roles/inference_health/tasks/recover.yml:29,52. |
+| Both gateways | Seven runtime files, one gateway file and two host variable files differ. Snapshot pins match the historical 442f1a78 acceptance at 2026-12-15-b12-candidate-transactions.md:444–455. Recomputed target digest 8cf2764a7a7e1b719283e79aeedb0f5c2bccbd43a3e5ed1bd8b8ee7f064c6fc5 matches both current pins. Require peer-first activation, receipt, digest, worker identity and authenticated readiness checks. No current remote observation in this comparison. |
+| Installed helpers | Compare managed destinations before scoped updates, including roles/monitoring/tasks/main.yml:105–113 and roles/vault_platform_credentials/tasks/main.yml:168. Controller publication cannot establish remote copies or isolated Vault restoration. |
+| Local commands | The installed aihost-status, synthetic-canary, aiops-loop, aiops-remediate and aiops-rca links resolved to checkout scripts and matched byte for byte. Scheduled execution and delivery still need separate evidence. |
+
+With .venv/bin first on PATH, timeout 90 .venv/bin/pytest tests/test_gateway_release_identity.py -q --tb=short
+exited 124 after 46 progress marks. The same file with timeout 100 and
+-k interrupted_source_install passed one case in 40.87 seconds. With
+timeout 120 and -k 'not interrupted_source_install' the other 46 passed
+in 57.00 seconds. These were isolated local release checks.
