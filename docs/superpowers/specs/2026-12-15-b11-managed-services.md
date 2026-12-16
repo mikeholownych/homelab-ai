@@ -472,3 +472,18 @@ protected baseline before and after the probes. The play limited to
 ai-5820-01 reported four successes, zero changes and zero failures.
 This checks readiness only. It does not exercise restart, drain,
 generation, or MS-S1 behavior.
+
+### D163–D167 installed controller replay
+
+The first partial archive omitted orchestrator_contract, preventing seven
+imports. A complete git archive of the loaded controller revision 1524157d
+with only tests/test_worker_drain_contract.py replaced from b9ca4645
+passed all 32 cases in 48.04 seconds. The archived llama_cpp_container
+role matched the installed directory recursively. With disposable HOME
+and PYTHONPATH set to the archive, the installed environment ran
+`timeout 120 "$s/.venv/bin/python" -m pytest tests/test_worker_drain_contract.py -q --tb=short -W error`.
+
+Coverage includes interrupted key and unit changes, retirement failure,
+GPU lending, drain ownership, stale readmission and lost acknowledgements
+(tests/test_worker_drain_contract.py:53–521). The gateway ran in isolation.
+No production drain, restart or candidate transition was exercised.
