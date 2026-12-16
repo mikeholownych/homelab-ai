@@ -786,3 +786,40 @@ def test_discarded_state_cache_closes_connection(tmp_path, monkeypatch, persiste
     gc.collect()
     with pytest.raises(sqlite3.ProgrammingError, match="closed"):
         db.execute("SELECT 1")
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_busy_save_after_completion_without_history(persistent_gateway, monkeypatch, stream):
+    import sqlite3
+    from orchestrator_gateway.responses import ResponseStore
+
+    path, (client, complete) = persistent_gateway
+    original = ResponseStore.put
+    failures = []
+
+    def observe_save(self, *args, **kwargs):
+        complete.assert_called_once()
+        try:
+            return original(self, *args, **kwargs)
+        except sqlite3.OperationalError as exc:
+            failures.append(exc.sqlite_errorcode)
+            raise
+
+    monkeypatch.setattr(ResponseStore, "put", observe_save)
+    with closing(sqlite3.connect(path)) as writer, writer:
+        writer.execute("BEGIN IMMEDIATE")
+        result = client.post(URL, headers=AUTH, json={"model": MODEL, "input": "hello", "stream": stream})
+
+    assert failures == [sqlite3.SQLITE_BUSY]
+    complete.assert_called_once()
+    assert result.status_code == 200
+    if stream:
+        events = [json.loads(line[6:]) for line in result.text.splitlines() if line.startswith("data: ")]
+        assert [event["type"] for event in events].count("response.completed") == 1
+        assert events[-1]["type"] == "response.completed"
+        data = events[-1]["response"]
+    else:
+        data = result.json()
+    assert data["status"] == "completed" and data["store"] is False
+    assert [part["text"] for item in data["output"] if item["type"] == "message"
+            for part in item["content"]] == ["ok"]

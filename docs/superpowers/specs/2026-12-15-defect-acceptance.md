@@ -2286,3 +2286,13 @@ teardown errors are excluded from the defect count. All twelve passed at
   returned 200 before the fix. All four now return 400 before dispatch.
   Multi-turn orphan rejection and valid tool-turn retention (336) passed
   on both revisions and serve as controls.
+
+### D248 and D317 isolated save failure
+
+Using the preceding 6133646f export with the updated endpoint tests, run
+`python -m pytest tests/test_responses_endpoint.py -q --tb=short -k busy_save`.
+Both test_busy_save_after_completion_without_history variants reached
+ResponseStore.put after the provider call and raised database is locked.
+At 565d1161 with the new tests all 109 endpoint cases passed. Both new
+cases observed SQLITE_BUSY and received completed text with store=false.
+The stream ended with exactly one response.completed event.
