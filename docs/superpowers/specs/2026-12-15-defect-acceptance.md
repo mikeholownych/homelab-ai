@@ -4499,7 +4499,6 @@ with warnings as errors. Both checks passed on both hosts without warnings,
 and gateway PIDs 3727037 and 4100974 remained unchanged.
 
 Pending strict replays on the current release, each under tests/:
-test_client_telemetry_api.py,
 test_responses_endpoint.py and test_tiered_quotas.py.
 
 ### B09 and B15 strict admission replay on 16 December 2026
@@ -4565,4 +4564,17 @@ terminal choices, fragmented tool calls, usage trailers and duplicate
 provider fields using simulated responses. The harness verified release-local
 stream adapter and runtime imports. All 48 aa2ee767 manifest entries passed
 strict SHA-256 checks before and after each run. Gateway PIDs 3727037
+and 4100974 remained unchanged.
+
+### B19 and B22 strict client telemetry replay on 16 December 2026
+
+From controller 74aee9ef,
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml /tmp/tmp.56TO9FhK2i/probe.yml`
+passed all 33 cases in tests/test_client_telemetry_api.py on each
+gateway with warnings treated as errors. Lines 607–818 cover client
+reload and usage continuity, request ownership, queue totals, stale
+workers and freshness before the first sample. Tests used isolated
+client data and left production credentials unchanged. The harness
+verified release-local clients, telemetry and runtime imports and all
+48 aa2ee767 checksums before and after testing. Gateway PIDs 3727037
 and 4100974 remained unchanged.
