@@ -1177,7 +1177,7 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D096 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_extra_unit_uses_fleet_snapshot_and_host_specific_fence` verifies the secondary journal directory in roles/reconcile_controller/templates/aihost-reconcile.service.j2:14. The three-run check exercised both gates. Implementation `004a137`. |
 | D097 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_failed_snapshot_never_publishes_and_retry_rebuilds` preserves a legacy checkout and then a previous release on bootstrap and build failure. Helper lines 27–42 and 59–75 publish only after validation. Implementation `004a137`. Current test file snapshot `f2dee8d`. |
 | D098 | [B05](2026-12-15-b05-controller.md) | Green locally. A replaced launcher now forces a fresh build before execution. The bootstrap variant of `test_failed_snapshot_never_publishes_and_retry_rebuilds` leaves an executable before failing. Retry rebuilds the same commit and subsequent deployment is unchanged. Implementation `004a137`. Current test file snapshot `f2dee8d`. |
-| D099 | [B05](2026-12-15-b05-controller.md) | Local pass. `test_controller_target_validation_and_lock_order` verifies identical target loops and directory creation before timer activation in roles/reconcile_controller/tasks/main.yml:49–55,123–130. In tests/test_reconcile_reload_gates.py, test_secondary_timer_lock_ready_at_activation reproduced exit 255 on 6133646 and passed two local Ansible runs with the rendered lock preflight replacing systemd activation. Implementation `004a137`. |
+| D099 | [B05](2026-12-15-b05-controller.md) | Local pass. `test_controller_target_validation_and_lock_order` verifies identical target loops and directory creation before timer activation in roles/reconcile_controller/tasks/main.yml:49–55,126–139. In tests/test_reconcile_reload_gates.py, test_secondary_timer_lock_ready_at_activation reproduced exit 255 on 6133646 and passed two local Ansible runs with the rendered lock preflight replacing systemd activation. Implementation `004a137`. |
 | D100 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_successful_recap_for_another_host_is_incomplete` and `test_skipped_target_cannot_inherit_other_host_work` exercise the positive target count requirement (500–501). `test_no_hosts_log_cannot_fall_back_to_structured_success` exposed a false success now rejected at 241–242. Implementation `7857cc0`. |
 | D101 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_execution_metadata_must_prove_success` rejects omitted, boolean, fractional, string and negative exit codes (482–486). `test_logged_integers_do_not_mask_invalid_structured_counters` checks that rejecting a boolean counter preserves the logged integer recap at 410–414. Implementation `7857cc0`. |
 | D102 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_interrupted_initial_execution_cannot_reuse_structured_success` rejects a replacement log with execution markers but no host counters. `test_refinalization_uses_current_log` replaces successful counters with failed ones with and without supplied metadata. `test_empty_followup_recap_cannot_reuse_previous_success` rejects an empty subsequent recap (239–244,381–410). An interrupted follow-up originally passed finalization. tests/test_finalize_evidence.py:929 onward now checks play, task and handler interruptions plus completed aggregation. Implementation `7857cc0`. Earlier installed manifests matched their logs. Interrupted loop item coverage in `test_failed_loop_item_requires_subsequent_recap` at `29b46ef` awaits rollout. See `test_null_runner_recap_requires_current_log` in `510eb3e`. |
@@ -1185,7 +1185,7 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D397 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_failed_snapshot_never_publishes_and_retry_rebuilds` confirms a prior physical checkout remains readable after publication. roles/reconcile_controller/tasks/main.yml:73–78 pins service templates to the prepared path. Concurrent timer execution still requires installed evidence. Implementation `004a137`. Current test file snapshot `f2dee8d`. |
 | D398 | [B05](2026-12-15-b05-controller.md) | Duplicate of D098. The same failed bootstrap fixture creates an executable at the requested revision and verifies bootstrap runs again on retry. Shared coverage in `tests/test_reconcile_reload_gates.py::test_failed_snapshot_never_publishes_and_retry_rebuilds`. Implementation `004a137`. Current test file snapshot `f2dee8d`. |
 | D399 | [B05](2026-12-15-b05-controller.md) | Green locally. Same-version binary drift invalidates the build receipt before execution. The build variant of `test_failed_snapshot_never_publishes_and_retry_rebuilds` writes a matching version before failure. Retry succeeds on two different commits sharing version 1.2.3. Helper lines 59–74 require a successful locked build. Implementation `004a137`. Current test file snapshot `f2dee8d`. |
-| D400 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_runner_rejects_clean_wrong_commit_before_playbook` returns 65 before Ansible when HEAD differs from the service pin (scripts/run-ansible-snapshot:402–406). The primary service also checks HEAD before candidate recovery. The missing precondition failed tests/test_reconcile_reload_gates.py:259 onward before the fix. All 21 tests passed after adding it, including matching and mismatched clean commits. Implementation `004a137`, `7857cc0`. Regression file `004a137`. |
+| D400 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_runner_rejects_clean_wrong_commit_before_playbook` returns 65 before Ansible when HEAD differs from the service pin (scripts/run-ansible-snapshot:402–406). The primary service also checks HEAD before candidate recovery. The template at roles/reconcile_controller/templates/aihost-reconcile.service.j2:19 rejects drift before recovery. See `test_primary_rejects_wrong_head_before_candidate_recovery`. Implementation `004a137`. |
 | D401 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_controller_target_validation_and_lock_order` evaluates the uniqueness assertion against duplicate peer names before lock creation (roles/reconcile_controller/tasks/main.yml:40–49). Implementation `004a137`. |
 | D402 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_maximum_lease_survives_backward_clock` and `test_live_clock_uses_elapsed_time` exercise wall and boot clocks. `test_renewal_preserves_remaining_legacy_lease_on_boot_clock` exposed premature expiry during conversion and now verifies the precise deadline (83–95,117–125). Implementation `036f8e3`. |
 | D403 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_interrupted_promotion_recovers_after_runtime_loss`, `test_final_promotion_sync_failure_preserves_retry` and `test_legacy_promotion_journal_still_recovers` cover durable recovery. `test_promotion_failure_preserves_retry` injects errors and interruptions at both unlink operations, checks restoration and retries promotion (64–82,154–165). Implementation `036f8e3`. |
@@ -2182,3 +2182,32 @@ missing execution status and absent or different limits (D101 and D103,
 line 826) and returned success after the log changed to failed=1
 (D102, line 856). The later interrupted loop case is recorded separately
 in B05. This replay used temporary evidence directories only.
+
+### D096, D099, D400 and D401 controller replay through 18c28742
+
+Use temporary exports of scripts, schemas and roles/reconcile_controller
+with the test_run_wrapper.py fake tools and test_reconcile_reload_gates.py
+from 18c28742. Render the secondary service for ai-ms-s1-max-01 and pass
+its candidate state root to the simulated reconcile.yml runner. Supply
+a clean Git status, a 40-character pin and a successful peer recap with
+ok=2. The initial empty-output stub caused an unrelated finalization error
+and was excluded. Each cell reports exit code and playbook invocation.
+
+| Secondary invocation | a07afe22 | 004a1374 | 18c28742 |
+| --- | --- | --- | --- |
+| Primary journal deploying | 75, no | 0, yes | 0, yes |
+| Peer journal deploying | 0, yes | 75, no | 75, no |
+| No journal, different clean HEAD | 0, yes | 65, no | 65, no |
+
+The original role assertion accepted two identical peer names on localhost.
+At 004a1374 the same input exited 2 on uniqueness. The original lock
+preflight returned 255 at simulated activation. The fixed local play
+prepared the included peer's private directory and converged on repeat.
+A real temporary Git commit change also failed the primary precondition.
+Git blame identifies 004a1374 for both the runner comparison and the
+pre-recovery check. The later 7857cc09 changed execution evidence.
+
+With the virtual environment first on PATH,
+`.venv/bin/pytest tests/test_reconcile_reload_gates.py -q --tb=short -k 'runner_rejects_clean or primary_rejects_wrong or secondary_timer_lock or controller_target_validation or extra_unit_uses_fleet'`
+passed five cases at 18c28742. The first three selections failed on
+a07afe22 and passed on 004a1374. No live unit or timer was activated.
