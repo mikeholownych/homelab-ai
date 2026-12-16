@@ -383,3 +383,25 @@ readiness true. The three GETs exercised the installed parser and live
 admin response format. No drain, restart or readmission was attempted.
 Fault handling remains supported by the isolated replay above. Independent
 review remains open.
+
+### D069 and D463–D468 incident and RCA replay on 16 December
+
+In isolated archives of controller 13a4a7a7 and proposed 3d42651e, each
+run passed 16 cases with 75 deselected, including the ASGI receiver.
+
+```sh
+python -m pytest tests/test_aiops.py -q --tb=short -W error -vv -k 'correlation or resolution or receiver or late_failure or same_labels or undated or rca_uses or rca_counts or delayed_trace or delayed_firing'
+```
+
+The receiver, resolution, legacy recurrence and delayed events used
+temporary storage (tests/test_aiops.py:13–104,428–460,543–551,709–745).
+The incident-host check used mocked SSH. The rotation fixture retained
+50 traces but counted 50 forbidden responses and one timeout, excluding a
+recovered provider failure. Counts expired at 3600 seconds and stayed
+expired after clock rollback (tests/test_aiops.py:461–542).
+
+The installed aiops-rca link resolved to scripts/aiops-rca. Controller
+orchestrator_runtime/{aiops,failures}.py and orchestrator_gateway/{asgi,
+asgi_limits}.py matched the previously verified gateway archive byte for
+byte. These four files and the RCA script were unchanged in the proposed
+revision. No live incidents were submitted. Independent review remains open.
