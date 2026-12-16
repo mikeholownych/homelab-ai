@@ -3315,3 +3315,14 @@ tests/test_gateway_ops.py:102–220 cover draining, active incident priority,
 unavailable metrics, invalid history and valid idle zeroes.
 PATH="$PWD/.venv/bin:$PATH" timeout 60 .venv/bin/pytest tests/test_gateway_ops.py -q --tb=short -W error
 passed all 29 tests. Controller CLI only. No live query or independent review.
+
+### B23 D007, D008, D010 and D011 watchdog replay at 2e84eca0
+
+On 6133646, current tests/test_worker_watchdog.py selected with
+-k 'restart_limit_retries or draining_requires or partial_engine or invalid_stall or failed_drain_waits or once_exit or once_fails or continuous_watchdog or drain_exception'
+gave 23 failures and two passes. At c104dcdd both drain_exception cases
+attempted only worker a. scripts/worker_watchdog.py:104–106,186–194,224–228
+records a failed drain, lets b proceed and surfaces the exception after
+writing evidence. Tests check redaction and no service actions.
+PATH="$PWD/.venv/bin:$PATH" timeout 90 .venv/bin/python -m pytest tests/test_worker_watchdog.py -q --tb=short -W error
+passed 64 tests. Controller deployment and independent acceptance remain open.
