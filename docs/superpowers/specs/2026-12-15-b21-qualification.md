@@ -588,3 +588,20 @@ Across the eight changed test files the separate B20 and B21 backport
 runs passed 464 cases. A scoped git diff against 3e286f55 confirmed
 identical contents for all 12 changed implementation files and eight
 regression files. These results cover the backport before installation.
+
+### B20 and B21 controller promotion on 16 December
+
+Verified the prepared 1ee55e46 release record against both gateway CAs
+and the full revision. The vllm-top binary matched 13a4a7a7 and the
+gateway artifact digest retained the 442f1a78 prefix on both targets.
+Both unit renders passed systemd-analyze --user verify. A simulated exit
+between installs in a temporary directory restored the first file via
+Ansible and both resulting files matched their original bytes.
+
+After the system and user reconciliation and watchdog gates returned
+inactive, installation held both nonblocking snapshot locks. Ansible
+updated only the two reconciliation service pins. After daemon reload,
+both units reported loaded and selected qualification-1ee55e46.release-wt0otqjw.
+Both timers reported enabled and active. All seven protected backup and
+watchdog unit hashes matched. No reconciliation or live benchmark was
+triggered. Scheduled execution and independent review remain separate.
