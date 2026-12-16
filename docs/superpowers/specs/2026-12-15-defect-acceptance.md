@@ -4019,3 +4019,32 @@ for ansible.log, ansible-run.json and manifest.json.
 
 This verifies normal log-based finalization. Interrupted and wrong-host
 inputs remain isolated tests. Neither run includes the new Loom candidate.
+
+### B13 MS-S1 validation and B11 D030 rollout checks on 16 December 2026
+
+Both controller units loaded f52a640c, the backport of 68b3da26.
+The seven backup and watchdog unit checksums were unchanged. The latest
+receipts checked at 16:41 UTC still identified a9144051. Scheduled runs
+of the new revision require separate verification.
+
+The MS-S1 inputs in inventory/production/host_vars/ai-ms-s1-max-01.yml:41–53
+reached the installed aggregator via roles/validation/tasks/main.yml:35–78.
+The check reused physical hardware and PCI evidence in a temporary directory.
+Required services, recent worker completion and stamp freshness passed.
+A repeat with normal role precedence, the snapshot hardware profile and
+blocking failures enabled passed all seven Ansible tasks including cleanup.
+Vault access remained NOT_TESTED. No new inference request was issued.
+
+The kernel recorded an AMDGPU fault for Loom PID 2496064 at 15:28:59 UTC.
+The watchdog requested recovery at 15:29:16 UTC when PID 3626361 started.
+The executable and model matched, and the dbef25b6 preflight reported
+healthy_gateway_idle. The installed program still had digest prefix
+7b397ac4. Recovery does not establish D030 restart behavior.
+
+Both live gateways matched all 48 baseline manifest entries, including
+the dependency lock. Their unit and environment files matched the f52a640c
+renders by SHA-256. The dbef25b6 gateway render changed only the worker
+revision. The 248541b6 render then changed only the gateway digest.
+Both candidate controller snapshots passed receipt and systemd checks.
+Ansible restored both prior unit files byte for byte in each temporary
+rollback rehearsal. Neither candidate was activated on the hosts.
