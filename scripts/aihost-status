@@ -37,7 +37,10 @@ def history() -> dict[str, float]:
                           "--data-urlencode", "query=" + expr])
     raw = subprocess.check_output([*SSH, "10.0.8.2", command], timeout=15, stderr=subprocess.DEVNULL)
     stats = {}
-    for row in json.loads(raw)["data"]["result"]:
+    reply = json.loads(raw)
+    if reply.get("status") != "success" or reply.get("isPartial", False) is not False:
+        raise ValueError("incomplete history response")
+    for row in reply["data"]["result"]:
         sample = row["value"]
         if not isinstance(sample, list) or len(sample) != 2:
             raise ValueError("invalid history sample")

@@ -206,3 +206,9 @@ null observation time and age, stale true and no cache values. Worker health
 remains independent. The scoped XERJ definition search missed engine_stats_fresh.
 Local references are orchestrator_runtime/health.py:30–32,309–317 and
 orchestrator_runtime/telemetry.py:625–646.
+
+D472 requires a successful, complete historical query. An error or partial
+response carrying a valid zero sample must leave current gateway evidence
+visible and return nonzero. A complete success with that sample remains
+valid. XERJ scoped definition search missed history. Checked scripts/aihost-status:26–57,108–116
+and tests/test_gateway_ops.py:177–195 directly.

@@ -180,7 +180,7 @@ def test_digest_unusable_history(monkeypatch, tmp_path, capsys, sample):
     monkeypatch.setitem(scope, "RCA_DIR", tmp_path)
     health = {"scheduler": {"available_workers": 1, "total_workers": 2}, "ready": True}
     monkeypatch.setitem(scope, "fetch", lambda *_: (200, health, [], f'# TYPE {scope["COUNTER"]} counter', []))
-    reply = {"data": {"result": [{"metric": {"stat": "clamps"}, "value": sample}]}}
+    reply = {"status": "success", "data": {"result": [{"metric": {"stat": "clamps"}, "value": sample}]}}
     monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: json.dumps(reply))
     assert scope["digest"]() == 1
     output = capsys.readouterr().out
@@ -189,7 +189,7 @@ def test_digest_unusable_history(monkeypatch, tmp_path, capsys, sample):
 
 def test_digest_history_preserves_zero_with_idle_histogram(monkeypatch):
     history = runpy.run_path("scripts/aihost-status")["history"]
-    reply = {"data": {"result": [{"metric": {"stat": "clamps"}, "value": [1, "0"]},
+    reply = {"status": "success", "data": {"result": [{"metric": {"stat": "clamps"}, "value": [1, "0"]},
                                  {"metric": {"stat": "ttft"}, "value": [1.5, "NaN"]}]}}
     monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: json.dumps(reply))
     assert history() == {"clamps": 0}
@@ -202,3 +202,17 @@ def test_status_rejects_draining_endpoint_despite_http_success(monkeypatch, tmp_
     monkeypatch.setitem(scope, "fetch", lambda *_: (200, health, [], metrics, []))
     assert scope["main"]() == 1
     assert "Client endpoint unavailable" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("metadata", [{}, {"status": "error"}, {"status": "success", "isPartial": True}])
+def test_digest_rejects_unconfirmed_history(monkeypatch, tmp_path, capsys, metadata):
+    scope = digest_scope(monkeypatch, tmp_path)
+    history = runpy.run_path("scripts/aihost-status")["history"]
+    monkeypatch.setitem(scope, "history", history)
+    health = {"scheduler": {"available_workers": 1, "total_workers": 2}, "ready": True}
+    monkeypatch.setitem(scope, "fetch", lambda *_: (200, health, [], f'# TYPE {scope["COUNTER"]} counter', []))
+    reply = {**metadata, "data": {"result": [{"metric": {"stat": "clamps"}, "value": [1, "0"]}]}}
+    monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: json.dumps(reply))
+    assert scope["digest"]() == 1
+    output = capsys.readouterr().out
+    assert "1/2 workers available" in output and "history unavailable" in output
