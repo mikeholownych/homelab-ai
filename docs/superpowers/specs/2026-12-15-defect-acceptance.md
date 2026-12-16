@@ -4262,3 +4262,22 @@ Lines 1446–1478 cover the 128 and 129 container boundary and the original
 10,000-array failure. The excessive inputs returned HTTP 502 without tool
 delivery or a held slot. The schema check also passed. This resolves the
 installed failures recorded above. Independent review remains open.
+
+### B11 D001 and D012 fleet check on 16 December 2026
+
+Both enabled tty1 consoles ran the root-owned mode 0755 binary matching
+the verified `74aee9ef` snapshot (SHA-256
+`49e9cb91dd9640a08649444ef9ee17cc0051ee4edc704e7452bc2c6215ab1527`).
+Neither host had a configured shadow binary or superseded checkout.
+Unmanaged vllm-top sessions observed by process metadata were PID 1016294
+on T5820 and 2282169 on MS-S1. Neither terminal was accessed.
+
+Both pinned CAs matched. The fleet.json checks from
+playbooks/vllm-top-fleet.yml found three workers, three GPUs and zero errors
+on each host, with ages of 0.14 seconds on T5820 and 0.13 seconds on MS-S1.
+The running publisher and snapshot both report 1.2.4. The publisher
+executable instead hashed to
+`7f0a979ac3333950c19e9a04d2be7fa091fed56e96a9b18eb0be73417b70374a`.
+Its installed ExecStart lacks the quoting at playbooks/vllm-top-fleet.yml:41–55.
+D012 requires a publisher update and fresh delivery checks. This read-only
+inspection did not exercise removal of files on production hosts.
