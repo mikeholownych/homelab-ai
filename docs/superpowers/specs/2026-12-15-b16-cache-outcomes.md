@@ -49,3 +49,22 @@ Against 6133646, python -m pytest tests/test_response_cache.py -q --tb=short -k 
 ### D320 and D374 compatibility lookup isolation
 
 XERJ ahb07drain82173 located cache_key in runtime.py:1330. The current runtime scopes exact lookups by client and session at orchestrator_runtime/runtime.py:1536–1546. The optional get_semantic compatibility API has no session argument. It must skip scoped entries even when prompt text is identical, preserve scoped exact hits and return only a matching unscoped entry. Exercise both entries together, with the scoped response most recent.
+
+### B16 controller and proposed source replay
+
+All 23 ledger entries map to tests/test_response_cache.py. In isolated
+archives, run `python -m pytest tests/test_response_cache.py -q --tb=short -W error -k 'not loom_dependency_restart_notifications'`.
+Only the separate Loom restart fixture at line 152 was deselected.
+Runtime, cache and test module paths were checked inside each archive.
+
+Controller 13a4a7a7 passed 31 cases and failed the D320/D374 follow-up
+at tests/test_response_cache.py:517. An unscoped semantic query returned
+the session's candidate response at similarity 1.0. Replacing only
+orchestrator_runtime/cache.py with 678d0829 passed all 32 selected cases,
+as did proposed source 62890736. Lines 518–522 also verify that exact
+scoped access survives and an unscoped match returns the production answer.
+
+A search for get_semantic( in orchestrator_runtime and orchestrator_gateway
+found only the definition in both revisions. This reproduces a compatibility
+API defect in isolation. It does not establish a live cross-session response.
+Gateway rollout and installed verification remain open.
