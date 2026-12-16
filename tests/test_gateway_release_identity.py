@@ -267,7 +267,7 @@ def test_console_cleanup_respects_enablement(tmp_path, enabled, tagged):
     "orchestrator_runtime/clients.py", "orchestrator_runtime/admission.py",
     "orchestrator_runtime/stream_adapter.py", "orchestrator_runtime/cache.py",
     "orchestrator_runtime/telemetry.py", "orchestrator_runtime/circuit_breaker.py",
-    "orchestrator_runtime/health.py",
+    "orchestrator_runtime/health.py", "orchestrator_runtime/capacity.py",
     "orchestrator_gateway/asgi.py", "orchestrator_gateway/responses.py",
 ])
 def test_current_gateway_artifact_replay(tmp_path, host, changed):

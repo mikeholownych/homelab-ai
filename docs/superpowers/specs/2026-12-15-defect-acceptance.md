@@ -3825,3 +3825,20 @@ Comparing that commit to 726bbd53 with docs and tests excluded identified
 
 The last successful controller exits at 09:07:08 and 09:38:13 UTC both
 preceded promotion. Neither proves scheduled execution of 1ee55e46.
+
+### D333 capacity artifact coverage on 16 December
+
+For both inventory targets, exercise every gateway module changed between
+1ee55e46 and 3b681f25. A staged change to orchestrator_runtime/capacity.py
+must invalidate the digest and fail both preflight and seal verification
+without rewriting the seal. The original selection with
+`-k 'current_gateway_artifact_replay and capacity'` collected zero cases.
+Scoped XERJ missed the parameterized test. Local comparison found the
+omission at tests/test_gateway_release_identity.py:263–272.
+
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_release_identity.py -q --tb=short`
+passed all 49 cases including both capacity mutations. Both inventory
+release IDs matched the proposed manifest digest
+8cf2764a7a7e1b719283e79aeedb0f5c2bccbd43a3e5ed1bd8b8ee7f064c6fc5.
+The staging fixtures at tests/test_gateway_release_identity.py:273–306
+are local. Production activation and rollback remain separate checks.
