@@ -714,6 +714,8 @@ def create_asgi_gateway(
             return JSONResponse({"status": "not_found"}, status_code=404, headers={"X-Request-ID": req_id})
         handler = runtime.drain if action == "drain" else runtime.undrain
         options = {"actor": client.client_id}
+        if action == "drain" and "X-AIHost-Drain-ID" in request.headers:
+            options["acquisition"] = request.headers["X-AIHost-Drain-ID"]
         if action == "undrain" and "X-AIHost-Drain-Since" in request.headers:
             options["expected_since"] = request.headers["X-AIHost-Drain-Since"]
         result = await asyncio.to_thread(handler, request.path_params["worker_id"], **options)

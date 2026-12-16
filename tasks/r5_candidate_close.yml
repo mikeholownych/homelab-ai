@@ -2,6 +2,7 @@
 - name: Close admission through the remote R5 admin API
   ansible.builtin.uri:
     headers:
+      X-AIHost-Drain-ID: "{{ r5_checkpoint.acquisition | default(omit) }}"
       Authorization: "Bearer {{ r5_token.content | b64decode | trim }}"
     ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
     follow_redirects: none

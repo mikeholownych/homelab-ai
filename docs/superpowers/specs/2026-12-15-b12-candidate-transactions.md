@@ -418,3 +418,27 @@ PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_candidate_fence_resume.p
 passed three tests. The two-worker control fails on any repeated first
 POST. Loss between server commit and controller acknowledgement still
 requires server evidence and is intentionally rejected here.
+
+### Lost drain response
+
+Generate a private random acquisition ID before the first candidate POST.
+Persist its digest with the worker and revision in the same gateway state
+replacement that creates the drain. Both admin transports accept the ID.
+Never claim an existing drain. A new acquisition, undrain or transfer
+invalidates the old proof. A fresh absent controller may fill a missing
+acknowledgement only when the acquisition digest and revision on disk
+match the intended worker and its live stamp. Continue requiring the
+full membership, run, release and idle checks. Legacy state has no such
+proof and existing callers need no new header. Roll back on failed
+activation and leave unproven drains closed.
+
+XERJ drainproofdc5d492c def _persist_drains located the shared writer
+lock at orchestrator_runtime/runtime.py:659. At dc5d492c both admin
+transports returned 200 with no proof in the state file. The new
+tests/test_worker_drain_contract.py:413 cases reject a different nonce,
+revision and timestamp, exercise gateway replacement, and check that an
+operator drain cannot be adopted. Separate Ansible invocations recovered
+a missing response from disposable gateway state. PATH="$PWD/.venv/bin:$PATH"
+.venv/bin/pytest tests/test_worker_drain_contract.py -q --tb=short
+passed 28 tests. Desired release digest
+442f1a78d1bf59a1226e777d6022dd7e8adde73ef7b4d218826a7799fc0efbb4.

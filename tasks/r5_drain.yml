@@ -142,7 +142,28 @@
       ansible.builtin.set_fact:
         r5_checkpoint: >-
           {{ r5_saved if r5_partial else
-             dict(identity=candidate_fence_identity, targets=r5_targets, owned={}) }}
+             dict(identity=candidate_fence_identity, targets=r5_targets, owned={},
+                  acquisition=lookup('ansible.builtin.password', '/dev/null',
+                                     length=32, chars=['0123456789abcdef'])) }}
+
+    - name: Read persisted gateway generation for a missing candidate response
+      ansible.builtin.slurp:
+        src: "{{ orchestrator_gateway_state_dir | default('/var/lib/aihost-gateway') }}/gateway-state.json"
+      register: r5_acquisition_state
+      no_log: true
+      when:
+        - r5_partial
+        - r5_checkpoint.acquisition is defined
+        - >-
+          (r5_targets | map('extract', r5_initial.json.workers)
+           | selectattr('drain.state', 'equalto', 'drained') | list | length) > r5_checkpoint.owned | length
+
+    - name: Recover the missing creation receipt only for the next intended worker
+      ansible.builtin.set_fact:
+        r5_checkpoint: >-
+          {{ r5_checkpoint | r5_recover_ack(r5_initial.json, r5_acquisition_state.content | b64decode | from_json) }}
+      when: r5_acquisition_state is not skipped
+      no_log: true
 
     - name: Validate all existing drains before continuing acquisition
       ansible.builtin.set_fact:

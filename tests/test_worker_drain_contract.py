@@ -408,3 +408,110 @@ def test_drain_receipt_identity_on_restart_retry(code, status, worker_id, create
     assert applies("Return to service", llama_cpp_container_drain_view=view, **context, **facts) is (
         expected == "owned"
     )
+
+
+@pytest.mark.parametrize("transport", ["asgi", "sync"])
+def test_lost_candidate_acknowledgement(tmp_path, transport):
+    import asyncio
+    import json
+    import runpy
+    from http.client import HTTPConnection
+    from threading import Thread
+
+    from orchestrator_gateway.server import GatewayServer, create_gateway
+    from tests.test_tiered_quotas import drain_runtime
+
+    fixture = runpy.run_path(str(Path(__file__).with_name("test_asgi_worker_slot_route.py")))
+    clients = fixture["ClientRegistry"]([fixture["Client"](
+        client_id="admin", token_sha256=fixture["token_digest"]("fixture"), scopes=frozenset({"admin"}))])
+    runtime = drain_runtime(tmp_path)
+    runtime.clients = clients
+    nonce = "ab" * 16
+    endpoint = "/admin/workers/one/drain"
+    if transport == "asgi":
+        app = fixture["create_asgi_gateway"](runtime, clients=clients, listener="remote", local_addresses=lambda: set())
+
+        async def marked(scope, receive, send):
+            scope["headers"].append((b"x-aihost-drain-id", nonce.encode()))
+            await app(scope, receive, send)
+
+        assert asyncio.run(fixture["request"](marked, endpoint, token="fixture"))[0] == 200
+    else:
+        with GatewayServer(("127.0.0.1", 0), create_gateway(runtime, clients=clients)) as server:
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            conn = HTTPConnection(*server.server_address, timeout=3)
+            try:
+                conn.request("POST", endpoint, headers={"Authorization": "Bearer fixture", "X-AIHost-Drain-ID": nonce})
+                assert conn.getresponse().status == 200
+            finally:
+                conn.close()
+                server.shutdown()
+                thread.join(2)
+
+    path = tmp_path / "gateway-state.json"
+    assert nonce not in path.read_text()
+    assert "one" in json.loads(path.read_text()).get("drain_proofs", {})
+    from filter_plugins.r5 import r5_recover_ack
+
+    restarted = drain_runtime(tmp_path)
+    stamp = restarted.admission.drained()["one"]
+    restarted.drain("two")
+    saved = {"acquisition": nonce, "targets": ["one", "two"], "owned": {}}
+    view = {"workers": {"one": {"drain": {"state": "drained", "since": stamp}},
+                        "two": {"drain": {"state": "active"}}}}
+    state = json.loads(path.read_text())
+    assert r5_recover_ack(saved, view, state)["owned"] == {"one": stamp}
+    assert not saved["owned"]
+    for bad in (dict(state, drain_revisions={"one": 3}), dict(state, drained={"one": stamp + 1})):
+        with pytest.raises(ValueError):
+            r5_recover_ack(saved, view, bad)
+    with pytest.raises(ValueError):
+        r5_recover_ack({**saved, "acquisition": "cd" * 16}, view, state)
+    assert restarted.undrain("one")["status"] == "active"
+    restarted.drain("one")
+    assert "one" not in json.loads(path.read_text()).get("drain_proofs", {})
+    assert not restarted.drain("one", acquisition=nonce)["created"]
+    assert "one" not in json.loads(path.read_text()).get("drain_proofs", {})
+
+
+def test_lost_ack_controller_recovery(tmp_path):
+    import json
+    import subprocess
+
+    from tests.test_tiered_quotas import drain_runtime
+
+    root = Path(__file__).resolve().parents[1]
+    steps = yaml.safe_load((root / "tasks/r5_drain.yml").read_text())
+    block = next(step["block"] for step in steps if step["name"].startswith("Initialize or resume"))
+    close = yaml.safe_load((root / "tasks/r5_candidate_close.yml").read_text())[0]
+    identity = {"run": "a" * 32, "release": "fixture"}
+    view = {"release_id": "fixture", "workers": {"one": {"status": "healthy", "drain": {"state": "active"}}}}
+    receipt = tmp_path / "receipt.json"
+    variables = {"candidate_fence_identity": identity, "candidate_fence_file": str(receipt),
+                 "r5_targets": ["one"], "r5_initial": {"status": 200, "json": view},
+                 "orchestrator_gateway_state_dir": str(tmp_path)}
+    path = tmp_path / "play.yml"
+
+    def run(partial):
+        tasks = block[:next(i for i, step in enumerate(block) if "ansible.builtin.include_tasks" in step)]
+        tasks = [*tasks, {"ansible.builtin.assert": {"that": [
+            "r5_pending == ([] if r5_partial else ['one'])",
+            "request_id is match('^[0-9a-f]{32}$')"]}}]
+        play = {"hosts": "localhost", "gather_facts": False, "become": False,
+                "vars": {**variables, "r5_partial": partial,
+                         "request_id": close["ansible.builtin.uri"]["headers"]["X-AIHost-Drain-ID"]},
+                "tasks": tasks}
+        path.write_text(yaml.safe_dump([play]))
+        result = subprocess.run([root / ".venv/bin/ansible-playbook", "-i", "localhost,", "-c", "local", path],
+                                cwd=root, capture_output=True, text=True, check=False, timeout=30)
+        assert result.returncode == 0, result.stdout
+        return json.loads(receipt.read_text())
+
+    saved = run(False)
+    runtime = drain_runtime(tmp_path)
+    runtime.drain("one", acquisition=saved["acquisition"])
+    stamp = runtime.admission.drained()["one"]
+    variables["r5_saved"] = saved
+    view["workers"]["one"]["drain"] = {"state": "drained", "since": stamp}
+    assert run(True)["owned"] == {"one": stamp}

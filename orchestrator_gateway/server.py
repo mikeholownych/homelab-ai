@@ -423,6 +423,8 @@ def create_gateway(
                 return HTTPStatus.NOT_FOUND
             action = runtime.drain if parts[3] == "drain" else runtime.undrain
             options = {"actor": client.client_id}
+            if parts[3] == "drain" and "X-AIHost-Drain-ID" in self.headers:
+                options["acquisition"] = self.headers["X-AIHost-Drain-ID"]
             if parts[3] == "undrain" and "X-AIHost-Drain-Since" in self.headers:
                 options["expected_since"] = self.headers["X-AIHost-Drain-Since"]
             result = action(parts[2], **options)

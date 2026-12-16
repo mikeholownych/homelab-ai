@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -626,9 +628,9 @@ class OrchestratorRuntime:
                 self.admission.set_slots(record["worker_id"], state.slots_total)
             self.metrics.worker_drained.set(1.0 if record["worker_id"] in drained else 0.0, worker_id=record["worker_id"])
 
-    def _read_drains(self) -> tuple[dict[str, float], dict[str, int]]:
+    def _read_drains(self) -> tuple[dict[str, float], dict[str, int], dict[str, Any]]:
         if self.state_path is None:
-            return {}, {}
+            return {}, {}, {}
         try:
             state = json.loads(self.state_path.read_text(encoding="utf-8"))
         except RecursionError as exc:
@@ -636,7 +638,7 @@ class OrchestratorRuntime:
         except FileNotFoundError:
             if self.state_path.is_symlink():
                 raise
-            return {}, {}
+            return {}, {}, {}
         drained = state.get("drained", {}) if isinstance(state, dict) else None
         if not isinstance(drained, dict) or any(
             type(stamp) not in (int, float) or not 0 < stamp <= sys.float_info.max
@@ -646,10 +648,13 @@ class OrchestratorRuntime:
         revisions = state.get("drain_revisions", {})
         if not isinstance(revisions, dict) or any(type(n) is not int or n < 0 for n in revisions.values()):
             raise ValueError("invalid gateway drain revisions")
-        return drained, revisions
+        proofs = state.get("drain_proofs", {})
+        if not isinstance(proofs, dict):
+            raise ValueError("invalid drain proofs")
+        return drained, revisions, proofs
 
     def _load_state(self) -> None:
-        drained, self._drain_revisions = self._read_drains()
+        drained, self._drain_revisions, _ = self._read_drains()
         for worker_id, since in drained.items():
             if self.registry.record(worker_id) is not None:
                 # Keep the R5 ownership stamp across a gateway process replacement.
@@ -657,7 +662,7 @@ class OrchestratorRuntime:
         self._saved_drains = self.admission.drained()
 
     def _persist_drains(self, target: dict[str, float], worker_id: str | None = None,
-                        *, expected_since: str | None = None) -> bool | None:
+                        *, expected_since: str | None = None, acquisition: str | None = None) -> bool | None:
         """Merge under the writer lock. None signals an ownership conflict, False a storage failure."""
         if self.state_path is None:
             return True
@@ -665,7 +670,7 @@ class OrchestratorRuntime:
         try:
             with path.with_suffix(".lock").open("a") as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
-                latest, revisions = self._read_drains()
+                latest, revisions, proofs = self._read_drains()
                 # Retain a revision even after reactivation. A timestamp alone cannot
                 # distinguish a newer drain/undrain cycle from no change at all.
                 if worker_id is not None:
@@ -674,6 +679,8 @@ class OrchestratorRuntime:
                             worker_id not in latest or str(latest[worker_id]) != expected_since):
                         return None
                     if worker_id in target and worker_id in latest and latest[worker_id] != target[worker_id]:
+                        return None
+                    if acquisition is not None and worker_id in latest:
                         return None
                     changed = {worker_id}
                 else:
@@ -689,8 +696,16 @@ class OrchestratorRuntime:
                     else:
                         latest.pop(key, None)
                     revisions[key] = revisions.get(key, 0) + 1
+                    proofs.pop(key, None)
+                    if acquisition is not None:
+                        proofs[key] = {
+                            "digest": hashlib.sha256(f"{acquisition}:{key}".encode()).hexdigest(),
+                            "revision": revisions[key],
+                        }
                 tmp = path.with_suffix(".tmp")
                 state = {"drained": latest, "drain_revisions": revisions}
+                if proofs:
+                    state["drain_proofs"] = proofs
                 tmp.write_text(json.dumps(state), encoding="utf-8")
                 tmp.replace(path)
         except (OSError, ValueError):
@@ -816,7 +831,9 @@ class OrchestratorRuntime:
         return detail
 
     # ================================================================== R5 drain
-    def drain(self, worker_id: str, *, actor: str = "admin") -> dict[str, Any]:
+    def drain(self, worker_id: str, *, actor: str = "admin", acquisition: str | None = None) -> dict[str, Any]:
+        if acquisition is not None and not re.fullmatch("[0-9a-f]{32}", acquisition):
+            return {"status": "invalid_acquisition", "worker_id": worker_id, "http_status": 400}
         if self.registry.record(worker_id) is None:
             return {"status": "not_found", "worker_id": worker_id}
         with self._state_save_lock:
@@ -824,7 +841,8 @@ class OrchestratorRuntime:
             self.admission.drain(worker_id)
             since = self.admission.drained()[worker_id]
             self.metrics.worker_drained.set(1.0, worker_id=worker_id)
-            saved = self._persist_drains(self.admission.drained(), worker_id)
+            saved = self._persist_drains(self.admission.drained(), worker_id,
+                                         acquisition=acquisition if created else None)
             if saved is None:
                 return {"status": "drain_changed", "worker_id": worker_id, "http_status": 409}
             if not saved:

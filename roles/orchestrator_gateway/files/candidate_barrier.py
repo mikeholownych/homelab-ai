@@ -31,7 +31,15 @@ def _change(state: dict[str, Any], worker: str, stamp: float | None) -> dict[str
     else:
         drains[worker] = stamp
     revisions[worker] = revisions.get(worker, 0) + 1
-    return {**state, "drained": drains, "drain_revisions": revisions}
+    result = {**state, "drained": drains, "drain_revisions": revisions}
+    if "drain_proofs" in state:
+        proofs = state["drain_proofs"].copy()
+        proofs.pop(worker, None)
+        if proofs:
+            result["drain_proofs"] = proofs
+        else:
+            del result["drain_proofs"]
+    return result
 
 
 def _publish(path: Path, state: dict[str, Any]) -> None:
