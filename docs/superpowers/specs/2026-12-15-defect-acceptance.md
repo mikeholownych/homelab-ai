@@ -3199,3 +3199,9 @@ With drivers and scripts from ce0d7986 and current offline fixtures, -k 'exact_s
 With engx.py from 148b3d67 and current local dependencies the original harness file failed 21 cases and passed three. At 49312fa7 the expanded -k malformed_reply selection failed seven timing cases and passed seven controls. evaluations/engx/engx.py:259–287,354–367 now checks timing values and the derived estimate inside the failed-attempt boundary.
 
 `PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_engx_harness.py -q --tb=short -W error` passed 34 tests. tests/test_engx_harness.py:15–126 covers mutation outcomes, digest inputs, attempt accounting, interrupted archive writes, empty selections, subsequent trials and valid timing controls. Synthetic tests only. Independent review and applicable installed acceptance remain open.
+
+### B21 D135–D138 reporting replay at 4ccbb2d2
+
+The three reporting scripts from fe1eed84 failed 23 tests and passed five with current offline fixtures before expansion. At f8dc141c the 14 new trial_identity and conflicting_packet cases failed. evaluations/nexus_e2e/scripts/analyze_complementarity.py:37–77 now checks task and repetition types and duplicate JSON fields. The warnings-as-errors run also exposed three unclosed input failures fixed at evaluations/engx/report.py:46–47.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_evaluation_reporting.py -q --tb=short -W error` passed all 42 tests. tests/test_evaluation_reporting.py:13–124 covers partial archives, duplicate trials, Boolean acceptance, incomplete budget history, terminal attribution and packet integrity. Offline only. Independent review and applicable installed acceptance remain open.
