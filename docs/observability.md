@@ -94,6 +94,12 @@ for the run needs `read` on `secret/data/local-ai/observability/*` (see `docs/va
 Grafana and the renderer use separate root-only files in verified tmpfs
 (`/run/aihost-observability/`). Only the renderer token is shared.
 On migration rotate the renderer token in Vault because older units embedded it.
+Use `scripts/vault-observability-setup.py --rotate-renderer --token-file FILE --ca-cert CA`
+with a protected short-lived token limited to read and update on the Grafana KV path.
+This operation requires an existing version with three distinct credentials, preserves
+all other fields and uses a version check to reject concurrent updates. On conflict
+review the current version before retrying. The setup flag `--rotate` replaces all three
+values and is unsafe for this migration.
 The role seals the pair with the machine-specific systemd host key for reboot.
 The dependent `aihost-observability-secrets.service` restores the authenticated
 archive from `/etc/aihost-grafana.cred` into tmpfs before either service starts.

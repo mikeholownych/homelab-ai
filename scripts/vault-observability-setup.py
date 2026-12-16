@@ -40,7 +40,7 @@ def new_secrets() -> dict[str, str]:
 class Vault:
     def __init__(self, address: str, ca: Path, token_file: Path):
         if token_file.stat().st_mode & 0o077:
-            raise SystemExit("root token file must not be accessible to group or other")
+            raise SystemExit("Vault token file must not be accessible to group or other")
         self.base = address.rstrip("/") + "/v1/"
         self.context = ssl.create_default_context(cafile=str(ca))
         self.token = token_file.read_text(encoding="utf-8").strip()
@@ -59,6 +59,26 @@ class Vault:
             raise SystemExit(f"Vault {method} {path} failed with HTTP {error.code}") from None
 
 
+def rotate_renderer(vault: Vault) -> None:
+    """Update only the renderer token at the version just read."""
+    status, response = vault.call("GET", KV_PATH)
+    try:
+        record = response["data"]
+        version = record["metadata"]["version"]
+        values = record["data"]
+        current = [values[key] for key in FIELDS]
+    except (KeyError, TypeError):
+        raise SystemExit("Missing Grafana secret or version") from None
+    if (status != 200 or type(version) is not int or version < 1
+            or not all(isinstance(value, str) and value.strip() for value in current)
+            or len(set(current)) != len(current)):
+        raise SystemExit("Invalid Grafana secret or version")
+    token = "".join(secrets.choice(ALPHABET) for _ in range(FIELDS["renderer_token"]))
+    if token in current:
+        raise SystemExit("Renderer token collision")
+    vault.call("POST", KV_PATH, {"options": {"cas": version}, "data": dict(values, renderer_token=token)})
+
+
 def write_private(path: Path, value: str) -> None:
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     path.parent.chmod(0o700)
@@ -72,10 +92,23 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--vault-addr", default="https://10.0.8.254:8200")
     parser.add_argument("--ca-cert", type=Path, required=True)
-    parser.add_argument("--root-token-file", type=Path, required=True)
-    parser.add_argument("--handoff-dir", type=Path, required=True)
-    parser.add_argument("--rotate", action="store_true", help="replace the three Grafana secrets even if present")
+    parser.add_argument("--root-token-file", type=Path)
+    parser.add_argument("--handoff-dir", type=Path)
+    parser.add_argument("--token-file", type=Path, help="scoped Vault token for renderer rotation only")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--rotate-renderer", action="store_true", help="replace only the existing renderer token")
+    mode.add_argument("--rotate", action="store_true", help="replace the three Grafana secrets even if present")
     args = parser.parse_args()
+    if args.rotate_renderer:
+        if not args.token_file or args.root_token_file or args.handoff_dir:
+            parser.error("renderer rotation requires --token-file and excludes setup credentials")
+        if not args.vault_addr.startswith("https://"):
+            parser.error("renderer rotation requires HTTPS")
+        rotate_renderer(Vault(args.vault_addr, args.ca_cert, args.token_file))
+        print(json.dumps({"renderer_rotated": True}))
+        return 0
+    if args.token_file or not args.root_token_file or not args.handoff_dir:
+        parser.error("setup requires --root-token-file and --handoff-dir and excludes --token-file")
     vault = Vault(args.vault_addr, args.ca_cert, args.root_token_file)
     result = {"policy_written": False, "role_written": False, "secret_written": False, "approle_files_written": False}
     vault.call("PUT", f"sys/policies/acl/{POLICY_NAME}", {"policy": POLICY})
