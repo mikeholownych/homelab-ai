@@ -2880,3 +2880,17 @@ now validates every supplied count. All four focused cases passed.
 passed 58 tests including ROCm classifier output, ambiguous observations
 and independent XPU collection with a local stub. Physical qualification,
 deployment and independent review remain open.
+
+### B13 D079–D081 identity replay at c11a362
+
+At 9cd8644d the two pci_duplicate cases in tests/test_hardware_validation.py:352–400
+incorrectly granted physical acceptance when a conflicting vendor row with
+a different UUID or ordinal preceded the approved row at the same address.
+Duplicate approved rows already failed the BAR check. The classifier at
+roles/hardware_validation/files/classify_hardware.py:83–87,163 counts all
+PCI rows before vendor filtering can hide an address collision.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 150 .venv/bin/python -m pytest tests/test_hardware_validation.py -q --tb=short -W error`
+passed all 63 fixture tests including missing provenance, incomplete
+ordinals and ROCm after removing a redundant counter from the ROCm helper.
+Live qualification, deployment and independent review remain open.
