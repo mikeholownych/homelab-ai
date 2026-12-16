@@ -142,6 +142,13 @@
     - /etc/local-ai/orchestrator
   when: orchestrator_gateway_enabled | bool
 
+- name: Allow gateway traversal of the shared local-ai log root
+  ansible.builtin.file:
+    path: /var/log/local-ai
+    state: directory
+    mode: "0751"
+  when: orchestrator_gateway_enabled | bool
+
 - name: Check for an existing HTTP error counter database
   ansible.builtin.stat:
     path: /var/log/local-ai/failures/http-errors.sqlite

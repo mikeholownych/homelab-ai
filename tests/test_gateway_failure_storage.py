@@ -28,3 +28,17 @@ def test_gateway_role_repairs_existing_http_error_database_ownership():
         "mode": "0640",
     }
     assert "orchestrator_gateway_error_database.stat.exists" in repair["when"]
+
+
+def test_gateway_role_allows_service_to_traverse_shared_log_root():
+    tasks = yaml.safe_load((ROOT / "roles/orchestrator_gateway/tasks/main.yml").read_text())
+    task = next(
+        task for task in tasks
+        if task.get("name") == "Allow gateway traversal of the shared local-ai log root"
+    )
+
+    assert task["ansible.builtin.file"] == {
+        "path": "/var/log/local-ai",
+        "state": "directory",
+        "mode": "0751",
+    }
