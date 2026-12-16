@@ -378,3 +378,10 @@ XERJ returned no scoped snapshot match. In evaluations/nexus_e2e/drivers/dual.py
 reject duplicate JSON fields before grading. A missing declaration claim must
 match both the symbol spelling and declaration kind. Interpret "named" as a
 qualifier when followed by a name. Preserve async function recognition.
+
+### D129–130 trial timing isolation
+
+XERJ returned no scoped attempt_metrics definition. At evaluations/engx/engx.py:258–277,337–365
+reject negative, nonfinite or unrepresentable timings, fractional token counts
+and overflowing time-to-first-token estimates before grading. Keep zero and
+absent timing values supported. Record one failed attempt and preserve the next trial.

@@ -92,6 +92,11 @@ def test_interrupted_archive(monkeypatch, tmp_path, partial):
     {"choices": []},
     {"choices": [{"message": {}}], "timings": {"prompt_ms": 1, "predicted_ms": "bad", "predicted_n": 1}},
     {"choices": [{"message": {"content": []}}]},
+    *[{"choices": [{"message": {"content": "no edits"}}], "timings": timings}
+      for timings in ({"prompt_ms": -1}, {"predicted_ms": float("nan")}, {"prompt_ms": float("inf")},
+                      {"predicted_n": 1.5}, {"predicted_n": -1},
+                      {"prompt_ms": 1, "predicted_ms": 10**400, "predicted_n": 1},
+                      {"prompt_ms": 1e308, "predicted_ms": 1e308, "predicted_n": 1})],
     *[{"choices": [{"message": {"content": "no edits"}}], "usage": usage}
       for usage in (["bad"], {"prompt_tokens": "1"}, {"completion_tokens": True}, {"prompt_tokens": -1})],
 ])
@@ -109,3 +114,12 @@ def test_malformed_reply_preserves_next_trial(monkeypatch, tmp_path, bad):
     assert first["tokens"] == 0
     assert first["history"][0]["termination"] == "error"
     assert second["rep"] == 2 and second["history"][0]["stage"] == "format"
+
+
+@pytest.mark.parametrize("timings,expected", [
+    ({}, None), ({"prompt_ms": 0, "predicted_ms": 0, "predicted_n": 0}, 0),
+    ({"prompt_ms": 2, "predicted_ms": 9, "predicted_n": 2}, 6.5),
+])
+def test_valid_trial_timings(timings, expected):
+    reply = {"choices": [{}], "timings": timings}
+    assert engx.attempt_metrics(reply, "", {}, "", "", "", {})["ttft_ms_est"] == expected
