@@ -4312,3 +4312,18 @@ by the disposable fixtures at tests/test_gateway_release_identity.py:199–260.
 Both tty1 services stayed active with PIDs 3905188 and 1741325. Their
 journals returned five and ten entries respectively with no error priorities.
 The unmanaged processes 1016294 and 2282169 retained their original terminals.
+
+### B11 D160–D162 Strata service on 16 December 2026
+
+On T5820 at controller revision `74aee9ef`, inventory selected the enabled
+legacy mapping at roles/strata_worker/tasks/main.yml:22–41. Six read-only
+Ansible tasks passed with zero changes. The CLI digest matched. Check-mode
+previews at roles/strata_worker/tasks/instance.yml:68–96 matched the installed
+configuration, expert profile and unit. No restart marker was present.
+
+An initial check incorrectly expected the GPU child to own the listener.
+The enabled service parent 716954 owned 127.0.0.1:8001 and its child 717199
+held /dev/dri/renderD129 in the same systemd control group. The effective
+startup timeout was 15 minutes. One direct execution of the readiness shell
+at instance.yml:182–199 required HTTP 200 and the configured model ID and
+passed. No cold start, retry sequence or live drain recovery was triggered.
