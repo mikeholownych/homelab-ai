@@ -3157,3 +3157,9 @@ At d5e05e0f the focused selection (-k 'invalid_terminal_metrics or invalid_vllm_
 With only scripts/worker_watchdog.py loaded from 45dfcf94 through a temporary scripts package path, the current tests/test_worker_watchdog.py:476–514,610–616 selection (-k 'once_exit or once_fails or continuous_watchdog') failed both error exits with 0 instead of 1. The successful cycle and continuous retry controls passed. The implementation from 519cd33 at scripts/worker_watchdog.py:245–259 propagates the one-shot failure to sys.exit and logs only the exception type.
 
 `PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_worker_watchdog.py -q --tb=short -W error` passed all 54 tests. Offline replay only. Independent review and installed acceptance remain open.
+
+### B20 D104–D107 contract replay at 2a431d2b
+
+An isolated CLI copy of scripts/validate_contract.py from 7a637010 with current schemas, fixtures and tests/test_contract_validation.py:39–82 failed all four -k cli_rejects cases after valid controls. The cases change a correctness failure reason, interruption flag, observed model or per-host failure count. Current checks at scripts/validate_contract.py:247,334–336,423 reject those contradictions. Tests at tests/test_contract_validation.py:120–149 also cover physical cards claiming simulated success and individual recap counter mismatches.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_contract_validation.py -q --tb=short -W error` passed 26 tests and 17 subtests. No runtime changes. Independent review and applicable installed acceptance remain open.
