@@ -13,6 +13,13 @@ from typing import Any, Callable
 from .failover import ProviderError
 
 
+def _unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate provider field")
+    return fields
+
+
 def _merge_usage(usage: dict[str, Any], update: dict[str, Any]) -> None:
     """Merge partial usage frames without erasing earlier exact token counts."""
     for key, value in update.items():
@@ -148,7 +155,14 @@ class OpenAIProviderAdapter:
             try:
                 connection.timeout = _remaining(deadline, cancel)
                 connection.request("POST", parts.path, body=payload, headers=headers)
+                _remaining(deadline, cancel)
                 response = connection.getresponse()
+                try:
+                    _remaining(deadline, cancel)
+                except (RequestCancelled, TimeoutError):
+                    # A connection-close response can already own the socket.
+                    response.close()
+                    raise
                 outcome["status"] = response.status
                 outcome["body"] = response.read()
             except BaseException as error:  # noqa: BLE001 - re-raised in the caller thread below
@@ -239,9 +253,11 @@ class OpenAIProviderAdapter:
             # rejected the request before generation or side effects began.
             raise ProviderError(f"provider HTTP {status}: {body}", status=status, body=body)
         try:
-            body = json.loads(raw.decode())
+            body = json.loads(raw.decode(), object_pairs_hook=_unique_fields)
         except (ValueError, UnicodeDecodeError) as error:
             raise ProviderError(f"provider request failed: {error}") from error
+        if not isinstance(body, dict) or body.get("error") is not None:
+            raise ProviderError("invalid provider completion envelope")
         choices = body.get("choices")
         if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
             raise ProviderError("provider returned a choice count outside the gateway n=1 contract")
@@ -249,6 +265,8 @@ class OpenAIProviderAdapter:
         if type(choice.get("index")) is not int or choice["index"] != 0:
             raise ProviderError("provider returned a missing or non-zero choice index for the gateway n=1 contract")
         message = choice.get("message") or {}
+        if choice.get("error") is not None or not isinstance(message, dict) or message.get("error") is not None:
+            raise ProviderError("invalid provider completion message")
         content = message.get("content")
         output = {
             "content": content if isinstance(content, str) else "",
@@ -321,6 +339,7 @@ class OpenAIProviderAdapter:
                 raise ProviderError(f"provider HTTP {response.status}: {body}", status=response.status,
                                     body=body)
             on_start()
+            remaining()
 
             def read_events() -> None:
                 data_lines: list[bytes] = []
@@ -364,7 +383,7 @@ class OpenAIProviderAdapter:
                     saw_done = True
                     break
                 try:
-                    event = json.loads(raw)
+                    event = json.loads(raw, object_pairs_hook=_unique_fields)
                 except ValueError as error:
                     raise ProviderError("provider returned malformed SSE data") from error
                 if not isinstance(event, dict):

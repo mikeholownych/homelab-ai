@@ -119,6 +119,9 @@ class CapacityTracker:
             previous = self._states.get(worker_id)
             self._states[worker_id] = state
             before = self._mismatch.get(worker_id)
+            # Only an observed identity can clear a known model mismatch.
+            if before and "model_identity" in before and (state.source != "observed" or not state.model_alias):
+                mismatch["model_identity"] = before["model_identity"]
             self._mismatch[worker_id] = mismatch
         if previous is not None and previous.limits_version != state.limits_version and self.evidence is not None:
             self.evidence.append("worker_capacity_changed", worker_id=worker_id,

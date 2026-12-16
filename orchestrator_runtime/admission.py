@@ -48,7 +48,7 @@ class Ticket:
     max_wait_seconds: float | None = None
     enqueued_at: float = field(default_factory=time.monotonic)
     granted_at: float | None = None
-    eligible_workers: frozenset[str] = field(default_factory=frozenset, init=False, compare=False)
+    eligible_workers: tuple[str, ...] = field(default=(), init=False, compare=False)
     wait_seconds: float = 0.0
     cancelled: threading.Event = field(default_factory=threading.Event)
 
@@ -196,16 +196,27 @@ class AdmissionController:
                     if not eligible:
                         raise PoolUnavailable(ticket.pool)
                     # Preserve queue order only where tickets compete for the same worker.
-                    ticket.eligible_workers = frozenset(eligible)
+                    ticket.eligible_workers = tuple(eligible)
                     rank = self._order_key(ticket)
-                    reserved = {worker for other in queue
-                                if self._order_key(other) < rank and self._still_waiting(other, now)
-                                for worker in other.eligible_workers}
-                    for worker_id in eligible:
-                        if worker_id in reserved:
+                    # Each earlier waiter can consume only one slot, even if it
+                    # accepts multiple workers. Preserve its candidate order.
+                    reserved: dict[str, int] = {}
+                    for other in sorted(queue, key=self._order_key):
+                        if self._order_key(other) >= rank:
+                            break
+                        if not self._still_waiting(other, now):
                             continue
+                        for candidate in other.eligible_workers:
+                            if candidate in self._drained:
+                                continue
+                            available = self._workers.setdefault(candidate, _WorkerSlots())
+                            count = reserved.get(candidate, 0)
+                            if available.inflight + count < available.limit:
+                                reserved[candidate] = count + 1
+                                break
+                    for worker_id in eligible:
                         slot = self._workers.setdefault(worker_id, _WorkerSlots())
-                        if slot.inflight < slot.limit:
+                        if slot.inflight + reserved.get(worker_id, 0) < slot.limit:
                             slot.inflight += 1
                             self._served[(ticket.pool, ticket.client_id)] = self._served.get((ticket.pool, ticket.client_id), 0) + 1
                             wait_seconds = max(0.0, time.monotonic() - ticket.enqueued_at)
