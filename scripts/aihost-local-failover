@@ -25,6 +25,13 @@ RESPONSE_HEADERS = (
 )
 
 
+def unique_fields(pairs: list[tuple[str, object]]) -> dict:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate request field")
+    return fields
+
+
 def peer_body(body: dict) -> dict:
     if body.get("previous_response_id") is not None:
         raise ValueError("history is gateway-local")
@@ -82,7 +89,7 @@ class Forwarder(BaseHTTPRequestHandler):
                 if not 0 < size <= 8_388_608:
                     return self.send_error(413)
                 payload = self.rfile.read(size)
-                body = json.loads(payload)
+                body = json.loads(payload, object_pairs_hook=unique_fields)
                 if len(payload) != size or not isinstance(body, dict):
                     return self.send_error(400)
             except (ValueError, RecursionError):

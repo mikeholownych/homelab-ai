@@ -257,7 +257,7 @@ def local_proxy(monkeypatch):
         request.headers["Authorization"] = "fixture"
         for name, value in headers.items():
             request.headers[name] = value
-        payload = json.dumps(body).encode()
+        payload = body if isinstance(body, bytes) else json.dumps(body).encode()
         request.headers["Content-Length"] = str(len(payload))
         request.rfile, request.wfile = io.BytesIO(payload), io.BytesIO()
         request.send_error, request.send_response = Mock(), Mock()
@@ -520,3 +520,13 @@ def test_capacity_recovery_cancelled_during_validation(gateway, monkeypatch, ver
     assert "response_validated" not in events and "response_rejected" not in events
     assert gateway.complete(shared_request())["status"] == "ok"
     assert admission.limit("lead") == 3
+
+
+@pytest.mark.parametrize("host", ["ai-5820-01", "ai-ms-s1-max-01"])
+def test_forwarder_rejects_ambiguous_response_chain(local_proxy, host):
+    post, gateway, upstream = local_proxy
+    request = post(host, b'{"model":"engineering/qwen4-loom","input":"continue",'
+                         b'"previous_response_id":"resp_primary","previous_response_id":null}')
+    request.send_error.assert_called_once_with(400)
+    gateway.assert_not_called()
+    upstream.request.assert_not_called()
