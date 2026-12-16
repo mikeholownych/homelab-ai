@@ -3055,3 +3055,13 @@ At 8c5bdb92 test_model_pin_requires_exact_strings accepted main followed by a ne
 Exported the three gateway modules and dependency lock from Git into a temporary directory with the admission tests and their fixtures. Both inventory release IDs passed `gateway-artifact.py . gateway-requirements.lock --verify-stage "$release" < ARTIFACT.json` against the controller manifest with digest `ba15705d6a2d5024814a524633ed59430476d35c13a658468955dbc6e545a526`.
 
 From the stage with the repository virtual environment on PATH, `PYTHONPATH="$PWD" timeout 90 python -m pytest tests/test_gateway_fast_admission.py -q --tb=short -W error` passed all 59 tests. tests/test_gateway_fast_admission.py:308–380 and 429–470 exercise health loss, qualification expiry, repeated context reductions, slot accounting, allowed fallback and shadow dispatch against orchestrator_runtime/runtime.py:1204–1211,1821–1842,2895–2904. Post-test manifest verification passed. Independent review and installed acceptance remain open.
+
+### B15 D026, D031 and D326–D332 staged replay at 25fbc0b1
+
+Both inventory IDs matched the preceding admission digest. tests/test_smart_gateway_enterprise.py:568–727 exercised open-pool ranking, fallback dispatch, route IDs, reset isolation and recovery credit. Strict warning collection stopped at line 18 because Starlette deprecated the installed httpx TestClient fallback. With only that warning displayed normally, 46 tests passed with one warning.
+
+```sh
+PYTHONPATH="$PWD" timeout 90 python -m pytest tests/test_smart_gateway_enterprise.py -q --tb=short -W error -W 'default:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning'
+```
+
+For each release ID on the temporary stage, appending a comment to orchestrator_runtime/circuit_breaker.py caused both --preflight and --verify-stage to reject the content against ARTIFACT.json. Restoring the file passed --verify-stage for each ID. Independent review and installed verification remain open.
