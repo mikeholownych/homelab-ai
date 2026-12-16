@@ -4498,8 +4498,7 @@ test_orchestrator_runtime.py replay. Both hosts passed all 171 tests
 with warnings as errors. Both checks passed on both hosts without warnings,
 and gateway PIDs 3727037 and 4100974 remained unchanged.
 
-Pending strict replays on the current release, each under tests/:
-test_responses_endpoint.py and test_tiered_quotas.py.
+Only tests/test_tiered_quotas.py still needs strict replay on this release.
 
 ### B09 and B15 strict admission replay on 16 December 2026
 
@@ -4578,3 +4577,15 @@ client data and left production credentials unchanged. The harness
 verified release-local clients, telemetry and runtime imports and all
 48 aa2ee767 checksums before and after testing. Gateway PIDs 3727037
 and 4100974 remained unchanged.
+
+### B18 strict Responses API replay on 16 December 2026
+
+From controller 74aee9ef,
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml /tmp/tmp.CU46BKlvKx/probe.yml`
+passed all 115 tests in tests/test_responses_endpoint.py on each gateway
+with warnings treated as errors. Lines 611–834 cover unavailable history,
+partial output, shutdown, compacted parallel calls and storage failures.
+The tests used isolated fixtures. The harness checked release-local
+Responses, state, session affinity and runtime imports. All 48 aa2ee767
+manifest entries passed strict SHA-256 verification before and after each
+run. Gateway PIDs 3727037 and 4100974 remained unchanged.
