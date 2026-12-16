@@ -1171,8 +1171,8 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D289 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_production_worker_roster` exposed duplicate worker2 when retired llama.cpp inventory remained. roles/vault_platform_credentials/templates/platform-credentials.json.j2:16–22 now filters stopped workers of both engines, retaining llama.cpp on 8002 and Strata on 8001. Implementation `6b2a724`. |
 | D290 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_migration_rechecks_promoted_files_after_healthy_restart` verifies rollback on byte, mode or link drift. `test_rollback_uses_original_owner_and_mode` checks the original UID and GID requested on rollback, restored mode and prior bytes (156–157,182–191). Four simulated restart drift cases initially reported false recovery. After adding post-restart file checks at aihost-vault-apply-credentials.py:143–154, all 26 tests in tests/test_vault_platform_credentials.py passed. Implementation `6b2a724`. |
 | D291 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_migration_cleanup_preserves_reused_stage_names` and `test_migration_interruption_removes_unpublished_stage` cover name reuse and interrupted sync. `test_rollback_replace_failure_cleans_private_stage` checks cleanup after failed rollback publication. `test_metadata_failure_closes_private_file_descriptors` exposed an open descriptor on ownership failure. Both paths now share staging and close the descriptor (96–100,124–140,187–191). Implementation `6b2a724`. |
-| D292 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_rotation_cannot_acknowledge_unverified_clients` covers partial selections across current and legacy receipts including interrupted marker updates. `test_rotation_interleaving_and_replay` checks lock contention, stale completion and retry of the newer pending reload (playbooks/files/rotate_clients.py:91–115 and playbooks/rotate_tokens.yml:88–95). Registry directory sync failure initially went unnoticed. tests/test_ops_dr.py:225 onward now confirms the receipt survives publication sync failures and the retry preserves the credential. All ten tests passed locally. Implementation `a07afe2`. |
-| D293 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_rotation_interleaving_and_replay` rejects A after B both before and after completion, preserving token bytes (playbooks/files/rotate_clients.py:67–86). Implementation `a07afe2`. |
+| D292 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_rotation_cannot_acknowledge_unverified_clients` covers partial selections across current and legacy receipts including interrupted marker updates. `test_rotation_interleaving_and_replay` checks lock contention, stale completion and retry of the newer pending reload. See playbooks/files/rotate_clients.py:120–164 and playbooks/rotate_tokens.yml:103–111. `test_rotation_completion_rechecks_partial_successor` checks interrupted staging and `test_rotation_reserves_scope_before_first_token` checks partial selection after interruption. `test_rotation_retries_registry_sync_before_reload_completion` verifies retry after a failed sync. Implementation `a07afe2`, `380df07`, `78a4c9d`. |
+| D293 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_rotation_interleaving_and_replay` rejects A after B both before and after completion, preserving token bytes (playbooks/files/rotate_clients.py:101–110). Implementation `a07afe2`. |
 | D294 | [B04](2026-12-15-b04-vault.md) | Local pass. `test_post_init_retries_backup_install_without_reissuing_credentials` checks unconditional handoff after workload delivery and the change-based export condition (playbooks/vault-post-init.yml:120–135 and roles/vault_snapshot_backup/tasks/main.yml:44–65,118–125). tests/test_ops_dr.py test_post_init_workload_interruption_replays_backup_role reproduced the skipped backup on 6133646 and verified the corrected retry with unchanged handoff and one simulated export. Local Ansible replay in test_backup_approle_partial_install_resumes_locally installed RoleID alone, then SecretID on retry. Both mode 0400 files matched their sources and the unchanged pass skipped the export condition. All 12 tests in tests/test_ops_dr.py passed. Installed invocation and ownership verified in the B04 credential recovery entry. Implementation `a07afe2`. Test snapshot through 98639b5f `39cab3f`. |
 | D096 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_extra_unit_uses_fleet_snapshot_and_host_specific_fence` verifies the secondary journal directory in roles/reconcile_controller/templates/aihost-reconcile.service.j2:14. The three-run check exercised both gates. Implementation `004a137`. |
 | D097 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_failed_snapshot_never_publishes_and_retry_rebuilds` preserves a legacy checkout and then a previous release on bootstrap and build failure. Helper lines 27–42 and 59–75 publish only after validation. Implementation `004a137`. Current test file snapshot `f2dee8d`. |
@@ -2037,3 +2037,23 @@ The unchanged checkout passed 21 tests with
 `.venv/bin/pytest tests/test_vault_snapshot_backup.py -q --tb=short`.
 This replay used no real credentials or NAS. Independent review and
 installed restore acceptance remain open.
+
+### D292 and D293 rotation replay through edde621f
+
+Use temporary monitoring credentials and a matching registry with fchown
+stubbed. Stage A then B in separate fixtures for each scenario. For D292,
+simulate the unconditional pending file removal from the old playbook
+after A observes pending work. On later revisions call complete_reload
+with A's receipt. Retry B. For D293 replay A after B and compare both
+the token bytes and B's receipt. At 5ed07cad B reported no change with
+no pending reload in the first fixture and A replaced B in the second.
+At a07afe22, 380df075, 78a4c9d2 and edde621f both fixtures preserved B.
+
+Use the edde621f test file against each rotation helper after 5ed07cad.
+`python -m pytest tests/test_ops_dr.py -q --tb=short -k 'rotation_completion_rechecks_partial_successor or rotation_reserves_scope_before_first_token'`
+exposed two further D292 failures at a07afe22. Completion acknowledged
+a changed marker and a reduced selection could proceed after interruption.
+380df075 fixed the first case (tests/test_ops_dr.py:515). The second
+remained red until 78a4c9d2 (line 595). Both passed at edde621f.
+`PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_ops_dr.py -q --tb=short`
+passed all 20 cases locally. No production rotation or reload was performed.
