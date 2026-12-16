@@ -92,6 +92,11 @@ def _prometheus_values(text: str, metric: str, model: str) -> list[float]:
     return values
 
 
+def _zero_counter(value: object) -> bool:
+    """Only a JSON number can establish inactivity. A boolean is not a count."""
+    return type(value) in (int, float) and value == 0
+
+
 def _healthy_gateway_is_idle(health: dict | None) -> bool:
     if not isinstance(health, dict) or health.get("ready") is not True:
         return False
@@ -100,14 +105,16 @@ def _healthy_gateway_is_idle(health: dict | None) -> bool:
     if not isinstance(scheduler, dict) or not isinstance(workers, dict) or not workers:
         return False
     try:
-        if float(scheduler["active_work"]) != 0 or float(scheduler["queued_work"]) != 0:
+        if not _zero_counter(scheduler["active_work"]) or not _zero_counter(scheduler["queued_work"]):
             return False
         for worker in workers.values():
             if not isinstance(worker, dict):
                 return False
             stats = worker.get("engine_stats")
-            if isinstance(stats, dict):
-                if float(stats["requests_running"]) != 0 or float(stats["requests_waiting"]) != 0:
+            if stats is not None:
+                if not isinstance(stats, dict):
+                    return False
+                if not _zero_counter(stats["requests_running"]) or not _zero_counter(stats["requests_waiting"]):
                     return False
                 continue
 
@@ -117,7 +124,7 @@ def _healthy_gateway_is_idle(health: dict | None) -> bool:
             drain = worker.get("drain")
             if not isinstance(capacity, dict) or not isinstance(drain, dict):
                 return False
-            if float(capacity["inflight"]) != 0 or float(drain["inflight"]) != 0:
+            if not _zero_counter(capacity["inflight"]) or not _zero_counter(drain["inflight"]):
                 return False
             if drain.get("state") != "active":
                 return False
@@ -156,11 +163,7 @@ def _healthy_loom_is_idle(status: dict | None, model: str) -> tuple[bool, list[s
             ("held_requests", "loom_held_requests_nonzero_or_missing"),
             ("tokenizer_requests", "loom_tokenizer_requests_nonzero_or_missing"),
         ):
-            try:
-                idle = float(model_status[field]) == 0
-            except (KeyError, TypeError, ValueError):
-                idle = False
-            if not idle:
+            if not _zero_counter(model_status.get(field)):
                 failures.append(failure)
     parameters = loom.get("parameters")
     primary = parameters.get("primary") if isinstance(parameters, dict) else None
@@ -176,11 +179,7 @@ def _healthy_loom_is_idle(status: dict | None, model: str) -> tuple[bool, list[s
         if waiting:
             failures.append("loom_parameter_admission_waiting")
     server = status.get("server")
-    try:
-        server_held = float(server["held_requests"]) == 0 if isinstance(server, dict) else False
-    except (KeyError, TypeError, ValueError):
-        server_held = False
-    if not server_held:
+    if not isinstance(server, dict) or not _zero_counter(server.get("held_requests")):
         failures.append("loom_server_held_requests_nonzero_or_missing")
     return not failures, failures
 

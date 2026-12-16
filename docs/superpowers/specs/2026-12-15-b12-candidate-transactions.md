@@ -1000,3 +1000,18 @@ controller lock while the watchdog ran. Neither this skip nor the
 fixture replay proves live restoration. The staged 1f45d530 Loom
 snapshot retains the verifier and passed isolated controller unit
 rollback to 4ee8fde7. It has not been promoted.
+
+### Loom takeover requires numeric activity counters
+
+The runtime-only XERJ index ahb07drain82173 lacked the role. At 1b3e26b7
+roles/hrx_loom/files/loom_takeover_preflight.py:103–122,159–163,180
+coerces JSON false and strings to zero. Given otherwise healthy services,
+only numeric zero may establish idle scheduler, engine, slot, model and
+server counters. A malformed engine_stats object must not select the
+slot fallback. Absent or null engine_stats remains supported.
+
+Seven malformed fixtures previously returned healthy_gateway_idle.
+After the change, `.venv/bin/pytest tests/test_hrx_loom_takeover_preflight.py -q --tb=short`
+passed 17 cases. Ansible ran the edited script once against MS-S1 with
+the 1f45d530 inventory. It returned healthy_gateway_idle for the live
+numeric counters. No worker was restarted.
