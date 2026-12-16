@@ -3000,3 +3000,15 @@ passed 69 tests including missing provenance, duplicate UUIDs, invalid
 ordinals and warning exit behavior. YAML lint passed. Local role doubles
 exercise control flow only. Deployment, physical qualification and
 independent review remain open.
+
+### B13 D208–D211 PCI discovery replay at c2da97b
+
+At 1e4bc045 the numeric display and misleading device name tests in
+tests/test_hardware_inventory_rocm.py missed three display classes and
+included an audio function. roles/hardware_inventory/files/collect_hardware.py:70–78
+now prefers the class field. All four regressions and a label-only
+compatibility control passed.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_hardware_inventory_rocm.py -q --tb=short -W error`
+passed 27 tests including integrated link exemptions, later BAR sizes and
+bound driver provenance. Live collection and independent review remain open.
