@@ -172,3 +172,20 @@ was root-owned, mode 0755, SHA-256
 `4a25de36996b5c9e8f44a15d48f58b9d2ce9d37e47308a055b409f8bb53f4290`.
 No canary was invoked, no receipts were renewed and no worker or gateway
 was restarted. D333 remains outside this controller backport.
+
+### D228 installed peer renewal on 16 December 2026
+
+From controller 74aee9ef, `.venv/bin/ansible-playbook -i inventory/production/hosts.yml /tmp/peer95.iJEKayoX/check.yml`
+passed three tasks per host with zero changes. Installed canary routes
+matched the controller for the T5820 peer and MS-S1 child. Both sides
+agreed on public and underlying models, child worker, revision, artifact
+and runtime hashes. Each gateway process retained its PID. SHA-256
+checks matched engines.py (72d65bb2) and the canary (4a25de36).
+
+On each host the installed canary wrote a temporary peer receipt using
+a simulated HTTP 200 and stop result (roles/qualification_canary/files/canary.py:85–113).
+With a one-day original expiry, the installed gateway accepted the
+fourteen-day extension for matching identity. Changing only the remote
+worker ID or only the remote model ID independently returned the original
+expiry (orchestrator_runtime/engines.py:29–48). No production receipt
+was renewed. This checks identity binding without live inference.
