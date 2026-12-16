@@ -643,3 +643,11 @@ result registered at roles/validation/tasks/main.yml:73. An inherited
 validation_run can shadow the current result. Reject pre-existing results
 before archiving prior evidence or dispatching a transition. Exercise both
 upgrade and rollback with a supplied success and failing validation.
+
+### D410 and D412 conflicting response fields
+
+XERJ cand408944521 search production_verified located the gateway verifier at
+verify_production_gateway.py:47 in the original snapshot. At 33af38bd line 22
+decodes all three HTTP response types. Given conflicting model or drain state
+keys, even when the final value matches inventory, reject the response before
+printing a success receipt. A single matching value must still pass.

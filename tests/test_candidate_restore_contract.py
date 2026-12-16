@@ -356,3 +356,23 @@ def test_candidate_barrier_respects_live_writer_lock(tmp_path):
         assert json.loads(path.read_text()) == baseline
     assert transfer(path, baseline, "lead", "candidate", "prepare")
     assert not transfer(path, baseline, "lead", "candidate", "prepare")
+
+
+@pytest.mark.parametrize("field,wrong", [("model", "wrong"), ("state", "draining")])
+def test_conflicting_gateway_evidence(gateway_fixture, monkeypatch, capsys, field, wrong):
+    import io
+    import urllib.request
+
+    verify = gateway_fixture[0]
+    respond = urllib.request.urlopen
+
+    def conflicting(req, **kwargs):
+        with respond(req, **kwargs) as response:
+            raw = response.read().decode()
+        key = f'"{field}":'
+        return io.BytesIO(raw.replace(key, f'{key}"{wrong}",{key}', 1).encode())
+
+    monkeypatch.setattr(urllib.request, "urlopen", conflicting)
+    with pytest.raises(ValueError, match="duplicate"):
+        verify()
+    assert not capsys.readouterr().out

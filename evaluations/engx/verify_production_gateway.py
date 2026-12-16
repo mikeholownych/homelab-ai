@@ -6,6 +6,13 @@ import sys
 import urllib.request
 
 
+def unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate gateway response field")
+    return fields
+
+
 def main():
     inputs = json.load(sys.stdin)
     appliance = inputs.get("appliance")
@@ -19,7 +26,7 @@ def main():
             {"Authorization": "Bearer " + key, "Content-Type": "application/json",
              "Cache-Control": "no-store", "X-AIHost-Cache": "bypass", "X-AIHost-Reasoning": "off"})
         with urllib.request.urlopen(req, context=context, timeout=120) as response:
-            return json.load(response)
+            return json.load(response, object_pairs_hook=unique_fields)
     models = request("/v1/models", inputs["operator"])["data"]
     ids = [model["id"] for model in models]
     if any(model.startswith("candidate/") for model in ids):
