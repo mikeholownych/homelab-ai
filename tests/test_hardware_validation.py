@@ -521,3 +521,41 @@ def test_firmware_source_markers(source, accepted):
     assert result["physical_acceptance"] is accepted
     if not accepted:
         assert result["status"] == "not_tested"
+
+
+@pytest.mark.parametrize("override", ["hardware_validation_result", "hardware_report", None])
+def test_commission_requires_fresh_hardware_evidence(tmp_path, override):
+    import os
+
+    plays = yaml.safe_load((ROOT / "playbooks/commission.yml").read_text())
+    play = next(play for play in plays if "gpu_validation" in play["tags"])
+    play.update(hosts="localhost", connection="local", gather_facts=False, vars={"rocm_install_enabled": True})
+    accepted = dict(status="pass", simulated=False, physical_acceptance=True)
+    observed = dict(accepted, simulated=True, physical_acceptance=False) if override else accepted
+    for role in ("hardware_inventory", "hardware_validation"):
+        folder = tmp_path / "roles" / role / "tasks"
+        folder.mkdir(parents=True)
+        tasks = [] if role == "hardware_inventory" else [
+            {"ansible.builtin.set_fact": {"hardware_validation_result": {"rc": 0, "stdout": json.dumps(observed)}}}]
+        (folder / "main.yml").write_text(yaml.safe_dump(tasks))
+    extra = {"hardware_validation_result": {"rc": 0, "stdout": json.dumps(accepted)}, "hardware_report": accepted}
+    checkpoints = tmp_path / "checkpoints"
+    checkpoints.mkdir()
+    receipts = [checkpoints / f"{name}.json" for name in ("gpu_validation", "phase1_acceptance")]
+    for path in receipts:
+        path.write_text('{"status":"pass","stale":true}')
+    local = tmp_path / "attempt.yml"
+    (tmp_path / "commission").mkdir()
+    for path, text in [(local, yaml.safe_dump([play])),
+                       (tmp_path / "commission/begin.yml", (ROOT / "playbooks/commission/begin.yml").read_text())]:
+        path.write_text(text.replace("/var/lib/local-ai/evidence/checkpoints", str(checkpoints))
+                        .replace("owner: root", "owner: null").replace("group: root", "group: null"))
+    result = subprocess.run([ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", local, "--tags", "gpu_validation",
+                             "-e", json.dumps({override: extra[override]} if override else {})],
+                            cwd=tmp_path, capture_output=True, text=True, timeout=40,
+                            env={**os.environ, "ANSIBLE_BECOME": "false", "ANSIBLE_CACHE_PLUGIN": "memory"})
+    assert (result.returncode != 0) == bool(override), result.stdout + result.stderr
+    for path in receipts:
+        record = json.loads(path.read_text())
+        expected = "pass" if path == receipts[0] else "platform_accepted_engines_deferred"
+        assert "stale" not in record and record["status"] == ("not_tested" if override else expected)

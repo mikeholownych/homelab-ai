@@ -241,3 +241,13 @@ and preserve the upper time bound for fractional seconds beyond Python
 microsecond precision. Accept equivalent exact instants and earlier
 nanosecond observations. The producer uses UTC ISO timestamps at
 orchestrator_runtime/evidence.py:407.
+
+### D204–D207 physical acceptance provenance at commissioning
+
+XERJ b13hw0796721 def _finalize and ahb13c197463 search gpu_validation
+located the classifier and commissioning phase. At 254fbe10
+roles/hardware_validation/files/classify_hardware.py:254–270 allows
+simulated observations to pass comparison without physical acceptance.
+playbooks/commission.yml:430–442 must reject inherited result or report
+variables before dispatch, after invalidating both checkpoints. Only a
+fresh physical pass may write both acceptance records.

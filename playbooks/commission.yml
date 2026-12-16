@@ -412,6 +412,12 @@
         commission_pending:
           - gpu_validation
           - phase1_acceptance
+    - name: Require fresh hardware validation inputs
+      ansible.builtin.assert:
+        that:
+          - hardware_validation_result is undefined
+          - hardware_report is undefined
+        fail_msg: Inherited hardware results cannot establish physical acceptance.
   tasks:
     - name: Collect live hardware inventory
       ansible.builtin.include_role:
