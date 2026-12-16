@@ -3987,3 +3987,16 @@ passed both cases. tests/test_reconcile_reload_gates.py:191–292 injects
 bootstrap and build failures across two revisions. The previous target
 survived each failure, retries rebuilt, and subsequent unchanged runs
 skipped publication. No failure was injected into the live controller.
+
+### D005 and D159 hosted and local verification on 16 December
+
+[Hosted quality job 153364600028](https://github.com/mikeholownych/homelab-ai/actions/runs/49781199445/job/153364600028)
+at 8cdbf08e reported 3,397 passed, two skipped and 210 passing subtests.
+The aggregate log did not identify individual cases. The test file,
+gateway-artifact.py, Makefile and quality workflow were unchanged through
+c6fae4a2. At that revision, with the virtual environment first on PATH,
+`.venv/bin/pytest tests/test_gateway_release_identity.py -q --tb=short`
+passed all 49 cases without skips. Lines 82–120 check matching commits
+before each of six mutations, including two hidden from Git status.
+The commit verifier is test-only. Both inventory entries use SHA-256.
+This result establishes neither gateway activation nor CI for c6fae4a2.
