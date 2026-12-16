@@ -2986,3 +2986,17 @@ All seven focused cases passed including the exact upper bound.
 
 `PATH="$PWD/.venv/bin:$PATH" timeout 240 .venv/bin/python -m pytest tests/test_validation_aggregation.py -q --tb=short -W error`
 passed all 68 tests. Deployment and independent review remain open.
+
+### B13 D204–D207 hardware acceptance replay at e40ed49
+
+At 254fbe10 both inherited-variable cases at tests/test_hardware_validation.py:526–561
+returned zero with simulated classification. playbooks/commission.yml:415–420
+now rejects either inherited variable after stale checkpoint invalidation.
+Both checkpoints stayed not_tested. The fresh ROCm fixture produced pass
+and platform_accepted_engines_deferred as required.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 150 .venv/bin/python -m pytest tests/test_hardware_validation.py -q --tb=short -W error`
+passed 69 tests including missing provenance, duplicate UUIDs, invalid
+ordinals and warning exit behavior. YAML lint passed. Local role doubles
+exercise control flow only. Deployment, physical qualification and
+independent review remain open.
