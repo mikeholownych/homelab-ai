@@ -3169,3 +3169,9 @@ An isolated CLI copy of scripts/validate_contract.py from 7a637010 with current 
 At 09a4c50b the current tests/test_benchmark_contract.py:235–331 selection (-k 'scheduled_index_matches or invalid_catalog_numbers or catalog_sizing') failed three schedule cases and passed 17 controls, including all 16 sizing cases. D184 changed roles/benchmarking/tasks/main.yml in 4c9b5b39. D185 was already implemented in B14. With only filter_plugins exported, -k 'invalid_catalog_numbers or catalog_sizing' failed 13 and passed three at 99f99176, then passed all 16 at bd864962. Corrected the D185 implementation reference.
 
 `PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_benchmark_contract.py -q --tb=short -W error` passed 35 tests including tests/test_benchmark_contract.py:333–365 running the simulated schedule twice on localhost in reverse profile order. Independent review and applicable installed acceptance remain open.
+
+### B21 D016–D018, D133–D134, D139–D144 EngX qualification replay at 5012456c
+
+With qualify.py from ee4bbd43 and current local dependencies the selection -k 'single_requires or parallel_requires or complete_python or bare_json or loop_requires or needle or over_context or attribution_and_repeat' had 34 failures and two passes. This compares historical behavior and interfaces. At e2a447f0 two new overflow fixtures allowed a preceding edit in the same turn. Both now reject the turn before editing. evaluations/engx/qualify.py:530–552 validates finite JSON floats.
+
+`PATH="$PWD/.venv/bin:$PATH" timeout 120 .venv/bin/python -m pytest tests/test_engx_qualification.py -q --tb=short -W error` passed 70 tests. tests/test_engx_qualification.py:37–277 covers executable calls, requested reads, final and structured answers, attribution, unique evidence, token targets, retrieval and rejection details. Scripted responses only. Independent review and applicable installed acceptance remain open.
