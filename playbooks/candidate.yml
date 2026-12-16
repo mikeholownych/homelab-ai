@@ -22,6 +22,7 @@
     - name: Require a declared candidate profile
       ansible.builtin.assert:
         that:
+          - candidate_production_host is not defined or ansible_play_hosts_all == [candidate_production_host]
           - candidate is defined
           - candidate in llama_cpp_container_candidate_profiles
           - candidate_state in ['present', 'absent']

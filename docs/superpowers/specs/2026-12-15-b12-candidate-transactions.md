@@ -593,3 +593,26 @@ pytest tests/test_candidate_recovery_transaction.py -q --tb=short passed
 20 tests and 22 subtests. Two offline renders with simulated HTTP produced
 six distinct request hashes. This covers replay of unchanged evidence
 under the trusted verifier assumption. No live probes were sent.
+
+### D043 and D405 production host continuity
+
+Production verification writes one baseline and one restoration receipt
+per run. Require exactly one appliance before writing either receipt.
+Persist its baseline recap hostname before deployment. Deployment, return
+and restoration verification must report successful work on that same
+host, including controller recovery after an interrupted run. An optional
+experiment may run on a separate client.
+
+XERJ b12candidate043819 search execute located candidate_recovery.py:71.
+At 16d59fde a two-host baseline followed by single-host recaps returned
+success. The first assertions in playbooks/candidate.yml:24 and
+playbooks/verify_candidate_restoration.yml:12 now check the target set.
+evaluations/engx/candidate_recovery.py:294–308 checks successful recaps
+against the recorded hostname. Hostnames refer to inventory aliases.
+
+The transaction file passed 21 tests and 25 subtests during development.
+After adding the playbook expression test and placing interrupted baseline
+handling before verifier lookup, pytest tests/test_candidate_recovery_transaction.py
+-q --tb=short -k 'appliance_guard or predeployment or pins_one_appliance'
+passed three tests and nine subtests. Both playbooks passed yamllint and
+Ansible syntax checks. These were isolated checks with no live swap.

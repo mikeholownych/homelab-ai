@@ -110,7 +110,9 @@ if source.is_file():
 if stage == 'restored' and (root / 'substitute').exists():
     (Path(args['candidate_evidence_root']) / 'baseline.json').write_bytes((root / 'substitute').read_bytes())
 print('PLAY RECAP ***')
-print('fixture : ok=1 changed=0 unreachable=0 failed=0 skipped=0')
+hosts = root / (stage + '.hosts')
+for host in (hosts.read_text().split() if hosts.exists() else ['fixture']):
+    print(host + ' : ok=1 changed=0 unreachable=0 failed=0 skipped=0')
 """)
         runner.chmod(0o700)
         return ("--verify-playbook", verify.name, "--ansible", str(runner))
@@ -209,6 +211,50 @@ print('fixture : ok=1 changed=0 unreachable=0 failed=0 skipped=0')
         result = self.run_tool("recover")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.record()["phase"], "restored_verified")
+
+    def test_appliance_guard_precedes_worker_and_receipt_changes(self):
+        import yaml
+        from jinja2 import Environment
+
+        env = Environment()
+        for name, section in (("candidate", "pre_tasks"), ("verify_candidate_restoration", "tasks")):
+            play = yaml.safe_load((ROOT / "playbooks" / f"{name}.yml").read_text())[0]
+            checks = play[section][0]["ansible.builtin.assert"]["that"]
+            guards = [env.compile_expression(expr) for expr in checks if "ansible_play_hosts_all" in expr]
+            for hosts in (["fixture"], ["other"], ["fixture", "other"]):
+                with self.subTest(name=name, hosts=hosts):
+                    self.assertEqual(all(check(ansible_play_hosts_all=hosts, candidate_production_host="fixture")
+                                         for check in guards), hosts == ["fixture"])
+                    if section == "tasks":
+                        self.assertEqual(all(check(ansible_play_hosts_all=hosts) for check in guards), len(hosts) == 1)
+
+    def test_production_recovery_pins_one_appliance(self):
+        args = self.production_fixture() + ("--baseline-playbook", "alias.yml")
+        sample = json.dumps(dict(
+            appliance_verified=True, tls_verified=True, production_verified=True,
+            registry_sha256="a" * 64, kernel="fixture", gateway_release="/fixture",
+            services={"fixture.service": {"ActiveState": "active", "MainPID": "1"}},
+            replaced_model="engineering/minicpm5", completions=production_probes()))
+        for stage in ("baseline", "restored"):
+            (self.external / stage).write_text(sample)
+        multiple = self.external / "baseline.hosts"
+        multiple.write_text("fixture other")
+        result = self.run_tool("run", *args)
+        self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
+        self.assertEqual((self.external / "calls").read_text().splitlines(), ["baseline"])
+        multiple.unlink()
+        for stage, expected in (("present", 1), ("absent", 2), ("restored", 3)):
+            with self.subTest(stage=stage):
+                override = self.external / (stage + ".hosts")
+                override.write_text("other")
+                result = self.run_tool("run", *args)
+                self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                self.assertEqual(self.record()["production_host"], "fixture")
+                if stage != "present":
+                    self.assertEqual(self.run_tool("recover").returncode, expected)
+                override.unlink()
+                self.assertEqual(self.run_tool("recover").returncode, 0)
+                self.assertEqual(self.record()["phase"], "restored_verified")
 
     def test_production_verifier_requires_baseline_artifact(self):
         verify = self.root / "verify_candidate_restoration.yml"

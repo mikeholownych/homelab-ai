@@ -228,7 +228,14 @@ def execute(args) -> int:
             record["events"].append({"phase": phase, "at": time.time()})
             atomic_record(record_path, record)
 
-        def play(name, variables):
+        if args.action != "run" and record["phase"] in {"prepared", "baseline"}:
+            record["experiment_outcome"] = "not_started"
+            transition("baseline_rejected")
+            return 0
+
+        production = production_verifier(root, record["verify_playbook"])
+
+        def play(name, variables, *, appliance=True):
             # Recheck before each operation; a changed checkout blocks recovery
             # instead of converging whatever happens to be present now.
             if identity(root, inventory) != record["identity"]:
@@ -240,6 +247,12 @@ def execute(args) -> int:
             evidence.mkdir(mode=0o700, exist_ok=True)
             variables = {"candidate": record["candidate"], **variables, "candidate_run_id": record["run_id"],
                          "candidate_evidence_root": str(evidence)}
+            baseline_stage = variables.get("verification_stage") == "baseline"
+            if production and appliance and not baseline_stage:
+                if not record.get("production_host"):
+                    print("Missing production baseline hostname", file=sys.stderr)
+                    return 65
+                variables["candidate_production_host"] = record["production_host"]
             if variables.get("candidate_state") == "absent":
                 variables["candidate_drill_fail_restore"] = (
                     record.get("allow_restore_fault", False) and (state / "restore-fault").exists())
@@ -279,15 +292,19 @@ def execute(args) -> int:
                     output.seek(0)
                     shutil.copyfileobj(output, sys.stdout.buffer)
                     sys.stdout.buffer.flush()
-                if rc == 0 and not executed_hosts(output):
+                if rc:
+                    return rc
+                hosts = executed_hosts(output)
+                if not hosts:
                     print("Ansible reported no executed hosts", file=sys.stderr)
                     return 65
-                return rc
-
-        if args.action != "run" and record["phase"] in {"prepared", "baseline"}:
-            record["experiment_outcome"] = "not_started"
-            transition("baseline_rejected")
-            return 0
+                if production and appliance:
+                    if baseline_stage and len(hosts) == 1:
+                        record["production_host"] = next(iter(hosts))
+                    if hosts != {record.get("production_host")}:
+                        print("Production appliance recap mismatch", file=sys.stderr)
+                        return 65
+                return 0
 
         transition("prepared" if args.action == "run" else "recovering")
         if args.action == "run" and record["baseline_playbook"]:
@@ -295,7 +312,7 @@ def execute(args) -> int:
             baseline_probe = uuid.uuid4().hex
             baseline_rc = play(record["baseline_playbook"], {"verification_stage": "baseline",
                                                              "verification_probe_id": baseline_probe})
-            if not baseline_rc and production_verifier(root, record["verify_playbook"]):
+            if not baseline_rc and production:
                 baseline = state / record["run_id"] / "baseline.json"
                 record["baseline_sha256"] = evidence_digest(baseline, baseline_probe)
                 if not record["baseline_sha256"]:
@@ -318,7 +335,7 @@ def execute(args) -> int:
                 record["deploy_returncode"] = experiment_rc
                 if experiment_rc == 0 and record["experiment_playbook"]:
                     transition("experiment")
-                    experiment_rc = play(record["experiment_playbook"], {"candidate": record["candidate"]})
+                    experiment_rc = play(record["experiment_playbook"], {"candidate": record["candidate"]}, appliance=False)
                     record["experiment_returncode"] = experiment_rc
                 record["experiment_outcome"] = (
                     "not_requested" if experiment_rc == 0 and not record["experiment_playbook"]
@@ -333,7 +350,6 @@ def execute(args) -> int:
                 transition("restore_failed")
                 return 2
             transition("verifying")
-            production = production_verifier(root, record["verify_playbook"])
             evidence = state / record["run_id"] / "restored.json"
             if production and (evidence.exists() or evidence.is_symlink()):
                 # A successful recap must not reuse a previous recovery attempt's receipt.
