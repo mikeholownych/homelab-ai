@@ -327,14 +327,14 @@ def test_checkpoint_survives_second_worker_failure(tmp_path):
         (tmp_path / name).write_text(yaml.safe_dump(tasks, sort_keys=False))
     path = tmp_path / "play.yml"
 
-    def run(resume):
+    def run(resume, include="r5_drain.yml"):
         play = {
             "hosts": "localhost",
             "gather_facts": False,
             "become": False,
             "vars": {**variables, "resume": resume},
             "tasks": [
-                {"ansible.builtin.include_tasks": "r5_drain.yml"},
+                {"ansible.builtin.include_tasks": include},
                 {
                     "ansible.builtin.assert": {
                         "that": ["r5_owned == {'lead': 42, 'deep': 42}"]
@@ -359,3 +359,41 @@ def test_checkpoint_survives_second_worker_failure(tmp_path):
     initial["workers"]["lead"] = drained
     result = run(True)
     assert result.returncode == 0, result.stdout
+
+    # Rescue in the same present play retains the previous barrier facts.
+    fence = yaml.safe_load((ROOT / "tasks/candidate_fence.yml").read_text())
+    for task in fence:
+        if "ansible.builtin.uri" in task:
+            del task["ansible.builtin.uri"]
+            when = task["when"]
+            task.clear()
+            task.update({"when": when, "ansible.builtin.fail": {"msg": "stale fence path"}})
+    (tmp_path / "candidate_fence.yml").write_text(yaml.safe_dump(fence))
+    del variables["r5_candidate_recovery"]
+    variables.update(
+        candidate_state="present",
+        candidate_destination="lead",
+        orchestrator_gateway_candidate_fenced=True,
+        _candidate_profile={
+            "replaces_gateway_worker_id": "lead",
+            "gateway_worker": {"worker_id": "test"},
+        },
+        _candidate_production={
+            "orchestrator_gateway_workers": [{"worker_id": "lead"}, {"worker_id": "deep"}]
+        },
+    )
+    saved = {
+        "identity": variables["candidate_fence_identity"],
+        "targets": ["lead", "deep"],
+        "owned": {"lead": 42, "deep": 41},
+        "readmitting": True,
+    }
+    receipt.write_text(json.dumps(saved))
+    result = run(True, "candidate_fence.yml")
+    assert result.returncode == 0, result.stdout
+    assert json.loads(receipt.read_text())["owned"] == {"lead": 42, "deep": 42}
+    saved["owned"]["lead"] = 43
+    receipt.write_text(json.dumps(saved))
+    result = run(True, "candidate_fence.yml")
+    assert result.returncode != 0 and "changed drain ownership" in result.stdout
+    assert json.loads(receipt.read_text()) == saved

@@ -41,9 +41,11 @@
   ansible.builtin.include_tasks: r5_drain.yml
   vars:
     r5_gateway: true
-    r5_candidate_recovery: "{{ candidate_fence_file is defined and candidate_state == 'absent' }}"
+    r5_candidate_recovery: >-
+      {{ candidate_fence_file is defined and
+         (candidate_state == 'absent' or orchestrator_gateway_candidate_fenced | default(false) | bool) }}
     r5_allowed_memberships: "{{ [candidate_production_ids | sort, candidate_selected_ids | sort] }}"
-  when: not orchestrator_gateway_candidate_fenced | default(false) | bool
+  when: candidate_fence_file is defined or not orchestrator_gateway_candidate_fenced | default(false) | bool
 
 - name: Recheck retained ownership before recovery touches workers
   ansible.builtin.uri:
@@ -66,7 +68,7 @@
   delegate_to: localhost
   become: false
   no_log: true
-  when: orchestrator_gateway_candidate_fenced | default(false) | bool
+  when: candidate_fence_file is not defined and orchestrator_gateway_candidate_fenced | default(false) | bool
 
 - name: Bind the worker change to the acquired receipts
   ansible.builtin.assert:

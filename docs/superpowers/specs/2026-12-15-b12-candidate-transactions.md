@@ -495,3 +495,20 @@ Byte comparison against the installed reconciliation controller at
 r5_drain, r5_candidate_barrier, r5_candidate_close and r5_restore task files.
 The tests ran in the checkout with temporary receipts and simulated gateway
 responses. Live candidate replacement and restoration remain unverified.
+
+### In-process rescue during readmission
+
+When a present run enters production rescue with a retained fence and
+a private receipt, recover from the receipt even though candidate_state
+is still present. After one worker reopens, verify the retained stamp,
+close only the reopened worker and require aggregate idle before rollback.
+A changed stamp must stop rescue without overwriting the receipt.
+
+XERJ r5stampfb2645 search r5_open identified r5_restore.yml:33.
+At 63bef296 tasks/r5_restore.yml:22–35 saves the receipt before opening
+workers, while playbooks/candidate.yml:174 re-enters the fence in rescue.
+The extended test_checkpoint_survives_second_worker_failure failed on the
+stale fence path before tasks/candidate_fence.yml:44–71 changed. The same
+test then passed with a simulated reopened worker and a changed-stamp
+negative control. Running tests/test_candidate_fence_resume.py with
+pytest -q --tb=short passed all three cases in 114.20 seconds.
