@@ -3105,3 +3105,13 @@ At a13c0e16 all six duplicate_provider_fields cases failed. Regular and streamin
 The final unusable_call fixture against db614804 failed 4 of 13 cases. A nested duplicate key, numeric overflow, a 5000-digit integer and 10000 levels of array nesting now produce HTTP 502 with zero tool callbacks and released admission capacity. The local decoder accepted 2000 levels, so the recursion fixture uses 10000. orchestrator_runtime/runtime.py:75–103,2406–2410,2558–2568 validates arguments and handles parser limits. tests/test_orchestrator_runtime.py:1396–1399 forwards decoder keyword options through the deadline stub, repairing both decode-phase tests.
 
 `PATH="$PWD/.venv/bin:$PATH" timeout 150 .venv/bin/python -m pytest tests/test_orchestrator_runtime.py -q --tb=short -W error` passed 169 tests. Both release IDs passed --verify-stage at digest `3657b894f7b90541fd6dfd6e6cbb596f1c6cda6c40668acf03e0e28e03d87736`. All 169 passed in the exported stage and post-test manifest verification passed. Earlier transport checks used preceding digests. Installed acceptance and independent review remain open.
+
+### B17 D307, D494–D495 and D497–D498 staged replay at c21803aa
+
+Both host release IDs passed --verify-stage for digest `3657b894f7b90541fd6dfd6e6cbb596f1c6cda6c40668acf03e0e28e03d87736`. Collection in the repository virtual environment alone stopped on Starlette's deprecated fallback because httpx2 was absent. With the existing isolated httpx2 and httpcore2 2.16.0 dependencies matching requirements-gateway-test.lock versions, all 49 tests passed with warnings treated as errors. The post-test manifest matched.
+
+```sh
+PYTHONPATH="$PWD:/tmp/b23-red.oE82dzRt/deps" timeout 90 python -m pytest tests/test_streaming_backpressure.py -q --tb=short -W error
+```
+
+tests/test_streaming_backpressure.py:257–280 verifies rejection after dequeue even for DONE. Lines 345–390 and 519–535 verify one cancellation terminal, incomplete partial items, slot release and peer reasoning visibility. Lines 393–431 check reasoning estimates, exact provider counts, per-client/model/pool charges and withheld tool usage. These are offline tests. Independent review and installed acceptance remain open.
