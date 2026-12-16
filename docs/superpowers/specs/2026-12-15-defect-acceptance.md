@@ -4240,3 +4240,25 @@ the deployed packages into temporary storage, replaced runtime.py there
 and supplied the CPython 3.14 rpds wheel for schema validation. The original
 10,000-array case and the schema test passed. Both gateway PIDs stayed
 unchanged. D311, D360 and D434 still require rollout and installed replay.
+
+### B17 installed verification for D311, D360 and D434 on 16 December 2026
+
+The gateway-only backport `74aee9ef` replaced `f28f04da` on T5820 and MS-S1.
+Both hosts accepted digest
+`aa2ee767507bf83b45b13cbe464029dd7cdf2036cb48085ff493774e2cc4c436`.
+The scoped Ansible runs reported 112 and 107 successful tasks respectively,
+19 changes each and zero failures. The rendered units and environments
+matched. Both GPU workers and Loom kept their process identities. Both
+controllers loaded the new snapshot. Scheduled execution remains unverified.
+
+All 171 cases in `tests/test_orchestrator_runtime.py` from `ee8b503c` passed
+on each host with warnings treated as errors. The harness checked 48 file
+hashes and module origins in each running gateway's release directory.
+It used temporary fixtures and the CPython 3.14 schema dependency. It loaded
+the installed runtime directly. Gateway PIDs 3727037 and 4100974 stayed
+unchanged during replay.
+
+Lines 1446–1478 cover the 128 and 129 container boundary and the original
+10,000-array failure. The excessive inputs returned HTTP 502 without tool
+delivery or a held slot. The schema check also passed. This resolves the
+installed failures recorded above. Independent review remains open.
