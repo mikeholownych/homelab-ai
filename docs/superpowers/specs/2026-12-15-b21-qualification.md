@@ -429,3 +429,20 @@ and acceptance of finite 1e100. Lines 37–179 also exercise structured
 responses, loop completion, needle and context limits, artifact attribution
 and repeated runs. This was offline replay with fixture responses.
 Controller promotion and independent review remain open.
+
+### D127–D132 EngX harness replay on 16 December
+
+Both controller units selected canary-13a4a7a7.release-o5tdqyfj. Its
+evaluations/engx/engx.py matched 13a4a7a7. Ran
+`python -m pytest tests/test_engx_harness.py -q --tb=short -W error -vv`
+with current tests in three isolated trees. The installed copy passed 27
+of 34. All seven failures were D130 timing cases (bad3 through bad9 at
+tests/test_engx_harness.py:90–116). Invalid counts, nonfinite or negative
+timings and overflow could evade error classification or abort a trial.
+
+Applying only 994dc917's engx.py change passed all 34, as did faf17ef7.
+The malformed reply tests checked matching partial and final results and
+a second trial reaching format validation. Lines 15–88 covered mutation
+verdicts, corpus digest changes, failed attempt accounting, empty selections
+and interrupted archive writes. Lines 119–125 checked valid timing estimates.
+These were offline fixtures. Controller promotion and review remain open.
