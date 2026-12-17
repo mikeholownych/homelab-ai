@@ -304,7 +304,7 @@ tests:
     interval: 1m
     input_series:
       - series: 'aihost:gpu_vram_usage_ratio:ratio{instance="ai-5820-01",gpu="1",bdf="0000:93:00.0"}'
-        values: '0.85x15'
+        values: '0.93x15'
     alert_rule_test:
       - eval_time: 8m
         alertname: AihostGpuMemoryPressureWarning
@@ -314,11 +314,31 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, service: inference, instance: ai-5820-01, gpu: "1", bdf: "0000:93:00.0"}
             exp_annotations:
-              summary: "GPU 1 memory/GTT pressure >80% on ai-5820-01"
-              description: "GPU memory usage ratio=0.850 on ai-5820-01 GPU 1; threshold=0.80."
-              current_value: "0.85"
-              threshold: "0.80"
+              summary: "GPU 1 memory/GTT pressure >92% on ai-5820-01"
+              description: "GPU memory usage ratio=0.930 on ai-5820-01 GPU 1; threshold=92%."
+              current_value: "0.93"
+              threshold: "92%"
               runbook_hint: "Check worker KV/context growth, model residency and GTT headroom before 64k expansion"
+
+  - name: gpu memory pressure critical fires above 96 percent for five minutes
+    interval: 1m
+    input_series:
+      - series: 'aihost:gpu_vram_usage_ratio:ratio{instance="ai-5820-01",gpu="1",bdf="0000:93:00.0"}'
+        values: '0.97x10'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: AihostGpuMemoryPressureCritical
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: AihostGpuMemoryPressureCritical
+        exp_alerts:
+          - exp_labels: {severity: critical, service: inference, instance: ai-5820-01, gpu: "1", bdf: "0000:93:00.0"}
+            exp_annotations:
+              summary: "GPU 1 memory/GTT pressure >96% on ai-5820-01"
+              description: "GPU memory usage ratio=0.970 on ai-5820-01 GPU 1; threshold=96%."
+              current_value: "0.97"
+              threshold: "96%"
+              runbook_hint: "Reduce concurrent context/KV allocation before OOM or host swap stall"
 
   - name: gateway metrics scrape failure alert fires after two minutes
     interval: 1m

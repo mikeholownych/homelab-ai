@@ -485,33 +485,33 @@ groups:
         threshold: 120s
         runbook_hint: Check worker recovery fence, engine logs and watchdog state
     - alert: AihostGpuMemoryPressureWarning
-      expr: max by (instance, gpu, bdf) (aihost:gpu_vram_usage_ratio:ratio) > 0.80
+      expr: max by (instance, gpu, bdf) (aihost:gpu_vram_usage_ratio:ratio) > 0.92
       for: 10m
       labels:
         severity: warning
         service: inference
       annotations:
-        summary: GPU {{ $labels.gpu }} memory/GTT pressure >80% on {{ $labels.instance
+        summary: GPU {{ $labels.gpu }} memory/GTT pressure >92% on {{ $labels.instance
           }}
         description: GPU memory usage ratio={{ $value | printf "%.3f" }} on {{ $labels.instance
-          }} GPU {{ $labels.gpu }}; threshold=0.80.
+          }} GPU {{ $labels.gpu }}; threshold=92%.
         current_value: '{{ $value }}'
-        threshold: '0.80'
+        threshold: 92%
         runbook_hint: Check worker KV/context growth, model residency and GTT headroom
           before 64k expansion
     - alert: AihostGpuMemoryPressureCritical
-      expr: max by (instance, gpu, bdf) (aihost:gpu_vram_usage_ratio:ratio) > 0.90
+      expr: max by (instance, gpu, bdf) (aihost:gpu_vram_usage_ratio:ratio) > 0.96
       for: 5m
       labels:
         severity: critical
         service: inference
       annotations:
-        summary: GPU {{ $labels.gpu }} memory/GTT pressure >90% on {{ $labels.instance
+        summary: GPU {{ $labels.gpu }} memory/GTT pressure >96% on {{ $labels.instance
           }}
         description: GPU memory usage ratio={{ $value | printf "%.3f" }} on {{ $labels.instance
-          }} GPU {{ $labels.gpu }}; threshold=0.90.
+          }} GPU {{ $labels.gpu }}; threshold=96%.
         current_value: '{{ $value }}'
-        threshold: '0.90'
+        threshold: 96%
         runbook_hint: Reduce concurrent context/KV allocation before OOM or host swap
           stall
     - alert: AihostKvCachePressure
