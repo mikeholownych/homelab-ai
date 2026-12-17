@@ -1130,6 +1130,24 @@ PIDs stayed 3428765 on T5820 and 2525414 on MS-S1. This covers D027,
 D268, D269, D270, D271, D383, D384, D385 and D386. Independent review
 remains open.
 
+## D274 and D290 installed verification replay on 17 December 2026
+
+The installed controller snapshot `snapshot.release-rlwl2w4c` at
+`393ca0b49028d6ccdb715e810b0f49985427c6c9` passed 15 selected cases in
+`tests/test_gateway_restore_qualification.py` for D274
+(`reject_bad_drain_state`, `valid_drain_state_round_trip`,
+`unloadable_gateway_state`), with 28 deselected. The run used
+`PYTHONDONTWRITEBYTECODE=1 ... -p no:cacheprovider` and temporary state.
+
+The installed `/usr/local/sbin/aihost-vault-apply-credentials.py` on T5820
+matched the local helper SHA-256
+`5ec17e8e9a93085ba21fab70ba0b01d098f82fafd7e7ad3948b49b333019d337`.
+Replaying the D290 cases (`rollback_uses_original_owner_and_mode`,
+`migration_rechecks_promoted_files_after_healthy_restart`,
+`mixed_migration_detects_unchanged_credential_drift`) against a temporary
+copy passed 8 cases with 27 deselected. No production state was modified.
+Independent review remains open.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1153,7 +1171,7 @@ remains open.
 | D015 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_manifest_must_cover_payload` rejects missing evidence, unlisted state and empty inventory before hash verification (31–40). Implementation `345bf96`. Codex confirmed trigger equivalence against d644d6b3. Current test file snapshot `f419d70`. Installed backup snapshot `eecd5d09` passed isolated replay. Scheduled retention and independent review pending. |
 | D272 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_probe_rotation_and_cumulative_anchors` accepts two original records plus a linked genesis and probe (214–227). Implementation `345bf96`. |
 | D273 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_large_unterminated_record_across_interrupted_rotation` also restored a record larger than one MiB before and after rotation. `test_snapshot_keeps_complete_unterminated_record` preserves one and two records. `test_prefix_omits_only_partial_final_line_and_enforces_budget` controls torn tails (32–65). Implementation `345bf96`. Codex confirmed trigger equivalence against d644d6b3. Current test file snapshot `d1f05f8`. Installed snapshot `eecd5d09` passed isolated restore replay. Independent review pending. |
-| D274 | [B03](2026-12-15-b03-backups.md) | Green locally. Eight additional cases failed before tightening validation at lines 71–88. `test_reject_bad_drain_state` now rejects invalid timestamps and revisions on snapshot and restore even with matching hashes. `test_valid_drain_state_round_trip` preserves valid bytes. Implementation `345bf96`. See `test_unloadable_gateway_state_is_never_certified`. Current test file snapshot `d1f05f8`. Installed verification pending. |
+| D274 | [B03](2026-12-15-b03-backups.md) | Green locally. Eight additional cases failed before tightening validation at lines 71–88. `test_reject_bad_drain_state` now rejects invalid timestamps and revisions on snapshot and restore even with matching hashes. `test_valid_drain_state_round_trip` preserves valid bytes. Implementation `345bf96`. See `test_unloadable_gateway_state_is_never_certified`. Current test file snapshot `d1f05f8`. Installed replay 17 Dec 2026; see D274 and D290 installed verification replay. |
 | D275 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_optimized_restore_checks_manifest` rejects a wrong head under Python -O through explicit continuity checks (210–213). Implementation `345bf96`. |
 | D276 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_relocated_legacy_can_be_backed_up_and_missing_attachment_fails` deletes the original and snapshots the restored directory with identical attachment metadata (67–68, 91–143). Implementation `345bf96`. Codex confirmed trigger equivalence against d644d6b3. Current test file snapshot `9a43931f`. Installed snapshot `eecd5d09` passed isolated restore replay. Independent review pending. Second-generation restore passed without earlier copies (tests/test_gateway_restore_qualification.py:195–208). |
 | D277 | [B03](2026-12-15-b03-backups.md) | Green locally. `test_probe_rotation_and_cumulative_anchors` verifies cumulative counts 1, 2, 3, 4 and 4 after reopening. Implementation `345bf96`. |
@@ -1183,7 +1201,7 @@ remains open.
 | D287 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_existing_records_need_no_bootstrap_files` makes no writes with an empty seed directory. `test_missing_seed_required_for_absent_record` fails before writing (vault-post-init.py:253–268 and playbooks/vault-post-init.yml:34–62). Implementation `5ed07ca`. At `ef5be68e`, `test_converge_unseals_realistic_http_503_then_continues` restores one absent record from its sole seed. |
 | D288 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_converge_unseals_realistic_http_503_then_continues` reports unseal as the only change and then reports no changes on repeat (vault-post-init.py:337–340,388–389). Implementation `5ed07ca`. At `ef5be68e`, the same test removes staged sources before unseal and the key before unchanged replay. |
 | D289 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_production_worker_roster` exposed duplicate worker2 when retired llama.cpp inventory remained. roles/vault_platform_credentials/templates/platform-credentials.json.j2:16–22 now filters stopped workers of both engines, retaining llama.cpp on 8002 and Strata on 8001. Implementation `6b2a724`. |
-| D290 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_migration_rechecks_promoted_files_after_healthy_restart` verifies rollback on byte, mode or link drift. `test_rollback_uses_original_owner_and_mode` checks the original UID and GID requested on rollback, restored mode and prior bytes (156–157,182–191). Four simulated restart drift cases initially reported false recovery. After adding post-restart file checks at aihost-vault-apply-credentials.py:143–154, all 26 tests in tests/test_vault_platform_credentials.py passed. Implementation `6b2a724`. Mixed migration follow-up `886b2d8` adds `test_mixed_migration_detects_unchanged_credential_drift`. Installed verification pending. |
+| D290 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_migration_rechecks_promoted_files_after_healthy_restart` verifies rollback on byte, mode or link drift. `test_rollback_uses_original_owner_and_mode` checks the original UID and GID requested on rollback, restored mode and prior bytes (156–157,182–191). Four simulated restart drift cases initially reported false recovery. After adding post-restart file checks at aihost-vault-apply-credentials.py:143–154, all 26 tests in tests/test_vault_platform_credentials.py passed. Implementation `6b2a724`. Mixed migration follow-up `886b2d8` adds `test_mixed_migration_detects_unchanged_credential_drift`. Installed replay 17 Dec 2026; see D274 and D290 installed verification replay. |
 | D291 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_migration_cleanup_preserves_reused_stage_names` and `test_migration_interruption_removes_unpublished_stage` cover name reuse and interrupted sync. `test_rollback_replace_failure_cleans_private_stage` checks cleanup after failed rollback publication. `test_metadata_failure_closes_private_file_descriptors` exposed an open descriptor on ownership failure. Both paths now share staging and close the descriptor (96–100,124–140,187–191). Implementation `6b2a724`. |
 | D292 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_rotation_cannot_acknowledge_unverified_clients` covers partial selections across current and legacy receipts including interrupted marker updates. `test_rotation_interleaving_and_replay` checks lock contention, stale completion and retry of the newer pending reload. See playbooks/files/rotate_clients.py:120–164 and playbooks/rotate_tokens.yml:103–111. `test_rotation_completion_rechecks_partial_successor` checks interrupted staging and `test_rotation_reserves_scope_before_first_token` checks partial selection after interruption. `test_rotation_retries_registry_sync_before_reload_completion` verifies retry after a failed sync. Implementation `a07afe2`, `380df07`, `78a4c9d`. |
 | D293 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_rotation_interleaving_and_replay` rejects A after B both before and after completion, preserving token bytes (playbooks/files/rotate_clients.py:101–110). Implementation `a07afe2`. |
