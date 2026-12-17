@@ -397,26 +397,3 @@ def test_failed_evidence_write_does_not_publish_an_unpersisted_head(tmp_path, mo
         evidence.append('unpersisted')
     assert evidence.head == previous
     assert [r['event'] for r in evidence.records()] == ['baseline']
-
-def test_torn_tail_evidence_is_truncated_with_explicit_discontinuity(tmp_path):
-    evidence_path = tmp_path / "evidence.jsonl"
-    store = EvidenceStore(evidence_path)
-    store.append("gateway_request", request_id="r-1")
-    # Simulate a torn/partial write (no trailing newline, invalid JSON).
-    with evidence_path.open("ab") as handle:
-        handle.write(b'{"event":"torn"')
-
-    reopened = EvidenceStore(evidence_path)
-    # The torn tail is removed but an explicit discontinuity is recorded.
-    assert any(r.get("truncated_torn_tail") is True for r in reopened.records())
-    assert any(r["event"] == "chain_break_detected" for r in reopened.records())
-
-    reopened.append("gateway_request", request_id="r-2")
-
-    verified = EvidenceStore(evidence_path)
-    assert verified.chain_valid is True
-    rows = [json.loads(line) for line in evidence_path.read_text().splitlines() if line.strip()]
-    events = [r["event"] for r in rows]
-    assert events.count("chain_break_detected") == 1
-    assert [r["request_id"] for r in rows if r["event"] == "gateway_request"] == ["r-1", "r-2"]
-

@@ -312,36 +312,6 @@ class EvidenceStore:
             with self.path.open("rb") as stream:
                 stream.seek(-1, os.SEEK_END)
                 self._needs_separator = stream.read(1) != b"\n"
-        # A torn/partial final line makes the file unreadable forever and can absorb
-        # the recovery marker. Truncate only a trailing fragment that is not valid JSON,
-        # but record an explicit discontinuity so operators can see evidence was lost.
-        trimmed_torn_tail = False
-        if not intact and identity[2] and problems and any("not JSON" in p for p in problems):
-            with self.path.open("rb") as stream:
-                data = stream.read()
-            # remove a trailing partial line (no newline) that fails to parse
-            if data and not data.endswith(b"\n"):
-                nl = data.rfind(b"\n")
-                candidate = data[nl + 1:] if nl >= 0 else data
-                try:
-                    json.loads(candidate)
-                except Exception:
-                    trimmed = data[: nl + 1] if nl >= 0 else b""
-                    tmp = self.path.with_suffix(self.path.suffix + ".trim")
-                    try:
-                        with tmp.open("wb") as out:
-                            out.write(trimmed)
-                            out.flush()
-                            os.fsync(out.fileno())
-                        os.replace(tmp, self.path)
-                        self._sync_directory()
-                    finally:
-                        if tmp.exists():
-                            tmp.unlink()
-                    identity = self._identity()
-                    self._needs_separator = False
-                    intact, count, head, problems = verify_file(self.path)
-                    trimmed_torn_tail = True
         self._fingerprint = identity
         with self._head_lock:
             self._head = head
@@ -350,16 +320,6 @@ class EvidenceStore:
         self.chain_problems = problems[:20]
         if not intact:
             self._append_locked("chain_break_detected", problems=problems[:20], records=count, resumed_from=head)
-        elif trimmed_torn_tail:
-            # Preserve an explicit discontinuity: a torn tail was discarded so future
-            # appends remain well-formed, but the lost bytes must not be silent.
-            self._append_locked(
-                "chain_break_detected",
-                problems=["trailing partial record truncated after torn write"],
-                records=count,
-                resumed_from=head,
-                truncated_torn_tail=True,
-            )
         else:
             self._emit_anchor()
 
