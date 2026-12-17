@@ -199,7 +199,7 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D162 | B11 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D163 | B11 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D164 | B11 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D165 | B11 | Conditional — production acceptance open | — | live worker drain/restart/retirement acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D165 | B11 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D166 | B11 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D167 | B11 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D416 | B11 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
@@ -515,15 +515,15 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D008 | B23 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D010 | B23 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D011 | B23 | Accepted — verified in recorded scope | — | — | 4 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D220 | B23 | Conditional — production acceptance open | — | live end-to-end outage notification acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D221 | B23 | Conditional — production acceptance open | — | live end-to-end outage notification acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D222 | B23 | Conditional — production acceptance open | — | live end-to-end outage notification acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D223 | B23 | Conditional — production acceptance open | — | live end-to-end outage notification acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D224 | B23 | Conditional — production acceptance open | — | live end-to-end outage notification acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D225 | B23 | Conditional — production acceptance open | — | live end-to-end outage notification acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D226 | B23 | Conditional — production acceptance open | — | live end-to-end outage notification acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D220 | B23 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D221 | B23 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D222 | B23 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D223 | B23 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D224 | B23 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D225 | B23 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D226 | B23 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D473 | B23 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D474 | B23 | Conditional — production acceptance open | — | live end-to-end outage notification acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D475 | B23 | Conditional — production acceptance open | — | live end-to-end outage notification acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D474 | B23 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D475 | B23 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D476 | B23 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D480 | B23 | Conditional — production acceptance open | — | live end-to-end outage notification acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D480 | B23 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |

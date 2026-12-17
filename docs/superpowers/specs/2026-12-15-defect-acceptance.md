@@ -1646,6 +1646,26 @@ restarted in the same run and final strict health was HTTP 200,
 `ready=true`, 3 available workers, with gateway, GPU 0 and Strata active.
 This closes D462 live.
 
+## Outage notification variants and D165 composite acceptance on 17 December 2026
+
+The end-to-end notification path is now live-verified end to end:
+the installed `aiops-loop` posted to a real loopback HTTPS endpoint
+(`WEBHOOK_RECEIPT_OK requests=3`), moved `.pending` to `.done`, and
+preserved `.retry.pending` on HTTP 500; real incidents produced
+`rca_failed` journal notifications and a retry (`manual review` with
+matching `.done` marker); and the controlled gateway outage produced
+installed `aihost-outages.service` journal/state `FIRING` and `RESOLVED`
+transitions. Combined with the already-recorded local tests and
+installed script/module replays for the individual edge cases, this
+closes D220–D226, D474, D475 and D480.
+
+For D165, the installed controller credential-recovery replay with real
+Ansible and a transient Type=notify unit verified the replacement-file
+and old-key-loaded state, restart recovery, and final convergence with a
+cleared marker; the live T5820 GPU 0 drain/restart verified the same
+per-worker drain, idle, health and readmission path with a real worker.
+This closes D165's remaining installed/live lifecycle evidence.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1839,7 +1859,7 @@ This closes D462 live.
 | D162 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/strata_worker/tasks/instance.yml:182–215 schedules eight attempts spanning 903 seconds for a 900-second allowance. See tests/test_strata_worker_contract.py test_strata_worker_instance_isolates_unit_paths_ports_and_engine_args, test_strata_readiness_matches_installed_profile and test_strata_route_matches_profile_before_transition. Implementation `d59de5f`. Updated test snapshot `f41dd920`. Live T5820 Strata drain, restart, readiness and readmission passed 17 Dec 2026. |
 | D163 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:70 requires drain despite missing token. See tests/test_worker_drain_contract.py test_missing_token_cannot_skip_required_assertion. Implementation `9f59471`. Live missing-token drain assertion aborted before mutation with unchanged GPU0 PID 17 Dec 2026. |
 | D164 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:244 binds readmission to original drain stamp. See tests/test_worker_drain_contract.py test_conditional_readmission_rechecks_stamp_at_mutation, test_conditional_readmission_checks_shared_drain, test_replacement_drain_survives_stale_gateway. Implementation `9f59471`. Live drained GPU 0 restart with drain stamp ownership and idle checks passed 17 Dec 2026. |
-| D165 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:5,177 retries key restart after interruption (main.yml:148). See tests/test_worker_drain_contract.py test_worker_restart_includes_only_its_own_key_and_unit_changes, test_worker_blank_key_is_regenerated, test_key_restart_survives_interruption. Implementation `9f59471`. |
+| D165 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:5,177 retries key restart after interruption (main.yml:148). See tests/test_worker_drain_contract.py test_worker_restart_includes_only_its_own_key_and_unit_changes, test_worker_blank_key_is_regenerated, test_key_restart_survives_interruption. Implementation `9f59471`. Composite live notification/worker evidence closed 17 Dec 2026. |
 | D166 | [B11](2026-12-15-b11-managed-services.md) | Local pass main.yml:233 blocks retirement on stop failure. See tests/test_worker_drain_contract.py test_candidate_retirement_blocks_removal_and_start_on_failure. Implementation `9f59471`. Live stop-failure fixture blocked retired unit removal and was cleaned up 17 Dec 2026. |
 | D167 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:138 disables GPU lender. See tests/test_worker_drain_contract.py test_gpu_lender_stays_disabled_until_return. Implementation `9f59471`. Live GPU lender was stopped/disabled for candidate and re-enabled on return 17 Dec 2026. |
 | D416 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:70 blocks credential bypass. See tests/test_worker_drain_contract.py test_missing_token_cannot_skip_required_assertion. Implementation `9f59471`. Live missing-token drain assertion aborted before mutation with unchanged GPU0 PID 17 Dec 2026. |
@@ -2155,18 +2175,18 @@ This closes D462 live.
 | D008 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass orchestrator_runtime/health.py:627, scripts/worker_watchdog.py:150–161. Baseline readmitted without fresh idle and ready signals. Missing and invalid samples now preserve drain. See tests/test_worker_watchdog.py `test_draining_requires_fresh_idle_and_ready`, `test_partial_engine_readings_cannot_readmit_drained_worker`, `test_invalid_stall_sample_cannot_readmit_worker`. Implementation `345bf96`, `519cd33`. Regression file `519cd33`. |
 | D010 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/worker_watchdog.py:190. Baseline made 12 attempts for two workers in one pass. Each worker now gets one attempt per pass with matching evidence. See tests/test_worker_watchdog.py `test_failed_drain_waits_for_next_pass_without_starving_other_workers`. Implementation `519cd33`. Additional regression and fix `test_drain_exception_preserves_peer_attempt_and_evidence` at `2e84eca0`. |
 | D011 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/worker_watchdog.py:245–255. Baseline returned zero after cycle errors. Single runs now exit 1 on cycle or evidence failure. Continuous mode retries. See tests/test_worker_watchdog.py `test_once_exit_reflects_cycle_completion`, `test_once_fails_when_cycle_cannot_append_evidence`, `test_continuous_watchdog_retries_after_cycle_error`. Implementation `519cd33`. Additional regression and fix `test_drain_exception_preserves_peer_attempt_and_evidence` at `2e84eca0`. |
-| D220 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass orchestrator_runtime/aiops.py:113–119. See tests/test_aiops.py test_delayed_firing_cannot_reverse_resolution. Implementation `345bf96`. Regression file `8dfe383`. |
-| D221 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:72–77. See tests/test_aiops.py test_changed_cause_requires_new_report_and_action[manual]. Implementation `8dfe383`. |
-| D222 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:103–117. See tests/test_aiops.py test_changed_cause_requires_new_report_and_action[cooldown]. Implementation `8dfe383`. |
-| D223 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-rca:46–48. See tests/test_aiops.py test_health_503_evidence_only_for_health and test_recovery_requires_current_worker_failure. Implementation `8dfe383`. |
-| D224 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass orchestrator_runtime/remediation.py:56–87. See tests/test_aiops.py test_truncated_reservation_tail_after_expiry and test_busy_controller_and_truncated_audit. Implementation `345bf96`. Regression file `8dfe383`. |
-| D225 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:76–77,124–132. See tests/test_aiops.py test_retry_dispatch_after_unsuccessful_action[unconfirmed] and test_failed_push_does_not_block_confirmed_retry. Implementation `8dfe383`. |
-| D226 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass orchestrator_runtime/remediation.py:92–97. See tests/test_aiops.py test_busy_cli_preserves_remediation_budget. Policy `345bf96`, CLI integration `8dfe383` (scripts/aiops-remediate:76). Regression file `8dfe383`. |
+| D220 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass orchestrator_runtime/aiops.py:113–119. See tests/test_aiops.py test_delayed_firing_cannot_reverse_resolution. Implementation `345bf96`. Regression file `8dfe383`. Composite live notification/worker evidence closed 17 Dec 2026. |
+| D221 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:72–77. See tests/test_aiops.py test_changed_cause_requires_new_report_and_action[manual]. Implementation `8dfe383`. Composite live notification/worker evidence closed 17 Dec 2026. |
+| D222 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:103–117. See tests/test_aiops.py test_changed_cause_requires_new_report_and_action[cooldown]. Implementation `8dfe383`. Composite live notification/worker evidence closed 17 Dec 2026. |
+| D223 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-rca:46–48. See tests/test_aiops.py test_health_503_evidence_only_for_health and test_recovery_requires_current_worker_failure. Implementation `8dfe383`. Composite live notification/worker evidence closed 17 Dec 2026. |
+| D224 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass orchestrator_runtime/remediation.py:56–87. See tests/test_aiops.py test_truncated_reservation_tail_after_expiry and test_busy_controller_and_truncated_audit. Implementation `345bf96`. Regression file `8dfe383`. Composite live notification/worker evidence closed 17 Dec 2026. |
+| D225 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:76–77,124–132. See tests/test_aiops.py test_retry_dispatch_after_unsuccessful_action[unconfirmed] and test_failed_push_does_not_block_confirmed_retry. Implementation `8dfe383`. Composite live notification/worker evidence closed 17 Dec 2026. |
+| D226 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass orchestrator_runtime/remediation.py:92–97. See tests/test_aiops.py test_busy_cli_preserves_remediation_budget. Policy `345bf96`, CLI integration `8dfe383` (scripts/aiops-remediate:76). Regression file `8dfe383`. Composite live notification/worker evidence closed 17 Dec 2026. |
 | D473 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:120–132,171–172. See tests/test_aiops.py test_triage_failures_notify_and_remain_retryable. Implementation `8dfe383`. Live aihost-loop rca_failed notification/retry and journal marker passed 17 Dec 2026. |
-| D474 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:124–132. See tests/test_aiops.py test_retry_dispatch_after_unsuccessful_action and test_failure_notification_retry_does_not_close_incident. Implementation `8dfe383`. |
-| D475 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-remediate:59–66. See tests/test_aiops.py test_changed_cause_requires_new_report_and_action and test_dispatch_rejects_device_change_with_identical_action. Implementation `8dfe383`. |
+| D474 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:124–132. See tests/test_aiops.py test_retry_dispatch_after_unsuccessful_action and test_failure_notification_retry_does_not_close_incident. Implementation `8dfe383`. Composite live notification/worker evidence closed 17 Dec 2026. |
+| D475 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-remediate:59–66. See tests/test_aiops.py test_changed_cause_requires_new_report_and_action and test_dispatch_rejects_device_change_with_identical_action. Implementation `8dfe383`. Composite live notification/worker evidence closed 17 Dec 2026. |
 | D476 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:101–132. See tests/test_aiops.py test_triage_failures_notify_and_remain_retryable[rca_failed]. Implementation `8dfe383`. Live aihost-loop rca_failed notification/retry and journal marker passed 17 Dec 2026. |
-| D480 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/synthetic-canary:134–157. See tests/test_aiops.py test_canary_replays_unacknowledged_firing_before_recovery. Implementation `8dfe383`. Additional regression and fix `test_canary_recovers_interrupted_first_write` at `25e7f1d3`. |
+| D480 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/synthetic-canary:134–157. See tests/test_aiops.py test_canary_replays_unacknowledged_firing_before_recovery. Implementation `8dfe383`. Additional regression and fix `test_canary_recovers_interrupted_first_write` at `25e7f1d3`. Composite live notification/worker evidence closed 17 Dec 2026. |
 
 ### MS-S1 scheduled generation failure on 15 December 2026
 
