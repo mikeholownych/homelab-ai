@@ -1615,8 +1615,8 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D464 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_runtime/aiops.py:39–54 and orchestrator_gateway/asgi.py:226. See tests/test_aiops.py test_receiver. Implementation `345bf96`. Regression file `8dfe383`. |
 | D465 | [B22](2026-12-15-b22-observability.md) | Local pass scripts/aiops-rca:53–69. See tests/test_aiops.py test_rca_uses_incident_host_for_evidence. Implementation `8dfe383`. |
 | D466 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_runtime/aiops.py:89–99,120–136. See tests/test_aiops.py test_late_failure_is_resolved_history_once and test_delayed_trace_does_not_replace_an_active_cause. Implementation `345bf96`. Regression file `8dfe383`. |
-| D467 | [B22](2026-12-15-b22-observability.md) | Local pass scripts/aiops-rca:24–33 and orchestrator_runtime/failures.py:26–39. See tests/test_aiops.py test_rca_counts_terminal_http_errors_across_rotation[rotation]. Implementation `345bf96`, `8dfe383`. Regression file `8dfe383`. |
-| D468 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_gateway/asgi_limits.py:118–134. See tests/test_aiops.py test_rca_counts_terminal_http_errors_across_rotation[recovered-provider]. Implementation `345bf96`. Regression file `8dfe383`. |
+| D467 | [B22](2026-12-15-b22-observability.md) | Local and exact-source replay pass for missing storage and 51 terminal errors across rotation. Both live hosts still match the tested module hashes; read-only prior-hour counters were present on 17 December. See B22 follow-up. Implementation `345bf96`, `8dfe383`. Regression file `8dfe383`. |
+| D468 | [B22](2026-12-15-b22-observability.md) | Local and exact-source replay pass for a recovered provider attempt with terminal errors and the combined sequence. Both live hosts still match the tested module hashes. See B22 follow-up. Implementation `345bf96`. Regression file `8dfe383`. |
 | D469 | [B22](2026-12-15-b22-observability.md) | Local regression pass for missing, empty and malformed scheduler counts; installed controller digest deployed via `aiops_status` and invoked once. T5820 correctly reported HTTP 503/not ready and MS-S1 HTTP 200/ready. See B22 D469 follow-up for command and test evidence. Implementation `39d3350e` plus prior readiness checks `8dfe383`. |
 | D470 | [B22](2026-12-15-b22-observability.md) | Local pass scripts/aihost-status:103–107. See tests/test_gateway_ops.py test_digest_prioritizes_old_active_incidents. Implementation `8dfe383`. Regression file `148b3d6`. |
 | D471 | [B22](2026-12-15-b22-observability.md) | Local pass scripts/aihost-status:68–83,165–169. See tests/test_gateway_ops.py test_digest_preserves_health_on_metrics_failure. Implementation `8dfe383`. Regression file `148b3d6`. |
@@ -3769,6 +3769,18 @@ RCA query. Coverage included missing storage, rotation, a recovered provider
 and their combined sequence. Production traffic and logs were untouched.
 No live nonzero count or production rotation was observed. Recheck module
 identity at gateway promotion. Independent review remains open.
+
+### D467–D468 counter replay recheck on 17 December 2026
+
+At 00:33:29 UTC, both gateway PIDs still ran release digest
+`aa2ee767507bf83b45b13cbe464029dd7cdf2036cb48085ff493774e2cc4c436`; each
+PID was unchanged across the read. Both installed module hashes matched the
+local source used by the four-case `test_rca_counts_terminal_http_errors_across_rotation`
+replay. Read-only prior-hour database totals were T5820 `(404, 1), (503, 719)`
+and MS-S1 `(404, 1)`. T5820 workers were all drained, matching its unavailable
+health state. This confirms live counter persistence and the tested source
+identity, not production rotation behavior. No production mutation occurred.
+Independent review remains open.
 
 ### D069, D220, D463, D464 and D466 installed receiver replay on 16 December 2026
 
