@@ -17,6 +17,7 @@ from orchestrator_runtime import (
     CapabilityRegistry,
     ClientRegistry,
     EvidenceStore,
+    GuardrailScanner,
     HealthManager,
     MetricsRegistry,
     OpenAIProviderAdapter,
@@ -164,6 +165,29 @@ def seal_predecessors(paths: str) -> list[dict[str, object]]:
     return sealed
 
 
+def load_guardrails() -> GuardrailScanner | None:
+    """Build the inline guardrail scanner from the configured gateway policy.
+
+    ``enforce`` rejects violating requests; ``monitor`` flags and records them without blocking.
+    The switch defaults to enforce so a deployment cannot silently lose DLP coverage.
+    """
+    policy = (os.environ.get("ORCHESTRATOR_GUARDRAIL_POLICY")
+              or os.environ.get("ORCHESTRATOR_GUARDRAIL_MODE")
+              or "enforce").strip().lower()
+    if policy in ("off", "none", "disabled"):
+        return None
+    if policy not in ("monitor", "enforce"):
+        raise RuntimeError(f"unsupported ORCHESTRATOR_GUARDRAIL_POLICY {policy!r}; expected monitor or enforce")
+    truthy = ("1", "true", "yes", "on")
+    detect_secrets = os.environ.get("ORCHESTRATOR_GUARDRAIL_DETECT_SECRETS", "true").strip().lower() in truthy
+    detect_injection = os.environ.get("ORCHESTRATOR_GUARDRAIL_DETECT_INJECTION", "true").strip().lower() in truthy
+    return GuardrailScanner(
+        action="flag" if policy == "monitor" else "reject",
+        detect_secrets=detect_secrets,
+        detect_injection=detect_injection,
+    )
+
+
 def load_clients() -> ClientRegistry:
     """Per-client registry (R6) when configured; otherwise the legacy bearer tokens become workload clients."""
     state = os.environ.get("ORCHESTRATOR_STATE_DIR")
@@ -204,6 +228,7 @@ def main() -> None:
         adapters,
         evidence,
         diagnostic_lineage=os.environ.get("ORCHESTRATOR_DIAGNOSTIC_LINEAGE") == "true",
+        guardrails=load_guardrails(),
         metrics=metrics,
         health=health,
         scheduling_mode=scheduling_mode,

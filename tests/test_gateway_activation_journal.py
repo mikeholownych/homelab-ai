@@ -261,14 +261,24 @@ def test_real_ansible_template_comparison_recognizes_an_unchanged_activation(tmp
     shutil.copyfile(source_role / 'defaults/main.yml', role / 'defaults/main.yml')
     shutil.copyfile(source_role / 'files/gateway-readiness.py', role / 'files/gateway-readiness.py')
     all_tasks = yaml.safe_load((source_role / 'tasks/main.yml').read_text())
+
+    def walk(items):
+        for item in items:
+            yield item
+            yield from walk(item.get('block', []))
+            yield from walk(item.get('rescue', []))
+
     names = [t['name'] for t in all_tasks]
     compare = names.index('Determine whether activation files need to change')
     prepare = names.index('Decide whether an existing gateway needs a pre-journal drain')
-    drain = names.index('Drain before the activation journal launch deadline begins')
-    assert compare < prepare < drain < names.index('Activate and verify the staged gateway with rollback')
-    assert all_tasks[drain]['ansible.builtin.include_tasks']['file'] == '../../../tasks/r5_drain.yml'
-    assert all_tasks[drain]['when'] == 'orchestrator_gateway_r5_prepared | bool'
-    assert all_tasks[drain]['vars']['r5_gateway'] is True
+    assert compare < prepare < names.index('Protect pre-journal R5 drain with owned-drain rollback')
+    assert names.index('Protect pre-journal R5 drain with owned-drain rollback') < names.index(
+        'Activate and verify the staged gateway with rollback')
+    drain = next(t for t in walk(all_tasks)
+                 if t['name'] == 'Drain before the activation journal launch deadline begins')
+    assert drain['ansible.builtin.include_tasks']['file'] == '../../../tasks/r5_drain.yml'
+    assert drain['when'] == 'orchestrator_gateway_r5_prepared | bool'
+    assert drain['vars']['r5_gateway'] is True
     decisions = [all_tasks[compare], all_tasks[prepare]]
     expected = {'results': [
         {'content': "{{ lookup('ansible.builtin.template', 'orchestrator-gateway.service.j2') | b64encode }}"},

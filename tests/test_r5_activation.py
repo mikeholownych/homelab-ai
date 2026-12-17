@@ -210,8 +210,14 @@ def test_fully_drained_health_allows_owned_handoff(tmp_path):
     assert status == 503 and view["workers"]["w"]["healthy"]
     owned = runtime.admission.drained()
     assert r5_ready(view, owned, {"w": "2000-01-01T00:00:00Z"}, True)
+    def walk(items):
+        for item in items:
+            if "block" in item:
+                yield from walk(item["block"])
+            else:
+                yield item
     for path in ("roles/orchestrator_gateway/tasks/restart.yml", "tasks/r5_restore.yml"):
-        task = next(t for t in tasks(path) if "ansible.builtin.uri" in t)
+        task = next(t for t in walk(tasks(path)) if "ansible.builtin.uri" in t)
         assert 503 in task["ansible.builtin.uri"].get("status_code", [200])
         assert "r5_health_response" in task["until"]
     accepts = FilterModule().filters()["r5_health_response"]

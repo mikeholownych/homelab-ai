@@ -41,7 +41,7 @@ from .smart_router import QualityModel
 from .clients import Client, ClientRegistry, QuotaExceeded, clamp_priority, effective_model_id
 from .engines import LlamaCppAdapter, adapter_for, effective_expiry
 from .evidence import EvidenceStore, scrub
-from .guardrails import GuardrailScanner, SECRET_PATTERNS
+from .guardrails import GuardrailScanner, INJECTION_PATTERNS, SECRET_PATTERNS
 from .health import HealthManager
 from .metrics import MetricsRegistry
 from .routing import RouteDecision, Router
@@ -526,6 +526,8 @@ class OrchestratorRuntime:
         self.validator = validator
         self.diagnostic_lineage = diagnostic_lineage
         self.metrics = metrics or MetricsRegistry()
+        if self.guardrails is not None:
+            self._initialize_guardrail_metrics()
         self.scheduling_mode = scheduling_mode or os.environ.get("ORCHESTRATOR_SCHEDULING_MODE", "CONFIGURATION_B_PLUS")
         # Whole-response wait for non-streamed upstream calls. Long agent turns (large prefill plus
         # a long completion at tens of tokens/s) routinely exceed a minute, so the default is generous.
@@ -1139,6 +1141,31 @@ class OrchestratorRuntime:
         return {"status": "not_found", "message": f"unknown model {model!r}"}
 
     # ================================================================== request path
+    def _initialize_guardrail_metrics(self) -> None:
+        """Expose zero-valued guardrail series at startup for configured rule/action labels."""
+        scanner = self.guardrails
+        if scanner is None or scanner.action == "none":
+            return
+        violation_types: set[str] = set()
+        if scanner.detect_secrets:
+            violation_types.update(("secret_detected", "output_secret_detected"))
+            violation_types.update(name for name, _ in SECRET_PATTERNS)
+            violation_types.update(name for name, _ in scanner.custom_patterns)
+        if scanner.detect_injection:
+            violation_types.add("prompt_injection")
+            violation_types.update(name for name, _ in INJECTION_PATTERNS)
+        if not violation_types:
+            return
+        actions = {scanner.action}
+        if scanner.action == "reject":
+            actions.add("redact")  # streamed output cannot be retracted; it is redacted in flight
+        for direction in ("ingress", "egress"):
+            for action in sorted(actions):
+                for violation_type in sorted(violation_types):
+                    self.metrics.guardrail_violations_total.initialize(
+                        direction=direction, action=action, violation_type=violation_type,
+                    )
+
     def _requirements_ok(self, worker_id: str, needs: frozenset[str]) -> list[str]:
         caps = self.capacity.capabilities(worker_id)
         return sorted(name for name in needs if not caps.get(name) or not caps[name].available)
@@ -1167,7 +1194,7 @@ class OrchestratorRuntime:
         return result
 
     def _auto_order(self, pools: list[str], decision: RouteDecision, sticky: str | None) -> tuple[list[str], str]:
-        """Apply the session floor only to authorized candidates. Admission owns the final reservation."""
+        """Order authorized candidates by sticky preference without excluding fallback pools."""
         rule = decision.rule_id
         reason = {"engineering-auto": "interactive", "engineering-auto-deep": "high_effort",
                   "engineering-auto-prefill": "prefill", "engineering-auto-long": "long_context"}.get(rule, "interactive")
@@ -1175,15 +1202,18 @@ class OrchestratorRuntime:
             reason = decision.intent
         elif decision.intent == "intent_fast" and rule == "engineering-auto-prefill":
             reason = decision.intent
-        if sticky in ("deep", "loom"):
-            pools = [p for p in pools if _SessionTiers.ranks.get(p, -1) >= _SessionTiers.ranks[sticky]]
-            if rule == "engineering-auto-long":
-                return [p for p in pools if p == "loom"], "session_sticky"
-            pools.sort(key=lambda p: p != sticky)
-            return pools, "session_sticky"
         load = self._pool_load_snapshot()
         busy = {pool for pool, state in load.items() if state["capacity"]
                 and state["active"] >= state["capacity"]}
+        if sticky in ("deep", "loom"):
+            ordered = ([sticky] if sticky in pools else [])
+            ordered.extend(sorted((p for p in pools if p != sticky),
+                                  key=lambda p: -_SessionTiers.ranks.get(p, -1)))
+            if ordered and ordered[0] == sticky and sticky in busy and any(p not in busy for p in ordered[1:]):
+                # A saturated sticky backend must not force queueing while a healthy fallback has capacity.
+                ordered = ([p for p in ordered[1:] if p not in busy]
+                           + [sticky] + [p for p in ordered[1:] if p in busy])
+            return ordered, "session_sticky"
         if rule == "engineering-auto-long":
             # Local pools are fit-checked backups only.
             return pools, reason
@@ -1823,7 +1853,15 @@ class OrchestratorRuntime:
                 if sized.rule_id in ("engineering-auto-long", "engineering-auto-prefill"):
                     pools = [p for p in sized.pools if p in pools[index:]]
                     if sticky in ("deep", "loom"):
-                        pools = [p for p in pools if p == "loom"]
+                        if sticky == sized.pool:
+                            pools, route["auto_reason"] = self._auto_order(pools, sized, sticky)
+                        else:
+                            # The sized rule's primary pool leads; the session tier remains the first fallback.
+                            primary = [p for p in pools if p == sized.pool]
+                            rest = sorted((p for p in pools if p != sized.pool),
+                                          key=lambda p: (p != sticky, -_SessionTiers.ranks.get(p, -1)))
+                            pools = primary + rest
+                            route["auto_reason"] = "session_sticky"
                     elif route["auto_reason"] != "intent_debug_review":
                         route["auto_reason"] = "long_context" if sized.rule_id == "engineering-auto-long" else "prefill"
                     index = 0
@@ -1869,7 +1907,8 @@ class OrchestratorRuntime:
                 return self._cancelled(request_id, client_id, pool, entry.get("cancel_reason") or
                                        ("gateway_shutdown" if self.shutting_down.is_set() else "client_disconnect"), queued=True)
             except AdmissionRejected as rejection:
-                if rejection.code == "capacity_exhausted" and decision is not None and decision.fallback_on_saturation \
+                if rejection.code == "capacity_exhausted" and decision is not None \
+                        and (decision.fallback_on_saturation or sticky in ("deep", "loom")) \
                         and index + 1 < len(pools):
                     self.evidence.append("saturation_fallback", request_id=request_id, client_id=client_id, from_pool=pool)
                     index += 1
@@ -1934,10 +1973,19 @@ class OrchestratorRuntime:
             route_now = {**route, "pool": target_pool, "fallback_used": index > 0 and not route.get("canary")}
             if auto:
                 route_now["fallback_used"] = target_pool != decision.pool
+                sticky_fallback = sticky in ("deep", "loom") and target_pool != sticky
                 if retried:
                     route_now["auto_reason"] = "inflight_failover"
+                elif sticky_fallback:
+                    route_now["auto_reason"] = "session_sticky_fallback"
                 elif index and route_now["auto_reason"] != "context_fit":
                     route_now["auto_reason"] = "eligible_fallback"
+                if sticky_fallback:
+                    self.evidence.append(
+                        "sticky_session_fallback", request_id=request_id, client_id=client_id,
+                        route_rule=str(route.get("rule_id")), sticky_pool=sticky,
+                        selected_pool=target_pool, worker_id=worker.worker_id,
+                    )
             if decision is not None and decision.breaker_failover and not route.get("canary"):
                 route_now["fallback_used"] = True
             stream_start = on_stream_start
@@ -2397,27 +2445,49 @@ class OrchestratorRuntime:
                         })
 
                 stream_chunk_handler = on_stream_chunk
-                if self.guardrails is not None:
-                    raw_on_chunk = on_stream_chunk
-                    def sanitized_chunk(chunk: dict[str, Any]) -> None:
-                        if self.guardrails.action != "none" and self.guardrails.detect_secrets:
-                            for choice in chunk.get("choices") or []:
-                                delta = choice.get("delta") or {}
-                                for field in ("content", "reasoning_content"):
-                                    content = delta.get(field)
-                                    if not isinstance(content, str):
-                                        continue
-                                    for name, pattern in SECRET_PATTERNS + self.guardrails.custom_patterns:
-                                        if pattern.search(content):
-                                            content = pattern.sub(self.guardrails.redaction_mask, content)
-                                            delta[field] = content
-                                            self.metrics.guardrail_violations_total.inc(
-                                                direction="egress",
-                                                action="redact",
-                                                violation_type=name,
-                                            )
-                        raw_on_chunk(chunk)
-                    stream_chunk_handler = sanitized_chunk
+                if self.guardrails is not None and self.guardrails.action != "none":
+                    scanner = self.guardrails
+                    patterns = ((SECRET_PATTERNS + scanner.custom_patterns)
+                                if scanner.detect_secrets else ())
+                    metric_action = "redact" if scanner.action in ("redact", "reject") else "flag"
+
+                    def sanitize_stream_chunk(chunk: dict[str, Any]) -> None:
+                        if not patterns:
+                            return
+                        def scan_field(container: dict[str, Any], field: str) -> None:
+                            value = container.get(field)
+                            if not isinstance(value, str):
+                                return
+                            current = value
+                            for pattern_name, pattern in patterns:
+                                if pattern.search(current):
+                                    if metric_action == "redact":
+                                        current = pattern.sub(scanner.redaction_mask, current)
+                                        container[field] = current
+                                    self.metrics.guardrail_violations_total.inc(
+                                        direction="egress", action=metric_action, violation_type=pattern_name,
+                                    )
+                                    self.evidence.append(
+                                        "stream_guardrail_violation", request_id=request_id, client_id=client_id,
+                                        worker_id=worker.worker_id, direction="egress",
+                                        action=metric_action, violation_type=pattern_name,
+                                    )
+                        def walk(value: Any) -> None:
+                            if isinstance(value, dict):
+                                for field in GuardrailScanner.TEXT_FIELDS:
+                                    if isinstance(value.get(field), str):
+                                        scan_field(value, field)
+                                for key, child in value.items():
+                                    if key not in GuardrailScanner.TEXT_FIELDS and isinstance(child, (dict, list)):
+                                        walk(child)
+                            elif isinstance(value, list):
+                                for item in value:
+                                    if isinstance(item, (dict, list)):
+                                        walk(item)
+                        walk(chunk)
+                else:
+                    def sanitize_stream_chunk(chunk: dict[str, Any]) -> None:
+                        return None
 
                 # Defer HTTP headers and at most one role frame until output commits the route.
                 pending_role = None
@@ -2438,6 +2508,10 @@ class OrchestratorRuntime:
 
                 def forward_chunk(chunk: dict[str, Any]) -> None:
                     nonlocal pending_role
+                    # Inspect provider deltas (including tool-call names/arguments) before any
+                    # fragments are withheld for final tool-call assembly.
+                    if self.guardrails is not None:
+                        sanitize_stream_chunk(chunk)
                     # Tool fragments cannot be repaired until the complete JSON string is known.
                     choices = chunk.get("choices") or []
                     delta = (choices[0].get("delta") or {}) if choices else {}

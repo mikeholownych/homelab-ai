@@ -1,70 +1,150 @@
 ---
-# Notifications for changes outside the activation journal still need the same gate.
-- name: Fence a gateway restart without a prepared drain
-  ansible.builtin.include_tasks: ../../../tasks/r5_drain.yml
-  vars:
-    r5_gateway: true
-  when: not orchestrator_gateway_r5_prepared | default(false) | bool
+- name: Protect the R5 drain-and-safe-swap sequence with owned-drain rollback
+  block:
+    # Notifications for changes outside the activation journal still need the same gate.
+    - name: Fence a gateway restart without a prepared drain
+      ansible.builtin.include_tasks: ../../../tasks/r5_drain.yml
+      vars:
+        r5_gateway: true
+      when: not orchestrator_gateway_r5_prepared | default(false) | bool
 
-- name: Verify admission barriers persisted for the replacement process
-  ansible.builtin.slurp:
-    src: "{{ orchestrator_gateway_state_dir }}/gateway-state.json"
-  register: orchestrator_gateway_r5_state
-  no_log: true
+    - name: Verify admission barriers persisted for the replacement process
+      ansible.builtin.slurp:
+        src: "{{ orchestrator_gateway_state_dir }}/gateway-state.json"
+      register: orchestrator_gateway_r5_state
+      no_log: true
 
-- name: Refuse a lossy gateway state handoff
-  ansible.builtin.assert:
-    that:
-      - (orchestrator_gateway_r5_state.content | b64decode | from_json).drained == r5_owned
-  no_log: true
+    - name: Refuse a lossy gateway state handoff
+      ansible.builtin.assert:
+        that:
+          - (orchestrator_gateway_r5_state.content | b64decode | from_json).drained == r5_owned
+      no_log: true
 
-- name: Recheck live drain ownership and zero work immediately before restart
-  ansible.builtin.uri:
-    url: "{{ r5_base }}/health"
-    headers:
-      Authorization: "Bearer {{ r5_token.content | b64decode | trim }}"
-    ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
-    follow_redirects: none
-    use_proxy: false
-    timeout: 5
-    status_code: [200, 503]
-  register: orchestrator_gateway_r5_final
-  until: >-
-    orchestrator_gateway_r5_final | r5_health_response(r5_owned)
-    and orchestrator_gateway_r5_final.json | r5_idle(r5_targets, true)
-    and dict(r5_targets | zip(r5_targets | map('extract', orchestrator_gateway_r5_final.json.workers)
-    | map(attribute='drain.since'))) == r5_owned
-  retries: 2
-  delay: 2
-  delegate_to: localhost
-  become: false
-  no_log: true
+    - name: Recheck live drain ownership and zero work immediately before restart
+      ansible.builtin.uri:
+        url: "{{ r5_base }}/health"
+        headers:
+          Authorization: "Bearer {{ r5_token.content | b64decode | trim }}"
+        ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+        follow_redirects: none
+        use_proxy: false
+        timeout: 5
+        status_code: [200, 503]
+      register: orchestrator_gateway_r5_final
+      until: >-
+        orchestrator_gateway_r5_final | r5_health_response(r5_owned)
+        and orchestrator_gateway_r5_final.json | r5_idle(r5_targets, true)
+        and dict(r5_targets | zip(r5_targets | map('extract', orchestrator_gateway_r5_final.json.workers)
+        | map(attribute='drain.since'))) == r5_owned
+      retries: 2
+      delay: 2
+      delegate_to: localhost
+      become: false
+      no_log: true
 
-- name: Prepare the candidate admission transfer
-  ansible.builtin.include_tasks: ../../../tasks/r5_candidate_barrier.yml
-  vars:
-    candidate_barrier_phase: prepare
-  when: candidate_r5_transfer | default({}) | length > 0
+    - name: Prepare the candidate admission transfer
+      ansible.builtin.include_tasks: ../../../tasks/r5_candidate_barrier.yml
+      vars:
+        candidate_barrier_phase: prepare
+      when: candidate_r5_transfer | default({}) | length > 0
 
-- name: Restart the idle gateway
-  ansible.builtin.systemd_service:
-    name: aihost-orchestrator-gateway.service
-    daemon_reload: true
-    state: restarted
-  timeout: 1450
+    - name: Restart the idle gateway
+      ansible.builtin.systemd_service:
+        name: aihost-orchestrator-gateway.service
+        daemon_reload: true
+        state: restarted
+      timeout: 1450
 
-- name: Commit the candidate admission transfer
-  ansible.builtin.include_tasks: ../../../tasks/r5_candidate_barrier.yml
-  vars:
-    candidate_barrier_phase: commit
-  when: candidate_r5_transfer | default({}) | length > 0
+    - name: Commit the candidate admission transfer
+      ansible.builtin.include_tasks: ../../../tasks/r5_candidate_barrier.yml
+      vars:
+        candidate_barrier_phase: commit
+      when: candidate_r5_transfer | default({}) | length > 0
 
-- name: Restore admission on the verified gateway
-  ansible.builtin.include_tasks: ../../../tasks/r5_restore.yml
-  vars:
-    r5_gateway: true
+    - name: Restore admission on the verified gateway
+      ansible.builtin.include_tasks: ../../../tasks/r5_restore.yml
+      vars:
+        r5_gateway: true
 
-- name: Retire the completed handoff
-  ansible.builtin.set_fact:
-    orchestrator_gateway_r5_prepared: false
-    orchestrator_gateway_candidate_fenced: false
+    - name: Retire the completed handoff
+      ansible.builtin.set_fact:
+        orchestrator_gateway_r5_prepared: false
+        orchestrator_gateway_candidate_fenced: false
+
+  rescue:
+    - name: Derive the failing rollout's owned drains
+      ansible.builtin.set_fact:
+        orchestrator_gateway_r5_rescue_owned: >-
+          {{ r5_owned if r5_owned is defined else
+             (r5_checkpoint.owned if r5_checkpoint is defined else
+              dict(((r5_closed.results if r5_closed is defined else [])
+                    | selectattr('json', 'defined') | map(attribute='item') | list)
+                   | zip((r5_closed.results if r5_closed is defined else [])
+                         | selectattr('json', 'defined') | map(attribute='json.since') | list))) }}
+        orchestrator_gateway_r5_rescue_error: >-
+          {{ ansible_failed_result.msg | default(ansible_failed_task.name | default('gateway R5 swap failed')) }}
+      no_log: true
+
+    - name: Release rollout-owned drains through the live gateway when reachable
+      ansible.builtin.uri:
+        url: "{{ r5_base }}/admin/workers/{{ item | urlencode }}/undrain"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ r5_token.content | b64decode | trim }}"
+          X-AIHost-Drain-Since: "{{ orchestrator_gateway_r5_rescue_owned[item] | string }}"
+        ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+        follow_redirects: none
+        use_proxy: false
+        timeout: 5
+      loop: "{{ orchestrator_gateway_r5_rescue_owned.keys() | list }}"
+      register: orchestrator_gateway_r5_rescue_open
+      failed_when: false
+      when:
+        - orchestrator_gateway_r5_rescue_owned | length > 0
+        - r5_base is defined
+        - r5_token is defined
+      delegate_to: localhost
+      become: false
+      no_log: true
+
+    - name: Remove only rollout-owned drains from gateway state
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/runuser
+          - -u
+          - "{{ orchestrator_gateway_user | default(users_gateway_service_account.name | default('aihost-gateway')) }}"
+          - --
+          - /usr/bin/python3
+          - -c
+          - "{{ lookup('ansible.builtin.file', role_path ~ '/files/release_owned_drains.py') }}"
+          - "{{ orchestrator_gateway_state_dir | default('/var/lib/aihost-gateway') }}/gateway-state.json"
+        stdin: "{{ orchestrator_gateway_r5_rescue_owned | to_json }}"
+        expand_argument_vars: false
+      register: orchestrator_gateway_r5_rescue_cleanup
+      changed_when: >-
+        orchestrator_gateway_r5_rescue_cleanup.rc == 0 and
+        (orchestrator_gateway_r5_rescue_cleanup.stdout | default('{}', true) | from_json).changed
+      when: orchestrator_gateway_r5_rescue_owned | length > 0
+      no_log: true
+
+    - name: Verify gateway state consistency after rescue cleanup
+      ansible.builtin.assert:
+        that:
+          - (orchestrator_gateway_r5_rescue_cleanup.stdout | from_json).verified is true
+          - >-
+            ((orchestrator_gateway_r5_rescue_cleanup.stdout | from_json).released
+             + (orchestrator_gateway_r5_rescue_cleanup.stdout | from_json).already_absent)
+            | sort
+            == (orchestrator_gateway_r5_rescue_owned.keys() | list
+                | difference((orchestrator_gateway_r5_rescue_cleanup.stdout | from_json).skipped_mismatch)
+                | sort)
+          - >-
+            ((orchestrator_gateway_r5_rescue_cleanup.stdout | from_json).released
+             | intersect((orchestrator_gateway_r5_rescue_cleanup.stdout | from_json).preserved)) | length == 0
+      when: orchestrator_gateway_r5_rescue_owned | length > 0
+
+    - name: Fail the gateway R5 rollout after releasing failed-rollout drains
+      ansible.builtin.fail:
+        msg: >-
+          Gateway R5 drain-and-safe-swap failed: {{ orchestrator_gateway_r5_rescue_error }}.
+          Failed-rollout drains were released and unrelated operator drains were preserved.

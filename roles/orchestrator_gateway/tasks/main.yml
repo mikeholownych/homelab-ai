@@ -47,9 +47,12 @@
       - orchestrator_gateway_max_body_bytes | int > 0
       - orchestrator_gateway_release_id is string
       - orchestrator_gateway_release_dir is string
+      - orchestrator_gateway_guardrail_policy in ['monitor', 'enforce']
+      - orchestrator_gateway_guardrail_detect_secrets is boolean
+      - orchestrator_gateway_guardrail_detect_injection is boolean
     fail_msg: >-
       The gateway requires exactly orchestrator_gateway_production_worker_count declared production workers and a
-      pinned release directory, isolated listener mode and systemd worker credentials.
+      pinned release directory, isolated listener mode, valid guardrail policy and systemd worker credentials.
   when: orchestrator_gateway_enabled | bool
 
 - name: Check for a previously installed activation recovery helper
@@ -918,14 +921,96 @@
          and orchestrator_gateway_activation_required | default(false) | bool
          and orchestrator_gateway_previous_activation.results[0].content is defined }}
 
-- name: Drain before the activation journal launch deadline begins
-  ansible.builtin.include_tasks:
-    file: ../../../tasks/r5_drain.yml
-    apply:
-      tags: [always]
-  vars:
-    r5_gateway: true
-  when: orchestrator_gateway_r5_prepared | bool
+- name: Protect pre-journal R5 drain with owned-drain rollback
+  block:
+    - name: Drain before the activation journal launch deadline begins
+      ansible.builtin.include_tasks:
+        file: ../../../tasks/r5_drain.yml
+        apply:
+          tags: [always]
+      vars:
+        r5_gateway: true
+      when: orchestrator_gateway_r5_prepared | bool
+  rescue:
+    - name: Derive the failed pre-drain's owned drains
+      ansible.builtin.set_fact:
+        orchestrator_gateway_r5_rescue_owned: >-
+          {{ r5_owned if r5_owned is defined else
+             (r5_checkpoint.owned if r5_checkpoint is defined else
+              dict(((r5_closed.results if r5_closed is defined else [])
+                    | selectattr('json', 'defined') | map(attribute='item') | list)
+                   | zip((r5_closed.results if r5_closed is defined else [])
+                         | selectattr('json', 'defined') | map(attribute='json.since') | list))) }}
+        orchestrator_gateway_r5_rescue_error: >-
+          {{ ansible_failed_result.msg | default(ansible_failed_task.name | default('gateway pre-drain failed')) }}
+      no_log: true
+
+    - name: Release rollout-owned drains through the live gateway when reachable
+      ansible.builtin.uri:
+        url: "{{ r5_base }}/admin/workers/{{ item | urlencode }}/undrain"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ r5_token.content | b64decode | trim }}"
+          X-AIHost-Drain-Since: "{{ orchestrator_gateway_r5_rescue_owned[item] | string }}"
+        ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+        follow_redirects: none
+        use_proxy: false
+        timeout: 5
+      loop: "{{ orchestrator_gateway_r5_rescue_owned.keys() | list }}"
+      register: orchestrator_gateway_r5_predrain_open
+      until: orchestrator_gateway_r5_predrain_open.status | default(0) in [200, 409]
+      retries: 3
+      delay: 1
+      failed_when: false
+      when:
+        - orchestrator_gateway_r5_rescue_owned | length > 0
+        - r5_base is defined
+        - r5_token is defined
+      delegate_to: localhost
+      become: false
+      no_log: true
+
+    - name: Remove only rollout-owned drains after failed pre-drain
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/runuser
+          - -u
+          - "{{ orchestrator_gateway_user | default(users_gateway_service_account.name | default('aihost-gateway')) }}"
+          - --
+          - /usr/bin/python3
+          - -c
+          - "{{ lookup('ansible.builtin.file', role_path ~ '/files/release_owned_drains.py') }}"
+          - "{{ orchestrator_gateway_state_dir | default('/var/lib/aihost-gateway') }}/gateway-state.json"
+        stdin: "{{ orchestrator_gateway_r5_rescue_owned | to_json }}"
+        expand_argument_vars: false
+      register: orchestrator_gateway_r5_predrain_cleanup
+      changed_when: >-
+        orchestrator_gateway_r5_predrain_cleanup.rc == 0 and
+        (orchestrator_gateway_r5_predrain_cleanup.stdout | default('{}', true) | from_json).changed
+      when: orchestrator_gateway_r5_rescue_owned | length > 0
+      no_log: true
+
+    - name: Verify gateway state consistency after pre-drain rescue cleanup
+      ansible.builtin.assert:
+        that:
+          - (orchestrator_gateway_r5_predrain_cleanup.stdout | from_json).verified is true
+          - >-
+            ((orchestrator_gateway_r5_predrain_cleanup.stdout | from_json).released
+             + (orchestrator_gateway_r5_predrain_cleanup.stdout | from_json).already_absent)
+            | sort
+            == (orchestrator_gateway_r5_rescue_owned.keys() | list
+                | difference((orchestrator_gateway_r5_predrain_cleanup.stdout | from_json).skipped_mismatch)
+                | sort)
+          - >-
+            ((orchestrator_gateway_r5_predrain_cleanup.stdout | from_json).released
+             | intersect((orchestrator_gateway_r5_predrain_cleanup.stdout | from_json).preserved)) | length == 0
+      when: orchestrator_gateway_r5_rescue_owned | length > 0
+
+    - name: Fail the failed gateway pre-drain after releasing owned drains
+      ansible.builtin.fail:
+        msg: >-
+          Gateway pre-journal R5 drain failed: {{ orchestrator_gateway_r5_rescue_error }}.
+          Failed-rollout drains were released and unrelated operator drains were preserved.
 
 - name: Reuse the pre-worker candidate drain for activation
   ansible.builtin.set_fact:
@@ -1146,6 +1231,80 @@
         - orchestrator_gateway_previous_activation.results[0].content is not defined
         - not (orchestrator_gateway_activation_journal_started | default(false) | bool)
 
+    - name: Derive the failing rollout's owned drains
+      ansible.builtin.set_fact:
+        orchestrator_gateway_r5_rescue_owned: >-
+          {{ r5_owned if r5_owned is defined else
+             (r5_checkpoint.owned if r5_checkpoint is defined else
+              dict(((r5_closed.results if r5_closed is defined else [])
+                    | selectattr('json', 'defined') | map(attribute='item') | list)
+                   | zip((r5_closed.results if r5_closed is defined else [])
+                         | selectattr('json', 'defined') | map(attribute='json.since') | list))) }}
+        orchestrator_gateway_r5_rescue_error: >-
+          {{ ansible_failed_result.msg | default(ansible_failed_task.name | default('gateway activation failed')) }}
+      no_log: true
+
+    - name: Release rollout-owned drains through the live gateway when reachable
+      ansible.builtin.uri:
+        url: "{{ r5_base }}/admin/workers/{{ item | urlencode }}/undrain"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ r5_token.content | b64decode | trim }}"
+          X-AIHost-Drain-Since: "{{ orchestrator_gateway_r5_rescue_owned[item] | string }}"
+        ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+        follow_redirects: none
+        use_proxy: false
+        timeout: 5
+      loop: "{{ orchestrator_gateway_r5_rescue_owned.keys() | list }}"
+      register: orchestrator_gateway_r5_rescue_open
+      until: orchestrator_gateway_r5_rescue_open.status | default(0) in [200, 409]
+      retries: 3
+      delay: 1
+      failed_when: false
+      when:
+        - orchestrator_gateway_r5_rescue_owned | length > 0
+        - r5_base is defined
+        - r5_token is defined
+      delegate_to: localhost
+      become: false
+      no_log: true
+
+    - name: Remove only rollout-owned drains from gateway state
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/runuser
+          - -u
+          - "{{ orchestrator_gateway_user | default(users_gateway_service_account.name | default('aihost-gateway')) }}"
+          - --
+          - /usr/bin/python3
+          - -c
+          - "{{ lookup('ansible.builtin.file', role_path ~ '/files/release_owned_drains.py') }}"
+          - "{{ orchestrator_gateway_state_dir | default('/var/lib/aihost-gateway') }}/gateway-state.json"
+        stdin: "{{ orchestrator_gateway_r5_rescue_owned | to_json }}"
+        expand_argument_vars: false
+      register: orchestrator_gateway_r5_rescue_cleanup
+      changed_when: >-
+        orchestrator_gateway_r5_rescue_cleanup.rc == 0 and
+        (orchestrator_gateway_r5_rescue_cleanup.stdout | default('{}', true) | from_json).changed
+      when: orchestrator_gateway_r5_rescue_owned | length > 0
+      no_log: true
+
+    - name: Verify gateway state consistency after rescue cleanup
+      ansible.builtin.assert:
+        that:
+          - (orchestrator_gateway_r5_rescue_cleanup.stdout | from_json).verified is true
+          - >-
+            ((orchestrator_gateway_r5_rescue_cleanup.stdout | from_json).released
+             + (orchestrator_gateway_r5_rescue_cleanup.stdout | from_json).already_absent)
+            | sort
+            == (orchestrator_gateway_r5_rescue_owned.keys() | list
+                | difference((orchestrator_gateway_r5_rescue_cleanup.stdout | from_json).skipped_mismatch)
+                | sort)
+          - >-
+            ((orchestrator_gateway_r5_rescue_cleanup.stdout | from_json).released
+             | intersect((orchestrator_gateway_r5_rescue_cleanup.stdout | from_json).preserved)) | length == 0
+      when: orchestrator_gateway_r5_rescue_owned | length > 0
+
     - name: Verify the restored gateway is ready
       ansible.builtin.uri:
         timeout: 30
@@ -1161,3 +1320,4 @@
         msg: >-
           Gateway activation failed. Inspect the durable recovery receipt and rollback checks
           for whether the previous activation was restored or a strictly healthy target adopted.
+          Failed-rollout drains were released and unrelated operator drains were preserved.

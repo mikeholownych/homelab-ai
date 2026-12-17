@@ -62,6 +62,11 @@ orchestrator_gateway_cais_mode: "off"
 orchestrator_gateway_cais_source_dir: "{{ inventory_dir }}/cais"
 orchestrator_gateway_cais_dir: /var/lib/aihost/cais
 orchestrator_gateway_prompt_policy: hash
+# Inline DLP and prompt-injection guardrail policy. "enforce" rejects violating requests and redacts
+# streamed output; "monitor" flags/records violations without blocking.
+orchestrator_gateway_guardrail_policy: enforce
+orchestrator_gateway_guardrail_detect_secrets: true
+orchestrator_gateway_guardrail_detect_injection: true
 # R12: graceful stop waits this long for in-flight work (sized to the longest bounded generation).
 orchestrator_gateway_shutdown_grace_seconds: 30
 # Must equal the worker --reasoning-budget-message (Design 02 telemetry detects exhaustion by it).

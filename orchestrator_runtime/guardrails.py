@@ -71,13 +71,17 @@ class GuardrailScanner:
         self.redaction_mask = redaction_mask
         self.custom_patterns = tuple(custom_patterns)
 
+    # Text-bearing fields inspected on ingress and egress. Tool-call function names and
+    # arguments are included so assistant tool calls and provider tool deltas are covered.
+    TEXT_FIELDS = ("content", "prompt", "text", "arguments", "name")
+
     def _extract_texts(self, data: Any) -> list[str]:
         texts: list[str] = []
         if isinstance(data, str):
             texts.append(data)
         elif isinstance(data, dict):
             for k, v in data.items():
-                if k in ("content", "prompt", "text") and isinstance(v, str):
+                if k in self.TEXT_FIELDS and isinstance(v, str):
                     texts.append(v)
                 elif isinstance(v, (dict, list)):
                     texts.extend(self._extract_texts(v))

@@ -71,6 +71,12 @@ class Counter:
         with self._lock:
             return self._values.get(key, 0.0)
 
+    def initialize(self, **labels: str) -> None:
+        """Expose a zero-valued series before its first increment."""
+        key = tuple(str(labels.get(k, "")) for k in self.label_names)
+        with self._lock:
+            self._values.setdefault(key, 0.0)
+
     def get_partial(self, **labels: str) -> float:
         """Sum every series matching the given labels, ignoring unmentioned label dimensions."""
         index = {name: i for i, name in enumerate(self.label_names)}

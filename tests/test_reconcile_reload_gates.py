@@ -104,7 +104,9 @@ def test_gateway_restart_reloads_only_inside_verified_r5_handoff():
         "not ansible_check_mode",
         "orchestrator_gateway_previous_activation.results[0].content is defined",
     ]
-    drain, persisted, ownership, idle, prepare, restart, commit, restore, finish = tasks(role, file="restart.yml")
+    restart_block = tasks(role, file="restart.yml")
+    assert len(restart_block) == 1 and "block" in restart_block[0] and "rescue" in restart_block[0]
+    drain, persisted, ownership, idle, prepare, restart, commit, restore, finish = restart_block[0]["block"]
     assert prepare["ansible.builtin.include_tasks"] == commit["ansible.builtin.include_tasks"] == "../../../tasks/r5_candidate_barrier.yml"
     assert prepare["vars"]["candidate_barrier_phase"] == "prepare"
     assert commit["vars"]["candidate_barrier_phase"] == "commit"
@@ -586,7 +588,9 @@ def test_candidate_restart_transfers_before_readmission(tmp_path, bad_stamp):
     (tmp_path / "tasks").mkdir()
     (fixture.parent / "files").symlink_to(role / "files")
     restarted = tmp_path / "restart"
-    for step in tasks("orchestrator_gateway", file="restart.yml"):
+    restart_block = tasks("orchestrator_gateway", file="restart.yml")
+    assert len(restart_block) == 1 and "block" in restart_block[0] and "rescue" in restart_block[0]
+    for step in restart_block[0]["block"]:
         include = step.get("ansible.builtin.include_tasks", "")
         if include.endswith("r5_drain.yml"):
             continue
