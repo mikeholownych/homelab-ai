@@ -1,0 +1,93 @@
+---
+# Scoped, idempotent Alertmanager install/update for an already commissioned stack.
+- name: Inspect installed Alertmanager binary
+  ansible.builtin.stat:
+    path: "{{ observability_install_root }}/bin/alertmanager"
+    checksum_algorithm: sha256
+  register: observability_alertmanager_binary
+
+- name: Download pinned Alertmanager archive
+  ansible.builtin.get_url:
+    url: "{{ observability_alertmanager_archive_url }}"
+    dest: "{{ observability_install_root }}/bin/alertmanager-{{ observability_alertmanager_version }}.tar.gz"
+    checksum: "sha256:{{ observability_alertmanager_sha256 }}"
+    mode: "0640"
+    timeout: 300
+  when:
+    - not ansible_check_mode
+    - not observability_alertmanager_binary.stat.exists or observability_alertmanager_binary.stat.checksum != observability_alertmanager_binary_inner_sha256
+
+- name: Allocate temporary Alertmanager extraction directory
+  ansible.builtin.tempfile:
+    state: directory
+    suffix: .alertmanager-extract
+  register: observability_alertmanager_extract_dir
+  when:
+    - not ansible_check_mode
+    - not observability_alertmanager_binary.stat.exists or observability_alertmanager_binary.stat.checksum != observability_alertmanager_binary_inner_sha256
+
+- name: Extract pinned Alertmanager archive
+  ansible.builtin.unarchive:
+    src: "{{ observability_install_root }}/bin/alertmanager-{{ observability_alertmanager_version }}.tar.gz"
+    dest: "{{ observability_alertmanager_extract_dir.path }}"
+    remote_src: true
+  when:
+    - not ansible_check_mode
+    - observability_alertmanager_extract_dir.path is defined
+    - not observability_alertmanager_binary.stat.exists or observability_alertmanager_binary.stat.checksum != observability_alertmanager_binary_inner_sha256
+
+- name: Install pinned Alertmanager binary
+  ansible.builtin.copy:
+    src: "{{ observability_alertmanager_extract_dir.path }}/alertmanager-{{ observability_alertmanager_version }}.linux-amd64/alertmanager"
+    dest: "{{ observability_install_root }}/bin/alertmanager"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - not ansible_check_mode
+    - observability_alertmanager_extract_dir.path is defined
+
+- name: Remove temporary Alertmanager extraction directory
+  ansible.builtin.file:
+    path: "{{ observability_alertmanager_extract_dir.path }}"
+    state: absent
+  when:
+    - observability_alertmanager_extract_dir.path is defined
+
+- name: Create Alertmanager config and data directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: "{{ observability_config_dir }}/alertmanager", mode: "0750"}
+    - {path: "{{ observability_data_root }}/alertmanager", mode: "0750"}
+
+- name: Install Alertmanager configuration
+  ansible.builtin.template:
+    src: alertmanager.yml.j2
+    dest: "{{ observability_config_dir }}/alertmanager/alertmanager.yml"
+    owner: root
+    group: root
+    mode: "0640"
+  register: observability_alertmanager_config
+
+- name: Install Alertmanager systemd unit
+  ansible.builtin.template:
+    src: aihost-observability-alertmanager.service.j2
+    dest: /etc/systemd/system/aihost-observability-alertmanager.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: observability_alertmanager_unit
+
+- name: Enable and start Alertmanager
+  ansible.builtin.systemd_service:
+    name: aihost-observability-alertmanager.service
+    daemon_reload: "{{ observability_alertmanager_unit.changed }}"
+    enabled: true
+    state: "{{ 'restarted' if (observability_alertmanager_config.changed or observability_alertmanager_unit.changed) else 'started' }}"
+  when: not ansible_check_mode

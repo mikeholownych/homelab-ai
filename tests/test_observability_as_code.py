@@ -23,7 +23,7 @@ have_promtool = Path(PROMTOOL).exists()
 
 # node_exporter series the rules and dashboards rely on (each verified against the live exporter when added).
 NODE_METRICS = {
-    "node_cpu_seconds_total", "node_memory_MemAvailable_bytes", "node_memory_MemTotal_bytes",
+    "node_cpu_seconds_total", "node_memory_MemAvailable_bytes", "node_memory_MemTotal_bytes", "node_memory_Cached_bytes",
     "node_filesystem_avail_bytes", "node_filesystem_size_bytes", "node_systemd_unit_state",
     "node_boot_time_seconds", "node_memory_SwapTotal_bytes", "node_memory_SwapFree_bytes",
     "node_pressure_cpu_waiting_seconds_total", "node_pressure_memory_waiting_seconds_total",
@@ -38,6 +38,11 @@ HRX_LOOM_METRICS = {
     "loom_serve_model_rejected_total", "loom_serve_model_cancelled_total",
     "loom_serve_model_failed_total", "loom_serve_model_input_tokens_total",
     "loom_serve_model_output_tokens_total", "loom_serve_model_observation",
+}
+CANARY_METRICS = {
+    "aihost_synthetic_canary_success",
+    "aihost_synthetic_canary_last_attempt_timestamp_seconds",
+    "aihost_synthetic_canary_last_success_timestamp_seconds",
 }
 # Declared in the gateway registry but never emitted today (unused paths): a panel on
 # these would be permanently empty, which looks like "no problem" instead of "no data".
@@ -76,6 +81,10 @@ def _exprs_in_dashboards() -> list[tuple[str, str]]:
         for panel in json.loads(path.read_text())["panels"]:
             for target in panel.get("targets", []):
                 found.append((path.name, target["expr"]))
+    for path in sorted((ROOT / "roles/observability/templates").glob("aihost-*.json.j2")):
+        text = path.read_text()
+        for raw in re.findall(r'"expr":\s*"((?:\\.|[^"])*)"', text):
+            found.append((path.name, json.loads('"' + raw + '"')))
     return found
 
 
@@ -84,7 +93,7 @@ def _referenced(expr: str) -> set[str]:
 
 
 def test_every_referenced_metric_exists_and_is_actually_emitted():
-    known = _gateway_names() | _textfile_names() | _recorded() | NODE_METRICS | HRX_LOOM_METRICS
+    known = _gateway_names() | _textfile_names() | _recorded() | NODE_METRICS | HRX_LOOM_METRICS | CANARY_METRICS
     problems = []
     for expr in _exprs_in_rules() + [e for _, e in _exprs_in_dashboards()]:
         for name in _referenced(expr):
@@ -195,21 +204,30 @@ def test_aiops_rules_match_deployment():
     template = (ROOT / "roles/observability/templates/vmalert-recording-rules.yml.j2").read_text()
     group = next(g for g in yaml.safe_load(RULES.read_text())["groups"] if g["name"] == "aihost_aiops")
     assert {r["alert"] for r in group["rules"] if "alert" in r} == {
-        "AIHostHighTTFTAnomaly", "AIHostFrequentFailover",
-        "AIHostGPUMemoryExhaustionPredicted", "AIHostGTTHeadroomPredicted", "AIHostRapidMemoryClimb"}
-    assert RULES.read_text().split("  - name: aihost_aiops")[1].strip() in template
+        "AIHostHighTTFTAnomaly", "AIHostFrequentFailover", "AIHostGPUMemoryExhaustionPredicted",
+        "AIHostGTTHeadroomPredicted", "AIHostRapidMemoryClimb", "AihostITLDegradation",
+        "AihostITLJitterHigh", "AihostInFlightFailoverSpike"}
+    assert "AihostITLDegradation" in template and "AihostInFlightFailoverSpike" in template
 
 
 def test_notifier_uses_file_auth_and_pinned_remote_tls():
     template = (ROOT / "roles/observability/templates/aihost-observability-vmalert.service.j2").read_text()
     defaults = yaml.safe_load((ROOT / "roles/observability/defaults/main.yml").read_text())
     inventory = yaml.safe_load((ROOT / "inventory/production/host_vars/grafana.yml").read_text())
-    unit = jinja2.Environment(trim_blocks=True).from_string(template)
-    assert "-notifier.url=http://127.0.0.1:8010/aiops/webhook" in unit.render(defaults)
-    remote = unit.render(defaults | inventory)
-    assert "-notifier.url=https://10.0.8.5:8443/aiops/webhook" in remote
-    assert "-notifier.bearerTokenFile=" in remote and "-notifier.tlsCAFile=" in remote
-    assert "-notifier.blackhole" not in remote
+    env = jinja2.Environment(trim_blocks=True)
+    unit = env.from_string(template)
+    assert "-notifier.url=http://127.0.0.1:9093" in unit.render(defaults)
+    assert "-notifier.url=http://127.0.0.1:9093" in unit.render(defaults | inventory)
+    alertmanager = env.from_string((ROOT / "roles/observability/templates/alertmanager.yml.j2").read_text()).render(defaults | inventory)
+    config = yaml.safe_load(alertmanager)
+    assert config["route"]["receiver"] == "aihost-webhook"
+    assert config["route"]["group_wait"] == "30s" and config["route"]["group_interval"] == "5m" and config["route"]["repeat_interval"] == "4h"
+    webhook = config["receivers"][0]["webhook_configs"][0]
+    assert webhook["url"] == "https://10.0.8.5:8443/aiops/webhook/api/v2/alerts"
+    assert webhook["http_config"]["bearer_token_file"] == "/etc/local-ai/observability/vmalert/monitoring.token"
+    assert webhook["http_config"]["tls_config"]["ca_file"] == "/etc/local-ai/observability/vmalert/gateway-ca.crt"
+    assert any("OrchestratorGatewayDown" in str(rule.get("source_matchers")) for rule in config["inhibit_rules"])
+    assert any("AihostTargetDown" in str(rule.get("source_matchers")) for rule in config["inhibit_rules"])
 
 
 def test_forecasts_use_host_memory_pool():
@@ -384,10 +402,13 @@ def test_worker_down_fires_for_current_inventory_only(tmp_path):
              if r.get("alert") == "InferenceWorkerDown"]
     (tmp_path / "worker.yml").write_text(yaml.safe_dump({"groups": [{"name": "worker", "rules": [rule]}]}))
     expected = [{
-        "exp_labels": dict(instance="ai-5820-01", name=name, state="active", severity="critical"),
+        "exp_labels": dict(instance="ai-5820-01", name=name, state="active", severity="critical", service="inference"),
         "exp_annotations": {
             "summary": f"Inference worker {name} is DOWN",
             "description": f"Worker service {name} is not in active state on ai-5820-01.",
+            "current_value": "0",
+            "threshold": "1",
+            "runbook_hint": "Inspect worker unit, engine logs and drain state; restart through managed recovery",
         },
     } for name in current]
     case = {
@@ -495,3 +516,12 @@ def test_gateway_rule_reload_retries(tmp_path):
         assert rules.read_text() == "new"
         assert signals.read_text().splitlines() == ["hup"] * expected
         (tmp_path / "ready").touch()
+
+
+def test_rules_file_matches_deployed_template_and_promtool_drift_check():
+    result = subprocess.run([sys.executable, str(OBS / "tools/render_rules.py"), "--check"],
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+    if have_promtool:
+        checked = subprocess.run([PROMTOOL, "check", "rules", str(RULES)], capture_output=True, text=True)
+        assert checked.returncode == 0, checked.stdout + checked.stderr

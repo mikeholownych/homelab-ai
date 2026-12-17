@@ -1,0 +1,57 @@
+---
+# Validate and install the complete vmalert rule set from the single source template.
+- name: Allocate temporary rendered rules file for promtool validation
+  ansible.builtin.tempfile:
+    state: file
+    suffix: .vmalert-rules.yml
+  register: observability_rules_tmp
+  delegate_to: localhost
+  run_once: true
+  check_mode: false
+
+- name: Render and validate vmalert rules
+  block:
+    - name: Render vmalert rules for validation
+      ansible.builtin.template:
+        src: vmalert-recording-rules.yml.j2
+        dest: "{{ observability_rules_tmp.path }}"
+        mode: "0600"
+      delegate_to: localhost
+      run_once: true
+      check_mode: false
+
+    - name: Validate rendered rules with promtool
+      ansible.builtin.command:
+        argv: [promtool, check, rules, "{{ observability_rules_tmp.path }}"]
+      delegate_to: localhost
+      run_once: true
+      changed_when: false
+      check_mode: false
+  always:
+    - name: Remove temporary rendered rules file
+      ansible.builtin.file:
+        path: "{{ observability_rules_tmp.path }}"
+        state: absent
+      delegate_to: localhost
+      run_once: true
+      check_mode: false
+      when:
+        - observability_rules_tmp is defined
+        - observability_rules_tmp.path is defined
+
+- name: Install vmalert recording and alerting rules
+  ansible.builtin.template:
+    src: vmalert-recording-rules.yml.j2
+    dest: "{{ observability_config_dir }}/vmalert/recording-rules.yml"
+    owner: root
+    group: root
+    mode: "0640"
+  register: observability_rules_installed
+
+- name: Reload vmalert after rule update
+  ansible.builtin.systemd_service:
+    name: aihost-observability-vmalert.service
+    state: restarted
+  when:
+    - not ansible_check_mode
+    - observability_rules_installed.changed

@@ -74,6 +74,17 @@ observability_vmutils_sha256: dbfb3a747d40de62142bcd6ec615377b27c346cced03763eba
 observability_vmutils_archive_url: "{{ observability_vm_release_dir }}vmutils-linux-amd64-v1.150.0.tar.gz"
 observability_vmalert_binary_inner_sha256: f00e5b78f414d58310ac194c885005811ee3787a913bc7578f44c907014c9b6b
 observability_vmalert_http_port: 8880
+# Alertmanager evaluates inhibition/grouping between vmalert and the authenticated
+# gateway webhook receiver. Pinned artifact and loopback listeners.
+observability_alertmanager_version: "0.35.1"
+observability_alertmanager_archive_name: alertmanager-0.35.1.linux-amd64.tar.gz
+observability_alertmanager_archive_url: >-
+  https://github.com/prometheus/alertmanager/releases/download/v0.35.1/alertmanager-0.35.1.linux-amd64.tar.gz
+observability_alertmanager_sha256: 626bb9ae4486e14044705a6d6a0394f2ad8e3bf40df918f18f15b3d3775aa069
+observability_alertmanager_binary_inner_sha256: 53d39b35150ca0e0bdb4363f7a2b2f4fd7bd15bcf1721000c4789b7b7eeb2eff
+observability_alertmanager_http_port: 9093
+observability_alertmanager_bind_address: "127.0.0.1"
+observability_alertmanager_cluster_listen_address: "127.0.0.1:9094"
 # vLLM metric names must be validated against the live endpoint at
 # commissioning before the throughput recording rules are enabled.
 observability_vllm_recording_rules_enabled: false

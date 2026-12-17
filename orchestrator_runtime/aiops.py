@@ -13,13 +13,40 @@ from .failures import DIRECTORY
 _lock = Lock()
 CAUSES = {
     "gateway_down": ("orchestratorgatewaydown", "gatewaydown"),
-    "host_memory": ("hosthighmemoryusage",),
+    "host_memory": ("hosthighmemoryusage", "hostmemorypressurehigh", "host_memory"),
     "gpu_driver_fault": ("gpudriverfault", "gpu_driver_fault", "gpureset"),
     "worker_unhealthy": ("workerunhealthy", "worker_unhealthy", "worker", "adapter_unavailable"),
-    "circuit_breaker_open": ("circuitbreakeropen", "circuit_breaker_open"),
+    "circuit_breaker_open": ("circuitbreakeropen", "circuit_breaker_open", "circuitbreakerhalfopen", "circuitbreakerflapping"),
     "latency_anomaly": ("highttftanomaly", "frequentfailover", "latency_anomaly", "timeout"),
     "cert_or_attestation_expiring": ("certexpiringsoon", "attestationexpiring", "cert_or_attestation_expiring"),
+    "engine_stalled": ("enginestalled", "enginestalledcritical", "engine_stalled"),
+    "gpu_memory": ("gpumemorypressurewarning", "gpumemorypressurecritical", "gpumemoryexhaustionpredicted",
+                   "gttheadroompredicted", "rapidmemoryclimb", "kvcachepressure", "kvcachenearfull",
+                   "gpu_memory"),
+    "itl_latency": ("itldegradation", "itljitterhigh", "itl_latency"),
+    "canary_stale": ("syntheticcanarystale", "syntheticcanaryfailed", "canary_stale"),
+    "gpu_power": ("gpuidlepowerhigh", "gpu_power"),
+    "observability_failure": ("observabilitydeadman", "aihosttargetdown", "targetdown", "metricsfilestale",
+                              "gatewaymetricsscrapefailed", "observability_failure"),
 }
+ANNOTATION_KEYS = ("summary", "description", "runbook_hint", "current_value", "threshold")
+ANNOTATION_LIMIT = 512
+
+
+def bounded_annotations(raw: object) -> dict[str, str]:
+    """Keep only known triage annotations, control-stripped and bounded for incident persistence."""
+    if not isinstance(raw, dict):
+        return {}
+    result = {}
+    for key in ANNOTATION_KEYS:
+        value = raw.get(key)
+        if not isinstance(value, str):
+            continue
+        cleaned = re.sub(r"[\x00-\x1f\x7f]+", " ", value)
+        cleaned = " ".join(cleaned.split())
+        if cleaned:
+            result[key] = cleaned[:ANNOTATION_LIMIT]
+    return result
 
 
 def timestamp(value: str) -> float:
@@ -75,7 +102,7 @@ class Correlator:
         resolved = alert.get("status") == "resolved" or (expiry is not None and expiry <= now)
         key = sha256(json.dumps([trace, labels, start], sort_keys=True).encode()).hexdigest()
         return (timestamp(start) if start else now, host, device, key, cause, resolved, expiry, bool(start),
-                alertname, bool(trace))
+                alertname, bool(trace), bounded_annotations(alert.get("annotations")))
 
     def update(self, alerts: list[dict], now: float | None = None) -> list[dict]:
         now = time.time() if now is None else now
@@ -109,7 +136,7 @@ class Correlator:
                         dirty.add(previous["id"])
                     known[key] = row
             for item in sorted(events, key=lambda item: item[:4]):
-                start, host, device, key, cause, resolved, expiry, dated, name, trace = item
+                start, host, device, key, cause, resolved, expiry, dated, name, trace, annotations = item
                 row = known.get(key)
                 if (row and not dated and not resolved and start - row["start"] > 60
                         and not _active(row["events"][key], now)):
@@ -130,7 +157,7 @@ class Correlator:
                         row = dict(id=uid, start=start, host=host, device=device, events={})
                         rows[uid] = row
                     known[key] = row
-                event = dict(alertname=name, cause=cause, resolved=resolved, expiry=expiry)
+                event = dict(alertname=name, cause=cause, resolved=resolved, expiry=expiry, annotations=annotations)
                 if row["events"].get(key) != event:
                     row["events"][key] = event
                     dirty.add(row["id"])

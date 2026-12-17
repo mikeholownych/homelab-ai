@@ -16,6 +16,18 @@
         tasks_from: aiops
       tags: [never, aiops]
 
+    - name: Deploy Alertmanager for inhibition and grouped webhook delivery
+      ansible.builtin.import_role:
+        name: observability
+        tasks_from: alertmanager
+      tags: [never, alertmanager]
+
+    - name: Deploy complete validated vmalert rule set
+      ansible.builtin.import_role:
+        name: observability
+        tasks_from: rules
+      tags: [never, rules]
+
 - name: Install controller status and incident tools
   hosts: localhost
   connection: local

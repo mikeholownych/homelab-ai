@@ -1,0 +1,21 @@
+[Unit]
+Description=Prometheus Alertmanager (aihost observability)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart={{ observability_install_root }}/bin/alertmanager \
+  --config.file={{ observability_config_dir }}/alertmanager/alertmanager.yml \
+  --storage.path={{ observability_data_root }}/alertmanager \
+  --web.listen-address={{ observability_alertmanager_bind_address }}:{{ observability_alertmanager_http_port }} \
+  --cluster.listen-address={{ observability_alertmanager_cluster_listen_address }}
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ observability_data_root }}/alertmanager
+
+[Install]
+WantedBy=multi-user.target

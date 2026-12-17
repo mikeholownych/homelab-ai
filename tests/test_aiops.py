@@ -1006,3 +1006,35 @@ def test_canary_recovers_interrupted_first_write(tmp_path):
     assert len({event["startsAt"] for event in events}) == 1
     assert datetime.fromisoformat(events[0]["startsAt"]).tzinfo is not None
     assert not state.exists()
+
+
+def test_new_aiops_causes_and_bounded_annotations(tmp_path):
+    c = Correlator(tmp_path, tmp_path / "none")
+    annotations = {
+        "summary": "GPU memory pressure\nsecret=should-remain-only-bounded",
+        "description": "x" * 900,
+        "runbook_hint": "Check VRAM",
+        "current_value": "0.95",
+        "threshold": "0.90",
+        "private_debug": "do-not-persist",
+    }
+    for i, (alertname, cause) in enumerate([
+        ("AihostEngineStalled", "engine_stalled"),
+        ("AihostGpuMemoryPressureCritical", "gpu_memory"),
+        ("AihostITLJitterHigh", "itl_latency"),
+        ("AihostSyntheticCanaryStale", "canary_stale"),
+    ]):
+        event = {"labels": {"alertname": alertname, "host": "h", "worker_id": f"w{i}"},
+                 "annotations": annotations, "startsAt": f"1970-01-01T00:0{i}:00Z"}
+        rows = c.update([event], 400 + i)
+        row = next(r for r in rows if r["device"] == f"w{i}")
+        assert row["root_cause"] == cause
+        stored = next(iter(row["events"].values()))["annotations"]
+        assert set(stored) == {"summary", "description", "runbook_hint", "current_value", "threshold"}
+        assert "private_debug" not in stored
+        assert stored["description"] == "x" * 512
+        assert "\n" not in stored["summary"]
+    # Persisted incident JSON carries the bounded annotations.
+    data = [json.loads(p.read_text()) for p in tmp_path.glob("incident-*.json")]
+    assert any(event.get("annotations", {}).get("runbook_hint") == "Check VRAM"
+               for row in data for event in row["events"].values())
