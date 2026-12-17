@@ -551,18 +551,20 @@ def test_alloy_fast_gateway_and_slow_host_scrape_split():
     assert 'scrape_interval = "30s"' in blocks["aihost"]
     assert 'scrape_interval = "10s"' in blocks["aihost_gateway"]
     assert 'scrape_interval = "60s"' in blocks["observability_self"]
-    assert 'action        = "keep"' in blocks["aihost"] and 'action        = "keep"' in blocks["aihost_gateway"]
-    assert 'metric_relabel_configs' in blocks["aihost"]
-    assert 'metric_relabel_configs' in blocks["aihost_gateway"]
-    host_keep = blocks["aihost"].split('regex         = "', 1)[1].split('"', 1)[0]
-    gateway_keep = blocks["aihost_gateway"].split('regex         = "', 1)[1].split('"', 1)[0]
+    relabel = {name: rendered.split(f'prometheus.relabel "{name}"', 1)[1].split("\n}", 1)[0]
+               for name in ("aihost", "aihost_gateway")}
+    assert 'action        = "keep"' in relabel["aihost"] and 'action        = "keep"' in relabel["aihost_gateway"]
+    host_keep = relabel["aihost"].split('regex         = "', 1)[1].split('"', 1)[0]
+    gateway_keep = relabel["aihost_gateway"].split('regex         = "', 1)[1].split('"', 1)[0]
     assert re.fullmatch(host_keep, "aihost_gpu_vram_used_bytes")
     assert re.fullmatch(host_keep, "node_cpu_seconds_total")
+    assert re.fullmatch(host_keep, "up")
     assert not re.fullmatch(host_keep, "aihost_inference_completions_total")
     assert not re.fullmatch(host_keep, "loom_serve_model_active_requests")
     assert re.fullmatch(gateway_keep, "aihost_inference_completions_total")
     assert re.fullmatch(gateway_keep, "aihost_worker_health_status")
     assert re.fullmatch(gateway_keep, "aihost_gateway_metrics_last_success_timestamp_seconds")
     assert re.fullmatch(gateway_keep, "loom_serve_model_active_requests")
+    assert re.fullmatch(gateway_keep, "up")
     assert not re.fullmatch(gateway_keep, "aihost_gpu_vram_used_bytes")
     assert not re.fullmatch(gateway_keep, "node_cpu_seconds_total")
