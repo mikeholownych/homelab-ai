@@ -231,6 +231,52 @@ def test_superseded_engine_only_tolerates_missing_unit():
     assert not failed(item=unit, **{task["register"]: {"failed": False}})
 
 
+def test_probe_keeps_the_module_result_without_the_removed_tree_option(monkeypatch):
+    import subprocess
+
+    seen = {}
+
+    def fake_run(argv, **kwargs):
+        seen["argv"] = list(argv)
+        seen["env"] = kwargs.get("env") or {}
+        Path(seen["env"]["AIHOST_HOST_RESULT"]).write_text(
+            json.dumps({"stdout": json.dumps("allow"), "rc": 0})
+        )
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(lease_condition.subprocess, "run", fake_run)
+    assert lease_condition.probe(HOST) == "allow"
+    assert "--tree" not in seen["argv"]
+    assert seen["env"]["ANSIBLE_CALLBACKS_ENABLED"] == "host_result"
+    assert seen["env"]["ANSIBLE_LOAD_CALLBACK_PLUGINS"] == "true"
+    assert seen["env"]["ANSIBLE_CALLBACK_PLUGINS"].endswith("callback_plugins")
+    assert (ROLE / "files" / "callback_plugins" / "host_result.py").is_file()
+
+
+def test_host_result_callback_writes_the_module_payload(tmp_path):
+    import os
+    import subprocess
+
+    dest = tmp_path / "result.json"
+    env = os.environ.copy()
+    env.update({
+        "ANSIBLE_CALLBACK_PLUGINS": str(ROLE / "files" / "callback_plugins"),
+        "ANSIBLE_CALLBACKS_ENABLED": "host_result",
+        "ANSIBLE_LOAD_CALLBACK_PLUGINS": "true",
+        "AIHOST_HOST_RESULT": str(dest),
+        "ANSIBLE_DEPRECATION_WARNINGS": "false",
+    })
+    result = subprocess.run(
+        [str(Path(sys.executable).with_name("ansible")), "localhost", "-i", "localhost,", "-c", "local",
+         "-m", "ansible.builtin.command", "-a", "echo allow"],
+        cwd=ROOT, env=env, capture_output=True, text=True, timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "tree has been deprecated" not in result.stderr
+    payload = json.loads(dest.read_text())
+    assert payload["stdout"].strip() == "allow"
+
+
 def test_reconcile_lock_condition_skips_only_live_contention(tmp_path):
     import fcntl
 
