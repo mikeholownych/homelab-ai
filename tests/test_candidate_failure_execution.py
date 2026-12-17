@@ -93,6 +93,7 @@ class CandidateFailureExecution(unittest.TestCase):
     def environment(self):
         return {**os.environ, "ANSIBLE_CONFIG": str(self.config),
                 "ANSIBLE_ROLES_PATH": str(self.root / "roles"),
+                "ANSIBLE_FILTER_PLUGINS": str(ROOT / "filter_plugins"),
                 "ANSIBLE_LOCAL_TEMP": str(self.root / "ansible-temp")}
 
     def run_play(self, **extra):

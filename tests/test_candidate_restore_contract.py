@@ -16,6 +16,8 @@ def test_production_configuration_is_remembered_before_the_merge_and_restored_on
                                                    "part-way)")]["ansible.builtin.set_fact"]["_candidate_production"])
     merged = set(PLAY["pre_tasks"][names.index("Merge the candidate into the worker and gateway configuration")]
                  ["ansible.builtin.set_fact"])
+    merged |= set(PLAY["pre_tasks"][names.index("Prune routes and aliases for pools unavailable during the swap")]
+                  ["ansible.builtin.set_fact"])
     assert remembered == merged  # everything the merge changes is restorable
 
     swap = PLAY["tasks"][0]
@@ -83,6 +85,10 @@ def gateway_fixture(monkeypatch):
             body = json.loads(req.data)
             validate_chat_request(body)
             assert body["reasoning_effort"] == "none" and body["cache"] is False
+            assert body["messages"][0]["content"] == (
+                "This is an automated service health check. Respond with only the single word READY.")
+            assert body["messages"][1]["content"] == (
+                "Health check request " + params["probe_id"] + ". Respond with only READY.")
             assert req.get_header("Authorization") == "Bearer qualification"
             response = {"model": observed[body["model"]],
                         "choices": [{"message": {"content": "READY"}, "finish_reason": "stop"}] + extra_choices}

@@ -69,8 +69,8 @@ def main():
             raise AssertionError(f"missing production model {model}")
         payload = {
             "model": model, "cache": False, "messages": [
-                {"role": "system", "content": "Reply with exactly READY."},
-                {"role": "user", "content": "Recovery verifier " + probe_id + ". Reply with exactly READY."}],
+                {"role": "system", "content": "This is an automated service health check. Respond with only the single word READY."},
+                {"role": "user", "content": "Health check request " + probe_id + ". Respond with only READY."}],
             "temperature": 0, "max_tokens": 128, "reasoning_effort": "none"}
         response = request("/v1/chat/completions", inputs["qualification"], payload)
         choices = response.get("choices")
