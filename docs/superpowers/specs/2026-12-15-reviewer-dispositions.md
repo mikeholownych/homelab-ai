@@ -162,7 +162,7 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D424 | B09 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D425 | B09 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D426 | B09 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D427 | B09 | Conditional — production acceptance open | — | live gateway recovery acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D427 | B09 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D244 | B10 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D245 | B10 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D246 | B10 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |

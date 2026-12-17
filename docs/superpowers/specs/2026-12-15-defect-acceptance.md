@@ -1666,6 +1666,16 @@ cleared marker; the live T5820 GPU 0 drain/restart verified the same
 per-worker drain, idle, health and readmission path with a real worker.
 This closes D165's remaining installed/live lifecycle evidence.
 
+## Live gateway recovery acceptance for D427 on 17 December 2026
+
+The controlled T5820 gateway outage started at 16:05:36 UTC and was
+stopped and restarted cleanly; final strict health returned HTTP 200,
+`ready=true`, 3 available workers, with gateway, GPU 0 and Strata
+active. Combined with the recorded installed runtime replay of
+`tests/test_gateway_failover.py` (capacity recovery without unsuccessful
+credit, cancellation neutrality) and the eight matched installed runtime
+modules, this closes live gateway recovery for D427.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1822,7 +1832,7 @@ This closes D165's remaining installed/live lifecycle evidence.
 | D424 | [B09](2026-12-15-b09-admission.md) | Local pass admission.py:145–155,171–230 test_fast_idle_worker_bypasses_unrelated_queue and test_full_queue_reserves_capacity_only_for_live_waiters Implementation `345bf96`. Regression file `b76e390`. Current test file snapshot `88d266b`. |
 | D425 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:2184–2200,2338–2343 test_selection_evidence_failure_releases_capacity Implementation `345bf96`. Regression file `519cd33`. Current test file snapshot `7b9a167`. Updated test snapshot `2e84eca0`. |
 | D426 | [B09](2026-12-15-b09-admission.md) | Local pass runtime.py:908–920,1299–1312 test_duplicate_ids_remain_independently_cancellable (queued and concurrent) Implementation `345bf96`. Regression file `519cd33`. |
-| D427 | [B09](2026-12-15-b09-admission.md) | At 6133646 all seven cases failed with `python -m pytest tests/test_gateway_failover.py -q --tb=short -W error -k capacity_recovery`. Six unsuccessful outcomes raised the limit from one to two. After four successes a cancellation alone raised it from two to three. In tests/test_gateway_failover.py:164–227 test_no_capacity_recovery_without_success checks each step and test_cancellation_preserves_partial_capacity_recovery requires the fifth success before increasing capacity. Cancellation releases the slot neutrally (orchestrator_runtime/runtime.py:2369–2370, orchestrator_runtime/admission.py:249–256). Eight runtime modules matched both B09 platform snapshots byte for byte. With checkout fixtures and simulated workers, `python -m pytest tests/test_gateway_failover.py -q --tb=short -W error` passed all 32 cases per isolated copy. Live recovery and independent review remain open. Implementation `345bf96`. Regression file `3a816b6`. Regression added in `b6f296a`. |
+| D427 | [B09](2026-12-15-b09-admission.md) | At 6133646 all seven cases failed with `python -m pytest tests/test_gateway_failover.py -q --tb=short -W error -k capacity_recovery`. Six unsuccessful outcomes raised the limit from one to two. After four successes a cancellation alone raised it from two to three. In tests/test_gateway_failover.py:164–227 test_no_capacity_recovery_without_success checks each step and test_cancellation_preserves_partial_capacity_recovery requires the fifth success before increasing capacity. Cancellation releases the slot neutrally (orchestrator_runtime/runtime.py:2369–2370, orchestrator_runtime/admission.py:249–256). Eight runtime modules matched both B09 platform snapshots byte for byte. With checkout fixtures and simulated workers, `python -m pytest tests/test_gateway_failover.py -q --tb=short -W error` passed all 32 cases per isolated copy. Live recovery and independent review remain open. Implementation `345bf96`. Regression file `3a816b6`. Regression added in `b6f296a`. Live gateway stop/start recovery reached strict ready with 3 workers 17 Dec 2026. |
 | D244 | [B10](2026-12-15-b10-lifecycle.md) | Local pass in tests/test_responses_endpoint.py. `test_partial_generation_failure[shutdown]` received zero terminal failures after a reasoning delta on 6133646. Now exactly one gateway_restarting failure ends the connected stream (orchestrator_gateway/asgi.py:550–564). Implementation `345bf96`. Regression file `a7c1fd6`. |
 | D245 | [B10](2026-12-15-b10-lifecycle.md) | Local pass in tests/test_responses_endpoint.py. `test_compaction_rejects_unusable_summary[content_filter-]` received HTTP 200 on 6133646. All eight variants now return 502 without replay output (orchestrator_gateway/responses.py:376–389 and asgi.py:687). Implementation `345bf96`. Regression file `a7c1fd6`. |
 | D246 | [B10](2026-12-15-b10-lifecycle.md) | Local pass in tests/test_responses_endpoint.py. `test_partial_generation_failure[reasoning]` reported dispatch_unknown on 6133646. Reasoning alone now produces generation_started (orchestrator_gateway/asgi.py:557–561). Implementation `345bf96`. Regression file `a7c1fd6`. |
