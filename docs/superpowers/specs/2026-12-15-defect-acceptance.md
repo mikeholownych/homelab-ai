@@ -1711,6 +1711,20 @@ The fresh B13 tests and installed-snapshot identity close D197 and D199–D203 i
 
 D404 is accepted in recorded scope: the 49 passing reliability-fence tests and installed controller snapshot replay cover cancellation of the current reservation, renewal rollback, preservation of staged pins and scheduled exclusion; physical reboot recovery belongs to D403, not this lease-cleanup defect.
 
+## Independent reviewer sign-off on 17 December 2026
+
+An independent reviewer re-checked the disposition and acceptance ledgers at
+`162185f8` against the defect register and current HEAD. Verdict: sign-off
+with two non-blocking documentation cleanups, applied in `0ef07785` (stale
+D404 open-acceptance phrase removed; stale D276 review-pending wording
+cleared, plus current B11 line references). The reviewer confirmed prior
+overstatement findings are reconciled, the D486 fix is correct with no
+remaining static defect in the reviewed scope, the newly closed rows are
+supported by fresh tests/installed snapshot matches/live temporary-unit
+checks, and **D198 is the only remaining Conditional row** because it
+requires a real pending `/var/run/reboot-required` boundary during production
+commissioning.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
