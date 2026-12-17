@@ -6,6 +6,15 @@
 {% if observability_scrape_aihost_enabled | default(true) | bool %}
 // Scrape remote aihost (ai-5820-01) node exporter and GPU textfile metrics at 30s.
 // Gateway/hrx textfile metrics are collected separately by aihost_gateway at 10s.
+prometheus.relabel "aihost" {
+  forward_to = [prometheus.remote_write.vm.receiver]
+  rule {
+    source_labels = ["__name__"]
+    regex         = "(up|node_.*|go_.*|process_.*|promhttp_.*|aihost_gpu_.*|aihost_llama_.*|aihost_metrics_last_success_timestamp_seconds|aihost_reconciliation_timer_active)"
+    action        = "keep"
+  }
+}
+
 prometheus.scrape "aihost" {
   targets = [{
     "__address__" = "{{ observability_scrape_aihost_endpoint | default('10.0.8.5:9100') }}",
@@ -18,10 +27,14 @@ prometheus.scrape "aihost" {
     "job"         = "aihost",
   }{% endfor %}]
   scrape_interval = "30s"
-  forward_to      = [prometheus.remote_write.vm.receiver]
-  metric_relabel_configs {
+  forward_to      = [prometheus.relabel.aihost.receiver]
+}
+
+prometheus.relabel "aihost_gateway" {
+  forward_to = [prometheus.remote_write.vm.receiver]
+  rule {
     source_labels = ["__name__"]
-    regex         = "(node_.*|go_.*|process_.*|promhttp_.*|aihost_gpu_.*|aihost_llama_.*|aihost_metrics_last_success_timestamp_seconds|aihost_reconciliation_timer_active)"
+    regex         = "(up|aihost_(http_|inference_|engine_|worker_|auto_route_|max_tokens|route_|scheduler_|admission_|provider_|requests_|retries|shadow_|streaming_|completion_|reasoning_|guardrail_|client_|prompt_token|outcomes_|circuit_breaker|trace_|cais_|local_origin_|authority_|preflight_|evidence_|gateway_|ttft_).*|aihost_hrx_loom_metrics_.*|aihost_gateway_metrics_.*|loom_.*)"
     action        = "keep"
   }
 }
@@ -39,12 +52,7 @@ prometheus.scrape "aihost_gateway" {
     "job"         = "aihost_gateway",
   }{% endfor %}]
   scrape_interval = "10s"
-  forward_to      = [prometheus.remote_write.vm.receiver]
-  metric_relabel_configs {
-    source_labels = ["__name__"]
-    regex         = "(aihost_(http_|inference_|engine_|worker_|auto_route_|max_tokens|route_|scheduler_|admission_|provider_|requests_|retries|shadow_|streaming_|completion_|reasoning_|guardrail_|client_|prompt_token|outcomes_|circuit_breaker|trace_|cais_|local_origin_|authority_|preflight_|evidence_|gateway_|ttft_).*|aihost_hrx_loom_metrics_.*|aihost_gateway_metrics_.*|loom_.*)"
-    action        = "keep"
-  }
+  forward_to      = [prometheus.relabel.aihost_gateway.receiver]
 }
 {% endif %}
 

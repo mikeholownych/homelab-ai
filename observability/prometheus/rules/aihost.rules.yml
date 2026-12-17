@@ -72,9 +72,9 @@ groups:
   
         or sum by (gpu, instance) (aihost_gpu_power_watts)'
     - record: aihost:joules_per_generated_token_incl_idle:rate15m
-      expr: "sum by (worker_id, instance) (\n  rate(aihost_gpu_energy_joules_total{domain=\"\
-        card\"}[15m])\n  * on (instance, gpu) group_left (worker_id) aihost_worker_info)\n\
-        / (sum by (worker_id, instance) (rate(aihost_engine_generation_tokens_total[15m]))\
+      expr: "sum by (worker_id, instance) (\n  sum by (instance, gpu) (rate(aihost_gpu_energy_joules_total{domain=\"\
+        card\"}[15m]))\n  * on (instance, gpu) group_left (worker_id)\n    max by (instance,\
+        \ gpu, worker_id) (aihost_worker_info))\n/ (sum by (worker_id, instance) (rate(aihost_engine_generation_tokens_total[15m]))\
         \ > 0)"
     - record: aihost:gpu_temperature_headroom_celsius:min
       expr: min by (instance, gpu) (aihost_gpu_temperature_limit_celsius - on (instance,
