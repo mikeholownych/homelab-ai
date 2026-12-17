@@ -1744,6 +1744,17 @@ not automatically reboot in this workflow.` (`ansible_rc=2`,
 checkpoints were restored byte-for-byte (`restored_checksums_match=yes`), and
 gateway, GPU 0 and Strata remained active. This closes D198 live.
 
+## Final independent sign-off on completed ledger
+
+The independent reviewer signed off at `5e6c4595`: 517 register IDs,
+517 disposition rows and 517 acceptance rows; statuses 500 Accepted in
+recorded scope and 17 Duplicate covered by canonical; zero Conditional rows
+and no non-empty open-acceptance cells. The reviewer confirmed D198 evidence
+matches the real pending-marker fail-stop and checkpoint invalidation flow
+and that the production run's `--tags omix` shortcut is non-blocking because
+the fail task, `any_errors_fatal: true` and
+`test_reboot_marker_stops_commissioning` prevent untagged later phases.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
