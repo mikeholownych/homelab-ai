@@ -200,7 +200,7 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D163 | B11 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D164 | B11 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D165 | B11 | Conditional — production acceptance open | — | live worker drain/restart/retirement acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D166 | B11 | Conditional — production acceptance open | — | live worker drain/restart/retirement acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D166 | B11 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D167 | B11 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D416 | B11 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D417 | B11 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
