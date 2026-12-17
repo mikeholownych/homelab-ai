@@ -53,11 +53,11 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D217 | B04 | Duplicate — covered by canonical | D282 | — | 2 cited test(s); shared with canonical: test_json_error_response_never_reaches_encryption, test_reject_invalid_snapshot_before_export; spec and commit refs resolve |
 | D218 | B04 | Duplicate — covered by canonical | D281 | — | 2 cited test(s); shared with canonical: test_interrupted_same_second_upload, test_repeat_export_preserves_previous_object; spec and commit refs resolve |
 | D219 | B04 | Conditional — production acceptance open | — | timer-fired controller backup acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D284 | B04 | Conditional — production acceptance open | — | live Vault initialization/unseal acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D285 | B04 | Conditional — production acceptance open | — | live Vault initialization/unseal acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D284 | B04 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D285 | B04 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D286 | B04 | Conditional — production acceptance open | — | live Vault initialization/unseal acceptance open | 6 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D287 | B04 | Conditional — production acceptance open | — | live Vault initialization/unseal acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D288 | B04 | Conditional — production acceptance open | — | live Vault initialization/unseal acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D287 | B04 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D288 | B04 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D289 | B04 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D290 | B04 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D291 | B04 | Accepted — verified in recorded scope | — | — | 4 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |

@@ -1528,6 +1528,31 @@ returned `changed=8` and exit 3; validation returned `status=matched,
 changed=0` with all 8 CPUs governor/EPP `performance` and zero
 non-performance values. This closes D091 live.
 
+## Disposable local Vault initialization and post-init drill on 17 December 2026
+
+A disposable local Vault v2.1.1 process used the pinned binary
+(SHA-256 `9884f070...`) over self-signed HTTPS.
+
+- D284: the installed handoff script against an HTTPS health response of
+  `{}` exited 1 with `Vault initialization state is ambiguous; refusing
+  initialization` and published zero handoff files.
+- D285: a synthetic init response with a blank unseal share exited 1 with
+  `Vault init response did not contain the configured single unseal share`
+  and published zero files.
+- D287/D288: the installed handoff script initialized the disposable
+  Vault (`changed=true`, `recovery_material_saved=true`) with three mode
+  0400 recovery files; Vault reported initialized=true, sealed=true.
+  The installed post-init script then ran with private dummy seeds and a
+  temporary `/var/log/vault`, returning `changed=true` with resources
+  including `unseal`, `audit-device`, KV/AppRole mounts, policies,
+  AppRoles, workload seed bootstrap and both AppRole handoffs. All seed
+  files were removed and a second run returned `changed=false`,
+  `changed_resources=[]` and no seeded records, proving existing records
+  need no bootstrap files and unseal is reported only once. Both AppRole
+  handoff pairs were mode 0400. Disposable server, keys, seeds and
+  temporary audit directory were removed. D286 sync-failure retry remains
+  conditional.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1575,11 +1600,11 @@ non-performance values. This closes D091 live.
 | D217 | [B04](2026-12-15-b04-vault.md) | Duplicate of D282. The JSON variant of `test_reject_invalid_snapshot_before_export` rejects the 1,212-byte error document with zero GPG or SMB calls. Implementation `d644d6b`. Codex confirmed trigger equivalence with `test_json_error_response_never_reaches_encryption` on 83b9e1b9 and `e661ad1`. Isolated local restore, production-key unseal, and policy/auth/audit verification passed 17 Dec 2026. |
 | D218 | [B04](2026-12-15-b04-vault.md) | Duplicate of D281. `test_repeat_export_preserves_previous_object` checks two distinct remote objects and the original bytes. Implementation `d644d6b`. Codex confirmed trigger equivalence with `test_interrupted_same_second_upload` on 83b9e1b9 and `e661ad1`. Isolated local restore, production-key unseal, and policy/auth/audit verification passed 17 Dec 2026. |
 | D219 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_backup_retention_preserves_configured_key` verifies decryption after pruning with an archive-shaped key filename. `test_backup_clock_regression` decrypts the new report with eight future-dated copies. `test_backup_retention_ignores_unrelated_timestamp_lookalikes` failed before restricting pruning to regular files with valid timestamps (scripts/aihost-backup:18–30,59–63). Directory sync failure at publication now preserves all eight prior archives and the new link. tests/test_ops_dr.py:190–222 reproduced missing sync before the fix. The four retention cases passed at 0c56fd75. Installed `~/.local/bin/aihost-backup` matched local SHA-256 `c270cf9a02506ebd1fb5b48955edaa1eb9a5ddacd8e747ef0527873e5ee8a881` and passed those four cases on 17 Dec 2026. The installed `aihost-backup.service` also ran successfully on 17 Dec 2026, producing a decryptable archive with 51 members. Implementation `a07afe2`. |
-| D284 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_ambiguous_health_never_invokes_init` confirms missing, non-boolean and absent health responses leave the CLI untouched (vault-init-handoff.py:143–151). Implementation `5ed07ca`. |
-| D285 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_blank_recovery_values_are_never_published` rejects blank shares and tokens before writing any file (vault-init-handoff.py:73–84). Implementation `5ed07ca`. |
+| D284 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_ambiguous_health_never_invokes_init` confirms missing, non-boolean and absent health responses leave the CLI untouched (vault-init-handoff.py:143–151). Implementation `5ed07ca`. Disposable local Vault initialization/post-init drill passed 17 Dec 2026. |
+| D285 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_blank_recovery_values_are_never_published` rejects blank shares and tokens before writing any file (vault-init-handoff.py:73–84). Implementation `5ed07ca`. Disposable local Vault initialization/post-init drill passed 17 Dec 2026. |
 | D286 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_preflight_collision_preserves_other_writers_file` and `test_failed_publication_sync_preserves_reused_temporary_name` verify cleanup ownership. `test_recovery_publication_syncs_directory_after_each_rename` checks three ordered file and directory sync pairs. `test_resume_retries_failed_final_directory_sync` initially missed the second error. The retry now fails until sync succeeds and preserves all three inodes (vault-init-handoff.py:21–46,85–91). Concurrent publication and preflight capability checks are covered at tests/test_vault_post_init.py:460,526. Implementation `5ed07ca`. At `3915c32f`, `test_resume_rejects_foreign_handoff_before_publication` and `test_resume_record_validates_before_read_and_completes_once` cover interrupted recovery. |
-| D287 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_existing_records_need_no_bootstrap_files` makes no writes with an empty seed directory. `test_missing_seed_required_for_absent_record` fails before writing (vault-post-init.py:253–268 and playbooks/vault-post-init.yml:34–62). Implementation `5ed07ca`. At `ef5be68e`, `test_converge_unseals_realistic_http_503_then_continues` restores one absent record from its sole seed. |
-| D288 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_converge_unseals_realistic_http_503_then_continues` reports unseal as the only change and then reports no changes on repeat (vault-post-init.py:337–340,388–389). Implementation `5ed07ca`. At `ef5be68e`, the same test removes staged sources before unseal and the key before unchanged replay. |
+| D287 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_existing_records_need_no_bootstrap_files` makes no writes with an empty seed directory. `test_missing_seed_required_for_absent_record` fails before writing (vault-post-init.py:253–268 and playbooks/vault-post-init.yml:34–62). Implementation `5ed07ca`. At `ef5be68e`, `test_converge_unseals_realistic_http_503_then_continues` restores one absent record from its sole seed. Disposable local Vault initialization/post-init drill passed 17 Dec 2026. |
+| D288 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_converge_unseals_realistic_http_503_then_continues` reports unseal as the only change and then reports no changes on repeat (vault-post-init.py:337–340,388–389). Implementation `5ed07ca`. At `ef5be68e`, the same test removes staged sources before unseal and the key before unchanged replay. Disposable local Vault initialization/post-init drill passed 17 Dec 2026. |
 | D289 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_production_worker_roster` exposed duplicate worker2 when retired llama.cpp inventory remained. roles/vault_platform_credentials/templates/platform-credentials.json.j2:16–22 now filters stopped workers of both engines, retaining llama.cpp on 8002 and Strata on 8001. Implementation `6b2a724`. |
 | D290 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_migration_rechecks_promoted_files_after_healthy_restart` verifies rollback on byte, mode or link drift. `test_rollback_uses_original_owner_and_mode` checks the original UID and GID requested on rollback, restored mode and prior bytes (156–157,182–191). Four simulated restart drift cases initially reported false recovery. After adding post-restart file checks at aihost-vault-apply-credentials.py:143–154, all 26 tests in tests/test_vault_platform_credentials.py passed. Implementation `6b2a724`. Mixed migration follow-up `886b2d8` adds `test_mixed_migration_detects_unchanged_credential_drift`. Installed replay 17 Dec 2026; see D274 and D290 installed verification replay. |
 | D291 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_migration_cleanup_preserves_reused_stage_names` and `test_migration_interruption_removes_unpublished_stage` cover name reuse and interrupted sync. `test_rollback_replace_failure_cleans_private_stage` checks cleanup after failed rollback publication. `test_metadata_failure_closes_private_file_descriptors` exposed an open descriptor on ownership failure. Both paths now share staging and close the descriptor (96–100,124–140,187–191). Implementation `6b2a724`. |
@@ -2484,11 +2509,11 @@ failure from a wider selection because the parent lacks sync_directory.
 
 | ID | Test line | Parent failure | Corrected outcome |
 | --- | --- | --- | --- |
-| D284 | 443 | Missing initialized field invoked the init CLI mock | All ambiguous health fixtures stopped before CLI invocation |
-| D285 | 452 | Empty share accepted | Blank share or token rejected before publication |
+| D284 | 443 | Missing initialized field invoked the init CLI mock | All ambiguous health fixtures stopped before CLI invocation Disposable local Vault initialization/post-init drill passed 17 Dec 2026. |
+| D285 | 452 | Empty share accepted | Blank share or token rejected before publication Disposable local Vault initialization/post-init drill passed 17 Dec 2026. |
 | D286 | 538 | Three file syncs without directory syncs | Each file sync followed by directory sync after publication |
-| D287 | 303,310 | Existing records required an absent gateway_client seed | Existing records required no writes. Absent records still required seed material on both revisions |
-| D288 | 253 | Successful unseal reported unchanged | Unseal counted once and repeat convergence reported unchanged |
+| D287 | 303,310 | Existing records required an absent gateway_client seed | Existing records required no writes. Absent records still required seed material on both revisions Disposable local Vault initialization/post-init drill passed 17 Dec 2026. |
+| D288 | 253 | Successful unseal reported unchanged | Unseal counted once and repeat convergence reported unchanged Disposable local Vault initialization/post-init drill passed 17 Dec 2026. |
 
 `.venv/bin/pytest tests/test_vault_post_init.py -q --tb=short` passed
 all 27 tests at 786cc1c0. This checks sync ordering without simulating
