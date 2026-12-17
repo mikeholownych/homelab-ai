@@ -44,8 +44,10 @@ groups:
       expr: rate(aihost_engine_prompt_tokens_total[5m]) / (rate(aihost_engine_prompt_seconds_total[5m])
         > 0)
     - record: aihost:engine_prefix_cache_hit_ratio:rate1h
-      expr: rate(aihost_engine_prompt_tokens_cached_total[1h]) / ((rate(aihost_engine_prompt_tokens_cached_total[1h])
-        + rate(aihost_engine_prompt_tokens_total[1h])) > 0)
+      expr: "sum by (worker_id, pool, engine) (rate(aihost_engine_prompt_tokens_cached_total[1h]))\n\
+        / ((sum by (worker_id, pool, engine) (rate(aihost_engine_prompt_tokens_cached_total[1h]))\n\
+        \    + sum by (worker_id, pool, engine) (rate(aihost_engine_prompt_tokens_total[1h])))\
+        \ > 0)"
     - record: aihost:inference_completions:rate5m
       expr: sum by (worker_id, outcome) (rate(aihost_inference_completions_total[5m]))
     - record: aihost:inference_error_ratio:rate5m
