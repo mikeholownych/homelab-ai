@@ -1302,6 +1302,39 @@ lock status `acquired`, `exit_code=0`, and recap
 (`Active: activating`), so no competing candidate transaction was
 started.
 
+## Candidate swap route-pruning fix and clean restored receipt on 17 December 2026
+
+A live `qwen36-lead` transaction exposed a candidate swap defect: stopping
+the replaced `minicpm5` worker left routes and aliases referencing that
+pool, and the gateway role validator included stopped workers, so the
+deployed gateway failed with `route table references pools with no worker:
+['minicpm5']` and the timed-out deploy left an orphaned Ansible process
+and a failed activation journal. Production was recovered via the
+recorded recovery path, including helper recovery to `restored` and
+drain readmission.
+
+Commit `2d8712c2` adds `filter_plugins/candidate_gateway.py` to prune
+routes and aliases for unavailable pools during a swap and restore the
+originals on rescue/return, filters stopped workers in the gateway route
+validator, and hardens the readiness prompt to a benign automated health
+check while preserving exact READY, stop, single-choice and model checks.
+`tests/test_candidate_gateway_routes.py` and
+`tests/test_candidate_restore_contract.py` passed 27 tests; targeted
+candidate fixture tests passed 3 cases. The controller snapshot
+`snapshot.release-0koy9x_q` at `2d8712c2` was published with `ok=19
+changed=8 failed=0`.
+
+A fresh controlled `qwen36-lead` transaction run
+`d956ae5c8ad743c1830a89b742189ed3` completed with
+`phase=restored_verified`, `deploy_returncode=0`, `restore_returncode=0`,
+`verify_returncode=0` and `experiment_outcome=not_requested`.
+`baseline.json` and `restored.json` both reported
+`production_verified=true`, `tls_verified=true`, `appliance_verified=true`
+and exact READY stop responses for `engineering/lead`, `engineering/deep`
+and `engineering/minicpm5`. Production strict health returned HTTP 200
+with ready true and 3 available active workers; the dual-GPU watchdog
+subsequently exited 0.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
