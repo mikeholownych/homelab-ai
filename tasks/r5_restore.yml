@@ -18,6 +18,8 @@
   delegate_to: localhost
   become: false
   no_log: true
+  # A handler include cannot catch this failure. Gateway scope continues so the release below can run.
+  ignore_errors: "{{ r5_gateway | bool }}"
 
 - name: Record verified candidate readmission before releasing any drain
   ansible.builtin.copy:
@@ -32,6 +34,7 @@
     - r5_gateway | bool
     - orchestrator_gateway_candidate_fenced | default(false) | bool
     - candidate_fence_file is defined
+    - r5_fresh is not defined or r5_fresh is succeeded
 
 - name: Readmit only the verified R5 targets
   ansible.builtin.uri:
@@ -52,3 +55,38 @@
   delegate_to: localhost
   become: false
   no_log: true
+  when: r5_fresh is not defined or r5_fresh is succeeded
+
+- name: Release owned drains after a failed gateway readmission proof
+  ansible.builtin.uri:
+    headers:
+      Authorization: "Bearer {{ r5_token.content | b64decode | trim }}"
+      X-AIHost-Drain-Since: "{{ r5_owned[item] | string }}"
+    ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+    follow_redirects: none
+    use_proxy: false
+    timeout: 5
+    url: "{{ r5_base }}/admin/workers/{{ item | urlencode }}/undrain"
+    method: POST
+  loop: "{{ r5_owned.keys() | list }}"
+  register: r5_release
+  failed_when: >-
+    r5_release.status != 200 or r5_release.json.status != 'active'
+    or r5_release.json.worker_id != item
+  retries: 0
+  delay: 2
+  delegate_to: localhost
+  become: false
+  no_log: true
+  when:
+    - r5_gateway | bool
+    - r5_fresh is defined
+    - r5_fresh is failed
+
+- name: Fail the gateway handoff after releasing owned drains
+  ansible.builtin.fail:
+    msg: Readmission proof failed after the gateway restart; owned drains were released.
+  when:
+    - r5_gateway | bool
+    - r5_fresh is defined
+    - r5_fresh is failed

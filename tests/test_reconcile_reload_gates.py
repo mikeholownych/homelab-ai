@@ -127,12 +127,24 @@ def test_gateway_restart_reloads_only_inside_verified_r5_handoff():
     }
     assert 0 < restart["timeout"] <= 1450
     assert restore["ansible.builtin.include_tasks"] == "../../../tasks/r5_restore.yml"
-    fresh, intent, readmit = yaml.safe_load((ROOT / "tasks/r5_restore.yml").read_text())
+    fresh, intent, readmit, release, abort = yaml.safe_load((ROOT / "tasks/r5_restore.yml").read_text())
+    assert fresh["ignore_errors"] == "{{ r5_gateway | bool }}"
     assert "r5_ready(r5_owned, r5_before, r5_gateway)" in fresh["until"]
     assert "release_id == orchestrator_gateway_release_id" in fresh["until"]
     assert intent["ansible.builtin.copy"]["dest"] == "{{ candidate_fence_file }}"
+    assert "r5_fresh is not defined or r5_fresh is succeeded" in intent["when"]
+    assert readmit["when"] == "r5_fresh is not defined or r5_fresh is succeeded"
     assert readmit["ansible.builtin.uri"]["url"].endswith("/undrain")
     assert readmit["loop"] == "{{ r5_targets }}"
+    released = release["ansible.builtin.uri"]
+    assert released["method"] == "POST" and released["url"].endswith("/undrain")
+    assert released["headers"]["X-AIHost-Drain-Since"] == readmit["ansible.builtin.uri"]["headers"]["X-AIHost-Drain-Since"]
+    assert release["loop"] == "{{ r5_owned.keys() | list }}"
+    assert ENV.from_string(release["loop"]).render(r5_owned={"deep": 1.5, "live": 2}) == ["deep", "live"]
+    assert release["when"] == abort["when"] == ["r5_gateway | bool", "r5_fresh is defined", "r5_fresh is failed"]
+    assert release["delegate_to"] == "localhost" and release["become"] is False and release["no_log"] is True
+    assert release["retries"] == 0 and release["failed_when"]
+    assert "owned drains were released" in abort["ansible.builtin.fail"]["msg"]
     assert finish["ansible.builtin.set_fact"]["orchestrator_gateway_r5_prepared"] is False
 
 
@@ -406,7 +418,7 @@ def test_readmission_predicate_uses_calling_role_scope():
     worker = task("strata_worker", "Readmit Strata only after API and gateway health checks", file="instance.yml")
     shared = "../../../tasks/r5_restore.yml"
     assert gateway["ansible.builtin.include_tasks"] == worker["ansible.builtin.include_tasks"]["file"] == shared
-    fresh, _, _ = yaml.safe_load((ROOT / "tasks/r5_restore.yml").read_text())
+    fresh = yaml.safe_load((ROOT / "tasks/r5_restore.yml").read_text())[0]
     env = NativeEnvironment(undefined=StrictUndefined)
     assert fresh["ansible.builtin.uri"]["status_code"] == [200, 503]
     env.filters.update(FilterModule().filters())
@@ -536,12 +548,13 @@ def test_interrupted_candidate_readmission(tmp_path):
     identity = {"release": "fixture", "run": "a" * 32}
     owned = {"lead": 12, "deep": 13}
     restore = yaml.safe_load((ROOT / "tasks/r5_restore.yml").read_text())
+    receipt_task = next(t for t in restore if "ansible.builtin.copy" in t)
     # Simulate verified telemetry then lose the controller during the POST loop.
     play = {"hosts": "localhost", "gather_facts": False, "become": False,
             "vars": {"candidate_fence_file": str(receipt), "candidate_fence_identity": identity,
                      "orchestrator_gateway_candidate_fenced": True, "r5_gateway": True,
                      "r5_owned": owned, "r5_targets": list(owned)},
-            "tasks": [*restore[1:-1], {"ansible.builtin.assert": {"that": ["true"]}}]}
+            "tasks": [receipt_task, {"ansible.builtin.assert": {"that": ["true"]}}]}
     path = tmp_path / "play.yml"
     path.write_text(yaml.safe_dump([play]))
     result = subprocess.run([Path(sys.executable).with_name("ansible-playbook"), "-i", "localhost,", "-c", "local", path],

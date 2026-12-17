@@ -122,7 +122,11 @@ def test_gateway_restart_handler_replay(tmp_path):
         return {"ansible.builtin.shell": f"echo {name} >> {{{{ events | quote }}}}"}
 
     # Keep the role's predicates and include paths. Substitute only local effects and responses.
-    for step in restart + restore:
+    def mutate(step, release=False):
+        for inner in step.get("block", []):
+            mutate(inner, False)
+        for inner in step.get("rescue", []):
+            mutate(inner, True)
         if "ansible.builtin.systemd_service" in step:
             assert step["ansible.builtin.systemd_service"]["state"] == "restarted"
             step.clear()
@@ -130,12 +134,25 @@ def test_gateway_restart_handler_replay(tmp_path):
         elif "ansible.builtin.uri" in step:
             if step["ansible.builtin.uri"].get("method") == "POST":
                 assert step["ansible.builtin.uri"]["url"].endswith("/undrain")
+                failed_release = release or "is failed" in str(step.get("when", ""))
+                when = step.get("when")
                 step.clear()
-                step.update(event("readmit"))
+                step.update(event("release" if failed_release else "readmit"))
+                if when is not None:
+                    step["when"] = when
             else:
                 predicate = step["until"]
+                ignored = step.get("ignore_errors")
+                registered = step.get("register")
                 step.clear()
                 step["ansible.builtin.assert"] = {"that": [predicate]}
+                if ignored is not None:
+                    step["ignore_errors"] = ignored
+                if registered is not None:
+                    step["register"] = registered
+
+    for step in restart + restore:
+        mutate(step)
     (role / "tasks/restart.yml").write_text(yaml.safe_dump(restart))
     (tmp_path / "tasks/r5_restore.yml").write_text(yaml.safe_dump(restore))
     flush = next(t for group in tasks(source / "tasks/main.yml") for t in group.get("block", [])
@@ -175,7 +192,7 @@ def test_gateway_restart_handler_replay(tmp_path):
             cwd=tmp_path, capture_output=True, text=True, timeout=40,
             env=dict(os.environ, ANSIBLE_BECOME="false", ANSIBLE_FILTER_PLUGINS=str(Path("filter_plugins").resolve())),
         )
-        expected = {"valid": ["restart", "readmit"], "unchanged": [], "mismatch": [], "extra": ["restart"]}
+        expected = {"valid": ["restart", "readmit"], "unchanged": [], "mismatch": [], "extra": ["restart", "release"]}
         assert events.read_text().splitlines() == expected[case], run.stdout + run.stderr
         assert run.returncode == (2 if case in ("mismatch", "extra") else 0), run.stdout + run.stderr
 
