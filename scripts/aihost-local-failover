@@ -109,7 +109,15 @@ class Forwarder(BaseHTTPRequestHandler):
             upstream, headers = ops["gateway"](host, ops["HOSTS"][host], 300, peer=self.command == "POST")
             headers["Content-Type"] = "application/json"
             for name in REQUEST_HEADERS:
-                value = self.headers.get(name)
+                values = self.headers.get_all(name, [])
+                if name == "X-Request-ID":
+                    value = None
+                    if values:
+                        valid = (len(values) == 1 and values[0].strip()
+                                 and values[0].isascii() and values[0].isprintable())
+                        value = values[0] if valid else str(uuid4())
+                else:
+                    value = values[0] if values else None
                 if value is not None:
                     headers[name] = value
             upstream.request(self.command, path, payload, headers)

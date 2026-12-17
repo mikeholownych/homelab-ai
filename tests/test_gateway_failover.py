@@ -291,6 +291,44 @@ def test_proxy_preserves_caller_request_id(local_proxy, host):
     request.send_header.assert_any_call("X-Request-ID", "req-one")
 
 
+@pytest.mark.parametrize("values", [["one", "two"], ["bad\tid"], [" callered "]])
+def test_forwarded_request_id_is_sanitized(monkeypatch, values):
+    import io
+    import json
+    import runpy
+    from email.message import Message
+    from types import SimpleNamespace
+    from uuid import UUID
+
+    module = runpy.run_path("scripts/aihost-local-failover")
+    upstream = Mock()
+    response = upstream.getresponse.return_value
+    response.status = 200
+    response.getheader.side_effect = {
+        "Content-Type": "application/json", "X-Request-ID": "upstream-id",
+    }.get
+    response.read1.side_effect = [b"{}", b""]
+    monkeypatch.setitem(module["ops"], "gateway", Mock(return_value=(upstream, {"Authorization": "peer"})))
+    monkeypatch.setitem(module["helper"], "select", lambda: {"host": "ai-5820-01"})
+    handler = module["Forwarder"]
+    request = handler.__new__(handler)
+    request.server = SimpleNamespace(authorization=b"fixture")
+    request.path = "/v1/responses"
+    request.command = "POST"
+    request.headers = Message()
+    request.headers["Authorization"] = "fixture"
+    for value in values:
+        request.headers.add_header("X-Request-ID", value)
+    payload = json.dumps({"model": "engineering/auto", "input": "go"}).encode()
+    request.headers["Content-Length"] = str(len(payload))
+    request.rfile, request.wfile = io.BytesIO(payload), io.BytesIO()
+    request.send_error, request.send_response = Mock(), Mock()
+    request.send_header, request.end_headers = Mock(), Mock()
+    request.forward()
+    forwarded = upstream.request.call_args.args[3]["X-Request-ID"]
+    assert (UUID(forwarded).version == 4) if values != [" callered "] else forwarded == " callered "
+
+
 @pytest.mark.parametrize("host", ["ai-5820-01", "ai-ms-s1-max-01"])
 def test_proxy_preserves_result_metadata(local_proxy, host):
     post, _, _ = local_proxy
