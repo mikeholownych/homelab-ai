@@ -1366,6 +1366,20 @@ kernel manifest validator returned `Validation passed: 3 files verified`.
 This covers D086, D087, D088, D092, D094 and D095; live mutation/drift
 scenarios for D089, D090, D091 and D093 remain open.
 
+## Live terminal HTTP error accounting and installation checks on 17 December 2026
+
+T5820's live `/var/log/local-ai/failures/http-errors.sqlite` contained
+773 total terminal HTTP errors (`403:1`, `404:1`, `503:773`) while only
+the newest 50 `failure-*.json` traces remained, demonstrating live
+accounting across trace rotation. The one-hour query at the first sample
+reported `403:1`, `404:1`, `503:694`; the newest trace recorded status
+503 on route `health`. The installed `~/.local/bin/aiops-rca` loaded as
+a module with a synthetic incident binding and its real SSH context
+returned live `last_hour_http_errors` `{'403': 1, '404': 1, '503': 683}`
+with all three T5820 services active; no live incident was submitted.
+MS-S1's store returned an empty one-hour map with 34 historical 503s and
+50 retained traces. This verifies D467 and D468 live.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1865,8 +1879,8 @@ scenarios for D089, D090, D091 and D093 remain open.
 | D464 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_runtime/aiops.py:39–54 and orchestrator_gateway/asgi.py:226. See tests/test_aiops.py test_receiver. Implementation `345bf96`. Regression file `8dfe383`. |
 | D465 | [B22](2026-12-15-b22-observability.md) | Local pass scripts/aiops-rca:53–69. See tests/test_aiops.py test_rca_uses_incident_host_for_evidence. Implementation `8dfe383`. |
 | D466 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_runtime/aiops.py:89–99,120–136. See tests/test_aiops.py test_late_failure_is_resolved_history_once and test_delayed_trace_does_not_replace_an_active_cause. Implementation `345bf96`. Regression file `8dfe383`. |
-| D467 | [B22](2026-12-15-b22-observability.md) | Local pass scripts/aiops-rca:24–33 and orchestrator_runtime/failures.py:26–39. See tests/test_aiops.py test_rca_counts_terminal_http_errors_across_rotation[rotation]. Implementation `345bf96`, `8dfe383`. Regression file `8dfe383`. |
-| D468 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_gateway/asgi_limits.py:118–134. See tests/test_aiops.py test_rca_counts_terminal_http_errors_across_rotation[recovered-provider]. Implementation `345bf96`. Regression file `8dfe383`. |
+| D467 | [B22](2026-12-15-b22-observability.md) | Local pass scripts/aiops-rca:24–33 and orchestrator_runtime/failures.py:26–39. See tests/test_aiops.py test_rca_counts_terminal_http_errors_across_rotation[rotation]. Implementation `345bf96`, `8dfe383`. Regression file `8dfe383`. Live nonzero terminal HTTP error accounting across trace rotation and installed RCA query passed 17 Dec 2026. |
+| D468 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_gateway/asgi_limits.py:118–134. See tests/test_aiops.py test_rca_counts_terminal_http_errors_across_rotation[recovered-provider]. Implementation `345bf96`. Regression file `8dfe383`. Live nonzero terminal HTTP error accounting across trace rotation and installed RCA query passed 17 Dec 2026. |
 | D469 | [B22](2026-12-15-b22-observability.md) | Local pass scripts/aihost-status:64–65,95–99. See tests/test_gateway_ops.py test_digest_draining_despite_available_workers and test_status_rejects_draining_endpoint_despite_http_success. Implementation `8dfe383`. Regression file `148b3d6`. |
 | D470 | [B22](2026-12-15-b22-observability.md) | Local pass scripts/aihost-status:103–107. See tests/test_gateway_ops.py test_digest_prioritizes_old_active_incidents. Implementation `8dfe383`. Regression file `148b3d6`. |
 | D471 | [B22](2026-12-15-b22-observability.md) | Local pass scripts/aihost-status:68–83,165–169. See tests/test_gateway_ops.py test_digest_preserves_health_on_metrics_failure. Implementation `8dfe383`. Regression file `148b3d6`. |

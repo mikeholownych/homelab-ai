@@ -505,8 +505,8 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D464 | B22 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D465 | B22 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D466 | B22 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D467 | B22 | Conditional — production acceptance open | — | live HTTP-error count and rotation acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D468 | B22 | Conditional — production acceptance open | — | live HTTP-error count and rotation acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D467 | B22 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D468 | B22 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D469 | B22 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D470 | B22 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D471 | B22 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
