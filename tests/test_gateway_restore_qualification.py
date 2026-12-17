@@ -52,6 +52,14 @@ def test_prefix_omits_only_partial_final_line_and_enforces_budget(tmp_path):
         copy_prefix(source, tmp_path / 'too-large', 1)
 
 
+def test_copy_prefix_reports_truncated_byte_count(tmp_path):
+    source = tmp_path / 'source'
+    source.write_bytes(b'{"complete":1}\n{"partial":')
+    target = tmp_path / 'snapshot'
+    copied = copy_prefix(source, target, 1024)
+    assert copied == target.stat().st_size == len(b'{"complete":1}\n')
+
+
 def test_backup_will_not_overwrite_or_include_credentials(tmp_path, monkeypatch):
     source, _ = source_state(tmp_path, monkeypatch)
     (source / 'clients.json').write_text('{"secret":"do-not-copy"}')

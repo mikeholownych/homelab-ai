@@ -65,6 +65,7 @@ def copy_prefix(source: Path, target: Path, budget: int, *, trim_partial: bool =
                 if not cursor:
                     raise ValueError('no complete evidence record') from error
                 stream.truncate(cursor)
+                size = cursor
     return size
 
 
