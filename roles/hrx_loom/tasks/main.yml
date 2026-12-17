@@ -7,8 +7,15 @@
   tags: [gpu_stage]
 
 - name: Enforce the qualified device, slot and context envelope before activation
+  vars:
+    worker_limit_values:
+      hrx_loom_device: "{{ hrx_loom_device }}"
+      hrx_loom_exclusive: "{{ hrx_loom_exclusive }}"
+      hrx_loom_memory_bytes: "{{ hrx_loom_memory_bytes }}"
+      hrx_loom_worker_id: "{{ hrx_loom_worker_id }}"
+      orchestrator_gateway_workers: "{{ orchestrator_gateway_workers }}"
   ansible.builtin.assert:
-    that: inventory_hostname | valid_worker_limits(vars)
+    that: inventory_hostname | valid_worker_limits(worker_limit_values)
     fail_msg: Worker or gateway route exceeds the qualified host profile.
   when:
     - inventory_hostname == "ai-ms-s1-max-01"

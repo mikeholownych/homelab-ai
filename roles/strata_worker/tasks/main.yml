@@ -1,8 +1,16 @@
 ---
 - name: Reject overlapping enabled llama.cpp and Strata ports before changing either worker
+  vars:
+    gpu_port_values:
+      llama_cpp_container_enabled: "{{ llama_cpp_container_enabled | default(false) }}"
+      strata_worker_enabled: "{{ strata_worker_enabled | default(false) }}"
+      llama_cpp_container_workers: "{{ llama_cpp_container_workers | default({}) }}"
+      strata_worker_instances: "{{ strata_worker_instances | default([]) }}"
+      strata_workers: "{{ strata_workers | default([]) }}"
+      strata_worker_port: "{{ strata_worker_port | default(8001) }}"
   ansible.builtin.assert:
-    that: vars | conflicting_gpu_ports | length == 0
-    fail_msg: "Conflicting GPU worker ports {{ vars | conflicting_gpu_ports }}"
+    that: gpu_port_values | conflicting_gpu_ports | length == 0
+    fail_msg: "Conflicting GPU worker ports {{ gpu_port_values | conflicting_gpu_ports }}"
   tags: [gpu_stage]
 
 - name: Configure each Strata worker instance

@@ -1,13 +1,25 @@
 ---
 - name: Reject overlapping enabled llama.cpp and Strata ports before changing either worker
+  vars:
+    gpu_port_values:
+      llama_cpp_container_enabled: "{{ llama_cpp_container_enabled | default(false) }}"
+      strata_worker_enabled: "{{ strata_worker_enabled | default(false) }}"
+      llama_cpp_container_workers: "{{ llama_cpp_container_workers | default({}) }}"
+      strata_worker_instances: "{{ strata_worker_instances | default([]) }}"
+      strata_workers: "{{ strata_workers | default([]) }}"
+      strata_worker_port: "{{ strata_worker_port | default(8001) }}"
   ansible.builtin.assert:
-    that: vars | conflicting_gpu_ports | length == 0
-    fail_msg: "Conflicting GPU worker ports {{ vars | conflicting_gpu_ports }}"
+    that: gpu_port_values | conflicting_gpu_ports | length == 0
+    fail_msg: "Conflicting GPU worker ports {{ gpu_port_values | conflicting_gpu_ports }}"
   tags: [gpu_stage]
 
 - name: Enforce the qualified device, slot and context envelope before activation
+  vars:
+    worker_limit_values:
+      llama_cpp_container_workers: "{{ llama_cpp_container_workers }}"
+      orchestrator_gateway_workers: "{{ orchestrator_gateway_workers }}"
   ansible.builtin.assert:
-    that: inventory_hostname | valid_worker_limits(vars)
+    that: inventory_hostname | valid_worker_limits(worker_limit_values)
     fail_msg: Worker or gateway route exceeds the qualified host profile.
   when:
     - inventory_hostname == "ai-5820-01"

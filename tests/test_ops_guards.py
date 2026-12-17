@@ -1,4 +1,5 @@
 """Offline contracts for rolling qualification and non-disruptive GPU guards."""
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import Mock
@@ -47,6 +48,46 @@ def test_port_conflicts_include_instances_and_legacy():
     for role in ("strata_worker", "llama_cpp_container"):
         first = yaml.safe_load((ROLES / role / "tasks/main.yml").read_text())[0]
         assert "conflicting_gpu_ports" in str(first["ansible.builtin.assert"])
+
+
+def test_gpu_guards_pass_named_fields_not_the_deprecated_vars_dict():
+    magic_vars = re.compile(r"(?<![\w.])vars(?!\s*:)")
+    port_fields = (
+        "llama_cpp_container_enabled",
+        "strata_worker_enabled",
+        "llama_cpp_container_workers",
+        "strata_worker_instances",
+        "strata_workers",
+        "strata_worker_port",
+    )
+    for role in ("llama_cpp_container", "strata_worker", "hrx_loom"):
+        text = (ROLES / role / "tasks/main.yml").read_text()
+        assert magic_vars.search(text) is None, role
+    for role in ("llama_cpp_container", "strata_worker"):
+        task = yaml.safe_load((ROLES / role / "tasks/main.yml").read_text())[0]
+        rendered = str(task["vars"]["gpu_port_values"])
+        assert "conflicting_gpu_ports" in str(task["ansible.builtin.assert"])
+        for field in port_fields:
+            assert field in rendered
+    limits = {
+        "llama_cpp_container": (
+            "llama_cpp_container_workers",
+            "orchestrator_gateway_workers",
+        ),
+        "hrx_loom": (
+            "hrx_loom_device",
+            "hrx_loom_exclusive",
+            "hrx_loom_memory_bytes",
+            "hrx_loom_worker_id",
+            "orchestrator_gateway_workers",
+        ),
+    }
+    for role, fields in limits.items():
+        tasks = yaml.safe_load((ROLES / role / "tasks/main.yml").read_text())
+        task = next(item for item in tasks if "valid_worker_limits" in str(item))
+        rendered = str(task["vars"]["worker_limit_values"])
+        for field in fields:
+            assert field in rendered
 
 
 def test_precheck_is_device_specific():
