@@ -1396,6 +1396,19 @@ matched, the new token returned HTTPS strict health HTTP 200 with
 active. No notifier failure appeared after rotation. This closes the
 live reload and Grafana delivery acceptance for D292 and D293.
 
+## Live installed OS tuning enforcement and idempotence on 17 December 2026
+
+Two direct `os_tuning` role runs on both hosts with
+`os_tuning_apply_mutations=true` and discovery packages disabled completed
+with rc 0 and zero changes each time: T5820 `ok=51 changed=0 skipped=18`,
+MS-S1 `ok=45 changed=0 skipped=24`. Both runs included and executed
+`Refresh telemetry after enforcement`, then emitted independent checks;
+the NUMA fingerprint existed and rewrite was skipped because the
+comparison passed. Live statuses on T5820 were profile/governor/sysctl/
+THP/ASPM/NUMA PASS; MS-S1 profile/NUMA PASS with unmanaged checks
+`NOT_APPLICABLE`. No host setting drifted. This closes D089 live refresh
+ordering; D090/D091/D093 drift-specific scenarios remain conditional.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1639,7 +1652,7 @@ live reload and Grafana delivery acceptance for D292 and D293.
 | D086 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/emit_checks.yml:48–64 evaluates live sysctl values. See tests/test_tuning_contract.py test_tuning_checks_from_live_values. Implementation `99f9917`. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
 | D087 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/files/set_cpu_power.py:109 prioritizes governor errors and drift over unsupported EPP. See tests/test_tuning_contract.py test_cpu_power_exit_priority. Implementation `99f9917`. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
 | D088 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/files/set_cpu_power.py:21–37 and roles/os_tuning/files/collect_telemetry.py:50–63 use online CPUs and reject reversed ranges. See tests/test_tuning_contract.py test_all_online_governors, test_power_helper_uses_kernel_online_set and test_tuning_checks_from_live_values. Implementation `99f9917`. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
-| D089 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/main.yml:152 refreshes before reporting. See tests/test_tuning_contract.py test_tuning_order_and_stable_numa. Implementation `99f9917`. |
+| D089 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/main.yml:152 refreshes before reporting. See tests/test_tuning_contract.py test_tuning_order_and_stable_numa. Implementation `99f9917`. Live installed tuning enforcement and refresh passed twice with zero changes 17 Dec 2026. |
 | D090 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/main.yml:193–201 preserves the original NUMA fingerprint. See tests/test_tuning_contract.py test_persistent_numa_drift_never_promotes_itself. Implementation `99f9917`. |
 | D091 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/files/set_cpu_power.py:83–109 retains changes across attributes. See tests/test_tuning_contract.py test_single_power_change_survives_matching_attribute. Implementation `99f9917`. |
 | D092 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/safety_gates.yml:8–13 requires sufficient observed memory. roles/os_tuning/files/collect_telemetry.py:204–222 validates MemTotal before conversion without rounding. See tests/test_tuning_contract.py test_hugepage_capacity_requires_observations and test_capacity_uses_exact_kernel_memory. Implementation `99f9917`. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
