@@ -1409,6 +1409,19 @@ THP/ASPM/NUMA PASS; MS-S1 profile/NUMA PASS with unmanaged checks
 `NOT_APPLICABLE`. No host setting drifted. This closes D089 live refresh
 ordering; D090/D091/D093 drift-specific scenarios remain conditional.
 
+## Live incident failure notification and retry on 17 December 2026
+
+During the controlled candidate recovery, the installed `aihost-loop`
+timer service ran at 15:11:20, 15:13:25 and 15:15:25 UTC. The 15:11 run
+emitted `AIHost ai-5820-01 incident 30e3c674a7bf (other): rca_failed`
+and exited 1 while the incident remained active; 15:13 emitted
+`incident 40ee7af4f0ba (worker_unhealthy): rca_failed` and exited 1.
+The 15:15 retry processed the same 30e3 incident as `manual review` and
+exited 0; its journal message matched the `ai-5820-01-...done` marker
+written at 15:15, and no pending/retry files remained. This verifies live
+notification and retry behavior for D473 and D476; D474 action retry and
+the remaining notification cases stay conditional.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1925,10 +1938,10 @@ ordering; D090/D091/D093 drift-specific scenarios remain conditional.
 | D224 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass orchestrator_runtime/remediation.py:56–87. See tests/test_aiops.py test_truncated_reservation_tail_after_expiry and test_busy_controller_and_truncated_audit. Implementation `345bf96`. Regression file `8dfe383`. |
 | D225 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:76–77,124–132. See tests/test_aiops.py test_retry_dispatch_after_unsuccessful_action[unconfirmed] and test_failed_push_does_not_block_confirmed_retry. Implementation `8dfe383`. |
 | D226 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass orchestrator_runtime/remediation.py:92–97. See tests/test_aiops.py test_busy_cli_preserves_remediation_budget. Policy `345bf96`, CLI integration `8dfe383` (scripts/aiops-remediate:76). Regression file `8dfe383`. |
-| D473 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:120–132,171–172. See tests/test_aiops.py test_triage_failures_notify_and_remain_retryable. Implementation `8dfe383`. |
+| D473 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:120–132,171–172. See tests/test_aiops.py test_triage_failures_notify_and_remain_retryable. Implementation `8dfe383`. Live aihost-loop rca_failed notification/retry and journal marker passed 17 Dec 2026. |
 | D474 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:124–132. See tests/test_aiops.py test_retry_dispatch_after_unsuccessful_action and test_failure_notification_retry_does_not_close_incident. Implementation `8dfe383`. |
 | D475 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-remediate:59–66. See tests/test_aiops.py test_changed_cause_requires_new_report_and_action and test_dispatch_rejects_device_change_with_identical_action. Implementation `8dfe383`. |
-| D476 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:101–132. See tests/test_aiops.py test_triage_failures_notify_and_remain_retryable[rca_failed]. Implementation `8dfe383`. |
+| D476 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/aiops-loop:101–132. See tests/test_aiops.py test_triage_failures_notify_and_remain_retryable[rca_failed]. Implementation `8dfe383`. Live aihost-loop rca_failed notification/retry and journal marker passed 17 Dec 2026. |
 | D480 | [B23](2026-12-15-b23-watchdog-incidents.md) | Local pass scripts/synthetic-canary:134–157. See tests/test_aiops.py test_canary_replays_unacknowledged_firing_before_recovery. Implementation `8dfe383`. Additional regression and fix `test_canary_recovers_interrupted_first_write` at `25e7f1d3`. |
 
 ### MS-S1 scheduled generation failure on 15 December 2026
