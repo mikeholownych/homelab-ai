@@ -79,7 +79,29 @@ PROC_ROOT="${AIHOST_PROC_ROOT:-/proc}"
 # Aggregate resident GPU memory across *all* DRM clients (llama.cpp, Strata and engine
 # children), not just llama-server processes. Deduplicate fds/processes by (pdev, client-id)
 # so inherited fds cannot double count, then sum distinct clients per PCI device.
-all_vram_lines="$(awk '
+all_vram_lines="$(grep -H -E '^drm-(pdev|client-id|resident-vram0|resident-vram|resident-gtt):' \
+    "$PROC_ROOT"/[0-9]*/fdinfo/* 2>/dev/null | awk '
+    {
+        idx = index($0, ":")
+        if (!idx) next
+        source = substr($0, 1, idx - 1)
+        line = substr($0, idx + 1)
+        if (source != current_file) {
+            finish()
+            current_file = source
+            split(source, seg, "/fdinfo/")
+            fd = seg[2]
+            split(seg[1], path, "/")
+            pid = path[length(path)]
+        }
+        if (line ~ /^drm-pdev:/) { split(line, f, /[ \t]+/); pdev = f[2] }
+        else if (line ~ /^drm-client-id:/) { split(line, f, /[ \t]+/); cid = f[2] }
+        else if (line ~ /^drm-resident-vram0:/ || line ~ /^drm-resident-vram:/) {
+            split(line, f, /[ \t]+/); v = f[2] + 0; if (v > vram) vram = v
+        } else if (line ~ /^drm-resident-gtt:/) {
+            split(line, f, /[ \t]+/); gtt = f[2] + 0
+        }
+    }
     function finish() {
         if (pdev != "") {
             client = (cid != "" ? cid : pid ":" fd)
@@ -91,18 +113,6 @@ all_vram_lines="$(awk '
         }
         pdev = ""; cid = ""; vram = 0; gtt = 0
     }
-    FNR == 1 {
-        finish()
-        split(FILENAME, seg, "/fdinfo/")
-        fd = seg[2]
-        split(seg[1], path, "/")
-        pid = path[length(path)]
-    }
-    /^drm-pdev:/ { pdev = $2 }
-    /^drm-client-id:/ { cid = $2 }
-    /^drm-resident-vram0:/ { v = $2 + 0; if (v > vram) vram = v }
-    /^drm-resident-vram:/ { v = $2 + 0; if (v > vram) vram = v }
-    /^drm-resident-gtt:/ { gtt = $2 + 0 }
     END {
         finish()
         for (key in max_mem) {
@@ -111,7 +121,7 @@ all_vram_lines="$(awk '
         }
         for (d in sum) printf "%s %.0f\n", d, sum[d]
     }
-' "$PROC_ROOT"/[0-9]*/fdinfo/* 2>/dev/null || true)"
+' 2>/dev/null || true)"
 for p in "$PROC_ROOT"/[0-9]*; do
     [ "$(cat "$p/comm" 2>/dev/null)" = "llama-server" ] || continue
     port="$(tr '\0' '\n' <"$p/cmdline" 2>/dev/null | awk 'prev == "--port" {print; exit} {prev = $0}')"
