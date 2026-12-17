@@ -1632,6 +1632,20 @@ and left the unit file in place (`unit_file_after=yes`, `role_rc=2`,
 fixture was killed and its unit file removed; final state `LoadState=not-found,
 ActiveState=inactive`. This closes D166 live.
 
+## Live outage notifier firing and resolution on 17 December 2026
+
+T5820's gateway was stopped at 16:05:36 UTC for a controlled outage.
+VMAlert reported `OrchestratorGatewayDown` (instance `ai-5820-01`)
+pending during the outage. After recovery, the installed
+`aihost-outages.service` timer emitted `FIRING OrchestratorGatewayDown
+instance=ai-5820-01` and persisted
+`["OrchestratorGatewayDown instance=ai-5820-01"]`; after VMAlert cleared
+the alert the next timer cycle emitted `RESOLVED OrchestratorGatewayDown
+instance=ai-5820-01` and reset `outages.json` to `[]`. The gateway was
+restarted in the same run and final strict health was HTTP 200,
+`ready=true`, 3 available workers, with gateway, GPU 0 and Strata active.
+This closes D462 live.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -2126,7 +2140,7 @@ ActiveState=inactive`. This closes D166 live.
 | D459 | [B22](2026-12-15-b22-observability.md) | Local pass observability/prometheus/rules/aihost.rules.yml:142–143. See tests/test_observability_as_code.py test_promtool_unit_tests_for_every_rule_pass and test_deployed_host_rules_and_worker_units. Implementation `09503df`. |
 | D460 | [B22](2026-12-15-b22-observability.md) | Local pass observability/prometheus/prometheus.example.yml:15–29. See tests/test_observability_as_code.py test_energy_scrapes_share_host_identity and test_example_scrapes_produce_energy_per_token. Implementation `09503df`. Energy-per-token regression updated in `2afcb734`. |
 | D461 | [B22](2026-12-15-b22-observability.md) | Local pass roles/observability/templates/vmalert-recording-rules.yml.j2:188–196. See tests/test_observability_as_code.py test_worker_down_fires_for_current_inventory_only. Implementation `09503df`. |
-| D462 | [B22](2026-12-15-b22-observability.md) | Local pass roles/observability/files/notify-outages.py:11–51. See tests/test_observability_as_code.py test_gateway_outage_notifications_without_gateway and test_outage_notifier_provisioned_before_gateway_access. Implementation `09503df`. Journal labels fixed in `6401c2a`, `test_outage_journal_labels_are_extracted_at_source`. Synthetic firing and resolution received by installed Loki in `833fd56`. |
+| D462 | [B22](2026-12-15-b22-observability.md) | Local pass roles/observability/files/notify-outages.py:11–51. See tests/test_observability_as_code.py test_gateway_outage_notifications_without_gateway and test_outage_notifier_provisioned_before_gateway_access. Implementation `09503df`. Journal labels fixed in `6401c2a`, `test_outage_journal_labels_are_extracted_at_source`. Synthetic firing and resolution received by installed Loki in `833fd56`. Live controlled gateway outage produced VMAlert FIRING/RESOLVED transitions and notifier journal/state delivery 17 Dec 2026. |
 | D463 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_runtime/aiops.py:137–158. See tests/test_aiops.py test_resolution_and_rotation. Implementation `345bf96`. Regression file `8dfe383`. |
 | D464 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_runtime/aiops.py:39–54 and orchestrator_gateway/asgi.py:226. See tests/test_aiops.py test_receiver. Implementation `345bf96`. Regression file `8dfe383`. |
 | D465 | [B22](2026-12-15-b22-observability.md) | Local pass scripts/aiops-rca:53–69. See tests/test_aiops.py test_rca_uses_incident_host_for_evidence. Implementation `8dfe383`. |
