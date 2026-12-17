@@ -727,12 +727,12 @@
         url: "http://127.0.0.1:{{ observability_grafana_http_port }}/api/health"
         use_proxy: false
         follow_redirects: none
-        timeout: 3
+        timeout: 5
       register: observability_migration_health
       until: >-
         observability_migration_health.json.database | default('') == 'ok'
         and observability_migration_health.status == 200
-      retries: 4
+      retries: 30
       delay: 2
 
     - name: Remove legacy persistent Grafana credentials after migration
