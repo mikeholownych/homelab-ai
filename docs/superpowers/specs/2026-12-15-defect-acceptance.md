@@ -1460,6 +1460,17 @@ worker mutation: `ok=27 changed=0 failed=1`, GPU 0 PID stayed `2735526`,
 the worker stayed active, and the marker remained. The test marker was
 then removed. This closes live evidence for D163 and D416.
 
+## Live GPU lender disablement during candidate swap on 17 December 2026
+
+During the controlled candidate deployment on T5820, the installed role
+executed `Stop the worker whose GPU is lent to a candidate:
+aihost-llama-gpu0.service` as changed, leaving GPU 0 inactive and
+disabled while `aihost-llama-candidate-qwen36.service` ran. Recovery
+executed `Ensure the worker is enabled and running:
+aihost-llama-gpu0.service` (`ok`) and the worker returned healthy. Final
+host state: `aihost-llama-gpu0` active/enabled, candidate unit
+inactive/not-found. This closes live evidence for D167.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1655,7 +1666,7 @@ then removed. This closes live evidence for D163 and D416.
 | D164 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:244 binds readmission to original drain stamp. See tests/test_worker_drain_contract.py test_conditional_readmission_rechecks_stamp_at_mutation, test_conditional_readmission_checks_shared_drain, test_replacement_drain_survives_stale_gateway. Implementation `9f59471`. Live drained GPU 0 restart with drain stamp ownership and idle checks passed 17 Dec 2026. |
 | D165 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:5,177 retries key restart after interruption (main.yml:148). See tests/test_worker_drain_contract.py test_worker_restart_includes_only_its_own_key_and_unit_changes, test_worker_blank_key_is_regenerated, test_key_restart_survives_interruption. Implementation `9f59471`. |
 | D166 | [B11](2026-12-15-b11-managed-services.md) | Local pass main.yml:233 blocks retirement on stop failure. See tests/test_worker_drain_contract.py test_candidate_retirement_blocks_removal_and_start_on_failure. Implementation `9f59471`. |
-| D167 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:138 disables GPU lender. See tests/test_worker_drain_contract.py test_gpu_lender_stays_disabled_until_return. Implementation `9f59471`. |
+| D167 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:138 disables GPU lender. See tests/test_worker_drain_contract.py test_gpu_lender_stays_disabled_until_return. Implementation `9f59471`. Live GPU lender was stopped/disabled for candidate and re-enabled on return 17 Dec 2026. |
 | D416 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:70 blocks credential bypass. See tests/test_worker_drain_contract.py test_missing_token_cannot_skip_required_assertion. Implementation `9f59471`. Live missing-token drain assertion aborted before mutation with unchanged GPU0 PID 17 Dec 2026. |
 | D417 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:83 verifies idle drain before restart. See tests/test_worker_drain_contract.py test_idle_drain_required_before_and_after_restart. Implementation `9f59471`. Live drained GPU 0 restart with drain stamp ownership and idle checks passed 17 Dec 2026. |
 | D418 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:183 verifies idle drain after restart. See tests/test_worker_drain_contract.py test_idle_drain_required_before_and_after_restart. Implementation `9f59471`. Live drained GPU 0 restart with drain stamp ownership and idle checks passed 17 Dec 2026. |
