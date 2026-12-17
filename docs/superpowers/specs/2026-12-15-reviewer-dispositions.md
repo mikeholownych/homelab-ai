@@ -475,8 +475,8 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D147 | B21 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D148 | B21 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D149 | B21 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D481 | B21 | Conditional — production acceptance open | — | live scheduled canary invocation acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D482 | B21 | Conditional — production acceptance open | — | live scheduled canary invocation acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D481 | B21 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D482 | B21 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D064 | B22 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D065 | B22 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D066 | B22 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |

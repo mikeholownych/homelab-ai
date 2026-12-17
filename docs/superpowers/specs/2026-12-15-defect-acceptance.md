@@ -1335,6 +1335,18 @@ and `engineering/minicpm5`. Production strict health returned HTTP 200
 with ready true and 3 available active workers; the dual-GPU watchdog
 subsequently exited 0.
 
+## Live synthetic canary invocation on 17 December 2026
+
+The timer-fired installed canary at 14:55 UTC returned `stream HTTP 200`,
+`non-empty content, TTFT 0.159s`, `tool HTTP 200`, `valid ping call True`
+and `AIHostSyntheticCanaryFailed resolved`. A 15:10 failure was observed
+during the controlled candidate transaction while T5820 workers were
+drained; after the transaction restored production, a manual invocation
+at 15:15:38 UTC returned `stream HTTP 200`, `non-empty content, TTFT
+0.129s`, `tool HTTP 200`, `valid ping call True`, and resolved
+`AIHostSyntheticCanaryFailed` with exit 0. This verifies the installed
+canary against the live gateway for D481 and D482.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1804,8 +1816,8 @@ subsequently exited 0.
 | D147 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/gateway_sustained_probe.py:243–248,280–284. See tests/test_gateway_sustained_probe.py test_heartbeat_loss_survives_recovery. Implementation `97eb7b2`. |
 | D148 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/gateway_load.py:110–126. See tests/test_gateway_sustained_probe.py test_load_latency_excludes_failed_streams and test_empty_text_stream_excluded_from_load_latency. Implementation `97eb7b2`. |
 | D149 | [B21](2026-12-15-b21-qualification.md) | Local pass evaluations/engx/gateway_breakpoint_probe.py:76–82. See tests/test_gateway_sustained_probe.py test_long_output_budget. Implementation `97eb7b2`. |
-| D481 | [B21](2026-12-15-b21-qualification.md) | Local pass scripts/synthetic-canary:46–114. See tests/test_aiops.py test_canary_requires_complete_answer, test_canary_frame_boundaries and test_canary_rejects_conflicting_finish_reasons. Implementation `8dfe383`. |
-| D482 | [B21](2026-12-15-b21-qualification.md) | Local pass scripts/synthetic-canary:35–73. See tests/test_aiops.py test_ping_requires_completed_tool_selection, test_canary_frame_boundaries and test_canary_rejects_conflicting_finish_reasons. Implementation `8dfe383`. |
+| D481 | [B21](2026-12-15-b21-qualification.md) | Local pass scripts/synthetic-canary:46–114. See tests/test_aiops.py test_canary_requires_complete_answer, test_canary_frame_boundaries and test_canary_rejects_conflicting_finish_reasons. Implementation `8dfe383`. Installed timer-fired and post-transaction manual live canary invocations passed 17 Dec 2026 (TTFT 0.129s, valid ping call True). |
+| D482 | [B21](2026-12-15-b21-qualification.md) | Local pass scripts/synthetic-canary:35–73. See tests/test_aiops.py test_ping_requires_completed_tool_selection, test_canary_frame_boundaries and test_canary_rejects_conflicting_finish_reasons. Implementation `8dfe383`. Installed timer-fired and post-transaction manual live canary invocations passed 17 Dec 2026 (TTFT 0.129s, valid ping call True). |
 | D064 | [B22](2026-12-15-b22-observability.md) | Local pass roles/reconcile_controller/defaults/main.yml:51. Baseline IDs differed from active workers. Rendered units now match local inventory. See tests/test_worker_watchdog.py `test_watchdog_units_match_active_local_inventory`. Implementation `519cd33`. |
 | D065 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_runtime/health.py:627, scripts/worker_watchdog.py:150–161. Baseline readmitted without fresh idle and ready signals. Missing and invalid samples now preserve drain. See tests/test_worker_watchdog.py `test_draining_requires_fresh_idle_and_ready`, `test_partial_engine_readings_cannot_readmit_drained_worker`, `test_invalid_stall_sample_cannot_readmit_worker`. Implementation `345bf96`, `519cd33`. Regression file `519cd33`. |
 | D066 | [B22](2026-12-15-b22-observability.md) | Local pass orchestrator_runtime/watchdog.py:121–130. Baseline alerted without draining. A successful drain now precedes the single alert. See tests/test_worker_watchdog.py `test_restart_limit_retries_failed_drain_before_single_alert`. Implementation `345bf96`. Regression file `519cd33`. |
