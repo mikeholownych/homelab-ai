@@ -89,6 +89,26 @@ def test_prepared_drain_precedes_the_journal_deadline():
     assert restart.count("r5_owned") >= 2
 
 
+def test_failed_gateway_activation_readmits_verified_drain_before_rollback_readiness():
+    main = tasks("roles/orchestrator_gateway/tasks/main.yml")
+    transaction = next(t for t in main if t["name"] == "Activate and verify the staged gateway with rollback")
+    rescue = transaction["rescue"]
+    start = next(i for i, t in enumerate(rescue) if t["name"] == "Start durable recovery of the interrupted activation")
+    wait = next(i for i, t in enumerate(rescue) if t["name"] == "Wait for durable recovery to finish")
+    restore = next((i for i, t in enumerate(rescue)
+                   if t.get("ansible.builtin.include_tasks") == "../../../tasks/r5_restore.yml"), None)
+    assert start < restore < wait
+    assert rescue[restore]["vars"]["r5_gateway"] is True
+    conditions = " ".join(rescue[restore]["when"])
+    assert "orchestrator_gateway_r5_prepared | default(false) | bool" in conditions
+    assert "orchestrator_gateway_forced_recovery.stdout" in conditions
+    assert rescue[start]["register"] == "orchestrator_gateway_forced_recovery"
+    assert rescue[restore]["vars"]["r5_expected_release"] == "{{ r5_initial.json.release_id }}"
+
+    fresh = next(t for t in tasks("tasks/r5_restore.yml") if t.get("register") == "r5_fresh")
+    assert "r5_expected_release | default(orchestrator_gateway_release_id)" in fresh["until"]
+
+
 def test_unverified_gateway_absence_cannot_exempt_a_live_strata_unit():
     text = Path("roles/strata_worker/tasks/instance.yml").read_text()
     assert "strata_worker_instance.service_name in ansible_facts.services" in text

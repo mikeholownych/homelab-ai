@@ -90,6 +90,7 @@ python -m pytest tests/test_gateway_activation_journal.py -q --tb=short -k 'firs
 | D515 | 2 | Wait for a replacement invocation and recheck service state after health |
 | D516 | 6 | Reject changed baseline content or mode and recheck target identity after health |
 | D517 | 11 | Recover despite malformed history and reject partial, nonfinite or phase-incompatible receipts |
+| D518 | 1 | Readmit verified R5-owned workers before strict readiness blocks activation rollback |
 
 The interrupted restored-receipt cleanup control passed on both revisions. All 22 selected cases passed with the installed bytes. In the checkout, `TMPDIR=/dev/shm PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_gateway_activation_journal.py -q --tb=short` passed 38 tests. Service operations were simulated. Production journals were read only. Independent review remains open.
 
@@ -1194,6 +1195,7 @@ The CLI accepted two physical cards labeled SIMULATED_PASS before the new check,
 | D515 | [B06](2026-12-15-b06-activation.md) | Local pass at lines 228–239, 381–393, test_restore_rechecks_after_health, test_async_same_release_restart_requires_replacement_even_after_timeout Implementation `e196fbe`. Fresh helper replay and installed digest verification in `27e432b`. Interruption simulated. |
 | D516 | [B06](2026-12-15-b06-activation.md) | Local pass at lines 196–227, 241–245, test_target_rechecks_after_health, test_delayed_restore_rechecks_baseline Implementation `e196fbe`. Fresh helper replay and installed digest verification in `27e432b`. Interruption simulated. |
 | D517 | [B06](2026-12-15-b06-activation.md) | Local pass at lines 271–286, test_malformed_history_does_not_block_valid_pending_recovery, test_partial_receipt_cannot_discard_matching_pending_activation and test_nonfinite_receipt_cannot_discard_pending_activation Five impossible phase and receipt combinations discarded the pending baseline before the fix. All 33 activation journal tests passed after phase checks, including interrupted cleanup of both accepted and restored transactions. Implementation `e196fbe`. Fresh helper replay and installed digest verification in `27e432b`. Interruption simulated. |
+| D518 | [B06](2026-12-15-b06-activation.md) | Reproduced on T5820: activation R5-drained all three workers, then recovery waited for strict health while those workers remained drained; all stayed healthy with zero in-flight work, but the gateway returned HTTP 503 until the recovery deadline. Regression and installed recovery evidence pending. |
 | D248 | [B07](2026-12-15-b07-state.md) | Local pass responses.py:292–298 test_locked_history_still_delivers_completion Implementation `345bf96`. Regression file `a7c1fd6`. Test snapshot through 98639b5f `9d63eea`. |
 | D249 | [B07](2026-12-15-b07-state.md) | Local pass responses.py:114–127 test_chained_instructions_do_not_split_call_and_output Implementation `345bf96`. Regression file `a7c1fd6`. |
 | D250 | [B07](2026-12-15-b07-state.md) | Local pass responses.py:373–386 test_compaction_requires_older_turn_and_matching_result and test_compact_retains_tool_turn Implementation `345bf96`. Regression file `a7c1fd6`. |

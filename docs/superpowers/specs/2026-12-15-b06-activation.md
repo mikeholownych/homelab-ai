@@ -1,5 +1,18 @@
 # B06 Gateway activation recovery
 
+## D518 R5 readmission after failed activation
+
+When the gateway activation rescue restores the previous files, it must
+readmit the exact workers drained by that activation before waiting for strict
+gateway readiness. Strict readiness is impossible while every worker remains
+drained, so waiting first strands the admission barrier until the recovery
+deadline. Reuse `tasks/r5_restore.yml` so ownership stamps, zero in-flight work,
+fresh healthy observations, and the pre-activation release identity are all
+checked before any worker is readmitted. If any check fails, preserve the
+drains and the activation journal for operator attention. After verified
+readmission, retry the durable recovery helper and require its restored receipt
+before reporting the original activation failure.
+
 D514 requires observed inactive state before removing first-install files and before terminal cleanup. Wait within the recovery deadline without repeating the stop. D515 requires any requested restart to replace the prior invocation, even for a configuration-only rollback. D516 requires the restored files to match their recorded presence, bytes and modes at verification. D517 requires a valid pending journal to remain recoverable when the historical receipt is malformed. Retain manual-attention evidence on timeout or drift.
 
 XERJ prefix ahfix6133646act514 located roles/orchestrator_gateway/files/gateway-activation.py:249. Reviewed receipt cleanup at lines 261–267 and rollback at lines 314–349. Eight tests failed initially. An additional case showed that a partial receipt with matching ID could still discard recovery data. After corrections, .venv/bin/pytest tests/test_gateway_activation_journal.py -q --tb=short passed 25 tests, including local Ansible template comparison and simulated asynchronous service operations. D514–D517 are Green locally pending review and installed verification. Keep pending journals intact when reverting the helper. Older versions do not recognize the new restore_files step, so finish pending recovery before downgrading.

@@ -1117,8 +1117,20 @@
           - --force
           - --state
           - "{{ orchestrator_gateway_activation_state_dir }}"
+      register: orchestrator_gateway_forced_recovery
       changed_when: true
       when: orchestrator_gateway_activation_journal_started | default(false) | bool
+
+    - name: Readmit verified R5 workers before waiting for strict rollback readiness
+      ansible.builtin.include_tasks: ../../../tasks/r5_restore.yml
+      vars:
+        r5_gateway: true
+        r5_expected_release: "{{ r5_initial.json.release_id }}"
+      when:
+        - orchestrator_gateway_r5_prepared | default(false) | bool
+        - >-
+          (orchestrator_gateway_forced_recovery.stdout | default('{}') | from_json).status
+          == 'recovering'
 
     - name: Wait for durable recovery to finish
       ansible.builtin.command:
