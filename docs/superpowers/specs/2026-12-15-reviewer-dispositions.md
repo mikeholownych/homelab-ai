@@ -205,7 +205,7 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D416 | B11 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D417 | B11 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D418 | B11 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D419 | B11 | Conditional — production acceptance open | — | live worker drain/restart/retirement acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D419 | B11 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D420 | B11 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D043 | B12 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D044 | B12 | Duplicate — covered by canonical | D100 | — | 1 cited test(s); shared with canonical: test_successful_recap_for_another_host_is_incomplete; spec and commit refs resolve |

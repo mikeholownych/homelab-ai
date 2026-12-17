@@ -1471,6 +1471,21 @@ aihost-llama-gpu0.service` (`ok`) and the worker returned healthy. Final
 host state: `aihost-llama-gpu0` active/enabled, candidate unit
 inactive/not-found. This closes live evidence for D167.
 
+## Live gateway slot route propagation on 17 December 2026
+
+Admin slot requests on T5820 returned:
+- `POST /admin/workers/b0-live-strata-deep-worker/slot/save` → HTTP 422
+  `{"status":"unsupported","reason":"engine_has_no_slot_persistence"}`;
+- `POST /admin/workers/unknown-worker/slot/save` → HTTP 404
+  `{"status":"not_found"}`;
+- `POST /admin/workers/b0-live-minicpm5-gpu0/slot/save` → HTTP 200
+  `{"status":"saved","tokens":20,"bytes":574488,"seconds":0.0}`.
+
+The saved slot file `b0-live-minicpm5-gpu0-419eb0a346bb.bin` exists at
+574488 bytes, matching the live GPU 0 restart save/restore. With the
+local role guard tests for failed saves and the ASGI 502/503 mappings
+already recorded, this closes live propagation evidence for D419.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1670,7 +1685,7 @@ inactive/not-found. This closes live evidence for D167.
 | D416 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:70 blocks credential bypass. See tests/test_worker_drain_contract.py test_missing_token_cannot_skip_required_assertion. Implementation `9f59471`. Live missing-token drain assertion aborted before mutation with unchanged GPU0 PID 17 Dec 2026. |
 | D417 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:83 verifies idle drain before restart. See tests/test_worker_drain_contract.py test_idle_drain_required_before_and_after_restart. Implementation `9f59471`. Live drained GPU 0 restart with drain stamp ownership and idle checks passed 17 Dec 2026. |
 | D418 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:183 verifies idle drain after restart. See tests/test_worker_drain_contract.py test_idle_drain_required_before_and_after_restart. Implementation `9f59471`. Live drained GPU 0 restart with drain stamp ownership and idle checks passed 17 Dec 2026. |
-| D419 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:217 rejects failed saves and asgi.py:720 propagates failure. See tests/test_worker_drain_contract.py test_restore_requires_saved_result_for_same_worker, test_slot_route_propagates_failure. Implementation `9f59471`. |
+| D419 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:217 rejects failed saves and asgi.py:720 propagates failure. See tests/test_worker_drain_contract.py test_restore_requires_saved_result_for_same_worker, test_slot_route_propagates_failure. Implementation `9f59471`. Live ASGI slot route returned 422 unsupported, 404 not_found and 200 saved with matching 574488-byte slot file 17 Dec 2026. |
 | D420 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:244 preserves existing drains. See tests/test_worker_drain_contract.py test_readmission_requires_ownership_of_current_drain, test_conditional_readmission_rechecks_stamp_at_mutation. Implementation `9f59471`. Live pre-existing drain preservation and owned undrain passed 17 Dec 2026. |
 | D043 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass candidate_recovery.py:100–119,250 rejects empty, skipped, incomplete and failed recaps. See tests/test_candidate_recovery_transaction.py test_skipped_only_recap_is_not_execution test_recap_requires_complete_successful_counters test_no_matching_hosts_cannot_verify_restoration. Implementation `c033b9d`. Current test file snapshot `889c2b1`. Updated test snapshot `d794abca`. |
 | D044 | [B12](2026-12-15-b12-candidate-transactions.md) | Duplicate of D100. `test_successful_recap_for_another_host_is_incomplete` puts an unrelated host in both the structured recap and the log and verifies incomplete output. Implementation `7857cc0`. |
