@@ -207,12 +207,12 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D418 | B11 | Conditional — production acceptance open | — | live worker drain/restart/retirement acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D419 | B11 | Conditional — production acceptance open | — | live worker drain/restart/retirement acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D420 | B11 | Conditional — production acceptance open | — | live worker drain/restart/retirement acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D043 | B12 | Conditional — production acceptance open | — | fresh live candidate baseline/restoration acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D043 | B12 | Conditional — production acceptance open | — | fresh live candidate restoration acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D044 | B12 | Duplicate — covered by canonical | D100 | — | 1 cited test(s); shared with canonical: test_successful_recap_for_another_host_is_incomplete; spec and commit refs resolve |
 | D045 | B12 | Duplicate — covered by canonical | D102 | — | 1 cited test(s); shared with canonical: test_refinalization_uses_current_log; spec and commit refs resolve |
 | D046 | B12 | Duplicate — covered by canonical | D402 | — | 1 cited test(s); shared with canonical: test_maximum_lease_survives_backward_clock; spec and commit refs resolve |
-| D047 | B12 | Conditional — production acceptance open | — | fresh live candidate baseline/restoration acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D048 | B12 | Conditional — production acceptance open | — | fresh live candidate baseline/restoration acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D047 | B12 | Conditional — production acceptance open | — | fresh live candidate restoration acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D048 | B12 | Conditional — production acceptance open | — | fresh live candidate restoration acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D150 | B12 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D151 | B12 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D152 | B12 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
@@ -222,15 +222,15 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D194 | B12 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D195 | B12 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D196 | B12 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D405 | B12 | Conditional — production acceptance open | — | fresh live candidate baseline/restoration acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D406 | B12 | Conditional — production acceptance open | — | fresh live candidate baseline/restoration acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D407 | B12 | Conditional — production acceptance open | — | fresh live candidate baseline/restoration acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D408 | B12 | Conditional — production acceptance open | — | fresh live candidate baseline/restoration acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D409 | B12 | Conditional — production acceptance open | — | fresh live candidate baseline/restoration acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D410 | B12 | Conditional — production acceptance open | — | fresh live candidate baseline/restoration acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D411 | B12 | Conditional — production acceptance open | — | fresh live candidate baseline/restoration acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D412 | B12 | Conditional — production acceptance open | — | fresh live candidate baseline/restoration acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D413 | B12 | Conditional — production acceptance open | — | fresh live candidate baseline/restoration acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D405 | B12 | Conditional — production acceptance open | — | fresh live candidate restoration acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D406 | B12 | Conditional — production acceptance open | — | fresh live candidate restoration acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D407 | B12 | Conditional — production acceptance open | — | fresh live candidate restoration acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D408 | B12 | Conditional — production acceptance open | — | fresh live candidate restoration acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D409 | B12 | Conditional — production acceptance open | — | fresh live candidate restoration acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D410 | B12 | Conditional — production acceptance open | — | fresh live candidate restoration acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D411 | B12 | Conditional — production acceptance open | — | fresh live candidate restoration acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D412 | B12 | Conditional — production acceptance open | — | fresh live candidate restoration acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D413 | B12 | Conditional — production acceptance open | — | fresh live candidate restoration acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D414 | B12 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D415 | B12 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D032 | B13 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |

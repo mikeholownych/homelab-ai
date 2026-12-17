@@ -1271,6 +1271,23 @@ audit log received 22073 bytes of requests. The disposable server, binary,
 snapshot, keys and temporary `/var/log/vault` directory were removed. No
 production Vault endpoint was contacted.
 
+## B12 fresh T5820 production baseline receipt on 17 December 2026
+
+A bounded strict-verifier run:
+`.venv/bin/ansible-playbook -i inventory/production/hosts.yml
+playbooks/verify_candidate_restoration.yml --limit ai-5820-01
+-e verification_stage=baseline -e candidate=qwen36-lead
+-e candidate_evidence_root=/tmp/opencode/candidate-baseline-20261217
+-e verification_probe_id=baseline-recheck-20261217T133423Z`
+completed with `ok=7 changed=2 failed=0` and wrote `baseline.json`.
+The credential-free evidence reported `production_verified=true`,
+`tls_verified=true`, `appliance_verified=true`, three gateway workers,
+and exact READY stop responses with zero reasoning for
+`engineering/lead` (observed `engineering/qwen4-loom`),
+`engineering/deep`, and `engineering/minicpm5`, with the fresh probe ID.
+No candidate swap or restoration ran; fresh restoration receipt
+acceptance remains open.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
