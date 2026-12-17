@@ -1439,6 +1439,17 @@ was HTTP 200 with `ready=true`, 3 available workers, and worker1
 `healthy/active`. This closes live evidence for D164, D417 and D418;
 remaining worker-lifecycle guards/retirement/Strata rows stay conditional.
 
+## Live pre-existing drain preservation on 17 December 2026
+
+GPU 0 (`b0-live-minicpm5-gpu0`) was manually pre-drained through the
+gateway admin API (`status=drained, created=true, since=1797521526.353326`).
+An installed `llama_cpp_container` role run on T5820 with no restart
+marker completed `ok=27 changed=0 failed=0`; the worker remained
+`drained` with the identical `since` timestamp, proving pre-existing
+drains stay under their owner. Undrain with `X-AIHost-Drain-Since`
+returned HTTP 200 `active` and the gateway returned to readiness. This
+closes live evidence for D420.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1639,7 +1650,7 @@ remaining worker-lifecycle guards/retirement/Strata rows stay conditional.
 | D417 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:83 verifies idle drain before restart. See tests/test_worker_drain_contract.py test_idle_drain_required_before_and_after_restart. Implementation `9f59471`. Live drained GPU 0 restart with drain stamp ownership and idle checks passed 17 Dec 2026. |
 | D418 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:183 verifies idle drain after restart. See tests/test_worker_drain_contract.py test_idle_drain_required_before_and_after_restart. Implementation `9f59471`. Live drained GPU 0 restart with drain stamp ownership and idle checks passed 17 Dec 2026. |
 | D419 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:217 rejects failed saves and asgi.py:720 propagates failure. See tests/test_worker_drain_contract.py test_restore_requires_saved_result_for_same_worker, test_slot_route_propagates_failure. Implementation `9f59471`. |
-| D420 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:244 preserves existing drains. See tests/test_worker_drain_contract.py test_readmission_requires_ownership_of_current_drain, test_conditional_readmission_rechecks_stamp_at_mutation. Implementation `9f59471`. |
+| D420 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:244 preserves existing drains. See tests/test_worker_drain_contract.py test_readmission_requires_ownership_of_current_drain, test_conditional_readmission_rechecks_stamp_at_mutation. Implementation `9f59471`. Live pre-existing drain preservation and owned undrain passed 17 Dec 2026. |
 | D043 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass candidate_recovery.py:100–119,250 rejects empty, skipped, incomplete and failed recaps. See tests/test_candidate_recovery_transaction.py test_skipped_only_recap_is_not_execution test_recap_requires_complete_successful_counters test_no_matching_hosts_cannot_verify_restoration. Implementation `c033b9d`. Current test file snapshot `889c2b1`. Updated test snapshot `d794abca`. |
 | D044 | [B12](2026-12-15-b12-candidate-transactions.md) | Duplicate of D100. `test_successful_recap_for_another_host_is_incomplete` puts an unrelated host in both the structured recap and the log and verifies incomplete output. Implementation `7857cc0`. |
 | D045 | [B12](2026-12-15-b12-candidate-transactions.md) | Duplicate of D102. `test_refinalization_uses_current_log` finalizes successfully, changes only the logged failure count and verifies incomplete output on retry. Implementation `7857cc0`. |
