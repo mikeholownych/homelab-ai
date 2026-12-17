@@ -36,8 +36,8 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D278 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D279 | B03 | Duplicate — covered by canonical | D015 | timer-fired scheduled backup acceptance open | 1 cited test(s); shared with canonical: test_manifest_must_cover_payload; spec and commit refs resolve |
 | D280 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D281 | B03 | Conditional — production acceptance open | — | custodian unseal and post-restore application acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D282 | B03 | Conditional — production acceptance open | — | custodian unseal and post-restore application acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D281 | B03 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D282 | B03 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D283 | B03 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D387 | B03 | Duplicate — covered by canonical | D273 | timer-fired scheduled backup acceptance open | 1 cited test(s); shared with canonical: test_snapshot_keeps_complete_unterminated_record; spec and commit refs resolve |
 | D388 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
@@ -49,9 +49,9 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D394 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D395 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D396 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D036 | B04 | Duplicate — covered by canonical | D281 | custodian unseal and post-restore application acceptance open | 2 cited test(s); shared with canonical: test_interrupted_same_second_upload, test_repeat_export_preserves_previous_object; spec and commit refs resolve |
-| D217 | B04 | Duplicate — covered by canonical | D282 | custodian unseal and post-restore application acceptance open | 2 cited test(s); shared with canonical: test_json_error_response_never_reaches_encryption, test_reject_invalid_snapshot_before_export; spec and commit refs resolve |
-| D218 | B04 | Duplicate — covered by canonical | D281 | custodian unseal and post-restore application acceptance open | 2 cited test(s); shared with canonical: test_interrupted_same_second_upload, test_repeat_export_preserves_previous_object; spec and commit refs resolve |
+| D036 | B04 | Duplicate — covered by canonical | D281 | — | 2 cited test(s); shared with canonical: test_interrupted_same_second_upload, test_repeat_export_preserves_previous_object; spec and commit refs resolve |
+| D217 | B04 | Duplicate — covered by canonical | D282 | — | 2 cited test(s); shared with canonical: test_json_error_response_never_reaches_encryption, test_reject_invalid_snapshot_before_export; spec and commit refs resolve |
+| D218 | B04 | Duplicate — covered by canonical | D281 | — | 2 cited test(s); shared with canonical: test_interrupted_same_second_upload, test_repeat_export_preserves_previous_object; spec and commit refs resolve |
 | D219 | B04 | Conditional — production acceptance open | — | timer-fired controller backup acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D284 | B04 | Conditional — production acceptance open | — | live Vault initialization/unseal acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D285 | B04 | Conditional — production acceptance open | — | live Vault initialization/unseal acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
