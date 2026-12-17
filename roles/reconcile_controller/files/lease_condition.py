@@ -20,6 +20,8 @@ def probe(host: str) -> str:
         env["ANSIBLE_CALLBACK_PLUGINS"] = str(plugins)
         env["ANSIBLE_CALLBACKS_ENABLED"] = "host_result"
         env["ANSIBLE_LOAD_CALLBACK_PLUGINS"] = "true"
+        # One ad-hoc call. A ControlPersist master stays in the oneshot cgroup and systemd reports it as leftover.
+        env["ANSIBLE_SSH_ARGS"] = "-o ControlMaster=no -o ControlPersist=no"
         env["AIHOST_HOST_RESULT"] = str(result_path)
         subprocess.run([
             ".venv/bin/ansible", host, "-i", "inventory/production/hosts.yml", "--become",

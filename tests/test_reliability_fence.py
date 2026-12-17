@@ -249,6 +249,7 @@ def test_probe_keeps_the_module_result_without_the_removed_tree_option(monkeypat
     assert "--tree" not in seen["argv"]
     assert seen["env"]["ANSIBLE_CALLBACKS_ENABLED"] == "host_result"
     assert seen["env"]["ANSIBLE_LOAD_CALLBACK_PLUGINS"] == "true"
+    assert seen["env"]["ANSIBLE_SSH_ARGS"] == "-o ControlMaster=no -o ControlPersist=no"
     assert seen["env"]["ANSIBLE_CALLBACK_PLUGINS"].endswith("callback_plugins")
     assert (ROLE / "files" / "callback_plugins" / "host_result.py").is_file()
 
