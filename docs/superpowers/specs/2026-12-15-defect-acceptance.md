@@ -1218,6 +1218,17 @@ passed `tests/test_reliability_fence.py` (49 passed in 59.53s) and, with
 acceptance and D397 still requires concurrent live timer publication
 evidence.
 
+## Controller aihost-backup service execution on 17 December 2026
+
+`systemctl --user start aihost-backup.service` exited 0 in 13 seconds.
+The installed unit created mode 0600 archive
+`aihost-20261217T132435763420Z.tar.gz.enc` (19360 bytes) under
+`~/.local/share/aihost/backups`. Decrypting with the configured nonempty
+key file yielded a valid tar listing of 51 members including the pki
+tree. The timer remains active with next trigger Sunday 03:00 UTC.
+Timer-fired scheduling remains to be observed; independent review remains
+open for production-only acceptance.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1264,7 +1275,7 @@ evidence.
 | D036 | [B04](2026-12-15-b04-vault.md) | Duplicate of D281. Same-day destination reuse in `test_repeat_export_preserves_previous_object` also covered by the interrupted upload check. Implementation `d644d6b`. Codex confirmed trigger equivalence with `test_interrupted_same_second_upload` on 83b9e1b9 and `e661ad1`. Live restoration pending. |
 | D217 | [B04](2026-12-15-b04-vault.md) | Duplicate of D282. The JSON variant of `test_reject_invalid_snapshot_before_export` rejects the 1,212-byte error document with zero GPG or SMB calls. Implementation `d644d6b`. Codex confirmed trigger equivalence with `test_json_error_response_never_reaches_encryption` on 83b9e1b9 and `e661ad1`. Live restoration pending. |
 | D218 | [B04](2026-12-15-b04-vault.md) | Duplicate of D281. `test_repeat_export_preserves_previous_object` checks two distinct remote objects and the original bytes. Implementation `d644d6b`. Codex confirmed trigger equivalence with `test_interrupted_same_second_upload` on 83b9e1b9 and `e661ad1`. Live restoration pending. |
-| D219 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_backup_retention_preserves_configured_key` verifies decryption after pruning with an archive-shaped key filename. `test_backup_clock_regression` decrypts the new report with eight future-dated copies. `test_backup_retention_ignores_unrelated_timestamp_lookalikes` failed before restricting pruning to regular files with valid timestamps (scripts/aihost-backup:18–30,59–63). Directory sync failure at publication now preserves all eight prior archives and the new link. tests/test_ops_dr.py:190–222 reproduced missing sync before the fix. The four retention cases passed at 0c56fd75. Installed `~/.local/bin/aihost-backup` matched local SHA-256 `c270cf9a02506ebd1fb5b48955edaa1eb9a5ddacd8e747ef0527873e5ee8a881` and passed those four cases on 17 Dec 2026. Implementation `a07afe2`. |
+| D219 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_backup_retention_preserves_configured_key` verifies decryption after pruning with an archive-shaped key filename. `test_backup_clock_regression` decrypts the new report with eight future-dated copies. `test_backup_retention_ignores_unrelated_timestamp_lookalikes` failed before restricting pruning to regular files with valid timestamps (scripts/aihost-backup:18–30,59–63). Directory sync failure at publication now preserves all eight prior archives and the new link. tests/test_ops_dr.py:190–222 reproduced missing sync before the fix. The four retention cases passed at 0c56fd75. Installed `~/.local/bin/aihost-backup` matched local SHA-256 `c270cf9a02506ebd1fb5b48955edaa1eb9a5ddacd8e747ef0527873e5ee8a881` and passed those four cases on 17 Dec 2026. The installed `aihost-backup.service` also ran successfully on 17 Dec 2026, producing a decryptable archive with 51 members. Implementation `a07afe2`. |
 | D284 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_ambiguous_health_never_invokes_init` confirms missing, non-boolean and absent health responses leave the CLI untouched (vault-init-handoff.py:143–151). Implementation `5ed07ca`. |
 | D285 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_blank_recovery_values_are_never_published` rejects blank shares and tokens before writing any file (vault-init-handoff.py:73–84). Implementation `5ed07ca`. |
 | D286 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_preflight_collision_preserves_other_writers_file` and `test_failed_publication_sync_preserves_reused_temporary_name` verify cleanup ownership. `test_recovery_publication_syncs_directory_after_each_rename` checks three ordered file and directory sync pairs. `test_resume_retries_failed_final_directory_sync` initially missed the second error. The retry now fails until sync succeeds and preserves all three inodes (vault-init-handoff.py:21–46,85–91). Concurrent publication and preflight capability checks are covered at tests/test_vault_post_init.py:460,526. Implementation `5ed07ca`. At `3915c32f`, `test_resume_rejects_foreign_handoff_before_publication` and `test_resume_record_validates_before_read_and_completes_once` cover interrupted recovery. |
