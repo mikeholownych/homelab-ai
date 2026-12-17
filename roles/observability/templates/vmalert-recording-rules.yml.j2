@@ -724,7 +724,10 @@ groups:
         and deriv(aihost:gpu_vram_usage_ratio:ratio{instance="ai-5820-01"}[2h]) > 0
   
         and count_over_time(aihost:gpu_vram_usage_ratio:ratio{instance="ai-5820-01"}[2h])
-        >= 120'
+        >= 120
+  
+        and min_over_time(aihost:gpu_vram_usage_ratio:ratio{instance="ai-5820-01"}[2h])
+        > 0.05'
       for: 15m
       labels:
         severity: warning
@@ -744,7 +747,10 @@ groups:
         > 0
   
         and count_over_time(aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"}[2h])
-        >= 120'
+        >= 120
+  
+        and min_over_time(aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"}[2h])
+        > 0.05'
       for: 15m
       labels:
         severity: warning
