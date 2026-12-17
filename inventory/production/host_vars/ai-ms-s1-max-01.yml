@@ -222,7 +222,7 @@ orchestrator_gateway_remote_client_cidrs: [10.0.8.95/32, 10.0.8.5/32]
 # identical to the one deployed on ai-5820-01.
 orchestrator_gateway_release_id: ms-s1-gateway-sha256-1aeca1addbda62a23d2929b10b74086ece18c39619cf12c865a1a79713a6c37c
 orchestrator_gateway_release_dir: >-
-  /var/lib/aihost/releases/ms-s1-gateway-sha256-aa2ee767507bf83b45b13cbe464029dd7cdf2036cb48085ff493774e2cc4c436
+  /var/lib/aihost/releases/ms-s1-gateway-sha256-1aeca1addbda62a23d2929b10b74086ece18c39619cf12c865a1a79713a6c37c
 # Same existing Homelab-AI Tempo OTLP receiver as the 5820 gateway; verified reachable from MS-S1.
 orchestrator_gateway_otlp_endpoint: "http://10.0.8.2:4318/v1/traces"
 orchestrator_gateway_otlp_service_name: "aihost-gateway"
