@@ -27,6 +27,7 @@
   loop:
     - "{{ reconcile_controller_root }}"
     - "{{ reconcile_controller_evidence_dir }}"
+    - "{{ reconcile_controller_preflight_status_dir }}"
     - "{{ reconcile_controller_lock_dir }}"
     - "{{ reconcile_controller_candidate_state_dir }}"
     - "{{ reconcile_controller_unit_dir }}"
@@ -52,6 +53,13 @@
     state: directory
     mode: "0700"
   loop: "{{ reconcile_controller_extra_targets | select('in', aihost_watchdog_hosts) | list }}"
+  tags: [reconcile]
+
+- name: Record the approved reconciliation snapshot pin
+  ansible.builtin.copy:
+    content: "{{ reconcile_controller_snapshot_ref }}\n"
+    dest: "{{ reconcile_controller_approved_snapshot_file }}"
+    mode: "0600"
   tags: [reconcile]
 
 # Keep checkout, pinned tools and the locked vllm-top build in one publication transaction.

@@ -19,6 +19,18 @@ from pathlib import Path
 from typing import Any, Iterable
 
 SCOPES = ("workload", "qualification", "monitoring", "admin", "telemetry")
+DEFAULT_PUBLIC_MODEL = "engineering/auto"
+PINNING_SCOPES = frozenset({"admin", "qualification"})
+CANDIDATE_PINNING_SCOPES = frozenset({"qualification"})
+
+
+def effective_model_id(model_id: str | None) -> str | None:
+    """Normalize omitted, null, empty or whitespace model values to the default public model."""
+    if model_id is None:
+        return DEFAULT_PUBLIC_MODEL
+    if isinstance(model_id, str):
+        return model_id.strip() or DEFAULT_PUBLIC_MODEL
+    return model_id
 
 
 def _unique_registry_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -49,15 +61,24 @@ class Client:
 
     def permits_model(self, model_id: str | None) -> bool:
         """Check if this client is authorized for the given model ID / alias under RBAC policy."""
-        if self.allowed_models is None or model_id is None:
+        if self.allowed_models is None:
             return True
-        return model_id in self.allowed_models
+        effective = effective_model_id(model_id)
+        return effective in self.allowed_models
 
     def permits_pool(self, pool_id: str | None) -> bool:
         """Check if this client is authorized for the given compute pool under RBAC policy."""
         if self.allowed_pools is None or pool_id is None:
             return True
         return pool_id in self.allowed_pools
+
+    def permits_worker_pinning(self) -> bool:
+        """Explicit worker pinning is limited to admin and qualification clients."""
+        return bool(self.scopes & PINNING_SCOPES)
+
+    def permits_candidate_pinning(self) -> bool:
+        """Candidate workers remain reachable only through qualification-scoped clients."""
+        return bool(self.scopes & CANDIDATE_PINNING_SCOPES)
 
 
 class QuotaExceeded(Exception):

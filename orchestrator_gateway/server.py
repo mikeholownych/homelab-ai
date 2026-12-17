@@ -468,9 +468,15 @@ def create_gateway(
             request["request_id"] = request_id
             pinned_worker = self.headers.get("X-AIHost-Worker")
             pinning_enabled = allow_worker_pinning or os.environ.get("ORCHESTRATOR_ALLOW_WORKER_PINNING") == "true"
-            if pinned_worker and not pinning_enabled:
-                self._send(HTTPStatus.FORBIDDEN, {"error": {"message": "worker pinning is disabled", "type": "forbidden"}}, request_id)
-                return HTTPStatus.FORBIDDEN
+            if pinned_worker:
+                if not pinning_enabled:
+                    self._send(HTTPStatus.FORBIDDEN, {"error": {"message": "worker pinning is disabled", "type": "forbidden"}}, request_id)
+                    return HTTPStatus.FORBIDDEN
+                if not client.permits_worker_pinning():
+                    self._send(HTTPStatus.FORBIDDEN, {"error": {
+                        "message": "worker pinning requires admin or qualification scope",
+                        "type": "forbidden", "code": "worker_pin_forbidden"}}, request_id)
+                    return HTTPStatus.FORBIDDEN
             try:
                 cais_requirement = CaisRequirement.from_headers(self.headers.get)
             except ValueError as error:

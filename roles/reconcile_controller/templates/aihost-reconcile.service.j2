@@ -1,4 +1,6 @@
 {% set target = reconcile_controller_unit_target | default(reconcile_controller_target) -%}
+{% set approved_file = reconcile_controller_approved_snapshot_file | default(reconcile_controller_snapshot_dir ~ '.approved-ref') -%}
+{% set preflight_status_dir = reconcile_controller_preflight_status_dir | default(reconcile_controller_snapshot_dir ~ '.preflight') -%}
 [Unit]
 Description=aihost scheduled reconciliation of {{ target }} (controller, snapshot {{ reconcile_controller_snapshot_ref[:12] }})
 After=network-online.target
@@ -11,12 +13,17 @@ WorkingDirectory={{ reconcile_controller_snapshot_dir }}
 Environment=ANSIBLE_COLLECTIONS_PATH={{ reconcile_controller_snapshot_dir }}/.ansible/collections
 Environment=PATH={{ reconcile_controller_snapshot_dir }}/.venv/bin:/usr/local/bin:/usr/bin:/bin
 Environment=AIHOST_SNAPSHOT_REF={{ reconcile_controller_snapshot_ref }}
+Environment=AIHOST_APPROVED_SNAPSHOT_FILE={{ approved_file }}
 Environment=AIHOST_CANDIDATE_STATE_ROOT={{ reconcile_controller_candidate_state_dir }}{{ '' if reconcile_controller_unit_candidate_recovery | bool else '/' ~ target }}
 ExecCondition={{ reconcile_controller_snapshot_dir }}/.venv/bin/python {{ reconcile_controller_snapshot_dir }}/roles/reconcile_controller/files/lease_condition.py {{ target }}
 ExecCondition={{ reconcile_controller_snapshot_dir }}/.venv/bin/python {{ reconcile_controller_snapshot_dir }}/roles/reconcile_controller/files/lease_condition.py --lock {{ reconcile_controller_unit_lock_dir }}/ansible-snapshot.lock
 {% if reconcile_controller_unit_candidate_recovery | bool %}
 # Recovery can invoke Ansible before the runner checks the pinned revision.
 ExecStartPre=/usr/bin/python3 -I -c 'import subprocess, sys; sys.exit(subprocess.check_output(["/usr/bin/git", "rev-parse", "HEAD"], text=True).strip() != sys.argv[1])' {{ reconcile_controller_snapshot_ref }}
+{% endif %}
+# Refuse to reconcile when snapshot HEAD, unit ref, and role-managed approved pin disagree.
+ExecStartPre={{ reconcile_controller_snapshot_dir }}/.venv/bin/python {{ reconcile_controller_snapshot_dir }}/roles/reconcile_controller/files/snapshot_guard.py --target {{ target }} --snapshot-dir {{ reconcile_controller_snapshot_dir }} --approved-file {{ approved_file }} --status-file {{ preflight_status_dir }}/{{ target }}.json --metrics-file {{ preflight_status_dir }}/{{ target }}.prom
+{% if reconcile_controller_unit_candidate_recovery | bool %}
 # An interrupted transaction is restored and independently verified before normal reconciliation.
 ExecStartPre={{ reconcile_controller_snapshot_dir }}/.venv/bin/python {{ reconcile_controller_snapshot_dir }}/evaluations/engx/candidate_recovery.py recover-if-present \
   --source {{ reconcile_controller_snapshot_dir }} \

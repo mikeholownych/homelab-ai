@@ -384,8 +384,13 @@ def create_asgi_gateway(
         body["request_id"] = req_id
         pinned_worker = request.headers.get("X-AIHost-Worker")
         pinning_enabled = allow_worker_pinning or os.environ.get("ORCHESTRATOR_ALLOW_WORKER_PINNING") == "true"
-        if pinned_worker and not pinning_enabled:
-            return JSONResponse(status_code=403, content={"error": {"message": "worker pinning is disabled", "type": "forbidden"}})
+        if pinned_worker:
+            if not pinning_enabled:
+                return JSONResponse(status_code=403, content={"error": {"message": "worker pinning is disabled", "type": "forbidden"}})
+            if not client.permits_worker_pinning():
+                return JSONResponse(status_code=403, content={"error": {
+                    "message": "worker pinning requires admin or qualification scope",
+                    "type": "forbidden", "code": "worker_pin_forbidden"}})
         try:
             cais_requirement = CaisRequirement.from_headers(request.headers.get)
         except ValueError as error:

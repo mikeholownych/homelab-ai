@@ -1,5 +1,6 @@
 """Exercise reconciliation reload decisions without touching a system manager."""
 from itertools import product
+import json
 from pathlib import Path
 
 import pytest
@@ -353,6 +354,45 @@ def test_primary_rejects_wrong_head_before_candidate_recovery(tmp_path):
     import shlex
     import subprocess
 
+    repo = tmp_path / "snapshot"
+    repo.mkdir()
+    def repo_git(*args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
+             "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", *args],
+            cwd=repo, text=True,
+        ).strip()
+    repo_git("init", "-q")
+    repo_git("commit", "--allow-empty", "-m", "pinned")
+    pinned = repo_git("rev-parse", "HEAD")
+    approved = tmp_path / "approved-snapshot-ref"
+    approved.write_text(pinned + "\n")
+    values = dict(tasks("reconcile_controller", "defaults"),
+                  reconcile_controller_snapshot_ref=pinned,
+                  reconcile_controller_snapshot_dir=str(repo),
+                  reconcile_controller_approved_snapshot_file=str(approved),
+                  reconcile_controller_preflight_status_dir=str(tmp_path / "preflight"),
+                  reconcile_controller_target="ai-5820-01",
+                  reconcile_controller_unit_lock_dir="/fixture/locks",
+                  reconcile_controller_unit_candidate_recovery=True)
+    template = ROOT / "roles/reconcile_controller/templates/aihost-reconcile.service.j2"
+    unit = ENV.from_string(template.read_text()).render(**values)
+    steps = [line.removeprefix("ExecStartPre=") for line in unit.splitlines() if line.startswith("ExecStartPre=")]
+    guard_index = next(i for i, step in enumerate(steps) if "snapshot_guard.py" in step)
+    recovery_index = next(i for i, step in enumerate(steps) if "candidate_recovery.py" in step)
+    assert guard_index < recovery_index
+    check = shlex.split(steps[0])
+    subprocess.run(check, cwd=repo, check=True, timeout=5)
+    repo_git("commit", "--allow-empty", "-m", "different")
+    assert repo_git("status", "--porcelain") == ""
+    assert subprocess.run(check, cwd=repo, timeout=5).returncode != 0
+
+
+def test_snapshot_guard_refuses_stale_snapshot_against_approved_pin(tmp_path):
+    import os
+    import subprocess
+    import sys
+
     def git(*args):
         return subprocess.check_output(
             ["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
@@ -361,23 +401,40 @@ def test_primary_rejects_wrong_head_before_candidate_recovery(tmp_path):
         ).strip()
 
     git("init", "-q")
-    git("commit", "--allow-empty", "-m", "pinned")
-    pinned = git("rev-parse", "HEAD")
-    values = dict(tasks("reconcile_controller", "defaults"),
-                  reconcile_controller_snapshot_ref=pinned,
-                  reconcile_controller_snapshot_dir=str(tmp_path),
-                  reconcile_controller_target="ai-5820-01",
-                  reconcile_controller_unit_lock_dir="/fixture/locks",
-                  reconcile_controller_unit_candidate_recovery=True)
-    template = ROOT / "roles/reconcile_controller/templates/aihost-reconcile.service.j2"
-    unit = ENV.from_string(template.read_text()).render(**values)
-    steps = [line.removeprefix("ExecStartPre=") for line in unit.splitlines() if line.startswith("ExecStartPre=")]
-    assert len(steps) >= 2 and "candidate_recovery.py" in steps[1]
-    check = shlex.split(steps[0])
-    subprocess.run(check, cwd=tmp_path, check=True, timeout=5)
-    git("commit", "--allow-empty", "-m", "different")
-    assert git("status", "--porcelain") == ""
-    assert subprocess.run(check, cwd=tmp_path, timeout=5).returncode != 0
+    git("commit", "--allow-empty", "-m", "old")
+    old = git("rev-parse", "HEAD")
+    git("commit", "--allow-empty", "-m", "approved")
+    approved_ref = git("rev-parse", "HEAD")
+    approved = tmp_path / "approved-snapshot-ref"
+    approved.write_text(approved_ref + "\n")
+    status = tmp_path / "preflight" / "ai-5820-01.json"
+    metrics = tmp_path / "preflight" / "ai-5820-01.prom"
+    guard = ROOT / "roles/reconcile_controller/files/snapshot_guard.py"
+
+    def run(unit_ref):
+        env = os.environ.copy()
+        env["AIHOST_SNAPSHOT_REF"] = unit_ref
+        return subprocess.run(
+            [sys.executable, str(guard), "--target", "ai-5820-01",
+             "--snapshot-dir", str(tmp_path), "--approved-file", str(approved),
+             "--status-file", str(status), "--metrics-file", str(metrics)],
+            cwd=tmp_path, env=env, capture_output=True, text=True, timeout=10,
+        )
+
+    stale = run(old)
+    assert stale.returncode != 0 and "snapshot_pin_mismatch" in stale.stderr
+    payload = json.loads(status.read_text())
+    assert payload["ok"] is False and payload["failure_class"] == "snapshot_pin_mismatch"
+    assert payload["snapshot_head"] == approved_ref and payload["unit_ref"] == old
+    assert payload["approved_ref"] == approved_ref
+    assert 'status="mismatch"} 0' in metrics.read_text()
+    assert 'aihost_reconcile_preflight_mismatch{target="ai-5820-01"} 1' in metrics.read_text()
+
+    good = run(approved_ref)
+    assert good.returncode == 0, good.stderr
+    payload = json.loads(status.read_text())
+    assert payload["ok"] is True and payload["status"] == "ok"
+    assert 'status="ok"} 1' in metrics.read_text()
 
 
 def test_secondary_timer_lock_ready_at_activation(tmp_path):

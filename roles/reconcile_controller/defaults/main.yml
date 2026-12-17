@@ -11,6 +11,10 @@ reconcile_controller_snapshot_dir: >-
   if aihost_watchdog_hosts | sort !=
   ([reconcile_controller_target] + reconcile_controller_extra_targets) | sort else '' }}
 reconcile_controller_evidence_dir: "{{ reconcile_controller_root }}/evidence"
+# Role-managed approved release pin and preflight status artifacts. Scheduled units refuse to run when the snapshot
+# checkout, unit AIHOST_SNAPSHOT_REF, and this pin disagree.
+reconcile_controller_approved_snapshot_file: "{{ reconcile_controller_root }}/approved-snapshot-ref"
+reconcile_controller_preflight_status_dir: "{{ reconcile_controller_root }}/preflight"
 reconcile_controller_lock_dir: "{{ reconcile_controller_root }}/lock"
 reconcile_controller_candidate_state_dir: "{{ reconcile_controller_root }}/candidate"
 reconcile_controller_unit_dir: "{{ ansible_facts.env.HOME }}/.config/systemd/user"

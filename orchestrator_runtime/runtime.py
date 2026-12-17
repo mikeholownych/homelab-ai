@@ -38,7 +38,7 @@ from .stream_adapter import (InMemoryAdapter, OpenAIProviderAdapter, RequestCanc
 from .token_budget import (_AUTO_PIECES, _auto_prompt_estimate, _conservative_prompt_estimate,
                            _token_counts, _cached_prompt_tokens)
 from .smart_router import QualityModel
-from .clients import Client, ClientRegistry, QuotaExceeded, clamp_priority
+from .clients import Client, ClientRegistry, QuotaExceeded, clamp_priority, effective_model_id
 from .engines import LlamaCppAdapter, adapter_for, effective_expiry
 from .evidence import EvidenceStore, scrub
 from .guardrails import GuardrailScanner, SECRET_PATTERNS
@@ -1203,8 +1203,7 @@ class OrchestratorRuntime:
             if worker.worker_id in drained or self.capacity.blocked_reason(worker.worker_id):
                 continue
             if (
-                pinned_worker_id != worker.worker_id
-                and self.circuit_breakers is not None
+                self.circuit_breakers is not None
                 and (not self.circuit_breakers.is_worker_available(worker.worker_id)
                      or (worker.pool and not self.circuit_breakers.is_pool_available(worker.pool)))
             ):
@@ -1477,12 +1476,17 @@ class OrchestratorRuntime:
             return {"status": "rejected", "failure_class": "request_shape", "request_id": request_id,
                     "trace_context": trace_context}
 
+        # Normalize omitted/null/empty models before RBAC and all downstream sizing/routing.
+        raw_public_model = request.get("model")
+        public_model = effective_model_id(raw_public_model)
+        model_defaulted = public_model != raw_public_model
+        if model_defaulted:
+            request = {**request, "model": public_model}
         # Model-level RBAC & Quotas
         estimate = _conservative_prompt_estimate(request)
         failure = failures.current.get()
         if failure:
             failure.estimated_tokens = estimate
-        public_model = request.get("model")
         if client is not None:
             if not client.permits_model(public_model):
                 self.evidence.append(
@@ -1673,13 +1677,28 @@ class OrchestratorRuntime:
             route = {"rule_id": "cais", "pool": None, "fallback_used": False,
                      "reason": f"capability {cais_requirement.capability!r} (decision {cais_eval.decision_id})"}
         elif worker_id:
+            if client is not None and not client.permits_worker_pinning():
+                return {"status": "forbidden", "failure_class": "worker_pin_forbidden", "request_id": request_id,
+                        "http_status": 403, "message": "worker pinning requires admin or qualification scope",
+                        "trace_context": trace_context}
             pinned = self.registry.record(worker_id)
             if pinned is None or not pinned.eligible(capabilities, 0, 1):
                 return self._capability_reject(request_id, client_id)
-            if client is not None and not client.permits_pool(pinned.pool):
-                return {"status": "forbidden", "failure_class": "pool_forbidden", "request_id": request_id,
-                        "http_status": 403, "message": f"client {client_id!r} is not authorized for pool {pinned.pool!r}",
-                        "trace_context": trace_context}
+            if client is not None:
+                if pinned.role == "candidate" and not client.permits_candidate_pinning():
+                    return {"status": "forbidden", "failure_class": "worker_pin_forbidden",
+                            "request_id": request_id, "http_status": 403,
+                            "message": "candidate worker pinning requires qualification scope",
+                            "trace_context": trace_context}
+                if not client.permits_pool(pinned.pool):
+                    return {"status": "forbidden", "failure_class": "pool_forbidden", "request_id": request_id,
+                            "http_status": 403, "message": f"client {client_id!r} is not authorized for pool {pinned.pool!r}",
+                            "trace_context": trace_context}
+                if not client.permits_model(pinned.public_model_id):
+                    return {"status": "forbidden", "failure_class": "model_forbidden", "request_id": request_id,
+                            "http_status": 403,
+                            "message": f"client {client_id!r} is not authorized for pinned worker model {pinned.public_model_id!r}",
+                            "trace_context": trace_context}
             pools: list[str | None] = [pinned.pool]
             route: dict[str, Any] = {"rule_id": "pinned", "pool": pinned.pool, "fallback_used": False, "reason": "explicit worker pin"}
             include_candidates = True
@@ -1771,7 +1790,8 @@ class OrchestratorRuntime:
         while index < len(pools):
             pool = pools[index]
             ordered_all = self._eligible(pool, capabilities,
-                                         public_model if (pool is None and worker_id is None and cais_eval is None) else None,
+                                         public_model if (pool is None and worker_id is None and cais_eval is None
+                                                          and not (self.router is None and model_defaulted)) else None,
                                          needs, include_candidates or (pool is not None and route.get("canary") == pool), missing,
                                          pinned_worker_id=worker_id)
             if cais_eval is not None:
@@ -1831,7 +1851,9 @@ class OrchestratorRuntime:
 
             def still_eligible() -> list[str]:
                 current = self._eligible(
-                    pool, capabilities, public_model if pool is None and worker_id is None and cais_eval is None else None,
+                    pool, capabilities,
+                    public_model if pool is None and worker_id is None and cais_eval is None
+                    and not (self.router is None and model_defaulted) else None,
                     needs, include_candidates or (pool is not None and route.get("canary") == pool), set(),
                     pinned_worker_id=worker_id,
                 )
@@ -1999,6 +2021,14 @@ class OrchestratorRuntime:
                     outcome["headers"]["X-AIHost-Cache"] = "MISS" if cache_key else "BYPASS"
             return outcome
 
+        if worker_id and not any_candidate and route.get("rule_id") == "pinned":
+            self.metrics.scheduler_dispatch_decisions_total.inc(worker_id="none", decision="rejected_unavailable")
+            self.metrics.inference_completions_total.inc(worker_id="none", outcome="failed", failure_class="worker_unavailable")
+            self.evidence.append("routing_rejected", request_id=request_id, client_id=client_id,
+                                 failure_class="worker_unavailable", worker_id=worker_id)
+            return {"status": "blocked", "failure_class": "worker_unavailable", "request_id": request_id,
+                    "http_status": 503, "message": f"pinned worker {worker_id!r} is unavailable", "route": route,
+                    "trace_context": trace_context}
         if retry_failure:
             return retry_failure
         if context_reject is not None:
