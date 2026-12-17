@@ -93,12 +93,21 @@ def digest() -> int:
     for host, ip in HOSTS.items():
         try:
             status, health, _, metrics, rows = fetch(host, ip)
-            scheduler = health["scheduler"]
-            workers = f'{int(scheduler["available_workers"])}/{int(scheduler["total_workers"])}'
+            scheduler = health.get("scheduler")
+            try:
+                if not isinstance(scheduler, dict):
+                    raise ValueError("scheduler unavailable")
+                available = scheduler["available_workers"]
+                total = scheduler["total_workers"]
+                if isinstance(available, bool) or isinstance(total, bool):
+                    raise ValueError("invalid worker counts")
+                workers = f"{int(available)}/{int(total)} workers available"
+            except (KeyError, TypeError, ValueError, OverflowError):
+                workers = "workers unavailable"
             draining = health.get("status") == "draining"
             ready = gateway_ready(status, health)
             state = "draining" if draining else "ready" if ready else "not ready"
-            print(f"{host}  HTTP {status}  {state}  {workers} workers available")
+            print(f"{host}  HTTP {status}  {state}  {workers}")
             failed |= not ready
             if route_count(metrics) is None:
                 print("  Current metrics unavailable")

@@ -108,6 +108,20 @@ def test_digest_draining_despite_available_workers(monkeypatch, tmp_path, capsys
     assert "draining" in output and "503" in output and "2/2" in output and "healthy now" not in output
 
 
+@pytest.mark.parametrize("scheduler", [None, {}, {"available_workers": "bad", "total_workers": 2}])
+def test_digest_reports_readiness_when_worker_counts_are_unavailable(monkeypatch, tmp_path, capsys, scheduler):
+    scope = digest_scope(monkeypatch, tmp_path)
+    health = {"ready": True}
+    if scheduler is not None:
+        health["scheduler"] = scheduler
+    monkeypatch.setitem(scope, "fetch", lambda *_: (200, health, [], f'# TYPE {scope["COUNTER"]} counter', []))
+
+    assert scope["digest"]() == 0
+    output = capsys.readouterr().out
+    assert "HTTP 200  ready" in output
+    assert "workers unavailable" in output
+
+
 def test_digest_prioritizes_old_active_incidents(monkeypatch, tmp_path, capsys):
     import time
     scope = digest_scope(monkeypatch, tmp_path)

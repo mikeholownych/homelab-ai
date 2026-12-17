@@ -76,6 +76,10 @@ XERJ aihost-hrx-20261212 returned no passage for the gateway counter. On disk sc
 
 tests/test_gateway_ops.py:169–190 reproduced six false successes before the change. All 21 offline tests passed after scripts/aihost-status:40–54 validated sample shape, timestamp and value. The idle histogram control retained a measured zero.
 
+### D469 worker metadata follow-up
+
+The digest must still report HTTP readiness when scheduler worker counts are missing or malformed. Before this follow-up, `digest()` converted both counts before printing readiness, so its outer exception handler reported the entire host as unavailable. Three regressions cover a missing scheduler, an empty scheduler object and a malformed count. They failed against the baseline, then passed after worker metadata was made independently optional in `scripts/aihost-status:95–108`. `/home/mike/Projects/aihost/.venv/bin/pytest tests/test_gateway_ops.py -q --tb=short` passed all 32 tests. This is local fixture evidence; the installed operator command still needs deployment and a bounded invocation check.
+
 D467 and D468 require independent replays for missing evidence, 51 terminal errors, and a recovered provider attempt alongside one terminal failure. Missing storage must not short-circuit either count assertion.
 
 D069 and D463–D468 replay on 6133646 failed 12 of 13 selected cases. Independent rotation and recovered-provider cases in tests/test_aiops.py:491–539 both failed on baseline. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_aiops.py -q --tb=short` passed all 70 cases locally with one Starlette TestClient deprecation warning. Storage and gateway fixtures were local.
