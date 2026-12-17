@@ -190,7 +190,7 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D513 | B10 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D001 | B11 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D012 | B11 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D030 | B11 | Conditional — production acceptance open | — | live Loom activation/recovery acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D030 | B11 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D037 | B11 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D038 | B11 | Accepted — verified in recorded scope | — | — | 4 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D039 | B11 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |

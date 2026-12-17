@@ -1606,6 +1606,19 @@ replay returned HTTP 200 with `X-Request-ID: caller:replay`. The
 temporary servers were shut down. This closes live evidence for
 D483–D486.
 
+## Live Loom dependency-restart check on 17 December 2026
+
+With the Loom dependency restart marker set on MS-S1, the installed
+`hrx_loom` role ran and completed `ok=35 changed=4 failed=0`: it verified
+the Qwen4 artifacts (including the attention program and model files),
+scheduled the dependency restart handler, restarted
+`aihost-hrx-loom.service`, waited for the Qwen4 OpenAI-compatible model
+endpoint (one retry then HTTP 200), verified direct health and metrics,
+and cleared the pending marker. Loom PID changed from `1192128` to
+`644903`, service active, marker absent; gateway strict health returned
+HTTP 200 with `ready=true`, 3 available workers and
+`ms-s1-hrx-loom-qwen4-peer` healthy/active. This closes D030 live.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1790,7 +1803,7 @@ D483–D486.
 | D513 | [B10](2026-12-15-b10-lifecycle.md) | Local pass runtime.py:659–706 test_overlapping_gateway_generations_preserve_drain_decisions and test_stale_shutdown_after_other_process_drain_cycle Implementation `345bf96`. Regression file `cc8348a`. Regression added in `715fea9`. |
 | D001 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/vllm_top_console/tasks/main.yml:75–140 guards cleanup and preserves directories and symlink targets. Baseline 6133646 removed the binary and archived the checkout even when disabled. tests/test_gateway_release_identity.py `test_console_cleanup_respects_enablement` verifies disabled ordinary and tagged runs, enabled tagged cleanup and repeat convergence. Implementation `cacfbb1`. Regression file `345bf96`, `cacfbb1`. Current test file snapshot `e413127`. Updated test snapshot `252b0c65`. |
 | D012 | [B11](2026-12-15-b11-managed-services.md) | Local pass playbooks/vllm-top-fleet.yml:31–44. Baseline copy failed on a missing user unit directory. First install creates mode 0700. Repeat preserves mode 0750 and an unrelated unit with zero changes. See tests/test_worker_watchdog.py `test_fleet_publisher_installs_on_fresh_controller`. Implementation `519cd33`. Current test file snapshot `7b9a167`. Updated test snapshot `2e84eca0`. |
-| D030 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/hrx_loom/tasks/main.yml:195–204,272–299. Baseline missed the dependency-only restart. A pending marker now survives validation and restart failures until successful handler execution. See tests/test_response_cache.py `test_loom_dependency_restart_notifications`. Implementation `7a63701`. Test snapshot through 98639b5f `3bcc0dd`. Updated test snapshot `678d0829`. |
+| D030 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/hrx_loom/tasks/main.yml:195–204,272–299. Baseline missed the dependency-only restart. A pending marker now survives validation and restart failures until successful handler execution. See tests/test_response_cache.py `test_loom_dependency_restart_notifications`. Implementation `7a63701`. Test snapshot through 98639b5f `3bcc0dd`. Updated test snapshot `678d0829`. Live Loom dependency-marker restart, health and metrics verification passed 17 Dec 2026. |
 | D037 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/inference_service/tasks/main.yml:39–103,145–201. Baseline omitted credential-only changes. A pending file now keeps the rotated worker in the restart set across an interruption. Successful starts clear it. See tests/test_single_host_qualification.py `test_worker_rotation_restart_set`. Implementation `34582b1`. Current test file snapshot `8b1c3d4`. |
 | D038 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/inference_service/tasks/main.yml:2–24,202–246. Baseline accepted four invalid model responses. Both served-model-name forms now pass role validation. Probes require HTTP 200 and an exact ID. See tests/test_single_host_qualification.py `test_worker_model_arguments_pass_role_validation`, `test_worker_probe_requires_exact_id`, `test_worker_probe_http_status`, `test_worker_probe_respects_wait_opt_out`. Implementation `34582b1`. Regression added in `8b1c3d4`. Updated test snapshot `6777a8bb`. |
 | D039 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/inference_service/tasks/main.yml:104–129. Baseline suppressed stop errors. Simulated inspection and stop failures now preserve the temporary unit. Successful retirement removes it. See tests/test_single_host_qualification.py `test_retirement_propagates_stop_failure`, `test_retirement_skips_only_absent_inactive_units`, `test_retirement_failure_keeps_unit_on_disk`. Implementation `34582b1`. |
@@ -3958,7 +3971,7 @@ acceptance is documented in the B12 specification at lines 444–455.
 | D295–D297 | Controller inference health | Verify the active recovery play uses the updated snapshot and retains drains when evidence is incomplete. |
 | D244–D247 D351–D357 D377–D382 D428–D431 D510–D513 | Gateway lifecycle | Replay deadline, shutdown and stream cancellation cases with isolated providers. |
 | D001 D012 | Console fleet | Check publisher and enabled console hosts, including preservation of unmanaged terminals. |
-| D030 | MS-S1 Loom | Resolve the B12 identity discrepancy before verifying handler behavior and readiness. |
+| D030 | MS-S1 Loom | Resolve the B12 identity discrepancy before verifying handler behavior and readiness. Live Loom dependency-marker restart, health and metrics verification passed 17 Dec 2026. |
 | D037–D039 | Inference service role | Validate enabled instances, direct worker model probes and retirement behavior. |
 | D160–D162 | Strata role | Confirm managed instance selection, unit contents and GPU ownership. |
 | D163–D167 D416–D420 | Container llama role | Verify installed restart intent, slot handling and drain ownership. Preserve existing drains. |
