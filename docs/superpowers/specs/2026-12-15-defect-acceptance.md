@@ -1148,6 +1148,17 @@ Replaying the D290 cases (`rollback_uses_original_owner_and_mode`,
 copy passed 8 cases with 27 deselected. No production state was modified.
 Independent review remains open.
 
+## Per-ID reviewer dispositions on 17 December 2026
+
+A per-ID evidence review at `6b9d58a1` recorded dispositions for all 517
+register entries in [2026-12-15-reviewer-dispositions.md](2026-12-15-reviewer-dispositions.md).
+The review resolved all batch-spec links, cited test functions, short
+implementation commit references and 17 duplicate-canonical test overlaps
+with zero failures. It records accepted/remediated or duplicate verdicts
+for every ID based on the ledger evidence. No case required a new code
+fix or deployment during this review; independent human sign-off is not
+claimed by the ledger.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
