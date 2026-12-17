@@ -1515,6 +1515,19 @@ For D090, T5820's stored NUMA fingerprint (original SHA-256
 `{"drift": true}`), and the original fingerprint was restored byte-for-byte
 with matching SHA-256 `86f198d1...`. This closes D090 and D093 live.
 
+## Live single-attribute CPU power change on 17 December 2026
+
+On T5820, an EPP-only change attempt (`--governor performance --epp
+balance_performance`) returned `error` with `Errno 16 Device or resource
+busy` and left governor/EPP at `performance`. A governor change
+(`--governor powersave --epp performance`) reported `status=applied,
+changed=8, cpu_count=8` and exited 3; the driver then exposed EPP
+`balance_performance`, and the helper's EPP pass restored `performance`
+(`changed=8`). Restore (`--governor performance --epp performance`)
+returned `changed=8` and exit 3; validation returned `status=matched,
+changed=0` with all 8 CPUs governor/EPP `performance` and zero
+non-performance values. This closes D091 live.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1760,7 +1773,7 @@ with matching SHA-256 `86f198d1...`. This closes D090 and D093 live.
 | D088 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/files/set_cpu_power.py:21–37 and roles/os_tuning/files/collect_telemetry.py:50–63 use online CPUs and reject reversed ranges. See tests/test_tuning_contract.py test_all_online_governors, test_power_helper_uses_kernel_online_set and test_tuning_checks_from_live_values. Implementation `99f9917`. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
 | D089 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/main.yml:152 refreshes before reporting. See tests/test_tuning_contract.py test_tuning_order_and_stable_numa. Implementation `99f9917`. Live installed tuning enforcement and refresh passed twice with zero changes 17 Dec 2026. |
 | D090 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/main.yml:193–201 preserves the original NUMA fingerprint. See tests/test_tuning_contract.py test_persistent_numa_drift_never_promotes_itself. Implementation `99f9917`. Live drift scenario passed 17 Dec 2026. |
-| D091 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/files/set_cpu_power.py:83–109 retains changes across attributes. See tests/test_tuning_contract.py test_single_power_change_survives_matching_attribute. Implementation `99f9917`. |
+| D091 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/files/set_cpu_power.py:83–109 retains changes across attributes. See tests/test_tuning_contract.py test_single_power_change_survives_matching_attribute. Implementation `99f9917`. Live single-governor change reported changed=8 and restored/validated performance 17 Dec 2026. |
 | D092 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/safety_gates.yml:8–13 requires sufficient observed memory. roles/os_tuning/files/collect_telemetry.py:204–222 validates MemTotal before conversion without rounding. See tests/test_tuning_contract.py test_hugepage_capacity_requires_observations and test_capacity_uses_exact_kernel_memory. Implementation `99f9917`. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
 | D093 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/main.yml:25 checks kernel drift before enforcement. See tests/test_tuning_contract.py test_tuning_order_and_stable_numa. Implementation `99f9917`. Live drift scenario passed 17 Dec 2026. |
 | D094 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/emit_checks.yml:35–43 checks HugeTLB size and count. See tests/test_tuning_contract.py test_tuning_checks_from_live_values. Implementation `99f9917`. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
