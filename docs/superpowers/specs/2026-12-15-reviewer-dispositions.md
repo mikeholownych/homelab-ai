@@ -250,10 +250,10 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D087 | B13 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D088 | B13 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D089 | B13 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D090 | B13 | Conditional — production acceptance open | — | live tuning enforcement/drift acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D090 | B13 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D091 | B13 | Conditional — production acceptance open | — | live tuning enforcement/drift acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D092 | B13 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D093 | B13 | Conditional — production acceptance open | — | live tuning enforcement/drift acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D093 | B13 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D094 | B13 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D095 | B13 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D197 | B13 | Conditional — production acceptance open | — | production commissioning/reboot acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |

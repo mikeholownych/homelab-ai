@@ -1500,6 +1500,21 @@ returned HTTP 200, `ready=true`, 3 available workers, with
 `b0-live-strata-deep-worker` `healthy/active`. This closes live evidence
 for D160, D161 and D162.
 
+## Live tuning drift scenarios on 17 December 2026
+
+For D093, T5820 was run with a temporary profile copy declaring
+`expected_release=9.99.0-drift-test`. The role failed at the kernel-drift
+assertion (`Running kernel 7.0.0-44-generic does not match the pinned
+expectation`) after `ok=20 changed=0` with `failed=1`; no enforcement task
+ran and sysctl values remained `1,10,5,0`.
+
+For D090, T5820's stored NUMA fingerprint (original SHA-256
+`86f198d1...`) was temporarily replaced with `{"drift": true}` and
+`playbooks/drift-check.yml --tags tuning` was run. It completed with
+`numa_topology=FAIL`, did not rewrite the fingerprint (still
+`{"drift": true}`), and the original fingerprint was restored byte-for-byte
+with matching SHA-256 `86f198d1...`. This closes D090 and D093 live.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1744,10 +1759,10 @@ for D160, D161 and D162.
 | D087 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/files/set_cpu_power.py:109 prioritizes governor errors and drift over unsupported EPP. See tests/test_tuning_contract.py test_cpu_power_exit_priority. Implementation `99f9917`. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
 | D088 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/files/set_cpu_power.py:21–37 and roles/os_tuning/files/collect_telemetry.py:50–63 use online CPUs and reject reversed ranges. See tests/test_tuning_contract.py test_all_online_governors, test_power_helper_uses_kernel_online_set and test_tuning_checks_from_live_values. Implementation `99f9917`. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
 | D089 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/main.yml:152 refreshes before reporting. See tests/test_tuning_contract.py test_tuning_order_and_stable_numa. Implementation `99f9917`. Live installed tuning enforcement and refresh passed twice with zero changes 17 Dec 2026. |
-| D090 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/main.yml:193–201 preserves the original NUMA fingerprint. See tests/test_tuning_contract.py test_persistent_numa_drift_never_promotes_itself. Implementation `99f9917`. |
+| D090 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/main.yml:193–201 preserves the original NUMA fingerprint. See tests/test_tuning_contract.py test_persistent_numa_drift_never_promotes_itself. Implementation `99f9917`. Live drift scenario passed 17 Dec 2026. |
 | D091 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/files/set_cpu_power.py:83–109 retains changes across attributes. See tests/test_tuning_contract.py test_single_power_change_survives_matching_attribute. Implementation `99f9917`. |
 | D092 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/safety_gates.yml:8–13 requires sufficient observed memory. roles/os_tuning/files/collect_telemetry.py:204–222 validates MemTotal before conversion without rounding. See tests/test_tuning_contract.py test_hugepage_capacity_requires_observations and test_capacity_uses_exact_kernel_memory. Implementation `99f9917`. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
-| D093 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/main.yml:25 checks kernel drift before enforcement. See tests/test_tuning_contract.py test_tuning_order_and_stable_numa. Implementation `99f9917`. |
+| D093 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/main.yml:25 checks kernel drift before enforcement. See tests/test_tuning_contract.py test_tuning_order_and_stable_numa. Implementation `99f9917`. Live drift scenario passed 17 Dec 2026. |
 | D094 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/emit_checks.yml:35–43 checks HugeTLB size and count. See tests/test_tuning_contract.py test_tuning_checks_from_live_values. Implementation `99f9917`. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
 | D095 | [B13](2026-12-15-b13-host-validation.md) | Local pass kernel/checksums/validate_checksums.py:55 rejects empty manifests. See tests/test_tuning_contract.py test_empty_kernel_checksums_fail. Implementation `99f9917`. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
 | D197 | [B13](2026-12-15-b13-host-validation.md) | Local pass playbooks/commission.yml:169–198 verifies the second baseline pass including handlers. See tests/test_validation_aggregation.py test_baseline_checkpoint_requires_unchanged_second_run. Implementation `283de21`. Updated test snapshot `af0840c3`. |
