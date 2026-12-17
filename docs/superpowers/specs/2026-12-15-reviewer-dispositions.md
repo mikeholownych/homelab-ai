@@ -55,7 +55,7 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D219 | B04 | Conditional — production acceptance open | — | timer-fired controller backup acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D284 | B04 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D285 | B04 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D286 | B04 | Conditional — production acceptance open | — | live Vault initialization/unseal acceptance open | 6 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D286 | B04 | Accepted — verified in recorded scope | — | — | 6 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D287 | B04 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D288 | B04 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D289 | B04 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
@@ -72,7 +72,7 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D101 | B05 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D102 | B05 | Accepted — verified in recorded scope | — | — | 5 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D103 | B05 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D397 | B05 | Conditional — production acceptance open | — | concurrent live timer contention acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D397 | B05 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D398 | B05 | Duplicate — covered by canonical | D098 | — | 1 cited test(s); shared with canonical: test_failed_snapshot_never_publishes_and_retry_rebuilds; spec and commit refs resolve |
 | D399 | B05 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D400 | B05 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
