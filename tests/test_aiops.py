@@ -228,16 +228,16 @@ def test_canary_heartbeat_metrics_and_publish(tmp_path, monkeypatch):
     monkeypatch.setitem(globals_["ops"], "SSH", ["ssh"])
     monkeypatch.setattr(globals_["subprocess"], "run", fake_run)
     state = tmp_path / "synthetic-heartbeat"
-    canary["publish_heartbeat"](1000.25, True, path=state)
+    canary["publish_heartbeat"](True, 1000.25, path=state)
     assert "aihost_synthetic_canary_success 1 1000250" in calls[-1][1]
     assert "aihost_synthetic_canary_last_success_timestamp_seconds 1000.250000" in calls[-1][1]
     assert state.read_text().strip() == "1000.250000"
-    canary["publish_heartbeat"](1060.0, False, path=state)
+    canary["publish_heartbeat"](False, 1060.0, path=state)
     assert "aihost_synthetic_canary_success 0 1060000" in calls[-1][1]
     assert "aihost_synthetic_canary_last_success_timestamp_seconds 1000.250000" in calls[-1][1]
     result.returncode = 22
     with pytest.raises(ValueError):
-        canary["publish_heartbeat"](1120.0, True, path=state)
+        canary["publish_heartbeat"](True, 1120.0, path=state)
     assert state.read_text().strip() == "1000.250000"
 
 

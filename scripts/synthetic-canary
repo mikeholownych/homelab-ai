@@ -172,7 +172,7 @@ def _read_last_success(path: Path) -> float:
         return 0.0
 
 
-def publish_heartbeat(now: float, passed: bool, path: Path = HEARTBEAT) -> None:
+def publish_heartbeat(passed: bool, now: float, path: Path = HEARTBEAT) -> None:
     last_success = now if passed else _read_last_success(path)
     payload = heartbeat_payload(now, passed, last_success)
     result = subprocess.run(
