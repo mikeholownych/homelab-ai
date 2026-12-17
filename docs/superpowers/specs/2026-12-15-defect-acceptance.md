@@ -1347,6 +1347,25 @@ at 15:15:38 UTC returned `stream HTTP 200`, `non-empty content, TTFT
 `AIHostSyntheticCanaryFailed` with exit 0. This verifies the installed
 canary against the live gateway for D481 and D482.
 
+## Installed tuning drift and CPU helper verification on 17 December 2026
+
+`playbooks/drift-check.yml --tags tuning` ran with
+`os_tuning_apply_mutations=false` on both hosts with rc 0 and
+`changed=0`: T5820 `ok=41 skipped=27`, MS-S1 `ok=39 skipped=29`.
+Installed fragments reported T5820 `os_tuning_profile=PASS`,
+`os_tuning_governor=PASS`, `os_tuning_sysctl=PASS`, `os_tuning_thp=PASS`,
+`os_tuning_pcie_aspm=PASS`, `numa_topology=PASS`; MS-S1 reported
+`os_tuning_profile=PASS` and `numa_topology=PASS` with unmanaged checks
+honestly `NOT_APPLICABLE`. Both installed collector and CPU helper hashes
+matched `acb4d238...` and `5eca468c...`.
+
+The installed CPU helper on T5820 with
+`--validate --governor performance --epp performance` returned
+`status=matched, changed=0, mismatched=[], cpu_count=8`. The tracked
+kernel manifest validator returned `Validation passed: 3 files verified`.
+This covers D086, D087, D088, D092, D094 and D095; live mutation/drift
+scenarios for D089, D090, D091 and D093 remain open.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1587,16 +1606,16 @@ canary against the live gateway for D481 and D482.
 | D083 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/hardware_inventory/files/collect_hardware.py:81–82 evaluates every current BAR size. See tests/test_hardware_validation.py test_rebar_uses_all_current_sizes. Implementation `18c29c7`. Regression file `5901beb`. |
 | D084 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/hardware_inventory/files/collect_hardware.py:52–70 limits link exemptions to approved integrated devices. See tests/test_hardware_validation.py test_integrated_gpu_link_exemption. Implementation `18c29c7`. Regression file `5901beb`. |
 | D085 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/hardware_inventory/files/collect_hardware.py:266–270 and 371 requires complete and consistent bound driver observations. See tests/test_hardware_validation.py test_driver_provenance_uses_bound_module. Implementation `18c29c7`. Regression file `5901beb`. |
-| D086 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/emit_checks.yml:48–64 evaluates live sysctl values. See tests/test_tuning_contract.py test_tuning_checks_from_live_values. Implementation `99f9917`. |
-| D087 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/files/set_cpu_power.py:109 prioritizes governor errors and drift over unsupported EPP. See tests/test_tuning_contract.py test_cpu_power_exit_priority. Implementation `99f9917`. |
-| D088 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/files/set_cpu_power.py:21–37 and roles/os_tuning/files/collect_telemetry.py:50–63 use online CPUs and reject reversed ranges. See tests/test_tuning_contract.py test_all_online_governors, test_power_helper_uses_kernel_online_set and test_tuning_checks_from_live_values. Implementation `99f9917`. |
+| D086 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/emit_checks.yml:48–64 evaluates live sysctl values. See tests/test_tuning_contract.py test_tuning_checks_from_live_values. Implementation `99f9917`. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
+| D087 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/files/set_cpu_power.py:109 prioritizes governor errors and drift over unsupported EPP. See tests/test_tuning_contract.py test_cpu_power_exit_priority. Implementation `99f9917`. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
+| D088 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/files/set_cpu_power.py:21–37 and roles/os_tuning/files/collect_telemetry.py:50–63 use online CPUs and reject reversed ranges. See tests/test_tuning_contract.py test_all_online_governors, test_power_helper_uses_kernel_online_set and test_tuning_checks_from_live_values. Implementation `99f9917`. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
 | D089 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/main.yml:152 refreshes before reporting. See tests/test_tuning_contract.py test_tuning_order_and_stable_numa. Implementation `99f9917`. |
 | D090 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/main.yml:193–201 preserves the original NUMA fingerprint. See tests/test_tuning_contract.py test_persistent_numa_drift_never_promotes_itself. Implementation `99f9917`. |
 | D091 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/files/set_cpu_power.py:83–109 retains changes across attributes. See tests/test_tuning_contract.py test_single_power_change_survives_matching_attribute. Implementation `99f9917`. |
-| D092 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/safety_gates.yml:8–13 requires sufficient observed memory. roles/os_tuning/files/collect_telemetry.py:204–222 validates MemTotal before conversion without rounding. See tests/test_tuning_contract.py test_hugepage_capacity_requires_observations and test_capacity_uses_exact_kernel_memory. Implementation `99f9917`. |
+| D092 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/safety_gates.yml:8–13 requires sufficient observed memory. roles/os_tuning/files/collect_telemetry.py:204–222 validates MemTotal before conversion without rounding. See tests/test_tuning_contract.py test_hugepage_capacity_requires_observations and test_capacity_uses_exact_kernel_memory. Implementation `99f9917`. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
 | D093 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/main.yml:25 checks kernel drift before enforcement. See tests/test_tuning_contract.py test_tuning_order_and_stable_numa. Implementation `99f9917`. |
-| D094 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/emit_checks.yml:35–43 checks HugeTLB size and count. See tests/test_tuning_contract.py test_tuning_checks_from_live_values. Implementation `99f9917`. |
-| D095 | [B13](2026-12-15-b13-host-validation.md) | Local pass kernel/checksums/validate_checksums.py:55 rejects empty manifests. See tests/test_tuning_contract.py test_empty_kernel_checksums_fail. Implementation `99f9917`. |
+| D094 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/emit_checks.yml:35–43 checks HugeTLB size and count. See tests/test_tuning_contract.py test_tuning_checks_from_live_values. Implementation `99f9917`. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
+| D095 | [B13](2026-12-15-b13-host-validation.md) | Local pass kernel/checksums/validate_checksums.py:55 rejects empty manifests. See tests/test_tuning_contract.py test_empty_kernel_checksums_fail. Implementation `99f9917`. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
 | D197 | [B13](2026-12-15-b13-host-validation.md) | Local pass playbooks/commission.yml:169–198 verifies the second baseline pass including handlers. See tests/test_validation_aggregation.py test_baseline_checkpoint_requires_unchanged_second_run. Implementation `283de21`. Updated test snapshot `af0840c3`. |
 | D198 | [B13](2026-12-15-b13-host-validation.md) | Local pass playbooks/commission.yml:280–290 and 330–339 fail on a pending OMIX reboot. See tests/test_validation_aggregation.py test_reboot_marker_stops_commissioning. Implementation `283de21`. Updated test snapshot `af0840c3`. |
 | D199 | [B13](2026-12-15-b13-host-validation.md) | Local pass playbooks/commission.yml:490–493 and 556–559 clear previous runtime results before qualification and lines 535–542 and 621–627 require successful command results. See tests/test_validation_aggregation.py test_commission_drops_previous_runtime_results. Implementation `283de21`. Pinned results rejected in `c002e0a`, `test_commission_rejects_pinned_results`. |
@@ -3710,7 +3729,7 @@ acceptance is documented in the B12 specification at lines 444–455.
 | D032–D035 D213–D216 | Host baseline, network and storage | Compare intended device and network state. Replay destructive paths only on disposable devices. |
 | D077–D085 D197–D212 D067–D068 D070–D071 D076 | Inventory and validation | Verify installed collector, classifier and aggregation logic against current local worker inventory and fresh observations. |
 | D086–D094 | OS tuning | Check applicable host controls, effective values and idempotence. |
-| D095 | Kernel manifest validator | No running service. Require a nonempty verified manifest before kernel use. |
+| D095 | Kernel manifest validator | No running service. Require a nonempty verified manifest before kernel use. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
 | D168–D172 | SYCL role | Check applicable device, binary, launch options and model identity without displacing active workers. |
 | D173–D179 | Model registry | Confirm artifact path, size, stamp and retention checks on the managed source. Use isolated pruning fixtures. |
 | D013–D014 D026 D031 D230–D235 D326–D335 | Gateway eligibility | Confirm current health, admission and peer selection using both accepted gateways. |
