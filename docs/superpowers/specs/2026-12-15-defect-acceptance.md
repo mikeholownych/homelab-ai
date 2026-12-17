@@ -1486,6 +1486,20 @@ The saved slot file `b0-live-minicpm5-gpu0-419eb0a346bb.bin` exists at
 local role guard tests for failed saves and the ASGI 502/503 mappings
 already recorded, this closes live propagation evidence for D419.
 
+## Live T5820 Strata GPU 1 drain and restart on 17 December 2026
+
+With the installed Strata restart-pending marker set, the legacy
+`strata_worker` role path ran on T5820 and completed `ok=38 changed=2
+failed=0`: it previewed config/profile/unit, drained
+`b0-live-strata-deep-worker` through the gateway, verified idle, restarted
+`aihost-strata-worker`, passed the bounded API readiness check after one
+retry, cleared the marker, verified fresh healthy telemetry with
+unchanged drain ownership, and readmitted the worker. Strata PID changed
+from `716954` to `2830444`; the marker is absent; gateway strict health
+returned HTTP 200, `ready=true`, 3 available workers, with
+`b0-live-strata-deep-worker` `healthy/active`. This closes live evidence
+for D160, D161 and D162.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1674,9 +1688,9 @@ already recorded, this closes live propagation evidence for D419.
 | D037 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/inference_service/tasks/main.yml:39–103,145–201. Baseline omitted credential-only changes. A pending file now keeps the rotated worker in the restart set across an interruption. Successful starts clear it. See tests/test_single_host_qualification.py `test_worker_rotation_restart_set`. Implementation `34582b1`. Current test file snapshot `8b1c3d4`. |
 | D038 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/inference_service/tasks/main.yml:2–24,202–246. Baseline accepted four invalid model responses. Both served-model-name forms now pass role validation. Probes require HTTP 200 and an exact ID. See tests/test_single_host_qualification.py `test_worker_model_arguments_pass_role_validation`, `test_worker_probe_requires_exact_id`, `test_worker_probe_http_status`, `test_worker_probe_respects_wait_opt_out`. Implementation `34582b1`. Regression added in `8b1c3d4`. Updated test snapshot `6777a8bb`. |
 | D039 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/inference_service/tasks/main.yml:104–129. Baseline suppressed stop errors. Simulated inspection and stop failures now preserve the temporary unit. Successful retirement removes it. See tests/test_single_host_qualification.py `test_retirement_propagates_stop_failure`, `test_retirement_skips_only_absent_inactive_units`, `test_retirement_failure_keeps_unit_on_disk`. Implementation `34582b1`. |
-| D160 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/strata_worker/tasks/main.yml:18–20 excludes disabled, stopped and absent instances. See tests/test_strata_worker_contract.py test_strata_worker_supports_instances_and_keeps_legacy_dispatch. Implementation `d59de5f`. |
-| D161 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/strata_worker/tasks/instance.yml:67–151,175–180,209–214 preserves all originals on failed drain and retries interrupted restarts. See tests/test_strata_worker_contract.py test_strata_artifacts_are_only_previewed_before_drain and test_strata_transition_recovery. Implementation `d59de5f`. |
-| D162 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/strata_worker/tasks/instance.yml:182–215 schedules eight attempts spanning 903 seconds for a 900-second allowance. See tests/test_strata_worker_contract.py test_strata_worker_instance_isolates_unit_paths_ports_and_engine_args, test_strata_readiness_matches_installed_profile and test_strata_route_matches_profile_before_transition. Implementation `d59de5f`. Updated test snapshot `f41dd920`. |
+| D160 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/strata_worker/tasks/main.yml:18–20 excludes disabled, stopped and absent instances. See tests/test_strata_worker_contract.py test_strata_worker_supports_instances_and_keeps_legacy_dispatch. Implementation `d59de5f`. Live T5820 Strata drain, restart, readiness and readmission passed 17 Dec 2026. |
+| D161 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/strata_worker/tasks/instance.yml:67–151,175–180,209–214 preserves all originals on failed drain and retries interrupted restarts. See tests/test_strata_worker_contract.py test_strata_artifacts_are_only_previewed_before_drain and test_strata_transition_recovery. Implementation `d59de5f`. Live T5820 Strata drain, restart, readiness and readmission passed 17 Dec 2026. |
+| D162 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/strata_worker/tasks/instance.yml:182–215 schedules eight attempts spanning 903 seconds for a 900-second allowance. See tests/test_strata_worker_contract.py test_strata_worker_instance_isolates_unit_paths_ports_and_engine_args, test_strata_readiness_matches_installed_profile and test_strata_route_matches_profile_before_transition. Implementation `d59de5f`. Updated test snapshot `f41dd920`. Live T5820 Strata drain, restart, readiness and readmission passed 17 Dec 2026. |
 | D163 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:70 requires drain despite missing token. See tests/test_worker_drain_contract.py test_missing_token_cannot_skip_required_assertion. Implementation `9f59471`. Live missing-token drain assertion aborted before mutation with unchanged GPU0 PID 17 Dec 2026. |
 | D164 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:244 binds readmission to original drain stamp. See tests/test_worker_drain_contract.py test_conditional_readmission_rechecks_stamp_at_mutation, test_conditional_readmission_checks_shared_drain, test_replacement_drain_survives_stale_gateway. Implementation `9f59471`. Live drained GPU 0 restart with drain stamp ownership and idle checks passed 17 Dec 2026. |
 | D165 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:5,177 retries key restart after interruption (main.yml:148). See tests/test_worker_drain_contract.py test_worker_restart_includes_only_its_own_key_and_unit_changes, test_worker_blank_key_is_regenerated, test_key_restart_survives_interruption. Implementation `9f59471`. |

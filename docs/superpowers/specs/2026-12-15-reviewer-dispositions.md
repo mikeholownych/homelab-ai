@@ -194,9 +194,9 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D037 | B11 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D038 | B11 | Accepted — verified in recorded scope | — | — | 4 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D039 | B11 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D160 | B11 | Conditional — production acceptance open | — | live worker drain/restart/retirement acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D161 | B11 | Conditional — production acceptance open | — | live worker drain/restart/retirement acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D162 | B11 | Conditional — production acceptance open | — | live worker drain/restart/retirement acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D160 | B11 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D161 | B11 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D162 | B11 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D163 | B11 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D164 | B11 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D165 | B11 | Conditional — production acceptance open | — | live worker drain/restart/retirement acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
