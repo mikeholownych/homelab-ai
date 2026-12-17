@@ -1288,6 +1288,20 @@ and exact READY stop responses with zero reasoning for
 No candidate swap or restoration ran; fresh restoration receipt
 acceptance remains open.
 
+## T5820 timer-fired scheduled reconciliation receipt on 17 December 2026
+
+`aihost-reconcile.timer` triggered T5820 reconciliation at 13:02 UTC
+against installed snapshot `393ca0b49028d6ccdb715e810b0f49985427c6c9`.
+Receipt `ai-5820-01/2026-12-17T130216Z` passed
+`sha256sum --strict --check SHA256SUMS` for `ansible-run.json`,
+`ansible.log` and `manifest.json`. The manifest reported
+`finalization.state=complete`, `git_sha=393ca0b4...`, non-simulated run,
+lock status `acquired`, `exit_code=0`, and recap
+`ok=244 changed=3 failed=0 unreachable=0`. The MS-S1 timer fired at
+13:33 UTC and its service was still active at the measurement boundary
+(`Active: activating`), so no competing candidate transaction was
+started.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1354,7 +1368,7 @@ acceptance remains open.
 | D101 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_execution_metadata_must_prove_success` rejects omitted, boolean, fractional, string and negative exit codes (482–486). `test_logged_integers_do_not_mask_invalid_structured_counters` checks that rejecting a boolean counter preserves the logged integer recap at 410–414. Implementation `7857cc0`. |
 | D102 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_interrupted_initial_execution_cannot_reuse_structured_success` rejects a replacement log with execution markers but no host counters. `test_refinalization_uses_current_log` replaces successful counters with failed ones with and without supplied metadata. `test_empty_followup_recap_cannot_reuse_previous_success` rejects an empty subsequent recap (239–244,381–410). An interrupted follow-up originally passed finalization. tests/test_finalize_evidence.py:929 onward now checks play, task and handler interruptions plus completed aggregation. Implementation `7857cc0`. Earlier installed manifests matched their logs. Interrupted loop item coverage in `test_failed_loop_item_requires_subsequent_recap` at `29b46ef` awaits rollout. See `test_null_runner_recap_requires_current_log` in `510eb3e`. |
 | D103 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_execution_metadata_must_prove_success` rejects absent and unrelated limits while preserving checksums (476–479). Implementation `7857cc0`. |
-| D397 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_failed_snapshot_never_publishes_and_retry_rebuilds` confirms a prior physical checkout remains readable after publication. roles/reconcile_controller/tasks/main.yml:73–78 pins service templates to the prepared path. Installed controller snapshot replay passed 17 Dec 2026; concurrent live timer publication remains open. Implementation `004a137`. Current test file snapshot `f2dee8d`. |
+| D397 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_failed_snapshot_never_publishes_and_retry_rebuilds` confirms a prior physical checkout remains readable after publication. roles/reconcile_controller/tasks/main.yml:73–78 pins service templates to the prepared path. Installed controller snapshot replay passed 17 Dec 2026; timer-fired T5820 receipt passed 17 Dec 2026 with lock acquired; concurrent live timer contention remains open. Implementation `004a137`. Current test file snapshot `f2dee8d`. |
 | D398 | [B05](2026-12-15-b05-controller.md) | Duplicate of D098. The same failed bootstrap fixture creates an executable at the requested revision and verifies bootstrap runs again on retry. Shared coverage in `tests/test_reconcile_reload_gates.py::test_failed_snapshot_never_publishes_and_retry_rebuilds`. Implementation `004a137`. Current test file snapshot `f2dee8d`. |
 | D399 | [B05](2026-12-15-b05-controller.md) | Green locally. Same-version binary drift invalidates the build receipt before execution. The build variant of `test_failed_snapshot_never_publishes_and_retry_rebuilds` writes a matching version before failure. Retry succeeds on two different commits sharing version 1.2.3. Helper lines 59–74 require a successful locked build. Implementation `004a137`. Current test file snapshot `f2dee8d`. |
 | D400 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_runner_rejects_clean_wrong_commit_before_playbook` returns 65 before Ansible when HEAD differs from the service pin (scripts/run-ansible-snapshot:402–406). The primary service also checks HEAD before candidate recovery. The template at roles/reconcile_controller/templates/aihost-reconcile.service.j2:19 rejects drift before recovery. See `test_primary_rejects_wrong_head_before_candidate_recovery`. Implementation `004a137`. |

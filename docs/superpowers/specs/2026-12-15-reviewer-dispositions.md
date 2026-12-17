@@ -72,7 +72,7 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D101 | B05 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D102 | B05 | Accepted — verified in recorded scope | — | — | 5 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D103 | B05 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D397 | B05 | Conditional — production acceptance open | — | concurrent live timer publication acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D397 | B05 | Conditional — production acceptance open | — | concurrent live timer contention acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D398 | B05 | Duplicate — covered by canonical | D098 | — | 1 cited test(s); shared with canonical: test_failed_snapshot_never_publishes_and_retry_rebuilds; spec and commit refs resolve |
 | D399 | B05 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D400 | B05 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
