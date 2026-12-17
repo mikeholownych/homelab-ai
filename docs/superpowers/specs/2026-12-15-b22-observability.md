@@ -78,7 +78,8 @@ tests/test_gateway_ops.py:169–190 reproduced six false successes before the ch
 
 ### D469 worker metadata follow-up
 
-The digest must still report HTTP readiness when scheduler worker counts are missing or malformed. Before this follow-up, `digest()` converted both counts before printing readiness, so its outer exception handler reported the entire host as unavailable. Three regressions cover a missing scheduler, an empty scheduler object and a malformed count. They failed against the baseline, then passed after worker metadata was made independently optional in `scripts/aihost-status:95–108`. `/home/mike/Projects/aihost/.venv/bin/pytest tests/test_gateway_ops.py -q --tb=short` passed all 32 tests. This is local fixture evidence; the installed operator command still needs deployment and a bounded invocation check.
+
+The three regression cases failed before the change and passed afterward. `/home/mike/Projects/aihost/.venv/bin/pytest tests/test_gateway_ops.py -q --tb=short` passed all 32 tests. Commit `39d3350e` was pushed and the `aiops_status` role was applied to localhost; `~/.local/bin/aihost-status` resolves to this worktree. The bounded installed digest invocation exited 1 because T5820 returned HTTP 503 with zero of three workers available; it correctly reported MS-S1 HTTP 200 ready with one of one worker available. Thus installed command delivery is confirmed, while T5820 readiness remains a live operational issue outside this change.
 
 D467 and D468 require independent replays for missing evidence, 51 terminal errors, and a recovered provider attempt alongside one terminal failure. Missing storage must not short-circuit either count assertion.
 
