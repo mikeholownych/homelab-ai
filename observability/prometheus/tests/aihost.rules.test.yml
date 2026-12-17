@@ -334,11 +334,11 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, service: observability, instance: ai-5820-01}
             exp_annotations:
-              summary: "Gateway /metrics bridge scrape failed on ai-5820-01"
-              description: "The textfile bridge ran but could not collect valid gateway metrics on ai-5820-01."
+              summary: "Gateway metrics bridge failed or is stale on ai-5820-01"
+              description: "Gateway /metrics bridge scrape is failing or its timestamp is older than 60s on ai-5820-01."
               current_value: "0"
-              threshold: "0"
-              runbook_hint: "Check localhost gateway 8010 /metrics auth and aihost-metrics logs"
+              threshold: "60s or scrape_success=0"
+              runbook_hint: "Check aihost-gateway-metrics.timer, localhost gateway 8010 /metrics auth and bridge logs"
 
   - name: overlapping GPU and worker labels preserve host isolation
     interval: 1m

@@ -1020,6 +1020,27 @@ class OrchestratorRuntime:
                              "source": "client_reported"})
             return rows
 
+    def _bounded_model_label(self, model: str | None) -> str:
+        """Map raw request model strings into the bounded known-model label space."""
+        if not isinstance(model, str) or not model:
+            return "unknown"
+        known: set[str] = set()
+        router = getattr(self, "router", None)
+        if router is not None:
+            known.update((getattr(router, "alias_specs", {}) or {}).keys())
+            for rule in getattr(router, "rules", []) or []:
+                known.update(getattr(rule, "models", ()) or ())
+        try:
+            known.update(self.registry.public_models())
+        except AttributeError:
+            pass
+        for record in self.registry.snapshot():
+            for key in ("public_model_id", "model_id", "remote_model_id"):
+                value = record.get(key)
+                if isinstance(value, str) and value:
+                    known.add(value)
+        return model if model in known else "unknown"
+
     def _remember(self, request_id: str, entry: dict[str, Any]) -> None:
         with self._outcome_lock:
             self._outcome_index.setdefault((entry["client_id"], request_id), entry)
@@ -1582,7 +1603,7 @@ class OrchestratorRuntime:
             metadata: dict[str, Any] = {}
             cached_resp = self.cache.get(cache_key, metadata=metadata)
             if cached_resp is not None:
-                self.metrics.gateway_cache_hits_total.inc(model=public_model or "unknown")
+                self.metrics.gateway_cache_hits_total.inc(model=self._bounded_model_label(public_model))
                 self.metrics.inference_requests_total.inc(status="cached")
                 headers = {
                     **metadata["headers"],
@@ -1617,7 +1638,7 @@ class OrchestratorRuntime:
                     "cached": True,
                 }
             else:
-                self.metrics.gateway_cache_misses_total.inc(model=public_model or "unknown")
+                self.metrics.gateway_cache_misses_total.inc(model=self._bounded_model_label(public_model))
                 if self.tracer is not None:
                     self.tracer.record_span(Span("cache", trace_context.trace_id, os.urandom(8).hex(), trace_context.span_id, attributes={"aihost.cache.status": "MISS", "model": public_model or "unknown"}))
         else:

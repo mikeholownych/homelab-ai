@@ -122,6 +122,8 @@
   loop:
     - { src: "aihost-metrics.service.j2", dest: "{{ monitoring_metrics_service_path }}" }
     - { src: "aihost-metrics.timer.j2", dest: "{{ monitoring_metrics_timer_path }}" }
+    - { src: "aihost-gateway-metrics.service.j2", dest: "{{ monitoring_gateway_metrics_service_path }}" }
+    - { src: "aihost-gateway-metrics.timer.j2", dest: "{{ monitoring_gateway_metrics_timer_path }}" }
   register: monitoring_metrics_units
   when: monitoring_metrics_textfile_enabled | bool
   notify: Reload monitoring daemon
@@ -135,6 +137,18 @@
     state: "{{ 'started' if (monitoring_metrics_textfile_enabled | bool) else 'stopped' }}"
   when:
     - monitoring_metrics_textfile_enabled | bool
+    - not ansible_check_mode
+  tags: [monitoring, telemetry]
+
+- name: Establish lightweight gateway metrics timer state
+  ansible.builtin.systemd_service:
+    name: aihost-gateway-metrics.timer
+    daemon_reload: "{{ monitoring_metrics_units.changed | default(false) | bool }}"
+    enabled: "{{ (monitoring_metrics_textfile_enabled | bool) and (monitoring_gateway_metrics_enabled | bool) }}"
+    state: "{{ 'restarted' if (monitoring_metrics_units.changed | default(false) | bool) else 'started' }}"
+  when:
+    - monitoring_metrics_textfile_enabled | bool
+    - monitoring_gateway_metrics_enabled | bool
     - not ansible_check_mode
   tags: [monitoring, telemetry]
 

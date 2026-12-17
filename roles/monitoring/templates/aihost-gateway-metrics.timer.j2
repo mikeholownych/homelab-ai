@@ -1,0 +1,10 @@
+[Unit]
+Description=aihost lightweight gateway textfile metrics schedule
+
+[Timer]
+OnBootSec=10s
+OnUnitInactiveSec={{ monitoring_gateway_metrics_interval }}
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

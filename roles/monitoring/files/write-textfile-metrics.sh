@@ -5,6 +5,12 @@
 # guardrail. Runs via aihost-metrics.timer.
 set -eu
 
+MODE="${1:-all}"
+case "$MODE" in
+    all|gateway) ;;
+    *) printf "usage: %s [all|gateway]\n" "$0" >&2; exit 2 ;;
+esac
+
 # Installed via copy, so no Jinja markers here: runtime values come from the
 # role-templated config file with safe defaults when it is absent.
 ENV_FILE="${AIHOST_MONITORING_ENV:-/etc/local-ai/monitoring.env}"
@@ -40,6 +46,7 @@ PCI_ROOT="${AIHOST_PCI_ROOT:-/sys/bus/pci/devices}"
 # Prometheus label values must be plain and stable: keep [A-Za-z0-9_./:-] only.
 lbl() { printf '%s' "$1" | tr -c 'A-Za-z0-9_./:-' '_'; }
 
+if [ "$MODE" = "all" ]; then
 max_c=""
 sev=0
 trigger=""
@@ -485,6 +492,7 @@ family() { # family <name> <type> <help> <lines>: a family is emitted only when 
 } >"$TMP"
 
 mv "$TMP" "$OUT_FILE"
+fi
 
 # Bridge local orchestrator gateway metrics into textfile collection when available.
 GATEWAY_METRICS_URL="${MONITORING_GATEWAY_METRICS_URL:-http://127.0.0.1:8010/metrics}"
@@ -516,6 +524,9 @@ fi
     echo "# HELP aihost_gateway_metrics_scrape_success Whether the local gateway returned metrics."
     echo "# TYPE aihost_gateway_metrics_scrape_success gauge"
     echo "aihost_gateway_metrics_scrape_success $gateway_success"
+    echo "# HELP aihost_gateway_metrics_last_success_timestamp_seconds Unix time of the latest gateway metrics bridge attempt."
+    echo "# TYPE aihost_gateway_metrics_last_success_timestamp_seconds gauge"
+    echo "aihost_gateway_metrics_last_success_timestamp_seconds $(date +%s)"
 } >>"$TMP_GW"
 mv "$TMP_GW" "$GATEWAY_FILE"
 

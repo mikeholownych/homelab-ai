@@ -798,3 +798,11 @@ def test_blank_recovery_command_is_inactive(tmp_path, monkeypatch):
     assert runtime.health.recover_worker("w1")["triggered"] is False
     launch.assert_not_called()
     observer.assert_not_called()
+
+
+def test_bounded_model_label_rejects_arbitrary_cache_model_strings(tmp_path):
+    runtime = single_worker_runtime(tmp_path)
+    assert runtime._bounded_model_label("engineering/w1") == "engineering/w1"
+    assert runtime._bounded_model_label("model/w1") == "model/w1"
+    assert runtime._bounded_model_label("arbitrary-user-supplied-model") == "unknown"
+    assert runtime._bounded_model_label(None) == "unknown"

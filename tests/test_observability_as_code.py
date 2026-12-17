@@ -525,3 +525,44 @@ def test_rules_file_matches_deployed_template_and_promtool_drift_check():
     if have_promtool:
         checked = subprocess.run([PROMTOOL, "check", "rules", str(RULES)], capture_output=True, text=True)
         assert checked.returncode == 0, checked.stdout + checked.stderr
+
+
+def test_alloy_fast_gateway_and_slow_host_scrape_split():
+    template = (ROOT / "roles/observability/templates/config.alloy.j2").read_text()
+    env = jinja2.Environment()
+    env.filters["bool"] = bool
+    rendered = env.from_string(template).render(
+        observability_scrape_aihost_enabled=True,
+        observability_scrape_aihost_endpoint="10.0.8.5:9100",
+        observability_aihost_instance="ai-5820-01",
+        observability_scrape_aihost_extra_targets=[{"endpoint": "10.0.8.6:9100", "instance": "ai-ms-s1-max-01"}],
+        observability_alloy_http_port=12345,
+        observability_vm_http_port=8428,
+        observability_vmalert_http_port=8880,
+        observability_loki_enabled=False,
+        observability_tempo_enabled=False,
+        observability_vllm_scrape_enabled=False,
+        observability_textfile_metrics_dir="/var/lib/local-ai/metrics",
+    )
+    assert 'prometheus.scrape "aihost"' in rendered
+    assert 'prometheus.scrape "aihost_gateway"' in rendered
+    blocks = {name: rendered.split(f'prometheus.scrape "{name}"', 1)[1].split("\n}", 1)[0]
+              for name in ("aihost", "aihost_gateway", "observability_self")}
+    assert 'scrape_interval = "30s"' in blocks["aihost"]
+    assert 'scrape_interval = "10s"' in blocks["aihost_gateway"]
+    assert 'scrape_interval = "60s"' in blocks["observability_self"]
+    assert 'action        = "keep"' in blocks["aihost"] and 'action        = "keep"' in blocks["aihost_gateway"]
+    assert 'metric_relabel_configs' in blocks["aihost"]
+    assert 'metric_relabel_configs' in blocks["aihost_gateway"]
+    host_keep = blocks["aihost"].split('regex         = "', 1)[1].split('"', 1)[0]
+    gateway_keep = blocks["aihost_gateway"].split('regex         = "', 1)[1].split('"', 1)[0]
+    assert re.fullmatch(host_keep, "aihost_gpu_vram_used_bytes")
+    assert re.fullmatch(host_keep, "node_cpu_seconds_total")
+    assert not re.fullmatch(host_keep, "aihost_inference_completions_total")
+    assert not re.fullmatch(host_keep, "loom_serve_model_active_requests")
+    assert re.fullmatch(gateway_keep, "aihost_inference_completions_total")
+    assert re.fullmatch(gateway_keep, "aihost_worker_health_status")
+    assert re.fullmatch(gateway_keep, "aihost_gateway_metrics_last_success_timestamp_seconds")
+    assert re.fullmatch(gateway_keep, "loom_serve_model_active_requests")
+    assert not re.fullmatch(gateway_keep, "aihost_gpu_vram_used_bytes")
+    assert not re.fullmatch(gateway_keep, "node_cpu_seconds_total")

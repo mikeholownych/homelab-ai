@@ -83,18 +83,13 @@ groups:
       expr: sum by (gpu, bdf, instance) (aihost_gpu_vram_used_bytes) / sum by (gpu,
         bdf, instance) (aihost_gpu_vram_total_bytes > 0)
     - record: aihost:moe_expert_cache_hit_ratio:rate5m
-      expr: >-
-        (sum by (instance, worker_id, model) (rate(homelab_ai_moe_expert_cache_hits_total[5m]))
-        or (0 * sum by (instance, worker_id, model) (rate(homelab_ai_moe_expert_cache_misses_total[5m]))))
-        / (sum by (instance, worker_id, model) (
-          rate(homelab_ai_moe_expert_cache_hits_total[5m])
-          + rate(homelab_ai_moe_expert_cache_misses_total[5m])
-        ) > 0)
+      expr: "(sum by (instance, worker_id, model) (rate(homelab_ai_moe_expert_cache_hits_total[5m]))\
+        \ or (0 * sum by (instance, worker_id, model) (rate(homelab_ai_moe_expert_cache_misses_total[5m]))))\
+        \ / (sum by (instance, worker_id, model) (\n  rate(homelab_ai_moe_expert_cache_hits_total[5m])\n\
+        \  + rate(homelab_ai_moe_expert_cache_misses_total[5m])\n) > 0)"
     - record: aihost:nvme_expert_read_latency_seconds:p95_5m
-      expr: >-
-        histogram_quantile(0.95,
-          sum by (instance, worker_id, role, model, le) (
-            rate(homelab_ai_nvme_expert_read_latency_seconds_bucket[5m])))
+      expr: "histogram_quantile(0.95,\n  sum by (instance, worker_id, role, model, le)\
+        \ (\n    rate(homelab_ai_nvme_expert_read_latency_seconds_bucket[5m])))"
     - record: aihost:cpu_core_busy_ratio:rate5m
       expr: 1 - rate(node_cpu_seconds_total{mode="idle"}[5m])
     - record: aihost:cpu_busiest_core_ratio:rate5m
@@ -258,7 +253,7 @@ groups:
         runbook_hint: Check gateway service and activation recovery; verify workers
           remain reachable
     - alert: AihostTargetDown
-      expr: up{job="aihost"} == 0
+      expr: min by (instance, job) (up{job=~"aihost(_gateway)?"}) == 0
       for: 1m
       labels:
         severity: critical
@@ -266,7 +261,7 @@ groups:
       annotations:
         summary: aihost telemetry target is unreachable
         description: Alloy cannot scrape node_exporter on aihost ({{ $labels.instance
-          }}).
+          }} job {{ $labels.job }}).
         current_value: '{{ $value }}'
         threshold: up==0
         runbook_hint: Check node_exporter and network path to {{ $labels.instance }}
@@ -297,18 +292,18 @@ groups:
         threshold: 15%
         runbook_hint: Free disk space or expand the root filesystem
     - alert: AihostMetricsFileStale
-      expr: time() - aihost_metrics_last_success_timestamp_seconds > 300 or (up{job="aihost"}
+      expr: time() - aihost_metrics_last_success_timestamp_seconds > 180 or (up{job="aihost"}
         == 1 unless on (instance) aihost_metrics_last_success_timestamp_seconds)
-      for: 5m
+      for: 2m
       labels:
         severity: warning
         service: observability
       annotations:
-        summary: Host GPU and appliance telemetry has not refreshed for >5m
+        summary: Host GPU and appliance telemetry has not refreshed for >3m
         description: aihost-metrics.timer runs every minute; metrics timestamp is stale
-          on {{ $labels.instance }}.
+          (>180s) on {{ $labels.instance }}.
         current_value: '{{ $value }}'
-        threshold: 300s
+        threshold: 180s
         runbook_hint: Check aihost-metrics.timer/service and textfile path on {{ $labels.instance
           }}
     - alert: AihostWorkerUnhealthy
@@ -591,19 +586,20 @@ groups:
         runbook_hint: Check leaked engine process, GPU driver state and worker active_run
           metrics
     - alert: AihostGatewayMetricsScrapeFailed
-      expr: aihost_gateway_metrics_scrape_success == 0
+      expr: aihost_gateway_metrics_scrape_success == 0 or (time() - aihost_gateway_metrics_last_success_timestamp_seconds
+        > 60) or (up{job="aihost"} == 1 unless on (instance) aihost_gateway_metrics_last_success_timestamp_seconds)
       for: 2m
       labels:
         severity: warning
         service: observability
       annotations:
-        summary: Gateway /metrics bridge scrape failed on {{ $labels.instance }}
-        description: The textfile bridge ran but could not collect valid gateway metrics
-          on {{ $labels.instance }}.
+        summary: Gateway metrics bridge failed or is stale on {{ $labels.instance }}
+        description: Gateway /metrics bridge scrape is failing or its timestamp is older
+          than 60s on {{ $labels.instance }}.
         current_value: '{{ $value }}'
-        threshold: '0'
-        runbook_hint: Check localhost gateway 8010 /metrics auth and aihost-metrics
-          logs
+        threshold: 60s or scrape_success=0
+        runbook_hint: Check aihost-gateway-metrics.timer, localhost gateway 8010 /metrics
+          auth and bridge logs
     - alert: AihostSyntheticCanaryStale
       expr: time() - max_over_time(aihost_synthetic_canary_last_success_timestamp_seconds[30m])
         > 1200 or absent(aihost_synthetic_canary_last_success_timestamp_seconds)

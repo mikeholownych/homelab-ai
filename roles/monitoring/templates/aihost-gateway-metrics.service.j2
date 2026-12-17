@@ -1,0 +1,9 @@
+[Unit]
+Description=aihost lightweight gateway/hrx textfile metrics writer
+OnFailure=aihost-alert@%n
+
+[Service]
+Type=oneshot
+ExecStart={{ monitoring_metrics_script_path }} gateway
+Nice=10
+IOSchedulingClass=idle

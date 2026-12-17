@@ -501,3 +501,43 @@ def test_invalid_gpu_limit_uses_configured_thresholds(tmp_path):
     assert "aihost_gpu_thermal_severity 2" in text
     assert "aihost_gpu_temperature_limit_celsius{" not in text
     assert "state=critical" in (tmp_path / "alerts/alerts.log").read_text()
+
+
+def test_gateway_only_mode_is_lightweight_and_emits_fresh_timestamp(tmp_path):
+    out = tmp_path / "metrics"
+    env_file = tmp_path / "monitoring.env"
+    env_file.write_text(
+        f"MONITORING_METRICS_TEXTFILE_DIR={out}\nMONITORING_LOG_DIR={tmp_path}/log\n"
+        f"MONITORING_ALERT_LOG_DIR={tmp_path}/alerts\nMONITORING_GPU_TEMP_STATE_DIR={tmp_path}/state\n"
+    )
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    mock = bin_dir / "curl"
+    mock.write_text(
+        '#!/bin/sh\n'
+        'case "$*" in\n'
+        '  *127.0.0.1:8010/metrics*)\n'
+        '    printf "# HELP aihost_worker_health_status Worker health.\\n# TYPE aihost_worker_health_status gauge\\naihost_worker_health_status{worker_id=\\"w1\\"} 1\\n" ;;\n'
+        '  *) exit 22 ;;\n'
+        'esac\n'
+    )
+    mock.chmod(0o755)
+    # Deliberately point the hardware roots at paths that do not exist: gateway-only must not scan them.
+    empty = tmp_path / "missing-hw"
+    subprocess.run(
+        ["sh", str(SCRIPT), "gateway"], check=True, capture_output=True, text=True,
+        env={**os.environ, "AIHOST_MONITORING_ENV": str(env_file), "AIHOST_HWMON_ROOT": str(empty),
+             "AIHOST_PCI_ROOT": str(empty), "AIHOST_PROC_ROOT": str(empty),
+             "PATH": f"{bin_dir}:{os.environ['PATH']}"},
+    )
+    assert not (out / "gpu.prom").exists()
+    gateway = (out / "gateway.prom").read_text()
+    validate_exposition(gateway)
+    assert "aihost_gateway_metrics_scrape_success 1" in gateway
+    assert "aihost_gateway_metrics_last_success_timestamp_seconds " in gateway
+    assert 'aihost_worker_health_status{worker_id="w1"} 1' in gateway
+    bad = subprocess.run(
+        ["sh", str(SCRIPT), "unsupported"], capture_output=True, text=True,
+        env={**os.environ, "AIHOST_MONITORING_ENV": str(env_file)},
+    )
+    assert bad.returncode == 2

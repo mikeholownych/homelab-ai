@@ -1,0 +1,52 @@
+---
+# Validate and install the Alloy scrape configuration on an already commissioned stack.
+- name: Allocate temporary Alloy config for validation
+  ansible.builtin.tempfile:
+    state: file
+    suffix: .config.alloy
+  register: observability_alloy_validate_file
+  when: not ansible_check_mode
+
+- name: Validate and install Alloy configuration
+  block:
+    - name: Render Alloy configuration for validation
+      ansible.builtin.template:
+        src: config.alloy.j2
+        dest: "{{ observability_alloy_validate_file.path }}"
+        owner: root
+        group: root
+        mode: "0600"
+      when: not ansible_check_mode
+
+    - name: Validate rendered Alloy configuration
+      ansible.builtin.command:
+        argv:
+          - "{{ observability_install_root }}/bin/alloy"
+          - validate
+          - "{{ observability_alloy_validate_file.path }}"
+      changed_when: false
+      when: not ansible_check_mode
+  always:
+    - name: Remove temporary Alloy validation config
+      ansible.builtin.file:
+        path: "{{ observability_alloy_validate_file.path }}"
+        state: absent
+      when:
+        - observability_alloy_validate_file.path is defined
+
+- name: Install validated Alloy configuration
+  ansible.builtin.template:
+    src: config.alloy.j2
+    dest: "{{ observability_config_dir }}/alloy/config.alloy"
+    owner: root
+    group: root
+    mode: "0640"
+  register: observability_alloy_config
+
+- name: Reload Alloy after configuration update
+  ansible.builtin.systemd_service:
+    name: aihost-observability-alloy.service
+    state: restarted
+  when:
+    - not ansible_check_mode
+    - observability_alloy_config.changed
