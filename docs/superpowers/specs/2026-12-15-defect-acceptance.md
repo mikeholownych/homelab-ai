@@ -1755,6 +1755,21 @@ and that the production run's `--tags omix` shortcut is non-blocking because
 the fail task, `any_errors_fatal: true` and
 `test_reboot_marker_stops_commissioning` prevent untagged later phases.
 
+
+### Controlled D198 post-reboot boundary on 17 December 2026
+
+After the real pending-marker fail-stop check, the approved controlled reboot
+was executed with
+`ansible-playbook -i inventory/production/hosts.yml playbooks/reboot-verify.yml --limit ai-5820-01 --tags reboot`.
+It returned rc 0 (`ok=10 changed=3 failed=0 skipped=3`), changed boot ID
+`f8dd5cfa-3928-467f-b84f-99c220fc4cd5` to
+`44a7f527-cb98-43f5-bbfd-8f65bc8bdd64`, booted `7.0.0-48-generic` instead
+of `7.0.0-44-generic`, cleared `/var/run/reboot-required`, and verified both
+Intel B65 GPUs through post-boot hardware discovery. Gateway, GPU 0 and Strata
+returned active; after model warm-load, strict gateway health returned HTTP
+200 with `ready=true` and 3 available workers. This records the real reboot
+completion of the D198 boundary.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
