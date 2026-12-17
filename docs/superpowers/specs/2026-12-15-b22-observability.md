@@ -88,6 +88,8 @@ At `18815873`, both regression tests failed because the traversal and ownership 
 
 The installed write-path check was performed on both production gateways on 16 December 2026. An authenticated GET to one intentionally unsupported path on each host returned 404, and each database immediately recorded `(404, total=1)`. The gateway account completed a `BEGIN IMMEDIATE`/rollback probe through its service mount namespace. `/var/log/local-ai` was mode `0751`; the database was mode `0640`, owned by `aihost-gateway:aihost-gateway`. A two-minute post-probe journal query found no new persistence warning. These bounded probes did not dispatch inference. Independent per-ID review and the other D467/D468 evidence cases remain open.
 
+The supplied T5820 syslog includes three `Could not persist final HTTP error count` messages at 23:04:53, 23:04:59 and 23:05:05 UTC on 16 December. Commit `12807e97` was recorded at 23:26:12 UTC, so these are before-fix observations and do not contradict the post-deployment write-path check.
+
 D072 must also preserve rsync failure status without writing a success marker. Check null inputs and normalize repeated trailing source slashes.
 
 D072 replay against 6133646 failed on the copy action. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_operations_contract.py -q --tb=short` passed all 27 tests including null input, repeated slashes and exit 23 without a success marker. A temporary localhost Ansible play rendered the install task with ownership omitted and confirmed exact arguments through a local recorder. No evidence transfer or timer changes.
