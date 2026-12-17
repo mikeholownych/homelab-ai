@@ -1422,6 +1422,23 @@ written at 15:15, and no pending/retry files remained. This verifies live
 notification and retry behavior for D473 and D476; D474 action retry and
 the remaining notification cases stay conditional.
 
+## Live T5820 GPU 0 drain and restart on 17 December 2026
+
+The installed `llama_cpp_container` role ran against T5820 with the
+designed worker-1 restart-pending marker. An initial temporary-playbook
+run aborted safely before mutation because its relative CA path was not
+found (`Failed to drain worker1 ... HTTP status -1`; marker and worker
+unchanged). With the explicit controller CA path, the role completed
+`ok=37 changed=2 failed=0`: it drained `b0-live-minicpm5-gpu0` through
+the gateway, waited for an idle drained worker with matching drain stamp,
+saved slot state, restarted GPU 0, waited for direct healthy status,
+re-read the same idle drain after restart, restored slot state, and
+returned the worker to service with `X-AIHost-Drain-Since`. The GPU 0
+PID changed to `2735526`, the marker was cleared, and final strict health
+was HTTP 200 with `ready=true`, 3 available workers, and worker1
+`healthy/active`. This closes live evidence for D164, D417 and D418;
+remaining worker-lifecycle guards/retirement/Strata rows stay conditional.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1614,13 +1631,13 @@ the remaining notification cases stay conditional.
 | D161 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/strata_worker/tasks/instance.yml:67–151,175–180,209–214 preserves all originals on failed drain and retries interrupted restarts. See tests/test_strata_worker_contract.py test_strata_artifacts_are_only_previewed_before_drain and test_strata_transition_recovery. Implementation `d59de5f`. |
 | D162 | [B11](2026-12-15-b11-managed-services.md) | Local pass roles/strata_worker/tasks/instance.yml:182–215 schedules eight attempts spanning 903 seconds for a 900-second allowance. See tests/test_strata_worker_contract.py test_strata_worker_instance_isolates_unit_paths_ports_and_engine_args, test_strata_readiness_matches_installed_profile and test_strata_route_matches_profile_before_transition. Implementation `d59de5f`. Updated test snapshot `f41dd920`. |
 | D163 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:70 requires drain despite missing token. See tests/test_worker_drain_contract.py test_missing_token_cannot_skip_required_assertion. Implementation `9f59471`. |
-| D164 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:244 binds readmission to original drain stamp. See tests/test_worker_drain_contract.py test_conditional_readmission_rechecks_stamp_at_mutation, test_conditional_readmission_checks_shared_drain, test_replacement_drain_survives_stale_gateway. Implementation `9f59471`. |
+| D164 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:244 binds readmission to original drain stamp. See tests/test_worker_drain_contract.py test_conditional_readmission_rechecks_stamp_at_mutation, test_conditional_readmission_checks_shared_drain, test_replacement_drain_survives_stale_gateway. Implementation `9f59471`. Live drained GPU 0 restart with drain stamp ownership and idle checks passed 17 Dec 2026. |
 | D165 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:5,177 retries key restart after interruption (main.yml:148). See tests/test_worker_drain_contract.py test_worker_restart_includes_only_its_own_key_and_unit_changes, test_worker_blank_key_is_regenerated, test_key_restart_survives_interruption. Implementation `9f59471`. |
 | D166 | [B11](2026-12-15-b11-managed-services.md) | Local pass main.yml:233 blocks retirement on stop failure. See tests/test_worker_drain_contract.py test_candidate_retirement_blocks_removal_and_start_on_failure. Implementation `9f59471`. |
 | D167 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:138 disables GPU lender. See tests/test_worker_drain_contract.py test_gpu_lender_stays_disabled_until_return. Implementation `9f59471`. |
 | D416 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:70 blocks credential bypass. See tests/test_worker_drain_contract.py test_missing_token_cannot_skip_required_assertion. Implementation `9f59471`. |
-| D417 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:83 verifies idle drain before restart. See tests/test_worker_drain_contract.py test_idle_drain_required_before_and_after_restart. Implementation `9f59471`. |
-| D418 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:183 verifies idle drain after restart. See tests/test_worker_drain_contract.py test_idle_drain_required_before_and_after_restart. Implementation `9f59471`. |
+| D417 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:83 verifies idle drain before restart. See tests/test_worker_drain_contract.py test_idle_drain_required_before_and_after_restart. Implementation `9f59471`. Live drained GPU 0 restart with drain stamp ownership and idle checks passed 17 Dec 2026. |
+| D418 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:183 verifies idle drain after restart. See tests/test_worker_drain_contract.py test_idle_drain_required_before_and_after_restart. Implementation `9f59471`. Live drained GPU 0 restart with drain stamp ownership and idle checks passed 17 Dec 2026. |
 | D419 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:217 rejects failed saves and asgi.py:720 propagates failure. See tests/test_worker_drain_contract.py test_restore_requires_saved_result_for_same_worker, test_slot_route_propagates_failure. Implementation `9f59471`. |
 | D420 | [B11](2026-12-15-b11-managed-services.md) | Local pass start_worker.yml:244 preserves existing drains. See tests/test_worker_drain_contract.py test_readmission_requires_ownership_of_current_drain, test_conditional_readmission_rechecks_stamp_at_mutation. Implementation `9f59471`. |
 | D043 | [B12](2026-12-15-b12-candidate-transactions.md) | Local pass candidate_recovery.py:100–119,250 rejects empty, skipped, incomplete and failed recaps. See tests/test_candidate_recovery_transaction.py test_skipped_only_recap_is_not_execution test_recap_requires_complete_successful_counters test_no_matching_hosts_cannot_verify_restoration. Implementation `c033b9d`. Current test file snapshot `889c2b1`. Updated test snapshot `d794abca`. |
