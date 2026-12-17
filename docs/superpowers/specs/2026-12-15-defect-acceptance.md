@@ -1380,6 +1380,22 @@ with all three T5820 services active; no live incident was submitted.
 MS-S1's store returned an empty one-hour map with 34 historical 503s and
 50 retained traces. This verifies D467 and D468 live.
 
+## Live vmalert rotation and Grafana delivery on 17 December 2026
+
+`playbooks/rotate_tokens.yml --limit ai-5820-01 --tags rotate_tokens`
+with JSON `rotation_clients=["vmalert"]` and rotation ID
+`d292d293-20261217T152009Z` completed `ok=12 changed=4 failed=0`.
+The gateway staged and SIGHUP-reloaded the registry, verified the new
+identity against strict health, completed the pending reload, and
+delivered the notifier credential to Grafana. Verification showed the
+gateway `vmalert.token` digest matched `clients.json`'s vmalert
+`token_sha256`, `.reload-pending` was absent, the rotation marker ID
+matched, the new token returned HTTPS strict health HTTP 200 with
+`ready=true`, and Grafana's `monitoring.token` was byte-identical
+(root:root mode 0600) with `aihost-observability-vmalert.service`
+active. No notifier failure appeared after rotation. This closes the
+live reload and Grafana delivery acceptance for D292 and D293.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1435,8 +1451,8 @@ MS-S1's store returned an empty one-hour map with 34 historical 503s and
 | D289 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_production_worker_roster` exposed duplicate worker2 when retired llama.cpp inventory remained. roles/vault_platform_credentials/templates/platform-credentials.json.j2:16–22 now filters stopped workers of both engines, retaining llama.cpp on 8002 and Strata on 8001. Implementation `6b2a724`. |
 | D290 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_migration_rechecks_promoted_files_after_healthy_restart` verifies rollback on byte, mode or link drift. `test_rollback_uses_original_owner_and_mode` checks the original UID and GID requested on rollback, restored mode and prior bytes (156–157,182–191). Four simulated restart drift cases initially reported false recovery. After adding post-restart file checks at aihost-vault-apply-credentials.py:143–154, all 26 tests in tests/test_vault_platform_credentials.py passed. Implementation `6b2a724`. Mixed migration follow-up `886b2d8` adds `test_mixed_migration_detects_unchanged_credential_drift`. Installed replay 17 Dec 2026; see D274 and D290 installed verification replay. |
 | D291 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_migration_cleanup_preserves_reused_stage_names` and `test_migration_interruption_removes_unpublished_stage` cover name reuse and interrupted sync. `test_rollback_replace_failure_cleans_private_stage` checks cleanup after failed rollback publication. `test_metadata_failure_closes_private_file_descriptors` exposed an open descriptor on ownership failure. Both paths now share staging and close the descriptor (96–100,124–140,187–191). Implementation `6b2a724`. |
-| D292 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_rotation_cannot_acknowledge_unverified_clients` covers partial selections across current and legacy receipts including interrupted marker updates. `test_rotation_interleaving_and_replay` checks lock contention, stale completion and retry of the newer pending reload. See playbooks/files/rotate_clients.py:120–164 and playbooks/rotate_tokens.yml:103–111. `test_rotation_completion_rechecks_partial_successor` checks interrupted staging and `test_rotation_reserves_scope_before_first_token` checks partial selection after interruption. `test_rotation_retries_registry_sync_before_reload_completion` verifies retry after a failed sync. Implementation `a07afe2`, `380df07`, `78a4c9d`. |
-| D293 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_rotation_interleaving_and_replay` rejects A after B both before and after completion, preserving token bytes (playbooks/files/rotate_clients.py:101–110). Implementation `a07afe2`. |
+| D292 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_rotation_cannot_acknowledge_unverified_clients` covers partial selections across current and legacy receipts including interrupted marker updates. `test_rotation_interleaving_and_replay` checks lock contention, stale completion and retry of the newer pending reload. See playbooks/files/rotate_clients.py:120–164 and playbooks/rotate_tokens.yml:103–111. `test_rotation_completion_rechecks_partial_successor` checks interrupted staging and `test_rotation_reserves_scope_before_first_token` checks partial selection after interruption. `test_rotation_retries_registry_sync_before_reload_completion` verifies retry after a failed sync. Implementation `a07afe2`, `380df07`, `78a4c9d`. Live vmalert rotation, gateway reload and Grafana delivery passed 17 Dec 2026. |
+| D293 | [B04](2026-12-15-b04-vault.md) | Green locally. `test_rotation_interleaving_and_replay` rejects A after B both before and after completion, preserving token bytes (playbooks/files/rotate_clients.py:101–110). Implementation `a07afe2`. Live vmalert rotation, gateway reload and Grafana delivery passed 17 Dec 2026. |
 | D294 | [B04](2026-12-15-b04-vault.md) | Local pass. `test_post_init_retries_backup_install_without_reissuing_credentials` checks unconditional handoff after workload delivery and the change-based export condition (playbooks/vault-post-init.yml:120–135 and roles/vault_snapshot_backup/tasks/main.yml:44–65,118–155). tests/test_ops_dr.py test_post_init_workload_interruption_replays_backup_role reproduced the skipped backup on 6133646 and verified the corrected retry with unchanged handoff and one simulated export. Local Ansible replay in test_backup_approle_partial_install_resumes_locally installed RoleID alone, then SecretID on retry. Both mode 0400 files matched their sources and the unchanged pass skipped the export condition. The B04 installed check verified export and file ownership with existing credentials. Implementation `a07afe2` removed the issuance condition. `ac5f19f` isolated the verification result on retry. Test snapshot through 98639b5f `39cab3f`. |
 | D096 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_extra_unit_uses_fleet_snapshot_and_host_specific_fence` verifies the secondary journal directory in roles/reconcile_controller/templates/aihost-reconcile.service.j2:14. The three-run check exercised both gates. Implementation `004a137`. |
 | D097 | [B05](2026-12-15-b05-controller.md) | Green locally. `test_failed_snapshot_never_publishes_and_retry_rebuilds` preserves a legacy checkout and then a previous release on bootstrap and build failure. Helper lines 27–42 and 59–75 publish only after validation. Implementation `004a137`. Current test file snapshot `f2dee8d`. |

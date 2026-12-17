@@ -61,8 +61,8 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D289 | B04 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D290 | B04 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D291 | B04 | Accepted — verified in recorded scope | — | — | 4 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D292 | B04 | Conditional — production acceptance open | — | live reload and Grafana delivery acceptance open | 5 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D293 | B04 | Conditional — production acceptance open | — | live reload and Grafana delivery acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D292 | B04 | Accepted — verified in recorded scope | — | — | 5 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D293 | B04 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D294 | B04 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D096 | B05 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D097 | B05 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
