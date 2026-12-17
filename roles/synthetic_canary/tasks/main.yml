@@ -22,7 +22,7 @@
     src: "{{ item }}"
     dest: "{{ lookup('env', 'HOME') }}/.config/systemd/user/{{ item }}"
     mode: "0644"
-  loop: [aihost-synthetic-canary.service, aihost-synthetic-canary.timer]
+  loop: [aihost-synthetic-canary.service, aihost-synthetic-canary.timer, aihost-alert@.service]
   register: synthetic_canary_units
 
 - name: Enable aihost-synthetic-canary schedule
@@ -31,4 +31,4 @@
     name: aihost-synthetic-canary.timer
     daemon_reload: "{{ synthetic_canary_units.changed }}"
     enabled: true
-    state: started
+    state: "{{ 'restarted' if synthetic_canary_units.changed else 'started' }}"

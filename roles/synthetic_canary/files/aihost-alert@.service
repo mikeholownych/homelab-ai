@@ -1,0 +1,6 @@
+[Unit]
+Description=aihost user unit failure alert for %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/logger -t aihost-alert -- "user unit %i failed"

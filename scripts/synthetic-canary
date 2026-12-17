@@ -3,6 +3,8 @@
 from datetime import datetime, timezone
 import http.client
 import json
+import math
+import os
 from pathlib import Path
 import runpy
 import subprocess
@@ -13,6 +15,8 @@ from typing import Callable
 ops = runpy.run_path(str(Path(__file__).resolve().with_name("aihost-status")))
 HOST = "ai-5820-01"
 STATE = Path.home() / ".local/state/aihost/synthetic-start"
+HEARTBEAT = Path.home() / ".local/state/aihost/synthetic-heartbeat"
+VM_HOST = os.environ.get("AIHOST_VICTORIA_METRICS_HOST", "10.0.8.2")
 ERRORS = (OSError, http.client.HTTPException, subprocess.SubprocessError, ValueError, TypeError, KeyError,
           IndexError, AttributeError)
 BASE = {"model": "engineering/auto", "max_tokens": 16, "reasoning_effort": "none", "temperature": 0}
@@ -150,13 +154,50 @@ def notify(alert: dict) -> None:
         conn.close()
 
 
-def cycle(check: Callable, emit: Callable, state: Path) -> bool:
+def heartbeat_payload(now: float, passed: bool, last_success: float) -> str:
+    """Prometheus exposition samples for the canary heartbeat (VictoriaMetrics import API)."""
+    timestamp_ms = int(now * 1000)
+    return (
+        f"aihost_synthetic_canary_success {1 if passed else 0} {timestamp_ms}\n"
+        f"aihost_synthetic_canary_last_attempt_timestamp_seconds {now:.6f} {timestamp_ms}\n"
+        f"aihost_synthetic_canary_last_success_timestamp_seconds {last_success:.6f} {timestamp_ms}\n"
+    )
+
+
+def _read_last_success(path: Path) -> float:
+    try:
+        value = float(path.read_text().strip())
+        return value if math.isfinite(value) and value > 0 else 0.0
+    except (OSError, ValueError):
+        return 0.0
+
+
+def publish_heartbeat(now: float, passed: bool, path: Path = HEARTBEAT) -> None:
+    last_success = now if passed else _read_last_success(path)
+    payload = heartbeat_payload(now, passed, last_success)
+    result = subprocess.run(
+        [*ops["SSH"], VM_HOST,
+         "curl -fsS --max-time 5 -X POST --data-binary @- http://127.0.0.1:8428/api/v1/import/prometheus"],
+        input=payload, text=True, capture_output=True, timeout=10)
+    if result.returncode != 0:
+        raise ValueError("canary heartbeat rejected")
+    if passed:
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        pending = path.with_name(path.name + ".tmp")
+        pending.write_text(f"{last_success:.6f}\n")
+        pending.replace(path)
+
+
+def cycle(check: Callable, emit: Callable, state: Path,
+          heartbeat: Callable[[bool, float], None] | None = None) -> bool:
     passed = True
     for payload in (TEXT, TOOL):
         try:
             passed &= check(payload)
         except ERRORS:
             passed = False
+    if heartbeat is not None:
+        heartbeat(passed, time.time())
     if passed and not state.exists():
         return True
     lines = state.read_text().splitlines() if state.exists() else []
@@ -182,6 +223,6 @@ def cycle(check: Callable, emit: Callable, state: Path) -> bool:
 
 if __name__ == "__main__":
     try:
-        sys.exit(0 if cycle(probe, notify, STATE) else 1)
+        sys.exit(0 if cycle(probe, notify, STATE, heartbeat=publish_heartbeat) else 1)
     except ERRORS:
         sys.exit("Canary state or notification unavailable")

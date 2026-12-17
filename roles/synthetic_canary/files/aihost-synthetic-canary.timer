@@ -1,9 +1,9 @@
 [Unit]
-Description=Quarter-hour synthetic inference quality check
+Description=Five-minute synthetic inference quality check
 
 [Timer]
-OnActiveSec=15m
-OnUnitActiveSec=15m
+OnActiveSec=5m
+OnUnitActiveSec=5m
 AccuracySec=5s
 
 [Install]

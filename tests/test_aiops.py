@@ -188,6 +188,7 @@ def test_canary_cycle(tmp_path):
     import runpy
     canary = runpy.run_path("scripts/synthetic-canary")
     events = []
+    heartbeat = []
     state = tmp_path / "state"
     probes = []
 
@@ -196,13 +197,48 @@ def test_canary_cycle(tmp_path):
         assert payload["model"] == "engineering/auto" and payload["max_tokens"] == 16
         return True
 
-    assert not canary["cycle"](lambda p: False, events.append, state)
+    assert not canary["cycle"](lambda p: False, events.append, state,
+                               heartbeat=lambda passed, now: heartbeat.append(passed))
+    assert heartbeat == [False]
     assert events[-1]["status"] == "firing"
     assert events[-1]["labels"]["alertname"] == "AIHostSyntheticCanaryFailed"
-    assert canary["cycle"](probe, events.append, state)
+    assert canary["cycle"](probe, events.append, state,
+                           heartbeat=lambda passed, now: heartbeat.append(passed))
+    assert heartbeat == [False, True]
     assert events[-1]["status"] == "resolved" and events[0]["startsAt"] == events[1]["startsAt"]
     assert len(probes) == 2 and probes[0]["stream"] and probes[1]["tools"]
     assert not state.exists()
+
+
+def test_canary_heartbeat_metrics_and_publish(tmp_path, monkeypatch):
+    import runpy
+    from types import SimpleNamespace
+
+    canary = runpy.run_path("scripts/synthetic-canary")
+    payload = canary["heartbeat_payload"](1000.25, False, 900.5)
+    assert "aihost_synthetic_canary_success 0 1000250" in payload
+    assert "aihost_synthetic_canary_last_attempt_timestamp_seconds 1000.250000 1000250" in payload
+    assert "aihost_synthetic_canary_last_success_timestamp_seconds 900.500000 1000250" in payload
+    calls = []
+    result = SimpleNamespace(returncode=0)
+    def fake_run(command, input=None, **kwargs):
+        calls.append((command, input))
+        return result
+    globals_ = canary["publish_heartbeat"].__globals__
+    monkeypatch.setitem(globals_["ops"], "SSH", ["ssh"])
+    monkeypatch.setattr(globals_["subprocess"], "run", fake_run)
+    state = tmp_path / "synthetic-heartbeat"
+    canary["publish_heartbeat"](1000.25, True, path=state)
+    assert "aihost_synthetic_canary_success 1 1000250" in calls[-1][1]
+    assert "aihost_synthetic_canary_last_success_timestamp_seconds 1000.250000" in calls[-1][1]
+    assert state.read_text().strip() == "1000.250000"
+    canary["publish_heartbeat"](1060.0, False, path=state)
+    assert "aihost_synthetic_canary_success 0 1060000" in calls[-1][1]
+    assert "aihost_synthetic_canary_last_success_timestamp_seconds 1000.250000" in calls[-1][1]
+    result.returncode = 22
+    with pytest.raises(ValueError):
+        canary["publish_heartbeat"](1120.0, True, path=state)
+    assert state.read_text().strip() == "1000.250000"
 
 
 def test_canary_output_contract():
@@ -221,12 +257,15 @@ def test_controller_schedules():
     root = Path(__file__).resolve().parents[1] / "roles"
     canary = root / "synthetic_canary/files/aihost-synthetic-canary.timer"
     digest = root / "observability/files/aihost-digest.timer"
-    assert "OnUnitActiveSec=15m" in canary.read_text()
+    assert "OnUnitActiveSec=5m" in canary.read_text()
     assert "OnCalendar=07:00:00" in digest.read_text() and "Persistent=true" in digest.read_text()
     for timer in (canary, digest):
         unit = timer.with_suffix(".service").read_text()
         assert "Type=oneshot" in unit and "UMask=0077" in unit
         assert "restart" not in unit.lower()
+    assert "OnFailure=aihost-alert@%n" in canary.with_suffix(".service").read_text()
+    alert_unit = root / "synthetic_canary/files/aihost-alert@.service"
+    assert alert_unit.exists() and "user unit %i failed" in alert_unit.read_text()
 
 
 def test_failed_remediation_consumes_budget(tmp_path):

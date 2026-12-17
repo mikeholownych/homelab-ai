@@ -76,6 +76,42 @@ model_cached_lines=""
 # faults and file-backed residency of the process, how much of each mapped model file the page cache holds,
 # and resident GPU memory from Linux DRM fdinfo (xe: drm-resident-vram0; amdgpu: prefer drm-resident-gtt on APUs).
 PROC_ROOT="${AIHOST_PROC_ROOT:-/proc}"
+# Aggregate resident GPU memory across *all* DRM clients (llama.cpp, Strata and engine
+# children), not just llama-server processes. Deduplicate fds/processes by (pdev, client-id)
+# so inherited fds cannot double count, then sum distinct clients per PCI device.
+all_vram_lines="$(awk '
+    function finish() {
+        if (pdev != "") {
+            client = (cid != "" ? cid : pid ":" fd)
+            mem = (gtt > vram) ? gtt : vram
+            if (mem > 0) {
+                key = pdev SUBSEP client
+                if (mem > max_mem[key]) max_mem[key] = mem
+            }
+        }
+        pdev = ""; cid = ""; vram = 0; gtt = 0
+    }
+    FNR == 1 {
+        finish()
+        split(FILENAME, seg, "/fdinfo/")
+        fd = seg[2]
+        split(seg[1], path, "/")
+        pid = path[length(path)]
+    }
+    /^drm-pdev:/ { pdev = $2 }
+    /^drm-client-id:/ { cid = $2 }
+    /^drm-resident-vram0:/ { v = $2 + 0; if (v > vram) vram = v }
+    /^drm-resident-vram:/ { v = $2 + 0; if (v > vram) vram = v }
+    /^drm-resident-gtt:/ { gtt = $2 + 0 }
+    END {
+        finish()
+        for (key in max_mem) {
+            split(key, parts, SUBSEP)
+            sum[parts[1]] += max_mem[key] * 1024
+        }
+        for (d in sum) printf "%s %.0f\n", d, sum[d]
+    }
+' "$PROC_ROOT"/[0-9]*/fdinfo/* 2>/dev/null || true)"
 for p in "$PROC_ROOT"/[0-9]*; do
     [ "$(cat "$p/comm" 2>/dev/null)" = "llama-server" ] || continue
     port="$(tr '\0' '\n' <"$p/cmdline" 2>/dev/null | awk 'prev == "--port" {print; exit} {prev = $0}')"
@@ -312,12 +348,9 @@ aihost_gpu_slot_pcie_link_speed_gts{gpu=\"$ord\",bdf=\"$(lbl "$bdf")\"} $slot_sp
             END { if (max_size > 0) printf "%.0f", max_size }
         ' "$PCI_ROOT/$bdf/resource" 2>/dev/null || true)"
         if [ -n "$vram_total" ] && [ "$vram_total" -gt 0 ] 2>/dev/null; then
-            # Aggregate resident VRAM across workers for this GPU:
-            vram_used="$(printf '%s\n' "$worker_vram_lines" | awk -v target="$(lbl "$bdf")" '
-                index($0, "bdf=\"" target "\"") {
-                    split($0, parts, " ")
-                    total += parts[2]
-                }
+            # Aggregate resident VRAM across all DRM clients for this GPU:
+            vram_used="$(printf '%s\n' "$all_vram_lines" | awk -v target="$(lbl "$bdf")" '
+                $1 == target { total += $2 }
                 END { printf "%.0f", total }
             ')"
         fi

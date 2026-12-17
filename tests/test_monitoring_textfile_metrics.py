@@ -353,6 +353,52 @@ def test_gpu_vram_total_and_worker_resident_metrics(tmp_path):
 
 
 
+def test_strata_drm_client_vram_is_aggregated_deduplicated_and_llama_worker_metric_stays_scoped(tmp_path):
+    proc = tmp_path / "proc"
+    hw, pci = tmp_path / "hwmon", tmp_path / "pci"
+    _gpu(hw, pci, "hwmon3", "0000:51:00.0", {"pkg": 30000, "vram": 32000, "vram_ch_0": 31000}, 12, 1, 1)
+    _gpu(hw, pci, "hwmon4", "0000:93:00.0", {"pkg": 38000, "vram": 40000, "vram_ch_0": 36000}, 12, 1, 1)
+    bar2_line = "0x0000003800000000 0x0000003fffffffff 0x000000000014220c\n"
+    (pci / "0000:51:00.0/resource").write_text(f"0x0 0x0 0x0\n{bar2_line}")
+    (pci / "0000:93:00.0/resource").write_text(f"0x0 0x0 0x0\n{bar2_line}")
+
+    _worker(proc, 1001, "llama-server", "8000", 1, 100, b"\0" * 4096)
+    fd1 = proc / "1001/fdinfo"; fd1.mkdir()
+    (fd1 / "3").write_text("drm-driver:\txe\ndrm-client-id:\t11\ndrm-pdev:\t0000:51:00.0\ndrm-resident-vram0:\t1000 KiB\n")
+
+    # Strata engine process: comm is not llama-server, so it must still contribute to device VRAM,
+    # while the llama-worker metric stays limited to llama-server processes. Duplicate fds and an
+    # inherited fd from another PID share one DRM client-id and must be counted once.
+    strata = proc / "2002"
+    (strata / "fdinfo").mkdir(parents=True)
+    (strata / "comm").write_text("strata\n")
+    (strata / "cmdline").write_bytes(b"/opt/strata/strata.py\0--port\08001\0")
+    (strata / "fdinfo/4").write_text(
+        "drm-driver:\txe\ndrm-client-id:\t78\ndrm-pdev:\t0000:93:00.0\ndrm-resident-vram0:\t30020068 KiB\n")
+    (strata / "fdinfo/5").write_text(
+        "drm-driver:\txe\ndrm-client-id:\t78\ndrm-pdev:\t0000:93:00.0\ndrm-resident-vram0:\t100 KiB\n")
+    inherited = proc / "2003"
+    (inherited / "fdinfo").mkdir(parents=True)
+    (inherited / "comm").write_text("python3\n")
+    (inherited / "fdinfo/6").write_text(
+        "drm-driver:\txe\ndrm-client-id:\t78\ndrm-pdev:\t0000:93:00.0\ndrm-resident-vram0:\t30020068 KiB\n")
+
+    out = tmp_path / "out"
+    env_file = tmp_path / "monitoring.env"
+    env_file.write_text(f"MONITORING_METRICS_TEXTFILE_DIR={out}\nMONITORING_LOG_DIR={tmp_path}/log\n"
+                        f"MONITORING_ALERT_LOG_DIR={tmp_path}/a\nMONITORING_GPU_TEMP_STATE_DIR={tmp_path}/state\n")
+    subprocess.run(["sh", str(SCRIPT)], check=True, capture_output=True, text=True,
+                   env={**os.environ, "AIHOST_MONITORING_ENV": str(env_file), "AIHOST_HWMON_ROOT": str(hw),
+                        "AIHOST_PCI_ROOT": str(pci), "AIHOST_PROC_ROOT": str(proc)})
+    text = (out / "gpu.prom").read_text()
+    validate_exposition(text)
+    assert 'aihost_gpu_vram_used_bytes{gpu="0",bdf="0000:51:00.0"} 1024000' in text
+    # 30,020,068 KiB * 1024 = 30,740,549,632 bytes; duplicate client fds/processes are not summed.
+    assert 'aihost_gpu_vram_used_bytes{gpu="1",bdf="0000:93:00.0"} 30740549632' in text
+    assert 'aihost_llama_worker_vram_resident_bytes{port="8000",bdf="0000:51:00.0"} 1024000' in text
+    assert 'port="8001"' not in text
+
+
 @pytest.fixture(autouse=True)
 def offline_metrics(tmp_path, monkeypatch):
     monkeypatch.setenv("AIHOST_PROC_ROOT", str(tmp_path / "empty-proc"))

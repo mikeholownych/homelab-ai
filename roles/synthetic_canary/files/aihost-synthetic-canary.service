@@ -1,5 +1,6 @@
 [Unit]
 Description=Check streaming latency and tool selection through the gateway
+OnFailure=aihost-alert@%n
 
 [Service]
 Type=oneshot

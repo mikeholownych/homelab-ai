@@ -268,6 +268,7 @@ def test_deployed_host_rules_and_worker_units():
 def test_gateway_outage_notifications_without_gateway(tmp_path):
     import http.server
     import threading
+    import time
 
     script = ROOT / "roles/observability/files/notify-outages.py"
     payload = {"status": "success", "data": {"alerts": [
@@ -275,20 +276,54 @@ def test_gateway_outage_notifications_without_gateway(tmp_path):
         {"state": "firing", "labels": {"alertname": "AihostTargetDown", "instance": "b"}},
         {"state": "pending", "labels": {"alertname": "OrchestratorGatewayDown", "instance": "c"}},
     ]}}
+    state = {"alerts": "ok", "vm": "ok", "rules": "ok", "alloy": "ok", "canary": "ok"}
 
     class Evaluator(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
-            assert self.path == "/api/v1/alerts"
+            if self.path == "/api/v1/alerts":
+                if state["alerts"] != "ok":
+                    self.send_response(200); self.end_headers()
+                    self.wfile.write(json.dumps({"status": "error", "data": {"alerts": []}}).encode())
+                    return
+                body = json.dumps(payload).encode()
+            elif self.path == "/health":
+                if state["vm"] != "ok":
+                    self.send_response(503); self.end_headers(); self.wfile.write(b"down"); return
+                body = b"OK"
+            elif self.path == "/api/v1/rules":
+                if state["rules"] != "ok":
+                    self.send_response(200); self.end_headers()
+                    self.wfile.write(json.dumps({"status": "success", "data": {"groups": [
+                        {"name": "g", "rules": [{"health": "err", "lastError": "bad"}]}]}}).encode())
+                    return
+                body = json.dumps({"status": "success", "data": {"groups": [{"name": "g", "rules": [
+                    {"health": "ok", "lastError": ""}]}]}}).encode()
+            elif self.path == "/api/v0/web/components":
+                if state["alloy"] != "ok":
+                    self.send_response(503); self.end_headers(); self.wfile.write(b"down"); return
+                body = json.dumps([
+                    {"name": "prometheus.scrape", "health": {"state": "healthy"}},
+                    {"name": "prometheus.remote_write", "health": {"state": "healthy"}}]).encode()
+            elif self.path.startswith("/api/v1/query?"):
+                if state["vm"] != "ok":
+                    self.send_response(503); self.end_headers(); self.wfile.write(b"down"); return
+                stamp = time.time() - (30 if state["canary"] == "ok" else 1300)
+                body = json.dumps({"status": "success", "data": {"result": [
+                    {"metric": {}, "value": [time.time(), str(stamp)]}]}}).encode()
+            else:
+                self.send_response(404); self.end_headers(); return
             self.send_response(200)
             self.end_headers()
-            self.wfile.write(json.dumps(payload).encode())
+            self.wfile.write(body)
 
     with http.server.HTTPServer(("127.0.0.1", 0), Evaluator) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
+        port = server.server_port
 
         def notify():
-            return subprocess.run([sys.executable, str(script), str(server.server_port), str(tmp_path)],
+            return subprocess.run([sys.executable, str(script), str(port), str(tmp_path),
+                                   "--vm-port", str(port), "--alloy-port", str(port)],
                                   capture_output=True, text=True, timeout=6)
 
         try:
@@ -297,13 +332,30 @@ def test_gateway_outage_notifications_without_gateway(tmp_path):
             assert result.stdout.splitlines() == [
                 "<2>FIRING AihostTargetDown instance=b", "<2>FIRING OrchestratorGatewayDown instance=a"]
             assert notify().stdout == ""
-            payload["status"] = "error"
-            payload["data"]["alerts"] = []
+            state["alerts"] = "error"
             failed = notify()
             assert failed.returncode != 0 and "RESOLVED" not in failed.stdout
-            payload["status"] = "success"
-            assert notify().stdout.splitlines() == [
-                "<5>RESOLVED AihostTargetDown instance=b", "<5>RESOLVED OrchestratorGatewayDown instance=a"]
+            assert "FIRING ObservabilityDeadman instance=grafana component=vmalert-alerts" in failed.stdout
+            state["alerts"] = "ok"
+            state["vm"] = "down"
+            failed = notify()
+            assert failed.returncode != 0
+            assert "RESOLVED ObservabilityDeadman instance=grafana component=vmalert-alerts" in failed.stdout
+            assert "FIRING ObservabilityDeadman instance=grafana component=victoriametrics" in failed.stdout
+            state["vm"] = "ok"
+            state["canary"] = "stale"
+            failed = notify()
+            assert failed.returncode != 0
+            assert "RESOLVED ObservabilityDeadman instance=grafana component=victoriametrics" in failed.stdout
+            assert "FIRING ObservabilityDeadman instance=grafana component=canary" in failed.stdout
+            state["canary"] = "ok"
+            payload["data"]["alerts"] = []
+            recovered = notify()
+            assert recovered.returncode == 0, recovered.stderr
+            lines = recovered.stdout.splitlines()
+            assert "<5>RESOLVED AihostTargetDown instance=b" in lines
+            assert "<5>RESOLVED OrchestratorGatewayDown instance=a" in lines
+            assert "<5>RESOLVED ObservabilityDeadman instance=grafana component=canary" in lines
         finally:
             server.shutdown()
             thread.join()
