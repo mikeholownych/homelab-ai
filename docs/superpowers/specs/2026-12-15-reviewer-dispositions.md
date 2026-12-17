@@ -26,33 +26,33 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D384 | B02 | Duplicate — covered by canonical | D027, D269 | — | 2 cited test(s); shared with canonical: test_torn_tail_keeps_damage_and_separate_marker, test_unterminated_valid_tail_survives_restart; spec and commit refs resolve |
 | D385 | B02 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D386 | B02 | Duplicate — covered by canonical | D271 | — | 2 cited test(s); shared with canonical: test_independent_writers_rotate_and_stream, test_processes_open_same_head_before_simultaneous_appends; spec and commit refs resolve |
-| D015 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D272 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D273 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D274 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D275 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D276 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D277 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D278 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D015 | B03 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D272 | B03 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D273 | B03 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D274 | B03 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D275 | B03 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D276 | B03 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D277 | B03 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D278 | B03 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D279 | B03 | Duplicate — covered by canonical | D015 | timer-fired scheduled backup acceptance open | 1 cited test(s); shared with canonical: test_manifest_must_cover_payload; spec and commit refs resolve |
-| D280 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D280 | B03 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D281 | B03 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D282 | B03 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D283 | B03 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D387 | B03 | Duplicate — covered by canonical | D273 | timer-fired scheduled backup acceptance open | 1 cited test(s); shared with canonical: test_snapshot_keeps_complete_unterminated_record; spec and commit refs resolve |
-| D388 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D389 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D390 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D388 | B03 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D389 | B03 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D390 | B03 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D391 | B03 | Duplicate — covered by canonical | D276 | timer-fired scheduled backup acceptance open | 1 cited test(s); shared with canonical: test_relocated_legacy_can_be_backed_up_and_missing_attachment_fails; spec and commit refs resolve |
 | D392 | B03 | Duplicate — covered by canonical | D278 | timer-fired scheduled backup acceptance open | 1 cited test(s); shared with canonical: test_damage_blocks_pruning_before_any_deletion; spec and commit refs resolve |
 | D393 | B03 | Duplicate — covered by canonical | D015 | timer-fired scheduled backup acceptance open | 1 cited test(s); shared with canonical: test_manifest_must_cover_payload; spec and commit refs resolve |
-| D394 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D395 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D396 | B03 | Conditional — production acceptance open | — | timer-fired scheduled backup acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D394 | B03 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D395 | B03 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D396 | B03 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D036 | B04 | Duplicate — covered by canonical | D281 | — | 2 cited test(s); shared with canonical: test_interrupted_same_second_upload, test_repeat_export_preserves_previous_object; spec and commit refs resolve |
 | D217 | B04 | Duplicate — covered by canonical | D282 | — | 2 cited test(s); shared with canonical: test_json_error_response_never_reaches_encryption, test_reject_invalid_snapshot_before_export; spec and commit refs resolve |
 | D218 | B04 | Duplicate — covered by canonical | D281 | — | 2 cited test(s); shared with canonical: test_interrupted_same_second_upload, test_repeat_export_preserves_previous_object; spec and commit refs resolve |
-| D219 | B04 | Conditional — production acceptance open | — | timer-fired controller backup acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D219 | B04 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D284 | B04 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D285 | B04 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D286 | B04 | Accepted — verified in recorded scope | — | — | 6 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
