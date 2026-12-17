@@ -34,18 +34,18 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D276 | B03 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D277 | B03 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D278 | B03 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D279 | B03 | Duplicate — covered by canonical | D015 | timer-fired scheduled backup acceptance open | 1 cited test(s); shared with canonical: test_manifest_must_cover_payload; spec and commit refs resolve |
+| D279 | B03 | Duplicate — covered by canonical | D015 | — | 1 cited test(s); shared with canonical: test_manifest_must_cover_payload; spec and commit refs resolve |
 | D280 | B03 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D281 | B03 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D282 | B03 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D283 | B03 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D387 | B03 | Duplicate — covered by canonical | D273 | timer-fired scheduled backup acceptance open | 1 cited test(s); shared with canonical: test_snapshot_keeps_complete_unterminated_record; spec and commit refs resolve |
+| D387 | B03 | Duplicate — covered by canonical | D273 | — | 1 cited test(s); shared with canonical: test_snapshot_keeps_complete_unterminated_record; spec and commit refs resolve |
 | D388 | B03 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D389 | B03 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D390 | B03 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D391 | B03 | Duplicate — covered by canonical | D276 | timer-fired scheduled backup acceptance open | 1 cited test(s); shared with canonical: test_relocated_legacy_can_be_backed_up_and_missing_attachment_fails; spec and commit refs resolve |
-| D392 | B03 | Duplicate — covered by canonical | D278 | timer-fired scheduled backup acceptance open | 1 cited test(s); shared with canonical: test_damage_blocks_pruning_before_any_deletion; spec and commit refs resolve |
-| D393 | B03 | Duplicate — covered by canonical | D015 | timer-fired scheduled backup acceptance open | 1 cited test(s); shared with canonical: test_manifest_must_cover_payload; spec and commit refs resolve |
+| D391 | B03 | Duplicate — covered by canonical | D276 | — | 1 cited test(s); shared with canonical: test_relocated_legacy_can_be_backed_up_and_missing_attachment_fails; spec and commit refs resolve |
+| D392 | B03 | Duplicate — covered by canonical | D278 | — | 1 cited test(s); shared with canonical: test_damage_blocks_pruning_before_any_deletion; spec and commit refs resolve |
+| D393 | B03 | Duplicate — covered by canonical | D015 | — | 1 cited test(s); shared with canonical: test_manifest_must_cover_payload; spec and commit refs resolve |
 | D394 | B03 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D395 | B03 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D396 | B03 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
@@ -79,11 +79,11 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D401 | B05 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D402 | B05 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D403 | B05 | Accepted — verified in recorded scope | — | — | 4 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D404 | B05 | Conditional — production acceptance open | — | physical reboot and live rollback acceptance open | 6 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D514 | B06 | Conditional — production acceptance open | — | live rollback and power-loss acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D515 | B06 | Conditional — production acceptance open | — | live rollback and power-loss acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D516 | B06 | Conditional — production acceptance open | — | live rollback and power-loss acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D517 | B06 | Conditional — production acceptance open | — | live rollback and power-loss acceptance open | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D404 | B05 | Accepted — verified in recorded scope | — | — | 6 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D514 | B06 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D515 | B06 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D516 | B06 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D517 | B06 | Accepted — verified in recorded scope | — | — | 3 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D248 | B07 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D249 | B07 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D250 | B07 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
@@ -256,13 +256,13 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D093 | B13 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D094 | B13 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D095 | B13 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D197 | B13 | Conditional — production acceptance open | — | production commissioning/reboot acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D197 | B13 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D198 | B13 | Conditional — production acceptance open | — | production commissioning/reboot acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D199 | B13 | Conditional — production acceptance open | — | production commissioning/reboot acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D200 | B13 | Conditional — production acceptance open | — | production commissioning/reboot acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D201 | B13 | Conditional — production acceptance open | — | production commissioning/reboot acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D202 | B13 | Conditional — production acceptance open | — | production commissioning/reboot acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D203 | B13 | Conditional — production acceptance open | — | production commissioning/reboot acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D199 | B13 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D200 | B13 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D201 | B13 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D202 | B13 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D203 | B13 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D204 | B13 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D205 | B13 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D206 | B13 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
