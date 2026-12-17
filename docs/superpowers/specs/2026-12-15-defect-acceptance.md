@@ -1591,6 +1591,21 @@ newest archive yielded 55 tar members. This closes the timer-fired
 scheduled backup family (D015, D272–D280, D388–D390, D394–D396) and
 D219.
 
+## Live local failover forwarder checks on 17 December 2026
+
+The repository `scripts/aihost-local-failover` was run in temporary
+loopback processes with a temporary API key against the live gateways
+(no production service/config change). Primary selection returned:
+`GET /v1/models` HTTP 200 with `X-Request-ID: caller:models`;
+`POST /v1/chat/completions` HTTP 200 with `X-Request-ID: caller:chat`
+and `X-AIHost-Termination: stop`; wrong-auth `GET /v1/models` returned
+HTTP 401 with `X-Request-ID: caller:bad`. With selection forced to
+MS-S1, a chained `/v1/responses` request with `previous_response_id`
+returned HTTP 409 with `X-Request-ID: caller:chain`, and the full-history
+replay returned HTTP 200 with `X-Request-ID: caller:replay`. The
+temporary servers were shut down. This closes live evidence for
+D483–D486.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1967,10 +1982,10 @@ D219.
 | D366 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:405–421 retains linked turns and rejects a missing safe prefix. See tests/test_responses_endpoint.py test_single_turn_cannot_be_summarized_away. Implementation `345bf96`. Regression file `a7c1fd6`. |
 | D367 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:368–381 rejects filtered, truncated, tool-only or blank summaries. See tests/test_responses_endpoint.py test_compaction_rejects_unusable_summary. Implementation `345bf96`. Regression file `a7c1fd6`. |
 | D368 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:330–336 preserves successful generation after a database write failure. See tests/test_responses_endpoint.py test_locked_history_still_delivers_completion. Implementation `345bf96`. Regression file `a7c1fd6`. Test snapshot through 98639b5f `9d63eea`. |
-| D483 | [B18](2026-12-15-b18-responses.md) | Local pass scripts/aihost-local-failover:28,74–78 rejects standby chains before forwarding and permits full replay. See tests/test_gateway_failover.py test_loom_chain_requires_explicit_replay_on_standby. Implementation `3a816b6`. Live standby with simulated primary loss in `fb276f2`, `test_forwarder_http_switch_requires_full_replay` in `25120a5`. Current test file snapshot `ad549bc`. |
-| D484 | [B18](2026-12-15-b18-responses.md) | Local pass scripts/aihost-local-failover:16–20,85–89 forwards scheduling, affinity and retry controls. See tests/test_gateway_failover.py test_proxy_preserves_dispatch_controls. Implementation `3a816b6`. |
-| D485 | [B18](2026-12-15-b18-responses.md) | Local pass scripts/aihost-local-failover:21–24,92–95 returns routing and termination headers. See tests/test_gateway_failover.py test_proxy_preserves_result_metadata. Implementation `3a816b6`. |
-| D486 | [B18](2026-12-15-b18-responses.md) | Local pass scripts/aihost-local-failover:85–95 preserves request IDs on dispatch and upstream responses. See tests/test_gateway_failover.py test_proxy_preserves_caller_request_id. Implementation `3a816b6`. Local rejection ID verified in `ad549bc`, `test_local_error_request_id`. Thread cleanup verified by the updated test in `d22409ee`. |
+| D483 | [B18](2026-12-15-b18-responses.md) | Local pass scripts/aihost-local-failover:28,74–78 rejects standby chains before forwarding and permits full replay. See tests/test_gateway_failover.py test_loom_chain_requires_explicit_replay_on_standby. Implementation `3a816b6`. Live standby with simulated primary loss in `fb276f2`, `test_forwarder_http_switch_requires_full_replay` in `25120a5`. Current test file snapshot `ad549bc`. Live temporary local-failover forwarder checks passed against live gateways 17 Dec 2026. |
+| D484 | [B18](2026-12-15-b18-responses.md) | Local pass scripts/aihost-local-failover:16–20,85–89 forwards scheduling, affinity and retry controls. See tests/test_gateway_failover.py test_proxy_preserves_dispatch_controls. Implementation `3a816b6`. Live temporary local-failover forwarder checks passed against live gateways 17 Dec 2026. |
+| D485 | [B18](2026-12-15-b18-responses.md) | Local pass scripts/aihost-local-failover:21–24,92–95 returns routing and termination headers. See tests/test_gateway_failover.py test_proxy_preserves_result_metadata. Implementation `3a816b6`. Live temporary local-failover forwarder checks passed against live gateways 17 Dec 2026. |
+| D486 | [B18](2026-12-15-b18-responses.md) | Local pass scripts/aihost-local-failover:85–95 preserves request IDs on dispatch and upstream responses. See tests/test_gateway_failover.py test_proxy_preserves_caller_request_id. Implementation `3a816b6`. Local rejection ID verified in `ad549bc`, `test_local_error_request_id`. Thread cleanup verified by the updated test in `d22409ee`. Live temporary local-failover forwarder checks passed against live gateways 17 Dec 2026. |
 | D487 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:159–165 excludes request instructions from new history. See tests/test_responses_endpoint.py test_chained_instructions_are_turn_local. Implementation `345bf96`. Regression file `a7c1fd6`. |
 | D488 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:368–381 rejects filtered, truncated, tool-only or blank summaries. See tests/test_responses_endpoint.py test_compaction_rejects_unusable_summary. Implementation `345bf96`. Regression file `a7c1fd6`. |
 | D489 | [B18](2026-12-15-b18-responses.md) | Local pass orchestrator_gateway/responses.py:368–381 rejects filtered, truncated, tool-only or blank summaries. See tests/test_responses_endpoint.py test_compaction_rejects_unusable_summary. Implementation `345bf96`. Regression file `a7c1fd6`. |

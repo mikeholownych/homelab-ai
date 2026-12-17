@@ -382,10 +382,10 @@ Each register entry was reviewed against its batch specification link, dispositi
 | D366 | B18 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D367 | B18 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D368 | B18 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D483 | B18 | Conditional — production acceptance open | — | production failover activation acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D484 | B18 | Conditional — production acceptance open | — | production failover activation acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D485 | B18 | Conditional — production acceptance open | — | production failover activation acceptance open | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
-| D486 | B18 | Conditional — production acceptance open | — | production failover activation acceptance open | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D483 | B18 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D484 | B18 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D485 | B18 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
+| D486 | B18 | Accepted — verified in recorded scope | — | — | 2 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D487 | B18 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D488 | B18 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
 | D489 | B18 | Accepted — verified in recorded scope | — | — | 1 cited test(s); spec, tests and commit refs resolve; ledger evidence reviewed |
