@@ -1725,6 +1725,25 @@ checks, and **D198 is the only remaining Conditional row** because it
 requires a real pending `/var/run/reboot-required` boundary during production
 commissioning.
 
+## Production D198 OMIX reboot boundary on 17 December 2026
+
+The real T5820 `/var/run/reboot-required` marker was present
+(`*** System restart required ***`, packages `libc6`, `dbus`, mtime
+14 Dec 05:19). Production checkpoints were backed up with checksums, then
+`ansible-playbook -i inventory/production/hosts.yml playbooks/commission.yml
+--limit ai-5820-01 --tags omix` was run with safe overrides disabling only
+the OMIX package install and modprobe write
+(`intel_gpu_install_enabled=false`, `intel_gpu_manage_modprobe=false`).
+The fresh-stat assertion passed, the phase ran
+`Check whether reboot is required after OMIX driver installation`, wrote
+`omix.json` with `"status": "reboot_required"` and `"reboot_required": true`,
+and failed as designed with `Reboot is required after OMIX installation. Do
+not automatically reboot in this workflow.` (`ansible_rc=2`,
+`ok=7 changed=2 failed=1 skipped=12`). The invalidation step wrote
+`inference.json` and `gpu_validation.json` as `not_tested`. Production
+checkpoints were restored byte-for-byte (`restored_checksums_match=yes`), and
+gateway, GPU 0 and Strata remained active. This closes D198 live.
+
 ## Dispositions
 
 | ID | Spec | Evidence and outstanding acceptance |
@@ -1976,7 +1995,7 @@ commissioning.
 | D094 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/os_tuning/tasks/emit_checks.yml:35–43 checks HugeTLB size and count. See tests/test_tuning_contract.py test_tuning_checks_from_live_values. Implementation `99f9917`. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
 | D095 | [B13](2026-12-15-b13-host-validation.md) | Local pass kernel/checksums/validate_checksums.py:55 rejects empty manifests. See tests/test_tuning_contract.py test_empty_kernel_checksums_fail. Implementation `99f9917`. Installed live read-only tuning drift and helper validation passed 17 Dec 2026. |
 | D197 | [B13](2026-12-15-b13-host-validation.md) | Local pass playbooks/commission.yml:169–198 verifies the second baseline pass including handlers. See tests/test_validation_aggregation.py test_baseline_checkpoint_requires_unchanged_second_run. Implementation `283de21`. Updated test snapshot `af0840c3`. Fresh tests/test_validation_aggregation.py 73 passed 17 Dec 2026; installed snapshot files matched. |
-| D198 | [B13](2026-12-15-b13-host-validation.md) | Local pass playbooks/commission.yml:280–290 and 330–339 fail on a pending OMIX reboot. See tests/test_validation_aggregation.py test_reboot_marker_stops_commissioning. Implementation `283de21`. Updated test snapshot `af0840c3`. |
+| D198 | [B13](2026-12-15-b13-host-validation.md) | Local pass playbooks/commission.yml:280–290 and 330–339 fail on a pending OMIX reboot. See tests/test_validation_aggregation.py test_reboot_marker_stops_commissioning. Implementation `283de21`. Updated test snapshot `af0840c3`. Production commissioning with real pending /var/run/reboot-required stopped before later phases and wrote omix reboot_required/inference not_tested 17 Dec 2026; checkpoints restored and production active. |
 | D199 | [B13](2026-12-15-b13-host-validation.md) | Local pass playbooks/commission.yml:490–493 and 556–559 clear previous runtime results before qualification and lines 535–542 and 621–627 require successful command results. See tests/test_validation_aggregation.py test_commission_drops_previous_runtime_results. Implementation `283de21`. Pinned results rejected in `c002e0a`, `test_commission_rejects_pinned_results`. Fresh tests/test_validation_aggregation.py 73 passed 17 Dec 2026; installed snapshot files matched. |
 | D200 | [B13](2026-12-15-b13-host-validation.md) | Local pass playbooks/commission/begin.yml:10 supersedes prior acceptance before phase work. See tests/test_validation_aggregation.py test_baseline_checkpoint_requires_unchanged_second_run. Implementation `283de21`. Pinned results rejected in `c002e0a`, `test_commission_rejects_pinned_results`. Updated test snapshot `af0840c3`. Fresh tests/test_validation_aggregation.py 73 passed 17 Dec 2026; installed snapshot files matched. |
 | D201 | [B13](2026-12-15-b13-host-validation.md) | Local pass roles/validation/files/aggregate_validation.py:171 rejects unrecognized status values. See tests/test_validation_aggregation.py test_unknown_blocking_status_cannot_pass and test_rocm_ambiguous_hardware_evidence. Implementation `283de21`. Fresh tests/test_validation_aggregation.py 73 passed 17 Dec 2026; installed snapshot files matched. |
