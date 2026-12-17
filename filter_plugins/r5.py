@@ -156,6 +156,33 @@ def r5_recover_ack(saved: dict, view: dict, state: dict) -> dict:
     return {**saved, "owned": {**saved["owned"], key: stamp}}
 
 
+def r5_proof_failure(response: dict | None) -> str:
+    """Safe readmission-proof summary. Health results are no_log because they carry the bearer token."""
+    if not isinstance(response, dict):
+        return "status=none"
+    view = response.get("json")
+    if not isinstance(view, dict):
+        return f"status={response.get('status')}"
+    workers = view.get("workers")
+    parts: list[str] = []
+    if isinstance(workers, dict):
+        for name in sorted(workers):
+            worker = workers[name]
+            if not isinstance(worker, dict):
+                parts.append(f"{name}:invalid")
+                continue
+            drain = worker.get("drain") if isinstance(worker.get("drain"), dict) else {}
+            parts.append(
+                f"{name}:status={worker.get('status')}:drain={drain.get('state')}:"
+                f"since={drain.get('since')}:checked={worker.get('last_check_timestamp')}"
+            )
+    return (
+        f"status={response.get('status')} ready={view.get('ready')} "
+        f"can_route={view.get('can_route')} release_id={view.get('release_id')} "
+        f"workers={','.join(parts)}"
+    )
+
+
 def r5_pending_drains(saved: dict, identity: dict, response: dict) -> list[str]:
     """Only resume acknowledged drains on the same live gateway."""
     view = response["json"]
@@ -191,4 +218,4 @@ class FilterModule:
         return {"r5_recover_ack": r5_recover_ack, "r5_pending_drains": r5_pending_drains, "r5_ordered_receipts": r5_ordered_receipts,
                 "r5_resume_transfer": r5_resume_transfer,
                 "r5_matches_receipt": r5_matches_receipt, "r5_members": r5_members, "r5_idle": r5_idle, "r5_ready": r5_ready,
-                "r5_health_response": r5_health_response}
+                "r5_health_response": r5_health_response, "r5_proof_failure": r5_proof_failure}

@@ -85,7 +85,9 @@
 
 - name: Fail the gateway handoff after releasing owned drains
   ansible.builtin.fail:
-    msg: Readmission proof failed after the gateway restart; owned drains were released.
+    msg: >-
+      Readmission proof failed after the gateway restart; owned drains were released.
+      {{ r5_fresh | r5_proof_failure }}
   when:
     - r5_gateway | bool
     - r5_fresh is defined

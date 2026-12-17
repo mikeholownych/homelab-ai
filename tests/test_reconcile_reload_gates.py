@@ -145,6 +145,33 @@ def test_gateway_restart_reloads_only_inside_verified_r5_handoff():
     assert release["delegate_to"] == "localhost" and release["become"] is False and release["no_log"] is True
     assert release["retries"] == 0 and release["failed_when"]
     assert "owned drains were released" in abort["ansible.builtin.fail"]["msg"]
+    assert "r5_proof_failure" in abort["ansible.builtin.fail"]["msg"]
+    from filter_plugins.r5 import r5_proof_failure
+    hidden = "Bearer secret-token"
+    text = r5_proof_failure({
+        "status": 503,
+        "url": "https://gateway/health",
+        "invocation": {"headers": {"Authorization": hidden}},
+        "json": {
+            "ready": False,
+            "can_route": False,
+            "release_id": "abc",
+            "Authorization": hidden,
+            "workers": {"live": {
+                "status": "unhealthy",
+                "endpoint": "http://secret",
+                "last_check_timestamp": "2026-12-17T00:00:00+00:00",
+                "drain": {"state": "drained", "since": 1.5, "inflight": 0},
+            }},
+        },
+    })
+    assert "status=503" in text and "ready=False" in text and "can_route=False" in text
+    assert "release_id=abc" in text and "live:status=unhealthy" in text
+    assert "drain=drained" in text and "since=1.5" in text
+    assert "2026-12-17T00:00:00+00:00" in text
+    assert "secret" not in text and "Bearer" not in text and "endpoint" not in text
+    assert r5_proof_failure({"status": 500}) == "status=500"
+    assert r5_proof_failure(None) == "status=none"
     assert finish["ansible.builtin.set_fact"]["orchestrator_gateway_r5_prepared"] is False
 
 
