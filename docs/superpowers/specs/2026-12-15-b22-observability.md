@@ -80,6 +80,14 @@ D467 and D468 require independent replays for missing evidence, 51 terminal erro
 
 D069 and D463–D468 replay on 6133646 failed 12 of 13 selected cases. Independent rotation and recovered-provider cases in tests/test_aiops.py:491–539 both failed on baseline. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_aiops.py -q --tb=short` passed all 70 cases locally with one Starlette TestClient deprecation warning. Storage and gateway fixtures were local.
 
+### Installed HTTP error counter storage follow-up
+
+`FailureContext.finish_error` stores counters in `/var/log/local-ai/failures/http-errors.sqlite`. The gateway service creates the failure directory, but the shared `/var/log/local-ai` parent may not permit traversal, and a pre-existing database may retain root ownership. The role sets the parent to mode `0751` (traverse without listing), then repairs ownership and mode `0640` only when the database already exists; it does not replace or create the database.
+
+At `18815873`, both regression tests failed because the traversal and ownership tasks were absent. Commit `a293a72f` adds them. `/home/mike/Projects/aihost/.venv/bin/pytest tests/test_gateway_failure_storage.py -q --tb=short` passed both tests. The site playbook syntax check and `git diff --check` passed. The three task definitions match the deployed source at `12807e97` exactly.
+
+The installed write-path check was performed on both production gateways on 16 December 2026. An authenticated GET to one intentionally unsupported path on each host returned 404, and each database immediately recorded `(404, total=1)`. The gateway account completed a `BEGIN IMMEDIATE`/rollback probe through its service mount namespace. `/var/log/local-ai` was mode `0751`; the database was mode `0640`, owned by `aihost-gateway:aihost-gateway`. A two-minute post-probe journal query found no new persistence warning. These bounded probes did not dispatch inference. Independent per-ID review and the other D467/D468 evidence cases remain open.
+
 D072 must also preserve rsync failure status without writing a success marker. Check null inputs and normalize repeated trailing source slashes.
 
 D072 replay against 6133646 failed on the copy action. `PATH="$PWD/.venv/bin:$PATH" .venv/bin/pytest tests/test_operations_contract.py -q --tb=short` passed all 27 tests including null input, repeated slashes and exit 23 without a success marker. A temporary localhost Ansible play rendered the install task with ownership omitted and confirmed exact arguments through a local recorder. No evidence transfer or timer changes.
