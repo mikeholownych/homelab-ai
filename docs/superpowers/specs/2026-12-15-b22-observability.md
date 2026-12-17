@@ -79,7 +79,7 @@ tests/test_gateway_ops.py:169–190 reproduced six false successes before the ch
 ### D469 worker metadata follow-up
 
 
-The three regression cases failed before the change and passed afterward. `/home/mike/Projects/aihost/.venv/bin/pytest tests/test_gateway_ops.py -q --tb=short` passed all 32 tests. Commit `39d3350e` was pushed and the `aiops_status` role was applied to localhost; `~/.local/bin/aihost-status` resolves to this worktree. The bounded installed digest invocation exited 1 because T5820 returned HTTP 503 with zero of three workers available; it correctly reported MS-S1 HTTP 200 ready with one of one worker available. Thus installed command delivery is confirmed, while T5820 readiness remains a live operational issue outside this change.
+The three regression cases failed before the change and passed afterward. `/home/mike/Projects/aihost/.venv/bin/pytest tests/test_gateway_ops.py -q --tb=short` passed all 32 tests. Commit `39d3350e` was pushed and the `aiops_status` role was applied to localhost; `~/.local/bin/aihost-status` resolves to this worktree. The bounded installed digest invocation exited 1 because T5820 returned HTTP 503 with zero of three workers available; it correctly reported MS-S1 HTTP 200 ready with one of one worker available. A read-only health check showed all three T5820 workers healthy and qualified but drained. This explains the zero eligible count; the check did not establish why or by whom they were drained, and no drain state was changed.
 
 D467 and D468 require independent replays for missing evidence, 51 terminal errors, and a recovered provider attempt alongside one terminal failure. Missing storage must not short-circuit either count assertion.
 
