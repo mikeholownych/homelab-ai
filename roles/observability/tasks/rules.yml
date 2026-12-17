@@ -26,6 +26,7 @@
       ansible.builtin.command:
         argv: [promtool, check, rules, "{{ observability_rules_tmp.path }}"]
       delegate_to: localhost
+      become: false
       run_once: true
       changed_when: false
       check_mode: false
