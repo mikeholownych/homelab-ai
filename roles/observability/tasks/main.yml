@@ -480,6 +480,7 @@
   delegate_to: localhost
   run_once: true
   check_mode: false
+  changed_when: false
   tags: [observability]
 
 - name: Render and validate vmalert rules with guaranteed temporary-file cleanup
@@ -494,6 +495,7 @@
       delegate_to: localhost
       run_once: true
       check_mode: false
+      changed_when: false
 
     - name: Validate rendered vmalert rules with promtool
       ansible.builtin.command:
@@ -515,6 +517,7 @@
       delegate_to: localhost
       run_once: true
       check_mode: false
+      changed_when: false
       when:
         - observability_promtool_rules_tmp is defined
         - observability_promtool_rules_tmp.path is defined
