@@ -1,0 +1,22 @@
+---
+# Deploy the four provisioned dashboards without restarting the observability stack;
+# Grafana's file provider reloads dashboard JSON every 60s.
+- name: Inspect local service states for dashboard deployment
+  ansible.builtin.service_facts:
+
+- name: Require an active Grafana service
+  ansible.builtin.assert:
+    that: ansible_facts.services['aihost-observability-grafana.service'].state == 'running'
+
+- name: Install Grafana dashboards
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ observability_config_dir }}/grafana/dashboards/{{ item }}"
+    owner: root
+    group: root
+    mode: "0640"
+  loop:
+    - aihost-host-overview.json
+    - aihost-inference.json
+    - aihost-host.json
+    - observability-stack-health.json

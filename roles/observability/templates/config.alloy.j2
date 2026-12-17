@@ -75,6 +75,7 @@ prometheus.scrape "observability_self" {
     { "__address__" = "127.0.0.1:{{ observability_alloy_http_port }}", "instance" = "{{ ansible_hostname | default('grafana') }}", "job" = "alloy" },
     { "__address__" = "127.0.0.1:{{ observability_vm_http_port }}", "instance" = "{{ ansible_hostname | default('grafana') }}", "job" = "victoriametrics" },
     { "__address__" = "127.0.0.1:{{ observability_vmalert_http_port }}", "instance" = "{{ ansible_hostname | default('grafana') }}", "job" = "vmalert" },
+    { "__address__" = "127.0.0.1:{{ observability_alertmanager_http_port | default(9093) }}", "instance" = "{{ ansible_hostname | default('grafana') }}", "job" = "alertmanager" },
 {% if observability_loki_enabled | bool %}
     { "__address__" = "127.0.0.1:{{ observability_loki_http_port }}", "instance" = "{{ ansible_hostname | default('grafana') }}", "job" = "loki" },
 {% endif %}

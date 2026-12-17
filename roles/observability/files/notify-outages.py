@@ -144,6 +144,27 @@ def deadman_problems(vmalert_port: int, vm_port: int = 8428, alloy_port: int = 1
     return problems
 
 
+def publish_deadman_metrics(vm_port: int, problems: set[str], now: float | None = None, timeout: int = 4) -> None:
+    """Emit dead-man health to VictoriaMetrics so dashboards and alerts can detect timer stalls."""
+    stamp = time.time() if now is None else now
+    stamp_ms = int(stamp * 1000)
+    healthy = 0 if problems else 1
+    body = (
+        f'aihost_deadman_healthy{{instance="{DEADMAN_INSTANCE}"}} {healthy} {stamp_ms}\n'
+        f'aihost_deadman_last_check_timestamp_seconds{{instance="{DEADMAN_INSTANCE}"}} {stamp:.6f} {stamp_ms}\n'
+    ).encode()
+    connection = HTTPConnection("127.0.0.1", vm_port, timeout=timeout)
+    try:
+        connection.request("POST", "/api/v1/import/prometheus", body=body,
+                           headers={"Content-Type": "text/plain; charset=utf-8"})
+        response = connection.getresponse()
+        response.read()
+        if response.status not in (200, 204):
+            raise RuntimeError(f"VictoriaMetrics import returned HTTP {response.status}")
+    finally:
+        connection.close()
+
+
 def _publish_events(previous: set[str], current: set[str]) -> None:
     for event in sorted(current - previous):
         print(f"<2>FIRING {event}", flush=True)
@@ -177,6 +198,11 @@ def notify(port: int, directory: Path, vm_port: int = 8428, alloy_port: int = 12
     deadman_state = directory / "deadman.json"
     previous_deadman = set(json.loads(deadman_state.read_text())) if deadman_state.exists() else set()
     problems = deadman_problems(port, vm_port, alloy_port) | deadman_extra
+    try:
+        publish_deadman_metrics(vm_port, problems)
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError) as error:
+        ok = False
+        print(f"dead-man metric publish failed: {error}", file=sys.stderr)
     current_deadman = {
         f"ObservabilityDeadman instance={DEADMAN_INSTANCE} component={component}"
         for component in problems

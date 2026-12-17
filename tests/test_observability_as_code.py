@@ -44,6 +44,13 @@ CANARY_METRICS = {
     "aihost_synthetic_canary_last_attempt_timestamp_seconds",
     "aihost_synthetic_canary_last_success_timestamp_seconds",
 }
+DEADMAN_METRICS = {
+    "aihost_deadman_healthy",
+    "aihost_deadman_last_check_timestamp_seconds",
+}
+ALERTMANAGER_METRICS = {
+    "alertmanager_alerts",
+}
 # Declared in the gateway registry but never emitted today (unused paths): a panel on
 # these would be permanently empty, which looks like "no problem" instead of "no data".
 NEVER_EMITTED = {
@@ -89,11 +96,13 @@ def _exprs_in_dashboards() -> list[tuple[str, str]]:
 
 
 def _referenced(expr: str) -> set[str]:
-    return set(re.findall(r"\b(?:aihost|node|homelab_ai|loom)[_:][A-Za-z0-9_:]*", expr))
+    without_labels = re.sub(r"\{[^{}]*\}", "", expr)
+    return set(re.findall(r"\b(?:aihost|node|homelab_ai|loom|alertmanager)[_:][A-Za-z0-9_:]*", without_labels))
 
 
 def test_every_referenced_metric_exists_and_is_actually_emitted():
-    known = _gateway_names() | _textfile_names() | _recorded() | NODE_METRICS | HRX_LOOM_METRICS | CANARY_METRICS
+    known = (_gateway_names() | _textfile_names() | _recorded() | NODE_METRICS | HRX_LOOM_METRICS | CANARY_METRICS
+             | DEADMAN_METRICS | ALERTMANAGER_METRICS)
     problems = []
     for expr in _exprs_in_rules() + [e for _, e in _exprs_in_dashboards()]:
         for name in _referenced(expr):
@@ -138,11 +147,146 @@ def test_committed_dashboards_match_the_generator_and_are_well_formed():
             assert panel["targets"], panel["title"]
 
 
+DASHBOARD_TEMPLATES = (
+    "aihost-host-overview",
+    "aihost-inference",
+    "aihost-host",
+    "observability-stack-health",
+)
+DASHBOARD_UIDS = {
+    "aihost-host-overview": "aihost-appliance-telemetry",
+    "aihost-inference": "aihost-inference",
+    "aihost-host": "aihost-host",
+    "observability-stack-health": "observability-stack-health",
+}
+ALLOWED_DATASOURCE_UIDS = {"${DS_PROMETHEUS}", "loki", "tempo"}
+SPLIT_SCRAPE_PREFIXES = (
+    "node_", "aihost_gpu_", "aihost_llama_", "aihost_metrics_", "aihost_reconciliation_",
+    "aihost_worker_", "aihost_engine_", "aihost_inference_", "aihost_http_", "aihost_scheduler_",
+    "aihost_auto_route_", "aihost_route_", "aihost_authority_", "aihost_guardrail_",
+    "aihost_gateway_", "aihost_outcomes_", "aihost_requests_", "aihost_retries_",
+    "aihost_shadow_", "aihost_streaming_", "aihost_reasoning_", "aihost_prompt_token",
+    "aihost_client_", "aihost_local_origin_", "aihost_preflight_", "aihost_evidence_",
+    "aihost_cais_", "aihost_ttft_", "aihost_hrx_loom_metrics_", "loom_", "homelab_ai_",
+    "aihost_completion_", "aihost_provider_", "aihost_max_tokens_", "aihost_circuit_breaker_",
+    "aihost_admission_", "aihost_trace_",
+)
+
+
+def _template_board(name: str) -> dict:
+    raw = (ROOT / "roles/observability/templates" / f"{name}.json.j2").read_text()
+    body = raw.split("{% raw %}", 1)[1].rsplit("{% endraw %}", 1)[0]
+    return json.loads(body)
+
+
+def test_all_dashboard_templates_are_well_formed_with_unique_ids_and_datasources():
+    for name in DASHBOARD_TEMPLATES:
+        board = _template_board(name)
+        assert board["uid"] == DASHBOARD_UIDS[name] and board["title"] and board["panels"]
+        ids = [panel["id"] for panel in board["panels"]]
+        assert len(ids) == len(set(ids)), f"{name}: panel IDs must be unique"
+        variables = {v["name"]: v for v in board["templating"]["list"]}
+        assert "DS_PROMETHEUS" in variables
+        assert variables["DS_PROMETHEUS"]["type"] == "datasource"
+        for panel in board["panels"]:
+            if panel["type"] == "row":
+                continue
+            for holder in (panel, *panel.get("targets", [])):
+                datasource = holder.get("datasource")
+                if datasource is None:
+                    continue
+                if datasource.get("type") == "prometheus":
+                    assert datasource.get("uid") == "${DS_PROMETHEUS}", f"{name}: {panel['title']}"
+                else:
+                    assert datasource.get("uid") in ALLOWED_DATASOURCE_UIDS, f"{name}: {panel['title']}"
+            if panel["type"] in {"stat", "timeseries", "bargauge", "gauge", "table"}:
+                assert panel.get("description"), f"{name}: '{panel['title']}' needs a description"
+                assert panel["fieldConfig"]["defaults"].get("unit"), f"{name}: '{panel['title']}' needs a unit"
+                assert panel.get("targets"), f"{name}: '{panel['title']}' needs a target"
+
+
+def test_dashboard_templating_variables_are_used_where_declared():
+    expected = {
+        "aihost-host-overview": ["DS_PROMETHEUS", "instance"],
+        "aihost-inference": ["DS_PROMETHEUS", "instance", "worker", "model"],
+        "aihost-host": ["DS_PROMETHEUS", "instance"],
+        "observability-stack-health": ["DS_PROMETHEUS"],
+    }
+    for name in DASHBOARD_TEMPLATES:
+        board = _template_board(name)
+        assert [v["name"] for v in board["templating"]["list"]] == expected[name]
+        exprs = "\n".join(t.get("expr", "") for p in board["panels"] for t in p.get("targets", []))
+        for variable in ("$instance", "$worker", "$model"):
+            if variable.lstrip("$") in expected[name]:
+                assert variable in exprs, f"{name}: declared {variable} is never used"
+
+
+def test_gpu_memory_dashboards_use_92_warn_and_96_critical_thresholds():
+    for name in ("aihost-host-overview", "aihost-host"):
+        board = _template_board(name)
+        ratio_panels = [
+            p for p in board["panels"]
+            if any("aihost:gpu_vram_usage_ratio:ratio" in t.get("expr", "") for t in p.get("targets", []))
+        ]
+        assert ratio_panels, name
+        for panel in ratio_panels:
+            steps = panel["fieldConfig"]["defaults"]["thresholds"]["steps"]
+            values = {step["value"] for step in steps}
+            assert {0.92, 0.96} <= values, f"{name}: {panel['title']} missing 92/96 thresholds"
+            assert "92%" in panel["description"] and "96%" in panel["description"]
+    rules = yaml.safe_load(RULES.read_text())
+    gpu_memory = [r for g in rules["groups"] for r in g["rules"]
+                  if r.get("alert") in {"AihostGpuMemoryPressureWarning", "AihostGpuMemoryPressureCritical"}]
+    by_name = {r["alert"]: r for r in gpu_memory}
+    assert "> 0.92" in by_name["AihostGpuMemoryPressureWarning"]["expr"]
+    assert "> 0.96" in by_name["AihostGpuMemoryPressureCritical"]["expr"]
+
+
+def test_split_scrape_dashboard_queries_pin_job_labels_to_avoid_duplicate_series():
+    prefixes = "|".join(re.escape(prefix) for prefix in SPLIT_SCRAPE_PREFIXES)
+    selector = re.compile(r"\b((?:" + prefixes + r")[A-Za-z0-9_:]*)(?:\{([^{}]*)\})?")
+    problems = []
+    for name in DASHBOARD_TEMPLATES:
+        board = _template_board(name)
+        for panel in board["panels"]:
+            for target in panel.get("targets", []):
+                expr = target.get("expr", "")
+                for match in selector.finditer(expr):
+                    metric, labels = match.group(1), match.group(2) or ""
+                    if "job=" not in labels:
+                        problems.append(f"{name}: {panel['title']} plots {metric} without a job label: {expr[:90]}")
+    assert not problems, "\n".join(problems)
+
+
+def test_aiops_dashboards_expose_canary_deadman_and_alertmanager_health():
+    board = _template_board("observability-stack-health")
+    exprs = {t.get("expr", "") for p in board["panels"] for t in p.get("targets", [])}
+    assert "aihost_synthetic_canary_success" in exprs
+    assert "aihost_deadman_healthy" in exprs
+    assert "time() - aihost_deadman_last_check_timestamp_seconds" in exprs
+    assert any("alertmanager_alerts" in e and 'state="active"' in e for e in exprs)
+    assert any("alertmanager_alerts" in e and 'state="suppressed"' in e for e in exprs)
+    titles = {p.get("title") for p in board["panels"]}
+    assert {"Synthetic canary success", "Canary heartbeat age", "Dead-man switch health",
+            "Dead-man check age", "Alertmanager active alerts",
+            "Alertmanager inhibited/suppressed alerts"} <= titles
+
+
+def test_overview_uses_current_worker_units():
+    board = _template_board("aihost-host-overview")
+    exprs = {t.get("expr", "") for p in board["panels"] for t in p.get("targets", [])}
+    assert any('name="aihost-llama-gpu0.service"' in e for e in exprs)
+    assert any('name="aihost-strata-worker.service"' in e for e in exprs)
+    assert not any("aihost-llama-worker1.service" in e or "aihost-llama-worker2.service" in e for e in exprs)
+
+
 def test_loom_age_uses_plotted_time_even_when_evaluator_repeats_samples():
     board = json.loads((OBS / "grafana/dashboards/aihost-host.json").read_text())
     panel = next(p for p in board["panels"] if p["title"] == "Loom telemetry scrape age")
     target, = panel["targets"]
-    assert target["range"] and target["expr"] == "aihost_hrx_loom_metrics_scrape_timestamp_seconds * 1000"
+    assert target["range"] and target["expr"] == (
+        'aihost_hrx_loom_metrics_scrape_timestamp_seconds{job="aihost_gateway",instance=~"$instance"} * 1000'
+    )
     transform, = panel["transformations"]
     assert transform["id"] == "calculateField"
     options = transform["options"]
@@ -162,10 +306,11 @@ def test_loom_age_uses_plotted_time_even_when_evaluator_repeats_samples():
 def test_hrx_loom_dashboard_and_template_alerts_cover_live_engine_telemetry():
     host_dashboard = json.loads((OBS / "grafana/dashboards/aihost-host.json").read_text())
     panel_exprs = {target["expr"] for panel in host_dashboard["panels"] for target in panel.get("targets", [])}
-    assert "loom_serve_model_active_requests" in panel_exprs
-    assert "loom_serve_model_queued_requests" in panel_exprs
-    assert "loom_serve_model_completed_total" in panel_exprs
-    assert "aihost_hrx_loom_metrics_scrape_success" in panel_exprs
+    for metric in ("loom_serve_model_active_requests", "loom_serve_model_queued_requests",
+                   "loom_serve_model_completed_total", "aihost_hrx_loom_metrics_scrape_success"):
+        matching = [expr for expr in panel_exprs if expr.startswith(f"{metric}{{")]
+        assert matching, f"{metric} must be plotted with explicit job/instance labels"
+        assert all('job="aihost_gateway"' in expr for expr in matching)
     outcome = next(panel for panel in host_dashboard["panels"] if panel.get("title") == "Loom telemetry scrape outcome")
     age = next(panel for panel in host_dashboard["panels"] if panel.get("title") == "Loom telemetry scrape age")
     assert outcome["fieldConfig"]["defaults"]["unit"] == "short"
@@ -295,8 +440,17 @@ def test_gateway_outage_notifications_without_gateway(tmp_path):
         {"state": "pending", "labels": {"alertname": "OrchestratorGatewayDown", "instance": "c"}},
     ]}}
     state = {"alerts": "ok", "vm": "ok", "rules": "ok", "alloy": "ok", "canary": "ok"}
+    imports = []
 
     class Evaluator(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", 0))
+            body = self.rfile.read(length).decode()
+            if self.path != "/api/v1/import/prometheus":
+                self.send_response(404); self.end_headers(); return
+            imports.append(body)
+            self.send_response(204); self.end_headers()
+
         def do_GET(self):
             if self.path == "/api/v1/alerts":
                 if state["alerts"] != "ok":
@@ -347,6 +501,8 @@ def test_gateway_outage_notifications_without_gateway(tmp_path):
         try:
             result = notify()
             assert result.returncode == 0, result.stderr
+            assert imports and 'aihost_deadman_healthy{instance="grafana"} 1' in imports[-1]
+            assert 'aihost_deadman_last_check_timestamp_seconds{instance="grafana"}' in imports[-1]
             assert result.stdout.splitlines() == [
                 "<2>FIRING AihostTargetDown instance=b", "<2>FIRING OrchestratorGatewayDown instance=a"]
             assert notify().stdout == ""
@@ -354,6 +510,7 @@ def test_gateway_outage_notifications_without_gateway(tmp_path):
             failed = notify()
             assert failed.returncode != 0 and "RESOLVED" not in failed.stdout
             assert "FIRING ObservabilityDeadman instance=grafana component=vmalert-alerts" in failed.stdout
+            assert 'aihost_deadman_healthy{instance="grafana"} 0' in imports[-1]
             state["alerts"] = "ok"
             state["vm"] = "down"
             failed = notify()
@@ -459,7 +616,8 @@ def test_example_scrapes_produce_energy_per_token(tmp_path):
         series(gateway, 'aihost_engine_generation_tokens_total{worker_id="unknown"', "0x16"),
     ])
     case["promql_expr_test"].append({
-        "expr": target["expr"], "eval_time": "15m", "exp_samples": [
+        "expr": target["expr"].replace("$instance", ".*").replace("$worker", ".*").replace("$model", ".*"),
+        "eval_time": "15m", "exp_samples": [
             {"labels": record + '{instance="ai-5820-01",worker_id="w1"}', "value": 2},
             {"labels": '{instance="ai-5820-01",worker_id="idle"}', "value": 0},
         ],
@@ -539,6 +697,7 @@ def test_alloy_fast_gateway_and_slow_host_scrape_split():
         observability_alloy_http_port=12345,
         observability_vm_http_port=8428,
         observability_vmalert_http_port=8880,
+        observability_alertmanager_http_port=9093,
         observability_loki_enabled=False,
         observability_tempo_enabled=False,
         observability_vllm_scrape_enabled=False,
@@ -551,6 +710,7 @@ def test_alloy_fast_gateway_and_slow_host_scrape_split():
     assert 'scrape_interval = "30s"' in blocks["aihost"]
     assert 'scrape_interval = "10s"' in blocks["aihost_gateway"]
     assert 'scrape_interval = "60s"' in blocks["observability_self"]
+    assert '"127.0.0.1:9093"' in blocks["observability_self"] and '"job" = "alertmanager"' in blocks["observability_self"]
     relabel = {name: rendered.split(f'prometheus.relabel "{name}"', 1)[1].split("\n}", 1)[0]
                for name in ("aihost", "aihost_gateway")}
     assert 'action        = "keep"' in relabel["aihost"] and 'action        = "keep"' in relabel["aihost_gateway"]

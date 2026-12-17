@@ -13,12 +13,12 @@ rule_files:
   - rules/aihost.rules.yml
 
 scrape_configs:
-  - job_name: aihost-gateway          # the alert rules reference this job name
+  - job_name: aihost_gateway          # matches the Alloy gateway job label
     metrics_path: /metrics
     static_configs:
       - targets: ["127.0.0.1:8010"]
         labels: {host: ai-5820-01, instance: ai-5820-01}
-  - job_name: node                    # node_exporter, including the textfile collector (aihost_gpu_*)
+  - job_name: aihost                  # node_exporter, including the textfile collector (aihost_gpu_*)
     static_configs:
       - targets: ["127.0.0.1:9100"]
         labels: {host: ai-5820-01, instance: ai-5820-01}

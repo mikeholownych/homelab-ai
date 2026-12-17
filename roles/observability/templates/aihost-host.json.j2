@@ -48,7 +48,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
-      "description": "0 ok, 1 warning, 2 critical, from the host thermal state machine.",
+      "description": "0 ok, 1 warning, 2 critical from the host thermal state machine across selected instances.",
       "fieldConfig": {
         "defaults": {
           "thresholds": {
@@ -95,11 +95,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "max(aihost_gpu_thermal_severity)",
+          "expr": "max(aihost_gpu_thermal_severity{job=\"aihost\",instance=~\"$instance\"})",
           "legendFormat": "",
-          "range": true,
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "title": "Thermal severity",
@@ -157,11 +157,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "min(aihost:gpu_temperature_headroom_celsius:min)",
+          "expr": "min(aihost:gpu_temperature_headroom_celsius:min{instance=~\"$instance\"})",
           "legendFormat": "",
-          "range": true,
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "title": "Closest GPU temperature to limit",
@@ -215,11 +215,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "max(aihost:cpu_busiest_core_ratio:rate5m)",
+          "expr": "max(aihost:cpu_busiest_core_ratio:rate5m{instance=~\"$instance\"})",
           "legendFormat": "",
-          "range": true,
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "title": "Busiest CPU core",
@@ -230,7 +230,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
-      "description": "Seconds since the textfile exporter last wrote its file (it runs every minute).",
+      "description": "Age of the oldest selected host/GPU textfile sample. Alert stale after 180s for 2m.",
       "fieldConfig": {
         "defaults": {
           "thresholds": {
@@ -277,11 +277,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "time() - max(aihost_metrics_last_success_timestamp_seconds)",
+          "expr": "time() - min(aihost_metrics_last_success_timestamp_seconds{job=\"aihost\",instance=~\"$instance\"})",
           "legendFormat": "",
-          "range": true,
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "title": "Host metrics age",
@@ -331,11 +331,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "time() - min(node_boot_time_seconds)",
+          "expr": "time() - min(node_boot_time_seconds{job=\"aihost\",instance=~\"$instance\"})",
           "legendFormat": "",
-          "range": true,
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "title": "Host uptime",
@@ -390,11 +390,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "(max(aihost_gpu_throttle_status) or vector(0))",
+          "expr": "(max(aihost_gpu_throttle_status{job=\"aihost\",instance=~\"$instance\"}) or vector(0))",
           "legendFormat": "",
-          "range": true,
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "title": "GPU throttle active",
@@ -457,11 +457,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost:gpu_utilization_ratio:rate5m{instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} gpu{{gpu}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "aihost:gpu_utilization_ratio:rate5m",
-          "legendFormat": "gpu{{gpu}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "GPU utilisation (awake share)",
@@ -472,7 +472,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
-      "description": "Whole-card power from the energy counter versus configured card power cap.",
+      "description": "Whole-card power versus configured cap. Idle baseline is about 45 W per T5820 GPU and 20 W on MS-S1; sustained idle compute power triggers AihostGpuIdlePowerHigh.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -509,22 +509,22 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost:gpu_power_watts:rate5m{instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} power gpu{{gpu}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "aihost:gpu_power_watts:rate5m",
-          "legendFormat": "power gpu{{gpu}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_gpu_power_cap_watts{job=\"aihost\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} cap gpu{{gpu}}",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "aihost_gpu_power_cap_watts",
-          "legendFormat": "cap gpu{{gpu}}",
-          "range": true,
-          "refId": "B"
+          "range": true
         }
       ],
       "title": "GPU power (W) and cap",
@@ -574,7 +574,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "aihost:joules_per_generated_token_incl_idle:rate15m or on (instance, worker_id) (sum by (instance, worker_id) (0 * rate(aihost_gpu_energy_joules_total{domain=\"card\"}[15m]) * on (instance, gpu) group_left (worker_id) aihost_worker_info) and on (instance, worker_id) (sum by (instance, worker_id) (rate(aihost_engine_generation_tokens_total[15m])) == 0))",
+          "expr": "aihost:joules_per_generated_token_incl_idle:rate15m or on (instance, worker_id) (sum by (instance, worker_id) (0 * rate(aihost_gpu_energy_joules_total{instance=~\"$instance\",job=\"aihost\",domain=\"card\"}[15m]) * on (instance, gpu) group_left (worker_id) aihost_worker_info{instance=~\"$instance\",job=\"aihost_gateway\"}) and on (instance, worker_id) (sum by (instance, worker_id) (rate(aihost_engine_generation_tokens_total{instance=~\"$instance\",job=\"aihost_gateway\"}[15m])) == 0))",
           "legendFormat": "{{instance}} / {{worker_id}}",
           "range": true,
           "refId": "A"
@@ -625,22 +625,22 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_gpu_temperature_celsius{job=\"aihost\",instance=~\"$instance\",sensor=~\"pkg|vram|pcie|mctrl|edge\"}",
+          "legendFormat": "{{instance}} {{sensor}} gpu{{gpu}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "aihost_gpu_temperature_celsius{sensor=~\"pkg|vram|pcie|mctrl|edge\"}",
-          "legendFormat": "{{sensor}} gpu{{gpu}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_gpu_temperature_limit_celsius{job=\"aihost\",instance=~\"$instance\",sensor=~\"pkg|vram|edge\"}",
+          "legendFormat": "{{instance}} limit {{sensor}} gpu{{gpu}}",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "aihost_gpu_temperature_limit_celsius{sensor=~\"pkg|vram|edge\"}",
-          "legendFormat": "limit {{sensor}} gpu{{gpu}}",
-          "range": true,
-          "refId": "B"
+          "range": true
         }
       ],
       "title": "Temperature: sensors vs limit",
@@ -688,11 +688,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_gpu_actual_frequency_hertz{job=\"aihost\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} gpu{{gpu}} {{gt}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "aihost_gpu_actual_frequency_hertz",
-          "legendFormat": "gpu{{gpu}} {{gt}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "Graphics tile frequency",
@@ -742,22 +742,22 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_gpu_throttle_reason_thermal{job=\"aihost\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} thermal gpu{{gpu}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "aihost_gpu_throttle_reason_thermal",
-          "legendFormat": "thermal throttle gpu{{gpu}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_gpu_throttle_reason_power{job=\"aihost\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} power gpu{{gpu}}",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "aihost_gpu_throttle_reason_power",
-          "legendFormat": "power throttle gpu{{gpu}}",
-          "range": true,
-          "refId": "B"
+          "range": true
         }
       ],
       "title": "Hardware throttle triggers",
@@ -805,44 +805,44 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_gpu_slot_pcie_link_width{job=\"aihost\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} GPU {{gpu}} physical slot width",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "aihost_gpu_slot_pcie_link_width",
-          "legendFormat": "GPU {{gpu}} physical slot width",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_gpu_slot_pcie_link_speed_gts{job=\"aihost\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} GPU {{gpu}} physical slot speed GT/s",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "aihost_gpu_slot_pcie_link_speed_gts",
-          "legendFormat": "GPU {{gpu}} physical slot speed GT/s",
-          "range": true,
-          "refId": "B"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_gpu_pcie_link_width{job=\"aihost\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} GPU {{gpu}} internal endpoint width",
+          "refId": "C",
           "editorMode": "code",
-          "expr": "aihost_gpu_pcie_link_width",
-          "legendFormat": "GPU {{gpu}} internal endpoint width",
-          "range": true,
-          "refId": "C"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_gpu_pcie_link_speed_gts{job=\"aihost\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} GPU {{gpu}} internal endpoint speed GT/s",
+          "refId": "D",
           "editorMode": "code",
-          "expr": "aihost_gpu_pcie_link_speed_gts",
-          "legendFormat": "GPU {{gpu}} internal endpoint speed GT/s",
-          "range": true,
-          "refId": "D"
+          "range": true
         }
       ],
       "title": "PCIe Link: Physical Slot vs Internal Endpoint",
@@ -853,7 +853,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
-      "description": "Resident GPU VRAM allocated by llama.cpp workers via kernel xe DRM fdinfo versus total physical VRAM (BAR2 32 GiB aperture).",
+      "description": "fdinfo-aggregated resident GPU memory from all DRM clients (llama-server, Strata and engine children), deduplicated by client-id, against total BAR2/GTT capacity.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -890,33 +890,33 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_gpu_vram_used_bytes{job=\"aihost\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} GPU {{gpu}} all DRM clients used",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "aihost_gpu_vram_used_bytes",
-          "legendFormat": "GPU {{gpu}} VRAM used",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_gpu_vram_total_bytes{job=\"aihost\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} GPU {{gpu}} VRAM total",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "aihost_gpu_vram_total_bytes",
-          "legendFormat": "GPU {{gpu}} VRAM total",
-          "range": true,
-          "refId": "B"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_llama_worker_vram_resident_bytes{job=\"aihost\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} port {{port}} llama resident",
+          "refId": "C",
           "editorMode": "code",
-          "expr": "aihost_llama_worker_vram_resident_bytes",
-          "legendFormat": "Worker port {{port}} resident",
-          "range": true,
-          "refId": "C"
+          "range": true
         }
       ],
       "title": "GPU VRAM allocation and worker residency",
@@ -927,7 +927,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
-      "description": "Share of physical GPU VRAM allocated to inference workloads.",
+      "description": "fdinfo-aggregated GPU VRAM/GTT usage ratio across llama-server and Strata. Warning marker 92%, critical marker 96%.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -940,7 +940,24 @@
           },
           "max": 1,
           "min": 0,
-          "unit": "percentunit"
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.92
+              },
+              {
+                "color": "red",
+                "value": 0.96
+              }
+            ]
+          }
         },
         "overrides": []
       },
@@ -966,11 +983,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost:gpu_vram_usage_ratio:ratio{instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} GPU {{gpu}} ({{bdf}})",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "aihost:gpu_vram_usage_ratio:ratio",
-          "legendFormat": "GPU {{gpu}} ({{bdf}})",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "GPU VRAM utilization ratio",
@@ -1033,11 +1050,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost:cpu_core_busy_ratio:rate5m{instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} cpu{{cpu}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "aihost:cpu_core_busy_ratio:rate5m",
-          "legendFormat": "cpu{{cpu}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "CPU busy per core",
@@ -1085,33 +1102,33 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "node_memory_MemAvailable_bytes{job=\"aihost\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} available",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "node_memory_MemAvailable_bytes",
-          "legendFormat": "available",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "node_memory_MemTotal_bytes{job=\"aihost\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} total",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "node_memory_MemTotal_bytes",
-          "legendFormat": "total",
-          "range": true,
-          "refId": "B"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "node_memory_SwapTotal_bytes{job=\"aihost\",instance=~\"$instance\"} - node_memory_SwapFree_bytes{job=\"aihost\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} swap used",
+          "refId": "C",
           "editorMode": "code",
-          "expr": "node_memory_SwapTotal_bytes - node_memory_SwapFree_bytes",
-          "legendFormat": "swap used",
-          "range": true,
-          "refId": "C"
+          "range": true
         }
       ],
       "title": "Memory available and swap",
@@ -1160,33 +1177,33 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "rate(node_pressure_cpu_waiting_seconds_total{job=\"aihost\",instance=~\"$instance\"}[5m]) * 100",
+          "legendFormat": "{{instance}} CPU PSI %",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "rate(node_pressure_cpu_waiting_seconds_total[5m]) * 100",
-          "legendFormat": "CPU PSI %",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "rate(node_pressure_memory_waiting_seconds_total{job=\"aihost\",instance=~\"$instance\"}[5m]) * 100",
+          "legendFormat": "{{instance}} Memory PSI %",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "rate(node_pressure_memory_waiting_seconds_total[5m]) * 100",
-          "legendFormat": "Memory PSI %",
-          "range": true,
-          "refId": "B"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "rate(node_pressure_io_waiting_seconds_total{job=\"aihost\",instance=~\"$instance\"}[5m]) * 100",
+          "legendFormat": "{{instance}} I/O PSI %",
+          "refId": "C",
           "editorMode": "code",
-          "expr": "rate(node_pressure_io_waiting_seconds_total[5m]) * 100",
-          "legendFormat": "I/O PSI %",
-          "range": true,
-          "refId": "C"
+          "range": true
         }
       ],
       "title": "Linux PSI (Pressure Stall Information)",
@@ -1234,22 +1251,22 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost:llama_model_file_cache_residency:ratio{instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} cache ratio",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "aihost:llama_model_file_cache_residency:ratio",
-          "legendFormat": "cache ratio",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost:llama_worker_major_faults:rate5m{instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} major faults/s",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "aihost:llama_worker_major_faults:rate5m",
-          "legendFormat": "major faults/s",
-          "range": true,
-          "refId": "B"
+          "range": true
         }
       ],
       "title": "Model file page-cache residency and faults",
@@ -1311,33 +1328,33 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "loom_serve_model_active_requests{job=\"aihost_gateway\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} active {{model}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "loom_serve_model_active_requests",
-          "legendFormat": "active {{model}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "loom_serve_model_queued_requests{job=\"aihost_gateway\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} queued {{model}}",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "loom_serve_model_queued_requests",
-          "legendFormat": "queued {{model}}",
-          "range": true,
-          "refId": "B"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "loom_serve_model_admission_open{job=\"aihost_gateway\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} admission open {{model}}",
+          "refId": "C",
           "editorMode": "code",
-          "expr": "loom_serve_model_admission_open",
-          "legendFormat": "admission open {{model}}",
-          "range": true,
-          "refId": "C"
+          "range": true
         }
       ],
       "title": "Loom admission and request state",
@@ -1385,44 +1402,44 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "loom_serve_model_completed_total{job=\"aihost_gateway\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} completed {{model}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "loom_serve_model_completed_total",
-          "legendFormat": "completed {{model}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "loom_serve_model_rejected_total{job=\"aihost_gateway\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} rejected {{model}}",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "loom_serve_model_rejected_total",
-          "legendFormat": "rejected {{model}}",
-          "range": true,
-          "refId": "B"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "loom_serve_model_cancelled_total{job=\"aihost_gateway\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} cancelled {{model}}",
+          "refId": "C",
           "editorMode": "code",
-          "expr": "loom_serve_model_cancelled_total",
-          "legendFormat": "cancelled {{model}}",
-          "range": true,
-          "refId": "C"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "loom_serve_model_failed_total{job=\"aihost_gateway\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} failed {{model}}",
+          "refId": "D",
           "editorMode": "code",
-          "expr": "loom_serve_model_failed_total",
-          "legendFormat": "failed {{model}}",
-          "range": true,
-          "refId": "D"
+          "range": true
         }
       ],
       "title": "Loom request outcomes",
@@ -1470,22 +1487,22 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "loom_serve_model_input_tokens_total{job=\"aihost_gateway\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} input {{model}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "loom_serve_model_input_tokens_total",
-          "legendFormat": "input {{model}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "loom_serve_model_output_tokens_total{job=\"aihost_gateway\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} output {{model}}",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "loom_serve_model_output_tokens_total",
-          "legendFormat": "output {{model}}",
-          "range": true,
-          "refId": "B"
+          "range": true
         }
       ],
       "title": "Loom input and output tokens",
@@ -1535,11 +1552,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_hrx_loom_metrics_scrape_success{job=\"aihost_gateway\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} scrape success",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "aihost_hrx_loom_metrics_scrape_success",
-          "legendFormat": "scrape success",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "Loom telemetry scrape outcome",
@@ -1589,11 +1606,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "aihost_hrx_loom_metrics_scrape_timestamp_seconds * 1000",
+          "expr": "aihost_hrx_loom_metrics_scrape_timestamp_seconds{job=\"aihost_gateway\",instance=~\"$instance\"} * 1000",
           "legendFormat": "attempt ms",
-          "range": true,
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "title": "Loom telemetry scrape age",
@@ -1682,11 +1699,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "node_filesystem_avail_bytes{instance=~\"$instance\",job=\"aihost\",mountpoint=~\"/|/var/lib/local-ai\",fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{instance=~\"$instance\",job=\"aihost\",mountpoint=~\"/|/var/lib/local-ai\",fstype!~\"tmpfs|overlay\"}",
+          "legendFormat": "{{instance}} {{mountpoint}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "node_filesystem_avail_bytes{mountpoint=~\"/|/var/lib/local-ai\",fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{mountpoint=~\"/|/var/lib/local-ai\",fstype!~\"tmpfs|overlay\"}",
-          "legendFormat": "{{mountpoint}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "Filesystem free space",
@@ -1734,22 +1751,22 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "sum by (instance, device) (rate(node_disk_read_bytes_total{job=\"aihost\",instance=~\"$instance\"}[5m]))",
+          "legendFormat": "{{instance}} read {{device}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "sum by (device) (rate(node_disk_read_bytes_total[5m]))",
-          "legendFormat": "read {{device}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "sum by (instance, device) (rate(node_disk_written_bytes_total{job=\"aihost\",instance=~\"$instance\"}[5m]))",
+          "legendFormat": "{{instance}} write {{device}}",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "sum by (device) (rate(node_disk_written_bytes_total[5m]))",
-          "legendFormat": "write {{device}}",
-          "range": true,
-          "refId": "B"
+          "range": true
         }
       ],
       "title": "Disk throughput (read / write)",
@@ -1797,11 +1814,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "sum by (instance, device) (rate(node_disk_io_time_seconds_total{job=\"aihost\",instance=~\"$instance\"}[5m])) * 100",
+          "legendFormat": "{{instance}} {{device}} io %",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "sum by (device) (rate(node_disk_io_time_seconds_total[5m])) * 100",
-          "legendFormat": "{{device}} io %",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "Disk I/O time (% busy)",
@@ -1849,22 +1866,22 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "rate(node_network_receive_bytes_total{job=\"aihost\",instance=~\"$instance\",device=~\"en.*|eth.*\"}[5m]) * 8",
+          "legendFormat": "{{instance}} Rx {{device}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "rate(node_network_receive_bytes_total{device=~\"en.*|eth.*\"}[5m]) * 8",
-          "legendFormat": "Rx {{device}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "rate(node_network_transmit_bytes_total{job=\"aihost\",instance=~\"$instance\",device=~\"en.*|eth.*\"}[5m]) * 8",
+          "legendFormat": "{{instance}} Tx {{device}}",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "rate(node_network_transmit_bytes_total{device=~\"en.*|eth.*\"}[5m]) * 8",
-          "legendFormat": "Tx {{device}}",
-          "range": true,
-          "refId": "B"
+          "range": true
         }
       ],
       "title": "Network throughput (Rx / Tx)",
@@ -1912,22 +1929,22 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "rate(node_network_receive_errs_total{job=\"aihost\",instance=~\"$instance\",device=~\"en.*|eth.*\"}[5m])",
+          "legendFormat": "{{instance}} Rx err {{device}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "rate(node_network_receive_errs_total{device=~\"en.*|eth.*\"}[5m])",
-          "legendFormat": "Rx err {{device}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "rate(node_network_transmit_errs_total{job=\"aihost\",instance=~\"$instance\",device=~\"en.*|eth.*\"}[5m])",
+          "legendFormat": "{{instance}} Tx err {{device}}",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "rate(node_network_transmit_errs_total{device=~\"en.*|eth.*\"}[5m])",
-          "legendFormat": "Tx err {{device}}",
-          "range": true,
-          "refId": "B"
+          "range": true
         }
       ],
       "title": "Network errors (Rx / Tx)",
@@ -1977,15 +1994,159 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "node_systemd_unit_state{job=\"aihost\",instance=~\"$instance\",state=\"active\",name=~\"aihost-.*\"}",
+          "legendFormat": "{{instance}} {{name}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "node_systemd_unit_state{state=\"active\"}",
-          "legendFormat": "{{name}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "Inference service units (1 = active)",
       "type": "timeseries"
+    },
+    {
+      "id": 36,
+      "type": "row",
+      "title": "GPU Power & Loom Cap Headroom (30s)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 101
+      }
+    },
+    {
+      "id": 37,
+      "type": "timeseries",
+      "title": "GPU power draw: idle vs active (W)",
+      "description": "Whole-card power when the selected host has active engine requests versus when all engine requests are idle. Idle anomalies are alerted by AihostGpuIdlePowerHigh.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 102
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "min": 0,
+          "noDataText": "No power samples"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(aihost:gpu_power_watts:rate5m{instance=~\"$instance\"} and on (instance) (sum by (instance) (aihost_engine_requests_running{instance=~\"$instance\",job=\"aihost_gateway\"}) > 0))",
+          "legendFormat": "active {{instance}} gpu{{gpu}}",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(aihost:gpu_power_watts:rate5m{instance=~\"$instance\"} unless on (instance) (sum by (instance) (aihost_engine_requests_running{instance=~\"$instance\",job=\"aihost_gateway\"}) > 0))",
+          "legendFormat": "idle {{instance}} gpu{{gpu}}",
+          "refId": "B",
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 38,
+      "type": "timeseries",
+      "title": "GTT/VRAM and Loom pool utilization",
+      "description": "AMD Strix Halo GTT/VRAM usage ratio (warning 92%, critical 96%) and HRX Loom elastic pool utilization on MS-S1 (resident tokens / capacity), scoped to the selected instances.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 102
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.92
+              },
+              {
+                "color": "red",
+                "value": 0.96
+              }
+            ]
+          },
+          "noDataText": "No Strix Halo telemetry"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "aihost:gpu_vram_usage_ratio:ratio{instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} GPU {{gpu}} usage ratio",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "aihost_engine_pool_usage_ratio{instance=~\"$instance\",job=\"aihost_gateway\",engine=\"hrx_loom\"}",
+          "legendFormat": "{{instance}} Loom pool utilization",
+          "refId": "B",
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
     }
   ],
   "refresh": "30s",
@@ -1996,38 +2157,38 @@
   "templating": {
     "list": [
       {
+        "name": "DS_PROMETHEUS",
+        "label": "Prometheus",
+        "type": "datasource",
+        "query": "prometheus",
         "current": {
           "selected": true,
           "text": "VictoriaMetrics",
           "value": "victoriametrics"
         },
-        "hide": 0,
-        "label": "Prometheus",
-        "name": "DS_PROMETHEUS",
-        "query": "prometheus",
-        "type": "datasource"
+        "hide": 0
       },
       {
-        "allValue": ".*",
-        "current": {
-          "selected": true,
-          "text": "All",
-          "value": "$__all"
-        },
+        "name": "instance",
+        "label": "Instance",
+        "type": "query",
         "datasource": {
           "type": "prometheus",
           "uid": "${DS_PROMETHEUS}"
         },
         "includeAll": true,
-        "label": "Worker",
         "multi": true,
-        "name": "worker",
-        "query": {
-          "query": "label_values(aihost_worker_info, worker_id)",
-          "refId": "worker"
-        },
+        "allValue": ".*",
         "refresh": 2,
-        "type": "query"
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "query": {
+          "query": "label_values(up{job=~\"aihost(_gateway)?\"}, instance)",
+          "refId": "instance"
+        }
       }
     ]
   },
@@ -2038,6 +2199,6 @@
   "timezone": "browser",
   "title": "AIHost - host and GPU",
   "uid": "aihost-host",
-  "version": 1
+  "version": 2
 }
 {% endraw %}

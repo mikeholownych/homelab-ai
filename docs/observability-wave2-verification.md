@@ -195,3 +195,33 @@ All host changes were applied through Ansible from `inventory/production/hosts.y
   services inactive at final check.
 - Pre-existing unrelated dirty working-tree files (`docs/observability.md`,
   `vllm-top/src/fleet/console.rs`, untracked plans/reports/locks) were not touched.
+
+## Dashboard Audit & Deployment (2026-12-17)
+
+- Audited all four provisioned dashboards against the live VictoriaMetrics catalog and
+  `aihost.rules.yml`; fixed stale overview worker units (`aihost-llama-gpu0.service`,
+  `aihost-strata-worker.service`), duplicate panel IDs, missing descriptions/units, and
+  split-scrape queries lacking `job` labels.
+- Added dashboard variables: `DS_PROMETHEUS` on all; `instance` on overview/host/inference;
+  `worker` and `model` on inference only. Added drilldown defaults and GPU memory warning
+  92% / critical 96% markers in both overview and host VRAM ratio panels.
+- Inference additions: engine stalled duration, inter-token latency mean/p50/p95/jitter,
+  wall-clock prompt throughput, response cache hit ratio, clarified route-reason panel,
+  KV cache 80%/90% markers, circuit breaker value mappings, and inflight failover/clamp
+  rate. Host additions: idle-vs-active GPU power split and scoped GTT/Loom pool utilization.
+  Stack health additions: synthetic canary success/age, dead-man health/check age,
+  Alertmanager active/suppressed stats, and Alertmanager-state/canary-freshness histories.
+- Added `alertmanager` to the Alloy self-scrape targets and published
+  `aihost_deadman_healthy` / `aihost_deadman_last_check_timestamp_seconds` from
+  `notify-outages.py` through VictoriaMetrics import.
+- Scoped deployment `ansible-playbook -i inventory/production/hosts.yml playbooks/gateway_telemetry.yml --limit grafana --tags aiops,alloy,dashboards`:
+  `ok=25 changed=10 failed=0`; deployed dashboard files match repository templates.
+- Verification `20:53Z`: observability services active; `alertmanager` target `up=1`;
+  `aihost_deadman_healthy=1` with age ~24s; Grafana API returns all four dashboards and
+  `/api/ds/query` through VictoriaMetrics returns live values for deadman, Alertmanager,
+  canary, GPU VRAM ratio, engine stalled, and ITL p95 queries.
+- Targeted tests: `tests/test_gateway_ops.py::test_dashboard_and_expiry` plus
+  `tests/test_observability_as_code.py` — **31 passed**. `promtool` rule/config tests pass.
+- Note: one pre-existing warning `AihostGatewayMetricsScrapeFailed` on `ai-ms-s1-max-01`
+  remains active because that host's `gateway.prom` lacks the last-success timestamp metric;
+  the dashboard and Alertmanager correctly report it as active.

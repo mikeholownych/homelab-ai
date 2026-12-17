@@ -39,9 +39,10 @@ def test_dashboard_and_expiry():
         expr = panel["targets"][0]["expr"]
         assert metric in expr and "or vector(0)" in expr
     groups = yaml.safe_load(Path("observability/prometheus/rules/aihost.rules.yml").read_text())["groups"]
-    alert = next(r for g in groups for r in g["rules"] if r.get("alert") == "AIHostGatewayCertExpiringSoon")
+    alert = next(r for g in groups for r in g["rules"] if r.get("alert") == "AihostGatewayCertExpiringSoon")
     assert "30 * 86400" in alert["expr"]
-    assert alert["expr"] in Path("roles/observability/templates/vmalert-recording-rules.yml.j2").read_text()
+    template_text = " ".join(Path("roles/observability/templates/vmalert-recording-rules.yml.j2").read_text().split())
+    assert " ".join(alert["expr"].split()) in template_text
 
 
 def test_status_cli(monkeypatch, capsys):

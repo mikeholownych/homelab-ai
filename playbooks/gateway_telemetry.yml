@@ -16,6 +16,12 @@
         tasks_from: aiops
       tags: [never, aiops]
 
+    - name: Deploy provisioned Grafana dashboards
+      ansible.builtin.import_role:
+        name: observability
+        tasks_from: dashboards
+      tags: [never, dashboards]
+
     - name: Deploy Alertmanager for inhibition and grouped webhook delivery
       ansible.builtin.import_role:
         name: observability

@@ -2,10 +2,14 @@
 {
   "title": "aihost Appliance & GPU Telemetry",
   "uid": "aihost-appliance-telemetry",
-  "tags": ["aihost", "gpu", "inference"],
+  "tags": [
+    "aihost",
+    "gpu",
+    "inference"
+  ],
   "schemaVersion": 39,
-  "version": 3,
-  "refresh": "15s",
+  "version": 4,
+  "refresh": "10s",
   "timezone": "browser",
   "time": {
     "from": "now-1h",
@@ -40,7 +44,12 @@
   "panels": [
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
       "id": 100,
       "title": "Appliance Real-Time KPIs",
       "type": "row"
@@ -48,13 +57,28 @@
     {
       "title": "GPU 0 Peak Temp",
       "type": "stat",
-      "gridPos": { "h": 4, "w": 3, "x": 0, "y": 1 },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 0,
+        "y": 1
+      },
       "id": 1,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "max(aihost_gpu_temperature_celsius{gpu=\"0\"})",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "max(aihost_gpu_temperature_celsius{instance=~\"$instance\",job=\"aihost\",gpu=\"0\"})",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
@@ -63,25 +87,54 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": null },
-              { "color": "#EAB839", "value": 70 },
-              { "color": "orange", "value": 75 },
-              { "color": "red", "value": 85 }
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "#EAB839",
+                "value": 70
+              },
+              {
+                "color": "orange",
+                "value": 75
+              },
+              {
+                "color": "red",
+                "value": 85
+              }
             ]
           }
-        }
-      }
+        },
+        "overrides": []
+      },
+      "description": "Worst current temperature sensor for GPU 0 across selected instances (warning 75 C, critical 85 C)."
     },
     {
       "title": "GPU 1 Peak Temp",
       "type": "stat",
-      "gridPos": { "h": 4, "w": 3, "x": 3, "y": 1 },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 3,
+        "y": 1
+      },
       "id": 2,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "max(aihost_gpu_temperature_celsius{gpu=\"1\"})",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "max(aihost_gpu_temperature_celsius{instance=~\"$instance\",job=\"aihost\",gpu=\"1\"})",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
@@ -90,25 +143,54 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": null },
-              { "color": "#EAB839", "value": 70 },
-              { "color": "orange", "value": 75 },
-              { "color": "red", "value": 85 }
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "#EAB839",
+                "value": 70
+              },
+              {
+                "color": "orange",
+                "value": 75
+              },
+              {
+                "color": "red",
+                "value": 85
+              }
             ]
           }
-        }
-      }
+        },
+        "overrides": []
+      },
+      "description": "Worst current temperature sensor for GPU 1 across selected instances (warning 75 C, critical 85 C)."
     },
     {
       "title": "Total GPU Power",
       "type": "stat",
-      "gridPos": { "h": 4, "w": 3, "x": 6, "y": 1 },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 6,
+        "y": 1
+      },
       "id": 3,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "aihost:gpu_power_watts:total or sum(rate(aihost_gpu_energy_joules_total[1m]))",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(aihost:gpu_power_watts:total{instance=~\"$instance\"}) or sum(rate(aihost_gpu_energy_joules_total{domain=\"card\",instance=~\"$instance\",job=\"aihost\"}[1m]))",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
@@ -117,84 +199,200 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": null },
-              { "color": "orange", "value": 150 },
-              { "color": "red", "value": 200 }
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 150
+              },
+              {
+                "color": "red",
+                "value": 200
+              }
             ]
           }
-        }
-      }
+        },
+        "overrides": []
+      },
+      "description": "Whole-card GPU power draw summed over selected instances; idle baselines are about 45 W per T5820 GPU and 20 W on MS-S1."
     },
     {
-      "title": "Worker 1 (GPU 0)",
+      "title": "GPU 0 llama worker (aihost-llama-gpu0)",
       "type": "stat",
-      "gridPos": { "h": 4, "w": 3, "x": 9, "y": 1 },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 9,
+        "y": 1
+      },
       "id": 4,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "node_systemd_unit_state{name=\"aihost-llama-worker1.service\",state=\"active\"}",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "max(node_systemd_unit_state{job=\"aihost\",instance=~\"$instance\",name=\"aihost-llama-gpu0.service\",state=\"active\"})",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "mappings": [
-            { "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "ACTIVE", "color": "green" } }, "type": "value" }
-          ]
-        }
-      }
+            {
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "ACTIVE",
+                  "color": "green"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "Active state of the current GPU 0 llama.cpp worker unit on the selected inference instance."
     },
     {
-      "title": "Worker 2 (GPU 1)",
+      "title": "GPU 1 Strata worker (aihost-strata-worker)",
       "type": "stat",
-      "gridPos": { "h": 4, "w": 3, "x": 12, "y": 1 },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 12,
+        "y": 1
+      },
       "id": 5,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "node_systemd_unit_state{name=\"aihost-llama-worker2.service\",state=\"active\"}",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "max(node_systemd_unit_state{job=\"aihost\",instance=~\"$instance\",name=\"aihost-strata-worker.service\",state=\"active\"})",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "mappings": [
-            { "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "ACTIVE", "color": "green" } }, "type": "value" }
-          ]
-        }
-      }
+            {
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "ACTIVE",
+                  "color": "green"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "Active state of the current GPU 1 Strata worker unit on the selected inference instance."
     },
     {
       "title": "Gateway (8443)",
       "type": "stat",
-      "gridPos": { "h": 4, "w": 3, "x": 15, "y": 1 },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 15,
+        "y": 1
+      },
       "id": 6,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "node_systemd_unit_state{name=\"aihost-orchestrator-gateway.service\",state=\"active\"}",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "min(node_systemd_unit_state{job=\"aihost\",instance=~\"$instance\",name=\"aihost-orchestrator-gateway.service\",state=\"active\"})",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "mappings": [
-            { "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "ACTIVE", "color": "green" } }, "type": "value" }
-          ]
-        }
-      }
+            {
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "ACTIVE",
+                  "color": "green"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "Gateway service active state (0 if any selected gateway instance is down)."
     },
     {
       "title": "Host CPU %",
       "type": "stat",
-      "gridPos": { "h": 4, "w": 3, "x": 18, "y": 1 },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 18,
+        "y": 1
+      },
       "id": 7,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "aihost:cpu_utilization:percent or (100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[1m]))))",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "aihost:cpu_utilization:percent{instance=~\"$instance\"} or (100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{job=\"aihost\",instance=~\"$instance\",mode=\"idle\"}[1m]))))",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
@@ -203,20 +401,39 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": null },
-              { "color": "orange", "value": 75 },
-              { "color": "red", "value": 90 }
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 75
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
             ]
           }
-        }
-      }
+        },
+        "overrides": []
+      },
+      "description": "Host CPU utilization percentage across selected instances."
     },
     {
       "title": "Firing Alerts",
       "type": "stat",
-      "gridPos": { "h": 4, "w": 3, "x": 21, "y": 1 },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 21,
+        "y": 1
+      },
       "id": 8,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
           "expr": "count(ALERTS{alertstate=\"firing\"}) or vector(0)",
@@ -228,23 +445,47 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": 0 },
-              { "color": "red", "value": 1 }
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
             ]
-          }
-        }
-      }
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "Count of currently firing vmalert alerts in the selected observability scope."
     },
     {
       "title": "Telemetry Freshness",
       "type": "stat",
-      "gridPos": { "h": 4, "w": 3, "x": 0, "y": 5 },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 0,
+        "y": 5
+      },
       "id": 20,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "time() - max(aihost_metrics_last_success_timestamp_seconds)",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "time() - min(aihost_metrics_last_success_timestamp_seconds{job=\"aihost\",instance=~\"$instance\"})",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
@@ -253,97 +494,191 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": null },
-              { "color": "orange", "value": 180 },
-              { "color": "red", "value": 300 }
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 180
+              },
+              {
+                "color": "red",
+                "value": 300
+              }
             ]
           }
-        }
-      }
+        },
+        "overrides": []
+      },
+      "description": "Age of the oldest selected host/GPU textfile metrics sample (alert stale >180s for 2m)."
     },
     {
       "title": "Active In-Flight Workload",
       "type": "stat",
-      "gridPos": { "h": 4, "w": 3, "x": 3, "y": 5 },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 3,
+        "y": 5
+      },
       "id": 21,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "aihost_http_requests_in_flight or sum(aihost_engine_requests_running) or vector(0)",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(aihost_http_requests_in_flight{instance=~\"$instance\",job=\"aihost_gateway\"}) or sum(aihost_engine_requests_running{instance=~\"$instance\",job=\"aihost_gateway\"}) or vector(0)",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "short"
-        }
-      }
+        },
+        "overrides": []
+      },
+      "description": "Active HTTP requests in the gateway or running engine requests across selected workers."
     },
     {
       "title": "Request Ingress Rate",
       "type": "stat",
-      "gridPos": { "h": 4, "w": 3, "x": 6, "y": 5 },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 6,
+        "y": 5
+      },
       "id": 22,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "sum(rate(aihost_inference_requests_total{status=\"received\"}[5m])) or vector(0)",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(rate(aihost_inference_requests_total{status=\"received\",instance=~\"$instance\",job=\"aihost_gateway\"}[5m])) or vector(0)",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "reqps"
-        }
-      }
+        },
+        "overrides": []
+      },
+      "description": "Request Ingress Rate for the selected scope."
     },
     {
       "title": "Token Generation Rate",
       "type": "stat",
-      "gridPos": { "h": 4, "w": 3, "x": 9, "y": 5 },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 9,
+        "y": 5
+      },
       "id": 23,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "sum(rate(aihost_engine_generation_tokens_total[5m])) or vector(0)",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(rate(aihost_engine_generation_tokens_total{instance=~\"$instance\",job=\"aihost_gateway\"}[5m])) or vector(0)",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "short"
-        }
-      }
+        },
+        "overrides": []
+      },
+      "description": "Token Generation Rate for the selected scope."
     },
     {
       "title": "Inference Latency p95",
       "type": "stat",
-      "gridPos": { "h": 4, "w": 3, "x": 12, "y": 5 },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 12,
+        "y": 5
+      },
       "id": 24,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "expr": "(max(aihost:inference_duration_seconds:p95_5m)) or vector(0)",
-          "refId": "A"
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "noDataText": "0 s (idle)",
           "unit": "s"
-        }
-      }
+        },
+        "overrides": []
+      },
+      "description": "p95 of gateway-observed worker call duration by pool (5m window); see inference dashboard for pool/worker detail."
     },
     {
       "title": "GPU Throttle State",
       "type": "stat",
-      "gridPos": { "h": 4, "w": 3, "x": 15, "y": 5 },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 15,
+        "y": 5
+      },
       "id": 25,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "max(aihost_gpu_throttle_status) or vector(0)",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "max(aihost_gpu_throttle_status{instance=~\"$instance\",job=\"aihost\"}) or vector(0)",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
@@ -351,26 +686,62 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": 0 },
-              { "color": "red", "value": 1 }
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
             ]
           },
           "mappings": [
-            { "options": { "0": { "text": "NORMAL", "color": "green" }, "1": { "text": "THROTTLED", "color": "red" } }, "type": "value" }
-          ]
-        }
-      }
+            {
+              "options": {
+                "0": {
+                  "text": "NORMAL",
+                  "color": "green"
+                },
+                "1": {
+                  "text": "THROTTLED",
+                  "color": "red"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "GPU Throttle State for the selected scope."
     },
     {
       "title": "Host Memory Utilization",
       "type": "stat",
-      "gridPos": { "h": 4, "w": 3, "x": 18, "y": 5 },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 18,
+        "y": 5
+      },
       "id": 26,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "aihost:memory_utilization:percent or (100 * (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)))",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "aihost:memory_utilization:percent{instance=~\"$instance\"} or (100 * (1 - (node_memory_MemAvailable_bytes{job=\"aihost\",instance=~\"$instance\"} / node_memory_MemTotal_bytes{job=\"aihost\",instance=~\"$instance\"})))",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
@@ -379,24 +750,50 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": null },
-              { "color": "orange", "value": 80 },
-              { "color": "red", "value": 92 }
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 92
+              }
             ]
           }
-        }
-      }
+        },
+        "overrides": []
+      },
+      "description": "Host Memory Utilization for the selected scope."
     },
     {
       "title": "Local-AI Disk Free",
       "type": "stat",
-      "gridPos": { "h": 4, "w": 3, "x": 21, "y": 5 },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 21,
+        "y": 5
+      },
       "id": 27,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "(node_filesystem_avail_bytes{mountpoint=\"/var/lib/local-ai\"} / node_filesystem_size_bytes{mountpoint=\"/var/lib/local-ai\"}) * 100",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(node_filesystem_avail_bytes{job=\"aihost\",instance=~\"$instance\",mountpoint=\"/var/lib/local-ai\"} / node_filesystem_size_bytes{job=\"aihost\",instance=~\"$instance\",mountpoint=\"/var/lib/local-ai\"}) * 100",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
@@ -405,17 +802,33 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "red", "value": null },
-              { "color": "orange", "value": 10 },
-              { "color": "green", "value": 20 }
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 10
+              },
+              {
+                "color": "green",
+                "value": 20
+              }
             ]
           }
-        }
-      }
+        },
+        "overrides": []
+      },
+      "description": "Local-AI Disk Free for the selected scope."
     },
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 9 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 9
+      },
       "id": 101,
       "title": "Dual Intel Arc B65 GPU Telemetry",
       "type": "row"
@@ -423,19 +836,39 @@
     {
       "title": "GPU Peak Temperatures over Time",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 10 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 10
+      },
       "id": 9,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "max by (gpu) (aihost_gpu_temperature_celsius)",
-          "legendFormat": "GPU {{gpu}} Peak",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "max by (instance, gpu) (aihost_gpu_temperature_celsius{job=\"aihost\",instance=~\"$instance\"})",
+          "legendFormat": "{{instance}} GPU {{gpu}}",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         },
         {
-          "expr": "aihost:gpu_temperature_celsius:peak",
-          "legendFormat": "Cross-Device Peak",
-          "refId": "B"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "aihost:gpu_temperature_celsius:peak{instance=~\"$instance\"}",
+          "legendFormat": "peak {{instance}} {{gpu}}",
+          "refId": "B",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
@@ -444,63 +877,147 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": null },
-              { "color": "orange", "value": 75 },
-              { "color": "red", "value": 85 }
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 75
+              },
+              {
+                "color": "red",
+                "value": 85
+              }
             ]
           }
+        },
+        "overrides": []
+      },
+      "description": "Per-instance GPU peak temperature time series with warning 75 C and critical 85 C thresholds.",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
         }
       }
     },
     {
       "title": "GPU Core & Memory Sensors",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 10 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 10
+      },
       "id": 10,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "aihost_gpu_temperature_celsius{sensor=~\"pkg|vram|pcie|mctrl|edge\"}",
-          "legendFormat": "GPU {{gpu}} - {{sensor}}",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "aihost_gpu_temperature_celsius{job=\"aihost\",instance=~\"$instance\",sensor=~\"pkg|vram|pcie|mctrl|edge\"}",
+          "legendFormat": "{{instance}} gpu{{gpu}} {{sensor}}",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "celsius"
+        },
+        "overrides": []
+      },
+      "description": "GPU Core & Memory Sensors for the selected scope.",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
         }
       }
     },
     {
       "title": "GPU Power Draw Rate (Watts)",
       "type": "timeseries",
-      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 18 },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 18
+      },
       "id": 11,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "rate(aihost_gpu_energy_joules_total[1m])",
-          "legendFormat": "GPU {{gpu}} Power",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "aihost:gpu_power_watts:rate5m{instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} gpu{{gpu}}",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "watt"
+        },
+        "overrides": []
+      },
+      "description": "GPU Power Draw Rate (Watts) for the selected scope.",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
         }
       }
     },
     {
       "title": "Graphics-Tile (GT) Idle Residency",
       "type": "timeseries",
-      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 18 },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 18
+      },
       "id": 12,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "rate(aihost_gpu_gt_idle_residency_seconds_total[1m]) * 100",
-          "legendFormat": "GPU {{gpu}} GT Idle %",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "rate(aihost_gpu_gt_idle_residency_seconds_total{job=\"aihost\",instance=~\"$instance\"}[1m]) * 100",
+          "legendFormat": "{{instance}} gpu{{gpu}} {{gt}}",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
@@ -508,32 +1025,74 @@
           "unit": "percent",
           "max": 100,
           "min": 0
+        },
+        "overrides": []
+      },
+      "description": "Graphics-Tile (GT) Idle Residency for the selected scope.",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
         }
       }
     },
     {
       "title": "GPU Thermal Severity State",
       "type": "timeseries",
-      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 18 },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 18
+      },
       "id": 13,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "aihost_gpu_thermal_severity",
-          "legendFormat": "Severity (0=OK, 1=WARN, 2=CRIT)",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "aihost_gpu_thermal_severity{job=\"aihost\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} {{gpu}}",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "min": 0,
-          "max": 2
+          "max": 2,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "GPU Thermal Severity State for the selected scope.",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
         }
       }
     },
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 25 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 25
+      },
       "id": 102,
       "title": "Inference Infrastructure & Model Health",
       "type": "row"
@@ -541,14 +1100,28 @@
     {
       "title": "Model File Page-Cache Residency Ratio",
       "type": "timeseries",
-      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 26 },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 26
+      },
       "id": 14,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "aihost:llama_model_file_cache_residency:ratio or (aihost_llama_model_file_cached_bytes / aihost_llama_model_file_size_bytes)",
-          "legendFormat": "Page Cache Ratio",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(aihost:llama_model_file_cache_residency:ratio or (aihost_llama_model_file_cached_bytes{job=\"aihost\",instance=~\"$instance\"} / aihost_llama_model_file_size_bytes{job=\"aihost\",instance=~\"$instance\"}))",
+          "legendFormat": "{{instance}} {{file}}",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
@@ -556,96 +1129,230 @@
           "unit": "percentunit",
           "min": 0,
           "max": 1
+        },
+        "overrides": []
+      },
+      "description": "Model File Page-Cache Residency Ratio for the selected scope.",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
         }
       }
     },
     {
       "title": "Llama Worker Major Page Faults Rate",
       "type": "timeseries",
-      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 26 },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 26
+      },
       "id": 15,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "aihost:llama_worker_major_faults:rate5m or rate(aihost_llama_worker_major_faults_total[5m])",
-          "legendFormat": "Major Faults/sec",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(aihost:llama_worker_major_faults:rate5m or rate(aihost_llama_worker_major_faults_total{job=\"aihost\",instance=~\"$instance\"}[5m]))",
+          "legendFormat": "{{instance}} port {{port}}",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "ops"
+        },
+        "overrides": []
+      },
+      "description": "Llama Worker Major Page Faults Rate for the selected scope.",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
         }
       }
     },
     {
       "title": "GPU VRAM Allocation & Worker Residency",
       "type": "timeseries",
-      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 33 },
-      "id": 20,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 33
+      },
+      "id": 28,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "aihost_gpu_vram_used_bytes",
-          "legendFormat": "GPU {{gpu}} Used",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "aihost_gpu_vram_used_bytes{job=\"aihost\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} GPU {{gpu}} all DRM clients used",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         },
         {
-          "expr": "aihost_gpu_vram_total_bytes",
-          "legendFormat": "GPU {{gpu}} Total",
-          "refId": "B"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "aihost_gpu_vram_total_bytes{job=\"aihost\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} GPU {{gpu}} total",
+          "refId": "B",
+          "editorMode": "code",
+          "range": true
         },
         {
-          "expr": "aihost_llama_worker_vram_resident_bytes",
-          "legendFormat": "Worker port {{port}} Resident",
-          "refId": "C"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "aihost_llama_worker_vram_resident_bytes{job=\"aihost\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} port {{port}} llama resident",
+          "refId": "C",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "description": "Resident GPU memory aggregated from all DRM clients (llama-server, Strata and engine children) via fdinfo deduplicated by client-id; compares against total device VRAM.",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
         }
       }
     },
     {
       "title": "GPU VRAM Utilization Ratio",
       "type": "timeseries",
-      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 33 },
-      "id": 21,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 33
+      },
+      "id": 29,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "aihost:gpu_vram_usage_ratio:ratio or (sum by (gpu, bdf) (aihost_gpu_vram_used_bytes) / sum by (gpu, bdf) (aihost_gpu_vram_total_bytes > 0))",
-          "legendFormat": "GPU {{gpu}} ({{bdf}})",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "aihost:gpu_vram_usage_ratio:ratio{instance=~\"$instance\"} or (sum by (instance, gpu, bdf) (aihost_gpu_vram_used_bytes{job=\"aihost\",instance=~\"$instance\"}) / sum by (instance, gpu, bdf) (aihost_gpu_vram_total_bytes{job=\"aihost\",instance=~\"$instance\"} > 0))",
+          "legendFormat": "{{instance}} GPU {{gpu}} ({{bdf}})",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
           "min": 0,
-          "max": 1
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.92
+              },
+              {
+                "color": "red",
+                "value": 0.96
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "description": "fdinfo-aggregated GPU VRAM/GTT utilization across llama-server and Strata. Warning marker 92%, critical marker 96%.",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
         }
       }
     },
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 40 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 40
+      },
       "id": 103,
-      "title": "Host Resources (ai-5820-01)",
+      "title": "Host Resources",
       "type": "row"
     },
     {
       "title": "CPU Core Saturation (Single-Thread Decode Saturation)",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 41 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 41
+      },
       "id": 16,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "100 * (1 - rate(node_cpu_seconds_total{instance=~\"ai-5820-01.*\",mode=\"idle\"}[1m]))",
-          "legendFormat": "Core {{cpu}}",
-          "refId": "A"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "100 * (1 - rate(node_cpu_seconds_total{instance=~\"$instance\",job=\"aihost\",mode=\"idle\"}[1m]))",
+          "legendFormat": "{{instance}} core {{cpu}}",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
@@ -653,41 +1360,94 @@
           "unit": "percent",
           "min": 0,
           "max": 100
+        },
+        "overrides": []
+      },
+      "description": "CPU Core Saturation (Single-Thread Decode Saturation) for the selected scope.",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
         }
       }
     },
     {
       "title": "Host Memory Utilization Breakdown",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 41 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 41
+      },
       "id": 17,
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "targets": [
         {
-          "expr": "node_memory_MemTotal_bytes{instance=~\"ai-5820-01.*\"} - node_memory_MemAvailable_bytes{instance=~\"ai-5820-01.*\"}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "node_memory_MemTotal_bytes{instance=~\"$instance\",job=\"aihost\"} - node_memory_MemAvailable_bytes{instance=~\"$instance\",job=\"aihost\"}",
           "legendFormat": "Used",
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         },
         {
-          "expr": "node_memory_MemAvailable_bytes{instance=~\"ai-5820-01.*\"}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "node_memory_MemAvailable_bytes{instance=~\"$instance\",job=\"aihost\"}",
           "legendFormat": "Available",
-          "refId": "B"
+          "refId": "B",
+          "editorMode": "code",
+          "range": true
         },
         {
-          "expr": "node_memory_Cached_bytes{instance=~\"ai-5820-01.*\"}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "node_memory_Cached_bytes{instance=~\"$instance\",job=\"aihost\"}",
           "legendFormat": "Page Cache",
-          "refId": "C"
+          "refId": "C",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "description": "Host Memory Utilization Breakdown for the selected scope.",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
         }
       }
     },
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 49 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 49
+      },
       "id": 104,
       "title": "Active Alerts & System Logs",
       "type": "row"
@@ -695,7 +1455,12 @@
     {
       "title": "Active Alerts",
       "type": "alertlist",
-      "gridPos": { "h": 8, "w": 10, "x": 0, "y": 50 },
+      "gridPos": {
+        "h": 8,
+        "w": 10,
+        "x": 0,
+        "y": 50
+      },
       "id": 18,
       "options": {
         "show": "current",
@@ -710,16 +1475,66 @@
     {
       "title": "Appliance Logs (Loki)",
       "type": "logs",
-      "gridPos": { "h": 8, "w": 14, "x": 10, "y": 50 },
+      "gridPos": {
+        "h": 8,
+        "w": 14,
+        "x": 10,
+        "y": 50
+      },
       "id": 19,
-      "datasource": { "type": "loki", "uid": "loki" },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
       "targets": [
         {
           "expr": "{job=~\"systemd-journal|loki.source.journal.system|aihost|nexus-client|orchestrator-gateway\"}",
           "refId": "A"
         }
-      ]
+      ],
+      "description": "Appliance Logs (Loki) for the selected scope.",
+      "fieldConfig": {
+        "defaults": {}
+      }
     }
-  ]
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "DS_PROMETHEUS",
+        "label": "Prometheus",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {
+          "selected": true,
+          "text": "VictoriaMetrics",
+          "value": "victoriametrics"
+        },
+        "hide": 0
+      },
+      {
+        "name": "instance",
+        "label": "Instance",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "refresh": 2,
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "query": {
+          "query": "label_values(up{job=~\"aihost(_gateway)?\"}, instance)",
+          "refId": "instance"
+        }
+      }
+    ]
+  }
 }
 {% endraw %}

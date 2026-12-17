@@ -91,11 +91,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "sum(aihost_worker_health_status{worker_id=~\"$worker\"}) or vector(0)",
+          "expr": "sum(aihost_worker_health_status{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}) or vector(0)",
           "legendFormat": "",
-          "range": true,
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "title": "Workers healthy",
@@ -146,11 +146,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "(sum(rate(aihost_inference_requests_total{status=\"received\"}[5m])) or vector(0))",
+          "expr": "(sum(rate(aihost_inference_requests_total{status=\"received\",instance=~\"$instance\",job=\"aihost_gateway\"}[5m])) or vector(0))",
           "legendFormat": "",
-          "range": true,
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "title": "Requests / s",
@@ -205,11 +205,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "(max(aihost:inference_error_ratio:rate5m{worker_id=~\"$worker\"}) or vector(0))",
+          "expr": "(max(aihost:inference_error_ratio:rate5m{worker_id=~\"$worker\",instance=~\"$instance\"}) or vector(0))",
           "legendFormat": "",
-          "range": true,
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "title": "Provider error ratio",
@@ -319,11 +319,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "(sum(rate(aihost_inference_completions_total{outcome=\"rejected\",worker_id=~\"$worker\"}[5m])) or vector(0))",
+          "expr": "(sum(rate(aihost_inference_completions_total{outcome=\"rejected\",worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}[5m])) or vector(0))",
           "legendFormat": "",
-          "range": true,
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "title": "Rejected / s (caller faults)",
@@ -374,7 +374,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "max(aihost_gateway_uptime_seconds)",
+          "expr": "max(aihost_gateway_uptime_seconds{instance=~\"$instance\",job=\"aihost_gateway\"})",
           "legendFormat": "",
           "range": true,
           "refId": "A"
@@ -439,11 +439,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "(aihost:engine_decode_tokens_per_second:rate5m{worker_id=~\"$worker\",instance=~\"$instance\"}) or (sum by (instance, worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}))",
+          "legendFormat": "{{instance}} {{worker_id}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "(aihost:engine_decode_tokens_per_second:rate5m{worker_id=~\"$worker\"}) or (sum by (worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\"}))",
-          "legendFormat": "{{worker_id}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "Decode speed (tokens per busy second)",
@@ -492,11 +492,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "(aihost:engine_prompt_eval_tokens_per_second:rate5m{worker_id=~\"$worker\",instance=~\"$instance\"}) or (sum by (instance, worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}))",
+          "legendFormat": "{{instance}} {{worker_id}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "(aihost:engine_prompt_eval_tokens_per_second:rate5m{worker_id=~\"$worker\"}) or (sum by (worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\"}))",
-          "legendFormat": "{{worker_id}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "Prompt evaluation speed (tokens per busy second)",
@@ -545,11 +545,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "(rate(aihost_engine_generation_tokens_total{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}[5m])) or (sum by (instance, worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}))",
+          "legendFormat": "{{instance}} {{worker_id}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "(rate(aihost_engine_generation_tokens_total{worker_id=~\"$worker\"}[5m])) or (sum by (worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\"}))",
-          "legendFormat": "{{worker_id}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "Generated tokens / s (wall clock)",
@@ -600,22 +600,22 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "((sum by (instance, worker_id) (rate(aihost_inference_prompt_tokens_cached_total{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}[1h]))) / (sum by (instance, worker_id) (rate(aihost_inference_prompt_tokens_total{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\",source=\"provider\"}[1h])) > 0)) or aihost:engine_prefix_cache_hit_ratio:rate1h{worker_id=~\"$worker\",instance=~\"$instance\"}",
+          "legendFormat": "{{instance}} {{worker_id}} (provider usage / 1h)",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "((sum by (worker_id) (rate(aihost_inference_prompt_tokens_cached_total{worker_id=~\"$worker\"}[1h]))) / (sum by (worker_id) (rate(aihost_inference_prompt_tokens_total{worker_id=~\"$worker\",source=\"provider\"}[1h])) > 0)) or aihost:engine_prefix_cache_hit_ratio:rate1h{worker_id=~\"$worker\"}",
-          "legendFormat": "{{worker_id}} (provider usage / 1h)",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_engine_prefix_cache_hit_ratio{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}",
+          "legendFormat": "{{instance}} {{worker_id}} (engine or gateway epoch)",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "aihost_engine_prefix_cache_hit_ratio{worker_id=~\"$worker\"}",
-          "legendFormat": "{{worker_id}} (engine or gateway epoch)",
-          "range": true,
-          "refId": "B"
+          "range": true
         }
       ],
       "title": "Prefix-cache hit ratio (1 h window)",
@@ -677,22 +677,22 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "(aihost:inference_duration_seconds:p50_5m) or (0 * sum by (pool) (aihost_worker_info))",
+          "expr": "(aihost:inference_duration_seconds:p50_5m) or (0 * sum by (pool) (aihost_worker_info{instance=~\"$instance\",job=\"aihost_gateway\"}))",
           "legendFormat": "p50 {{pool}}",
-          "range": true,
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "(aihost:inference_duration_seconds:p95_5m) or (0 * sum by (pool) (aihost_worker_info))",
+          "expr": "(aihost:inference_duration_seconds:p95_5m) or (0 * sum by (pool) (aihost_worker_info{instance=~\"$instance\",job=\"aihost_gateway\"}))",
           "legendFormat": "p95 {{pool}}",
-          "range": true,
-          "refId": "B"
+          "refId": "B",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "title": "Request duration p50 / p95 by pool",
@@ -741,11 +741,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "((rate(aihost_scheduler_queue_wait_seconds_sum[5m]) / (rate(aihost_scheduler_queue_wait_seconds_count[5m]) > 0))) or vector(0)",
+          "expr": "((rate(aihost_scheduler_queue_wait_seconds_sum{instance=~\"$instance\",job=\"aihost_gateway\"}[5m]) / (rate(aihost_scheduler_queue_wait_seconds_count{instance=~\"$instance\",job=\"aihost_gateway\"}[5m]) > 0))) or vector(0)",
           "legendFormat": "queue wait",
-          "range": true,
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "title": "Scheduler queue wait latency",
@@ -794,11 +794,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "(sum by (worker_id, outcome) (aihost:inference_completions:rate5m{worker_id=~\"$worker\"})) or label_replace(sum by (worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\"}), \"outcome\", \"completed\", \"\", \"\")",
+          "expr": "(sum by (worker_id, outcome) (aihost:inference_completions:rate5m{worker_id=~\"$worker\"})) or label_replace(sum by (worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}), \"outcome\", \"completed\", \"\", \"\")",
           "legendFormat": "{{worker_id}} {{outcome}}",
-          "range": true,
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "title": "Requests by outcome",
@@ -847,11 +847,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "(sum by (termination) (rate(aihost_completion_terminations_total[5m]))) or label_replace(vector(0), \"termination\", \"none\", \"\", \"\")",
+          "expr": "(sum by (termination) (rate(aihost_completion_terminations_total{instance=~\"$instance\",job=\"aihost_gateway\"}[5m]))) or label_replace(vector(0), \"termination\", \"none\", \"\", \"\")",
           "legendFormat": "{{termination}}",
-          "range": true,
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "title": "Completion terminations by reason",
@@ -875,7 +875,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
-      "description": "Requests being processed and requests deferred inside the engine. Sustained waiting means queueing.",
+      "description": "Active engine slots (running) versus requests deferred inside the engine (waiting). Sustained waiting indicates slot saturation or a hung slot.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -912,25 +912,25 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "sum by (instance, worker_id) (aihost_engine_requests_running{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"})",
+          "legendFormat": "running {{instance}} {{worker_id}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "aihost_engine_requests_running{worker_id=~\"$worker\"}",
-          "legendFormat": "running {{worker_id}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "sum by (instance, worker_id) (aihost_engine_requests_waiting{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"})",
+          "legendFormat": "waiting {{instance}} {{worker_id}}",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "aihost_engine_requests_waiting{worker_id=~\"$worker\"}",
-          "legendFormat": "waiting {{worker_id}}",
-          "range": true,
-          "refId": "B"
+          "range": true
         }
       ],
-      "title": "Running / waiting requests",
+      "title": "Active slots: running vs waiting requests",
       "type": "timeseries"
     },
     {
@@ -938,7 +938,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
-      "description": "Share of the context window held by active or retained sequences. When idle this is the retained context, not zero.",
+      "description": "Engine context/KV cache occupancy. Warning marker 80% (AihostKvCachePressure), critical marker 90% (AihostKvCacheNearFull).",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -951,7 +951,24 @@
           },
           "max": 1,
           "min": 0,
-          "unit": "percentunit"
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.8
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          }
         },
         "overrides": []
       },
@@ -977,11 +994,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_engine_kv_cache_usage_ratio{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}",
+          "legendFormat": "{{instance}} {{worker_id}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "aihost_engine_kv_cache_usage_ratio{worker_id=~\"$worker\"}",
-          "legendFormat": "{{worker_id}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "Context occupancy (KV)",
@@ -1029,22 +1046,22 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_engine_generation_tokens_in_flight{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}",
+          "legendFormat": "decoded {{instance}} {{worker_id}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "aihost_engine_generation_tokens_in_flight{worker_id=~\"$worker\"}",
-          "legendFormat": "decoded {{worker_id}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_engine_prompt_tokens_in_flight{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}",
+          "legendFormat": "prompt {{instance}} {{worker_id}}",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "aihost_engine_prompt_tokens_in_flight{worker_id=~\"$worker\"}",
-          "legendFormat": "prompt {{worker_id}}",
-          "range": true,
-          "refId": "B"
+          "range": true
         }
       ],
       "title": "In-flight tokens",
@@ -1092,22 +1109,22 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "loom_serve_model_observation{job=\"aihost_gateway\",instance=\"ai-ms-s1-max-01\",field=\"pool_resident\"}",
+          "legendFormat": "{{instance}} resident tokens {{model}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "loom_serve_model_observation{instance=\"ai-ms-s1-max-01\",field=\"pool_resident\"}",
-          "legendFormat": "resident tokens",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "loom_serve_model_observation{job=\"aihost_gateway\",instance=\"ai-ms-s1-max-01\",field=\"pool_capacity\"}",
+          "legendFormat": "{{instance}} pool capacity {{model}}",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "loom_serve_model_observation{instance=\"ai-ms-s1-max-01\",field=\"pool_capacity\"}",
-          "legendFormat": "pool capacity tokens",
-          "range": true,
-          "refId": "B"
+          "range": true
         }
       ],
       "title": "HRX Loom elastic pool",
@@ -1155,11 +1172,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "loom_serve_model_observation{job=\"aihost_gateway\",instance=\"ai-ms-s1-max-01\",field=\"prefix_cache_endpoints\"}",
+          "legendFormat": "{{instance}} captured endpoints {{model}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "loom_serve_model_observation{instance=\"ai-ms-s1-max-01\",field=\"prefix_cache_endpoints\"}",
-          "legendFormat": "captured endpoints",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "HRX Loom prefix endpoints",
@@ -1207,22 +1224,22 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_engine_pool_resident_tokens{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\",engine=\"hrx_loom\"}",
+          "legendFormat": "resident {{instance}} {{worker_id}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "aihost_engine_pool_resident_tokens{worker_id=~\"$worker\",engine=\"hrx_loom\"}",
-          "legendFormat": "resident tokens {{worker_id}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_engine_pool_capacity_tokens{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\",engine=\"hrx_loom\"}",
+          "legendFormat": "capacity {{instance}} {{worker_id}}",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "aihost_engine_pool_capacity_tokens{worker_id=~\"$worker\",engine=\"hrx_loom\"}",
-          "legendFormat": "pool capacity {{worker_id}}",
-          "range": true,
-          "refId": "B"
+          "range": true
         }
       ],
       "title": "HRX Loom gateway peer pool",
@@ -1272,11 +1289,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_engine_pool_usage_ratio{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\",engine=\"hrx_loom\"}",
+          "legendFormat": "{{instance}} {{worker_id}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "aihost_engine_pool_usage_ratio{worker_id=~\"$worker\",engine=\"hrx_loom\"}",
-          "legendFormat": "pool utilization {{worker_id}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "HRX Loom gateway peer pool utilization",
@@ -1324,11 +1341,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "aihost_engine_prefix_cache_endpoints{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\",engine=\"hrx_loom\"}",
+          "legendFormat": "{{instance}} {{worker_id}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "aihost_engine_prefix_cache_endpoints{worker_id=~\"$worker\",engine=\"hrx_loom\"}",
-          "legendFormat": "captured endpoints {{worker_id}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "HRX Loom gateway peer prefix endpoints",
@@ -1377,22 +1394,22 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "(aihost_worker_inflight{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}) or (sum by (instance, worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}))",
+          "legendFormat": "in flight {{instance}} {{worker_id}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "(aihost_worker_inflight{worker_id=~\"$worker\"}) or (sum by (worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\"}))",
-          "legendFormat": "in flight {{worker_id}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "(aihost_worker_max_concurrency{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}) or (sum by (instance, worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}))",
+          "legendFormat": "max {{instance}} {{worker_id}}",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "(aihost_worker_max_concurrency{worker_id=~\"$worker\"}) or (sum by (worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\"}))",
-          "legendFormat": "max {{worker_id}}",
-          "range": true,
-          "refId": "B"
+          "range": true
         }
       ],
       "title": "Requests outstanding vs configured concurrency",
@@ -1454,11 +1471,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "(sum by (rule, pool) (rate(aihost_route_decisions_total[5m]))) or label_replace(label_replace(vector(0), \"rule\", \"default\", \"\", \"\"), \"pool\", \"lead\", \"\", \"\")",
+          "expr": "(sum by (rule, pool) (rate(aihost_route_decisions_total{instance=~\"$instance\",job=\"aihost_gateway\"}[5m]))) or label_replace(label_replace(vector(0), \"rule\", \"default\", \"\", \"\"), \"pool\", \"lead\", \"\", \"\")",
           "legendFormat": "{{rule}} -> {{pool}}",
-          "range": true,
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "title": "Route decisions by rule and pool",
@@ -1507,11 +1524,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "(sum by (worker_id) (rate(aihost_inference_dispatches_total{instance=~\"$instance\",job=\"aihost_gateway\"}[5m]))) or label_replace(vector(0), \"worker_id\", \"none\", \"\", \"\")",
+          "legendFormat": "-> {{worker_id}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "(sum by (target_worker) (rate(aihost_inference_dispatches_total[5m]))) or label_replace(vector(0), \"target_worker\", \"none\", \"\", \"\")",
-          "legendFormat": "-> {{target_worker}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "Worker dispatches / s",
@@ -1560,11 +1577,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "(sum by (outcome) (rate(aihost_authority_validations_total[5m]))) or label_replace(vector(0), \"outcome\", \"accepted\", \"\", \"\")",
+          "expr": "(sum by (outcome) (rate(aihost_authority_validations_total{instance=~\"$instance\",job=\"aihost_gateway\"}[5m]))) or label_replace(vector(0), \"outcome\", \"accepted\", \"\", \"\")",
           "legendFormat": "{{outcome}}",
-          "range": true,
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "title": "Client authority validations",
@@ -1575,7 +1592,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
-      "description": "Gateway HTTP ingress request outcomes grouped by response status code.",
+      "description": "Gateway HTTP request rate grouped by response status class (metric label status_class).",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -1613,11 +1630,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "(sum by (status_class) (rate(aihost_http_requests_total{instance=~\"$instance\",job=\"aihost_gateway\"}[5m]))) or label_replace(vector(0), \"status_class\", \"2xx\", \"\", \"\")",
+          "legendFormat": "HTTP {{status_class}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "(sum by (code) (rate(aihost_http_requests_total[5m]))) or label_replace(vector(0), \"code\", \"200\", \"\", \"\")",
-          "legendFormat": "HTTP {{code}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "HTTP requests by status code",
@@ -1666,22 +1683,22 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "(sum by (source) (rate(aihost_inference_prompt_tokens_total[5m]))) or label_replace(vector(0), \"source\", \"provider\", \"\", \"\")",
+          "expr": "(sum by (source) (rate(aihost_inference_prompt_tokens_total{instance=~\"$instance\",job=\"aihost_gateway\"}[5m]))) or label_replace(vector(0), \"source\", \"provider\", \"\", \"\")",
           "legendFormat": "prompt {{source}}",
-          "range": true,
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "(sum by (source) (rate(aihost_inference_completion_tokens_total[5m]))) or label_replace(vector(0), \"source\", \"provider\", \"\", \"\")",
+          "expr": "(sum by (source) (rate(aihost_inference_completion_tokens_total{instance=~\"$instance\",job=\"aihost_gateway\"}[5m]))) or label_replace(vector(0), \"source\", \"provider\", \"\", \"\")",
           "legendFormat": "completion {{source}}",
-          "range": true,
-          "refId": "B"
+          "refId": "B",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "title": "Token accounting by source (tokens / s)",
@@ -1692,7 +1709,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
-      "description": "Current circuit breaker state: 0 = CLOSED (healthy), 0.5 = HALF-OPEN (probing), 1 = OPEN (tripped).",
+      "description": "Circuit breaker state per instance/target: closed (0), half-open (0.5), open (1), including transitions as sampled by vmalert.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -1706,7 +1723,26 @@
           "max": 1,
           "min": 0,
           "noDataText": "0 (all closed/healthy)",
-          "unit": "short"
+          "unit": "short",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "CLOSED",
+                  "color": "green"
+                },
+                "0.5": {
+                  "text": "HALF-OPEN",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "OPEN",
+                  "color": "red"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -1732,11 +1768,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "(max by (instance, target_type, target_id) (aihost_circuit_breaker_state{instance=~\"$instance\",job=\"aihost_gateway\"})) or label_replace(label_replace(label_replace(vector(0), \"instance\", \"all\", \"\", \"\"), \"target_type\", \"all\", \"\", \"\"), \"target_id\", \"closed\", \"\", \"\")",
+          "legendFormat": "{{instance}} {{target_type}}: {{target_id}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "(max by (target_type, target_id) (aihost_circuit_breaker_state)) or label_replace(label_replace(vector(0), \"target_type\", \"all\", \"\", \"\"), \"target_id\", \"closed\", \"\", \"\")",
-          "legendFormat": "{{target_type}}: {{target_id}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "Circuit breaker state by worker and pool",
@@ -1785,22 +1821,22 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "(sum by (instance, model) (rate(aihost_gateway_cache_hits_total{instance=~\"$instance\",job=\"aihost_gateway\"}[5m]))) or (sum by (instance, model) (0 * aihost_worker_info{instance=~\"$instance\",job=\"aihost_gateway\"}))",
+          "legendFormat": "hits {{instance}} {{model}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "(sum by (model) (rate(aihost_gateway_cache_hits_total[5m]))) or (sum by (model) (0 * aihost_worker_info))",
-          "legendFormat": "hits {{model}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "(sum by (instance, model) (rate(aihost_gateway_cache_misses_total{instance=~\"$instance\",job=\"aihost_gateway\"}[5m]))) or (sum by (instance, model) (0 * aihost_worker_info{instance=~\"$instance\",job=\"aihost_gateway\"}))",
+          "legendFormat": "misses {{instance}} {{model}}",
+          "refId": "B",
           "editorMode": "code",
-          "expr": "(sum by (model) (rate(aihost_gateway_cache_misses_total[5m]))) or (sum by (model) (0 * aihost_worker_info))",
-          "legendFormat": "misses {{model}}",
-          "range": true,
-          "refId": "B"
+          "range": true
         }
       ],
       "title": "Response cache performance (hits vs misses / s)",
@@ -1849,11 +1885,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "(sum by (direction, action, violation_type) (rate(aihost_guardrail_violations_total[5m]))) or label_replace(label_replace(label_replace(vector(0), \"direction\", \"ingress/egress\", \"\", \"\"), \"action\", \"violations\", \"\", \"\"), \"violation_type\", \"none\", \"\", \"\")",
+          "expr": "(sum by (direction, action, violation_type) (rate(aihost_guardrail_violations_total{instance=~\"$instance\",job=\"aihost_gateway\"}[5m]))) or label_replace(label_replace(label_replace(vector(0), \"direction\", \"ingress/egress\", \"\", \"\"), \"action\", \"violations\", \"\", \"\"), \"violation_type\", \"none\", \"\", \"\")",
           "legendFormat": "{{direction}} {{action}}: {{violation_type}}",
-          "range": true,
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "title": "Security & Guardrail Activity (violations / s)",
@@ -1864,7 +1900,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
-      "description": "Rate of slow consumer disconnections triggered by streaming backpressure timeouts.",
+      "description": "Streaming SSE slow-consumer disconnect rate by instance, worker and mapped model.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -1902,11 +1938,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "(sum by (instance, worker_id, model) (rate(aihost_streaming_slow_consumer_disconnects_total{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}[5m]) * on (instance, worker_id) group_left (model) aihost_worker_info{instance=~\"$instance\",job=\"aihost_gateway\"})) or (sum by (instance, worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}))",
+          "legendFormat": "{{instance}} {{worker_id}} {{model}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "(sum by (worker_id) (rate(aihost_streaming_slow_consumer_disconnects_total{worker_id=~\"$worker\"}[5m]))) or (sum by (worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\"}))",
-          "legendFormat": "{{worker_id}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "Streaming slow consumer disconnects (/s)",
@@ -1955,11 +1991,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "editorMode": "code",
-          "expr": "(sum by (tier) (rate(aihost_requests_by_complexity_tier_total[5m]))) or label_replace(vector(0), \"tier\", \"idle\", \"\", \"\")",
+          "expr": "(sum by (tier) (rate(aihost_requests_by_complexity_tier_total{instance=~\"$instance\",job=\"aihost_gateway\"}[5m]))) or label_replace(vector(0), \"tier\", \"idle\", \"\", \"\")",
           "legendFormat": "tier: {{tier}}",
-          "range": true,
-          "refId": "A"
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
         }
       ],
       "title": "Prompt complexity tier distribution (/s)",
@@ -2024,7 +2060,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "(aihost:moe_expert_cache_hit_ratio:rate5m{worker_id=~\"$worker\"}) or (sum by (worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\"}))",
+          "expr": "(aihost:moe_expert_cache_hit_ratio:rate5m{worker_id=~\"$worker\"}) or (sum by (worker_id) (0 * aihost_worker_info{instance=~\"$instance\",job=\"aihost_gateway\",worker_id=~\"$worker\"}))",
           "legendFormat": "{{worker_id}} {{model}}",
           "range": true,
           "refId": "A"
@@ -2077,7 +2113,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "(sum by (worker_id, tier) (rate(homelab_ai_moe_expert_cache_hits_total{worker_id=~\"$worker\"}[5m]))) or (sum by (worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\"}))",
+          "expr": "(sum by (worker_id, tier) (rate(homelab_ai_moe_expert_cache_hits_total{instance=~\"$instance\",job=\"aihost_gateway\",worker_id=~\"$worker\"}[5m]))) or (sum by (worker_id) (0 * aihost_worker_info{instance=~\"$instance\",job=\"aihost_gateway\",worker_id=~\"$worker\"}))",
           "legendFormat": "hits {{worker_id}} ({{tier}})",
           "range": true,
           "refId": "A"
@@ -2088,7 +2124,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "(sum by (worker_id) (rate(homelab_ai_moe_expert_cache_misses_total{worker_id=~\"$worker\"}[5m]))) or (sum by (worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\"}))",
+          "expr": "(sum by (worker_id) (rate(homelab_ai_moe_expert_cache_misses_total{instance=~\"$instance\",job=\"aihost_gateway\",worker_id=~\"$worker\"}[5m]))) or (sum by (worker_id) (0 * aihost_worker_info{instance=~\"$instance\",job=\"aihost_gateway\",worker_id=~\"$worker\"}))",
           "legendFormat": "misses {{worker_id}}",
           "range": true,
           "refId": "B"
@@ -2141,7 +2177,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "(aihost:nvme_expert_read_latency_seconds:p95_5m{worker_id=~\"$worker\"}) or (sum by (worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\"}))",
+          "expr": "(aihost:nvme_expert_read_latency_seconds:p95_5m{worker_id=~\"$worker\"}) or (sum by (worker_id) (0 * aihost_worker_info{instance=~\"$instance\",job=\"aihost_gateway\",worker_id=~\"$worker\"}))",
           "legendFormat": "p95 {{worker_id}} {{model}}",
           "range": true,
           "refId": "A"
@@ -2194,7 +2230,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "(homelab_ai_nvme_stream_bandwidth_bytes_per_sec{worker_id=~\"$worker\"}) or (sum by (worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\"}))",
+          "expr": "(homelab_ai_nvme_stream_bandwidth_bytes_per_sec{instance=~\"$instance\",job=\"aihost_gateway\",worker_id=~\"$worker\"}) or (sum by (worker_id) (0 * aihost_worker_info{instance=~\"$instance\",job=\"aihost_gateway\",worker_id=~\"$worker\"}))",
           "legendFormat": "{{worker_id}} {{model}}",
           "range": true,
           "refId": "A"
@@ -2249,7 +2285,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "(homelab_ai_nvme_io_wait_ratio{worker_id=~\"$worker\"}) or (sum by (worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\"}))",
+          "expr": "(homelab_ai_nvme_io_wait_ratio{instance=~\"$instance\",job=\"aihost_gateway\",worker_id=~\"$worker\"}) or (sum by (worker_id) (0 * aihost_worker_info{instance=~\"$instance\",job=\"aihost_gateway\",worker_id=~\"$worker\"}))",
           "legendFormat": "{{worker_id}} {{model}}",
           "range": true,
           "refId": "A"
@@ -2320,7 +2356,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "min(aihost_evidence_chain_valid)",
+          "expr": "min(aihost_evidence_chain_valid{instance=~\"$instance\",job=\"aihost_gateway\"})",
           "legendFormat": "",
           "range": true,
           "refId": "A"
@@ -2379,7 +2415,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "(sum(rate(aihost_evidence_verification_failures_total[5m])) or vector(0))",
+          "expr": "(sum(rate(aihost_evidence_verification_failures_total{instance=~\"$instance\",job=\"aihost_gateway\"}[5m])) or vector(0))",
           "legendFormat": "",
           "range": true,
           "refId": "A"
@@ -2437,7 +2473,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "max(aihost_reconciliation_timer_active)",
+          "expr": "max(aihost_reconciliation_timer_active{instance=~\"$instance\",job=\"aihost\"})",
           "legendFormat": "",
           "range": true,
           "refId": "A"
@@ -2496,7 +2532,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "(sum(aihost_worker_drained{worker_id=~\"$worker\"}) or vector(0))",
+          "expr": "(sum(aihost_worker_drained{instance=~\"$instance\",job=\"aihost_gateway\",worker_id=~\"$worker\"}) or vector(0))",
           "legendFormat": "",
           "range": true,
           "refId": "A"
@@ -2506,12 +2542,282 @@
       "type": "stat"
     },
     {
+      "id": 54,
+      "type": "row",
+      "title": "Engine Health & Latency (10s)",
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
         "y": 159
+      }
+    },
+    {
+      "id": 55,
+      "type": "timeseries",
+      "title": "Engine stalled duration",
+      "description": "Seconds the engine has reported running work with no token-progress or I/O progress. Warning 30s, critical 120s (restart ladder threshold).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 160
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 30
+              },
+              {
+                "color": "red",
+                "value": 120
+              }
+            ]
+          },
+          "noDataText": "0 (idle)"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "max by (instance, worker_id, pool, engine) (aihost_engine_stalled_seconds{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"})",
+          "legendFormat": "{{instance}} {{worker_id}} {{pool}}",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 56,
+      "type": "timeseries",
+      "title": "Inter-token latency mean / p50 / p95 / jitter",
+      "description": "SSE token latency and jitter by instance and worker. p95/p50 come from the recording rules; jitter is p95 minus p50; mean is total latency time divided by token count.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 160
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.25
+              }
+            ]
+          },
+          "noDataText": "No token timing samples"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum by (instance, worker_id) (rate(aihost_inference_inter_token_latency_seconds_sum{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}[5m])) / (sum by (instance, worker_id) (rate(aihost_inference_inter_token_latency_seconds_count{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}[5m])) > 0)",
+          "legendFormat": "mean {{instance}} {{worker_id}}",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "aihost:itl_seconds:p95_5m{worker_id=~\"$worker\",instance=~\"$instance\"}",
+          "legendFormat": "p95 {{instance}} {{worker_id}}",
+          "refId": "B",
+          "editorMode": "code",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "aihost:itl_seconds:p50_5m{worker_id=~\"$worker\",instance=~\"$instance\"}",
+          "legendFormat": "p50 {{instance}} {{worker_id}}",
+          "refId": "C",
+          "editorMode": "code",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(aihost:itl_seconds:p95_5m{worker_id=~\"$worker\",instance=~\"$instance\"} - aihost:itl_seconds:p50_5m{worker_id=~\"$worker\",instance=~\"$instance\"})",
+          "legendFormat": "jitter p95-p50 {{instance}} {{worker_id}}",
+          "refId": "D",
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 57,
+      "type": "timeseries",
+      "title": "Prompt tokens / s (wall clock)",
+      "description": "Engine prompt tokens evaluated per wall-clock second, including queueing; complement to busy-second prompt eval speed.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 168
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noDataText": "0 (idle)"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(sum by (instance, worker_id) (rate(aihost_engine_prompt_tokens_total{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}[5m]))) or (sum by (instance, worker_id) (0 * aihost_worker_info{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}))",
+          "legendFormat": "{{instance}} {{worker_id}}",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 58,
+      "type": "stat",
+      "title": "Response cache hit ratio",
+      "description": "Normalized response cache hit rate: hits divided by hits plus misses over 5 minutes.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 168
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "noDataText": "No cache activity"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(sum(rate(aihost_gateway_cache_hits_total{instance=~\"$instance\",job=\"aihost_gateway\"}[5m])) or vector(0)) / clamp_min((sum(rate(aihost_gateway_cache_hits_total{instance=~\"$instance\",job=\"aihost_gateway\"}[5m])) or vector(0)) + (sum(rate(aihost_gateway_cache_misses_total{instance=~\"$instance\",job=\"aihost_gateway\"}[5m])) or vector(0)), 1)",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value"
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 177
       },
       "id": 50,
       "panels": [],
@@ -2523,7 +2829,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
-      "description": "Dispatch attempts, including retries, by model and reason.",
+      "description": "Automatic dispatch attempts by instance, model and reason, including session_sticky, intent_debug_review, inflight_failover and eligible_fallback.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -2542,7 +2848,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 160
+        "y": 178
       },
       "id": 51,
       "options": {
@@ -2560,11 +2866,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "sum by (instance, model, reason) (rate(aihost_auto_route_selections_total{instance=~\"$instance\",model=~\"$model\",job=\"aihost_gateway\"}[5m])) or vector(0)",
+          "legendFormat": "{{instance}} {{model}} {{reason}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "sum by (model, reason) (rate(aihost_auto_route_selections_total[5m])) or vector(0)",
-          "legendFormat": "{{model}} {{reason}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "Automatic route selections / s",
@@ -2575,7 +2881,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
-      "description": "Streaming first token latency or engine-reported prompt processing time.",
+      "description": "Streaming first-token latency or engine prompt-processing time p95 by instance and model (5m window).",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -2594,7 +2900,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 160
+        "y": 178
       },
       "id": 52,
       "options": {
@@ -2612,11 +2918,11 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "(histogram_quantile(0.95, sum by (instance, model, le) (rate(aihost_ttft_seconds_bucket{instance=~\"$instance\",model=~\"$model\",job=\"aihost_gateway\"}[5m]))) and on (instance, model) sum by (instance, model) (rate(aihost_ttft_seconds_count{instance=~\"$instance\",model=~\"$model\",job=\"aihost_gateway\"}[5m])) > 0) or vector(0)",
+          "legendFormat": "{{instance}} {{model}}",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "(histogram_quantile(0.95, sum by (le, model) (rate(aihost_ttft_seconds_bucket[5m]))) and on(model) sum by (model) (rate(aihost_ttft_seconds_count[5m])) > 0) or vector(0)",
-          "legendFormat": "{{model}}",
-          "range": true,
-          "refId": "A"
+          "range": true
         }
       ],
       "title": "Time to first token (p95)",
@@ -2627,7 +2933,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
-      "description": "Dispatches with a reduced completion budget.",
+      "description": "Inflight failover selections and dispatch token-limit clamp rates per selected instance; AihostInFlightFailoverSpike alerts above 0.05/s.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -2646,7 +2952,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 160
+        "y": 178
       },
       "id": 53,
       "options": {
@@ -2664,18 +2970,29 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
+          "expr": "sum(rate(aihost_max_tokens_clamped_total{instance=~\"$instance\",job=\"aihost_gateway\"}[5m])) or vector(0)",
+          "legendFormat": "max-token clamped",
+          "refId": "A",
           "editorMode": "code",
-          "expr": "sum(rate(aihost_max_tokens_clamped_total[5m])) or vector(0)",
-          "legendFormat": "clamped",
-          "range": true,
-          "refId": "A"
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum by (instance) (rate(aihost_auto_route_selections_total{reason=\"inflight_failover\",instance=~\"$instance\",job=\"aihost_gateway\"}[5m])) or vector(0)",
+          "legendFormat": "inflight failover {{instance}}",
+          "refId": "B",
+          "editorMode": "code",
+          "range": true
         }
       ],
-      "title": "Token limit reductions / s",
+      "title": "Inflight failover & token limit clamp rate",
       "type": "timeseries"
     }
   ],
-  "refresh": "30s",
+  "refresh": "10s",
   "schemaVersion": 39,
   "tags": [
     "aihost"
@@ -2683,38 +3000,82 @@
   "templating": {
     "list": [
       {
+        "name": "DS_PROMETHEUS",
+        "label": "Prometheus",
+        "type": "datasource",
+        "query": "prometheus",
         "current": {
           "selected": true,
           "text": "VictoriaMetrics",
           "value": "victoriametrics"
         },
-        "hide": 0,
-        "label": "Prometheus",
-        "name": "DS_PROMETHEUS",
-        "query": "prometheus",
-        "type": "datasource"
+        "hide": 0
       },
       {
-        "allValue": ".*",
-        "current": {
-          "selected": true,
-          "text": "All",
-          "value": "$__all"
-        },
+        "name": "instance",
+        "label": "Instance",
+        "type": "query",
         "datasource": {
           "type": "prometheus",
           "uid": "${DS_PROMETHEUS}"
         },
         "includeAll": true,
-        "label": "Worker",
         "multi": true,
+        "allValue": ".*",
+        "refresh": 2,
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "query": {
+          "query": "label_values(up{job=~\"aihost(_gateway)?\"}, instance)",
+          "refId": "instance"
+        }
+      },
+      {
         "name": "worker",
+        "label": "Worker",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "refresh": 2,
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
         "query": {
           "query": "label_values(aihost_worker_info, worker_id)",
           "refId": "worker"
+        }
+      },
+      {
+        "name": "model",
+        "label": "Model",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
         },
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
         "refresh": 2,
-        "type": "query"
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "query": {
+          "query": "label_values(aihost_gateway_cache_hits_total, model)",
+          "refId": "model"
+        }
       }
     ]
   },
@@ -2725,6 +3086,6 @@
   "timezone": "browser",
   "title": "AIHost - inference",
   "uid": "aihost-inference",
-  "version": 1
+  "version": 2
 }
 {% endraw %}
