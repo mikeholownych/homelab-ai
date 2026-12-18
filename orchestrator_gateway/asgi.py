@@ -225,6 +225,64 @@ def create_asgi_gateway(
             return Response(status_code=200)
         return JSONResponse({"incidents": [public_incident(row, now) for row in rows]})
 
+    async def handle_aiops_incident_state(request: Request) -> Response:
+        req_id = str(uuid.uuid4())
+        if is_origin_refused(request, "aiops"):
+            return refuse_origin_response(req_id, "aiops", request.client.host if request.client else "")
+        presented = request.headers.get("Authorization", "")
+        if not presented.startswith("Bearer "):
+            return unauthorized_response(req_id, "aiops")
+        if not (monitoring_digest and hmac.compare_digest(token_digest(presented[7:].strip()), monitoring_digest)):
+            client = get_client(request)
+            if not client or not client.scopes.intersection({"monitoring", "admin"}):
+                return unauthorized_response(req_id, "aiops")
+        incident_id = request.path_params.get("incident_id", "")
+        try:
+            payload = await read_object(request, min(max_body_bytes, 65536), body_timeout)
+            if not isinstance(payload, dict):
+                return Response(status_code=400)
+            now = time.time()
+            state = payload.get("state")
+            if "historical_context" in payload and state is None:
+                row = await asyncio.to_thread(
+                    incidents.set_historical_context, incident_id, str(payload["historical_context"]), now)
+            elif state == "remediating":
+                row = await asyncio.to_thread(
+                    incidents.mark_remediating, incident_id, str(payload.get("action", "")), now)
+            elif state == "verifying":
+                row = await asyncio.to_thread(
+                    incidents.mark_verifying, incident_id, payload.get("action"), now,
+                    pre_journal=str(payload.get("pre_journal", "")),
+                    post_journal=str(payload.get("post_journal", "")),
+                    rca_context=str(payload.get("rca_context", "")))
+            elif state in ("verify", "verification"):
+                row = await asyncio.to_thread(
+                    incidents.verify, incident_id,
+                    health_ok=payload.get("health_ok") is True,
+                    canary_ok=payload.get("canary_ok") is True,
+                    alert_resolved=payload.get("alert_resolved"),
+                    now=now,
+                    pre_journal=payload.get("pre_journal"),
+                    post_journal=payload.get("post_journal"),
+                    rca_context=payload.get("rca_context"))
+            elif state in ("manual_review", "escalate"):
+                row = await asyncio.to_thread(
+                    incidents.escalate, incident_id, str(payload.get("reason", "manual_review")), now,
+                    pre_journal=payload.get("pre_journal"), post_journal=payload.get("post_journal"),
+                    rca_context=payload.get("rca_context"),
+                    flap_detected=payload.get("flap_detected") is True)
+            else:
+                return Response(status_code=400)
+        except IngressError as error:
+            return ingress_response(error)
+        except (KeyError, TypeError, ValueError, AttributeError, OverflowError, RecursionError):
+            return Response(status_code=400)
+        except OSError:
+            return Response(status_code=503)
+        if row is None:
+            return Response(status_code=404)
+        return JSONResponse(public_incident(row, now))
+
     async def handle_health(request: Request) -> Response:
         t0 = time.monotonic()
         req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
@@ -986,6 +1044,7 @@ def create_asgi_gateway(
 
     routes = [
         Route("/aiops/incidents", handle_aiops, methods=["GET"]),
+        Route("/aiops/incidents/{incident_id:str}/state", handle_aiops_incident_state, methods=["POST"]),
         Route("/aiops/webhook", handle_aiops, methods=["POST"]),
         # vmalert appends the Alertmanager API suffix to its notifier URL.
         Route("/aiops/webhook/api/v2/alerts", handle_aiops, methods=["POST"]),

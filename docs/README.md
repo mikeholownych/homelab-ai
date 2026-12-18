@@ -12,6 +12,7 @@ from the relevant `README.md` sections, and coverage is contract-tested by
 - [`cmdb.md`](cmdb.md) — Future CMDB integration boundary.
 - [`itsm.md`](itsm.md) — Future ITSM change integration flow.
 - [`observability.md`](observability.md) — Observability architecture: Alloy, VictoriaMetrics, vmalert, Loki, Grafana.
+- [`observability-wave2-verification.md`](observability-wave2-verification.md) — Wave 2 observability verification record and closure evidence.
 
 ## Platform and hardware
 - [`commissioning.md`](commissioning.md) — Hardware commissioning runbooks for the dual-B65 host.

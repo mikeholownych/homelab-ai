@@ -14,10 +14,28 @@ import time
 from urllib.parse import urlsplit
 
 BIN = Path(__file__).resolve().parent
+ROOT = BIN.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from orchestrator_runtime.aiops import IncidentMemory, canonical_worker_identity  # noqa: E402
+
 cli = runpy.run_path(str(BIN / "aiops-remediate"))
 REPORTS = cli["ops"]["RCA_DIR"]
 STATE = Path.home() / ".local/state/aihost/loop"
+MEMORY = IncidentMemory()
 ERRORS = cli["rca"]["ERRORS"] + (AttributeError, RuntimeError)
+VERIFY_MODELS = {
+    "b0-live-minicpm5-gpu0": "engineering/minicpm5",
+    "b0-live-strata-deep-worker": "engineering/deep",
+    "ms-s1-hrx-loom-qwen4": "engineering/qwen4-loom",
+}
+
+
+class Outcome(str):
+    def __new__(cls, value: str, reason: str | None = None):
+        item = super().__new__(cls, value)
+        item.reason = reason
+        return item
 
 
 def notify(message: str) -> None:
@@ -57,10 +75,11 @@ def command(name: str, *args: str) -> str:
     if name == "aiops-rca":
         result.check_returncode()
         return "generated"
-    outcome = json.loads(result.stdout.splitlines()[-1])["outcome"]
+    payload = json.loads(result.stdout.splitlines()[-1])
+    outcome = payload["outcome"]
     if result.returncode and outcome == "executed":
-        return "failed"
-    return outcome
+        return Outcome("failed", payload.get("reason"))
+    return Outcome(outcome, payload.get("reason"))
 
 
 def deliver(pending: Path) -> None:
@@ -85,9 +104,132 @@ def read_report(report: Path) -> str:
     return report.read_text()
 
 
+def update_state(host: str, row: dict, payload: dict) -> dict | None:
+    """Persist a closed-loop state transition through the gateway when the row is stateful."""
+    if "state" not in row:
+        return None
+    try:
+        reply = cli["rca"]["request"](host, f"/aiops/incidents/{row['id']}/state", payload)
+        return reply if isinstance(reply, dict) else None
+    except ERRORS:
+        return None
+
+
+def journal_snippet(host: str, unit: str) -> str:
+    if not isinstance(unit, str) or not re.fullmatch(r"[A-Za-z0-9_.@-]{1,160}", unit):
+        return ""
+    target, _ = canonical_worker_identity(host, "host")
+    target = target if target in cli["ops"]["HOSTS"] else host
+    address = cli["ops"]["HOSTS"].get(target)
+    if not address:
+        return ""
+    try:
+        return subprocess.check_output(
+            [*cli["ops"]["SSH"], address, "sudo -n journalctl", "-u", unit, "-n", "20", "--no-pager"],
+            text=True, stderr=subprocess.DEVNULL, timeout=8)[:4096]
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def verification_probe(host: str, row: dict) -> tuple[bool, bool]:
+    health_ok = False
+    canary_ok = False
+    try:
+        health = cli["rca"]["request"](host, "/health")
+        health_ok = isinstance(health, dict) and health.get("ready") is True
+        workers = health.get("workers") if isinstance(health, dict) else None
+        worker_id = row.get("device")
+        if isinstance(workers, dict) and worker_id in workers:
+            worker = workers[worker_id]
+            health_ok = health_ok and isinstance(worker, dict) and worker.get("healthy") is True
+    except ERRORS:
+        pass
+    conn = None
+    try:
+        conn, headers = cli["ops"]["gateway"](host, cli["ops"]["HOSTS"][host], 12)
+        headers["Content-Type"] = "application/json"
+        model = VERIFY_MODELS.get(row.get("device"), "engineering/auto")
+        payload = {
+            "model": model, "max_tokens": 16, "stream": False, "reasoning_effort": "none",
+            "temperature": 0, "messages": [{"role": "user", "content": "Respond with just OK."}],
+        }
+        conn.request("POST", "/v1/chat/completions", json.dumps(payload), headers)
+        response = conn.getresponse()
+        raw = response.read(65537)
+        if response.status == 200 and len(raw) <= 65536:
+            body = json.loads(raw)
+            choices = body.get("choices") if isinstance(body, dict) else None
+            if isinstance(choices, list) and choices and isinstance(choices[0], dict):
+                message = choices[0].get("message") if isinstance(choices[0], dict) else None
+                content = message.get("content") if isinstance(message, dict) else None
+                canary_ok = bool((isinstance(content, str) and content.strip())
+                                 or (isinstance(message, dict) and message.get("tool_calls")))
+    except ERRORS:
+        pass
+    finally:
+        if conn is not None:
+            conn.close()
+    return health_ok, canary_ok
+
+
+def record_memory(row: dict, outcome: str, now: float | None = None, action: str | None = None) -> None:
+    now = time.time() if now is None else now
+    try:
+        start = row.get("start")
+        MEMORY.add({
+            "incident_id": row.get("id"), "host": row.get("host"), "worker": row.get("device"),
+            "cause": row.get("root_cause"), "timestamp": now, "outcome": outcome,
+            "action_taken": action or row.get("action"), "mttr_seconds": (
+                max(0.0, now - float(start)) if isinstance(start, (int, float)) else None),
+            "annotations": {k: v for event in row.get("events", [])
+                            if isinstance(event, dict)
+                            for k, v in (event.get("annotations") or {}).items()}
+            if isinstance(row.get("events"), list) else {},
+            "rca_context": row.get("rca_context", ""),
+            "pre_post_journal": row.get("pre_post_journal", {}),
+            "rca_signatures": [str(row.get("rca_context", ""))[:200]] if row.get("rca_context") else [],
+            "key_log_signatures": [str(row.get("rca_context", ""))[:200]] if row.get("rca_context") else [],
+        })
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+
+
+def verify_incident(host: str, row: dict, apply: bool) -> bool:
+    uid = row["id"]
+    if not apply:
+        print(host, uid[:12], "would verify incident")
+        return True
+    alert_resolved = not any(
+        isinstance(event, dict) and event.get("status") == "active"
+        for event in row.get("events", []))
+    health_ok, canary_ok = verification_probe(host, row)
+    updated = update_state(host, row, {
+        "state": "verify", "health_ok": health_ok, "canary_ok": canary_ok,
+        "alert_resolved": alert_resolved, "pre_journal": row.get("pre_post_journal", {}).get("pre"),
+        "post_journal": row.get("pre_post_journal", {}).get("post"),
+        "rca_context": row.get("rca_context"),
+    })
+    if updated is None:
+        return False
+    state = updated.get("state")
+    outcome = updated.get("outcome") or "escalated_failed"
+    if state == "closed":
+        record_memory(updated, "verified_closed", now=time.time())
+        notify(f"AIHost {host} incident {uid[:12]} ({updated.get('root_cause')}): verified_closed")
+    elif state == "manual_review":
+        record_memory(updated, outcome, now=time.time())
+        notify(f"AIHost {host} incident {uid[:12]} ({updated.get('root_cause')}): "
+               f"manual_review ({updated.get('reason', 'verification_failed')})")
+    return True
+
+
 def handle(host: str, row: dict, apply: bool) -> bool:
     uid = row["id"]
     if row["status"] != "active" or not re.fullmatch("[0-9a-f]{64}", uid):
+        return True
+    if row.get("state") == "verifying":
+        return verify_incident(host, row, apply)
+    if row.get("state") == "manual_review" or row.get("remediation_frozen"):
         return True
     report = REPORTS / f"RCA-{uid}.md"
     key = marker(host, row)
@@ -113,16 +255,37 @@ def handle(host: str, row: dict, apply: bool) -> bool:
                     and text.rstrip().endswith("\n## Auto remediable\nTrue"))
         action = cli["policy"]["plan"](row)
         outcome = "manual review"
+        pre_journal = ""
         if approved and action:
             outcome = "failed"
+            if "state" in row:
+                target_host = cli["policy"]["canonical_target"](row.get("host"), row.get("device"))[0] or host
+                pre_journal = journal_snippet(target_host, action[2]) if action[1] == "restart" else ""
+                update_state(host, row, {"state": "remediating", "action": ":".join(action)})
             result = command("aiops-remediate", "--apply", *args, "--expected-action", ":".join(action),
                              "--expected-cause", row["root_cause"], "--expected-binding", cli["rca"]["incident_key"](row))
-            if result in ("cooldown", "rate_limited"):
+            if result in ("cooldown", "rate_limited", "deferred_deploy_lease"):
                 return True
             if result == "manual_review":
                 outcome = "manual review"
+                if "state" in row:
+                    updated = update_state(host, row, {
+                        "state": "manual_review",
+                        "reason": getattr(result, "reason", None) or "manual_review"})
+                    if isinstance(updated, dict) and updated.get("state") == "manual_review":
+                        record_memory(updated, updated.get("outcome") or "escalated_failed",
+                                      now=time.time(), action=":".join(action))
             elif result in ("executed", "unhealthy", "health_unavailable", "unconfirmed", "controller_busy"):
                 outcome = result
+                if result == "executed" and "state" in row and action:
+                    target_host = cli["policy"]["canonical_target"](row.get("host"), row.get("device"))[0] or host
+                    post_journal = journal_snippet(target_host, action[2]) if action[1] == "restart" else ""
+                    rca_text = read_report(report)[:4000] if report.exists() else ""
+                    update_state(host, row, {
+                        "state": "verifying", "action": ":".join(action),
+                        "pre_journal": pre_journal, "post_journal": post_journal,
+                        "rca_context": rca_text,
+                    })
     except ERRORS:
         pass  # Preserve the failing stage for notification without forwarding exception text.
     complete = outcome in ("executed", "manual review")
@@ -134,6 +297,25 @@ def handle(host: str, row: dict, apply: bool) -> bool:
         key.with_suffix(".retry.pending").unlink(missing_ok=True)
     deliver(pending)
     return complete
+
+
+def publish_metrics(rows: list[dict]) -> None:
+    payload = cli["policy"]["prometheus_metrics"](labels={"job": "aiops_controller"})
+    counts: dict[str, int] = {}
+    for row in rows:
+        state = row.get("state") or ("open" if row.get("status") == "active" else "closed")
+        if state not in {"open", "remediating", "verifying", "manual_review", "closed"}:
+            state = "open"
+        counts[state] = counts.get(state, 0) + 1
+    payload += ("# HELP aihost_aiops_incidents Current AIOps incidents by lifecycle state.\n"
+                "# TYPE aihost_aiops_incidents gauge\n")
+    for state in ("open", "remediating", "verifying", "manual_review", "closed"):
+        payload += f'aihost_aiops_incidents{{job="aiops_controller",state="{state}"}} {counts.get(state, 0)}\n'
+    target = os.environ.get("AIHOST_VICTORIA_METRICS_HOST", "10.0.8.2")
+    subprocess.run(
+        [*cli["ops"]["SSH"], target,
+         "curl -fsS --max-time 5 -X POST --data-binary @- http://127.0.0.1:8428/api/v1/import/prometheus"],
+        input=payload, text=True, capture_output=True, timeout=10, check=True)
 
 
 def main() -> int:
@@ -159,26 +341,47 @@ def run_triage(apply: bool) -> int:
             except ERRORS:
                 failed = True
     candidates = []
+    verify_candidates = []
+    all_rows: list[dict] = []
     for host in cli["ops"]["HOSTS"]:
         try:
             rows = cli["rca"]["request"](host, "/aiops/incidents")["incidents"]
+            all_rows.extend(rows)
             active = [r for r in rows if r["status"] == "active"]
             print(host, "HTTP 200", len(active), "active")
             for row in active:
                 uid = row["id"]
                 if not re.fullmatch("[a-f0-9]{64}", uid):
                     continue
-                if eligible(marker(host, row)):
+                if row.get("state") == "verifying":
+                    verify_candidates.append((host, row))
+                elif row.get("state") == "manual_review" or row.get("remediation_frozen"):
+                    continue
+                elif eligible(marker(host, row)):
                     candidates.append((host, row))
         except ERRORS:
             print(host, "triage unavailable", file=sys.stderr)
             failed = True
-    # Bound each activation to one RCA and one action. Rotate past deferred or failing incidents.
-    if candidates and apply:
-        index = int(time.time() // 120) % len(candidates)
-        candidates = [candidates[index]]
+    # Bound each activation to one verification or one RCA+action. Rotate past deferred or failing incidents.
+    if apply:
+        if verify_candidates:
+            index = int(time.time() // 120) % len(verify_candidates)
+            candidates = [verify_candidates[index]]
+        elif candidates:
+            index = int(time.time() // 120) % len(candidates)
+            candidates = [candidates[index]]
+    elif verify_candidates:
+        candidates.extend(verify_candidates)
     for host, row in candidates:
-        failed |= not handle(host, row, apply)
+        if row.get("state") == "verifying":
+            failed |= not verify_incident(host, row, apply)
+        else:
+            failed |= not handle(host, row, apply)
+    if apply and "pytest" not in sys.modules:
+        try:
+            publish_metrics(all_rows)
+        except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError):
+            pass
     return int(failed)
 
 

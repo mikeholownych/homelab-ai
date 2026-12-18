@@ -174,7 +174,7 @@ def test_remediation_policy(tmp_path):
     assert calls == [("ai-5820-01", "restart", "aihost-llama-gpu0.service")]
     assert run(609, root_cause="gpu_driver_fault", device="0") == "cooldown"
     assert run(610, root_cause="gpu_driver_fault") == "executed"
-    assert run(1500, root_cause="cert_or_attestation_expiring") == "rate_limited"
+    assert run(1500, root_cause="cert_or_attestation_expiring") == "manual_review"
     assert run(3610, root_cause="cert_or_attestation_expiring") == "executed"
     assert calls[-1][1:] == ("start", "aihost-qualification-canary.service")
     assert path.stat().st_mode & 0o777 == 0o600

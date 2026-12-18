@@ -21,6 +21,36 @@ def available() -> bool:
     return states == ["inactive"] * len(services)
 
 
+def lease_active(host: str | None) -> bool:
+    if policy["deploy_lease_active"]():
+        return True
+    if not host or host not in ops["HOSTS"]:
+        return False
+    probe = """
+import glob, json, os, time
+now = time.time()
+for path in glob.glob('/run/aihost/*lease*') + ['/run/aihost/manual-deploy.json']:
+    if not os.path.isfile(path):
+        continue
+    try:
+        raw = open(path, encoding='utf-8').read().strip()
+        lease = json.loads(raw) if raw else {}
+    except Exception:
+        lease = {}
+    expires = lease.get('expires') if isinstance(lease, dict) else None
+    if not isinstance(expires, (int, float)) or expires > now:
+        print('active')
+        raise SystemExit(0)
+print('inactive')
+"""
+    try:
+        result = subprocess.run([*ops["SSH"], ops["HOSTS"][host], "sudo -n python3 -"], input=probe,
+                                text=True, capture_output=True, timeout=8)
+        return result.returncode == 0 and result.stdout.strip() == "active"
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def execute(host: str, verb: str, unit: str) -> None:
     state = {"restart": "restarted", "start": "started"}[verb]
     subprocess.run([str(ROOT / ".venv/bin/ansible"), host, "-b", "-m", "ansible.builtin.systemd_service",
@@ -74,7 +104,9 @@ def main() -> int:
                             or type(failures) is not int or failures < 1):
                         print(json.dumps({"outcome": "unconfirmed"}))
                         return 1
-            result = policy["remediate"](row, AUDIT, execute, health, apply=args.apply, available=available)
+            target = policy["canonical_target"](row.get("host"), row.get("device"))[0]
+            result = policy["remediate"](row, AUDIT, execute, health, apply=args.apply, available=available,
+                                         lease_checker=lambda: lease_active(target))
             print(json.dumps(result))
             failed |= result["outcome"] != ("executed" if args.apply else "dry_run")
         return int(failed)

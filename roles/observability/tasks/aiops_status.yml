@@ -28,6 +28,14 @@
     mode: "0700"
     state: directory
 
+- name: Create persistent closed-loop AIOps state directory
+  become: true
+  ansible.builtin.file:
+    path: /var/lib/local-ai/aiops
+    owner: "{{ lookup('pipe', 'id -un') }}"
+    mode: "0700"
+    state: directory
+
 - name: Ensure user service directory exists
   ansible.builtin.file:
     path: "{{ lookup('env', 'HOME') }}/.config/systemd/user"

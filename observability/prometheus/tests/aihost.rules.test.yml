@@ -432,3 +432,76 @@ tests:
               current_value: "1560"
               threshold: "1200s"
               runbook_hint: "Check controller aihost-synthetic-canary.timer/service and gateway health"
+
+  - name: kv cache exhaustion predicted fires for sustained predicted climb with active requests
+    interval: 1m
+    input_series:
+      - series: 'aihost_engine_kv_cache_usage_ratio{instance="h",worker_id="w1"}'
+        values: '0.5+0.02x40'
+      - series: 'aihost_engine_requests_running{instance="h",worker_id="w1"}'
+        values: '1x40'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AihostKvCacheExhaustionPredicted
+        exp_alerts: []
+      - eval_time: 13m
+        alertname: AihostKvCacheExhaustionPredicted
+        exp_alerts:
+          - exp_labels: {severity: warning, service: inference, class: predictive_warning, instance: h, worker_id: w1}
+            exp_annotations:
+              summary: "KV cache on w1 predicted to exhaust within 30 minutes"
+              description: "KV cache usage predicts >90% saturation within 30 minutes on w1 (h) while active_run > 0; projection=1.360."
+              current_value: "1.36"
+              threshold: "0.90 in 30m"
+              runbook_hint: "Diagnostic only; inspect context growth, active sessions and KV-cache headroom"
+
+  - name: kv cache prediction is suppressed while the worker is idle
+    interval: 1m
+    input_series:
+      - series: 'aihost_engine_kv_cache_usage_ratio{instance="h",worker_id="w1"}'
+        values: '0.5+0.02x40'
+      - series: 'aihost_engine_requests_running{instance="h",worker_id="w1"}'
+        values: '0x40'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: AihostKvCacheExhaustionPredicted
+        exp_alerts: []
+
+  - name: gpu memory leak prediction fires after fifteen minutes above projected threshold
+    interval: 1m
+    input_series:
+      - series: 'aihost:gpu_vram_usage_ratio:ratio{instance="h",gpu="0",bdf="0000:51:00.0"}'
+        values: '0.5+0.02x40'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: AihostGpuMemoryLeakPredicted
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: AihostGpuMemoryLeakPredicted
+        exp_alerts:
+          - exp_labels: {severity: warning, service: inference, class: predictive_warning, instance: h, gpu: "0", bdf: "0000:51:00.0"}
+            exp_annotations:
+              summary: "GPU memory leak predicted on h GPU 0"
+              description: "GPU VRAM/GTT projection=2.100 on h GPU 0; threshold=0.94 in 1h (critical threshold 0.96)."
+              current_value: "2.1"
+              threshold: "0.94 in 1h"
+              runbook_hint: "Diagnostic only; inspect VRAM/GTT creep and long-lived worker allocations"
+
+  - name: decode throughput degradation fires when active worker drops below 65 percent of baseline
+    interval: 1m
+    input_series:
+      - series: 'aihost:engine_decode_tokens_per_second:rate5m{instance="h",worker_id="w1",pool="p",engine="e"}'
+        values: '100x20 40x30'
+      - series: 'aihost_engine_requests_running{instance="h",worker_id="w1",pool="p",engine="e"}'
+        values: '1x50'
+    alert_rule_test:
+      - eval_time: 42m
+        alertname: AihostDecodeThroughputDegradation
+        exp_alerts:
+          - exp_labels: {severity: warning, service: inference, class: predictive_warning, instance: h, worker_id: w1, pool: p, engine: e}
+            exp_annotations:
+              summary: "Decode throughput on w1 dropped >35% below rolling baseline"
+              description: "Current 10m average decode tokens/s=40.0 on w1 (h) is more than 35% below its rolling hourly baseline while active_run > 0."
+              current_value: "40"
+              threshold: "35% below rolling baseline"
+              runbook_hint: "Diagnostic only; inspect thermal/clock throttling, queueing and worker logs"

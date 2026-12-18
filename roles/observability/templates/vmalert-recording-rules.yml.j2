@@ -779,6 +779,56 @@ groups:
         current_value: '{{ $value }}'
         threshold: 0.10 per 30m
         runbook_hint: Check memory leak or request context growth
+  - name: aihost_predictive_trends
+    interval: 30s
+    rules:
+    - alert: AihostKvCacheExhaustionPredicted
+      expr: >
+        predict_linear(aihost_engine_kv_cache_usage_ratio[15m], 1800) > 0.90
+        and on (instance, worker_id)
+        max by (instance, worker_id) (aihost_engine_requests_running) > 0
+      for: 10m
+      labels:
+        severity: warning
+        service: inference
+        class: predictive_warning
+      annotations:
+        summary: KV cache on {{ $labels.worker_id }} predicted to exhaust within 30 minutes
+        description: KV cache usage predicts >90% saturation within 30 minutes on {{ $labels.worker_id }} ({{ $labels.instance }}) while active_run > 0; projection={{ $value | printf "%.3f" }}.
+        current_value: '{{ $value }}'
+        threshold: '0.90 in 30m'
+        runbook_hint: Diagnostic only; inspect context growth, active sessions and KV-cache headroom
+    - alert: AihostGpuMemoryLeakPredicted
+      expr: >
+        predict_linear(aihost:gpu_vram_usage_ratio:ratio[30m], 3600) > 0.94
+      for: 15m
+      labels:
+        severity: warning
+        service: inference
+        class: predictive_warning
+      annotations:
+        summary: GPU memory leak predicted on {{ $labels.instance }} GPU {{ $labels.gpu }}
+        description: GPU VRAM/GTT projection={{ $value | printf "%.3f" }} on {{ $labels.instance }} GPU {{ $labels.gpu }}; threshold=0.94 in 1h (critical threshold 0.96).
+        current_value: '{{ $value }}'
+        threshold: '0.94 in 1h'
+        runbook_hint: Diagnostic only; inspect VRAM/GTT creep and long-lived worker allocations
+    - alert: AihostDecodeThroughputDegradation
+      expr: >
+        avg_over_time(aihost:engine_decode_tokens_per_second:rate5m[10m])
+        < (1 - 0.35) * avg_over_time(aihost:engine_decode_tokens_per_second:rate5m[1h] offset 10m)
+        and on (instance, worker_id)
+        max by (instance, worker_id) (aihost_engine_requests_running) > 0
+      for: 10m
+      labels:
+        severity: warning
+        service: inference
+        class: predictive_warning
+      annotations:
+        summary: Decode throughput on {{ $labels.worker_id }} dropped >35% below rolling baseline
+        description: Current 10m average decode tokens/s={{ $value | printf "%.1f" }} on {{ $labels.worker_id }} ({{ $labels.instance }}) is more than 35% below its rolling hourly baseline while active_run > 0.
+        current_value: '{{ $value }}'
+        threshold: '35% below rolling baseline'
+        runbook_hint: Diagnostic only; inspect thermal/clock throttling, queueing and worker logs
 {% endraw %}
 {% if observability_vllm_recording_rules_enabled | bool %}
   - name: aihost_per_tuning_profile

@@ -78,6 +78,35 @@
         }
       }
     },
+    "/aiops/incidents/{incident_id:str}/state": {
+      "post": {
+        "operationId": "updateIncidentState",
+        "summary": "Transition a closed-loop incident state or attach historical context with monitoring or admin authorization",
+        "parameters": [{"name": "incident_id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+          "type": "object",
+          "properties": {
+            "state": {"enum": ["remediating", "verifying", "verify", "verification", "manual_review", "escalate"]},
+            "action": {"type": "string"},
+            "reason": {"type": "string"},
+            "health_ok": {"type": "boolean"},
+            "canary_ok": {"type": "boolean"},
+            "alert_resolved": {"type": "boolean"},
+            "pre_journal": {"type": "string"},
+            "post_journal": {"type": "string"},
+            "rca_context": {"type": "string"},
+            "historical_context": {"type": "string"}
+          }
+        }}}},
+        "responses": {
+          "200": {"description": "Updated incident", "content": {"application/json": {"schema": {"type": "object"}}}},
+          "400": {"description": "Invalid state payload"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "404": {"description": "Incident not found"},
+          "503": {"description": "Incident storage unavailable"}
+        }
+      }
+    },
     "/aiops/webhook": {
       "post": {
         "operationId": "receiveIncidentWebhook",

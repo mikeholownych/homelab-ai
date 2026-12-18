@@ -60,7 +60,11 @@ def history() -> dict[str, float]:
 
 
 def incident_line(row: dict) -> str:
-    fields = [str(row[k]) for k in ("status", "host", "device", "root_cause")]
+    fields = [str(row.get("state", row["status"])), str(row["status"]), str(row["host"]),
+              str(row["device"]), str(row["root_cause"])]
+    context = row.get("historical_context")
+    if isinstance(context, str) and context:
+        fields.append(context[:160])
     return "    " + "  ".join("withheld" if UNSAFE.search(s) else s for s in fields)
 
 

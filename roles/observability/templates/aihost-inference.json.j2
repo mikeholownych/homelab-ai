@@ -2817,6 +2817,248 @@
         "h": 1,
         "w": 24,
         "x": 0,
+        "y": 186
+      },
+      "id": 59,
+      "panels": [],
+      "title": "Predictive Trends",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Warning-only 30-minute KV cache projection; AihostKvCacheExhaustionPredicted fires above 0.90 for 10m while active_run > 0. Diagnostic trend, not a restart trigger.",
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.9
+              }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 187
+      },
+      "id": 60,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "predict_linear(aihost_engine_kv_cache_usage_ratio{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}[15m], 1800) or vector(0)",
+          "legendFormat": "{{instance}} {{worker_id}}",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "title": "KV cache exhaustion projection (30m)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Warning-only one-hour GPU VRAM/GTT projection; AihostGpuMemoryLeakPredicted fires above 0.94 for 15m before the 96% critical threshold. Diagnostic trend, not a restart trigger.",
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.94
+              },
+              {
+                "color": "red",
+                "value": 0.96
+              }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 187
+      },
+      "id": 61,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "predict_linear(aihost:gpu_vram_usage_ratio:ratio{instance=~\"$instance\"}[30m], 3600)",
+          "legendFormat": "{{instance}} GPU {{gpu}}",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "title": "GPU memory leak projection (1h)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Warning-only decode throughput trend: current 10m average versus rolling baseline; AihostDecodeThroughputDegradation fires on a >35% drop while active_run > 0 for 10m. Diagnostic trend for thermal/clock throttling.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 195
+      },
+      "id": 62,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "avg_over_time(aihost:engine_decode_tokens_per_second:rate5m{worker_id=~\"$worker\",instance=~\"$instance\"}[10m])",
+          "legendFormat": "{{instance}} {{worker_id}} current 10m",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "avg_over_time(aihost:engine_decode_tokens_per_second:rate5m{worker_id=~\"$worker\",instance=~\"$instance\"}[1h] offset 10m)",
+          "legendFormat": "{{instance}} {{worker_id}} baseline",
+          "refId": "B",
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "title": "Decode throughput vs rolling baseline",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Warning-only predictive trend indicators: 1 when a predictive alert is firing, with active request count as context. Non-disruptive; AIOps routes these to diagnostic RCA only.",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 195
+      },
+      "id": 63,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "ALERTS{alertstate=\"firing\",alertname=~\"Aihost(KvCacheExhaustionPredicted|GpuMemoryLeakPredicted|DecodeThroughputDegradation)\"}",
+          "legendFormat": "{{alertname}}",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum by (instance, worker_id) (aihost_engine_requests_running{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"})",
+          "legendFormat": "{{instance}} {{worker_id}} active_run",
+          "refId": "B",
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "title": "Predictive warning indicators and active_run",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
         "y": 177
       },
       "id": 50,

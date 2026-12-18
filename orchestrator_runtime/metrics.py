@@ -776,6 +776,32 @@ class MetricsRegistry:
             ("worker_id", "mode", "model"),
         )
 
+        # ---------------------------------------------------------------------
+        # 11. AIOps closed-loop control plane
+        # ---------------------------------------------------------------------
+        self.aiops_budget_suppressed_total = self._register_counter(
+            "aihost_aiops_budget_suppressed_total",
+            "Automated remediations suppressed by the cluster-wide action safety budget.",
+        )
+        self.aiops_active_actions = self._register_gauge(
+            "aihost_aiops_active_actions",
+            "Automated remediation actions currently holding the cluster-wide mutex.",
+        )
+        self.aiops_cluster_actions_last_hour = self._register_gauge(
+            "aihost_aiops_cluster_actions_last_hour",
+            "Automated remediation actions started in the rolling 60-minute cluster budget window.",
+        )
+        self.aiops_host_actions_last_hour = self._register_gauge(
+            "aihost_aiops_host_actions_last_hour",
+            "Automated remediation actions per host in the rolling 60-minute budget window.",
+            ("host",),
+        )
+        self.aiops_incidents = self._register_gauge(
+            "aihost_aiops_incidents",
+            "Current AIOps incidents by lifecycle state (open, remediating, verifying, manual_review, closed).",
+            ("state",),
+        )
+
     def _register_counter(self, name: str, help_text: str, label_names: tuple[str, ...] = ()) -> Counter:
         counter = Counter(name, help_text, label_names)
         self._metrics.append(counter)

@@ -13,9 +13,15 @@ import tempfile
 import time
 from typing import Callable
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from orchestrator_runtime.aiops import IncidentMemory  # noqa: E402
+
 ops = runpy.run_path(str(Path(__file__).resolve().with_name("aihost-status")))
 PRIMARY = "ai-5820-01"
 PEER = "ai-ms-s1-max-01"
+MEMORY = IncidentMemory()
 PEER_WORKER_ALIASES = {"ms-s1-hrx-loom-qwen4-peer": "ms-s1-hrx-loom-qwen4"}
 FIELDS = ("summary", "root_cause_hypothesis", "blast_radius", "recommended_command", "auto_remediable")
 SCHEMA = {"type": "object", "additionalProperties": False, "required": list(FIELDS),
@@ -87,11 +93,25 @@ def context(host: str, uid: str | None) -> dict:
                                   input=f"WORKERS={workers!r}\n" + CONTEXT, text=True,
                                   timeout=12, stderr=subprocess.DEVNULL)
     result = json.loads(raw)
+    historical_context = MEMORY.summary(row["host"], row["device"], row.get("root_cause", "other"))
+    if historical_context:
+        result["historical_context"] = historical_context
     result["incident"] = {"id": row["id"], "start": int(row["start"])}
     for name in ("host", "device", "root_cause", "status"):
         value = row[name]
         result["incident"][name] = value if not ops["UNSAFE"].search(value) else "withheld"
+    if historical_context:
+        result["incident"]["historical_context"] = historical_context
     return result
+
+
+def inject_historical_context(host: str, uid: str, text: str) -> None:
+    if not text:
+        return
+    try:
+        request(host, f"/aiops/incidents/{uid}/state", {"historical_context": text})
+    except ERRORS:
+        pass
 
 
 def incident_key(row: dict) -> str:
@@ -157,6 +177,7 @@ def main() -> int:
         else:
             evidence = context(args.host, args.incident_id)
             uid = evidence["incident"]["id"]
+            inject_historical_context(args.host, uid, evidence.get("historical_context", ""))
             data = generate({**evidence, "incident": {k: v for k, v in evidence["incident"].items() if k != "id"}})
         header = f"# Incident {uid}\n" if args.mock_response or args.dry_run else report_header(evidence["incident"])
         text = header + "\nAdvisory only. No command was executed.\n"
