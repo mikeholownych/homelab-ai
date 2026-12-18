@@ -111,7 +111,7 @@
       "evidence_id": "EPQ-02-E13",
       "path": "assurance/evidence/release-provenance.json",
       "scope": "independent-review",
-      "sha256": "c75847cf09d378989126a0158f64f4f7762bfbadaf1838576c1f10b42515d5aa"
+      "sha256": "d8efeff9d94e7c8cc008ba8403e4ec7c5e7a4dab468458c94649c27974ae2036"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -139,7 +139,7 @@
       "sha256": "fc3f7b91e523708f8aa26a7a2228eec78dcfd842e92a495d77168e10f4ef1d2e"
     }
   ],
-  "evidence_digest": "60c1a8661357c1fa41168e9ed729d6e934f27fc89ea0c883b138984cabd411f9",
+  "evidence_digest": "ab6011b3bfe9308d0057aa3d2ee603092db0fc38d25c55d88c875bdd65d2286f",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -216,7 +216,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "7e54d1c07aecd1ba21831dc2ef6e8f468a96effd0032abbb82c6b0e15599fac6",
+    "verification_digest": "2bd5b0e03c1ecadc9225b07e3c264ee7d5bfb355950945c43468842c25fb5abb",
     "verifier": ".venv/bin/python scripts/verify-release-manifest.py && .venv/bin/python scripts/release-bundle.py verify-bundle && .venv/bin/python scripts/release-bundle.py verify-release-pin && .venv/bin/pytest tests/test_release_manifest.py -q --tb=short"
   },
   "work_package": "EPQ-02"

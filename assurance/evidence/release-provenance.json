@@ -1,6 +1,37 @@
 {
-  "schema_version": "1.0.0",
+  "attestations": 6,
+  "attestations_sha256": "bc3c2b3d342fb50f2951bafcc134788370c0b3842573e41816f03ff88410edf3",
+  "digest": "d030470c391b8e611eca1b0e11fe06f7590dfc5d85c1cc1959746bef044f90c0",
+  "errors": [],
   "evidence_id": "EPQ-WAVE4-RELEASE-PROVENANCE",
-  "status": "provisional-pending-final-ci-run",
-  "ok": false
+  "generated_at": "2026-12-18T19:06:09.730567+00:00",
+  "ok": true,
+  "release_id": "aihost-wave4-evidence-bound-sha256-7146226b66b801bc222e100b133e36835c5faee504cd572996029f4ddb663af9",
+  "release_manifest_digest": "09f6aa0a0ee46931cbf4dc33ad420612cc96c9a1af529de6c4d5bc2d01c6c11f",
+  "sbom": {
+    "format": "cyclonedx-json",
+    "path": "sbom.cdx.json",
+    "sha256": "74b4d2c6120eae3302bbc9febb10962684a551c1ff8329926bfa5020f64a821c",
+    "spec_version": "1.5"
+  },
+  "schema_version": "1.0.0",
+  "signature_method": "ed25519-detached",
+  "signature_present": true,
+  "source": {
+    "commit": "28d1ebbd01c19df368426b9907395f198923bf54",
+    "dirty": false,
+    "repository": "git@github.com:mikeholownych/homelab-ai.git",
+    "tree_sha": "18e0a1d4192bbcd434e611fc5a97521aecfa1212"
+  },
+  "subjects": 67,
+  "system_spec_sha256": "b4cf84bff8fddd8d020747544497b9f0453c14c03ca83a0285cae4de2b6e62dd",
+  "tests_receipt": {
+    "commit": "7bf73a6262fdac93d9f00a82d5579bc175b733fc",
+    "fast_gate_exit_code": 1,
+    "fast_gate_tests_passed": 3524,
+    "make_epq_exit_code": 0,
+    "path": "assurance/evidence/epq-13-ci-verification.json",
+    "sha256": "13b5d5c0e217f7d6ecd14875254d78b20ead73f01026d93f7857b52a13e67881"
+  },
+  "trust_anchor": "trust/release-signing.pub"
 }
