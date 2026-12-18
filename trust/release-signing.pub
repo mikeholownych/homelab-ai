@@ -1,0 +1,6 @@
+# EPQ-02 Wave 1 bootstrap verification key (Ed25519)
+# fingerprint: sha256:c035e8cba4c51bad32dd9a22e53de743b3bf47dc81737b946efe83e222e40aa6
+# Private key is held offline outside this repository; production custody requires rotation.
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAIKxvomAJOREDtCrU6CLewjp3iCx0r/2H0FCQLDpn2/Q=
+-----END PUBLIC KEY-----

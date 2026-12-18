@@ -1,0 +1,65 @@
+---
+# Read-only EPQ-02 deployment preflight. Runs on the controller; no host mutation.
+- name: Verify signed release bundle before staging
+  ansible.builtin.command:
+    argv:
+      - "{{ release_preflight_python | default(ansible_playbook_python) }}"
+      - "{{ playbook_dir }}/../scripts/release-bundle.py"
+      - --root
+      - "{{ playbook_dir }}/.."
+      - verify-bundle
+      - --bundle
+      - "{{ release_preflight_bundle }}"
+      - --public-key
+      - "{{ release_preflight_public_key | default(playbook_dir + '/../trust/release-signing.pub') }}"
+      - --json
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+  register: release_bundle_verification
+  when: release_preflight_enabled | default(true) | bool
+
+- name: Fail closed when release bundle verification reports errors
+  ansible.builtin.assert:
+    that:
+      - (release_bundle_verification.stdout | from_json).ok
+    fail_msg: "EPQ-02 release bundle verification failed; rollout blocked"
+    quiet: true
+  delegate_to: localhost
+  when: release_preflight_enabled | default(true) | bool
+
+- name: Verify deployed observed digests against signed manifest when supplied
+  ansible.builtin.command:
+    argv:
+      - "{{ release_preflight_python | default(ansible_playbook_python) }}"
+      - "{{ playbook_dir }}/../scripts/release-bundle.py"
+      - --root
+      - "{{ playbook_dir }}/.."
+      - verify-target
+      - --bundle
+      - "{{ release_preflight_bundle }}"
+      - --public-key
+      - "{{ release_preflight_public_key | default(playbook_dir + '/../trust/release-signing.pub') }}"
+      - --observed
+      - "{{ release_preflight_observed }}"
+      - --json
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+  register: release_target_verification
+  when:
+    - release_preflight_enabled | default(true) | bool
+    - release_preflight_observed is defined
+
+- name: Fail closed on observed deployment digest drift
+  ansible.builtin.assert:
+    that:
+      - (release_target_verification.stdout | from_json).ok
+    fail_msg: "EPQ-02 observed artifact digest verification failed; activation blocked"
+    quiet: true
+  delegate_to: localhost
+  when:
+    - release_preflight_enabled | default(true) | bool
+    - release_preflight_observed is defined

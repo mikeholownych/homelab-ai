@@ -1,0 +1,107 @@
+# Release integrity (EPQ-02)
+
+This document defines the repository-side release integrity controls introduced by
+EPQ-1.0 Wave 1. It is deliberately foundation-only: a signed, deterministic bundle
+and fail-closed verifiers exist in the repository, but no live host was changed and
+the L3 verdict remains `0/16` until the EPQ-16 evidence gates complete.
+
+## Trust anchor and key custody
+
+- `trust/release-signing.pub` contains **only** a public Ed25519 key and its
+  `sha256:<hex>` fingerprint (SHA-256 of the DER SubjectPublicKeyInfo). No private
+  key, seed, passphrase, or secret is stored in Git, Ansible inventory, or host images.
+- The committed Wave 1 key is a bootstrap/offline signing key generated for this
+  foundation bundle. Its private half was created outside the repository and is not
+  retained in any tracked file. Production operation requires an operator-held key
+  (Vault-operated, HSM, or offline air-gapped) and a documented rotation before the
+  first production release is signed with it.
+- Rotation procedure: generate a new Ed25519 keypair offline, add the new public key
+  and fingerprint to `trust/release-signing.pub` with a dated comment, re-sign the
+  release payload, verify with `verify-bundle`, then remove the superseded key only
+  after every deployed release has been re-verified. Never delete a trust key still
+  referenced by a live release.
+
+## What is signed
+
+`scripts/release-bundle.py build` emits a deterministic bundle under
+`evidence/releases/<release_id>/`:
+
+| File | Purpose |
+|---|---|
+| `release-manifest.json` | Signed envelope binding source identity, spec digests, subjects, SBOM, attestations, and signature metadata. |
+| `release-manifest.payload.json` | Exact canonical JSON bytes covered by the detached signature (UTF-8, sorted keys, compact separators, no `signature` block). |
+| `release-manifest.sig` | Detached Ed25519 signature plus key fingerprint. |
+| `sbom.cdx.json` | Deterministic CycloneDX 1.5 JSON generated from pinned Python locks, `vllm-top/Cargo.lock`, Ansible requirements, and model/engine artifacts from EPQ-01. |
+| `attestations.json` | Index of model/engine/dependency attestations; individual predicates live in `attestations/`. |
+| `SHA256SUMS` | SHA-256 of every bundle file except itself. |
+
+Subjects include the authoritative system spec, pinned dependency locks, gateway
+source modules, inventory host vars, hardware profiles, the read-only spec preflight,
+and every active model artifact and engine digest from EPQ-01. `created_at` and
+`observed_at` are explicit builder arguments so identical inputs produce identical
+payloads; no wall-clock time or unordered filesystem iteration enters the digest.
+
+Because the system spec binds back to the manifest digest, both
+`system_spec.sha256` and `system_spec.normalized_sha256` are computed from the spec
+with `release_binding.release_manifest_digest` normalized to `null`; the raw-file
+hash is intentionally not the trust comparison. The manifest digest used for the
+binding is `signature.signed_payload_sha256`. Both rules are implemented in the tool
+and are fail-closed; they are not conventions left to operators.
+
+## Signing ceremony
+
+1. Commit tooling and documentation on a clean tree.
+2. Run `scripts/release-bundle.py build --output <tempdir> --release-id <id>
+   --created-at <ISO8601> --public-key trust/release-signing.pub`.
+3. Copy the payload to an offline signer and run
+   `scripts/release-bundle.py sign --bundle <tempdir> --private-key <offline-path>`.
+   The private key path must be outside the repository.
+4. Run `scripts/release-bundle.py verify-bundle --bundle <tempdir>` before publishing.
+5. Move the verified bundle into `evidence/releases/<release_id>/`, update
+   `spec/aihost-system.spec.yml:release_binding.release_manifest_digest`, regenerate
+   `docs/system-spec.md`, and commit. Re-run verification after the commit.
+
+## Verification modes (fail closed)
+
+All modes print structured JSON with `--json` and return non-zero on any error.
+
+- `verify-bundle`: schema validation, canonical payload digest, detached Ed25519
+  signature against the trusted public key, fingerprint match, spec digests and
+  release binding, SBOM digest, subject file digests, and attestation predicate
+  coverage.
+- `verify-target`: `verify-bundle` plus comparison of observed deployed digests
+  (`--observed <mapping.json>`) for every model/engine/container subject. Missing or
+  mismatched observed digests block rollout.
+- `verify-release-pin`: `verify-bundle` plus comparison of the spec release binding
+  and inventory `orchestrator_gateway_release_id` values against the manifest.
+
+Deployment preflight is `tasks/release_manifest_preflight.yml` and
+`playbooks/release-preflight.yml`; they run on the controller, are read-only, and
+invoke the verifier before any staging or activation. A mismatch, missing signature,
+wrong key fingerprint, missing SBOM, or missing attestation is a hard failure — never
+a warning. `roles/orchestrator_gateway` continues to enforce its existing content
+manifest; the signed manifest is an additional provenance gate, not a replacement.
+
+## Failure response
+
+On verification failure: stop the rollout, retain the bundle and verifier JSON as
+evidence, compare fingerprints against `trust/release-signing.pub`, and treat any
+signature failure as a suspected provenance compromise until the signing ceremony is
+re-run from a clean commit. Do not pass `--json` output as authorization; the exit
+status is the gate.
+
+## Evidence retention
+
+Release bundles under `evidence/releases/` are immutable once published. Do not edit
+a signed bundle in place; publish a new release ID and bind the new digest in the
+system spec. `SHA256SUMS` and verifier JSON output are retained with the release
+record and referenced from the EPQ-16 assurance case.
+
+## Residual gaps (not closed by this foundation)
+
+- Production signing key custody, rotation authority, and HSM/Vault integration are
+  not deployed by Wave 1.
+- `evidence/releases/` contains a bootstrap offline-signed bundle only; CI release
+  job wiring and host activation enforcement are follow-on work.
+- `features.model_registry` remains `false` on production hosts; EPQ-02 subject
+  verification is repository/CI-side until a separately authorized deployment.

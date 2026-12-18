@@ -5,6 +5,9 @@
 __pycache__/
 evidence/*
 !evidence/.gitkeep
+# EPQ-02 signed release bundles are immutable repository evidence.
+!evidence/releases/
+!evidence/releases/**
 .worktrees/
 
 # Custom-kernel build artifacts are never committed; metadata/checksums are.

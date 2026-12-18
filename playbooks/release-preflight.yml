@@ -1,0 +1,12 @@
+---
+# EPQ-02 read-only release integrity preflight.
+# Usage: ansible-playbook playbooks/release-preflight.yml -e release_preflight_bundle=/path/to/bundle
+- name: Preflight signed release integrity
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    release_preflight_bundle: "{{ playbook_dir }}/../evidence/releases/{{ release_id | default('') }}"
+  tasks:
+    - name: Include release manifest verification tasks
+      ansible.builtin.include_tasks: ../tasks/release_manifest_preflight.yml
