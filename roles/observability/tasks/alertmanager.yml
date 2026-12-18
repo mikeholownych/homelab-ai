@@ -13,6 +13,8 @@
     checksum: "sha256:{{ observability_alertmanager_sha256 }}"
     mode: "0640"
     timeout: 300
+  async: 360
+  poll: 5
   when:
     - not ansible_check_mode
     - not observability_alertmanager_binary.stat.exists or observability_alertmanager_binary.stat.checksum != observability_alertmanager_binary_inner_sha256

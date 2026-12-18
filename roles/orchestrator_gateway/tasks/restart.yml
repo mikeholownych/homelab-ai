@@ -98,6 +98,8 @@
         timeout: 5
       loop: "{{ orchestrator_gateway_r5_rescue_owned.keys() | list }}"
       register: orchestrator_gateway_r5_rescue_open
+      retries: 2
+      delay: 1
       failed_when: false
       when:
         - orchestrator_gateway_r5_rescue_owned | length > 0
