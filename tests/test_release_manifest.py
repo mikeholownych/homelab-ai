@@ -71,6 +71,11 @@ def synthetic_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             )
         else:
             shutil.copy2(source, target)
+    # Synthetic releases start unbound; the binding is applied by a dedicated test.
+    spec_path = root / "spec/aihost-system.spec.yml"
+    spec_data = yaml.safe_load(spec_path.read_text())
+    spec_data["release_binding"]["release_manifest_digest"] = None
+    spec_path.write_text(yaml.safe_dump(spec_data, sort_keys=False, allow_unicode=True))
     monkeypatch.setattr(rb, "source_identity", lambda _root: {
         "repository": "synthetic",
         "commit": "b" * 40,

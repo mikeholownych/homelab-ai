@@ -33,7 +33,7 @@ the L3 verdict remains `0/16` until the EPQ-16 evidence gates complete.
 | `release-manifest.sig` | Detached Ed25519 signature plus key fingerprint. |
 | `sbom.cdx.json` | Deterministic CycloneDX 1.5 JSON generated from pinned Python locks, `vllm-top/Cargo.lock`, Ansible requirements, and model/engine artifacts from EPQ-01. |
 | `attestations.json` | Index of model/engine/dependency attestations; individual predicates live in `attestations/`. |
-| `SHA256SUMS` | SHA-256 of every bundle file except itself. |
+| `SHA256SUMS` | SHA-256 of every generated bundle artefact except itself and the detached signature (verified separately). |
 
 Subjects include the authoritative system spec, pinned dependency locks, gateway
 source modules, inventory host vars, hardware profiles, the read-only spec preflight,

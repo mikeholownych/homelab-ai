@@ -1,0 +1,1 @@
+{"engine_type":"llama.cpp-sycl","predicate_type":"container-digest","runtime_digest":"sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68","subject_sha256":"d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68","version_or_revision":"ghcr.io/ggml-org/llama.cpp@sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68"}

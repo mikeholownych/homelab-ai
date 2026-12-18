@@ -5,7 +5,7 @@ spec_revision: 2026-12-18.1
 status: active
 release_binding:
   baseline_commit: ba785876d661f49c1484ef8ecf65df66999969fe
-  release_manifest_digest: null
+  release_manifest_digest: 4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0
 platform_baseline:
   production_os: Ubuntu 26.04 LTS (Resolute Raccoon)
   platform_release: '26.04'
