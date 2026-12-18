@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Metrics, logs, traces, dashboards and alerts are generated as code, verified live, and recorded as release-bound evidence.",
   "claim_id": "EPQ-10",
-  "config_digest": "9a3b39804e1469d59c3e3519ad485eaf6e3ced2959ebb411daba75917f893b27",
+  "config_digest": "c666564c7e48a919c28bbbc1fe8f34ec52827a5b23d1c0d1f9998aaabc90db9c",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
+      "collector": "epq-wave3b-evidence-bound",
       "evidence_id": "EPQ-10-E01",
       "path": "observability/prometheus/rules/aihost.rules.yml",
       "scope": "source",
@@ -19,7 +19,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
+      "collector": "epq-wave3b-evidence-bound",
       "evidence_id": "EPQ-10-E02",
       "path": "observability/prometheus/tests/aihost.rules.test.yml",
       "scope": "source",
@@ -27,7 +27,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
+      "collector": "epq-wave3b-evidence-bound",
       "evidence_id": "EPQ-10-E03",
       "path": "observability/tools/build_dashboards.py",
       "scope": "source",
@@ -35,7 +35,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
+      "collector": "epq-wave3b-evidence-bound",
       "evidence_id": "EPQ-10-E04",
       "path": "docs/observability-wave2-verification.md",
       "scope": "source",
@@ -43,7 +43,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
+      "collector": "epq-wave3b-evidence-bound",
       "command": ".venv/bin/pytest tests/test_observability_as_code.py -q --tb=short",
       "evidence_id": "EPQ-10-E05",
       "path": "tests/test_observability_as_code.py",
@@ -52,7 +52,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
+      "collector": "epq-wave3b-evidence-bound",
       "evidence_id": "EPQ-10-E06",
       "path": ".github/workflows/fast-gate.yml",
       "scope": "ci",
@@ -65,11 +65,11 @@
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: 3 of 77 current alert rules lack release-bound promtool verification (74/77 report); AihostGatewayMetricsScrapeFailed is active on ai-ms-s1-max-01 (missing last_success metric); no signed per-release evidence artifact binding rule/dashboard hashes and target health\nWave 3 evidence-bound. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
+  "notes": "BLOCKERS: 3 of 77 current alert rules lack release-bound promtool verification (74/77 report); AihostGatewayMetricsScrapeFailed is active on ai-ms-s1-max-01 (missing last_success metric); no signed per-release evidence artifact binding rule/dashboard hashes and target health\nWave 3b evidence-bound. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
   "release": {
-    "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
-    "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
-    "system_spec_digest": "805c54021f15a2bdd71d4636fad1ea0098ca12f9170d96f5403347e76694a8dd",
+    "commit": "b444c2ae84adad7c724f7e756e78faf08c39e6fb",
+    "release_manifest_digest": "4e192edfa1a5a200da824709f26de0b4f53f80ae38b33c19a53321f22bbcf82b",
+    "system_spec_digest": "51d0999866666da9c42ef96ead3925cb3ff44694c4737967da198e188ce6ca4f",
     "version": "2026-12-18.1"
   },
   "requalification_triggers": [

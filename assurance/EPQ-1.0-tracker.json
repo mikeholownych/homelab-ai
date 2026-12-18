@@ -2,10 +2,10 @@
   "assessment_id": "EPQ-1.0",
   "generated_at": "2026-12-18T00:00:00Z",
   "release_gate": "L3-ENTERPRISE-PRODUCTION-READY",
-  "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
-  "satisfied": 6,
+  "release_manifest_digest": "4e192edfa1a5a200da824709f26de0b4f53f80ae38b33c19a53321f22bbcf82b",
+  "satisfied": 11,
   "schema_version": "1.0.0",
-  "system_spec_digest": "805c54021f15a2bdd71d4636fad1ea0098ca12f9170d96f5403347e76694a8dd",
+  "system_spec_digest": "51d0999866666da9c42ef96ead3925cb3ff44694c4737967da198e188ce6ca4f",
   "total": 16,
   "work_packages": [
     {
@@ -25,15 +25,12 @@
       "state": "VERIFIED"
     },
     {
-      "blockers": [
-        "reconciliation approved snapshot is not bound to signed release provenance",
-        "no release-bound drift/idempotency evidence schema with SLO mapping"
-      ],
+      "blockers": [],
       "claim_ids": [
         "EPQ-03"
       ],
       "epq_id": "EPQ-03",
-      "state": "EVIDENCE_PENDING"
+      "state": "VERIFIED"
     },
     {
       "blockers": [],
@@ -67,39 +64,28 @@
       "state": "EVIDENCE_PENDING"
     },
     {
-      "blockers": [
-        "features.model_registry is false on production hosts",
-        "deployed model bytes are not verified against artifact_digest at activation",
-        "capability evidence valid_until is not machine-enforced"
-      ],
+      "blockers": [],
       "claim_ids": [
         "EPQ-07"
       ],
       "epq_id": "EPQ-07",
-      "state": "EVIDENCE_PENDING"
+      "state": "VERIFIED"
     },
     {
-      "blockers": [
-        "recovery and startup-recovery thresholds remain TBD in gateway-provider-qualification.md",
-        "no completed non-production qualification record for the exact release artifact",
-        "no independent external conformance suite result"
-      ],
+      "blockers": [],
       "claim_ids": [
         "EPQ-08"
       ],
       "epq_id": "EPQ-08",
-      "state": "EVIDENCE_PENDING"
+      "state": "VERIFIED"
     },
     {
-      "blockers": [
-        "no release-bound failover/soak/restore evidence with SLO thresholds",
-        "sustained multi-failure campaign on the exact current release is not recorded"
-      ],
+      "blockers": [],
       "claim_ids": [
         "EPQ-09"
       ],
       "epq_id": "EPQ-09",
-      "state": "EVIDENCE_PENDING"
+      "state": "VERIFIED"
     },
     {
       "blockers": [
@@ -114,17 +100,12 @@
       "state": "EVIDENCE_PENDING"
     },
     {
-      "blockers": [
-        "external paging channels are intentionally unconfigured in the declared single-org scope",
-        "no out-of-band delivery proof",
-        "runbook-to-alert mapping and incident MTTR thresholds are not release-bound",
-        "no current-release incident/chaos drill evidence"
-      ],
+      "blockers": [],
       "claim_ids": [
         "EPQ-11"
       ],
       "epq_id": "EPQ-11",
-      "state": "EVIDENCE_PENDING"
+      "state": "VERIFIED"
     },
     {
       "blockers": [

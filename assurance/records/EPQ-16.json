@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "A machine-verifiable assurance case records release-bound claims, detects stale evidence, and refuses release unless all claims are verified.",
   "claim_id": "EPQ-16",
-  "config_digest": "9a3b39804e1469d59c3e3519ad485eaf6e3ced2959ebb411daba75917f893b27",
+  "config_digest": "c666564c7e48a919c28bbbc1fe8f34ec52827a5b23d1c0d1f9998aaabc90db9c",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
+      "collector": "epq-wave3b-evidence-bound",
       "evidence_id": "EPQ-16-E01",
       "path": "schemas/assurance-case-record.schema.json",
       "scope": "source",
@@ -19,7 +19,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
+      "collector": "epq-wave3b-evidence-bound",
       "evidence_id": "EPQ-16-E02",
       "path": "schemas/assurance-tracker.schema.json",
       "scope": "source",
@@ -27,23 +27,23 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
+      "collector": "epq-wave3b-evidence-bound",
       "evidence_id": "EPQ-16-E03",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "ba83d7ab7bdb324621cb12dbc10fa0971b16baad9ea26dd469b123fe2c628834"
+      "sha256": "470406b6e2881db0f7cce442e7d5e21c90bff4bbe2e62f06dd983c280834cdca"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
+      "collector": "epq-wave3b-evidence-bound",
       "evidence_id": "EPQ-16-E04",
-      "path": "evidence/releases/aihost-wave1-foundation-sha256-379631238feee5ba1d3209f51931ec88ec498820e29670ecffa5b156fe55c5b2/release-manifest.json",
+      "path": "evidence/releases/aihost-wave3b-evidence-bound-sha256-bce2dd54d8c9421752bb7034f030b472f5254b3aac858e43c25f7856e373d1a4/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "11af37705aacc2cb939db0bdc2904ddd35239bbdda3381b258d928724c1dc606"
+      "sha256": "95120e7a708c747b252defb001e121b56a73e139dc1e6cd258ca5e2dbce0b4fe"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
+      "collector": "epq-wave3b-evidence-bound",
       "evidence_id": "EPQ-16-E05",
       "path": "scripts/assurance_case.py",
       "scope": "source",
@@ -51,49 +51,49 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
+      "collector": "epq-wave3b-evidence-bound",
       "evidence_id": "EPQ-16-E06",
       "path": "assurance/EPQ-1.0-tracker.json",
       "scope": "source",
-      "sha256": "d694658ff2a5d67c9ae81957b7be095ff4f9613f6e685502a9b0bf895d07e069"
+      "sha256": "3e3345b44bd2c03a67f87c49e458ce03856d7ff41c470c7e462ee6b0e03e6fc5"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
+      "collector": "epq-wave3b-evidence-bound",
       "evidence_id": "EPQ-16-E07",
       "path": "docs/assurance/EPQ-1.0-tracker.md",
       "scope": "source",
-      "sha256": "7431d53de1fb5b1e3335e514083bb0db8cb980f1b5281b8c8fb997bfa464830d"
+      "sha256": "f12634c704fda2b1d19180ba0c10ad2ec8f479186ad68f153aa6cfc1f458b023"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
+      "collector": "epq-wave3b-evidence-bound",
       "evidence_id": "EPQ-16-E08",
       "path": "assurance/evidence/release-verifier-output.json",
       "scope": "ci",
-      "sha256": "5a5a0c1aa2758e630e86781a2efe8bcd1fc81806952735435b41f428e8d113ab"
+      "sha256": "e0b0fd933f1d77f4f59420c10fcbf6f4a82c681d4c255ab62b3ca33d1c0ac7cc"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
+      "collector": "epq-wave3b-evidence-bound",
       "command": ".venv/bin/pytest tests/test_assurance_case.py -q --tb=short",
       "evidence_id": "EPQ-16-E09",
       "path": "tests/test_assurance_case.py",
       "scope": "local-test",
-      "sha256": "814c10de1fd6191f1307f9ccb0d0a1e5aa5d8344fe0435918b6c8509dc08bfac"
+      "sha256": "ad9e44d62e54d7a41e4f789e1651bd21dee6c4da5d12150b6d2ebc2e3abbf1a3"
     }
   ],
-  "evidence_digest": "3d47ac5e50c04322d6ac1724982b0efc0fca121cd355c476548a3effddfa94bd",
+  "evidence_digest": "9440b0dcb28ec39f9ff17a5f18d171236dc153f60aa813c0e0f3f97b930c8c73",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "Wave evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.",
+  "notes": "Wave 3b evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.",
   "release": {
-    "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
-    "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
-    "system_spec_digest": "805c54021f15a2bdd71d4636fad1ea0098ca12f9170d96f5403347e76694a8dd",
+    "commit": "b444c2ae84adad7c724f7e756e78faf08c39e6fb",
+    "release_manifest_digest": "4e192edfa1a5a200da824709f26de0b4f53f80ae38b33c19a53321f22bbcf82b",
+    "system_spec_digest": "51d0999866666da9c42ef96ead3925cb3ff44694c4737967da198e188ce6ca4f",
     "version": "2026-12-18.1"
   },
   "requalification_triggers": [
@@ -160,7 +160,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "487c3536354c938aa69a6e04caef46f184d5b01f21893841e4b36ea62c83c9cd",
+    "verification_digest": "b28c1c3ef63ebd84ada68297b38c50c941adb3865277684107119ef515638e5d",
     "verifier": ".venv/bin/python scripts/assurance_case.py validate && .venv/bin/python scripts/assurance_case.py verify && .venv/bin/python scripts/assurance_case.py render-tracker"
   },
   "work_package": "EPQ-16"

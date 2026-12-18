@@ -1,14 +1,14 @@
 {
-  "baseline_head": "91916fa07faa24167cc1183e21bc5e7dadde56d3",
+  "baseline_head": "b444c2ae84adad7c724f7e756e78faf08c39e6fb",
   "bounds": {
     "max_observed_burst": 7,
     "max_operations_per_burst": 8,
     "no_host_mutation": true
   },
   "evidence_id": "EPQ-WAVE3B-FAULT-DRILL",
-  "generated_at": "2026-12-18T15:34:05.396440+00:00",
+  "generated_at": "2026-12-18T15:49:07.687854+00:00",
   "ok": true,
-  "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
+  "release_manifest_digest": "4e192edfa1a5a200da824709f26de0b4f53f80ae38b33c19a53321f22bbcf82b",
   "scenarios": {
     "circuit_breaker_recovery": {
       "blocked_while_open": true,

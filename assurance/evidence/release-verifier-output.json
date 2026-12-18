@@ -1,5 +1,5 @@
 {
-  "baseline_head": "fd00623ff57e485595d0a70c363ca80e3de60c84",
+  "baseline_head": "b444c2ae84adad7c724f7e756e78faf08c39e6fb",
   "checks": [
     {
       "argv": [
@@ -7,7 +7,7 @@
         "scripts/release-bundle.py",
         "verify-bundle",
         "--bundle",
-        "evidence/releases/aihost-wave1-foundation-sha256-379631238feee5ba1d3209f51931ec88ec498820e29670ecffa5b156fe55c5b2",
+        "evidence/releases/aihost-wave3b-evidence-bound-sha256-bce2dd54d8c9421752bb7034f030b472f5254b3aac858e43c25f7856e373d1a4",
         "--json"
       ],
       "exit_code": 0,
@@ -20,7 +20,7 @@
         "scripts/release-bundle.py",
         "verify-release-pin",
         "--bundle",
-        "evidence/releases/aihost-wave1-foundation-sha256-379631238feee5ba1d3209f51931ec88ec498820e29670ecffa5b156fe55c5b2",
+        "evidence/releases/aihost-wave3b-evidence-bound-sha256-bce2dd54d8c9421752bb7034f030b472f5254b3aac858e43c25f7856e373d1a4",
         "--json"
       ],
       "exit_code": 0,
@@ -48,8 +48,8 @@
       "stdout": "diff-inventory: OK"
     }
   ],
-  "evidence_id": "EPQ-WAVE2-RELEASE-VERIFIER",
+  "evidence_id": "EPQ-WAVE3B-RELEASE-VERIFIER",
   "generated_at": "2026-12-18T00:00:00Z",
-  "release_id": "aihost-wave1-foundation-sha256-379631238feee5ba1d3209f51931ec88ec498820e29670ecffa5b156fe55c5b2",
+  "release_id": "aihost-wave3b-evidence-bound-sha256-bce2dd54d8c9421752bb7034f030b472f5254b3aac858e43c25f7856e373d1a4",
   "schema_version": "1.0.0"
 }

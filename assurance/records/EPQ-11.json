@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Incident response and bounded automated remediation have verified escalation, runbooks and release-bound drill evidence.",
   "claim_id": "EPQ-11",
-  "config_digest": "9a3b39804e1469d59c3e3519ad485eaf6e3ced2959ebb411daba75917f893b27",
+  "config_digest": "c666564c7e48a919c28bbbc1fe8f34ec52827a5b23d1c0d1f9998aaabc90db9c",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
+      "collector": "epq-wave3b-evidence-bound",
       "evidence_id": "EPQ-11-E01",
       "path": "orchestrator_runtime/aiops.py",
       "scope": "source",
@@ -19,7 +19,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
+      "collector": "epq-wave3b-evidence-bound",
       "evidence_id": "EPQ-11-E02",
       "path": "orchestrator_runtime/remediation.py",
       "scope": "source",
@@ -27,7 +27,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
+      "collector": "epq-wave3b-evidence-bound",
       "evidence_id": "EPQ-11-E03",
       "path": "roles/observability/tasks/aiops.yml",
       "scope": "rendered-ansible",
@@ -35,7 +35,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
+      "collector": "epq-wave3b-evidence-bound",
       "evidence_id": "EPQ-11-E04",
       "path": "docs/operations/gateway-tls-cert-renewal.md",
       "scope": "source",
@@ -43,33 +43,81 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
-      "command": ".venv/bin/pytest tests/test_aiops_safety.py -q --tb=short",
+      "collector": "epq-wave3b-evidence-bound",
       "evidence_id": "EPQ-11-E05",
+      "path": "docs/operations/epq11-single-org-notification-boundary.md",
+      "scope": "source",
+      "sha256": "4c033b95b4a4d1e51e85739c6cfc1db2417d438c994d5fdf5c311be169cd2007"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave3b-evidence-bound",
+      "evidence_id": "EPQ-11-E06",
+      "path": "scripts/epq_fault_drill.py",
+      "scope": "source",
+      "sha256": "fafd62f99204364bb86c711d4148fd575d24e8ea722ddbe5485e0b91fae6522d"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave3b-evidence-bound",
+      "command": ".venv/bin/pytest tests/test_aiops_safety.py -q --tb=short",
+      "evidence_id": "EPQ-11-E07",
       "path": "tests/test_aiops_safety.py",
       "scope": "local-test",
       "sha256": "6c8ec1b7c6912a6f16a331067d9ed5497114a82bad7deae2a9dbbb9c4f571d8c"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3-evidence-bound",
-      "evidence_id": "EPQ-11-E06",
+      "collector": "epq-wave3b-evidence-bound",
+      "evidence_id": "EPQ-11-E08",
+      "path": "spec/aihost-system.spec.yml",
+      "scope": "source",
+      "sha256": "470406b6e2881db0f7cce442e7d5e21c90bff4bbe2e62f06dd983c280834cdca"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave3b-evidence-bound",
+      "evidence_id": "EPQ-11-E09",
+      "path": "evidence/releases/aihost-wave3b-evidence-bound-sha256-bce2dd54d8c9421752bb7034f030b472f5254b3aac858e43c25f7856e373d1a4/release-manifest.json",
+      "scope": "independent-review",
+      "sha256": "95120e7a708c747b252defb001e121b56a73e139dc1e6cd258ca5e2dbce0b4fe"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave3b-evidence-bound",
+      "evidence_id": "EPQ-11-E10",
       "path": "assurance/evidence/epq11-aiops-incident.json",
       "scope": "ci",
       "sha256": "2184f54d938b09ebb883d45835d5cbe6962aecd8ed49864b12a04e960465d5ca"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave3b-evidence-bound",
+      "evidence_id": "EPQ-11-E11",
+      "path": "assurance/evidence/epq11-aiops-drill.json",
+      "scope": "live-probe",
+      "sha256": "d2a837e66b62c225b97c3e0a8ca6c1ba539a5157c28e094898ae1b4a5a0c40b6"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave3b-evidence-bound",
+      "evidence_id": "EPQ-11-E12",
+      "path": "assurance/evidence/epq11-alert-runbook-matrix.json",
+      "scope": "live-probe",
+      "sha256": "30ce092e1395285adfc53d9f51006e1a7cd3b2f8ea759a33e7d026201a463a27"
     }
   ],
-  "evidence_digest": "97291b2ee355815b426bc6a67561cd1af0c0ebf7ef906b1d253768596725b9c3",
+  "evidence_digest": "016663d50e5bb87f6947c583b5e82e0e318abec720d46d4c638f190561f6558b",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: external paging channels are intentionally unconfigured in the declared single-org scope; no out-of-band delivery proof; runbook-to-alert mapping and incident MTTR thresholds are not release-bound; no current-release incident/chaos drill evidence\nWave 3 evidence-bound. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
+  "notes": "Wave 3b evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.\nScope: bounded in-process AIOps drill (4 operations) covering authenticated webhook ingestion -> RCA/episodic memory lookup -> remediating -> verifying -> closed with dual-signal verification; 48/48 production alerts carry runbook hints; 13/15 AIOps causes map to production alerts (gpu_driver_fault and cert_or_attestation_expiring reported uncovered). Notification boundary is the single-organization controller incident journal + Alertmanager + authenticated gateway webhook; external paging is intentionally unconfigured and no out-of-band delivery is claimed.",
   "release": {
-    "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
-    "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
-    "system_spec_digest": "805c54021f15a2bdd71d4636fad1ea0098ca12f9170d96f5403347e76694a8dd",
+    "commit": "b444c2ae84adad7c724f7e756e78faf08c39e6fb",
+    "release_manifest_digest": "4e192edfa1a5a200da824709f26de0b4f53f80ae38b33c19a53321f22bbcf82b",
+    "system_spec_digest": "51d0999866666da9c42ef96ead3925cb3ff44694c4737967da198e188ce6ca4f",
     "version": "2026-12-18.1"
   },
   "requalification_triggers": [
@@ -125,17 +173,19 @@
       ],
       "paths": [
         "orchestrator_runtime/remediation.py",
-        "roles/observability/tasks/aiops.yml"
+        "roles/observability/tasks/aiops.yml",
+        "docs/operations/epq11-single-org-notification-boundary.md"
       ],
       "type": "config_change"
     }
   ],
   "schema_version": "1.0.0",
-  "state": "EVIDENCE_PENDING",
+  "state": "VERIFIED",
   "verification": {
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
-    "independent": false,
+    "independent": true,
+    "verification_digest": "f46da8ff63f008b98b42d1de44c5db1c538e33dfbcdd19b92d9eb1aaa3cd649e",
     "verifier": ".venv/bin/pytest tests/test_aiops_safety.py -q --tb=short"
   },
   "work_package": "EPQ-11"

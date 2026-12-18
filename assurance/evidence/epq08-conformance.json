@@ -1,16 +1,16 @@
 {
-  "baseline_head": "91916fa07faa24167cc1183e21bc5e7dadde56d3",
+  "baseline_head": "b444c2ae84adad7c724f7e756e78faf08c39e6fb",
   "command": ".venv/bin/pytest tests/test_gateway_provider_contract.py tests/test_responses_endpoint.py -q --tb=short -W error",
   "evidence_id": "EPQ-WAVE3B-CONFORMANCE",
   "exit_code": 0,
   "generated_at": "2026-12-18T00:00:00Z",
   "limitation": "Canonical in-repository conformance suite for the declared single-organization subset; not a third-party certification and not full OpenAI API parity.",
   "ok": true,
-  "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
-  "result_line": "149 passed in 30.97s",
+  "release_manifest_digest": "4e192edfa1a5a200da824709f26de0b4f53f80ae38b33c19a53321f22bbcf82b",
+  "result_line": "149 passed in 13.76s",
   "schema_version": "1.0.0",
   "scope": "single-organization-openai-compatible-subset",
-  "spec_sha256": "2129cca3d5d26a51cb6da9a043808d45c5593d8ede88ecb70233389348af30e7",
+  "spec_sha256": "470406b6e2881db0f7cce442e7d5e21c90bff4bbe2e62f06dd983c280834cdca",
   "suite_sha256": {
     "tests/test_gateway_provider_contract.py": "012c4fb1c38f3cf41c473807ab122baaa041488e29d7ef4813d920c4a07f9ef6",
     "tests/test_responses_endpoint.py": "c1f918dc6dd45093b18747c37422e941748057c5dd970683a26d53c9eececd17"

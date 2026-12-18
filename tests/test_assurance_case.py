@@ -19,7 +19,8 @@ ac = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ac)
 
 EXPECTED_VERIFIED = {
-    "EPQ-01", "EPQ-02", "EPQ-04", "EPQ-14", "EPQ-15", "EPQ-16",
+    "EPQ-01", "EPQ-02", "EPQ-03", "EPQ-04", "EPQ-07", "EPQ-08", "EPQ-09", "EPQ-11",
+    "EPQ-14", "EPQ-15", "EPQ-16",
 }
 
 COPY_PATHS = [
