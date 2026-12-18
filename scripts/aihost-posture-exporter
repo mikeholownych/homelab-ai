@@ -1,0 +1,527 @@
+#!/usr/bin/env python3
+"""Controller-side lightweight posture exporter for the AIHost dashboards.
+
+Collects release/compliance posture, certificate expiry, Vault/tmpfs health,
+Vault Raft backup age, NUMA balance, security denial counts, per-client quota
+utilisation and AIOps timing from the controller and production hosts, then
+pushes a Prometheus exposition payload to VictoriaMetrics over the existing
+controller-to-observability SSH path. No host state is modified.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import socket
+import ssl
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+HOSTS = {"ai-5820-01": "10.0.8.5", "ai-ms-s1-max-01": "10.0.8.6"}
+OBSERVABILITY_HOST = "10.0.8.2"
+VAULT_HOST = "10.0.8.254"
+VAULT_PORT = 8200
+SMBSHARE = "//192.168.1.124/public"
+SMBDIR = "homelab-ai-vault-issue4"
+SSH = ["ssh", "-oBatchMode=yes", "-oConnectTimeout=5"]
+JOB = "posture_exporter"
+CLIENT_WINDOW_SECONDS = 300
+DENIAL_REASONS = ("worker_pin_forbidden", "model_forbidden", "pool_forbidden", "scope",
+                  "unauthorized_action", "local_origin_forbidden")
+
+VERBOSE = False
+
+
+def log(message: str) -> None:
+    if VERBOSE:
+        print(message, file=sys.stderr, flush=True)
+
+
+def run(argv: list[str], *, timeout: float = 12.0, input_text: str | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(argv, input=input_text, capture_output=True, text=True, timeout=timeout)
+
+
+def ssh(host: str, command: str, *, timeout: float = 12.0, input_text: str | None = None) -> str:
+    result = run([*SSH, host, command], timeout=timeout, input_text=input_text)
+    if result.returncode != 0:
+        raise RuntimeError(f"ssh {host} failed ({result.returncode}): {result.stderr.strip()[:200]}")
+    return result.stdout
+
+
+def parse_timestamp(value: Any) -> float:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    if not isinstance(value, str) or not value.strip():
+        return 0.0
+    text = value.strip().replace("Z", "+00:00")
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return 0.0
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.timestamp()
+
+
+def _label_value(value: Any) -> str:
+    return str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+
+
+def sample(name: str, value: float, labels: dict[str, str] | None = None) -> str:
+    if labels:
+        body = ",".join(f'{key}="{_label_value(val)}"' for key, val in sorted(labels.items()))
+        return f"{name}{{{body}}} {value:.6f}" if isinstance(value, float) else f"{name}{{{body}}} {value}"
+    return f"{name} {value:.6f}" if isinstance(value, float) else f"{name} {value}"
+
+
+def header(name: str, kind: str, help_text: str) -> list[str]:
+    return [f"# HELP {name} {help_text}", f"# TYPE {name} {kind}"]
+
+
+def parse_cert_enddate(text: str) -> float:
+    match = re.search(r"notAfter=(.+)", text)
+    if not match:
+        raise ValueError("openssl output has no notAfter")
+    stamp = match.group(1).strip()
+    # OpenSSL emits e.g. "Jan  9 19:08:29 2029 GMT" (two spaces before single digit days).
+    parsed = datetime.strptime(" ".join(stamp.split()), "%b %d %H:%M:%S %Y %Z").replace(tzinfo=timezone.utc)
+    return parsed.timestamp()
+
+
+def probe_tls_certificate(host: str, port: int, server_name: str) -> float:
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    with socket.create_connection((host, port), timeout=5) as sock:
+        with context.wrap_socket(sock, server_hostname=server_name) as tls:
+            der = tls.getpeercert(binary_form=True)
+    pem = ssl.DER_cert_to_PEM_cert(der)
+    result = run(["openssl", "x509", "-noout", "-enddate"], timeout=5, input_text=pem)
+    if result.returncode != 0:
+        raise RuntimeError("openssl x509 failed")
+    return parse_cert_enddate(result.stdout)
+
+
+def remote_certificate_expiry(host: str, path: str) -> float:
+    result = run([*SSH, host, f"sudo -n openssl x509 -in {path} -noout -enddate"], timeout=10)
+    if result.returncode != 0:
+        raise RuntimeError(f"cannot read certificate {path} on {host}")
+    return parse_cert_enddate(result.stdout)
+
+
+def collect_epq(lines: list[str]) -> None:
+    tracker_path = ROOT / "assurance/EPQ-1.0-tracker.json"
+    spec_path = ROOT / "spec/aihost-system.spec.yml"
+    tracker = json.loads(tracker_path.read_text(encoding="utf-8"))
+    total = int(tracker.get("total") or 0)
+    satisfied = int(tracker.get("satisfied") or 0)
+    pending = max(0, total - satisfied)
+    spec_text = spec_path.read_text(encoding="utf-8")
+    match = re.search(r"^\s+release_manifest_digest:\s*([0-9a-f]{64})\s*$", spec_text, re.MULTILINE)
+    binding = match.group(1) if match else ""
+    tracker_digest = str(tracker.get("release_manifest_digest") or "")
+    labels = {"job": JOB}
+    lines += header("aihost_epq_claims_total", "gauge",
+                    "EPQ assurance work packages by state from the release-bound tracker.")
+    lines.append(sample("aihost_epq_claims_total", satisfied, {**labels, "state": "verified"}))
+    lines.append(sample("aihost_epq_claims_total", pending, {**labels, "state": "pending"}))
+    lines += header("aihost_epq_release_gate_ready", "gauge",
+                    "1 when every EPQ assurance claim is VERIFIED in the tracker.")
+    lines.append(sample("aihost_epq_release_gate_ready", 1 if total and satisfied == total else 0, labels))
+    lines += header("aihost_epq_tracker_matches_release_binding", "gauge",
+                    "1 when the assurance tracker release_manifest_digest matches the system spec binding.")
+    lines.append(sample("aihost_epq_tracker_matches_release_binding",
+                        1 if binding and binding == tracker_digest else 0, labels))
+    lines += header("aihost_epq_tracker_timestamp_seconds", "gauge",
+                    "Generation timestamp of the EPQ assurance tracker.")
+    lines.append(sample("aihost_epq_tracker_timestamp_seconds",
+                        parse_timestamp(tracker.get("generated_at")), labels))
+
+
+def collect_snapshot_guard(lines: list[str]) -> None:
+    preflight_dir = Path.home() / ".local/share/aihost/reconcile/preflight"
+    lines += header("aihost_snapshot_guard_pin_match", "gauge",
+                    "1 when the scheduled reconcile snapshot_guard preflight matched the approved snapshot and release pin.")
+    lines += header("aihost_snapshot_guard_pin_checked_timestamp_seconds", "gauge",
+                    "Timestamp of the latest snapshot_guard preflight check per host.")
+    for host in HOSTS:
+        path = preflight_dir / f"{host}.json"
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            payload = {}
+        ok = 1 if payload.get("ok") is True and payload.get("status") == "ok" else 0
+        labels = {"job": JOB, "host": host}
+        lines.append(sample("aihost_snapshot_guard_pin_match", ok, labels))
+        lines.append(sample("aihost_snapshot_guard_pin_checked_timestamp_seconds",
+                            parse_timestamp(payload.get("checked_at")), labels))
+
+
+def collect_drift(lines: list[str]) -> None:
+    evidence_path = ROOT / "assurance/evidence/epq03-drift-no-drift.json"
+    lines += header("aihost_drift_last_no_drift_timestamp_seconds", "gauge",
+                    "Timestamp of the latest release-bound no_drift evidence per production host.")
+    lines += header("aihost_drift_status_no_drift", "gauge",
+                    "1 when the host's latest local drift-status artifact reports no_drift.")
+    try:
+        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        evidence = {}
+    evidence_ts = parse_timestamp(evidence.get("generated_at"))
+    evidence_hosts = evidence.get("hosts") if isinstance(evidence.get("hosts"), dict) else {}
+    for host, ip in HOSTS.items():
+        labels = {"job": JOB, "host": host}
+        entry = evidence_hosts.get(host) or {}
+        no_drift_ts = evidence_ts if entry.get("classification") == "no_drift" else 0.0
+        lines.append(sample("aihost_drift_last_no_drift_timestamp_seconds", no_drift_ts, labels))
+        try:
+            output = ssh(ip, "sudo -n cat /var/lib/local-ai/evidence/manual/drift-status.json")
+            status = json.loads(output)
+            live_no_drift = 1 if status.get("classification") == "no_drift" else 0
+        except (RuntimeError, ValueError, subprocess.SubprocessError):
+            log(f"drift status unavailable on {host}")
+            live_no_drift = 0
+        lines.append(sample("aihost_drift_status_no_drift", live_no_drift, labels))
+
+
+def collect_certificates(lines: list[str]) -> None:
+    lines += header("aihost_tls_cert_expiry_timestamp_seconds", "gauge",
+                    "Certificate notAfter timestamp in unix seconds for gateway, Vault and observability CA endpoints.")
+    probes = [
+        ("gateway-ai-5820-01", lambda: probe_tls_certificate("10.0.8.5", 8443, "ai-5820-01")),
+        ("gateway-ai-ms-s1-max-01", lambda: probe_tls_certificate("10.0.8.6", 8443, "ai-ms-s1-max-01")),
+        ("vault", lambda: probe_tls_certificate(VAULT_HOST, VAULT_PORT, "vault.local")),
+        ("observability-vmalert-gateway-ca",
+         lambda: remote_certificate_expiry(OBSERVABILITY_HOST, "/etc/local-ai/observability/vmalert/gateway-ca.crt")),
+        ("vault-ca", lambda: remote_certificate_expiry("10.0.8.5", "/etc/aihost/vault/vault-ca.crt")),
+    ]
+    for target, probe in probes:
+        try:
+            expiry = probe()
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, ssl.SSLError) as error:
+            log(f"certificate probe {target} failed: {error}")
+            continue
+        lines.append(sample("aihost_tls_cert_expiry_timestamp_seconds", expiry,
+                            {"job": JOB, "target": target}))
+
+
+def collect_vault(lines: list[str]) -> None:
+    lines += header("aihost_vault_tmpfs_healthy", "gauge",
+                    "1 when the observability runtime secret directory is tmpfs with 0600 root-owned secret files.")
+    lines += header("aihost_vault_tmpfs_secret_file_ok", "gauge",
+                    "1 when a runtime secret file is root-owned with mode 0600 on tmpfs.")
+    lines += header("aihost_vault_sealed", "gauge", "1 when the Vault server reports sealed.")
+    lines += header("aihost_vault_initialized", "gauge", "1 when the Vault server reports initialized.")
+    labels = {"job": JOB}
+    try:
+        output = ssh(OBSERVABILITY_HOST, r"""
+set -eu
+type=$(findmnt -no FSTYPE --target /run/aihost-observability 2>/dev/null || true)
+echo "type=$type"
+for f in admin.env renderer.env; do
+  meta=$(sudo -n stat -c '%a %U:%G' "/run/aihost-observability/$f" 2>/dev/null || echo missing)
+  echo "$f=$meta"
+done
+""")
+        parsed = dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
+        healthy = parsed.get("type") == "tmpfs"
+        for name in ("admin.env", "renderer.env"):
+            ok = parsed.get(name) == "600 root:root"
+            healthy &= ok
+            lines.append(sample("aihost_vault_tmpfs_secret_file_ok", 1 if ok else 0,
+                                {**labels, "file": name}))
+        lines.append(sample("aihost_vault_tmpfs_healthy", 1 if healthy else 0, labels))
+    except (RuntimeError, subprocess.SubprocessError, ValueError) as error:
+        log(f"tmpfs health probe failed: {error}")
+        lines.append(sample("aihost_vault_tmpfs_healthy", 0, labels))
+
+    try:
+        output = ssh("10.0.8.5",
+                     "sudo -n curl -sS --max-time 5 --cacert /etc/aihost/vault/vault-ca.crt "
+                     f"https://{VAULT_HOST}:{VAULT_PORT}/v1/sys/health")
+        health = json.loads(output)
+        lines.append(sample("aihost_vault_sealed", 1 if health.get("sealed") else 0, labels))
+        lines.append(sample("aihost_vault_initialized", 1 if health.get("initialized") else 0, labels))
+    except (RuntimeError, subprocess.SubprocessError, ValueError) as error:
+        log(f"vault health probe failed: {error}")
+
+    age_lines: list[str] = []
+    try:
+        listing = run(["smbclient", SMBSHARE, "-N", "-m", "SMB3", "-D", SMBDIR, "-c", "ls"], timeout=25)
+        if listing.returncode != 0:
+            raise RuntimeError("smbclient failed")
+        pattern = re.compile(
+            r"(vault-raft-\S+\.snap\.gpg)\s+\w+\s+\d+\s+(\w{3})\s+(\w{3})\s+(\d+)\s+"
+            r"(\d{2}):(\d{2}):(\d{2})\s+(\d{4})")
+        latest = 0.0
+        for line in listing.stdout.splitlines():
+            match = pattern.search(line)
+            if not match:
+                continue
+            _, _weekday, month, day, hour, minute, second, year = match.groups()
+            stamp = datetime.strptime(
+                f"{month} {day} {hour}:{minute}:{second} {year}", "%b %d %H:%M:%S %Y"
+            ).replace(tzinfo=timezone.utc).timestamp()
+            latest = max(latest, stamp)
+        if latest <= 0:
+            raise RuntimeError("no vault snapshots listed")
+        now = time.time()
+        age_lines += header("aihost_vault_raft_backup_last_success_timestamp_seconds", "gauge",
+                            "Timestamp of the newest encrypted Vault Raft snapshot on the SMB backup share.")
+        age_lines += header("aihost_vault_raft_backup_age_seconds", "gauge",
+                            "Age in seconds of the newest encrypted Vault Raft snapshot on the SMB backup share.")
+        age_lines.append(sample("aihost_vault_raft_backup_last_success_timestamp_seconds", latest, labels))
+        age_lines.append(sample("aihost_vault_raft_backup_age_seconds", max(0.0, now - latest), labels))
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+        log(f"vault backup probe failed: {error}")
+    lines += age_lines
+
+
+def collect_numa(lines: list[str]) -> None:
+    lines += header("aihost_numa_memory_used_bytes", "gauge", "Used memory per NUMA node in bytes.")
+    lines += header("aihost_numa_memory_total_bytes", "gauge", "Total memory per NUMA node in bytes.")
+    lines += header("aihost_numa_memory_utilization_ratio", "gauge", "Memory utilisation ratio per NUMA node.")
+    lines += header("aihost_numa_memory_imbalance_ratio", "gauge",
+                    "Maximum minus minimum NUMA node memory utilisation ratio per host (0 on single-node hosts).")
+    remote = r"""
+import glob, json, re
+nodes = []
+for path in sorted(glob.glob('/sys/devices/system/node/node*/meminfo')):
+    match = re.search(r'node(\d+)$', path.rsplit('/', 1)[0])
+    if not match:
+        continue
+    total = used = None
+    with open(path) as handle:
+        for line in handle:
+            fields = line.split()
+            if len(fields) < 4:
+                continue
+            key, value = fields[2].rstrip(':'), fields[3]
+            if key == 'MemTotal':
+                total = int(value) * 1024
+            elif key == 'MemUsed':
+                used = int(value) * 1024
+            elif key == 'MemFree' and used is None:
+                pass
+            if key == 'MemFree' and total is not None and used is None:
+                free = int(value) * 1024
+                used = max(0, total - free)
+    if total and used is not None:
+        nodes.append({'node': match.group(1), 'total': total, 'used': used})
+print(json.dumps(nodes))
+"""
+    for host, ip in HOSTS.items():
+        try:
+            nodes = json.loads(ssh(ip, "python3 - <<'PY'\n" + remote + "\nPY"))
+        except (RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            log(f"numa probe failed on {host}: {error}")
+            continue
+        ratios = []
+        for node in nodes:
+            total = float(node["total"])
+            used = float(node["used"])
+            ratio = used / total if total > 0 else 0.0
+            ratios.append(ratio)
+            labels = {"job": JOB, "instance": host, "node": str(node["node"])}
+            lines.append(sample("aihost_numa_memory_used_bytes", used, labels))
+            lines.append(sample("aihost_numa_memory_total_bytes", total, labels))
+            lines.append(sample("aihost_numa_memory_utilization_ratio", ratio, labels))
+        if ratios:
+            lines.append(sample("aihost_numa_memory_imbalance_ratio", max(ratios) - min(ratios),
+                                {"job": JOB, "instance": host}))
+
+
+def collect_gateway_security(lines: list[str]) -> None:
+    lines += header("aihost_security_denials_total", "gauge",
+                    "Cumulative denied auth/RBAC/pinning events observed in the gateway evidence chain.")
+    lines += header("aihost_client_requests_observed_total", "gauge",
+                    "Requests observed in the gateway evidence chain per client in the recent quota window.")
+    lines += header("aihost_client_requests_per_minute", "gauge",
+                    "Observed request rate per client in the recent quota window.")
+    lines += header("aihost_client_quota_utilization_ratio", "gauge",
+                    "Observed request rate divided by the client's configured requests-per-minute quota.")
+    remote = r"""
+import json, time
+from datetime import datetime
+from pathlib import Path
+state = Path('/var/lib/aihost-gateway')
+clients_path = state / 'clients.json'
+evidence_path = state / 'evidence-chain.jsonl'
+quotas = {}
+scopes = {}
+try:
+    raw = json.loads(clients_path.read_text())
+    entries = raw.get('clients', raw) if isinstance(raw, dict) else raw
+    for entry in entries:
+        if isinstance(entry, dict) and entry.get('client_id'):
+            quota = entry.get('quota') or {}
+            quotas[entry['client_id']] = quota.get('requests_per_minute')
+            scopes[entry['client_id']] = sorted(entry.get('scopes') or [])
+except Exception:
+    pass
+denials = {}
+window = 300.0
+cutoff = time.time() - window
+seen = {}
+reasons = {'worker_pin_forbidden','model_forbidden','pool_forbidden','scope','unauthorized_action'}
+try:
+    with evidence_path.open('r', errors='replace') as handle:
+        for line in handle:
+            try:
+                row = json.loads(line)
+            except Exception:
+                continue
+            if not isinstance(row, dict):
+                continue
+            failure = row.get('failure_class')
+            if failure in reasons:
+                denials[failure] = denials.get(failure, 0) + 1
+            if row.get('event') == 'local_origin_refused':
+                denials['local_origin_forbidden'] = denials.get('local_origin_forbidden', 0) + 1
+            client_id = row.get('client_id')
+            if not isinstance(client_id, str) or not client_id:
+                continue
+            stamp = 0.0
+            text = row.get('recorded_at')
+            if isinstance(text, str):
+                try:
+                    stamp = datetime.fromisoformat(text.replace('Z', '+00:00')).timestamp()
+                except Exception:
+                    stamp = 0.0
+            if stamp >= cutoff:
+                request_id = row.get('request_id') or row.get('evidence_id') or f'line-{len(seen)}'
+                seen.setdefault(client_id, set()).add(str(request_id))
+except Exception:
+    pass
+print(json.dumps({'denials': denials, 'clients': {k: len(v) for k, v in seen.items()},
+                  'quotas': quotas, 'scopes': scopes}))
+"""
+    for host, ip in HOSTS.items():
+        try:
+            payload = json.loads(ssh(ip, "sudo -n python3 - <<'PY'\n" + remote + "\nPY", timeout=20))
+        except (RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            log(f"gateway security collector failed on {host}: {error}")
+            continue
+        denials = payload.get("denials") or {}
+        for reason in DENIAL_REASONS:
+            lines.append(sample("aihost_security_denials_total", int(denials.get(reason, 0)),
+                                {"job": JOB, "instance": host, "reason": reason}))
+        clients = payload.get("clients") or {}
+        quotas = payload.get("quotas") or {}
+        scopes = payload.get("scopes") or {}
+        all_ids = sorted(set(clients) | set(quotas))
+        for client_id in all_ids:
+            count = int(clients.get(client_id, 0))
+            rpm = count * (60.0 / CLIENT_WINDOW_SECONDS)
+            quota = quotas.get(client_id)
+            try:
+                quota_value = float(quota) if quota not in (None, 0) else 0.0
+            except (TypeError, ValueError):
+                quota_value = 0.0
+            ratio = min(1.0, rpm / quota_value) if quota_value > 0 else 0.0
+            scope_list = scopes.get(client_id) or ["unknown"]
+            for scope in scope_list:
+                labels = {"job": JOB, "instance": host, "client_id": client_id, "scope": str(scope)}
+                lines.append(sample("aihost_client_requests_observed_total", count, labels))
+                lines.append(sample("aihost_client_requests_per_minute", rpm, labels))
+                lines.append(sample("aihost_client_quota_utilization_ratio", ratio, labels))
+
+
+def collect_aiops(lines: list[str]) -> None:
+    lines += header("aihost_aiops_mttr_seconds", "gauge",
+                    "Median and maximum MTTR of timed closed AIOps incidents (0 when none are timed).")
+    remote = r"""
+import glob, json
+rows = []
+for path in glob.glob('/var/lib/local-ai/incidents/incident-*.json'):
+    try:
+        with open(path) as handle:
+            rows.append(json.load(handle))
+    except Exception:
+        pass
+durations = []
+for row in rows:
+    start = row.get('start')
+    end = row.get('closed_at') or row.get('escalated_at') or row.get('verification_started_at')
+    if isinstance(start, (int, float)) and isinstance(end, (int, float)) and end >= start:
+        durations.append(float(end - start))
+durations.sort()
+print(json.dumps(durations))
+"""
+    durations: list[float] = []
+    for host, ip in HOSTS.items():
+        try:
+            durations += json.loads(ssh(ip, "sudo -n python3 - <<'PY'\n" + remote + "\nPY"))
+        except (RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            log(f"aiops incident timing collector failed on {host}: {error}")
+    if durations:
+        p50 = durations[len(durations) // 2]
+        maximum = durations[-1]
+    else:
+        p50 = maximum = 0.0
+    labels = {"job": JOB}
+    lines.append(sample("aihost_aiops_mttr_seconds", p50, {**labels, "stat": "p50"}))
+    lines.append(sample("aihost_aiops_mttr_seconds", maximum, {**labels, "stat": "max"}))
+
+
+def build_payload() -> str:
+    lines: list[str] = []
+    collectors = (
+        ("epq", collect_epq),
+        ("snapshot_guard", collect_snapshot_guard),
+        ("drift", collect_drift),
+        ("certificates", collect_certificates),
+        ("vault", collect_vault),
+        ("numa", collect_numa),
+        ("gateway_security", collect_gateway_security),
+        ("aiops", collect_aiops),
+    )
+    for name, collector in collectors:
+        try:
+            collector(lines)
+        except Exception as error:  # keep independent collectors publishing
+            log(f"collector {name} failed: {type(error).__name__}: {error}")
+    if not lines:
+        return ""
+    timestamp_ms = int(time.time() * 1000)
+    rendered = [line if not line or line.startswith("#") else f"{line} {timestamp_ms}" for line in lines]
+    return "\n".join(rendered) + "\n"
+
+
+def publish(payload: str) -> None:
+    target = os.environ.get("AIHOST_VICTORIA_METRICS_HOST", "10.0.8.2")
+    result = subprocess.run(
+        [*SSH, target,
+         "curl -fsS --max-time 5 -X POST --data-binary @- http://127.0.0.1:8428/api/v1/import/prometheus"],
+        input=payload, text=True, capture_output=True, timeout=15)
+    if result.returncode != 0:
+        raise RuntimeError(f"VictoriaMetrics import failed: {result.stderr.strip()[:200]}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    global VERBOSE
+    args = list(sys.argv[1:] if argv is None else argv)
+    if "--verbose" in args:
+        VERBOSE = True
+    payload = build_payload()
+    if not payload.strip():
+        print("no posture samples collected", file=sys.stderr)
+        return 1
+    if "--dry-run" in args:
+        sys.stdout.write(payload)
+        return 0
+    publish(payload)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except (OSError, RuntimeError, subprocess.SubprocessError, ValueError) as error:
+        print(f"posture exporter failed safely: {error}", file=sys.stderr)
+        raise SystemExit(1)

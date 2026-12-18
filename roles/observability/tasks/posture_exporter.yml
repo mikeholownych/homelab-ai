@@ -1,0 +1,36 @@
+---
+# Controller-side lightweight exporter for release, security and posture gauges.
+- name: Ensure the operator command directory exists for the posture exporter
+  ansible.builtin.file:
+    path: "{{ lookup('env', 'HOME') }}/.local/bin"
+    state: directory
+    mode: "u+rwx,go-w"
+
+- name: Create the operator user service directory for the posture exporter
+  ansible.builtin.file:
+    path: "{{ lookup('env', 'HOME') }}/.config/systemd/user"
+    state: directory
+    mode: "0700"
+
+- name: Link the controller posture exporter command
+  ansible.builtin.file:
+    src: "{{ playbook_dir | dirname }}/scripts/aihost-posture-exporter"
+    dest: "{{ lookup('env', 'HOME') }}/.local/bin/aihost-posture-exporter"
+    state: link
+    mode: "0755"
+
+- name: Install aihost-posture-exporter user units
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ lookup('env', 'HOME') }}/.config/systemd/user/{{ item }}"
+    mode: "0644"
+  loop: [aihost-posture-exporter.service, aihost-posture-exporter.timer]
+  register: observability_posture_units
+
+- name: Enable the aihost-posture-exporter schedule
+  ansible.builtin.systemd_service:
+    scope: user
+    name: aihost-posture-exporter.timer
+    daemon_reload: "{{ observability_posture_units.changed }}"
+    enabled: true
+    state: started

@@ -26,6 +26,18 @@
       "title": "Stack Health",
       "type": "link",
       "url": "/d/observability-stack-health/observability-stack-infrastructure-health"
+    },
+    {
+      "targetBlank": false,
+      "title": "SLO Executive",
+      "type": "link",
+      "url": "/d/aihost-slo-executive/aihost-slo-executive"
+    },
+    {
+      "targetBlank": false,
+      "title": "Security & Compliance",
+      "type": "link",
+      "url": "/d/aihost-security-compliance/aihost-security-compliance"
     }
   ],
   "panels": [
@@ -3064,6 +3076,379 @@
       "panels": [],
       "title": "Gateway routing",
       "type": "row"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 203
+      },
+      "id": 200,
+      "panels": [],
+      "title": "E2E latency breakdown, prefix-cache efficiency and inflight failover correlation",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Request latency decomposition: gateway scheduler queue wait (p95), TTFT (p95), inter-token latency (p95) and total end-to-end inference duration (p95). Mixed provider clocks are compared on the same seconds axis.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 204
+      },
+      "id": 201,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(aihost_scheduler_queue_wait_seconds_bucket{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}[5m]))) or on() vector(0)",
+          "legendFormat": "Queue wait p95",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(aihost_inference_ttft_seconds_bucket{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}[5m]))) or on() vector(0)",
+          "legendFormat": "TTFT p95",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "aihost:itl_seconds:p95_5m{worker_id=~\"$worker\",instance=~\"$instance\"} or on() vector(0)",
+          "legendFormat": "ITL p95",
+          "range": true,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "aihost:inference_duration_seconds:p95_5m{instance=~\"$instance\"} or on() vector(0)",
+          "legendFormat": "Total E2E p95",
+          "range": true,
+          "refId": "D"
+        }
+      ],
+      "title": "E2E latency breakdown: queue wait -> TTFT -> ITL -> total",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Prefix-cache efficiency: cached provider prompt tokens divided by total provider prompt tokens and the engine-reported prefix cache hit ratio, by worker.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 204
+      },
+      "id": 202,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (instance, worker_id) (rate(aihost_inference_prompt_tokens_cached_total{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}[5m])) / clamp_min(sum by (instance, worker_id) (rate(aihost_inference_prompt_tokens_total{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\",source=\"provider\"}[5m])), 1) or on() vector(0)",
+          "legendFormat": "{{worker_id}} cached token share",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "aihost_engine_prefix_cache_hit_ratio{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"} or on() vector(0)",
+          "legendFormat": "{{worker_id}} engine prefix hit ratio",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Prefix-cache hit efficiency",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Prompt tokens served from prefix cache per second compared with provider prompt tokens per second, by worker.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 212
+      },
+      "id": 203,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (instance, worker_id) (rate(aihost_inference_prompt_tokens_cached_total{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\"}[5m])) or on() vector(0)",
+          "legendFormat": "{{worker_id}} cached tokens/s",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (instance, worker_id) (rate(aihost_inference_prompt_tokens_total{worker_id=~\"$worker\",instance=~\"$instance\",job=\"aihost_gateway\",source=\"provider\"}[5m])) or on() vector(0)",
+          "legendFormat": "{{worker_id}} provider prompt tokens/s",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Prefix-cache token savings rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Inflight failover selection rate shown beside TTFT p95 and inference error ratio so failover events can be correlated with latency and error changes.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 212
+      },
+      "id": 204,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (instance) (rate(aihost_auto_route_selections_total{reason=\"inflight_failover\",instance=~\"$instance\",job=\"aihost_gateway\"}[5m])) or on() vector(0)",
+          "legendFormat": "inflight failover/s",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "aihost:ttft_seconds:p95{instance=~\"$instance\"} or on() vector(0)",
+          "legendFormat": "TTFT p95 (s)",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "aihost:inference_error_ratio:rate5m{instance=~\"$instance\"} or on() vector(0)",
+          "legendFormat": "error ratio",
+          "range": true,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(aihost_max_tokens_clamped_total{instance=~\"$instance\",job=\"aihost_gateway\"}[5m])) or on() vector(0)",
+          "legendFormat": "max-tokens clamp/s",
+          "range": true,
+          "refId": "D"
+        }
+      ],
+      "title": "Inflight failover correlation with TTFT and errors",
+      "type": "timeseries"
     },
     {
       "datasource": {

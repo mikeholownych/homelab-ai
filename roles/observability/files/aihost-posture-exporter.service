@@ -1,0 +1,9 @@
+[Unit]
+Description=Publish AIHost release, security and posture gauges to VictoriaMetrics
+
+[Service]
+Type=oneshot
+TimeoutStartSec=90
+UMask=0077
+NoNewPrivileges=true
+ExecStart=%h/.local/bin/aihost-posture-exporter

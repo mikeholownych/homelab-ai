@@ -156,7 +156,7 @@ Backend telemetry pipeline readiness (OTLP span ingestion, Loki log ingestion wi
 
 ## 3. Operational Dashboards Suite
 
-The operational observability stack provisions four dedicated, inter-linked Grafana dashboards organized into high-level overview and focused drilldowns:
+The operational observability stack provisions six dedicated, inter-linked Grafana dashboards organized into high-level overview and focused drilldowns:
 
 | Dashboard Name | UID | Usable URL | Scope & Focus |
 |---|---|---|---|
@@ -164,6 +164,8 @@ The operational observability stack provisions four dedicated, inter-linked Graf
 | **AIHost - inference** | `aihost-inference` | `/d/aihost-inference/aihost-inference` | Deep inference performance drilldown: prompt evaluation & decode speeds, generated tokens/s, prefix-cache hit ratio, p50/p95 duration, queue latency, outcome classification, KV cache occupancy, routing decisions (`engineering/lead-reasoning` at 8192 vs general routes), dispatches, authority validations, and release lifecycle. |
 | **AIHost - host and GPU** | `aihost-host` | `/d/aihost-host/aihost-host-and-gpu` | Deep hardware & system drilldown: dual Intel Arc B65 GPU frequencies, power vs caps, energy per token, thermals vs kernel limits, throttle triggers, PCIe link width/speed, per-core CPU decode saturation, memory & swap, Linux PSI pressure stalls, disk throughput/IOPS, network bandwidth/errors, and model page-cache residency. |
 | **Observability Stack Infrastructure Health** | `observability-stack-health` | `/d/observability-stack-health/observability-stack-infrastructure-health` | Observability backend health: Alloy target scrapes & remote-write, VictoriaMetrics ingestion & storage, Loki logs ingestion & WAL, Tempo trace ingestion & service graphs (with fixed query), vmalert iteration/errors, active firing alerts, and scope boundary notices. |
+| **AIHost - SLO Executive** | `aihost-slo-executive` | `/d/aihost-slo-executive/aihost-slo-executive` | NOC wallboard: 7d/30d 99.9% gateway availability SLO and error-budget burn, traffic goodput vs bounded 429/503 backpressure vs 4xx/5xx errors, worker detection/recovery SLOs, AIOps closed-loop summary and remaining action budgets, EPQ 16/16 and snapshot_guard pin-match posture, last no_drift timestamp, Vault/tmpfs health and Vault Raft backup age. |
+| **AIHost - security compliance** | `aihost-security-compliance` | `/d/aihost-security-compliance/aihost-security-compliance` | Security and compliance view: 401/403 authentication/RBAC/pinning denials, per-scope request/quota utilisation, guardrail/DLP violations by rule/action, TLS certificate expiry countdowns across gateway, Vault and observability CA endpoints, Vault/tmpfs secret isolation health, and encrypted Vault Raft backup RPO (<24h). |
 
 All dashboards include top-level cross-navigation links enabling immediate drilldown and return.
 

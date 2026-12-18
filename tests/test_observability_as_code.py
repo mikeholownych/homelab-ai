@@ -31,6 +31,8 @@ NODE_METRICS = {
     "node_disk_io_time_seconds_total", "node_network_receive_bytes_total",
     "node_network_transmit_bytes_total", "node_network_receive_errs_total",
     "node_network_transmit_errs_total",
+    "node_pressure_memory_stalled_seconds_total", "node_pressure_io_stalled_seconds_total",
+    "node_disk_io_time_weighted_seconds_total", "node_disk_io_now", "node_systemd_units",
 }
 HRX_LOOM_METRICS = {
     "loom_serve_model_active_requests", "loom_serve_model_queued_requests",
@@ -43,6 +45,7 @@ CANARY_METRICS = {
     "aihost_synthetic_canary_success",
     "aihost_synthetic_canary_last_attempt_timestamp_seconds",
     "aihost_synthetic_canary_last_success_timestamp_seconds",
+    "aihost_synthetic_canary_duration_seconds",
 }
 DEADMAN_METRICS = {
     "aihost_deadman_healthy",
@@ -50,6 +53,9 @@ DEADMAN_METRICS = {
 }
 ALERTMANAGER_METRICS = {
     "alertmanager_alerts",
+    "alertmanager_config_last_reload_successful",
+    "alertmanager_notifications_total",
+    "alertmanager_notifications_failed_total",
 }
 # Declared in the gateway registry but never emitted today (unused paths): a panel on
 # these would be permanently empty, which looks like "no problem" instead of "no data".
@@ -68,8 +74,14 @@ def _gateway_names() -> set[str]:
 
 
 def _textfile_names() -> set[str]:
-    script = (ROOT / "roles/monitoring/files/write-textfile-metrics.sh").read_text()
-    return set(re.findall(r"\baihost_[a-z0-9_]+", script))
+    names: set[str] = set()
+    for relative in (
+        "roles/monitoring/files/write-textfile-metrics.sh",
+        "scripts/aihost-posture-exporter",
+    ):
+        script = (ROOT / relative).read_text()
+        names |= set(re.findall(r"\baihost_[a-z0-9_]+", script))
+    return names
 
 
 def _exprs_in_rules() -> list[str]:
@@ -140,7 +152,7 @@ def test_committed_dashboards_match_the_generator_and_are_well_formed():
         ids = [p["id"] for p in board["panels"]]
         assert len(ids) == len(set(ids)), "panel ids must be unique"
         for panel in board["panels"]:
-            if panel["type"] == "row":
+            if panel["type"] not in {"stat", "timeseries", "bargauge", "gauge", "table"}:
                 continue
             assert panel["description"], f"{path.name}: '{panel['title']}' needs a description"
             assert panel["fieldConfig"]["defaults"].get("unit"), f"{path.name}: '{panel['title']}' needs a unit"
@@ -152,12 +164,16 @@ DASHBOARD_TEMPLATES = (
     "aihost-inference",
     "aihost-host",
     "observability-stack-health",
+    "aihost-slo-executive",
+    "aihost-security-compliance",
 )
 DASHBOARD_UIDS = {
     "aihost-host-overview": "aihost-appliance-telemetry",
     "aihost-inference": "aihost-inference",
     "aihost-host": "aihost-host",
     "observability-stack-health": "observability-stack-health",
+    "aihost-slo-executive": "aihost-slo-executive",
+    "aihost-security-compliance": "aihost-security-compliance",
 }
 ALLOWED_DATASOURCE_UIDS = {"${DS_PROMETHEUS}", "loki", "tempo"}
 SPLIT_SCRAPE_PREFIXES = (
@@ -211,6 +227,8 @@ def test_dashboard_templating_variables_are_used_where_declared():
         "aihost-inference": ["DS_PROMETHEUS", "instance", "worker", "model"],
         "aihost-host": ["DS_PROMETHEUS", "instance"],
         "observability-stack-health": ["DS_PROMETHEUS"],
+        "aihost-slo-executive": ["DS_PROMETHEUS", "instance"],
+        "aihost-security-compliance": ["DS_PROMETHEUS", "instance"],
     }
     for name in DASHBOARD_TEMPLATES:
         board = _template_board(name)

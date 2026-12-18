@@ -56,3 +56,9 @@
       ansible.builtin.import_role:
         name: synthetic_canary
       tags: [never, synthetic_canary]
+
+    - name: Install controller posture exporter timer
+      ansible.builtin.import_role:
+        name: observability
+        tasks_from: posture_exporter
+      tags: [never, posture_exporter]

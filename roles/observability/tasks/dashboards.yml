@@ -1,5 +1,5 @@
 ---
-# Deploy the four provisioned dashboards without restarting the observability stack;
+# Deploy the six provisioned dashboards without restarting the observability stack;
 # Grafana's file provider reloads dashboard JSON every 60s.
 - name: Inspect local service states for dashboard deployment
   ansible.builtin.service_facts:
@@ -20,3 +20,5 @@
     - aihost-inference.json
     - aihost-host.json
     - observability-stack-health.json
+    - aihost-slo-executive.json
+    - aihost-security-compliance.json

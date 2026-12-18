@@ -20,6 +20,7 @@ VM_HOST = os.environ.get("AIHOST_VICTORIA_METRICS_HOST", "10.0.8.2")
 ERRORS = (OSError, http.client.HTTPException, subprocess.SubprocessError, ValueError, TypeError, KeyError,
           IndexError, AttributeError)
 BASE = {"model": "engineering/auto", "max_tokens": 16, "reasoning_effort": "none", "temperature": 0}
+LAST_DURATIONS: dict[str, float] = {}
 TEXT = dict(BASE, stream=True, messages=[{"role": "user", "content": "Respond with just OK."}])
 TOOL = dict(BASE, stream=False, messages=[{"role": "user", "content": "Call ping with no arguments."}],
             tools=[{"type": "function", "function": {"name": "ping", "description": "Check availability",
@@ -154,14 +155,19 @@ def notify(alert: dict) -> None:
         conn.close()
 
 
-def heartbeat_payload(now: float, passed: bool, last_success: float) -> str:
+def heartbeat_payload(now: float, passed: bool, last_success: float,
+                      durations: dict[str, float] | None = None) -> str:
     """Prometheus exposition samples for the canary heartbeat (VictoriaMetrics import API)."""
     timestamp_ms = int(now * 1000)
-    return (
+    payload = (
         f"aihost_synthetic_canary_success {1 if passed else 0} {timestamp_ms}\n"
         f"aihost_synthetic_canary_last_attempt_timestamp_seconds {now:.6f} {timestamp_ms}\n"
         f"aihost_synthetic_canary_last_success_timestamp_seconds {last_success:.6f} {timestamp_ms}\n"
     )
+    for probe_name, seconds in (durations if durations is not None else LAST_DURATIONS).items():
+        if probe_name in ("text", "tool") and math.isfinite(seconds) and seconds >= 0:
+            payload += f'aihost_synthetic_canary_duration_seconds{{probe="{probe_name}"}} {seconds:.6f} {timestamp_ms}\n'
+    return payload
 
 
 def _read_last_success(path: Path) -> float:
@@ -191,11 +197,16 @@ def publish_heartbeat(passed: bool, now: float, path: Path = HEARTBEAT) -> None:
 def cycle(check: Callable, emit: Callable, state: Path,
           heartbeat: Callable[[bool, float], None] | None = None) -> bool:
     passed = True
+    LAST_DURATIONS.clear()
     for payload in (TEXT, TOOL):
+        probe_name = "text" if payload["stream"] else "tool"
+        started = time.monotonic()
         try:
             passed &= check(payload)
         except ERRORS:
             passed = False
+        finally:
+            LAST_DURATIONS[probe_name] = max(0.0, time.monotonic() - started)
     if heartbeat is not None:
         heartbeat(passed, time.time())
     if passed and not state.exists():

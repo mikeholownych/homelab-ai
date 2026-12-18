@@ -27,6 +27,8 @@ DASHBOARD_TEMPLATES = [
     "roles/observability/templates/aihost-inference.json.j2",
     "roles/observability/templates/aihost-host.json.j2",
     "roles/observability/templates/observability-stack-health.json.j2",
+    "roles/observability/templates/aihost-slo-executive.json.j2",
+    "roles/observability/templates/aihost-security-compliance.json.j2",
 ]
 DEPLOYED_DASHBOARD_DIR = "/etc/local-ai/observability/grafana/dashboards"
 PROMTOOL = "/home/mike/.local/bin/promtool"
@@ -165,6 +167,8 @@ def main(argv: list[str] | None = None) -> int:
             "rendered_template_sha256": rendered_hashes,
             "deployed_sha256": live_dashboards,
             "parity": dashboard_parity,
+            "dashboard_count": len(dashboard_parity),
+            "all_six_match": len(dashboard_parity) == 6 and all(v["match"] for v in dashboard_parity.values()),
             "all_four_match": len(dashboard_parity) == 4 and all(v["match"] for v in dashboard_parity.values()),
         },
         "slo": {
@@ -203,7 +207,7 @@ def main(argv: list[str] | None = None) -> int:
         prom_check.returncode == 0 and prom_test.returncode == 0
         and snapshot["rules"]["rule_count"] == 77
         and len(alerts) == 48 and not missing
-        and snapshot["dashboards"]["all_four_match"]
+        and snapshot["dashboards"]["all_six_match"]
         and len(core) == 10 and len(core_up) == 10
         and len(up_series) == len(all_up)
         and len(live_rules) == 77 and not not_ok
@@ -220,7 +224,8 @@ def main(argv: list[str] | None = None) -> int:
         "ok": ok, "rules": snapshot["rules"]["rule_count"],
         "core_up": f"{len(core_up)}/{len(core)}", "all_up": f"{len(all_up)}/{len(up_series)}",
         "vmalert_firing": vfiring, "vmalert_pending": vpending,
-        "am": f"{am_version}/{am_cluster}", "dashboards_match": snapshot["dashboards"]["all_four_match"],
+        "am": f"{am_version}/{am_cluster}", "dashboard_count": snapshot["dashboards"]["dashboard_count"],
+        "dashboards_match": snapshot["dashboards"]["all_six_match"],
         "output": str(args.output),
     }, sort_keys=True))
     return 0 if ok else 1

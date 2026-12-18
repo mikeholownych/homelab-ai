@@ -19,7 +19,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES = ROOT / "roles" / "observability" / "templates"
 OUT = Path(__file__).resolve().parents[1] / "grafana" / "dashboards"
-COMMITTED = ("aihost-inference", "aihost-host")
+COMMITTED = (
+    "aihost-host-overview",
+    "aihost-inference",
+    "aihost-host",
+    "observability-stack-health",
+    "aihost-slo-executive",
+    "aihost-security-compliance",
+)
 
 
 def template_board(uid: str) -> dict:
