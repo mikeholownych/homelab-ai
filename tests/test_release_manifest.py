@@ -6,6 +6,7 @@ import importlib.util
 import json
 import shutil
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import jsonschema
@@ -241,6 +242,98 @@ def test_documentation_describes_signing_and_fail_closed_modes():
     text = (ROOT / "docs/release-integrity.md").read_text()
     for phrase in ("Ed25519", "private key", "verify-bundle", "verify-target", "SBOM", "fail closed"):
         assert phrase in text
+
+
+def _load_installed_verifier():
+    module_spec = importlib.util.spec_from_file_location(
+        "verify_installed_artifacts", ROOT / "scripts/verify-installed-artifacts.py")
+    assert module_spec and module_spec.loader
+    module = importlib.util.module_from_spec(module_spec)
+    module_spec.loader.exec_module(module)
+    return module
+
+
+def _installed_observed(verifier) -> dict:
+    spec = verifier.load_spec(verifier.DEFAULT_SPEC)
+    expected = verifier.expected_from_spec(spec)
+    cli = verifier.expected_cli_from_host_vars()
+    host = "ai-5820-01"
+    artifacts = dict(expected)
+    artifacts["strata_cli"] = cli[host]
+    return spec, cli, {"hosts": {host: {"artifacts": artifacts}}}
+
+
+def test_installed_artifacts_accept_matching_digests():
+    verifier = _load_installed_verifier()
+    spec, cli, observed = _installed_observed(verifier)
+    result = verifier.verify(spec, observed, as_of=datetime(2026, 12, 18, tzinfo=timezone.utc),
+                             cli_by_host=cli)
+    assert result["ok"] is True and result["errors"] == []
+    assert all(check["status"] == "PASS" for check in result["checks"])
+    assert result["receipt_sha256"]
+
+
+@pytest.mark.parametrize("artifact_key", [
+    "strata_cli",
+])
+def test_installed_artifacts_refuse_cli_digest_mismatch(artifact_key):
+    verifier = _load_installed_verifier()
+    spec, cli, observed = _installed_observed(verifier)
+    observed["hosts"]["ai-5820-01"]["artifacts"][artifact_key] = "0" * 64
+    result = verifier.verify(spec, observed, as_of=datetime(2026, 12, 18, tzinfo=timezone.utc),
+                             cli_by_host=cli)
+    assert result["ok"] is False
+    assert any(artifact_key in error for error in result["errors"])
+
+
+def test_installed_artifacts_refuse_model_digest_mismatch():
+    verifier = _load_installed_verifier()
+    spec, cli, observed = _installed_observed(verifier)
+    model_keys = [key for key in observed["hosts"]["ai-5820-01"]["artifacts"] if key.startswith("model:")]
+    assert model_keys, "spec must pin at least one active model artifact"
+    observed["hosts"]["ai-5820-01"]["artifacts"][model_keys[0]] = "f" * 64
+    result = verifier.verify(spec, observed, as_of=datetime(2026, 12, 18, tzinfo=timezone.utc),
+                             cli_by_host=cli)
+    assert result["ok"] is False
+    assert any(model_keys[0] in error for error in result["errors"])
+
+
+def test_installed_artifacts_refuse_missing_artifact():
+    verifier = _load_installed_verifier()
+    spec, cli, observed = _installed_observed(verifier)
+    model_keys = [key for key in observed["hosts"]["ai-5820-01"]["artifacts"] if key.startswith("model:")]
+    del observed["hosts"]["ai-5820-01"]["artifacts"][model_keys[0]]
+    result = verifier.verify(spec, observed, as_of=datetime(2026, 12, 18, tzinfo=timezone.utc),
+                             cli_by_host=cli)
+    assert result["ok"] is False
+    assert any(model_keys[0] in error for error in result["errors"])
+
+
+def test_installed_artifacts_enforce_valid_until_expiry():
+    verifier = _load_installed_verifier()
+    spec, cli, observed = _installed_observed(verifier)
+    expired = verifier.verify(spec, observed, as_of=datetime(2027, 1, 1, tzinfo=timezone.utc),
+                              cli_by_host=cli)
+    assert expired["ok"] is False
+    assert any("valid_until expired" in error for error in expired["errors"])
+    valid = verifier.verify(spec, observed, as_of=datetime(2026, 12, 18, tzinfo=timezone.utc),
+                            cli_by_host=cli)
+    assert valid["ok"] is True
+
+
+def test_installed_artifacts_cli_fails_closed_with_exit_code(tmp_path):
+    verifier = _load_installed_verifier()
+    _spec, _cli, observed = _installed_observed(verifier)
+    observed["hosts"]["ai-5820-01"]["artifacts"]["strata_cli"] = "0" * 64
+    observed_path = _write_json(tmp_path / "observed.json", observed)
+    output = tmp_path / "receipt.json"
+    code = verifier.main([
+        "--observed", str(observed_path), "--output", str(output),
+        "--as-of", "2026-12-18T00:00:00Z",
+    ])
+    assert code == verifier.MISMATCH_EXIT
+    receipt = json.loads(output.read_text())
+    assert receipt["ok"] is False and receipt["status"] == "mismatch"
 
 
 def _write_json(path: Path, value) -> Path:

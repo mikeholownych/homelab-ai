@@ -1,24 +1,25 @@
 {
-  "baseline_head": "eb73adb6d4e1504cfdb9376d9c07789fc8277d0b",
-  "command": "ansible-playbook -i inventory/production/hosts.yml playbooks/drift-check.yml --limit ai-5820-01,ai-ms-s1-max-01 --check --diff",
-  "evidence_id": "EPQ-WAVE3-DRIFT-NO-DRIFT",
+  "baseline_head": "91916fa07faa24167cc1183e21bc5e7dadde56d3",
+  "command": "ANSIBLE_STDOUT_CALLBACK=json .venv/bin/ansible-playbook -i inventory/production/hosts.yml playbooks/drift-check.yml --limit ai-5820-01,ai-ms-s1-max-01 --check --diff",
+  "evidence_id": "EPQ-WAVE3B-DRIFT-NO-DRIFT",
   "exit_code": 0,
   "generated_at": "2026-12-18T00:00:00Z",
   "hosts": {
     "ai-5820-01": {
-      "active_tuning_profile": "d5820_dual_b65",
-      "assessment": "Drift assessment complete in check mode; no evidence was written.",
       "classification": "no_drift",
+      "diff_errors": 0,
+      "raw_output_sha256": "414369e5f48b78bf040c5e8a86be93df985c21c2f2e9b913f0015398ed3d3593",
       "tuning_numa_stability": "PASS"
     },
     "ai-ms-s1-max-01": {
-      "active_tuning_profile": "baseline",
-      "assessment": "Drift assessment complete in check mode; no evidence was written.",
       "classification": "no_drift",
+      "diff_errors": 0,
+      "raw_output_sha256": "414369e5f48b78bf040c5e8a86be93df985c21c2f2e9b913f0015398ed3d3593",
       "tuning_numa_stability": "PASS"
     }
   },
-  "raw_output_bytes": 647555,
+  "ok": true,
   "raw_output_sha256": "414369e5f48b78bf040c5e8a86be93df985c21c2f2e9b913f0015398ed3d3593",
+  "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
   "schema_version": "1.0.0"
 }

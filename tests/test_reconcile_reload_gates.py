@@ -352,6 +352,52 @@ def test_runner_rejects_clean_wrong_commit_before_playbook(tmp_path):
     assert "ansible-playbook " not in log.read_text()
 
 
+def _write_signed_release(repo):
+    """Create a minimal signed release manifest and spec binding in repo."""
+    import hashlib
+    import subprocess
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
+             "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", *args],
+            cwd=repo, text=True).strip()
+
+    key = Ed25519PrivateKey.generate()
+    priv_pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                 serialization.NoEncryption())
+    pub_pem = key.public_key().public_bytes(serialization.Encoding.PEM,
+                                            serialization.PublicFormat.SubjectPublicKeyInfo)
+    manifest = {
+        "schema_version": "1.0.0",
+        "release_id": "test-release",
+        "source": {"commit": git("rev-parse", "HEAD")},
+        "signature": {"method": "ed25519-detached", "signed_payload_sha256": "",
+                      "key_fingerprint": "test"},
+    }
+    payload = json.dumps({k: v for k, v in manifest.items() if k != "signature"},
+                         sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    signed = hashlib.sha256(payload).hexdigest()
+    manifest["signature"]["signed_payload_sha256"] = signed
+    signature = key.sign(payload)
+    bundle = repo / "evidence/releases/test-release"
+    bundle.mkdir(parents=True, exist_ok=True)
+    (bundle / "release-manifest.payload.json").write_bytes(payload)
+    (bundle / "release-manifest.json").write_text(json.dumps(manifest, sort_keys=True) + "\n")
+    (bundle / "release-manifest.sig").write_text(json.dumps(
+        {"algorithm": "ed25519", "signature": signature.hex(), "key_fingerprint": "test"}) + "\n")
+    (repo / "trust").mkdir(exist_ok=True)
+    (repo / "trust/release-signing.pub").write_bytes(pub_pem)
+    (repo / "spec").mkdir(exist_ok=True)
+    (repo / "spec/aihost-system.spec.yml").write_text(
+        yaml.safe_dump({"release_binding": {"release_manifest_digest": signed}}, sort_keys=False))
+    git("add", "-A")
+    git("commit", "-m", "release provenance fixture")
+    return signed
+
+
 def test_primary_rejects_wrong_head_before_candidate_recovery(tmp_path):
     import shlex
     import subprocess
@@ -366,6 +412,7 @@ def test_primary_rejects_wrong_head_before_candidate_recovery(tmp_path):
         ).strip()
     repo_git("init", "-q")
     repo_git("commit", "--allow-empty", "-m", "pinned")
+    _write_signed_release(repo)
     pinned = repo_git("rev-parse", "HEAD")
     approved = tmp_path / "approved-snapshot-ref"
     approved.write_text(pinned + "\n")
@@ -665,3 +712,96 @@ def test_interrupted_candidate_readmission(tmp_path):
     workers["deep"]["drain"]["since"] = 14
     with pytest.raises(ValueError):
         r5_resume_transfer(saved, identity, response)
+
+
+def _run_provenance_guard(tmp_path, repo, approved_ref, *extra):
+    import os
+    import subprocess
+    import sys
+
+    guard = ROOT / "roles/reconcile_controller/files/snapshot_guard.py"
+    status = tmp_path / "preflight" / "prov.json"
+    metrics = tmp_path / "preflight" / "prov.prom"
+    approved = tmp_path / "approved-ref"
+    approved.write_text(approved_ref + "\n")
+    env = os.environ.copy()
+    env["AIHOST_SNAPSHOT_REF"] = approved_ref
+    result = subprocess.run(
+        [sys.executable, str(guard), "--target", "ai-5820-01",
+         "--snapshot-dir", str(repo), "--approved-file", str(approved),
+         "--status-file", str(status), "--metrics-file", str(metrics), *extra],
+        cwd=repo, env=env, capture_output=True, text=True, timeout=15,
+    )
+    return result, json.loads(status.read_text())
+
+
+def _git_fixture_repo(tmp_path):
+    import subprocess
+
+    repo = tmp_path / "snapshot"
+    repo.mkdir()
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
+             "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", *args],
+            cwd=repo, text=True).strip()
+    git("init", "-q")
+    git("commit", "--allow-empty", "-m", "base")
+    signed = _write_signed_release(repo)
+    return repo, git, signed
+
+
+def test_snapshot_guard_binds_signed_release_provenance(tmp_path):
+    repo, git, signed = _git_fixture_repo(tmp_path)
+    ref = git("rev-parse", "HEAD")
+    args = ["--release-manifest", "auto",
+            "--spec", str(repo / "spec/aihost-system.spec.yml"),
+            "--trust-key", str(repo / "trust/release-signing.pub")]
+    result, payload = _run_provenance_guard(tmp_path, repo, ref, *args)
+    assert result.returncode == 0, result.stderr
+    assert payload["ok"] is True and payload["release_provenance"] == "ok"
+    assert payload["release_manifest_digest"] == signed
+    assert payload["release_manifest"].endswith("test-release/release-manifest.json")
+
+
+def test_snapshot_guard_refuses_unbound_release_binding(tmp_path):
+    repo, git, _signed = _git_fixture_repo(tmp_path)
+    ref = git("rev-parse", "HEAD")
+    (repo / "spec/aihost-system.spec.yml").write_text(
+        yaml.safe_dump({"release_binding": {"release_manifest_digest": None}}, sort_keys=False))
+    args = ["--release-manifest", "auto",
+            "--spec", str(repo / "spec/aihost-system.spec.yml"),
+            "--trust-key", str(repo / "trust/release-signing.pub")]
+    result, payload = _run_provenance_guard(tmp_path, repo, ref, *args)
+    assert result.returncode == 78
+    assert payload["failure_class"] == "release_provenance_unbound"
+
+
+def test_snapshot_guard_refuses_release_manifest_digest_mismatch(tmp_path):
+    repo, git, _signed = _git_fixture_repo(tmp_path)
+    ref = git("rev-parse", "HEAD")
+    (repo / "spec/aihost-system.spec.yml").write_text(
+        yaml.safe_dump({"release_binding": {"release_manifest_digest": "0" * 64}}, sort_keys=False))
+    args = ["--release-manifest", "auto",
+            "--spec", str(repo / "spec/aihost-system.spec.yml"),
+            "--trust-key", str(repo / "trust/release-signing.pub")]
+    result, payload = _run_provenance_guard(tmp_path, repo, ref, *args)
+    assert result.returncode == 78
+    assert payload["failure_class"] == "release_provenance_mismatch"
+
+
+def test_snapshot_guard_refuses_invalid_release_signature(tmp_path):
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    repo, git, _signed = _git_fixture_repo(tmp_path)
+    ref = git("rev-parse", "HEAD")
+    other = Ed25519PrivateKey.generate().public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+    (repo / "trust/release-signing.pub").write_bytes(other)
+    args = ["--release-manifest", "auto",
+            "--spec", str(repo / "spec/aihost-system.spec.yml"),
+            "--trust-key", str(repo / "trust/release-signing.pub")]
+    result, payload = _run_provenance_guard(tmp_path, repo, ref, *args)
+    assert result.returncode == 78
+    assert payload["failure_class"] == "release_signature_invalid"

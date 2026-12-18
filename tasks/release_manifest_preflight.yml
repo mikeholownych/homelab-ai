@@ -63,3 +63,37 @@
   when:
     - release_preflight_enabled | default(true) | bool
     - release_preflight_observed is defined
+
+# EPQ-07 read-only activation gate: hash already-installed model, engine and
+# CLI artifacts against the authoritative spec before gateway/worker readiness
+# or activation. Fails closed on any mismatch, missing artifact or expired
+# capability valid_until. No artifact is downloaded or modified.
+- name: Verify installed artifact digests against the pinned spec before activation
+  ansible.builtin.command:
+    argv:
+      - "{{ release_preflight_python | default(ansible_playbook_python) }}"
+      - "{{ playbook_dir }}/../scripts/verify-installed-artifacts.py"
+      - --spec
+      - "{{ playbook_dir }}/../spec/aihost-system.spec.yml"
+      - --observed
+      - "{{ release_preflight_observed }}"
+      - --json
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+  register: installed_artifact_verification
+  when:
+    - release_preflight_enabled | default(true) | bool
+    - release_preflight_observed is defined
+
+- name: Fail closed on installed artifact digest drift or expired capability evidence
+  ansible.builtin.assert:
+    that:
+      - (installed_artifact_verification.stdout | from_json).ok
+    fail_msg: "EPQ-07 installed artifact digest verification failed; activation blocked"
+    quiet: true
+  delegate_to: localhost
+  when:
+    - release_preflight_enabled | default(true) | bool
+    - release_preflight_observed is defined

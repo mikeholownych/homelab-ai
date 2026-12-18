@@ -22,7 +22,7 @@ ExecCondition={{ reconcile_controller_snapshot_dir }}/.venv/bin/python {{ reconc
 ExecStartPre=/usr/bin/python3 -I -c 'import subprocess, sys; sys.exit(subprocess.check_output(["/usr/bin/git", "rev-parse", "HEAD"], text=True).strip() != sys.argv[1])' {{ reconcile_controller_snapshot_ref }}
 {% endif %}
 # Refuse to reconcile when snapshot HEAD, unit ref, and role-managed approved pin disagree.
-ExecStartPre={{ reconcile_controller_snapshot_dir }}/.venv/bin/python {{ reconcile_controller_snapshot_dir }}/roles/reconcile_controller/files/snapshot_guard.py --target {{ target }} --snapshot-dir {{ reconcile_controller_snapshot_dir }} --approved-file {{ approved_file }} --status-file {{ preflight_status_dir }}/{{ target }}.json --metrics-file {{ preflight_status_dir }}/{{ target }}.prom
+ExecStartPre={{ reconcile_controller_snapshot_dir }}/.venv/bin/python {{ reconcile_controller_snapshot_dir }}/roles/reconcile_controller/files/snapshot_guard.py --target {{ target }} --snapshot-dir {{ reconcile_controller_snapshot_dir }} --approved-file {{ approved_file }} --status-file {{ preflight_status_dir }}/{{ target }}.json --metrics-file {{ preflight_status_dir }}/{{ target }}.prom --release-manifest auto --spec {{ reconcile_controller_snapshot_dir }}/spec/aihost-system.spec.yml --trust-key {{ reconcile_controller_snapshot_dir }}/trust/release-signing.pub
 {% if reconcile_controller_unit_candidate_recovery | bool %}
 # An interrupted transaction is restored and independently verified before normal reconciliation.
 ExecStartPre={{ reconcile_controller_snapshot_dir }}/.venv/bin/python {{ reconcile_controller_snapshot_dir }}/evaluations/engx/candidate_recovery.py recover-if-present \

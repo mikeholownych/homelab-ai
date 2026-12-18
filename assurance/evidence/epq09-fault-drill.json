@@ -1,0 +1,54 @@
+{
+  "baseline_head": "91916fa07faa24167cc1183e21bc5e7dadde56d3",
+  "bounds": {
+    "max_observed_burst": 7,
+    "max_operations_per_burst": 8,
+    "no_host_mutation": true
+  },
+  "evidence_id": "EPQ-WAVE3B-FAULT-DRILL",
+  "generated_at": "2026-12-18T15:34:05.396440+00:00",
+  "ok": true,
+  "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
+  "scenarios": {
+    "circuit_breaker_recovery": {
+      "blocked_while_open": true,
+      "burst_operations": 7,
+      "recovered_closed": true,
+      "saw_half_open": true,
+      "saw_open": true,
+      "status": "PASS",
+      "transitions": [
+        {
+          "from": "closed",
+          "name": "pool:loom",
+          "reason": "reached 3 consecutive failures (simulated worker error)",
+          "to": "open"
+        },
+        {
+          "from": "open",
+          "name": "pool:loom",
+          "reason": "recovery timeout of 0.1s expired; entering trial phase",
+          "to": "half_open"
+        },
+        {
+          "from": "half_open",
+          "name": "pool:loom",
+          "reason": "recovered after 2 consecutive successful probes",
+          "to": "closed"
+        }
+      ]
+    },
+    "sticky_failover_loom_unavailable": {
+      "breaker_failover": true,
+      "burst_operations": 2,
+      "fallback": [
+        "loom"
+      ],
+      "reason": "matched rule 'loom-sticky' (pool 'loom' circuit breaker open; fast failover to 'deep')",
+      "selected_pool": "deep",
+      "simulated_failure": "loom pool circuit breaker open",
+      "status": "PASS"
+    }
+  },
+  "schema_version": "1.0.0"
+}

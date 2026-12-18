@@ -542,6 +542,8 @@ models:
         - w1211-04-gpu0-config-20261212T151231Z
     artifact_sha256:
       - ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03
+    artifact_file_sha256:
+      - ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03
   qwen3.8-flash-next-coder-iq1_m:
     lifecycle: active
     served_name: Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M
@@ -572,6 +574,9 @@ models:
         - qualification-flashnext-2026-10-08
     artifact_sha256:
       - 935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2
+    artifact_file_sha256:
+      - e11083ba855e7666b48ea3f2db6a9c3a20c18751a012cc24f948de91b7087fad
+      - 316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113
   Qwen/Qwen4-35B-A3B:
     lifecycle: active
     served_name: Qwen/Qwen4-35B-A3B
@@ -610,6 +615,10 @@ models:
         - qwen4-loom-ms1-recovery-smoke-20261211T094347Z
     artifact_sha256:
       - ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928
+    artifact_file_sha256:
+      - 064e8f1ca0dd253ca8e6ee0120824aec43c005163654e69f7f770bf640197dea
+      - 1beaf1fe78ba5a6adfbcf3dd58e40997562f015bb1c126253d55fd11f4d186ab
+      - 665a2bdff3350c3fece326cb27c93d181ef1a24eeaf7490cc07b9127714ab0e4
   Qwen3.8-27B-INT4:
     lifecycle: retired
     served_name: Qwen3.8-27B-INT4
@@ -1182,6 +1191,24 @@ api_capabilities:
     bounded_budget: true
     answer_allowance: true
     worker_hard_cap: true
+  qualification_thresholds:
+    scope: single-organization-openai-compatible-subset
+    conformance_suite: tests/test_gateway_provider_contract.py
+    conformance_cases: 149
+    max_sse_deviations: 0
+    max_tool_call_deviations: 0
+    max_schema_deviations: 0
+    recovery:
+      warm_health_max_seconds: 60
+      readiness_max_seconds: 60
+      startup_policy: all-required-workers
+    overload_rejection:
+      status_codes:
+        - 429
+        - 503
+      bounded: true
+      unbounded_queue_forbidden: true
+    valid_until: '2026-12-31T00:00:00+00:00'
   unsupported:
     - full OpenAI API parity
     - embeddings

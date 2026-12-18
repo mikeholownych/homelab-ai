@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aihost.local/schemas/drift-idempotency-evidence.schema.json",
+  "title": "Release-bound drift and idempotency evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "evidence_id",
+    "generated_at",
+    "release_manifest_digest",
+    "hosts",
+    "slo"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "evidence_id": { "type": "string", "minLength": 1 },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "release_manifest_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "command": { "type": "string" },
+    "hosts": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["classification", "diff_errors", "tuning_numa_stability"],
+        "properties": {
+          "classification": { "enum": ["no_drift", "blocking_drift", "unknown_drift"] },
+          "diff_errors": { "type": "integer", "minimum": 0 },
+          "tuning_numa_stability": { "enum": ["PASS", "FAIL", "NOT_TESTED"] },
+          "raw_output_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    },
+    "slo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_blocking_drift_hosts",
+        "max_unknown_drift_hosts",
+        "max_idempotent_diff_errors",
+        "required_classification"
+      ],
+      "properties": {
+        "max_blocking_drift_hosts": { "type": "integer", "minimum": 0 },
+        "max_unknown_drift_hosts": { "type": "integer", "minimum": 0 },
+        "max_idempotent_diff_errors": { "type": "integer", "minimum": 0 },
+        "required_classification": { "const": "no_drift" }
+      }
+    }
+  }
+}

@@ -1,0 +1,608 @@
+{
+  "aiops_cause_coverage": 0.8667,
+  "aiops_causes": [
+    {
+      "cause": "canary_stale",
+      "covered": true,
+      "declared_aliases": [
+        "syntheticcanarystale",
+        "syntheticcanaryfailed",
+        "canary_stale"
+      ],
+      "matched_alerts": [
+        "syntheticcanarystale"
+      ]
+    },
+    {
+      "cause": "cert_or_attestation_expiring",
+      "covered": false,
+      "declared_aliases": [
+        "attestationexpiring",
+        "cert_or_attestation_expiring"
+      ],
+      "matched_alerts": []
+    },
+    {
+      "cause": "circuit_breaker_open",
+      "covered": true,
+      "declared_aliases": [
+        "circuitbreakeropen",
+        "circuit_breaker_open",
+        "circuitbreakerhalfopen",
+        "circuitbreakerflapping"
+      ],
+      "matched_alerts": [
+        "circuitbreakerflapping",
+        "circuitbreakerhalfopen",
+        "circuitbreakeropen"
+      ]
+    },
+    {
+      "cause": "engine_stalled",
+      "covered": true,
+      "declared_aliases": [
+        "enginestalled",
+        "enginestalledcritical",
+        "engine_stalled"
+      ],
+      "matched_alerts": [
+        "enginestalled",
+        "enginestalledcritical"
+      ]
+    },
+    {
+      "cause": "gateway_down",
+      "covered": true,
+      "declared_aliases": [
+        "orchestratorgatewaydown",
+        "gatewaydown"
+      ],
+      "matched_alerts": [
+        "orchestratorgatewaydown"
+      ]
+    },
+    {
+      "cause": "gpu_driver_fault",
+      "covered": false,
+      "declared_aliases": [
+        "gpudriverfault",
+        "gpu_driver_fault",
+        "gpureset"
+      ],
+      "matched_alerts": []
+    },
+    {
+      "cause": "gpu_memory",
+      "covered": true,
+      "declared_aliases": [
+        "gpumemorypressurewarning",
+        "gpumemorypressurecritical",
+        "gpumemoryexhaustionpredicted",
+        "gttheadroompredicted",
+        "rapidmemoryclimb",
+        "kvcachepressure",
+        "kvcachenearfull",
+        "gpu_memory"
+      ],
+      "matched_alerts": [
+        "gpumemoryexhaustionpredicted",
+        "gpumemorypressurecritical",
+        "gpumemorypressurewarning",
+        "gttheadroompredicted",
+        "kvcachenearfull",
+        "kvcachepressure",
+        "rapidmemoryclimb"
+      ]
+    },
+    {
+      "cause": "gpu_power",
+      "covered": true,
+      "declared_aliases": [
+        "gpuidlepowerhigh",
+        "gpu_power"
+      ],
+      "matched_alerts": [
+        "gpuidlepowerhigh"
+      ]
+    },
+    {
+      "cause": "host_memory",
+      "covered": true,
+      "declared_aliases": [
+        "hosthighmemoryusage",
+        "hostmemorypressurehigh",
+        "host_memory"
+      ],
+      "matched_alerts": [
+        "hosthighmemoryusage",
+        "hostmemorypressurehigh"
+      ]
+    },
+    {
+      "cause": "itl_latency",
+      "covered": true,
+      "declared_aliases": [
+        "itldegradation",
+        "itljitterhigh",
+        "itl_latency"
+      ],
+      "matched_alerts": [
+        "itldegradation",
+        "itljitterhigh"
+      ]
+    },
+    {
+      "cause": "latency_anomaly",
+      "covered": true,
+      "declared_aliases": [
+        "highttftanomaly",
+        "frequentfailover",
+        "latency_anomaly",
+        "timeout"
+      ],
+      "matched_alerts": [
+        "frequentfailover",
+        "highttftanomaly"
+      ]
+    },
+    {
+      "cause": "observability_failure",
+      "covered": true,
+      "declared_aliases": [
+        "observabilitydeadman",
+        "aihosttargetdown",
+        "targetdown",
+        "metricsfilestale",
+        "gatewaymetricsscrapefailed",
+        "observability_failure"
+      ],
+      "matched_alerts": [
+        "aihosttargetdown",
+        "gatewaymetricsscrapefailed",
+        "metricsfilestale",
+        "targetdown"
+      ]
+    },
+    {
+      "cause": "predictive_warning",
+      "covered": true,
+      "declared_aliases": [
+        "kvcacheexhaustionpredicted",
+        "gpumemoryleakpredicted",
+        "decodethroughputdegradation",
+        "predictive_warning"
+      ],
+      "matched_alerts": [
+        "decodethroughputdegradation",
+        "gpumemoryleakpredicted",
+        "kvcacheexhaustionpredicted"
+      ]
+    },
+    {
+      "cause": "tls_cert_expiring",
+      "covered": true,
+      "declared_aliases": [
+        "gatewaycertexpiringsoon",
+        "certexpiringsoon",
+        "tls_cert_expiring"
+      ],
+      "matched_alerts": [
+        "gatewaycertexpiringsoon"
+      ]
+    },
+    {
+      "cause": "worker_unhealthy",
+      "covered": true,
+      "declared_aliases": [
+        "workerunhealthy",
+        "worker_unhealthy",
+        "worker",
+        "adapter_unavailable"
+      ],
+      "matched_alerts": [
+        "workerunhealthy"
+      ]
+    }
+  ],
+  "alert_count": 48,
+  "alerts": [
+    {
+      "alertname": "AIHostFrequentFailover",
+      "group": "aihost_aiops",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check primary worker health, failover reasons and token limits",
+      "severity": "warning",
+      "summary": "More than three fallback or token clamp events per minute"
+    },
+    {
+      "alertname": "AIHostGPUMemoryExhaustionPredicted",
+      "group": "aihost_aiops",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check memory growth and KV/model allocation before OOM",
+      "severity": "warning",
+      "summary": "ai-5820-01 GPU VRAM usage projected to reach 100% within six hours"
+    },
+    {
+      "alertname": "AIHostGTTHeadroomPredicted",
+      "group": "aihost_aiops",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Inspect Loom pool/context growth and GTT headroom",
+      "severity": "warning",
+      "summary": "ai-ms-s1-max-01 GTT usage projected to reach 90% within six hours"
+    },
+    {
+      "alertname": "AIHostHighTTFTAnomaly",
+      "group": "aihost_aiops",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check prompt queueing, prefill pressure, expert streaming and gateway scheduler",
+      "severity": "warning",
+      "summary": "TTFT p95 degraded above baseline on {{ $labels.instance }} / {{ $labels.model }}"
+    },
+    {
+      "alertname": "AIHostRapidMemoryClimb",
+      "group": "aihost_aiops",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check memory leak or request context growth",
+      "severity": "warning",
+      "summary": "GPU VRAM or GTT usage rising by more than 10 percentage points per 30 minutes"
+    },
+    {
+      "alertname": "AihostCircuitBreakerFlapping",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check intermittent provider failures and probe stability",
+      "severity": "warning",
+      "summary": "Circuit breaker is flapping for {{ $labels.target_type }} {{ $labels.target_id }}"
+    },
+    {
+      "alertname": "AihostCircuitBreakerHalfOpen",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Inspect worker health probe failures and recovery ladder",
+      "severity": "warning",
+      "summary": "Circuit breaker half-open for {{ $labels.target_type }} {{ $labels.target_id }}"
+    },
+    {
+      "alertname": "AihostCircuitBreakerOpen",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Inspect provider failures and circuit breaker health for {{ $labels.target_id }}",
+      "severity": "critical",
+      "summary": "Circuit breaker for {{ $labels.target_type }} '{{ $labels.target_id }}' has tripped to OPEN"
+    },
+    {
+      "alertname": "AihostDecodeThroughputDegradation",
+      "group": "aihost_predictive_trends",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Diagnostic only; inspect thermal/clock throttling, queueing and worker logs",
+      "severity": "warning",
+      "summary": "Decode throughput on {{ $labels.worker_id }} dropped >35% below rolling baseline"
+    },
+    {
+      "alertname": "AihostEngineStalled",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Inspect engine logs and /admin/workers; watchdog restart threshold is 120s",
+      "severity": "warning",
+      "summary": "Worker {{ $labels.worker_id }} has active work with no token progress for >30s"
+    },
+    {
+      "alertname": "AihostEngineStalledCritical",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check worker recovery fence, engine logs and watchdog state",
+      "severity": "critical",
+      "summary": "Worker {{ $labels.worker_id }} stalled past 120s restart threshold"
+    },
+    {
+      "alertname": "AihostGatewayCertExpiringSoon",
+      "group": "aihost_gateway_tls",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Renew the gateway leaf certificate and reload aihost-orchestrator-gateway",
+      "severity": "warning",
+      "summary": "Gateway TLS certificate expires in less than 30 days"
+    },
+    {
+      "alertname": "AihostGatewayMetricsScrapeFailed",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check aihost-gateway-metrics.timer, localhost gateway 8010 /metrics auth and bridge logs",
+      "severity": "warning",
+      "summary": "Gateway metrics bridge failed or is stale on {{ $labels.instance }}"
+    },
+    {
+      "alertname": "AihostGpuIdlePowerHigh",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check leaked engine process, GPU driver state and worker active_run metrics",
+      "severity": "warning",
+      "summary": "GPU draws compute power while host is idle on {{ $labels.instance }}"
+    },
+    {
+      "alertname": "AihostGpuMemoryLeakPredicted",
+      "group": "aihost_predictive_trends",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Diagnostic only; inspect VRAM/GTT creep and long-lived worker allocations",
+      "severity": "warning",
+      "summary": "GPU memory leak predicted on {{ $labels.instance }} GPU {{ $labels.gpu }}"
+    },
+    {
+      "alertname": "AihostGpuMemoryPressureCritical",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Reduce concurrent context/KV allocation before OOM or host swap stall",
+      "severity": "critical",
+      "summary": "GPU {{ $labels.gpu }} memory/GTT pressure >96% on {{ $labels.instance }}"
+    },
+    {
+      "alertname": "AihostGpuMemoryPressureWarning",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check worker KV/context growth, model residency and GTT headroom before 64k expansion",
+      "severity": "warning",
+      "summary": "GPU {{ $labels.gpu }} memory/GTT pressure >92% on {{ $labels.instance }}"
+    },
+    {
+      "alertname": "AihostGpuNearKernelTemperatureLimit",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Reduce GPU load and inspect cooling immediately",
+      "severity": "critical",
+      "summary": "GPU {{ $labels.gpu }} temperature headroom below 10\u00b0C to kernel limit"
+    },
+    {
+      "alertname": "AihostHighGuardrailViolationRate",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Inspect guardrail violation types and client behavior; preserve DLP handling",
+      "severity": "warning",
+      "summary": "Anomalous rate of security guardrail or DLP secret violations detected"
+    },
+    {
+      "alertname": "AihostITLDegradation",
+      "group": "aihost_aiops",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check worker decode latency, queueing, PCIe/NVMe expert streaming and slow clients",
+      "severity": "warning",
+      "summary": "ITL p95 >250ms on {{ $labels.worker_id }}"
+    },
+    {
+      "alertname": "AihostITLJitterHigh",
+      "group": "aihost_aiops",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check scheduler contention, page-cache faults and storage stalls",
+      "severity": "warning",
+      "summary": "ITL jitter >200ms on {{ $labels.worker_id }}"
+    },
+    {
+      "alertname": "AihostInFlightFailoverSpike",
+      "group": "aihost_aiops",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check primary worker health, circuit breaker state and reservation cancellations",
+      "severity": "warning",
+      "summary": "Inflight failover events >3/min on {{ $labels.instance }}"
+    },
+    {
+      "alertname": "AihostInferenceErrorRatioHigh",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Inspect provider errors, timeouts and worker health; check recent deploy/runtime",
+      "severity": "warning",
+      "summary": "More than 5% of requests to {{ $labels.worker_id }} are failing on provider side"
+    },
+    {
+      "alertname": "AihostKvCacheExhaustionPredicted",
+      "group": "aihost_predictive_trends",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Diagnostic only; inspect context growth, active sessions and KV-cache headroom",
+      "severity": "warning",
+      "summary": "KV cache on {{ $labels.worker_id }} predicted to exhaust within 30 minutes"
+    },
+    {
+      "alertname": "AihostKvCacheNearFull",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Inspect active context/token growth and KV cache headroom before expansion",
+      "severity": "warning",
+      "summary": "{{ $labels.worker_id }} context KV cache occupancy is above 90%"
+    },
+    {
+      "alertname": "AihostKvCachePressure",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check context growth and 64k KV expansion headroom",
+      "severity": "warning",
+      "summary": "Engine KV cache occupancy >80% on {{ $labels.worker_id }}"
+    },
+    {
+      "alertname": "AihostLocalAiDiskLow",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Free model/cache storage or expand /var/lib/local-ai",
+      "severity": "warning",
+      "summary": "Model & cache storage /var/lib/local-ai below 10% free space"
+    },
+    {
+      "alertname": "AihostMetricsFileStale",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check aihost-metrics.timer/service and textfile path on {{ $labels.instance }}",
+      "severity": "warning",
+      "summary": "Host GPU and appliance telemetry has not refreshed for >3m"
+    },
+    {
+      "alertname": "AihostRequestsQueueingInEngine",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check concurrency limits, inflight requests and worker responsiveness",
+      "severity": "warning",
+      "summary": "{{ $labels.worker_id }} has sustained request queueing in engine"
+    },
+    {
+      "alertname": "AihostStreamingSlowConsumerSpike",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check client network/streaming consumers and worker SSE queue backpressure",
+      "severity": "warning",
+      "summary": "Anomalous rate of slow consumer disconnects on worker '{{ $labels.worker_id }}'"
+    },
+    {
+      "alertname": "AihostSyntheticCanaryStale",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check controller aihost-synthetic-canary.timer/service and gateway health",
+      "severity": "critical",
+      "summary": "End-to-end synthetic canary has not succeeded in >20m"
+    },
+    {
+      "alertname": "AihostTargetDown",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check node_exporter and network path to {{ $labels.instance }}",
+      "severity": "critical",
+      "summary": "aihost telemetry target is unreachable"
+    },
+    {
+      "alertname": "AihostWorkerEngineStatsMissing",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check engine /metrics and gateway telemetry adapter for {{ $labels.worker_id }}",
+      "severity": "warning",
+      "summary": "Worker {{ $labels.worker_id }} is healthy but engine statistics are missing"
+    },
+    {
+      "alertname": "AihostWorkerUnhealthy",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Inspect worker health, engine logs and watchdog recovery state",
+      "severity": "critical",
+      "summary": "Worker {{ $labels.worker_id }} is reported unhealthy by the gateway"
+    },
+    {
+      "alertname": "GPUTemperatureCritical",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Imminent thermal throttling; reduce workload and inspect cooling",
+      "severity": "critical",
+      "summary": "GPU {{ $labels.gpu }} sensor {{ $labels.sensor }} temperature CRITICAL ({{ $value }}\u00b0C)"
+    },
+    {
+      "alertname": "GPUTemperatureWarning",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Inspect GPU workload and cooling; check thermal sensors",
+      "severity": "warning",
+      "summary": "GPU {{ $labels.gpu }} sensor {{ $labels.sensor }} temperature warning ({{ $value }}\u00b0C)"
+    },
+    {
+      "alertname": "GPUThermalSeverityElevated",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check GPU temperatures and throttle status on the reported host",
+      "severity": "warning",
+      "summary": "GPU thermal severity elevated (level {{ $value }})"
+    },
+    {
+      "alertname": "HRXLoomGatewayCircuitBreakerOpen",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check Loom worker health, recent provider errors and circuit breaker state",
+      "severity": "critical",
+      "summary": "Qwen4 Loom gateway circuit breaker is open"
+    },
+    {
+      "alertname": "HRXLoomMetricsBridgeMissing",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check node_exporter textfile path and Alloy scrape on ai-ms-s1-max-01",
+      "severity": "critical",
+      "summary": "HRX Loom metrics bridge is missing on ai-ms-s1-max-01"
+    },
+    {
+      "alertname": "HRXLoomMetricsDownWithGPUAllocation",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Inspect Loom process and node_exporter textfile bridge on ai-ms-s1-max-01",
+      "severity": "critical",
+      "summary": "HRX Loom metrics are down while GPU memory remains allocated"
+    },
+    {
+      "alertname": "HRXLoomMetricsScrapeFailed",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check Loom /metrics endpoint and aihost-metrics on ai-ms-s1-max-01",
+      "severity": "critical",
+      "summary": "HRX Loom metrics scrape failed on {{ $labels.instance }}"
+    },
+    {
+      "alertname": "HRXLoomMetricsScrapeStale",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check aihost-metrics.timer and local Loom metrics bridge",
+      "severity": "warning",
+      "summary": "HRX Loom metrics are stale on {{ $labels.instance }}"
+    },
+    {
+      "alertname": "HostHighMemoryUsage",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Inspect memory users, swap and GPU unified-memory pressure",
+      "severity": "warning",
+      "summary": "Host memory utilization exceeds 92%"
+    },
+    {
+      "alertname": "HostMemoryPressureHigh",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check swap, page-cache residency and GPU unified-memory pressure",
+      "severity": "warning",
+      "summary": "Host {{ $labels.instance }} memory pressure elevated"
+    },
+    {
+      "alertname": "HostRootDiskLow",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Free disk space or expand the root filesystem",
+      "severity": "warning",
+      "summary": "Root filesystem space below 15%"
+    },
+    {
+      "alertname": "InferenceWorkerDown",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Inspect worker unit, engine logs and drain state; restart through managed recovery",
+      "severity": "critical",
+      "summary": "Inference worker {{ $labels.name }} is DOWN"
+    },
+    {
+      "alertname": "OrchestratorGatewayDown",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Check gateway service and activation recovery; verify workers remain reachable",
+      "severity": "critical",
+      "summary": "Orchestrator Gateway is DOWN"
+    },
+    {
+      "alertname": "StrixHaloGTTNearSaturation",
+      "group": "aihost_alerts",
+      "has_runbook_mapping": true,
+      "runbook_hint": "Inspect Loom context/KV allocation and free GTT headroom before OOM",
+      "severity": "warning",
+      "summary": "Strix Halo GTT allocation exceeds 94%"
+    }
+  ],
+  "all_causes_covered": false,
+  "baseline_head": "91916fa07faa24167cc1183e21bc5e7dadde56d3",
+  "evidence_id": "EPQ-WAVE3B-ALERT-RUNBOOK-MATRIX",
+  "generated_at": "2026-12-18T15:34:05.396440+00:00",
+  "mapped_count": 48,
+  "mapping_coverage": 1.0,
+  "ok": true,
+  "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
+  "rulings_file": "observability/prometheus/rules/aihost.rules.yml",
+  "schema_version": "1.0.0",
+  "uncovered_causes": [
+    "cert_or_attestation_expiring",
+    "gpu_driver_fault"
+  ]
+}

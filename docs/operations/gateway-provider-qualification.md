@@ -15,12 +15,12 @@ Use synthetic prompts such as `qualification request <run-id>`. Do not include c
 | Case | Steps | Stop condition / expected result |
 |---|---|---|
 | Mixed-client streaming | Use two non-production clients, at most two concurrent streams per client, synthetic short requests. Run for no more than 10 minutes. Record response status, TTFT, inter-token timing, completion/error count, queue wait and health responsiveness. Include one deliberately slow reader, then disconnect that client. | Stop on unexpected worker selection, unbounded queue/memory growth, gateway health failure, leaked test credential, or effect on a non-test client. Disconnect cancellation must release the slot; target bound is pending baseline except the existing proposed <2 s disconnect-to-slot-release objective. |
-| Worker loss and recovery | On a disposable worker controlled by this run, disable exactly one worker using the non-production harness (not host-wide systemctl on a shared host). Verify capability-preserving fallback and unavailable behavior; restore through the same harness and verify readiness. | Stop if worker ownership is unclear, another workload is using it, or cleanup fails. No ineligible worker may receive a request. Recovery threshold is TBD until an agreed baseline is recorded. |
+| Worker loss and recovery | On a disposable worker controlled by this run, disable exactly one worker using the non-production harness (not host-wide systemctl on a shared host). Verify capability-preserving fallback and unavailable behavior; restore through the same harness and verify readiness. | Stop if worker ownership is unclear, another workload is using it, or cleanup fails. No ineligible worker may receive a request. Recovery threshold is declared in `spec/aihost-system.spec.yml` (`api_capabilities.qualification_thresholds.recovery`): warm health and readiness recovery <= 60 s. |
 | Resource limits | Bounded ramp at concurrency 1, 2, 4, then configured maximum; hold each step 60 seconds, overall at most 10 minutes. Capture cgroup/systemd memory/tasks, active requests, queue depth, admission rejects and health latency. | Stop before OOM, sustained memory increase, unhealthy readiness, or host pressure. No numeric headroom threshold is invented here; establish from a baseline on the same hardware and release. |
-| Latency and goodput | Replay a fixed synthetic workload mix (plain chat, tool schema, JSON schema, stream) at a recorded concurrency and request size. Report p50/p95/p99 TTFT, inter-token, queue wait, cancellation release, accepted/completed goodput, failures and overload responses. | Existing operations ledger proposes health p99 <250 ms under overload and disconnect-to-slot-release <2 s; the proposal is not accepted qualification until the owner confirms it. Other thresholds are TBD. Stop if overload affects the host or unrelated clients. |
-| Degraded startup/readiness | In an isolated non-production VM, start with one required worker unavailable, record process readiness and health, restore it and record recovery. Do not change production degraded-start policy. | Result must match documented all-required-worker startup policy or create a separately approved design change. Startup/recovery threshold is TBD. |
+| Latency and goodput | Replay a fixed synthetic workload mix (plain chat, tool schema, JSON schema, stream) at a recorded concurrency and request size. Report p50/p95/p99 TTFT, inter-token, queue wait, cancellation release, accepted/completed goodput, failures and overload responses. | Existing operations ledger proposes health p99 <250 ms under overload and disconnect-to-slot-release <2 s; the declared single-organization conformance threshold is 0 SSE, tool-call and JSON-schema deviations across the 149-case provider conformance suite, with bounded 429/503 overload rejection (no unbounded queue). Stop if overload affects the host or unrelated clients. |
+| Degraded startup/readiness | In an isolated non-production VM, start with one required worker unavailable, record process readiness and health, restore it and record recovery. Do not change production degraded-start policy. | Result must match documented all-required-worker startup policy or create a separately approved design change. Warm health/readiness recovery threshold is <= 60 s per `spec/aihost-system.spec.yml`. |
 | Activation rollback | Use the existing temporary-release/fake-service procedure from `docs/operations/gateway-quality.md`; verify previous release identity and readiness after injected activation failure. Do not execute Ansible activation against production. | Stop if the fixture can reach a real systemd service or real host. Must restore fixture state and preserve evidence. |
-| Single-host failure domain | Produce a tabletop record listing gateway, worker, credentials, network and recovery dependencies if the non-production host is lost. Do not induce failure on a shared host. | No host-level HA claim. Recovery objective is TBD by the service owner. |
+| Single-host failure domain | Produce a tabletop record listing gateway, worker, credentials, network and recovery dependencies if the non-production host is lost. Do not induce failure on a shared host. | No host-level HA claim; single-host failure recovery is outside the declared single-organization standard and is not claimed. |
 
 ## Evidence record
 
@@ -31,3 +31,19 @@ After each case, restore the test worker and fixture to their captured starting 
 ## Current execution status
 
 No non-production qualification case was executed. The separate production smoke probe exercised one plain response, one stream, and one synthetic tool case on each of two advertised models; one lead tool-contract check failed. It did not qualify service confinement, worker recovery, sustained load, measured latency/goodput, deployed configuration, rollback, or single-host recovery. Unit/fake-provider tests are separate evidence. HMG-05 remains open until a completed evidence record covers the exact release artifact and representative deployment.
+
+## Single-organization conformance qualification
+
+The declared capability boundary is the single-organization OpenAI-compatible subset recorded under
+`api_capabilities` (endpoints, bounded streaming/tool calls/JSON-schema subset and reasoning budget) in
+`spec/aihost-system.spec.yml`. Full OpenAI API parity, embeddings, fine-tuning, audio and image generation are
+explicitly unsupported and are not gaps against this boundary.
+
+Measurable acceptance criteria are declared in
+`spec/aihost-system.spec.yml` (`api_capabilities.qualification_thresholds`): 0 SSE, tool-call and JSON-schema
+deviations across the 149-case provider conformance suite (`tests/test_gateway_provider_contract.py`), warm
+health/readiness recovery <= 60 s, and bounded 429/503 overload rejection. Recovery from a lost required worker
+follows the declared all-required-workers startup policy. Conformance evidence is bound to the exact release
+manifest digest in `assurance/evidence/` and `assurance/records/EPQ-08.json`. This is an in-repository contract
+qualification for the declared single-organization subset, not a non-production deployment qualification of a
+separate environment, and it does not claim full OpenAI parity.

@@ -1,0 +1,101 @@
+{
+  "as_of": "2026-12-18T00:00:00+00:00",
+  "baseline_head": "91916fa07faa24167cc1183e21bc5e7dadde56d3",
+  "evidence_id": "EPQ-WAVE3B-INSTALLED-ARTIFACT-ATTESTATION",
+  "generated_at": "2026-12-18T00:00:00Z",
+  "observed_sha256": "74b69b2006efc9d5a8dea32018ff35da04670a3769dbe4832c439ab539b80862",
+  "ok": true,
+  "receipt": {
+    "as_of": "2026-12-18T00:00:00+00:00",
+    "checks": [
+      {
+        "artifact": "engine:llama.cpp-sycl",
+        "expected_sha256": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
+        "host": "ai-5820-01",
+        "observed_sha256": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
+        "source": "runtime",
+        "status": "PASS"
+      },
+      {
+        "artifact": "engine:strata",
+        "expected_sha256": "bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915",
+        "host": "ai-5820-01",
+        "observed_sha256": "bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915",
+        "source": "hash",
+        "status": "PASS"
+      },
+      {
+        "artifact": "model:MiniCPM5-15B-A2.5B-Q8_0:0",
+        "expected_sha256": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
+        "host": "ai-5820-01",
+        "observed_sha256": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
+        "source": "hash",
+        "status": "PASS"
+      },
+      {
+        "artifact": "model:qwen3.8-flash-next-coder-iq1_m:0",
+        "expected_sha256": "e11083ba855e7666b48ea3f2db6a9c3a20c18751a012cc24f948de91b7087fad",
+        "host": "ai-5820-01",
+        "observed_sha256": "e11083ba855e7666b48ea3f2db6a9c3a20c18751a012cc24f948de91b7087fad",
+        "source": "hash",
+        "status": "PASS"
+      },
+      {
+        "artifact": "model:qwen3.8-flash-next-coder-iq1_m:1",
+        "expected_sha256": "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113",
+        "host": "ai-5820-01",
+        "observed_sha256": "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113",
+        "source": "hash",
+        "status": "PASS"
+      },
+      {
+        "artifact": "strata_cli",
+        "expected_sha256": "bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915",
+        "host": "ai-5820-01",
+        "observed_sha256": "bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915",
+        "source": "hash",
+        "status": "PASS"
+      },
+      {
+        "artifact": "engine:hrx-loom",
+        "expected_sha256": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
+        "host": "ai-ms-s1-max-01",
+        "observed_sha256": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
+        "source": "reported",
+        "status": "PASS"
+      },
+      {
+        "artifact": "model:Qwen/Qwen4-35B-A3B:0",
+        "expected_sha256": "064e8f1ca0dd253ca8e6ee0120824aec43c005163654e69f7f770bf640197dea",
+        "host": "ai-ms-s1-max-01",
+        "observed_sha256": "064e8f1ca0dd253ca8e6ee0120824aec43c005163654e69f7f770bf640197dea",
+        "source": "hash",
+        "status": "PASS"
+      },
+      {
+        "artifact": "model:Qwen/Qwen4-35B-A3B:1",
+        "expected_sha256": "1beaf1fe78ba5a6adfbcf3dd58e40997562f015bb1c126253d55fd11f4d186ab",
+        "host": "ai-ms-s1-max-01",
+        "observed_sha256": "1beaf1fe78ba5a6adfbcf3dd58e40997562f015bb1c126253d55fd11f4d186ab",
+        "source": "hash",
+        "status": "PASS"
+      },
+      {
+        "artifact": "model:Qwen/Qwen4-35B-A3B:2",
+        "expected_sha256": "665a2bdff3350c3fece326cb27c93d181ef1a24eeaf7490cc07b9127714ab0e4",
+        "host": "ai-ms-s1-max-01",
+        "observed_sha256": "665a2bdff3350c3fece326cb27c93d181ef1a24eeaf7490cc07b9127714ab0e4",
+        "source": "hash",
+        "status": "PASS"
+      }
+    ],
+    "errors": [],
+    "ok": true,
+    "receipt_sha256": "fe506d762c1544e77b1a6462ea9b6c96945bc8b86d1c26cb63e92215fa49759a",
+    "schema_version": "1.0.0",
+    "status": "ok"
+  },
+  "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
+  "schema_version": "1.0.0",
+  "verifier": "scripts/verify-installed-artifacts.py"
+}
