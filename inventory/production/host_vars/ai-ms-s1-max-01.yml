@@ -42,6 +42,7 @@ validation_not_applicable:
   vllm_service: "Exclusive Loom serves the MS-S1 model."
   dual_gpu_inference: "MS-S1 has one integrated GPU."
   llama_cpp_fallback: "Both HIP and Vulkan llama.cpp workers are disabled."
+  vault_access: "No Vault-managed credentials on MS-S1; gateway client tokens are generated locally under /etc/local-ai/orchestrator/clients."
 validation_required_units:
   - aihost-hrx-loom.service
   - aihost-orchestrator-gateway.service

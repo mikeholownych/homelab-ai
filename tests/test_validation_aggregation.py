@@ -919,6 +919,7 @@ def test_ms_s1_live_validation_targets(tmp_path, monkeypatch):
     assert host["validation_inference_workers"] == [worker]
     assert host["validation_gateway_evidence"] == "/var/lib/aihost-gateway/evidence-chain.jsonl"
     assert host["validation_reconcile_stamp"] == "/var/lib/local-ai/evidence/reconcile-last.json"
+    assert "vault_access" in host["validation_not_applicable"]
     units = host["validation_required_units"]
     assert {"aihost-hrx-loom.service", "aihost-orchestrator-gateway.service",
             "prometheus-node-exporter.service", "aihost-metrics.timer"} <= set(units)
