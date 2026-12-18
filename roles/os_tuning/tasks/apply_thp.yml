@@ -11,6 +11,7 @@
     mode: "0644"
     validate: /bin/sh -n %s
   when:
+    - not ansible_check_mode
     - os_tuning_apply_mutations | bool
     - os_tuning_managed_cmdline | length > 0
   notify: Apply grub configuration update for tuning
@@ -21,6 +22,7 @@
     path: "{{ os_tuning_grub_dropin_path }}"
     state: absent
   when:
+    - not ansible_check_mode
     - os_tuning_apply_mutations | bool
     - os_tuning_managed_cmdline | length == 0
   notify: Apply grub configuration update for tuning

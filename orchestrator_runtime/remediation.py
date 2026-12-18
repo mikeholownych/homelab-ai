@@ -9,20 +9,38 @@ import time
 
 PRIMARY = "ai-5820-01"
 PEER = "ai-ms-s1-max-01"
+TLS_CERT_RUNBOOK = "gateway-tls-cert-renewal"
+PEER_WORKER_ALIASES = {"ms-s1-hrx-loom-qwen4-peer": "ms-s1-hrx-loom-qwen4"}
 WORKERS = {
     (PRIMARY, "b0-live-minicpm5-gpu0"): "aihost-llama-gpu0.service",
     (PRIMARY, "b0-live-strata-deep-worker"): "aihost-strata-worker.service",
     (PEER, "ms-s1-hrx-loom-qwen4"): "aihost-hrx-loom.service",
+    (PEER, "ms-s1-hrx-loom-qwen4-peer"): "aihost-hrx-loom.service",
 }
 GPUS = {(PRIMARY, "0"): "b0-live-minicpm5-gpu0", (PRIMARY, "1"): "b0-live-strata-deep-worker",
         (PEER, "0"): "ms-s1-hrx-loom-qwen4"}
-CAUSES = {"gpu_driver_fault", "worker_unhealthy", "cert_or_attestation_expiring"}
+CAUSES = {"gpu_driver_fault", "worker_unhealthy", "cert_or_attestation_expiring", "tls_cert_expiring"}
+
+
+def canonical_target(host: str | None, device: str | None) -> tuple[str | None, str | None]:
+    """Resolve peer-proxied MS-S1 worker aliases to their owning host and local worker id."""
+    if not isinstance(device, str):
+        return host, device
+    local = PEER_WORKER_ALIASES.get(device)
+    if local is None and device.startswith("ms-s1-") and device.endswith("-peer"):
+        local = device[:-5]
+    if local:
+        return PEER, local
+    return host, device
 
 
 def plan(row: dict) -> tuple[str, str, str] | None:
-    host, cause, device = (row.get(key) for key in ("host", "root_cause", "device"))
+    host, device, cause = (row.get(key) for key in ("host", "device", "root_cause"))
+    host, device = canonical_target(host, device)
     if row.get("status") != "active" or host not in (PRIMARY, PEER) or cause not in CAUSES:
         return None
+    if cause == "tls_cert_expiring":
+        return host, "runbook", TLS_CERT_RUNBOOK
     if cause == "cert_or_attestation_expiring":
         return host, "start", "aihost-qualification-canary.service"
     if cause == "gpu_driver_fault":
@@ -89,6 +107,9 @@ def remediate(row: dict, path: Path, execute: Callable, health: Callable, *,
             return record("rate_limited")
         if not apply:
             return record("dry_run")
+        if verb == "runbook":
+            # Explicit operator runbook: never auto-mutate TLS material from the incident loop.
+            return record("manual_review")
         if available is not None and not available():
             return record("controller_busy")
         # Charge before dispatch so a timeout or crash cannot bypass either limit.

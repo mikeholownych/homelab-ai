@@ -2,6 +2,8 @@
 """Pure expected/observed hardware classifier and evidence splitter."""
 
 import argparse
+import os
+import sys
 import json
 from collections import Counter
 from pathlib import Path
@@ -357,14 +359,19 @@ def _classify_rocm(profile, observed, checks, approved_gpus, approved_pci):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--profile", required=True)
+    parser.add_argument("--profile")
+    parser.add_argument("--profile-json", default=os.environ.get("AIHOST_HARDWARE_PROFILE_JSON"))
     parser.add_argument("--observed", required=True)
-    parser.add_argument("--output-dir", required=True)
+    parser.add_argument("--output-dir", default=None)
+    parser.add_argument("--no-write", action="store_true", help="Print classification only; write no evidence files")
     args = parser.parse_args()
-    profile = json.loads(Path(args.profile).read_text())
-    observed = json.loads(Path(args.observed).read_text())
-    output = Path(args.output_dir)
-    output.mkdir(parents=True, exist_ok=True)
+    if args.profile:
+        profile = json.loads(Path(args.profile).read_text())
+    elif args.profile_json is not None:
+        profile = json.loads(args.profile_json)
+    else:
+        parser.error("--profile or --profile-json is required")
+    observed = json.loads(sys.stdin.read() if args.observed == "-" else Path(args.observed).read_text())
     result = classify(profile, observed)
     def evidence(expected, actual, rules, rationale):
         relevant = [item for item in result["checks"] if item["rule"] in rules]
@@ -397,8 +404,13 @@ def main():
                                   {"above_4g_decoding_enabled", "psu_inventory"},
                                   "BIOS, device firmware, decoding state, and discoverable PSU data."),
     }
-    for name, document in documents.items():
-        (output / name).write_text(json.dumps(document, indent=2, sort_keys=True) + "\n")
+    if not args.no_write:
+        if not args.output_dir:
+            parser.error("--output-dir is required unless --no-write is set")
+        output = Path(args.output_dir)
+        output.mkdir(parents=True, exist_ok=True)
+        for name, document in documents.items():
+            (output / name).write_text(json.dumps(document, indent=2, sort_keys=True) + "\n")
     print(json.dumps(result, separators=(",", ":")))
     exit_codes = {"pass": 0, "blocking": 2, "not_tested": 3, "warning": 4}
     raise SystemExit(exit_codes[result["status"]])

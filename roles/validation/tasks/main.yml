@@ -6,6 +6,7 @@
     owner: root
     group: root
     mode: "0750"
+  when: not ansible_check_mode
   tags: [validation, operations]
 
 - name: Load expected hardware profile for harness value derivation
@@ -21,6 +22,7 @@
     owner: root
     group: root
     mode: "0640"
+  when: not ansible_check_mode
   tags: [validation, operations]
 
 - name: Install validation aggregator on the managed node
@@ -30,6 +32,7 @@
     owner: root
     group: root
     mode: "0755"
+  when: not ansible_check_mode
   tags: [validation, operations]
 
 - name: Run independent validation aggregator # noqa: jinja[invalid]
@@ -75,6 +78,7 @@
   failed_when:
     - validation_fail_on_blocking | bool
     - validation_run.rc != 0
+  when: not ansible_check_mode
   tags: [validation, operations]
 
 - name: Read the generated summary from the managed node

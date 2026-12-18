@@ -10,6 +10,7 @@
     group: root
     mode: "0644"
   when:
+    - not ansible_check_mode
     - os_tuning_apply_mutations | bool
     - >-
       tuning_io.scheduler is not none
@@ -28,6 +29,7 @@
     path: "{{ os_tuning_udev_rules_path }}"
     state: absent
   when:
+    - not ansible_check_mode
     - os_tuning_apply_mutations | bool
     - tuning_io.scheduler is none
     - tuning_io.read_ahead_kb is none

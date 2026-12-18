@@ -10,6 +10,7 @@
     group: root
     mode: "0644"
   when:
+    - not ansible_check_mode
     - os_tuning_apply_mutations | bool
     - tuning_cpu.governor is not none or tuning_cpu.energy_performance_preference is not none
   vars:
@@ -22,6 +23,7 @@
     path: "{{ os_tuning_cpu_power_service_path }}"
     state: absent
   when:
+    - not ansible_check_mode
     - os_tuning_apply_mutations | bool
     - tuning_cpu.governor is none and tuning_cpu.energy_performance_preference is none
   vars:

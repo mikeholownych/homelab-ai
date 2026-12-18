@@ -15,6 +15,8 @@ from typing import Callable
 
 ops = runpy.run_path(str(Path(__file__).resolve().with_name("aihost-status")))
 PRIMARY = "ai-5820-01"
+PEER = "ai-ms-s1-max-01"
+PEER_WORKER_ALIASES = {"ms-s1-hrx-loom-qwen4-peer": "ms-s1-hrx-loom-qwen4"}
 FIELDS = ("summary", "root_cause_hypothesis", "blast_radius", "recommended_command", "auto_remediable")
 SCHEMA = {"type": "object", "additionalProperties": False, "required": list(FIELDS),
           "properties": {k: {"type": "boolean" if k == "auto_remediable" else "string"} for k in FIELDS}}
@@ -50,6 +52,23 @@ def request(host: str, path: str, payload: dict | None = None) -> dict:
         conn.close()
 
 
+def canonical_worker_identity(host: str, device: str) -> tuple[str, str]:
+    """Attribute peer-proxied MS-S1 workers to the owning host and local worker id."""
+    if not isinstance(device, str):
+        return host, device
+    local = PEER_WORKER_ALIASES.get(device)
+    if local is None and device.startswith("ms-s1-") and device.endswith("-peer"):
+        local = device[:-5]
+    if local:
+        return PEER, local
+    return host, device
+
+
+def canonical_row(row: dict) -> dict:
+    host, device = canonical_worker_identity(row.get("host"), row.get("device"))
+    return {**row, "host": host, "device": device}
+
+
 def context(host: str, uid: str | None) -> dict:
     rows = request(host, "/aiops/incidents")["incidents"]
     eligible = [r for r in rows if r["status"] == "active" or r["start"] >= time.time() - 86400]
@@ -57,6 +76,7 @@ def context(host: str, uid: str | None) -> dict:
         (r for r in eligible if r["status"] == "active"), eligible[0] if eligible else None)
     if not row or not re.fullmatch("[0-9a-f]{64}", row["id"]):
         raise ValueError("incident unavailable")
+    row = canonical_row(row)
     # Incident storage and the affected machine can be on different gateways.
     host = row["host"]
     if host not in ops["HOSTS"]:
@@ -75,7 +95,8 @@ def context(host: str, uid: str | None) -> dict:
 
 
 def incident_key(row: dict) -> str:
-    identity = [row[k] for k in ("id", "host", "device", "root_cause")]
+    canonical = canonical_row(row)
+    identity = [canonical[k] for k in ("id", "host", "device", "root_cause")]
     return sha256(json.dumps(identity).encode()).hexdigest()
 
 

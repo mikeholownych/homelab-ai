@@ -12,6 +12,7 @@
     owner: root
     group: root
     mode: "0755"
+  when: not ansible_check_mode
   tags: [validation, hardware, hardware_install]
 
 - name: Install pure hardware classifier
@@ -21,6 +22,7 @@
     owner: root
     group: root
     mode: "0755"
+  when: not ansible_check_mode
   tags: [validation, hardware, hardware_install]
 
 - name: Ensure hardware evidence directory exists
@@ -30,6 +32,7 @@
     owner: root
     group: root
     mode: "0750"
+  when: not ansible_check_mode
   tags: [validation, hardware]
 
 - name: Materialize expected profile for pure comparison
@@ -39,6 +42,7 @@
     owner: root
     group: root
     mode: "0640"
+  when: not ansible_check_mode
   tags: [validation, hardware]
 
 - name: Classify observed hardware and write structured evidence
@@ -56,5 +60,40 @@
   failed_when: >-
     hardware_validation_result.rc not in [0, 2] or
     (hardware_validation_fail_on_blocking | bool and hardware_validation_result.rc == 2)
+  when: not ansible_check_mode
+  tags: [validation, hardware]
+
+- name: Read existing observed hardware snapshot for check mode
+  ansible.builtin.slurp:
+    src: "{{ hardware_inventory_observed_path | default(hardware_validation_observed_path) }}"
+  register: hardware_validation_check_observed
+  failed_when: false
+  when:
+    - ansible_check_mode
+    - hardware_inventory_collection is not defined or hardware_inventory_collection.stdout is not defined
+  tags: [validation, hardware]
+
+- name: Classify hardware read-only in check mode without writing managed evidence
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "{{ role_path }}/files/classify_hardware.py"
+      - --observed
+      - "-"
+      - --no-write
+    stdin: >-
+      {{ hardware_inventory_collection.stdout
+         if (hardware_inventory_collection is defined and hardware_inventory_collection.stdout is defined)
+         else (hardware_validation_check_observed.content | default('e30=') | b64decode) }}
+  environment:
+    AIHOST_HARDWARE_PROFILE_JSON: "{{ hardware_validation_expected | to_nice_json }}"
+  register: hardware_validation_result
+  changed_when: false
+  failed_when: >-
+    hardware_validation_result.rc not in [0, 2] or
+    (hardware_validation_fail_on_blocking | bool and hardware_validation_result.rc == 2)
+  delegate_to: localhost
+  become: false
   check_mode: false
+  when: ansible_check_mode
   tags: [validation, hardware]

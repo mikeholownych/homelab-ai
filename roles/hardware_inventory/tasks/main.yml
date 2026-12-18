@@ -6,6 +6,7 @@
     owner: root
     group: root
     mode: "0750"
+  when: not ansible_check_mode
   tags: [inventory, hardware]
 
 - name: Ensure hardware collector install directory exists
@@ -15,6 +16,7 @@
     owner: root
     group: root
     mode: "0755"
+  when: not ansible_check_mode
   tags: [inventory, hardware, hardware_install]
 
 - name: Install read-only hardware collector
@@ -24,6 +26,7 @@
     owner: root
     group: root
     mode: "0755"
+  when: not ansible_check_mode
   tags: [inventory, hardware, hardware_install]
 
 - name: Collect required hardware sources without mutation
@@ -46,4 +49,5 @@
     owner: root
     group: root
     mode: "0640"
+  when: not ansible_check_mode
   tags: [inventory, hardware]

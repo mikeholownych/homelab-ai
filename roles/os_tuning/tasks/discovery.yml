@@ -6,6 +6,7 @@
     owner: root
     group: root
     mode: "0750"
+  when: not ansible_check_mode
   tags: [tuning]
 
 - name: Ensure tuning helper install directory exists
@@ -15,6 +16,7 @@
     owner: root
     group: root
     mode: "0755"
+  when: not ansible_check_mode
   tags: [tuning]
 
 - name: Ensure tuning evidence directory exists
@@ -24,6 +26,7 @@
     owner: root
     group: root
     mode: "0750"
+  when: not ansible_check_mode
   tags: [tuning]
 
 - name: Install read-only OS tuning telemetry collector
@@ -33,6 +36,7 @@
     owner: root
     group: root
     mode: "0755"
+  when: not ansible_check_mode
   tags: [tuning]
 
 - name: Install CPU power enforcement helper
@@ -42,6 +46,7 @@
     owner: root
     group: root
     mode: "0755"
+  when: not ansible_check_mode
   tags: [tuning]
 
 - name: Capture initial tuning measurements

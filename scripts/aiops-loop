@@ -119,7 +119,9 @@ def handle(host: str, row: dict, apply: bool) -> bool:
                              "--expected-cause", row["root_cause"], "--expected-binding", cli["rca"]["incident_key"](row))
             if result in ("cooldown", "rate_limited"):
                 return True
-            if result in ("executed", "unhealthy", "health_unavailable", "unconfirmed", "controller_busy"):
+            if result == "manual_review":
+                outcome = "manual review"
+            elif result in ("executed", "unhealthy", "health_unavailable", "unconfirmed", "controller_busy"):
                 outcome = result
     except ERRORS:
         pass  # Preserve the failing stage for notification without forwarding exception text.

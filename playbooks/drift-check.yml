@@ -44,12 +44,14 @@
         - /var/lib/aihost/evidence/validation.json
       register: drift_check_validation_stat
       check_mode: false
+      failed_when: false
       tags: [drift]
 
     - name: Read validation outcome from the managed node
       ansible.builtin.slurp:
         src: >-
-          {{ (drift_check_validation_stat.results | selectattr('stat.exists', 'equalto', true)
+          {{ (drift_check_validation_stat.results
+              | selectattr('stat', 'defined') | selectattr('stat.exists', 'equalto', true)
               | map(attribute='item') | first)
              | default(validation_output_path | default(drift_check_evidence_dir ~ '/validation.json')) }}
       register: drift_check_validation_raw
@@ -76,6 +78,7 @@
         owner: root
         group: root
         mode: "0750"
+      when: not ansible_check_mode
       tags: [drift]
 
     - name: Persist machine-readable drift status artifact
@@ -91,6 +94,7 @@
         owner: root
         group: root
         mode: "0640"
+      when: not ansible_check_mode
       tags: [drift]
 
     - name: Locate the alert hook for drift notification
@@ -109,6 +113,7 @@
       changed_when: false
       failed_when: false
       when:
+        - not ansible_check_mode
         - drift_classification in ['blocking_drift', 'unknown_drift']
         - drift_alert_hook_stat.stat.exists | bool
       tags: [drift, alerts]
@@ -116,7 +121,10 @@
     - name: Report drift assessment status
       ansible.builtin.debug:
         msg:
-          assessment: "Drift assessment complete. Validation result recorded in evidence."
+          assessment: >-
+            {{ 'Drift assessment complete in check mode; no evidence was written.'
+               if ansible_check_mode
+               else 'Drift assessment complete. Validation result recorded in evidence.' }}
           classification: "{{ drift_classification }}"
           active_tuning_profile: "{{ os_tuning_config.profile_name | default('unknown') }}"
           tuning_numa_stability: "{{ os_tuning_numa_stability | default('unknown') }}"

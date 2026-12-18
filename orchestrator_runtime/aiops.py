@@ -11,6 +11,22 @@ import time
 from .failures import DIRECTORY
 
 _lock = Lock()
+PEER_HOST = "ai-ms-s1-max-01"
+PEER_WORKER_ALIASES = {"ms-s1-hrx-loom-qwen4-peer": "ms-s1-hrx-loom-qwen4"}
+
+
+def canonical_worker_identity(host: str, device: str) -> tuple[str, str]:
+    """Attribute peer-proxied MS-S1 workers to their owning host and local worker id."""
+    if not isinstance(device, str):
+        return host, device
+    local = PEER_WORKER_ALIASES.get(device)
+    if local is None and device.startswith("ms-s1-") and device.endswith("-peer"):
+        local = device[:-5]
+    if local:
+        return PEER_HOST, local
+    return host, device
+
+
 CAUSES = {
     "gateway_down": ("orchestratorgatewaydown", "gatewaydown"),
     "host_memory": ("hosthighmemoryusage", "hostmemorypressurehigh", "host_memory"),
@@ -18,7 +34,8 @@ CAUSES = {
     "worker_unhealthy": ("workerunhealthy", "worker_unhealthy", "worker", "adapter_unavailable"),
     "circuit_breaker_open": ("circuitbreakeropen", "circuit_breaker_open", "circuitbreakerhalfopen", "circuitbreakerflapping"),
     "latency_anomaly": ("highttftanomaly", "frequentfailover", "latency_anomaly", "timeout"),
-    "cert_or_attestation_expiring": ("certexpiringsoon", "attestationexpiring", "cert_or_attestation_expiring"),
+    "tls_cert_expiring": ("gatewaycertexpiringsoon", "certexpiringsoon", "tls_cert_expiring"),
+    "cert_or_attestation_expiring": ("attestationexpiring", "cert_or_attestation_expiring"),
     "engine_stalled": ("enginestalled", "enginestalledcritical", "engine_stalled"),
     "gpu_memory": ("gpumemorypressurewarning", "gpumemorypressurecritical", "gpumemoryexhaustionpredicted",
                    "gttheadroompredicted", "rapidmemoryclimb", "kvcachepressure", "kvcachenearfull",
@@ -94,6 +111,7 @@ class Correlator:
         host = field(labels.get("host") or labels.get("instance") or self.host)
         device = field(next((labels[k] for k in ("worker_id", "worker", "device", "gpu", "model")
                              if labels.get(k)), "host"))
+        host, device = canonical_worker_identity(host, device)
         start = alert.get("startsAt") or ""
         end = alert.get("endsAt") or ""
         expiry = timestamp(end) if end and not end.startswith("0001-") else None

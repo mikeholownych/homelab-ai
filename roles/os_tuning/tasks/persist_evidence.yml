@@ -34,7 +34,7 @@
   loop_control:
     label: "{{ item_pair.evidence_file }}"
     loop_var: item_pair
-  check_mode: false
+  when: not ansible_check_mode
   tags: [tuning]
 
 - name: Persist resolved tuning profile as machine-readable evidence
@@ -44,7 +44,7 @@
     owner: root
     group: root
     mode: "0640"
-  check_mode: false
+  when: not ansible_check_mode
   tags: [tuning]
 
 - name: Record active profile state for validation and drift classification
