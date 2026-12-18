@@ -1,0 +1,15 @@
+{
+  "argv": [
+    ".venv/bin/pytest",
+    "tests/test_gateway_failover.py",
+    "tests/test_wave2_batch2.py",
+    "-q",
+    "--tb=short"
+  ],
+  "baseline_head": "eb73adb6d4e1504cfdb9376d9c07789fc8277d0b",
+  "evidence_id": "EPQ-WAVE3-EPQ09_FAILOVER_ADMISSION",
+  "exit_code": 0,
+  "generated_at": "2026-12-18T00:00:00Z",
+  "schema_version": "1.0.0",
+  "tail": ".................................................................        [100%]\n65 passed in 12.13s"
+}

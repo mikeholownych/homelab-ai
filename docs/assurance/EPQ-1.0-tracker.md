@@ -1,7 +1,7 @@
 # EPQ-1.0 assurance tracker
 
 - Release gate: `L3-ENTERPRISE-PRODUCTION-READY`
-- Satisfied: **5/16**
+- Satisfied: **6/16**
 - Release manifest digest: `4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0`
 - System spec digest: `805c54021f15a2bdd71d4636fad1ea0098ca12f9170d96f5403347e76694a8dd`
 - Generated at: `2026-12-18T00:00:00Z`
@@ -15,7 +15,7 @@ from `assurance/records/EPQ-*.json` by `scripts/assurance_case.py render-tracker
 | EPQ-01 | `VERIFIED` | — |
 | EPQ-02 | `VERIFIED` | — |
 | EPQ-03 | `EVIDENCE_PENDING` | `reconciliation approved snapshot is not bound to signed release provenance`, `no release-bound drift/idempotency evidence schema with SLO mapping` |
-| EPQ-04 | `EVIDENCE_PENDING` | `hardware profile memory contradiction not reconciled with release-bound host evidence`, `firmware/ReBAR/PCIe/thermal acceptance is not indexed by evidence digest` |
+| EPQ-04 | `VERIFIED` | — |
 | EPQ-05 | `EVIDENCE_PENDING` | `release signing key custody and rotation are not production-approved`, `production Vault unseal ceremony has no independent custody validation`, `access-control matrix is not bound to the authoritative spec` |
 | EPQ-06 | `EVIDENCE_PENDING` | `production Vault restore/unseal ceremony is not completed`, `no release-bound backup/restore evidence record with retention verification` |
 | EPQ-07 | `EVIDENCE_PENDING` | `features.model_registry is false on production hosts`, `deployed model bytes are not verified against artifact_digest at activation`, `capability evidence valid_until is not machine-enforced` |

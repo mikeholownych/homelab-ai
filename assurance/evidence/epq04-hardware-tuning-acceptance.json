@@ -1,0 +1,85 @@
+{
+  "baseline_head": "eb73adb6d4e1504cfdb9376d9c07789fc8277d0b",
+  "evidence_id": "EPQ-WAVE3-HARDWARE-TUNING-ACCEPTANCE",
+  "generated_at": "2026-12-18T00:00:00Z",
+  "hosts": {
+    "ai-5820-01": {
+      "blocking_failures": 0,
+      "expected_profile": "d5820_dual_b65",
+      "failed_checks": 0,
+      "firmware_bus_checks": {
+        "gpu_model": {
+          "category": "compute",
+          "severity": "blocking",
+          "status": "PASS"
+        },
+        "gpu_vram": {
+          "category": "compute",
+          "severity": "blocking",
+          "status": "PASS"
+        },
+        "pcie_topology": {
+          "category": "bus",
+          "severity": "blocking",
+          "status": "PASS"
+        },
+        "rebar": {
+          "category": "bus",
+          "severity": "blocking",
+          "status": "PASS"
+        }
+      },
+      "memory": {
+        "expected_gib": 64,
+        "mem_total_gib": 61.22,
+        "mem_total_kb": 64198408,
+        "mem_type": "Single-bit ECC",
+        "tolerance_gib": 4,
+        "within_tolerance": true
+      },
+      "simulated": false,
+      "validation_document_sha256": "0ab105551cdc04a0fcde81cde473a0ae6a299ee6f3c2387e9d15271bbcfb2e0b",
+      "validation_status": "PASS"
+    },
+    "ai-ms-s1-max-01": {
+      "blocking_failures": 0,
+      "expected_profile": "ms_s1_max_strix_halo",
+      "failed_checks": 0,
+      "firmware_bus_checks": {
+        "gpu_model": {
+          "category": "compute",
+          "severity": "blocking",
+          "status": "PASS"
+        },
+        "gpu_vram": {
+          "category": "compute",
+          "severity": "blocking",
+          "status": "PASS"
+        },
+        "pcie_topology": {
+          "category": "bus",
+          "severity": "blocking",
+          "status": "NOT_APPLICABLE"
+        },
+        "rebar": {
+          "category": "bus",
+          "severity": "blocking",
+          "status": "NOT_APPLICABLE"
+        }
+      },
+      "memory": {
+        "expected_gib": 122,
+        "mem_total_gib": 122.69,
+        "mem_total_kb": 128650300,
+        "mem_type": "unified LPDDR5X (soldered, non-ECC)",
+        "tolerance_gib": 4,
+        "within_tolerance": true
+      },
+      "simulated": false,
+      "validation_document_sha256": "dccb9168d5aab7bc1a7e356990451c376122d161de877a812a4c23c1ed80f7b8",
+      "validation_status": "PASS"
+    }
+  },
+  "schema_version": "1.0.0",
+  "source": "ansible-playbook playbooks/drift-check.yml --check --diff (read-only) + dmidecode/proc/meminfo read-only"
+}

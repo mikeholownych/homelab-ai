@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-13-E01",
       "path": ".github/workflows/fast-gate.yml",
       "scope": "ci",
@@ -19,7 +19,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-13-E02",
       "path": ".github/workflows/quality.yml",
       "scope": "ci",
@@ -27,7 +27,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-13-E03",
       "path": "Makefile",
       "scope": "source",
@@ -35,7 +35,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-13-E04",
       "path": "pytest.ini",
       "scope": "source",
@@ -43,7 +43,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-13-E05",
       "path": "docs/superpowers/specs/2026-12-15-defect-acceptance.md",
       "scope": "source",
@@ -51,7 +51,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-13-E06",
       "path": "docs/superpowers/specs/2026-12-17-wave2-defect-discovery.md",
       "scope": "source",
@@ -64,7 +64,7 @@
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: no verified current-release-bound 3,518-test baseline artifact (only 3,516+ narrative); no signed release pipeline with SBOM/provenance attestation job; test results are not automatically bound to a release candidate digest\nWave 2 evidence-bound seed. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
+  "notes": "BLOCKERS: no verified current-release-bound 3,518-test baseline artifact (only 3,516+ narrative); no signed release pipeline with SBOM/provenance attestation job; test results are not automatically bound to a release candidate digest\nWave 3 evidence-bound. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
   "release": {
     "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
     "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",

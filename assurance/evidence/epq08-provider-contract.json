@@ -1,0 +1,15 @@
+{
+  "argv": [
+    ".venv/bin/pytest",
+    "tests/test_gateway_provider_contract.py",
+    "tests/test_responses_endpoint.py",
+    "-q",
+    "--tb=short"
+  ],
+  "baseline_head": "eb73adb6d4e1504cfdb9376d9c07789fc8277d0b",
+  "evidence_id": "EPQ-WAVE3-EPQ08_PROVIDER_CONTRACT",
+  "exit_code": 0,
+  "generated_at": "2026-12-18T00:00:00Z",
+  "schema_version": "1.0.0",
+  "tail": "........................................................................ [ 48%]\n........................................................................ [ 96%]\n.....                                                                    [100%]\n149 passed in 24.46s"
+}

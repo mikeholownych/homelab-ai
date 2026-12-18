@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-05-E01",
       "path": "roles/inference_policy/tasks/main.yml",
       "scope": "rendered-ansible",
@@ -19,7 +19,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "command": ".venv/bin/pytest tests/test_wave2_rbac.py -q --tb=short",
       "evidence_id": "EPQ-05-E02",
       "path": "tests/test_wave2_rbac.py",
@@ -28,7 +28,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "command": ".venv/bin/pytest tests/test_no_secrets.py -q --tb=short",
       "evidence_id": "EPQ-05-E03",
       "path": "tests/test_no_secrets.py",
@@ -37,20 +37,28 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-05-E04",
       "path": "orchestrator_runtime/clients.py",
       "scope": "source",
       "sha256": "4d99c28d8ab244ab47372c0ff4c2f93ba8640931c3ccc4b6f2e8c44dbbbb91e3"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave3-evidence-bound",
+      "evidence_id": "EPQ-05-E05",
+      "path": "assurance/evidence/epq05-security-rbac.json",
+      "scope": "ci",
+      "sha256": "c7c84e18db41e7061e7fe86d036e6ab06cefce8a7323dde7abad6192b5054004"
     }
   ],
-  "evidence_digest": "51f2bf4b41c470f8ef78f0029bcc17597b2afbfbd64d874d8fa1cf54088a2a49",
+  "evidence_digest": "aa195da519cb8501c972ef7f765bd8a00e48f830a32c12eacb18de030f465ae7",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: release signing key custody and rotation are not production-approved; production Vault unseal ceremony has no independent custody validation; access-control matrix is not bound to the authoritative spec\nWave 2 evidence-bound seed. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
+  "notes": "BLOCKERS: release signing key custody and rotation are not production-approved; production Vault unseal ceremony has no independent custody validation; access-control matrix is not bound to the authoritative spec\nWave 3 evidence-bound. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
   "release": {
     "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
     "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",

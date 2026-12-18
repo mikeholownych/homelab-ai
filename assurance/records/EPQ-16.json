@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-16-E01",
       "path": "schemas/assurance-case-record.schema.json",
       "scope": "source",
@@ -19,7 +19,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-16-E02",
       "path": "schemas/assurance-tracker.schema.json",
       "scope": "source",
@@ -27,7 +27,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-16-E03",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
@@ -35,7 +35,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-16-E04",
       "path": "evidence/releases/aihost-wave1-foundation-sha256-379631238feee5ba1d3209f51931ec88ec498820e29670ecffa5b156fe55c5b2/release-manifest.json",
       "scope": "independent-review",
@@ -43,7 +43,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-16-E05",
       "path": "scripts/assurance_case.py",
       "scope": "source",
@@ -51,23 +51,23 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-16-E06",
       "path": "assurance/EPQ-1.0-tracker.json",
       "scope": "source",
-      "sha256": "b9c2b65388c77b122f39ac632ee563d533fb53e756bca3075a88c61d45604e86"
+      "sha256": "d694658ff2a5d67c9ae81957b7be095ff4f9613f6e685502a9b0bf895d07e069"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-16-E07",
       "path": "docs/assurance/EPQ-1.0-tracker.md",
       "scope": "source",
-      "sha256": "a42ef0d382ebb79d7be061e3e91ff298ded1d861087d47e1d92300159285484c"
+      "sha256": "7431d53de1fb5b1e3335e514083bb0db8cb980f1b5281b8c8fb997bfa464830d"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-16-E08",
       "path": "assurance/evidence/release-verifier-output.json",
       "scope": "ci",
@@ -75,21 +75,21 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "command": ".venv/bin/pytest tests/test_assurance_case.py -q --tb=short",
       "evidence_id": "EPQ-16-E09",
       "path": "tests/test_assurance_case.py",
       "scope": "local-test",
-      "sha256": "45b550953efb3765b3701dbd8bdb8c9571ce6224259dd870b7577510fcb35321"
+      "sha256": "814c10de1fd6191f1307f9ccb0d0a1e5aa5d8344fe0435918b6c8509dc08bfac"
     }
   ],
-  "evidence_digest": "e7891aa8df3514f0e316b488c90eb3bb598c240fd2f6bb1acab16a19a8a40853",
+  "evidence_digest": "3d47ac5e50c04322d6ac1724982b0efc0fca121cd355c476548a3effddfa94bd",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "Wave 2 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.",
+  "notes": "Wave evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.",
   "release": {
     "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
     "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
@@ -160,7 +160,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "1e97e50905aaf2af4fa8a3fb9d487cfdeabc74b7d805cfe1d87e87e29fdda5a1",
+    "verification_digest": "487c3536354c938aa69a6e04caef46f184d5b01f21893841e4b36ea62c83c9cd",
     "verifier": ".venv/bin/python scripts/assurance_case.py validate && .venv/bin/python scripts/assurance_case.py verify && .venv/bin/python scripts/assurance_case.py render-tracker"
   },
   "work_package": "EPQ-16"

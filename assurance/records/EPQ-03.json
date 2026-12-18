@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-03-E01",
       "path": "playbooks/drift-check.yml",
       "scope": "rendered-ansible",
@@ -19,7 +19,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-03-E02",
       "path": "tasks/reliability_fence.yml",
       "scope": "rendered-ansible",
@@ -27,7 +27,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-03-E03",
       "path": "roles/reconcile_controller/files/snapshot_guard.py",
       "scope": "source",
@@ -35,21 +35,29 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "command": ".venv/bin/pytest tests/test_wave2_batch3.py -q --tb=short",
       "evidence_id": "EPQ-03-E04",
       "path": "tests/test_wave2_batch3.py",
       "scope": "local-test",
       "sha256": "13ef93a3c69f0f8ee68c297bfb00d3dd62803a10e0aa0670b881ea8defbd4b45"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave3-evidence-bound",
+      "evidence_id": "EPQ-03-E05",
+      "path": "assurance/evidence/epq03-drift-no-drift.json",
+      "scope": "live-probe",
+      "sha256": "58dfe43dd5ad54bce3dac7f201f00ad66315838b7ca23170bde281e08b1ad0e5"
     }
   ],
-  "evidence_digest": "091401ecbff2ac802affd9d75b6488562a8f1a8a198040c0f18fff30bc1a5950",
+  "evidence_digest": "2b6abcb5d462ccaa9618106fc8b7af0ffab07e2678a7d261eded647e288ea231",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: reconciliation approved snapshot is not bound to signed release provenance; no release-bound drift/idempotency evidence schema with SLO mapping\nWave 2 evidence-bound seed. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
+  "notes": "BLOCKERS: reconciliation approved snapshot is not bound to signed release provenance; no release-bound drift/idempotency evidence schema with SLO mapping\nWave 3 evidence-bound. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
   "release": {
     "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
     "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",

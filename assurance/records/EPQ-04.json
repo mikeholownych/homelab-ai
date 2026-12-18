@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-04-E01",
       "path": "profiles/hardware/d5820_dual_b65.yml",
       "scope": "source",
@@ -19,7 +19,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-04-E02",
       "path": "profiles/hardware/ms_s1_max_strix_halo.yml",
       "scope": "source",
@@ -27,7 +27,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-04-E03",
       "path": "roles/validation/files/aggregate_validation.py",
       "scope": "source",
@@ -35,7 +35,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "command": ".venv/bin/pytest tests/test_hardware_validation.py -q --tb=short",
       "evidence_id": "EPQ-04-E04",
       "path": "tests/test_hardware_validation.py",
@@ -44,20 +44,44 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-04-E05",
       "path": "playbooks/validate.yml",
       "scope": "rendered-ansible",
       "sha256": "dd7cbebee619d0f415aff4ff80864247e85b2b6ed2b0a1e48769135fd78440e5"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave3-evidence-bound",
+      "evidence_id": "EPQ-04-E06",
+      "path": "spec/aihost-system.spec.yml",
+      "scope": "source",
+      "sha256": "ba83d7ab7bdb324621cb12dbc10fa0971b16baad9ea26dd469b123fe2c628834"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave3-evidence-bound",
+      "evidence_id": "EPQ-04-E07",
+      "path": "evidence/releases/aihost-wave1-foundation-sha256-379631238feee5ba1d3209f51931ec88ec498820e29670ecffa5b156fe55c5b2/release-manifest.json",
+      "scope": "independent-review",
+      "sha256": "11af37705aacc2cb939db0bdc2904ddd35239bbdda3381b258d928724c1dc606"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave3-evidence-bound",
+      "evidence_id": "EPQ-04-E08",
+      "path": "assurance/evidence/epq04-hardware-tuning-acceptance.json",
+      "scope": "live-probe",
+      "sha256": "275dcd90add7c2fcbd77a21528e0d8cfa1509340f054c66a3ca8ec78e5c95eb4"
     }
   ],
-  "evidence_digest": "36658540f92c0c3fa7dc30dc3c1d9ebec5072ae7aed88b65b23a75d18b01b1bf",
+  "evidence_digest": "8969db20722b4e181a639cdc3bbc131a11d8605d5bdf6a8a3ec015e31594eb61",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: hardware profile memory contradiction not reconciled with release-bound host evidence; firmware/ReBAR/PCIe/thermal acceptance is not indexed by evidence digest\nWave 2 evidence-bound seed. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
+  "notes": "Wave evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.",
   "release": {
     "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
     "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
@@ -123,11 +147,12 @@
     }
   ],
   "schema_version": "1.0.0",
-  "state": "EVIDENCE_PENDING",
+  "state": "VERIFIED",
   "verification": {
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
-    "independent": false,
+    "independent": true,
+    "verification_digest": "02824dd46259a008fe9cbe33bcce56fac0c6d1215f729d495cc1bb6b2d275fa5",
     "verifier": ".venv/bin/pytest tests/test_hardware_validation.py -q --tb=short"
   },
   "work_package": "EPQ-04"

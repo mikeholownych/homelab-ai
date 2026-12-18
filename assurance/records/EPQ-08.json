@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-08-E01",
       "path": "schemas/gateway-provider.openapi.json",
       "scope": "source",
@@ -19,7 +19,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-08-E02",
       "path": "orchestrator_contract/core.py",
       "scope": "source",
@@ -27,7 +27,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-08-E03",
       "path": "orchestrator_gateway/chat_contract.py",
       "scope": "source",
@@ -35,7 +35,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "evidence_id": "EPQ-08-E04",
       "path": "docs/operations/gateway-provider-qualification.md",
       "scope": "source",
@@ -43,21 +43,29 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave2-evidence-bound",
+      "collector": "epq-wave3-evidence-bound",
       "command": ".venv/bin/pytest tests/test_gateway_provider_contract.py -q --tb=short",
       "evidence_id": "EPQ-08-E05",
       "path": "tests/test_gateway_provider_contract.py",
       "scope": "local-test",
       "sha256": "012c4fb1c38f3cf41c473807ab122baaa041488e29d7ef4813d920c4a07f9ef6"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave3-evidence-bound",
+      "evidence_id": "EPQ-08-E06",
+      "path": "assurance/evidence/epq08-provider-contract.json",
+      "scope": "ci",
+      "sha256": "910a8c0e7cf9d388ef69ae41923424b60a889e3920f4605333619b35a60efbcf"
     }
   ],
-  "evidence_digest": "78e2a4232f74a76eb0e5fceff1ded52fa8c3d5bb66e12aa8909aa4a2f17094f4",
+  "evidence_digest": "b86980180eecb552f7b879d5d4b4c495f5f0af18e7f1ea49b0d42d9cd2e5fda9",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: recovery and startup-recovery thresholds remain TBD in gateway-provider-qualification.md; no completed non-production qualification record for the exact release artifact; no independent external conformance suite result\nWave 2 evidence-bound seed. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
+  "notes": "BLOCKERS: recovery and startup-recovery thresholds remain TBD in gateway-provider-qualification.md; no completed non-production qualification record for the exact release artifact; no independent external conformance suite result\nWave 3 evidence-bound. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
   "release": {
     "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
     "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",

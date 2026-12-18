@@ -3,7 +3,7 @@
   "generated_at": "2026-12-18T00:00:00Z",
   "release_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
-  "satisfied": 5,
+  "satisfied": 6,
   "schema_version": "1.0.0",
   "system_spec_digest": "805c54021f15a2bdd71d4636fad1ea0098ca12f9170d96f5403347e76694a8dd",
   "total": 16,
@@ -36,15 +36,12 @@
       "state": "EVIDENCE_PENDING"
     },
     {
-      "blockers": [
-        "hardware profile memory contradiction not reconciled with release-bound host evidence",
-        "firmware/ReBAR/PCIe/thermal acceptance is not indexed by evidence digest"
-      ],
+      "blockers": [],
       "claim_ids": [
         "EPQ-04"
       ],
       "epq_id": "EPQ-04",
-      "state": "EVIDENCE_PENDING"
+      "state": "VERIFIED"
     },
     {
       "blockers": [
