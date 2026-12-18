@@ -106,7 +106,7 @@ Profile: `profiles/hardware/d5820_dual_b65.yml`. When the physical Precision 582
    - Confirm Dell Precision 5820 Tower, Intel Xeon W-2123, and a 950 W internal PSU rating (verify physical sticker).
 
 3. **Verify Memory/Storage**
-   - Verify 32 GB ECC DDR4 (8 DIMM slots — record which positions are populated); confirm both NVMe M.2 devices present. **Capture and record both NVMe UUIDs** (`lsblk -f`, `blkid`); they are required before enabling `storage_mounts` in `inventory/production/host_vars/ai-5820-01.yml` (kept commented until then).
+   - Verify 64 GB ECC DDR4 (4 × 16 GiB installed, 61.22 GiB usable; 8 DIMM slots — record which positions are populated); confirm both NVMe M.2 devices present. **Capture and record both NVMe UUIDs** (`lsblk -f`, `blkid`); they are required before enabling `storage_mounts` in `inventory/production/host_vars/ai-5820-01.yml` (kept commented until then).
 
 4. **Update Approved Firmware If Required**
    - Flash vetted Dell system BIOS and device firmware per security/hardware policy.

@@ -23,15 +23,20 @@ size_gib / recommended_tensor_parallel + model_catalog_kv_cache_reserve_gib
     <= model_catalog_per_device_vram_gib
 ```
 
-## Active Production Serving Models (dual-B65 appliance)
+## Active Production Serving Models
 
-On the commissioned Dell Precision 5820 appliance, models are served as GGUF artifacts via two independent containerized `llama.cpp` SYCL workers coordinated by `orchestrator_gateway`:
+The authoritative machine-readable list, including exact artifact digests, routes, aliases, concurrency envelopes, and qualification evidence, is [`spec/aihost-system.spec.yml`](../spec/aihost-system.spec.yml) (rendered at [`docs/system-spec.md`](system-spec.md)). Current active production serving:
 
-| Role / Pool | Model Identifier | Quantization | Est. Size | Target GPU | Port | Context / Reasoning Budget | Notes |
-|---|---|---|---|---|---|---|---|
-| **Lead Pool** | `Qwen3.6-35B-A3B-UD-Q4_K_M` | Q4_K_M | 20.8 GiB | GPU 0 | 8000 | 65,536 ctx / 8,192 reasoning | Primary agentic & tool-calling model (`engineering/b0`) |
-| **Deep Pool** | `Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M` | IQ1_M (1.75 bpw) | 14.2 GiB | GPU 1 | 8001 | 65,536 ctx / 4,096 reasoning | High-throughput fast reasoning model (`engineering/deep`) |
-| **Rollback Target** | `Qwen3.5-27B-UD-Q4_K_M` | Q4_K_M | 17.1 GiB | Alternate | — | 65,536 ctx / 4,096 reasoning | Fully qualified rollback pin |
+| Host / Pool | Worker | Model Identifier | Engine | Quantization | Target | Endpoint | Context / Concurrency / Reasoning | Notes |
+|---|---|---|---|---|---|---|---|---|
+| **ai-5820-01 / minicpm5** | `b0-live-minicpm5-gpu0` | `MiniCPM5-15B-A2.5B-Q8_0` | llama.cpp SYCL | Q8_0 | GPU 0 | `127.0.0.1:8002` | 131072 native / 65536 gateway / 2 slots / 4096 | Source `openbmb/MiniCPM5-15B-A2.5B-GGUF` rev `9f0e57b2…`; artifact `sha256:ae49af3b…`; aliases `engineering/minicpm5`, `engineering/fast` |
+| **ai-5820-01 / deep** | `b0-live-strata-deep-worker` | `qwen3.8-flash-next-coder-iq1_m` | Strata | IQ1_M | GPU 1 | `127.0.0.1:8001` | 65536 / 1 / 4096 | Artifact `sha256:93558718…`; aliases `engineering/deep`, `engineering/reason` |
+| **ai-ms-s1-max-01 / loom** | `ms-s1-hrx-loom-qwen4` (5820 peer `ms-s1-hrx-loom-qwen4-peer`) | `Qwen/Qwen4-35B-A3B` | HRX Loom | Q4_K_M + BF16 mmproj + Q8_0 MTP | MS-S1 integrated GPU | `https://10.0.8.6:8443` (local `127.0.0.1:18080`) | 1048576 advertised / 64 / 4096 | Artifact `sha256:ed973b19…`; aliases `engineering/qwen4-loom`, `engineering/lead`, `engineering/long`, `engineering/lead-reasoning` |
+
+**Retired / rollback-only entries** (must remain stopped and are not active production routes):
+- `Qwen3.8-27B-INT4` on vLLM XPU (`b0-live-vllm-worker1`, GPU 0 rollback).
+- `Qwen3.8-27B-UD-Q4_K_M` on Gufo / `llama.cpp` HIP rollback records (`ms-s1-hip-qwen38-27b`).
+- `Qwen3.6-35B-A3B-MTP-UD-Q4_K_M` on `llama.cpp` Vulkan trial (`ms-s1-vulkan-qwen36-mtp`).
 
 ## Curated Advisory Catalog (HF Hub Starting Points)
 

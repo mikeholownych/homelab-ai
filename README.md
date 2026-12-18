@@ -1,6 +1,8 @@
 # Local AI Workstation Configuration-as-Code
 
-Production-quality Configuration-as-Code (CaC) repository using Ansible for managing a local AI workstation fleet, targeting a Lenovo ThinkStation P620 and a Dell Precision 5820 Tower with dual Intel Arc Pro B65 32 GB GPUs running Ubuntu 24.04 LTS.
+Production-quality Configuration-as-Code (CaC) repository using Ansible for managing a local AI workstation fleet, targeting the commissioned **Dell Precision 5820 Tower** (`ai-5820-01`, dual Intel Arc Pro B65 32 GB GPUs) and **MS-S1 MAX** (`ai-ms-s1-max-01`, AMD Ryzen AI Max+ 395 / Radeon 8060S) running **Ubuntu 26.04 LTS (Resolute Raccoon)**. The Lenovo ThinkStation P620 (`ai-p620-01`) remains an uncommissioned future profile.
+
+Authoritative machine-readable specification: [`spec/aihost-system.spec.yml`](spec/aihost-system.spec.yml); generated human view: [`docs/system-spec.md`](docs/system-spec.md).
 
 ---
 
@@ -26,17 +28,25 @@ The v1.0.0 release qualifies the **Dell Precision 5820 Tower** (`ai-5820-01`) as
 **Dell Precision 5820 Tower** (`ai-5820-01` — Active Production Appliance):
 - **Model**: Dell Precision 5820 Tower
 - **CPU**: Intel Xeon W-2123 (4C / 8T)
-- **RAM**: 32 GB ECC DDR4 (8 DIMM slots; Xeon W RDIMMs support up to 256 GB)
+- **RAM**: 64 GB ECC DDR4 (4 × 16 GiB installed, 61.22 GiB usable; 8 DIMM slots; Xeon W RDIMMs support up to 256 GB)
 - **Storage**: 2 × NVMe M.2 (OS on #1, models/cache on #2 mounted via linear LVM at `/var/lib/local-ai`)
 - **PSU**: 950 W internal (Dell 10-pin → dual 8-pin GPU harness)
 - **Network**: 1 GbE onboard (`10.0.8.5`)
 - **GPUs**: 2 × ASRock Intel Arc Pro B65 Creator (32 GB VRAM each, Xe2 Battlemage architecture, Level Zero backend), PCIe Gen3 x16 link negotiation on Intel C422 platform
 - **Hardware Profile**: `profiles/hardware/d5820_dual_b65.yml`
-- **Serving Architecture**: Two independent containerized `llama.cpp` SYCL instances (one per GPU) coordinated by `orchestrator_gateway` reverse proxy:
-  - **Worker 1 (Lead Pool, GPU 0)**: `Qwen3.6-35B-A3B-UD-Q4_K_M` (port 8000, 64k context, 8k reasoning budget).
-  - **Worker 2 (Deep Pool, GPU 1)**: `Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M` (port 8001, 64k context, 4k reasoning budget).
-  - **Gateway**: Authenticated reverse proxy on port 8443 providing bearer token authentication, circuit breaking, request queueing, semantic caching, and W3C distributed tracing.
-  - **Engine Selection**: `vLLM` was retired on this platform after empirical qualification showed `llama.cpp` SYCL delivers over 4x higher throughput and significantly reduced memory overhead on Intel Xe2 Battlemage architecture.
+- **OS**: Ubuntu 26.04 LTS (`resolute`), kernel 7.0+
+- **Serving Architecture**: two GPU-isolated production workers coordinated by `orchestrator_gateway` (local `127.0.0.1:8010`, remote TLS `10.0.8.5:8443`):
+  - **MiniCPM5 Pool (GPU 0)**: `llama.cpp` SYCL container worker `b0-live-minicpm5-gpu0` serving `MiniCPM5-15B-A2.5B-Q8_0` on port `8002` (131072 native context / 2 slots, gateway 65536 context envelope, concurrency 2, reasoning budget 4096).
+  - **Deep Pool (GPU 1)**: Strata worker `b0-live-strata-deep-worker` serving `qwen3.8-flash-next-coder-iq1_m` on port `8001` (65536 context, concurrency 1, reasoning budget 4096).
+  - **Loom Peer Pool**: remote MS-S1 HRX Loom worker `ms-s1-hrx-loom-qwen4-peer` (`Qwen/Qwen4-35B-A3B`, `https://10.0.8.6:8443`, advertised context 1048576, concurrency 64).
+  - **Gateway**: Authenticated reverse proxy on port 8443 providing bearer token authentication, RBAC/scoped worker pinning, guardrails, circuit breaking, request queueing, caching, and W3C distributed tracing.
+  - **Engine Selection**: `llama.cpp` SYCL and Strata are active on GPU 0/1 respectively; `vLLM` XPU, Gufo, `llama.cpp` HIP, and `llama.cpp` Vulkan are retired rollback-only entries.
+
+**MS-S1 MAX** (`ai-ms-s1-max-01` — Active Production Appliance):
+- **Hardware Profile**: `profiles/hardware/ms_s1_max_strix_halo.yml`
+- **CPU / GPU**: AMD Ryzen AI Max+ 395 with integrated Radeon 8060S (Strix Halo unified memory, 122 GiB profile memory class / 61 GiB GPU pool; NPU required)
+- **OS**: Ubuntu 26.04 LTS (`resolute`), kernel 7.0+
+- **Serving Architecture**: exclusive **HRX Loom** worker `ms-s1-hrx-loom-qwen4` serving `Qwen/Qwen4-35B-A3B` on the integrated GPU through local gateway `127.0.0.1:8010` / remote TLS `10.0.8.6:8443` (advertised context 1048576, concurrency 64, reasoning budget 4096). Prior Gufo and `llama.cpp` Vulkan workers are stopped/retired rollback records.
 
 **Lenovo ThinkStation P620** (`ai-p620-01` — Uncommissioned Future Profile):
 - **Model**: Lenovo ThinkStation P620 `30E1S7NJ00`
@@ -56,8 +66,8 @@ The v1.0.0 release qualifies the **Dell Precision 5820 Tower** (`ai-5820-01`) as
 ## 3. Initial Ubuntu Install Assumptions
 
 - Supported Base OS releases:
-  - **Ubuntu 24.04 LTS (Noble Numbat)**: Qualified baseline release (e.g. `ai-5820-01`), kernel >= 6.17 HWE.
-  - **Ubuntu 26.04 LTS (Resolute Raccoon)**: Commissioning target release (e.g. `ai-5820-01`), kernel >= 7.0.
+  - **Ubuntu 26.04 LTS (Resolute Raccoon)**: Current production release for both commissioned hosts (`ai-5820-01`, `ai-ms-s1-max-01`), kernel >= 7.0.
+  - **Ubuntu 24.04 LTS (Noble Numbat)**: Retained legacy baseline/harness release, kernel >= 6.17 HWE.
 - Standard partition layout with ext4/XFS on root NVMe; dedicated linear LVM volume on secondary storage.
 - Initial administrative user with `sudo` permissions
 - Basic network connectivity and SSH server active
@@ -197,7 +207,7 @@ Every major lifecycle run writes an evidence bundle under `evidence/<hostname>/<
 
 ## 14. How to Add Further Hosts
 
-The current two-node fleet (`ai-p620-01`, `ai-5820-01`) was onboarded via this exact workflow; repeat it for any future host:
+The current active two-node fleet is `ai-5820-01` and `ai-ms-s1-max-01`; `ai-p620-01` remains an uncommissioned future profile. Repeat this workflow for any future host and update `spec/aihost-system.spec.yml`:
 1. Add node definition in `inventory/production/hosts.yml`.
 2. Copy `inventory/production/host_vars/TEMPLATE.yml` to `inventory/production/host_vars/<hostname>.yml` and replace every `REPLACE_ME` value. Every field is annotated inline; keep `os_tuning_profile: baseline` until benchmark evidence justifies a change.
 3. If the new platform is not already covered, copy `profiles/hardware/template.yml` to `profiles/hardware/<profile>.yml` and complete it from `dmidecode`, `lspci`, and sysfs evidence (the shipped profiles are worked examples). Reference it via `hardware_profile` in the host vars.

@@ -8,6 +8,7 @@ from the relevant `README.md` sections, and coverage is contract-tested by
 
 ## Design and architecture
 - [`architecture.md`](architecture.md) — Configuration-as-Code end-to-end flow (Vault → inventory → playbooks → evidence).
+- [`system-spec.md`](system-spec.md) — Generated authoritative system specification (hardware, hosts, engines, models, envelopes, routes, API capabilities, unsupported configurations).
 - [`clustering.md`](clustering.md) — Multi-node fleet model and clustering architecture.
 - [`cmdb.md`](cmdb.md) — Future CMDB integration boundary.
 - [`itsm.md`](itsm.md) — Future ITSM change integration flow.

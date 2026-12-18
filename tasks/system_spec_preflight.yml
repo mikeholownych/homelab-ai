@@ -1,0 +1,34 @@
+---
+# Read-only EPQ-01 preflight: validates the authoritative system specification and its
+# parity with production inventory/profiles. Runs on the controller and writes nothing.
+- name: Validate the authoritative system specification schema and cross-references
+  ansible.builtin.command:
+    argv:
+      - "{{ system_spec_preflight_python | default(ansible_playbook_python) }}"
+      - "{{ playbook_dir }}/../scripts/system_spec.py"
+      - --spec
+      - "{{ playbook_dir }}/../spec/aihost-system.spec.yml"
+      - --root
+      - "{{ playbook_dir }}/.."
+      - validate
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+  when: system_spec_preflight_enabled | default(true) | bool
+
+- name: Verify system specification parity with production inventory and hardware profiles
+  ansible.builtin.command:
+    argv:
+      - "{{ system_spec_preflight_python | default(ansible_playbook_python) }}"
+      - "{{ playbook_dir }}/../scripts/system_spec.py"
+      - --spec
+      - "{{ playbook_dir }}/../spec/aihost-system.spec.yml"
+      - --root
+      - "{{ playbook_dir }}/.."
+      - diff-inventory
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+  when: system_spec_preflight_enabled | default(true) | bool

@@ -11,15 +11,21 @@ The repository implements strict configuration-as-code boundaries:
 
 ## 2. Infrastructure and Hardware Topology
 
-The v1.0.0 production deployment targets the **Dell Precision 5820 Tower** (`ai-5820-01`) as the primary qualified dual-B65 appliance. The Lenovo ThinkStation P620 (`ai-p620-01`) is maintained as an uncommissioned future profile in the `uncommissioned_hosts` inventory group.
+The authoritative production truth is machine-readable in [`spec/aihost-system.spec.yml`](../spec/aihost-system.spec.yml) and rendered in [`docs/system-spec.md`](system-spec.md). Active production hosts are the **Dell Precision 5820 Tower** (`ai-5820-01`) and **MS-S1 MAX** (`ai-ms-s1-max-01`). The Lenovo ThinkStation P620 (`ai-p620-01`) remains an uncommissioned future profile in `uncommissioned_hosts`.
 
 **`ai-5820-01`** — Dell Precision 5820 Tower (`profiles/hardware/d5820_dual_b65.yml` — Active Production Appliance):
 - **CPU**: Intel Xeon W-2123 (4 cores / 8 threads)
-- **Memory**: 32 GB ECC DDR4 (8 DIMM slots; Xeon W RDIMMs support up to 256 GB)
+- **Memory**: 64 GB ECC DDR4 (4 × 16 GiB installed, 61.22 GiB usable; 8 DIMM slots; Xeon W RDIMMs support up to 256 GB)
 - **GPUs**: 2 × ASRock Intel Arc Pro B65 Creator 32 GB (Xe2 Battlemage architecture, Level Zero backend), PCIe Gen3 x16 link negotiation on Intel C422 platform
 - **Storage**: 2 × NVMe M.2 (OS on #1, models/cache on #2 mounted via linear LVM at `/var/lib/local-ai`)
 - **PSU**: 950 W internal (Dell 10-pin → dual 8-pin GPU harness; each B65 draws via a single 12V-2×6 connector)
 - **Network**: 1 GbE onboard (`10.0.8.5`)
+- **OS**: Ubuntu 26.04 LTS (`resolute`), kernel 7.0+
+
+**`ai-ms-s1-max-01`** — MS-S1 MAX (`profiles/hardware/ms_s1_max_strix_halo.yml` — Active Production Appliance):
+- **CPU / GPU**: AMD Ryzen AI Max+ 395 with integrated Radeon 8060S (Strix Halo unified memory; 122 GiB profile memory class / 61 GiB GPU pool; NPU required)
+- **OS**: Ubuntu 26.04 LTS (`resolute`), kernel 7.0+
+- **Network**: `10.0.8.6` (local gateway `127.0.0.1:8010`, remote TLS gateway `10.0.8.6:8443`)
 
 **`ai-p620-01`** — Lenovo ThinkStation P620 (`profiles/hardware/p620_dual_b65.yml` — Uncommissioned Future Profile):
 - **Model**: Lenovo ThinkStation P620 `30E1S7NJ00`
@@ -29,33 +35,34 @@ The v1.0.0 production deployment targets the **Dell Precision 5820 Tower** (`ai-
 - **Storage**: 1 TB NVMe SSD
 - **PSU**: 1000 W Platinum internal power supply
 - **Network**: 10 GbE onboard
+- **Status**: Uncommissioned; no active routes, models, or gateway release binding.
 
-> **Aggregate VRAM caveat**: Both nodes expose 64 GB aggregate VRAM as a *multi-device memory pool* (2 × 32 GB independent buffers). In our serving architecture, each GPU runs an independent model worker with dedicated VRAM, maximizing concurrent throughput without cross-device synchronization overhead. Default model sizing respects per-device 32 GB limits.
+> **Aggregate VRAM caveat**: The dual-B65 hosts expose 64 GB aggregate VRAM as a *multi-device memory pool* (2 × 32 GB independent buffers), not a single transparent 64 GB device. Each GPU runs an independent model worker with dedicated VRAM, maximizing concurrent throughput without cross-device synchronization overhead. Default model sizing respects per-device 32 GB limits.
 
 Curated candidate models/quantizations with per-device sizing for this pool
 are maintained in the [model catalog](model-catalog.md) (advisory; desired-state
-pins live in the model registry role).
+pins live in the model registry role and the authoritative system specification).
 
 ## 3. Inference Software Stack
 
-The production appliance is converged to a release-aware pinned serving stack:
+The production fleet is converged to a release-aware pinned serving stack:
 
 - **OS Platforms**:
-  - **Ubuntu 26.04 LTS (Resolute Raccoon)**: Production release with kernel >= 7.0 (used on `ai-5820-01`).
-  - **Ubuntu 24.04 LTS (Noble Numbat)**: Baseline qualified release with kernel >= 6.17 HWE (target for `ai-p620-01`).
+  - **Ubuntu 26.04 LTS (Resolute Raccoon)**: Current production release with kernel >= 7.0 on both commissioned inference hosts.
+  - **Ubuntu 24.04 LTS (Noble Numbat)**: Retained legacy baseline/harness release with kernel >= 6.17 HWE.
 - **Compute Driver**:
   - On Ubuntu 26.04: Official upstream Intel OMIX 0.3.0 unified stack (`intel-omix=0.3.0-9~26.04`, `intel-omix-dev=0.3.0-9~26.04`) from `https://repositories.intel.com/gpu/ubuntu` suite `resolute/intel-omix/0.3.0` signed with key `E0258B57D9C442D5DB1855C271740E4DE392BFE3`.
   - On Ubuntu 24.04: Intel Compute Runtime + Level Zero loader/runtime (`libze-intel-gpu1`), fail-closed before mutation.
+  - MS-S1 runs the ROCm/Strix Halo stack for HRX Loom; prior Gufo and Vulkan workers are retired.
 - **Primary Serving Architecture**:
-  - Two independent containerized `llama.cpp` SYCL instances running via rootless Podman (Level Zero backend), pinned to Git commit `b11347-5fc4f3c8c`.
-  - **Worker 1 (Lead Pool, GPU 0)**: `Qwen3.6-35B-A3B-UD-Q4_K_M` serving general reasoning and tool-calling on port 8000.
-  - **Worker 2 (Deep Pool, GPU 1)**: `Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M` serving fast deep reasoning on port 8001.
+  - **ai-5820-01 GPU 0 — MiniCPM5 Pool**: containerized `llama.cpp` SYCL worker `b0-live-minicpm5-gpu0` serving `MiniCPM5-15B-A2.5B-Q8_0` on `127.0.0.1:8002` (131072 native context / 2 slots; gateway 65536 context envelope, concurrency 2, reasoning budget 4096).
+  - **ai-5820-01 GPU 1 — Deep Pool**: Strata worker `b0-live-strata-deep-worker` serving `qwen3.8-flash-next-coder-iq1_m` on `127.0.0.1:8001` (65536 context, concurrency 1, reasoning budget 4096).
+  - **MS-S1 — Loom Pool**: exclusive HRX Loom worker `ms-s1-hrx-loom-qwen4` serving `Qwen/Qwen4-35B-A3B` on the integrated GPU behind `https://10.0.8.6:8443` (advertised context 1048576, concurrency 64, reasoning budget 4096). The 5820 gateway exposes this as peer worker `ms-s1-hrx-loom-qwen4-peer`.
+  - **Retired engines**: `vLLM` XPU, Gufo, `llama.cpp` HIP, and `llama.cpp` Vulkan workers are stopped/retired rollback-only records and are never active production routes.
 - **Orchestration Gateway**:
-  - Authenticated reverse proxy (`orchestrator_gateway`) running as a systemd service (`aihost-orchestrator-gateway.service`) on port 8443 with TLS encryption.
-  - Features include: bearer token client authentication, per-pool routing, reasoning budget enforcement, circuit breakers, semantic caching, request queueing, and W3C distributed tracing (`traceparent`).
-- **Serving Engine Selection**:
-  - `vLLM` with Intel XPU backend was evaluated and retired on this platform; empirical qualification established that `llama.cpp` SYCL delivers over 4x higher throughput and significantly reduced memory overhead on the Intel Xe2 Battlemage architecture.
-- **Secret Management**: HashiCorp Vault AppRole integration, runtime secret retrieval.
+  - Authenticated reverse proxies (`orchestrator_gateway`) run as `aihost-orchestrator-gateway.service` with local management at `127.0.0.1:8010` and remote TLS at `:8443` (`10.0.8.5` for 5820, `10.0.8.6` for MS-S1).
+  - Features include: bearer token client authentication, scoped RBAC/worker pinning, inline guardrails, per-pool routing, finite reasoning/output bounds, circuit breakers, request queueing, caching, and W3C distributed tracing (`traceparent`).
+- **Secret Management**: HashiCorp Vault AppRole integration, runtime vaulted/tmpfs credentials, runtime secret retrieval.
 
 ## 4. Operational Boundaries and Future Integration
 

@@ -1,13 +1,17 @@
 # Issue #4: Vault deployment gap and production design
 
-Status: operator authorization for production installation and integration was
-provided on 2026-09-30. Vault 2.1.1 is installed and running, but its store is
-initialized and sealed without a retained unseal share or root token after a
-bootstrap parsing failure. It has not issued workload credentials. Current
-execution evidence and the required destructive recovery decision are in the
-[infrastructure preflight](issue-4-infrastructure-preflight-20260930.md).
+## Current status (2026-12-18)
 
-## Requirements to implementation reconciliation
+The 2026-09-30 issue record below is retained as historical design and preflight context; it does not describe the current repository or deployed state. Current implementation includes:
+
+- Vault server role and operations: `roles/vault_server/`, `roles/vault_post_init/`, `roles/vault_platform_credentials/`, `roles/vault_integration/`, `roles/vault_secrets/`, `roles/vault_snapshot_backup/`, and `playbooks/vault-server.yml`, `vault-post-init.yml`, `vault-platform-credentials.yml`, `vault-backup-controller.yml`.
+- Production Vault control plane at `10.0.8.254` with AppRole credential delivery, encrypted Raft snapshot export with verified NAS retrieval, same-day unique retention, and live `uploaded_verified` evidence (see `docs/superpowers/specs/2026-12-15-b04-vault.md` and `docs/superpowers/specs/2026-12-15-defect-acceptance.md`).
+- Grafana/renderer credentials migrated to Vault-sourced tmpfs runtime files (`roles/observability/templates/aihost-observability-secrets.service.j2`), verified live in Wave 2 W2-001; legacy plaintext renderer token retired.
+- Synthetic QEMU Vault Raft restore with policy/auth/audit verification passed in disposable fixtures. Production clean-VM restore/unseal ceremony remains an open EPQ-06 item (see `docs/superpowers/specs/2026-12-18-epq-gap-assessment.md` and `docs/superpowers/specs/2026-12-15-defect-acceptance.md`).
+
+Historical status (2026-09-30): operator authorization for production installation and integration was provided on 2026-09-30. Vault 2.1.1 was installed and running, but at that time its store was initialized and sealed without a retained unseal share or root token after a bootstrap parsing failure and had not issued workload credentials. The dated preflight and recovery decision are in the [infrastructure preflight](issue-4-infrastructure-preflight-20260930.md).
+
+## Requirements to implementation reconciliation (historical, 2026-09-30)
 
 | Requirement | Repository evidence | Finding |
 |---|---|---|
@@ -189,7 +193,7 @@ operations and the client integration does not satisfy server deployment
 [init](https://developer.hashicorp.com/vault/docs/commands/operator/init),
 [AppRole](https://developer.hashicorp.com/vault/docs/auth/approle)).
 
-## Changes in this branch
+## Changes at issue time (historical; superseded by current roles above)
 
 - Added `roles/vault_server/`: explicit approval gate, pinned binary download
   with checksum, dedicated service identity, restrictive directories, externally

@@ -1,0 +1,408 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aihost.local/schemas/system-spec.schema.json",
+  "title": "AIHost EPQ-01 Authoritative System Specification",
+  "description": "Authoritative production system specification (EPQ-01).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "spec_id",
+    "spec_revision",
+    "status",
+    "release_binding",
+    "platform_baseline",
+    "hardware_profiles",
+    "hosts",
+    "engines",
+    "models",
+    "workers",
+    "pools",
+    "routes",
+    "model_aliases",
+    "api_capabilities",
+    "security_boundaries",
+    "unsupported_configurations",
+    "requalification_triggers"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "spec_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+    "spec_revision": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["draft", "active", "superseded"] },
+    "release_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["baseline_commit", "release_manifest_digest"],
+      "properties": {
+        "baseline_commit": { "$ref": "#/$defs/git_sha" },
+        "release_manifest_digest": {
+          "oneOf": [
+            { "$ref": "#/$defs/sha256" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "platform_baseline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["platform_release", "platform_codename", "production_os", "kernel_minimum"],
+      "properties": {
+        "platform_release": { "type": "string" },
+        "platform_codename": { "type": "string" },
+        "production_os": { "type": "string" },
+        "kernel_minimum": { "type": "string" }
+      }
+    },
+    "hardware_profiles": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/$defs/hardware_profile" }
+    },
+    "hosts": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/$defs/host" }
+    },
+    "engines": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/$defs/engine" }
+    },
+    "models": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/$defs/model" }
+    },
+    "workers": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/$defs/worker" }
+    },
+    "pools": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/$defs/pool" }
+    },
+    "routes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/route" }
+      }
+    },
+    "model_aliases": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": { "$ref": "#/$defs/alias" }
+      }
+    },
+    "api_capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["endpoints", "streaming", "tools", "structured_output", "reasoning", "unsupported"],
+      "properties": {
+        "endpoints": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "streaming": { "type": "object", "additionalProperties": true },
+        "tools": { "type": "object", "additionalProperties": true },
+        "structured_output": { "type": "object", "additionalProperties": true },
+        "reasoning": { "type": "object", "additionalProperties": true },
+        "unsupported": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+      }
+    },
+    "security_boundaries": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin_policy", "worker_access", "client_scopes", "guardrails", "secrets"],
+      "properties": {
+        "origin_policy": { "type": "object", "additionalProperties": true },
+        "worker_access": { "type": "object", "additionalProperties": true },
+        "client_scopes": { "type": "object", "additionalProperties": true },
+        "guardrails": { "type": "object", "additionalProperties": true },
+        "secrets": { "type": "object", "additionalProperties": true }
+      }
+    },
+    "unsupported_configurations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "rule", "enforced_by", "reason"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "rule": { "type": "string", "minLength": 1 },
+          "enforced_by": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+          "reason": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "requalification_triggers": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/trigger" }
+    }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "prefixed_sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "git_sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "hardware_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "profile_sha256",
+        "qualification_status",
+        "platform",
+        "cpu",
+        "gpu",
+        "memory",
+        "pcie",
+        "firmware"
+      ],
+      "properties": {
+        "path": { "type": "string" },
+        "profile_sha256": { "$ref": "#/$defs/sha256" },
+        "qualification_status": { "enum": ["commissioned", "qualified", "uncommissioned", "retired"] },
+        "platform": {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["manufacturer", "product_family", "machine_type_model"]
+        },
+        "cpu": { "type": "object", "additionalProperties": true },
+        "gpu": { "type": "object", "additionalProperties": true },
+        "memory": { "type": "object", "additionalProperties": true },
+        "pcie": { "type": "object", "additionalProperties": true },
+        "firmware": { "type": "object", "additionalProperties": true }
+      }
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ansible_host",
+        "inventory_groups",
+        "lifecycle",
+        "hardware_profile",
+        "platform_release",
+        "platform_codename",
+        "node_roles",
+        "capabilities",
+        "features"
+      ],
+      "properties": {
+        "ansible_host": { "type": ["string", "null"] },
+        "inventory_groups": { "type": "array", "items": { "type": "string" } },
+        "lifecycle": { "enum": ["active_production", "uncommissioned", "supporting", "observability"] },
+        "hardware_profile": { "type": ["string", "null"] },
+        "platform_release": { "type": ["string", "null"] },
+        "platform_codename": { "type": ["string", "null"] },
+        "node_roles": { "type": "object", "additionalProperties": true },
+        "capabilities": { "type": "object", "additionalProperties": true },
+        "features": { "type": "object", "additionalProperties": true },
+        "gateway": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "release_id",
+            "release_dir",
+            "local_port",
+            "remote_host",
+            "remote_port",
+            "local_listener_mode",
+            "tls_sans",
+            "allowed_client_cidrs"
+          ],
+          "properties": {
+            "release_id": { "type": "string", "pattern": "^[a-z0-9-]+-sha256-[0-9a-f]{64}$" },
+            "release_dir": { "type": "string", "minLength": 1 },
+            "local_port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+            "remote_host": { "type": "string" },
+            "remote_port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+            "local_listener_mode": { "enum": ["local", "remote"] },
+            "tls_sans": { "type": "array", "items": { "type": "string" } },
+            "allowed_client_cidrs": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "engine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lifecycle",
+        "type",
+        "version_or_revision",
+        "runtime_digest",
+        "adapter",
+        "supported_features",
+        "unsupported_features"
+      ],
+      "properties": {
+        "lifecycle": { "enum": ["active", "retired"] },
+        "type": {
+          "enum": [
+            "llama.cpp-sycl",
+            "llama.cpp-hip",
+            "llama.cpp-vulkan",
+            "strata",
+            "hrx-loom",
+            "vllm-xpu",
+            "gufo"
+          ]
+        },
+        "version_or_revision": { "type": "string", "minLength": 1 },
+        "runtime_digest": { "$ref": "#/$defs/prefixed_sha256" },
+        "binary_sha256": { "$ref": "#/$defs/sha256" },
+        "adapter": { "type": "string", "minLength": 1 },
+        "supported_features": { "type": "array", "items": { "type": "string" } },
+        "unsupported_features": { "type": "array", "items": { "type": "string" } },
+        "metrics_path": { "type": "string" }
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lifecycle",
+        "served_name",
+        "artifact_paths",
+        "artifact_sha256",
+        "quantization",
+        "source_repo",
+        "source_revision",
+        "context_length",
+        "max_concurrency",
+        "reasoning_budget",
+        "answer_allowance",
+        "capabilities",
+        "qualification"
+      ],
+      "properties": {
+        "lifecycle": { "enum": ["active", "retired"] },
+        "served_name": { "type": "string", "minLength": 1 },
+        "artifact_paths": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "artifact_sha256": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/sha256" }
+        },
+        "quantization": { "type": "string" },
+        "source_repo": { "type": "string", "minLength": 1 },
+        "source_revision": { "type": "string", "minLength": 1 },
+        "context_length": { "type": "integer", "minimum": 1 },
+        "max_concurrency": { "type": "integer", "minimum": 1 },
+        "reasoning_budget": { "type": ["integer", "null"], "minimum": 0 },
+        "answer_allowance": { "type": "integer", "minimum": 1 },
+        "capabilities": { "type": "array", "items": { "type": "string" } },
+        "qualification": {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["status", "evidence_ids"]
+        }
+      }
+    },
+    "worker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "host",
+        "lifecycle",
+        "pool",
+        "engine",
+        "model_id",
+        "public_model_id",
+        "state",
+        "gpu_assignment",
+        "context_limit",
+        "max_concurrency",
+        "artifact_digest",
+        "runtime_image_digest",
+        "revision",
+        "reasoning_budget",
+        "endpoint",
+        "capabilities",
+        "valid_until"
+      ],
+      "properties": {
+        "host": { "type": "string" },
+        "lifecycle": { "enum": ["active", "retired"] },
+        "pool": { "type": "string" },
+        "engine": { "type": "string" },
+        "model_id": { "type": "string" },
+        "public_model_id": { "type": "string" },
+        "state": { "enum": ["running", "stopped", "candidate"] },
+        "gpu_assignment": { "type": "array", "items": { "type": "string" } },
+        "context_limit": { "type": "integer", "minimum": 1 },
+        "max_concurrency": { "type": "integer", "minimum": 1 },
+        "artifact_digest": { "$ref": "#/$defs/prefixed_sha256" },
+        "runtime_image_digest": { "$ref": "#/$defs/prefixed_sha256" },
+        "revision": { "type": "string", "minLength": 1 },
+        "reasoning_budget": { "type": ["integer", "null"], "minimum": 0 },
+        "endpoint": { "type": "string", "minLength": 1 },
+        "capabilities": { "type": "array", "items": { "type": "string" } },
+        "valid_until": { "type": "string", "format": "date" },
+        "evidence_ids": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "pool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host", "workers", "context_limit", "max_concurrency", "fallback"],
+      "properties": {
+        "host": { "type": "string" },
+        "workers": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "context_limit": { "type": "integer", "minimum": 1 },
+        "max_concurrency": { "type": "integer", "minimum": 1 },
+        "fallback": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "route": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["id", "match", "pool"],
+      "properties": {
+        "id": { "type": "string" },
+        "match": { "type": "object" },
+        "pool": { "type": "string" },
+        "fallback": { "type": "array", "items": { "type": "string" } },
+        "reasoning": { "type": "object" }
+      }
+    },
+    "alias": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["pool", "reasoning"],
+      "properties": {
+        "pool": { "type": "string" },
+        "reasoning": { "type": "object" }
+      }
+    },
+    "trigger": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "condition", "paths"],
+      "properties": {
+        "type": {
+          "enum": [
+            "release_change",
+            "config_change",
+            "engine_change",
+            "model_change",
+            "hardware_change",
+            "policy_change",
+            "drift_detected",
+            "time_expiry",
+            "incident",
+            "schema_change"
+          ]
+        },
+        "condition": { "type": "string", "minLength": 1 },
+        "paths": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}
