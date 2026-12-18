@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "A machine-verifiable assurance case records release-bound claims, detects stale evidence, and refuses release unless all claims are verified.",
   "claim_id": "EPQ-16",
-  "config_digest": "5637c1ea0b132d23aac1656338bb1017352e39ea0ef6fc91bd81fedbfea5deba",
+  "config_digest": "ca09ebe5ff8ceab3ce406b12ca74896f6bffce14925e01c6165229098218c2fd",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -31,15 +31,15 @@
       "evidence_id": "EPQ-16-E03",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "b95672100685c855a2e4c697c208fb116ce7f858e31ebd5df46b85161c6928e0"
+      "sha256": "ea783499564eb8afd94f5b7cdf98f498b6fd0b71da322210c1fd00a96d35e127"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-16-E04",
-      "path": "evidence/releases/aihost-wave4-evidence-bound-sha256-7146226b66b801bc222e100b133e36835c5faee504cd572996029f4ddb663af9/release-manifest.json",
+      "path": "evidence/releases/aihost-wave5-obs-enterprise-ops-sha256-faf383d0e95164db67bdc5cac1f82929ee9d4ea0b7b91d8735bacb6e68a92835/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "b3864c06eed65eb6d0ceb64422cf11f09e0a0ef356f0910a2be2cb459ed2d7bc"
+      "sha256": "4ed364494919b58da740b5607cf26e5835f71c6e41601e9da972603efcb0b553"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -55,7 +55,7 @@
       "evidence_id": "EPQ-16-E06",
       "path": "assurance/EPQ-1.0-tracker.json",
       "scope": "source",
-      "sha256": "35abb0b3b45948ad1f0e28746cee1c247d1645d460f856eb39b88a3330b405d2"
+      "sha256": "3cc00ec56471ec07a0c604a4db7ca28bc531ac9b10834bd310c4bf0031a0fe9d"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -63,7 +63,7 @@
       "evidence_id": "EPQ-16-E07",
       "path": "docs/assurance/EPQ-1.0-tracker.md",
       "scope": "source",
-      "sha256": "fce14bdcae69d11e028545ed32c25f4517c91594b17e105c71b734c8430a9e40"
+      "sha256": "35fba5854d434d17c01c8f762d4c663eb153b56e065bc332f468726c3df8db5a"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -71,7 +71,7 @@
       "evidence_id": "EPQ-16-E08",
       "path": "assurance/evidence/release-verifier-output.json",
       "scope": "ci",
-      "sha256": "053509dfb53905d27e428817fc35e82db5beccd92521dfa0cfd578122da52cc1"
+      "sha256": "6ffd357e41a1a5d0faec23efe0e14379b532e0f0743d46d08b99886c8b00a51e"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -83,7 +83,7 @@
       "sha256": "565b16442786eb308adf96819a81e4eab8f62ef7136e27129ff58b2f30087080"
     }
   ],
-  "evidence_digest": "9b1bfd065ab226698f156e0d3a5e9c85c1e5580aba000f8390b98cf8789ed7fb",
+  "evidence_digest": "bba9d26b874f4597c3c8ef2a4ce34fe4ecb53500e10580579c9bedb61b6a73bc",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -91,8 +91,8 @@
   },
   "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.",
   "release": {
-    "commit": "28d1ebbd01c19df368426b9907395f198923bf54",
-    "release_manifest_digest": "09f6aa0a0ee46931cbf4dc33ad420612cc96c9a1af529de6c4d5bc2d01c6c11f",
+    "commit": "c624c61b0807ea33a83735d77c549df3b9002782",
+    "release_manifest_digest": "9e5ee2b2c13e0657992c9bd484d795c04842e15fca715b2f9781d2c55164b271",
     "system_spec_digest": "b4cf84bff8fddd8d020747544497b9f0453c14c03ca83a0285cae4de2b6e62dd",
     "version": "2026-12-18.1"
   },
@@ -160,7 +160,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "9bc7c9d56459981f2746f885bf74effd168c0e5a1e3b9357773d9d32e2c5316d",
+    "verification_digest": "d7a5231d162a8f90efe0ef7c87e16dcf7e6bc30743536b3d14e5b929357cc1c0",
     "verifier": ".venv/bin/python scripts/assurance_case.py validate && .venv/bin/python scripts/assurance_case.py verify && .venv/bin/python scripts/assurance_case.py render-tracker"
   },
   "work_package": "EPQ-16"

@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Incident response and bounded automated remediation have verified escalation, runbooks and release-bound drill evidence.",
   "claim_id": "EPQ-11",
-  "config_digest": "5637c1ea0b132d23aac1656338bb1017352e39ea0ef6fc91bd81fedbfea5deba",
+  "config_digest": "ca09ebe5ff8ceab3ce406b12ca74896f6bffce14925e01c6165229098218c2fd",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -72,15 +72,15 @@
       "evidence_id": "EPQ-11-E08",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "b95672100685c855a2e4c697c208fb116ce7f858e31ebd5df46b85161c6928e0"
+      "sha256": "ea783499564eb8afd94f5b7cdf98f498b6fd0b71da322210c1fd00a96d35e127"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-11-E09",
-      "path": "evidence/releases/aihost-wave4-evidence-bound-sha256-7146226b66b801bc222e100b133e36835c5faee504cd572996029f4ddb663af9/release-manifest.json",
+      "path": "evidence/releases/aihost-wave5-obs-enterprise-ops-sha256-faf383d0e95164db67bdc5cac1f82929ee9d4ea0b7b91d8735bacb6e68a92835/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "b3864c06eed65eb6d0ceb64422cf11f09e0a0ef356f0910a2be2cb459ed2d7bc"
+      "sha256": "4ed364494919b58da740b5607cf26e5835f71c6e41601e9da972603efcb0b553"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -107,7 +107,7 @@
       "sha256": "64e2bd48f634c38a43ebcbc0a37f518c06651967b63829e7f4509693dce411f9"
     }
   ],
-  "evidence_digest": "349701e85c292a6e59ed60a385afbfe17bc3090012cc7c5c185dfa568ded5112",
+  "evidence_digest": "cf89e4fd0b175a8aa0dbdf2ddc6ff04b2e48a7c553ab05646b82ab090250f2d2",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -115,8 +115,8 @@
   },
   "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.\nScope: bounded in-process AIOps drill (4 operations) covering authenticated webhook ingestion -> RCA/episodic memory lookup -> remediating -> verifying -> closed with dual-signal verification; 48/48 production alerts carry runbook hints; 13/15 AIOps causes map to production alerts (gpu_driver_fault and cert_or_attestation_expiring reported uncovered). Notification boundary is the single-organization controller incident journal + Alertmanager + authenticated gateway webhook; external paging is intentionally unconfigured and no out-of-band delivery is claimed.",
   "release": {
-    "commit": "28d1ebbd01c19df368426b9907395f198923bf54",
-    "release_manifest_digest": "09f6aa0a0ee46931cbf4dc33ad420612cc96c9a1af529de6c4d5bc2d01c6c11f",
+    "commit": "c624c61b0807ea33a83735d77c549df3b9002782",
+    "release_manifest_digest": "9e5ee2b2c13e0657992c9bd484d795c04842e15fca715b2f9781d2c55164b271",
     "system_spec_digest": "b4cf84bff8fddd8d020747544497b9f0453c14c03ca83a0285cae4de2b6e62dd",
     "version": "2026-12-18.1"
   },
@@ -185,7 +185,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "2be36964fd368b32d224574e56471761c24fb45f183ec928d172b2f06b05d2dd",
+    "verification_digest": "3640df017053ca9167073faef351240ffbd5233bb9796640cd5effa8fe7281a3",
     "verifier": ".venv/bin/pytest tests/test_aiops_safety.py -q --tb=short"
   },
   "work_package": "EPQ-11"

@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Infrastructure and configuration are versioned, idempotent, drift-checked and bound to an approved release snapshot.",
   "claim_id": "EPQ-03",
-  "config_digest": "5637c1ea0b132d23aac1656338bb1017352e39ea0ef6fc91bd81fedbfea5deba",
+  "config_digest": "ca09ebe5ff8ceab3ce406b12ca74896f6bffce14925e01c6165229098218c2fd",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -73,15 +73,15 @@
       "evidence_id": "EPQ-03-E08",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "b95672100685c855a2e4c697c208fb116ce7f858e31ebd5df46b85161c6928e0"
+      "sha256": "ea783499564eb8afd94f5b7cdf98f498b6fd0b71da322210c1fd00a96d35e127"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-03-E09",
-      "path": "evidence/releases/aihost-wave4-evidence-bound-sha256-7146226b66b801bc222e100b133e36835c5faee504cd572996029f4ddb663af9/release-manifest.json",
+      "path": "evidence/releases/aihost-wave5-obs-enterprise-ops-sha256-faf383d0e95164db67bdc5cac1f82929ee9d4ea0b7b91d8735bacb6e68a92835/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "b3864c06eed65eb6d0ceb64422cf11f09e0a0ef356f0910a2be2cb459ed2d7bc"
+      "sha256": "4ed364494919b58da740b5607cf26e5835f71c6e41601e9da972603efcb0b553"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -100,7 +100,7 @@
       "sha256": "5d3e3905591dcc9e8615c5eb0bfd6a780f05672eb7afb8dd1e696afa70fc62cd"
     }
   ],
-  "evidence_digest": "baa76944a3336b6a28adb46cdb864591e55d56caf944c886e2d4373ca8c3dab5",
+  "evidence_digest": "982628fa711d085cdfc862b474a364f340827d79759435594f093ad48e912cb0",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -108,8 +108,8 @@
   },
   "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.\nScope: snapshot_guard verifies the approved snapshot and the signed release manifest digest against the system-spec release_binding over the controller checkout (unit tests and template rendering); drift-check --check --diff reported no_drift with zero changed tasks on both active hosts. The reconcile timer remains disabled on hosts until an operator deploys the role.",
   "release": {
-    "commit": "28d1ebbd01c19df368426b9907395f198923bf54",
-    "release_manifest_digest": "09f6aa0a0ee46931cbf4dc33ad420612cc96c9a1af529de6c4d5bc2d01c6c11f",
+    "commit": "c624c61b0807ea33a83735d77c549df3b9002782",
+    "release_manifest_digest": "9e5ee2b2c13e0657992c9bd484d795c04842e15fca715b2f9781d2c55164b271",
     "system_spec_digest": "b4cf84bff8fddd8d020747544497b9f0453c14c03ca83a0285cae4de2b6e62dd",
     "version": "2026-12-18.1"
   },
@@ -177,7 +177,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "793d63ad8131529492cf4013f164e19d958ddaa9835229719af9cb36fd8b62bc",
+    "verification_digest": "81606c809f52433aad1c377839cc8bff0998b6e429669fa1a3407a8724a7c9e7",
     "verifier": ".venv/bin/pytest tests/test_reconcile_reload_gates.py tests/test_wave2_batch3.py -q --tb=short"
   },
   "work_package": "EPQ-03"

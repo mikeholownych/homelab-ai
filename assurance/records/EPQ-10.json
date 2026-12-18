@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Metrics, logs, traces, dashboards and alerts are generated as code, verified live, and recorded as release-bound evidence.",
   "claim_id": "EPQ-10",
-  "config_digest": "5637c1ea0b132d23aac1656338bb1017352e39ea0ef6fc91bd81fedbfea5deba",
+  "config_digest": "ca09ebe5ff8ceab3ce406b12ca74896f6bffce14925e01c6165229098218c2fd",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -31,7 +31,7 @@
       "evidence_id": "EPQ-10-E03",
       "path": "observability/tools/build_dashboards.py",
       "scope": "source",
-      "sha256": "23f146bff64a38f81c3e5d37998f5b4df2d1e68157ae1d93bfa78dea7e732f01"
+      "sha256": "8e79ff1ac943d54e9fa830924a746e0074bb76db9a4e9de593272af6942da006"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -47,7 +47,7 @@
       "evidence_id": "EPQ-10-E05",
       "path": "roles/observability/templates/aihost-host-overview.json.j2",
       "scope": "rendered-ansible",
-      "sha256": "8578dbc83ea6601e910008e22054b9979367f67c9171e71215a174858030668f"
+      "sha256": "29524102665d11a03616a27c8872771ba9080ad10462f98f5c6183b310b6dafc"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -55,7 +55,7 @@
       "evidence_id": "EPQ-10-E06",
       "path": "roles/observability/templates/aihost-inference.json.j2",
       "scope": "rendered-ansible",
-      "sha256": "6cf0e3fb37e95bd44d2e9793314eaf6cb826bfc96f05ee23e99e1fa320d22d3b"
+      "sha256": "c7af0710fd13d61c5dbe6d36e457da13b280164ae00ba2d3647eb945261084e7"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -63,7 +63,7 @@
       "evidence_id": "EPQ-10-E07",
       "path": "roles/observability/templates/aihost-host.json.j2",
       "scope": "rendered-ansible",
-      "sha256": "0734d21f628b595678704f0fbfa8464919364172c261593d7c57e044867ff61d"
+      "sha256": "b5be6b33ec4598db0135a5e02d64d70e0a630eb2f5721d0ec7a9753987d73d27"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -71,12 +71,36 @@
       "evidence_id": "EPQ-10-E08",
       "path": "roles/observability/templates/observability-stack-health.json.j2",
       "scope": "rendered-ansible",
-      "sha256": "9991fa9c1a49ead1ca372c5c0b625584d68a1390e500ce0376a652aba842f659"
+      "sha256": "19d99fb870b9f15af33e1bf4ffab6fcbbb1711e5a008a5754b69d4fc345f5137"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-10-E09",
+      "path": "roles/observability/templates/aihost-slo-executive.json.j2",
+      "scope": "rendered-ansible",
+      "sha256": "2f024e2ab5b0d5720a94432282eb7ffa8b2202659175c990cf4b01448cdf19a5"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E10",
+      "path": "roles/observability/templates/aihost-security-compliance.json.j2",
+      "scope": "rendered-ansible",
+      "sha256": "34785078f7685742a722a2aeebd9433385463aafafcc522bdfeec5756e193661"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E11",
+      "path": "scripts/aihost-posture-exporter",
+      "scope": "source",
+      "sha256": "acd1c41453ea00ddfcb060f7cedbc6e69a9da6a5e9c1d4bd896b9a85b125b006"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E12",
       "path": "docs/observability-wave2-verification.md",
       "scope": "source",
       "sha256": "d548ac9cb668b0c9257a8f9c6d45073ff80d42ffb7f8e57061c5e887b08efced"
@@ -84,63 +108,63 @@
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
-      "evidence_id": "EPQ-10-E10",
+      "evidence_id": "EPQ-10-E13",
       "path": "scripts/epq_observability_snapshot.py",
       "scope": "source",
-      "sha256": "1bfed89a90ae06571afac476024cb0a561fc8e3e0d405ca875ce684867c03e6d"
-    },
-    {
-      "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave4-evidence-bound",
-      "evidence_id": "EPQ-10-E11",
-      "path": "spec/aihost-system.spec.yml",
-      "scope": "source",
-      "sha256": "b95672100685c855a2e4c697c208fb116ce7f858e31ebd5df46b85161c6928e0"
-    },
-    {
-      "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave4-evidence-bound",
-      "evidence_id": "EPQ-10-E12",
-      "path": "evidence/releases/aihost-wave4-evidence-bound-sha256-7146226b66b801bc222e100b133e36835c5faee504cd572996029f4ddb663af9/release-manifest.json",
-      "scope": "independent-review",
-      "sha256": "b3864c06eed65eb6d0ceb64422cf11f09e0a0ef356f0910a2be2cb459ed2d7bc"
-    },
-    {
-      "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave4-evidence-bound",
-      "command": ".venv/bin/pytest tests/test_observability_as_code.py -q --tb=short",
-      "evidence_id": "EPQ-10-E13",
-      "path": "tests/test_observability_as_code.py",
-      "scope": "local-test",
-      "sha256": "af4cfbcccb4f69e36f27c37aff7bc1c26cf9ed325a042d7ab4963227d3606d31"
+      "sha256": "d933a648e2bd5ad373a9169ce4eeca78f81a5b5aa9101fe457784c7ffdd5dcb5"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-10-E14",
-      "path": "assurance/evidence/epq-10-observability-snapshot.json",
-      "scope": "live-probe",
-      "sha256": "767242392412fa09598873c8884045e1e412df2fe9510e374ad639f0db62d1f4"
+      "path": "spec/aihost-system.spec.yml",
+      "scope": "source",
+      "sha256": "ea783499564eb8afd94f5b7cdf98f498b6fd0b71da322210c1fd00a96d35e127"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-10-E15",
+      "path": "evidence/releases/aihost-wave5-obs-enterprise-ops-sha256-faf383d0e95164db67bdc5cac1f82929ee9d4ea0b7b91d8735bacb6e68a92835/release-manifest.json",
+      "scope": "independent-review",
+      "sha256": "4ed364494919b58da740b5607cf26e5835f71c6e41601e9da972603efcb0b553"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "command": ".venv/bin/pytest tests/test_observability_as_code.py -q --tb=short",
+      "evidence_id": "EPQ-10-E16",
+      "path": "tests/test_observability_as_code.py",
+      "scope": "local-test",
+      "sha256": "4a437971d5796797b58a774e4b7f9cca688c0426da73b0df510963a103be1391"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E17",
+      "path": "assurance/evidence/epq-10-observability-snapshot.json",
+      "scope": "live-probe",
+      "sha256": "9dfcf8d9f9f9ef6662ccff79b2f4495e2199fc77f821c2b06eb7ef21bb09c095"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E18",
       "path": ".github/workflows/fast-gate.yml",
       "scope": "ci",
       "sha256": "8536d54e410f548c996860198f2b8e8be4f0d1944dfcee19d33248d978de5887"
     }
   ],
-  "evidence_digest": "b3a0b4fcf01788d53f2ef53b6d0131b238db955e0623a0610ce4b2362dc57dc2",
+  "evidence_digest": "04ad2dfdb539c4cfd7667a86c927edec53dc2656ec5368bcc03382f965a1baa6",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.\nScope: release-bound live snapshot binds the 77-rule and four-dashboard hashes with deployed parity, promtool check/test exit 0, core 10/10 live scrape targets up (11/11 including Alertmanager), vmalert 77 rules healthy with 0 firing/pending alerts and Alertmanager 0.35.1 ready with 0 active alerts; spec declares target SLOs and maps all 48 alerts to an SLO. AihostGatewayMetricsScrapeFailed is not firing in this capture.",
+  "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.\nScope: release-bound live snapshot binds the 77-rule and six-dashboard hashes with deployed parity, promtool check/test exit 0, core 10/10 live scrape targets up (11/11 including Alertmanager), vmalert 77 rules healthy with 0 firing/pending alerts and Alertmanager 0.35.1 ready with 0 active alerts; spec declares target SLOs and maps all 48 alerts to an SLO. AihostGatewayMetricsScrapeFailed is not firing in this capture. The six dashboards include the SLO executive and security/compliance views backed by the lightweight posture exporter.",
   "release": {
-    "commit": "28d1ebbd01c19df368426b9907395f198923bf54",
-    "release_manifest_digest": "09f6aa0a0ee46931cbf4dc33ad420612cc96c9a1af529de6c4d5bc2d01c6c11f",
+    "commit": "c624c61b0807ea33a83735d77c549df3b9002782",
+    "release_manifest_digest": "9e5ee2b2c13e0657992c9bd484d795c04842e15fca715b2f9781d2c55164b271",
     "system_spec_digest": "b4cf84bff8fddd8d020747544497b9f0453c14c03ca83a0285cae4de2b6e62dd",
     "version": "2026-12-18.1"
   },
@@ -210,7 +234,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "a272ef0c4322b7327416ba844110b06102aef161de118abd7747d8fd50f50e60",
+    "verification_digest": "c92bd15d9fa968b2d76d5c2861faa45ed899384b4a4290628460c98303293f5e",
     "verifier": ".venv/bin/pytest tests/test_observability_as_code.py -q --tb=short"
   },
   "work_package": "EPQ-10"

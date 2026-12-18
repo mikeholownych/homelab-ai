@@ -1,55 +1,75 @@
 {
-  "baseline_head": "28d1ebbd01c19df368426b9907395f198923bf54",
+  "baseline_head": "c624c61b0807ea33a83735d77c549df3b9002782",
   "dashboards": {
-    "all_four_match": true,
+    "all_four_match": false,
+    "all_six_match": true,
+    "dashboard_count": 6,
     "deployed_sha256": {
-      "aihost-host-overview.json": "763f12cbf2e6898ba407c84d53f7be52770677dcc38e684cd35614b44c1b014f",
-      "aihost-host.json": "cfb22220537f5c902ef97c002677a52d5f4103c7f4ab8fbbb4b479dea7cee6fa",
-      "aihost-inference.json": "4f3c385a60b6ac765233d2baf41582d358fb96544ea09cb5ac751e0568c846f8",
-      "observability-stack-health.json": "5f791a78ce0506cc1f0bc3c2f892a7c71073672309cc95c2f40d5c81bd985c46"
+      "aihost-host-overview.json": "92395e4cc4bf42608029f13050806eed727e3e903da6241a3794cf43557ba659",
+      "aihost-host.json": "d65ad49cf57e8f9991875eaea526e1449e0b5957369e8e93d04bf08a22f3f919",
+      "aihost-inference.json": "18d1bb81fcea0ac0bcd8ec36bf8486b29029b2e034a5ab9772e94c56b657d4f1",
+      "aihost-security-compliance.json": "cdd3534ad139da847d20a6ba95816d790fa2f03174032e2f0744f2aa5fdef295",
+      "aihost-slo-executive.json": "e9b6d03275dbd323be910ed27cf931ec47e3f7d05b6c56472c5c761baa448e5c",
+      "observability-stack-health.json": "120251752de0fb16fe169f6b255e3e045760bb845641cbdf730ffe2f3607e3f7"
     },
     "parity": {
       "aihost-host-overview.json": {
-        "deployed_sha256": "763f12cbf2e6898ba407c84d53f7be52770677dcc38e684cd35614b44c1b014f",
+        "deployed_sha256": "92395e4cc4bf42608029f13050806eed727e3e903da6241a3794cf43557ba659",
         "match": true,
-        "rendered_template_sha256": "763f12cbf2e6898ba407c84d53f7be52770677dcc38e684cd35614b44c1b014f",
-        "template_sha256": "8578dbc83ea6601e910008e22054b9979367f67c9171e71215a174858030668f"
+        "rendered_template_sha256": "92395e4cc4bf42608029f13050806eed727e3e903da6241a3794cf43557ba659",
+        "template_sha256": "29524102665d11a03616a27c8872771ba9080ad10462f98f5c6183b310b6dafc"
       },
       "aihost-host.json": {
-        "deployed_sha256": "cfb22220537f5c902ef97c002677a52d5f4103c7f4ab8fbbb4b479dea7cee6fa",
+        "deployed_sha256": "d65ad49cf57e8f9991875eaea526e1449e0b5957369e8e93d04bf08a22f3f919",
         "match": true,
-        "rendered_template_sha256": "cfb22220537f5c902ef97c002677a52d5f4103c7f4ab8fbbb4b479dea7cee6fa",
-        "template_sha256": "0734d21f628b595678704f0fbfa8464919364172c261593d7c57e044867ff61d"
+        "rendered_template_sha256": "d65ad49cf57e8f9991875eaea526e1449e0b5957369e8e93d04bf08a22f3f919",
+        "template_sha256": "b5be6b33ec4598db0135a5e02d64d70e0a630eb2f5721d0ec7a9753987d73d27"
       },
       "aihost-inference.json": {
-        "deployed_sha256": "4f3c385a60b6ac765233d2baf41582d358fb96544ea09cb5ac751e0568c846f8",
+        "deployed_sha256": "18d1bb81fcea0ac0bcd8ec36bf8486b29029b2e034a5ab9772e94c56b657d4f1",
         "match": true,
-        "rendered_template_sha256": "4f3c385a60b6ac765233d2baf41582d358fb96544ea09cb5ac751e0568c846f8",
-        "template_sha256": "6cf0e3fb37e95bd44d2e9793314eaf6cb826bfc96f05ee23e99e1fa320d22d3b"
+        "rendered_template_sha256": "18d1bb81fcea0ac0bcd8ec36bf8486b29029b2e034a5ab9772e94c56b657d4f1",
+        "template_sha256": "c7af0710fd13d61c5dbe6d36e457da13b280164ae00ba2d3647eb945261084e7"
+      },
+      "aihost-security-compliance.json": {
+        "deployed_sha256": "cdd3534ad139da847d20a6ba95816d790fa2f03174032e2f0744f2aa5fdef295",
+        "match": true,
+        "rendered_template_sha256": "cdd3534ad139da847d20a6ba95816d790fa2f03174032e2f0744f2aa5fdef295",
+        "template_sha256": "34785078f7685742a722a2aeebd9433385463aafafcc522bdfeec5756e193661"
+      },
+      "aihost-slo-executive.json": {
+        "deployed_sha256": "e9b6d03275dbd323be910ed27cf931ec47e3f7d05b6c56472c5c761baa448e5c",
+        "match": true,
+        "rendered_template_sha256": "e9b6d03275dbd323be910ed27cf931ec47e3f7d05b6c56472c5c761baa448e5c",
+        "template_sha256": "2f024e2ab5b0d5720a94432282eb7ffa8b2202659175c990cf4b01448cdf19a5"
       },
       "observability-stack-health.json": {
-        "deployed_sha256": "5f791a78ce0506cc1f0bc3c2f892a7c71073672309cc95c2f40d5c81bd985c46",
+        "deployed_sha256": "120251752de0fb16fe169f6b255e3e045760bb845641cbdf730ffe2f3607e3f7",
         "match": true,
-        "rendered_template_sha256": "5f791a78ce0506cc1f0bc3c2f892a7c71073672309cc95c2f40d5c81bd985c46",
-        "template_sha256": "9991fa9c1a49ead1ca372c5c0b625584d68a1390e500ce0376a652aba842f659"
+        "rendered_template_sha256": "120251752de0fb16fe169f6b255e3e045760bb845641cbdf730ffe2f3607e3f7",
+        "template_sha256": "19d99fb870b9f15af33e1bf4ffab6fcbbb1711e5a008a5754b69d4fc345f5137"
       }
     },
     "rendered_template_sha256": {
-      "aihost-host-overview.json": "763f12cbf2e6898ba407c84d53f7be52770677dcc38e684cd35614b44c1b014f",
-      "aihost-host.json": "cfb22220537f5c902ef97c002677a52d5f4103c7f4ab8fbbb4b479dea7cee6fa",
-      "aihost-inference.json": "4f3c385a60b6ac765233d2baf41582d358fb96544ea09cb5ac751e0568c846f8",
-      "observability-stack-health.json": "5f791a78ce0506cc1f0bc3c2f892a7c71073672309cc95c2f40d5c81bd985c46"
+      "aihost-host-overview.json": "92395e4cc4bf42608029f13050806eed727e3e903da6241a3794cf43557ba659",
+      "aihost-host.json": "d65ad49cf57e8f9991875eaea526e1449e0b5957369e8e93d04bf08a22f3f919",
+      "aihost-inference.json": "18d1bb81fcea0ac0bcd8ec36bf8486b29029b2e034a5ab9772e94c56b657d4f1",
+      "aihost-security-compliance.json": "cdd3534ad139da847d20a6ba95816d790fa2f03174032e2f0744f2aa5fdef295",
+      "aihost-slo-executive.json": "e9b6d03275dbd323be910ed27cf931ec47e3f7d05b6c56472c5c761baa448e5c",
+      "observability-stack-health.json": "120251752de0fb16fe169f6b255e3e045760bb845641cbdf730ffe2f3607e3f7"
     },
     "template_sha256": {
-      "roles/observability/templates/aihost-host-overview.json.j2": "8578dbc83ea6601e910008e22054b9979367f67c9171e71215a174858030668f",
-      "roles/observability/templates/aihost-host.json.j2": "0734d21f628b595678704f0fbfa8464919364172c261593d7c57e044867ff61d",
-      "roles/observability/templates/aihost-inference.json.j2": "6cf0e3fb37e95bd44d2e9793314eaf6cb826bfc96f05ee23e99e1fa320d22d3b",
-      "roles/observability/templates/observability-stack-health.json.j2": "9991fa9c1a49ead1ca372c5c0b625584d68a1390e500ce0376a652aba842f659"
+      "roles/observability/templates/aihost-host-overview.json.j2": "29524102665d11a03616a27c8872771ba9080ad10462f98f5c6183b310b6dafc",
+      "roles/observability/templates/aihost-host.json.j2": "b5be6b33ec4598db0135a5e02d64d70e0a630eb2f5721d0ec7a9753987d73d27",
+      "roles/observability/templates/aihost-inference.json.j2": "c7af0710fd13d61c5dbe6d36e457da13b280164ae00ba2d3647eb945261084e7",
+      "roles/observability/templates/aihost-security-compliance.json.j2": "34785078f7685742a722a2aeebd9433385463aafafcc522bdfeec5756e193661",
+      "roles/observability/templates/aihost-slo-executive.json.j2": "2f024e2ab5b0d5720a94432282eb7ffa8b2202659175c990cf4b01448cdf19a5",
+      "roles/observability/templates/observability-stack-health.json.j2": "19d99fb870b9f15af33e1bf4ffab6fcbbb1711e5a008a5754b69d4fc345f5137"
     }
   },
-  "digest": "96a1277211a1d2cf3e83ed4fa7953e98f9e5ec48de2550fd5646a6cf1dce22ab",
+  "digest": "6bedfad751a03049bc4ab2eb728a1f8aae247a2a9cccac8744701c5de64cf719",
   "evidence_id": "EPQ-WAVE4-OBSERVABILITY-SNAPSHOT",
-  "generated_at": "2026-12-18T16:56:27.268625+00:00",
+  "generated_at": "2026-12-18T21:02:34.483330+00:00",
   "live": {
     "alertmanager": {
       "active_alerts": 0,
@@ -134,7 +154,7 @@
     }
   },
   "ok": true,
-  "release_manifest_digest": "09f6aa0a0ee46931cbf4dc33ad420612cc96c9a1af529de6c4d5bc2d01c6c11f",
+  "release_manifest_digest": "9e5ee2b2c13e0657992c9bd484d795c04842e15fca715b2f9781d2c55164b271",
   "rules": {
     "alert_count": 48,
     "path": "observability/prometheus/rules/aihost.rules.yml",

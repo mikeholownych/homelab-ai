@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Secrets, identity, access control and data-plane isolation are enforced, audited and tied to the authoritative specification.",
   "claim_id": "EPQ-05",
-  "config_digest": "5637c1ea0b132d23aac1656338bb1017352e39ea0ef6fc91bd81fedbfea5deba",
+  "config_digest": "ca09ebe5ff8ceab3ce406b12ca74896f6bffce14925e01c6165229098218c2fd",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -91,15 +91,15 @@
       "evidence_id": "EPQ-05-E10",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "b95672100685c855a2e4c697c208fb116ce7f858e31ebd5df46b85161c6928e0"
+      "sha256": "ea783499564eb8afd94f5b7cdf98f498b6fd0b71da322210c1fd00a96d35e127"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-05-E11",
-      "path": "evidence/releases/aihost-wave4-evidence-bound-sha256-7146226b66b801bc222e100b133e36835c5faee504cd572996029f4ddb663af9/release-manifest.json",
+      "path": "evidence/releases/aihost-wave5-obs-enterprise-ops-sha256-faf383d0e95164db67bdc5cac1f82929ee9d4ea0b7b91d8735bacb6e68a92835/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "b3864c06eed65eb6d0ceb64422cf11f09e0a0ef356f0910a2be2cb459ed2d7bc"
+      "sha256": "4ed364494919b58da740b5607cf26e5835f71c6e41601e9da972603efcb0b553"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -118,7 +118,7 @@
       "sha256": "7fb22810da58c3442c5cc22dfd9a524206118e7f6c54e568d1dc1bb5ac2a413e"
     }
   ],
-  "evidence_digest": "5d27dbb4d60f15bb4b71a66618484f6f6419825d2e91913553a9738d32249493",
+  "evidence_digest": "d0f7d03337a4f19fd5348b65846af199c06eec8d78b89061b66a6bbdb246a640",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -126,8 +126,8 @@
   },
   "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.\nScope: Single-Organization profile key custody and isolation: release trust anchor is public-only fingerprint sha256:c035e8cba4c51bad32dd9a22e53de743b3bf47dc81737b946efe83e222e40aa6, no private signing key tracked, rotation procedure documented; observability runtime secrets are 0600 root:root on tmpfs; access-control matrix is declared in spec and matches runtime scope constants and RBAC tests; isolated Vault restore/unseal verifies protected recovery custody without contacting production Vault.",
   "release": {
-    "commit": "28d1ebbd01c19df368426b9907395f198923bf54",
-    "release_manifest_digest": "09f6aa0a0ee46931cbf4dc33ad420612cc96c9a1af529de6c4d5bc2d01c6c11f",
+    "commit": "c624c61b0807ea33a83735d77c549df3b9002782",
+    "release_manifest_digest": "9e5ee2b2c13e0657992c9bd484d795c04842e15fca715b2f9781d2c55164b271",
     "system_spec_digest": "b4cf84bff8fddd8d020747544497b9f0453c14c03ca83a0285cae4de2b6e62dd",
     "version": "2026-12-18.1"
   },
@@ -198,7 +198,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "bd943e6ab7c55f84952ee89c686a5da507f6e7f60905afb5dd45263488578aad",
+    "verification_digest": "a163dca8f90761643e0cccd95f7029f7fa01772e7c284b1ce13984fc9236b392",
     "verifier": ".venv/bin/pytest tests/test_wave2_rbac.py tests/test_no_secrets.py tests/test_gateway_auth_hardening.py tests/test_vault_contract.py -q --tb=short"
   },
   "work_package": "EPQ-05"
