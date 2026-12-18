@@ -23,3 +23,6 @@ docs/archive/transcripts/
 
 # Local agent configuration
 .codex/
+
+# Local runner lock when invoked with the repository as lock root
+/ansible-snapshot.lock
