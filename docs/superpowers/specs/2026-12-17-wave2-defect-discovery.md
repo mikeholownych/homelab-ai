@@ -3,6 +3,7 @@
 Date: 2026-12-17 UTC
 Baseline: `64ad15feee98c62cfcbdcf9d97885911a00e8cfa` (`obs-wave2-dashboards-verified`, origin/main)
 Mode: discovery only. No source, playbook, config, or live-host state was intentionally modified during this pass. This ledger is the only new artifact.
+Closure status: **all 9/9 Wave 2 findings VERIFIED & CLOSED** (2026-12-18 UTC).
 
 ## Scope and exclusions
 
@@ -154,6 +155,14 @@ Mode: discovery only. No source, playbook, config, or live-host state was intent
 - **Recommended Remediation:** Make check mode truly read-only: gate every `check_mode: false` host-writing task with `not ansible_check_mode`, emit check-mode diffs/checks from in-memory or temporary controller files, or split read-only inspection from evidence-persistence playbook/tag. Add a Molecule/localhost fixture assertion that `--check` leaves host evidence file mtimes/content unchanged.
 - **Verification Gate:** Run `ansible-playbook playbooks/drift-check.yml --check --diff` against a disposable fixture host and assert evidence directories/files are byte-identical before and after; then run on production and confirm no host file/metadata changes; `tests/integration/` check-mode tests and Ansible lint/syntax pass.
 
+- **Status:** VERIFIED & CLOSED (2026-12-18 UTC)
+- **Implementation Commit:** `1e47e2a3aec57d6160043affaf1fbbf9768b075d` (read-only drift-check gating across hardware_inventory, hardware_validation, os_tuning, validation and drift-check; hardware classifier `--no-write`/stdin JSON mode; controller-only check-mode classification; check-mode evidence persistence disabled).
+- **Closure Evidence:**
+  - All filesystem/state writers in the drift-check path are gated on `not ansible_check_mode`; the forced collector commands are read-only, and the hardware classifier in check mode runs with `--no-write` on the controller using stdin profile/observed JSON. No drift-status artifact, tuned-evidence file, validation output, hardware snapshot, or helper install is written in check mode.
+  - Disposable localhost fixture test (`tests/test_wave2_batch3.py`) runs `drift-check.yml --check --diff`, verifies `changed=0`, confirms `no_drift` reporting, and asserts evidence/hardware/tuning directory trees are byte- and mtime-identical; classifier no-write and normal-write modes both covered.
+  - Production verification on `ai-5820-01` and `ai-ms-s1-max-01`: pre-run tree snapshots (files SHA-256/mtime/mode plus directory mtimes) of `/var/lib/local-ai/evidence`, `/var/lib/local-ai/hardware`, `/var/lib/aihost/tuning`, and `/usr/local/libexec`; `ansible-playbook -i inventory/production/hosts.yml playbooks/drift-check.yml --limit ai-5820-01,ai-ms-s1-max-01 --check --diff` completed `ok=47 changed=0 failed=0` (5820, `no_drift`) and `ok=45 changed=0 failed=0` (MS-S1, `blocking_drift` from existing PCIe topology evidence); post-run snapshots were identical on both hosts.
+  - Tests: `tests/test_wave2_batch3.py` -> 6 passed; AIOps/drift/hardware/validation/tuning/operations/GPU-stack suites -> 290 passed; `tests/test_tuning_contract.py tests/test_hardware_inventory_rocm.py` -> 78 passed.
+
 ### W2-008 — AIOps TLS certificate expiry alert is misclassified and has wrong recovery action
 
 - **Severity:** High
@@ -163,6 +172,13 @@ Mode: discovery only. No source, playbook, config, or live-host state was intent
 - **Recommended Remediation:** Normalize alert names by matching both `gatewaycertexpiringsoon` and `certexpiringsoon` (or strip known prefixes before cause matching) and add explicit remediation for TLS cert expiry that invokes the gateway PKI rotate/reload path with ownership/audit guards, or explicitly document/emit a manual-only routing class separate from attestation renewal. Ensure the alert/annotation maps to the correct recovery owner and does not claim attestation renewal for a TLS leaf alert.
 - **Verification Gate:** Unit test feeds `AihostGatewayCertExpiringSoon` through `Correlator.update` and asserts `root_cause=="cert_or_attestation_expiring"`; policy test asserts the TLS cert alert produces the intended cert-renewal action (or explicit manual classification) and never starts qualification-canary for TLS; dry-run `scripts/aiops-remediate` against a synthetic cert incident shows correct expected action/binding; existing `tests/test_aiops.py` and remediation tests pass.
 
+- **Status:** VERIFIED & CLOSED (2026-12-18 UTC)
+- **Implementation Commit:** `1e47e2a3aec57d6160043affaf1fbbf9768b075d` (`tls_cert_expiring` cause and gateway cert alert normalization; explicit `gateway-tls-cert-renewal` operator runbook action; manual-review handling in remediation loop; runbook documentation; gateway release pins `...e07692f2...`).
+- **Closure Evidence:**
+  - `AihostGatewayCertExpiringSoon` (including uppercase AIHost prefix) normalizes to `gatewaycertexpiringsoon` and classifies as distinct `tls_cert_expiring`; `remediation.plan` returns `(<host>, "runbook", "gateway-tls-cert-renewal")`, never `aihost-qualification-canary.service`. Attestation expiry retains its separate `cert_or_attestation_expiring` mapping.
+  - `remediate` records `dry_run` with the explicit action/binding and `manual_review` on apply without dispatching a false mutation; `scripts/aiops-remediate --dry-run` against a synthetic cert incident verifies expected action `ai-5820-01:runbook:gateway-tls-cert-renewal` and binding. Added `docs/operations/gateway-tls-cert-renewal.md` controlled renewal/validation runbook.
+  - Tests: `tests/test_wave2_batch3.py` -> 6 passed including cert classification, action policy, apply-safe manual review, and CLI dry-run binding; `tests/test_aiops.py` passed in the 290-test Batch 3 suite.
+
 ### W2-009 — Peer Loom worker outage is misattributed to the local gateway host in AIOps
 
 - **Severity:** High
@@ -171,3 +187,11 @@ Mode: discovery only. No source, playbook, config, or live-host state was intent
 - **Failure Mode & Blast Radius:** An MS-S1 Loom outage marks both the local MS-S1 worker metric and the T5820 gateway-peer proxy metric unhealthy. Alertmanager produces two `AihostWorkerUnhealthy` alerts; the local one is remediable on MS-S1, but the T5820 peer alert is stored with `host="ai-5820-01"`, `device="ms-s1-hrx-loom-qwen4-peer"`. `remediation.plan` returns `None` for that row (no mapping), while `aiops-rca` runs SSH context checks against T5820 services instead of the actually failing MS-S1 Loom. Result: duplicate incidents/notifications, misleading RCA evidence, and no automated recovery for the peer representation; with multiple simultaneous alerts, manual-review tickets for the same outage can obscure the actionable MS-S1 incident.
 - **Recommended Remediation:** Canonicalize peer-worker identities before incident creation (map `remote_gateway_worker_id`/peer alias to its owning host and local worker ID), filter/deduplicate peer-proxy health alerts when the owning host's local worker alert exists, or explicitly route peer alerts to a distinct cross-host playbook with correct target host/device mapping and remediation mapping for `(PEER, "ms-s1-hrx-loom-qwen4")`. Add correlation test that simultaneous T5820-peer and MS-S1-local alerts collapse to one actionable incident or remain correctly attributed.
 - **Verification Gate:** Synthetic webhook test with both alerts produces correct row host/device mapping and one remediation attempt on MS-S1 `aihost-hrx-loom.service`; `aiops-rca --dry-run` context on peer incident selects MS-S1 units; live/metric fixture test asserts no T5820-only SSH context for a peer-only outage; `tests/test_aiops.py` and `tests/test_orchestrator_runtime.py` pass.
+
+- **Status:** VERIFIED & CLOSED (2026-12-18 UTC)
+- **Implementation Commit:** `1e47e2a3aec57d6160043affaf1fbbf9768b075d` (peer worker canonicalization in `aiops.py`, remediation target resolution, and `aiops-rca`; peer-proxy alert grouping; MS-S1 unit selection).
+- **Closure Evidence:**
+  - Alert correlation canonicalizes `ms-s1-hrx-loom-qwen4-peer` (and MS-S1 `*-peer` aliases) to owning host `ai-ms-s1-max-01` and local worker `ms-s1-hrx-loom-qwen4`; simultaneous T5820 peer-proxy and MS-S1 local `AihostWorkerUnhealthy` alerts collapse into one incident row (`host=ai-ms-s1-max-01`, `device=ms-s1-hrx-loom-qwen4`, `root_cause=worker_unhealthy`).
+  - Remediation target resolution maps both local and peer alias rows to `("ai-ms-s1-max-01", "restart", "aihost-hrx-loom.service")`; `aiops-rca` context on legacy T5820-hosted peer rows selects `10.0.8.6` and `WORKERS=['aihost-hrx-loom.service']`, never the T5820 unit list.
+  - Tests: `tests/test_wave2_batch3.py` -> 6 passed including webhook integration deduplication and RCA SSH-unit selection; `tests/test_aiops.py` and `test_orchestrator_runtime.py` (Batch 2/3 regression runs) passed.
+  - Live deployment: both gateways run release `...e07692f2...` healthy/ready with all workers active and `drained={}`; controller AIOps commands relinked to the current checkout via `playbooks/gateway_telemetry.yml --tags aiops_status`; vllm-top `--once --cluster --fleet-file` reports all three workers active with no open breakers, healthy RTT/TLS telemetry on both nodes, and 0 firing alerts in vmalert/Alertmanager after the predictive GTT history window cleared.
