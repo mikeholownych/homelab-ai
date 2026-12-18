@@ -523,7 +523,7 @@ models:
     source_revision: 9f0e57b2c67d789c4d746ea10090653fa37886c9
     artifact_paths:
       - minicpm5-15b-a2.5b-q8_0/MiniCPM5-15B-A2.5B-Q8_0.gguf
-    context_length: 131072
+    context_length: 65536
     max_concurrency: 2
     reasoning_budget: 4096
     answer_allowance: 8192
@@ -1215,6 +1215,151 @@ api_capabilities:
     - fine-tuning
     - audio
     - image generation
+observability_slos:
+  targets:
+    gateway_availability_percent: 99.9
+    worker_failure_detection_max_seconds: 30
+    bounded_recovery_max_seconds: 60
+    mandatory_evidence_continuity_percent: 100
+  alert_to_slo:
+    AihostGatewayCertExpiringSoon: [gateway_availability]
+    HRXLoomMetricsScrapeFailed: [gateway_availability, worker_failure_detection, mandatory_evidence_continuity]
+    HRXLoomMetricsDownWithGPUAllocation: [gateway_availability, worker_failure_detection, bounded_recovery, mandatory_evidence_continuity]
+    HRXLoomGatewayCircuitBreakerOpen: [gateway_availability, worker_failure_detection, bounded_recovery]
+    StrixHaloGTTNearSaturation: [gateway_availability, worker_failure_detection]
+    HRXLoomMetricsScrapeStale: [gateway_availability, worker_failure_detection, mandatory_evidence_continuity]
+    HRXLoomMetricsBridgeMissing: [gateway_availability, worker_failure_detection, mandatory_evidence_continuity]
+    GPUTemperatureWarning: [gateway_availability, worker_failure_detection]
+    GPUTemperatureCritical: [gateway_availability, worker_failure_detection]
+    GPUThermalSeverityElevated: [gateway_availability, worker_failure_detection]
+    InferenceWorkerDown: [gateway_availability, worker_failure_detection, bounded_recovery]
+    OrchestratorGatewayDown: [gateway_availability]
+    AihostTargetDown: [gateway_availability, worker_failure_detection, bounded_recovery, mandatory_evidence_continuity]
+    HostHighMemoryUsage: [gateway_availability, worker_failure_detection]
+    HostRootDiskLow: [gateway_availability, worker_failure_detection]
+    AihostMetricsFileStale: [gateway_availability, worker_failure_detection, bounded_recovery, mandatory_evidence_continuity]
+    AihostWorkerUnhealthy: [gateway_availability, worker_failure_detection, bounded_recovery]
+    AihostWorkerEngineStatsMissing: [worker_failure_detection, mandatory_evidence_continuity]
+    AihostInferenceErrorRatioHigh: [gateway_availability, worker_failure_detection, bounded_recovery]
+    AihostRequestsQueueingInEngine: [worker_failure_detection, bounded_recovery]
+    AihostKvCacheNearFull: [worker_failure_detection]
+    AihostGpuNearKernelTemperatureLimit: [gateway_availability, worker_failure_detection]
+    AihostLocalAiDiskLow: [gateway_availability, worker_failure_detection]
+    AihostCircuitBreakerOpen: [gateway_availability, worker_failure_detection, bounded_recovery]
+    AihostHighGuardrailViolationRate: [gateway_availability, mandatory_evidence_continuity]
+    AihostStreamingSlowConsumerSpike: [bounded_recovery]
+    AihostEngineStalled: [worker_failure_detection, bounded_recovery]
+    AihostEngineStalledCritical: [worker_failure_detection, bounded_recovery]
+    AihostGpuMemoryPressureWarning: [gateway_availability]
+    AihostGpuMemoryPressureCritical: [gateway_availability]
+    AihostKvCachePressure: [worker_failure_detection]
+    HostMemoryPressureHigh: [gateway_availability, worker_failure_detection]
+    AihostCircuitBreakerHalfOpen: [gateway_availability, worker_failure_detection, bounded_recovery]
+    AihostCircuitBreakerFlapping: [gateway_availability, worker_failure_detection, bounded_recovery]
+    AihostGpuIdlePowerHigh: [gateway_availability, worker_failure_detection]
+    AihostGatewayMetricsScrapeFailed: [gateway_availability, worker_failure_detection, bounded_recovery, mandatory_evidence_continuity]
+    AihostSyntheticCanaryStale: [gateway_availability, worker_failure_detection, bounded_recovery, mandatory_evidence_continuity]
+    AIHostHighTTFTAnomaly: [worker_failure_detection, bounded_recovery]
+    AIHostFrequentFailover: [worker_failure_detection, bounded_recovery]
+    AihostInFlightFailoverSpike: [worker_failure_detection, bounded_recovery]
+    AihostITLDegradation: [worker_failure_detection, bounded_recovery]
+    AihostITLJitterHigh: [worker_failure_detection, bounded_recovery]
+    AIHostGPUMemoryExhaustionPredicted: [gateway_availability, worker_failure_detection]
+    AIHostGTTHeadroomPredicted: [gateway_availability, worker_failure_detection]
+    AIHostRapidMemoryClimb: [gateway_availability, worker_failure_detection]
+    AihostKvCacheExhaustionPredicted: [worker_failure_detection]
+    AihostGpuMemoryLeakPredicted: [worker_failure_detection]
+    AihostDecodeThroughputDegradation: [worker_failure_detection, bounded_recovery]
+performance_envelopes:
+  scope: current-release-bounded-qualification
+  max_requests_per_burst: 8
+  models:
+    MiniCPM5-15B-A2.5B-Q8_0:
+      gateway: ai-5820-01
+      pool: minicpm5
+      worker_id: b0-live-minicpm5-gpu0
+      context_length: 65536
+      max_concurrency: 2
+      probe_concurrency: 2
+      max_ttft_seconds: 60
+      min_decode_tokens_per_second: 1.0
+      min_memory_headroom_percent: 5.0
+      max_kv_cache_utilization_ratio: 0.95
+      expected_response: READY
+    qwen3.8-flash-next-coder-iq1_m:
+      gateway: ai-5820-01
+      pool: deep
+      worker_id: b0-live-strata-deep-worker
+      context_length: 65536
+      max_concurrency: 1
+      probe_concurrency: 1
+      max_ttft_seconds: 60
+      min_decode_tokens_per_second: 1.0
+      min_memory_headroom_percent: 5.0
+      max_kv_cache_utilization_ratio: 0.95
+      expected_response: READY
+    Qwen/Qwen4-35B-A3B:
+      gateway: ai-ms-s1-max-01
+      pool: loom
+      worker_id: ms-s1-hrx-loom-qwen4
+      context_length: 1048576
+      max_concurrency: 64
+      probe_concurrency: 2
+      max_ttft_seconds: 60
+      min_decode_tokens_per_second: 1.0
+      min_memory_headroom_percent: 5.0
+      max_pool_utilization_ratio: 0.95
+      expected_response: READY
+access_control_matrix:
+  version: 1
+  principals:
+    unauthenticated:
+      scopes: []
+      allowed_endpoints: []
+      worker_pinning: denied
+      candidate_pinning: denied
+      admin_endpoints: denied
+    workload:
+      scopes: [workload]
+      allowed_endpoints: [/v1/models, /v1/chat/completions, /v1/tokenize, /v1/responses, /v1/responses/compact]
+      worker_pinning: denied
+      candidate_pinning: denied
+      admin_endpoints: denied
+    monitoring:
+      scopes: [monitoring]
+      allowed_endpoints: [/health, /metrics, /v1/models]
+      worker_pinning: denied
+      candidate_pinning: denied
+      admin_endpoints: denied
+    qualification:
+      scopes: [qualification]
+      allowed_endpoints: [/v1/models, /v1/chat/completions, /v1/tokenize, /v1/responses, /v1/responses/compact]
+      worker_pinning: allowed
+      candidate_pinning: allowed
+      admin_endpoints: denied
+    admin:
+      scopes: [admin]
+      allowed_endpoints: [/health, /metrics, /v1/models, /v1/chat/completions, /v1/responses, /admin/workers, /admin/reload, /admin/status]
+      worker_pinning: allowed
+      candidate_pinning: denied
+      admin_endpoints: allowed
+    telemetry:
+      scopes: [telemetry]
+      allowed_endpoints: [/v1/models]
+      worker_pinning: denied
+      candidate_pinning: denied
+      admin_endpoints: denied
+  boundaries:
+    local_origin_inference: denied
+    non_gateway_worker_access: denied
+    gateway_uid_only_worker_access: true
+    remote_client_cidrs: [10.0.8.95/32, 10.0.8.6/32, 10.0.8.2/32]
+  enforcement:
+    - orchestrator_runtime/clients.py
+    - orchestrator_gateway/asgi.py
+    - orchestrator_runtime/runtime.py
+    - tests/test_wave2_rbac.py
+    - tests/test_gateway_auth_hardening.py
 security_boundaries:
   origin_policy:
     remote_client_cidrs:

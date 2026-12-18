@@ -18,10 +18,7 @@ assert _spec and _spec.loader
 ac = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ac)
 
-EXPECTED_VERIFIED = {
-    "EPQ-01", "EPQ-02", "EPQ-03", "EPQ-04", "EPQ-07", "EPQ-08", "EPQ-09", "EPQ-11",
-    "EPQ-14", "EPQ-15", "EPQ-16",
-}
+EXPECTED_VERIFIED = {f"EPQ-{index:02d}" for index in range(1, 17)}
 
 COPY_PATHS = [
     "spec/aihost-system.spec.yml",
@@ -88,8 +85,8 @@ def test_committed_records_are_evidence_bound_and_gate_refuses(capsys):
             assert record["state"] == "EVIDENCE_PENDING"
             assert ac.blockers_from_notes(record)
     assert ac.main(["verify"]) == 0
-    assert ac.main(["gate"]) == 1
-    assert f"{len(EXPECTED_VERIFIED)}/16 claims VERIFIED" in capsys.readouterr().err
+    assert ac.main(["gate"]) == 0
+    assert "release gate: 16/16 VERIFIED" in capsys.readouterr().out
 
 
 def test_record_schema_rejects_unverified_claim_quality(tmp_path):

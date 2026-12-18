@@ -49,7 +49,7 @@
 
 | Model | Lifecycle | Served name | Quant | Context | Max concurrency | Reasoning / answer | Artifact SHA-256 |
 |---|---|---|---|---|---|---|---|
-| `MiniCPM5-15B-A2.5B-Q8_0` | `active` | `MiniCPM5-15B-A2.5B-Q8_0` | `Q8_0` | 131072 | 2 | 4096 / 8192 | `ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03` |
+| `MiniCPM5-15B-A2.5B-Q8_0` | `active` | `MiniCPM5-15B-A2.5B-Q8_0` | `Q8_0` | 65536 | 2 | 4096 / 8192 | `ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03` |
 | `Qwen/Qwen4-35B-A3B` | `active` | `Qwen/Qwen4-35B-A3B` | `Q4_K_M / BF16 mmproj / Q8_0 MTP` | 1048576 | 64 | 4096 / 8192 | `ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928` |
 | `Qwen3.6-35B-A3B-MTP-UD-Q4_K_M` | `retired` | `Qwen3.6-35B-A3B-MTP-UD-Q4_K_M` | `UD-Q4_K_M` | 32768 | 1 | — / 8192 | `0b21525e972670ed59e1812e170b27c26355381f0656ecc4e25617ece7dac58b` |
 | `Qwen3.8-27B-INT4` | `retired` | `Qwen3.8-27B-INT4` | `INT4` | 65536 | 4 | 4096 / 8192 | `fd5c287e3a03f30b0e53fd5fe66ec90ab5fdd94807f7f8df699cca3ae9534910` |
