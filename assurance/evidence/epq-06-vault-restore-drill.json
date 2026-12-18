@@ -1,0 +1,209 @@
+{
+  "baseline_head": "28d1ebbd01c19df368426b9907395f198923bf54",
+  "checks": {
+    "active_leader": true,
+    "approle_login_succeeds": true,
+    "approle_roles_present": true,
+    "audit_file_present": true,
+    "auth_mounts_present": true,
+    "ciphertext_fetched": true,
+    "policies_present": true,
+    "production_unseal_sequence_executed": true,
+    "required_secret_paths_readable": true,
+    "rpo_within_daily_target": true,
+    "sealed_false_after_unseal": true,
+    "secret_kv2_mount_present": true,
+    "snapshot_inner_sha256sums_valid": true,
+    "temp_init_and_restore_exit_zero": true
+  },
+  "cleanup": {
+    "container_removed": true,
+    "scrubbed": true,
+    "temporary_directory_removed": true
+  },
+  "digest": "2aa81cdc7db8c2c77291125cca05d940b7b95d25172d1a9c16e73ccd0357a263",
+  "environment": {
+    "container_image": "aihost-baseline-harness:noble-sha019e8eb2",
+    "isolated": true,
+    "listen": "127.0.0.1:10242 (ephemeral loopback)",
+    "production_vault_contacted": false,
+    "storage": "tmpfs /vault/data and /var/log/vault inside disposable container",
+    "vault_version": "2.1.1"
+  },
+  "evidence_id": "EPQ-WAVE4-VAULT-RESTORE-DRILL",
+  "generated_at": "2026-12-18T16:57:30.096466+00:00",
+  "ok": true,
+  "release_manifest_digest": "09f6aa0a0ee46931cbf4dc33ad420612cc96c9a1af529de6c4d5bc2d01c6c11f",
+  "schema_version": "1.0.0",
+  "snapshot": {
+    "ciphertext_sha256": "e70264a7a3d94c2e5c4df1094cfb69ede41585cefd217971934cb77b7dca14e8",
+    "decrypted_snapshot_sha256": "3f92e2e1ac7e7492e5980ced385d0fe2dd27848c6d79817e528252600d81eb62",
+    "filename": "vault-raft-20261218-f5133b68e4954ba284468cf7c69e10c9.snap.gpg",
+    "inner_sha256sums": [
+      "16c25bf80d6aa8f8e12508a82a6d200904b627f5c7f5dd2c8cb3711bcb01db65  state.bin",
+      "21091e4c40c8829521867b11eaa24cac31299d066de684391fc892f9b1e66041  meta.json"
+    ],
+    "meta": {
+      "Index": 110701,
+      "Size": 51799,
+      "Term": 8
+    },
+    "source": "smb://192.168.1.124/public/homelab-ai-vault-issue4/vault-raft-20261218-f5133b68e4954ba284468cf7c69e10c9.snap.gpg",
+    "write_time_utc": "Fri Dec 18 00:04:24 2026 UTC"
+  },
+  "timing": {
+    "restore_seconds": 0.316,
+    "rpo_seconds": 60786.096,
+    "rpo_target_seconds": 86400,
+    "rto_seconds": 6.013,
+    "total_drill_seconds": 6.487,
+    "unseal_to_active_seconds": 5.697
+  },
+  "verification": {
+    "approle_login": {
+      "http_status": 200,
+      "ok": true,
+      "policies": [
+        "default",
+        "vault-snapshot-export"
+      ],
+      "token_ttl": 300
+    },
+    "approle_roles": [
+      "t5820-observability",
+      "t5820-platform",
+      "vault-snapshot-export"
+    ],
+    "audit_devices": {
+      "file": {
+        "options": {
+          "file_path": "/var/log/vault/audit.log"
+        },
+        "type": "file"
+      }
+    },
+    "audit_log_bytes": 19985,
+    "auth_mounts": {
+      "approle": "approle",
+      "token": "token"
+    },
+    "health": {
+      "initialized": true,
+      "sealed": false,
+      "standby": false,
+      "version": "2.1.1"
+    },
+    "leader": {
+      "ha_enabled": true,
+      "http_status": 200,
+      "is_self": true,
+      "leader_address": "http://127.0.0.1:8200"
+    },
+    "policies": [
+      "default",
+      "default-ceiling",
+      "root",
+      "t5820-observability",
+      "t5820-platform",
+      "vault-snapshot-export"
+    ],
+    "policy_sha256": {
+      "t5820-observability": "f586065b9c05fd3de29c1197dd75d0843aa873d838b1788ac4ff00fde48fdea8",
+      "t5820-platform": "f0a634002162fd0d3710a5b309040fb4865bc9d2c7c029d057ca4b4f6658e7ba",
+      "vault-snapshot-export": "ad9e0e721f371e1accc985166acaacb77a0ca94c3ab577407fb7d54d65749f1c"
+    },
+    "production_unseal_attempts": 1,
+    "production_unseal_responses": [
+      {
+        "http_status": 200,
+        "sealed": false
+      }
+    ],
+    "required_secret_checks": {
+      "local-ai/hosts/ai-5820-01/opencode-client-token": {
+        "all_fields_nonempty": true,
+        "field_names": [
+          "token"
+        ],
+        "http_status": 200,
+        "present_in_metadata": true,
+        "readable": true
+      },
+      "local-ai/services/inference/worker1-api-key": {
+        "all_fields_nonempty": true,
+        "field_names": [
+          "key"
+        ],
+        "http_status": 200,
+        "present_in_metadata": true,
+        "readable": true
+      },
+      "local-ai/services/inference/worker2-api-key": {
+        "all_fields_nonempty": true,
+        "field_names": [
+          "key"
+        ],
+        "http_status": 200,
+        "present_in_metadata": true,
+        "readable": true
+      },
+      "local-ai/services/orchestrator-gateway/client-token": {
+        "all_fields_nonempty": true,
+        "field_names": [
+          "token"
+        ],
+        "http_status": 200,
+        "present_in_metadata": true,
+        "readable": true
+      },
+      "local-ai/services/vllm/api-key": {
+        "all_fields_nonempty": true,
+        "field_names": [
+          "key"
+        ],
+        "http_status": 200,
+        "present_in_metadata": true,
+        "readable": true
+      }
+    },
+    "sealed_state_immediately_after_restore": {
+      "http_status": 429,
+      "initialized": true,
+      "sealed": false
+    },
+    "secret_mounts": {
+      "agent-registry": {
+        "type": "agent_registry",
+        "version": null
+      },
+      "cubbyhole": {
+        "type": "cubbyhole",
+        "version": null
+      },
+      "identity": {
+        "type": "identity",
+        "version": null
+      },
+      "secret": {
+        "type": "kv",
+        "version": "2"
+      },
+      "sys": {
+        "type": "system",
+        "version": null
+      }
+    },
+    "secret_paths": [
+      "local-ai/hosts/ai-5820-01/opencode-client-token",
+      "local-ai/observability/grafana-admin",
+      "local-ai/services/inference/worker1-api-key",
+      "local-ai/services/inference/worker2-api-key",
+      "local-ai/services/orchestrator-gateway/client-token",
+      "local-ai/services/orchestrator-gateway/clients/ansible-admin-token",
+      "local-ai/services/orchestrator-gateway/clients/operator-token",
+      "local-ai/services/orchestrator-gateway/clients/qualification-token",
+      "local-ai/services/vllm/api-key"
+    ],
+    "secret_paths_total": 9
+  }
+}

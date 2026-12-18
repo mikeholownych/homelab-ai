@@ -1,0 +1,315 @@
+{
+  "baseline_head": "28d1ebbd01c19df368426b9907395f198923bf54",
+  "digest": "1600c2d356722c95558e3c827d3f60d79b9214f7bd0db7925a374ba51f9ef488",
+  "evidence_id": "EPQ-WAVE4-PERFORMANCE-ENVELOPE",
+  "finished_at": "2026-12-18T16:56:56.156853+00:00",
+  "generated_at": "2026-12-18T16:56:56.156853+00:00",
+  "max_requests_per_burst": 8,
+  "measurements": {
+    "MiniCPM5-15B-A2.5B-Q8_0": {
+      "burst_requests": 2,
+      "burst_seconds": 0.177,
+      "checks": {
+        "concurrency_matches_spec": true,
+        "context_matches_spec": true,
+        "decode_within_envelope_and_correct": true,
+        "kv_or_pool_utilization_within_envelope": true,
+        "memory_headroom_within_envelope": true,
+        "requests_within_bounded_burst": true,
+        "ttft_within_envelope_and_correct": true
+      },
+      "engine": "llama.cpp-sycl",
+      "engine_runtime_digest": "sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
+      "envelope": {
+        "context_length": 65536,
+        "expected_response": "READY",
+        "gateway": "ai-5820-01",
+        "max_concurrency": 2,
+        "max_kv_cache_utilization_ratio": 0.95,
+        "max_ttft_seconds": 60,
+        "min_decode_tokens_per_second": 1.0,
+        "min_memory_headroom_percent": 5.0,
+        "pool": "minicpm5",
+        "probe_concurrency": 2,
+        "worker_id": "b0-live-minicpm5-gpu0"
+      },
+      "gateway": "ai-5820-01",
+      "gateway_alias": "engineering/minicpm5",
+      "metrics_after": {
+        "kv_cache_usage_ratio": 0.0016937255859375,
+        "live_context_limit_tokens": 65536.0,
+        "live_max_concurrency": 2.0,
+        "live_worker_slots": 2.0,
+        "memory_headroom_percent": 38.87,
+        "pool_usage_ratio": null,
+        "vram_total_bytes": 34359738368.0,
+        "vram_usage_ratio": 0.6113,
+        "vram_used_bytes": 21004124160.0,
+        "worker_info": {
+          "__name__": "aihost_worker_info",
+          "engine": "llama.cpp",
+          "gpu": "0",
+          "instance": "ai-5820-01",
+          "job": "aihost_gateway",
+          "model": "MiniCPM5-15B-A2.5B-Q8_0",
+          "pool": "minicpm5",
+          "worker_id": "b0-live-minicpm5-gpu0"
+        }
+      },
+      "metrics_before": {
+        "kv_cache_usage_ratio": 0.0016937255859375,
+        "live_context_limit_tokens": 65536.0,
+        "live_max_concurrency": 2.0,
+        "live_worker_slots": 2.0,
+        "memory_headroom_percent": 38.87,
+        "pool_usage_ratio": null,
+        "vram_total_bytes": 34359738368.0,
+        "vram_usage_ratio": 0.6113,
+        "vram_used_bytes": 21004124160.0,
+        "worker_info": {
+          "__name__": "aihost_worker_info",
+          "engine": "llama.cpp",
+          "gpu": "0",
+          "instance": "ai-5820-01",
+          "job": "aihost_gateway",
+          "model": "MiniCPM5-15B-A2.5B-Q8_0",
+          "pool": "minicpm5",
+          "worker_id": "b0-live-minicpm5-gpu0"
+        }
+      },
+      "model_artifact_digest": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
+      "ok": true,
+      "pool": "minicpm5",
+      "requests": [
+        {
+          "completion_tokens": 3,
+          "decode_tokens_per_second": 27.77,
+          "failure_class": null,
+          "finish_reason": "stop",
+          "http_status": 200,
+          "prompt_tokens": 35,
+          "response_cache": "BYPASS",
+          "response_correct": true,
+          "total_tokens_per_second": 18.156,
+          "ttft_seconds": 0.0932,
+          "wall_seconds": 0.1652
+        },
+        {
+          "completion_tokens": 3,
+          "decode_tokens_per_second": 24.461,
+          "failure_class": null,
+          "finish_reason": "stop",
+          "http_status": 200,
+          "prompt_tokens": 35,
+          "response_cache": "BYPASS",
+          "response_correct": true,
+          "total_tokens_per_second": 22.419,
+          "ttft_seconds": 0.0521,
+          "wall_seconds": 0.1338
+        }
+      ],
+      "worker_id": "b0-live-minicpm5-gpu0"
+    },
+    "Qwen/Qwen4-35B-A3B": {
+      "burst_requests": 2,
+      "burst_seconds": 0.374,
+      "checks": {
+        "concurrency_matches_spec": true,
+        "context_matches_spec": true,
+        "decode_within_envelope_and_correct": true,
+        "kv_or_pool_utilization_within_envelope": true,
+        "memory_headroom_within_envelope": true,
+        "requests_within_bounded_burst": true,
+        "ttft_within_envelope_and_correct": true
+      },
+      "engine": "hrx-loom",
+      "engine_runtime_digest": "sha256:d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
+      "envelope": {
+        "context_length": 1048576,
+        "expected_response": "READY",
+        "gateway": "ai-ms-s1-max-01",
+        "max_concurrency": 64,
+        "max_pool_utilization_ratio": 0.95,
+        "max_ttft_seconds": 60,
+        "min_decode_tokens_per_second": 1.0,
+        "min_memory_headroom_percent": 5.0,
+        "pool": "loom",
+        "probe_concurrency": 2,
+        "worker_id": "ms-s1-hrx-loom-qwen4"
+      },
+      "gateway": "ai-ms-s1-max-01",
+      "gateway_alias": "engineering/qwen4-loom",
+      "metrics_after": {
+        "kv_cache_usage_ratio": null,
+        "live_context_limit_tokens": 1048576.0,
+        "live_max_concurrency": 64.0,
+        "live_worker_slots": 64.0,
+        "memory_headroom_percent": 28.087,
+        "pool_usage_ratio": 0.02240862165178,
+        "vram_total_bytes": 65868951552.0,
+        "vram_usage_ratio": 0.7191,
+        "vram_used_bytes": 47368028160.0,
+        "worker_info": {
+          "__name__": "aihost_worker_info",
+          "engine": "hrx_loom",
+          "gpu": "integrated-gpu-0",
+          "instance": "ai-ms-s1-max-01",
+          "job": "aihost_gateway",
+          "model": "Qwen/Qwen4-35B-A3B",
+          "pool": "loom",
+          "worker_id": "ms-s1-hrx-loom-qwen4"
+        }
+      },
+      "metrics_before": {
+        "kv_cache_usage_ratio": null,
+        "live_context_limit_tokens": 1048576.0,
+        "live_max_concurrency": 64.0,
+        "live_worker_slots": 64.0,
+        "memory_headroom_percent": 28.087,
+        "pool_usage_ratio": 0.02240862165178,
+        "vram_total_bytes": 65868951552.0,
+        "vram_usage_ratio": 0.7191,
+        "vram_used_bytes": 47368028160.0,
+        "worker_info": {
+          "__name__": "aihost_worker_info",
+          "engine": "hrx_loom",
+          "gpu": "integrated-gpu-0",
+          "instance": "ai-ms-s1-max-01",
+          "job": "aihost_gateway",
+          "model": "Qwen/Qwen4-35B-A3B",
+          "pool": "loom",
+          "worker_id": "ms-s1-hrx-loom-qwen4"
+        }
+      },
+      "model_artifact_digest": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
+      "ok": true,
+      "pool": "loom",
+      "requests": [
+        {
+          "completion_tokens": 2,
+          "decode_tokens_per_second": 13.959,
+          "failure_class": null,
+          "finish_reason": "stop",
+          "http_status": 200,
+          "prompt_tokens": 42,
+          "response_cache": "BYPASS",
+          "response_correct": true,
+          "total_tokens_per_second": 5.447,
+          "ttft_seconds": 0.2955,
+          "wall_seconds": 0.3671
+        },
+        {
+          "completion_tokens": 2,
+          "decode_tokens_per_second": 13.876,
+          "failure_class": null,
+          "finish_reason": "stop",
+          "http_status": 200,
+          "prompt_tokens": 42,
+          "response_cache": "BYPASS",
+          "response_correct": true,
+          "total_tokens_per_second": 12.495,
+          "ttft_seconds": 0.088,
+          "wall_seconds": 0.1601
+        }
+      ],
+      "worker_id": "ms-s1-hrx-loom-qwen4"
+    },
+    "qwen3.8-flash-next-coder-iq1_m": {
+      "burst_requests": 1,
+      "burst_seconds": 0.202,
+      "checks": {
+        "concurrency_matches_spec": true,
+        "context_matches_spec": true,
+        "decode_within_envelope_and_correct": true,
+        "kv_or_pool_utilization_within_envelope": true,
+        "memory_headroom_within_envelope": true,
+        "requests_within_bounded_burst": true,
+        "ttft_within_envelope_and_correct": true
+      },
+      "engine": "strata",
+      "engine_runtime_digest": "sha256:bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915",
+      "envelope": {
+        "context_length": 65536,
+        "expected_response": "READY",
+        "gateway": "ai-5820-01",
+        "max_concurrency": 1,
+        "max_kv_cache_utilization_ratio": 0.95,
+        "max_ttft_seconds": 60,
+        "min_decode_tokens_per_second": 1.0,
+        "min_memory_headroom_percent": 5.0,
+        "pool": "deep",
+        "probe_concurrency": 1,
+        "worker_id": "b0-live-strata-deep-worker"
+      },
+      "gateway": "ai-5820-01",
+      "gateway_alias": "engineering/deep",
+      "metrics_after": {
+        "kv_cache_usage_ratio": 0.00048828125,
+        "live_context_limit_tokens": 65536.0,
+        "live_max_concurrency": 1.0,
+        "live_worker_slots": 1.0,
+        "memory_headroom_percent": 10.497,
+        "pool_usage_ratio": null,
+        "vram_total_bytes": 34359738368.0,
+        "vram_usage_ratio": 0.895,
+        "vram_used_bytes": 30752890880.0,
+        "worker_info": {
+          "__name__": "aihost_worker_info",
+          "engine": "strata",
+          "gpu": "1",
+          "instance": "ai-5820-01",
+          "job": "aihost_gateway",
+          "model": "qwen3.8-flash-next-coder-iq1_m",
+          "pool": "deep",
+          "worker_id": "b0-live-strata-deep-worker"
+        }
+      },
+      "metrics_before": {
+        "kv_cache_usage_ratio": 0.00048828125,
+        "live_context_limit_tokens": 65536.0,
+        "live_max_concurrency": 1.0,
+        "live_worker_slots": 1.0,
+        "memory_headroom_percent": 10.497,
+        "pool_usage_ratio": null,
+        "vram_total_bytes": 34359738368.0,
+        "vram_usage_ratio": 0.895,
+        "vram_used_bytes": 30752890880.0,
+        "worker_info": {
+          "__name__": "aihost_worker_info",
+          "engine": "strata",
+          "gpu": "1",
+          "instance": "ai-5820-01",
+          "job": "aihost_gateway",
+          "model": "qwen3.8-flash-next-coder-iq1_m",
+          "pool": "deep",
+          "worker_id": "b0-live-strata-deep-worker"
+        }
+      },
+      "model_artifact_digest": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2",
+      "ok": true,
+      "pool": "deep",
+      "requests": [
+        {
+          "completion_tokens": 2,
+          "decode_tokens_per_second": 12.927,
+          "failure_class": null,
+          "finish_reason": "stop",
+          "http_status": 200,
+          "prompt_tokens": 32,
+          "response_cache": "BYPASS",
+          "response_correct": true,
+          "total_tokens_per_second": 10.087,
+          "ttft_seconds": 0.1209,
+          "wall_seconds": 0.1983
+        }
+      ],
+      "worker_id": "b0-live-strata-deep-worker"
+    }
+  },
+  "ok": true,
+  "release_manifest_digest": "09f6aa0a0ee46931cbf4dc33ad420612cc96c9a1af529de6c4d5bc2d01c6c11f",
+  "schema_version": "1.0.0",
+  "spec_sha256": "b95672100685c855a2e4c697c208fb116ce7f858e31ebd5df46b85161c6928e0",
+  "started_at": "2026-12-18T16:56:34.211377+00:00",
+  "total_requests": 5
+}

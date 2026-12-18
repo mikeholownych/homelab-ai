@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import importlib.util
+import io
 import json
 import sys
 from pathlib import Path
@@ -53,9 +55,12 @@ def main(argv: list[str] | None = None) -> int:
 
     tracker_path = root / "assurance/EPQ-1.0-tracker.json"
     records_dir = root / "assurance/records"
-    if ac.validate(root) != 0:
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        valid_rc = ac.validate(root)
+        verify_rc = ac.verify(root, bundle / "release-manifest.json")
+    if valid_rc != 0:
         errors.append("assurance validation failed")
-    if ac.verify(root, bundle / "release-manifest.json") != 0:
+    if verify_rc != 0:
         errors.append("assurance verification failed")
     tracker = json.loads(tracker_path.read_text(encoding="utf-8"))
     records = ac.load_records(root)

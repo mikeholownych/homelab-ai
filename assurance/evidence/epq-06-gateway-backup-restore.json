@@ -1,0 +1,50 @@
+{
+  "baseline_head": "28d1ebbd01c19df368426b9907395f198923bf54",
+  "digest": "3ab72e9f311d764e23a5a71d3bc01fce8bb05d61bb9331c064b390f0a71b4795",
+  "evidence_id": "EPQ-WAVE4-GATEWAY-BACKUP-RESTORE",
+  "generated_at": "2026-12-18T16:56:58.789403+00:00",
+  "ok": true,
+  "release_manifest_digest": "09f6aa0a0ee46931cbf4dc33ad420612cc96c9a1af529de6c4d5bc2d01c6c11f",
+  "restore": {
+    "backup_records": 105905,
+    "continuity_preserved": true,
+    "data_age_seconds_rpo": 60808.207,
+    "genesis_attested_legacy_attachments": 1,
+    "legacy_attachments": 2,
+    "passed": true,
+    "restore_seconds_rto": 34.881,
+    "restored_manifest_sha256": "777c20497da9f819042ff735fc5047ac76dcd46d9fa83b3ef33913fbedd450f2",
+    "restored_records": 105906,
+    "scope": "evidence chain and per-file non-secret runtime state; no auth/TLS/model/host restore",
+    "state_json_valid": true
+  },
+  "retention": {
+    "keep": 7,
+    "retained_count": 7,
+    "retention_verified": true,
+    "snapshots": [
+      "20261214T000352Z-4cf25343f3c7",
+      "20261215T140212Z-096329fbcdb5",
+      "20261216T000101Z-9e9bc4374725",
+      "20261217T000451Z-bc02999bf4ad",
+      "20261217T131726Z-8d54223ced59",
+      "20261217T155251Z-6ee9af20fcdd",
+      "20261218T000257Z-1cf4f8c817e5"
+    ]
+  },
+  "schema_version": "1.0.0",
+  "snapshot": {
+    "created_at": "2026-12-18T00:03:30.582056+00:00",
+    "evidence_head": "8cea6d6aca0d45bc04768e7ff091b6ad13e10669c9596e7614839c8fda61193d",
+    "evidence_records": 105905,
+    "manifest_sha256": "b3bee71d71b101ac8d10da290da8c1a452c87c0add48b5ce5f49dd1c24c6851b",
+    "name": "20261218T000257Z-1cf4f8c817e5",
+    "path": "/home/mike/.local/share/aihost/gateway-backups/20261218T000257Z-1cf4f8c817e5",
+    "release_directory": "/var/lib/aihost/releases/t5820-gateway-sha256-72934df057fb57465af46cc95e26c5aebad69a7be24a05ee17bd5e8d8caa0139",
+    "snapshot_content_sha256_after": "736888e572f5482879cff55de11495cebe9bdf07ceba190b62212c80a0a2bce4",
+    "snapshot_content_sha256_before": "736888e572f5482879cff55de11495cebe9bdf07ceba190b62212c80a0a2bce4",
+    "source_host": "mike@10.0.8.5",
+    "source_unchanged": true,
+    "verified": true
+  }
+}

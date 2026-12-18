@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Documentation and operational runbooks are generated from or verified against the authoritative specification without factual drift.",
   "claim_id": "EPQ-15",
-  "config_digest": "c666564c7e48a919c28bbbc1fe8f34ec52827a5b23d1c0d1f9998aaabc90db9c",
+  "config_digest": "5637c1ea0b132d23aac1656338bb1017352e39ea0ef6fc91bd81fedbfea5deba",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-15-E01",
       "path": "docs/README.md",
       "scope": "source",
@@ -19,15 +19,15 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-15-E02",
       "path": "docs/system-spec.md",
       "scope": "source",
-      "sha256": "184d9027144b4b1d2e28a18cdb4c3910af7d302ecd6d05ea665f0e8d59c65a80"
+      "sha256": "64d14e3ae880a426b4739710a9d126d33183b0687ec5fcff1f4e98b56920f5ce"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-15-E03",
       "path": "docs/architecture.md",
       "scope": "source",
@@ -35,7 +35,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-15-E04",
       "path": "docs/model-catalog.md",
       "scope": "source",
@@ -43,7 +43,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "command": ".venv/bin/pytest tests/test_documentation_contract.py -q --tb=short",
       "evidence_id": "EPQ-15-E05",
       "path": "tests/test_documentation_contract.py",
@@ -52,7 +52,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-15-E06",
       "path": "assurance/evidence/documentation-contract-output.json",
       "scope": "ci",
@@ -60,24 +60,24 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-15-E07",
-      "path": "evidence/releases/aihost-wave3b-evidence-bound-sha256-bce2dd54d8c9421752bb7034f030b472f5254b3aac858e43c25f7856e373d1a4/release-manifest.json",
+      "path": "evidence/releases/aihost-wave4-evidence-bound-sha256-7146226b66b801bc222e100b133e36835c5faee504cd572996029f4ddb663af9/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "95120e7a708c747b252defb001e121b56a73e139dc1e6cd258ca5e2dbce0b4fe"
+      "sha256": "b3864c06eed65eb6d0ceb64422cf11f09e0a0ef356f0910a2be2cb459ed2d7bc"
     }
   ],
-  "evidence_digest": "008d91d7ec5eb2e47ad1de880bc48be6f53853dc24b9e107cd332839036c538e",
+  "evidence_digest": "a71e7f985d68ed5911bd011a766da590b4d9253fc8a69c25a3d52f044b8e5fe5",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "Wave 3b evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.",
+  "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.",
   "release": {
-    "commit": "b444c2ae84adad7c724f7e756e78faf08c39e6fb",
-    "release_manifest_digest": "4e192edfa1a5a200da824709f26de0b4f53f80ae38b33c19a53321f22bbcf82b",
-    "system_spec_digest": "51d0999866666da9c42ef96ead3925cb3ff44694c4737967da198e188ce6ca4f",
+    "commit": "28d1ebbd01c19df368426b9907395f198923bf54",
+    "release_manifest_digest": "09f6aa0a0ee46931cbf4dc33ad420612cc96c9a1af529de6c4d5bc2d01c6c11f",
+    "system_spec_digest": "b4cf84bff8fddd8d020747544497b9f0453c14c03ca83a0285cae4de2b6e62dd",
     "version": "2026-12-18.1"
   },
   "requalification_triggers": [
@@ -144,7 +144,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "63d2c12eba7dc1d98e216c9e5c79016533e6b86e62b2c267901cd398d41e06a8",
+    "verification_digest": "2e851889a584fccaf91ba8c5bc39d36630ceea5b620dee3259dc767747ac78f3",
     "verifier": ".venv/bin/pytest tests/test_documentation_contract.py -q --tb=short"
   },
   "work_package": "EPQ-15"

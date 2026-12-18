@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "The documented gateway/provider API contract is implemented, conformance-tested and declared as a release-bound capability boundary.",
   "claim_id": "EPQ-08",
-  "config_digest": "c666564c7e48a919c28bbbc1fe8f34ec52827a5b23d1c0d1f9998aaabc90db9c",
+  "config_digest": "5637c1ea0b132d23aac1656338bb1017352e39ea0ef6fc91bd81fedbfea5deba",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-08-E01",
       "path": "schemas/gateway-provider.openapi.json",
       "scope": "source",
@@ -19,7 +19,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-08-E02",
       "path": "orchestrator_contract/core.py",
       "scope": "source",
@@ -27,7 +27,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-08-E03",
       "path": "orchestrator_gateway/chat_contract.py",
       "scope": "source",
@@ -35,7 +35,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-08-E04",
       "path": "docs/operations/gateway-provider-qualification.md",
       "scope": "source",
@@ -43,31 +43,31 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-08-E05",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "470406b6e2881db0f7cce442e7d5e21c90bff4bbe2e62f06dd983c280834cdca"
+      "sha256": "b95672100685c855a2e4c697c208fb116ce7f858e31ebd5df46b85161c6928e0"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-08-E06",
       "path": "docs/system-spec.md",
       "scope": "source",
-      "sha256": "184d9027144b4b1d2e28a18cdb4c3910af7d302ecd6d05ea665f0e8d59c65a80"
+      "sha256": "64d14e3ae880a426b4739710a9d126d33183b0687ec5fcff1f4e98b56920f5ce"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-08-E07",
-      "path": "evidence/releases/aihost-wave3b-evidence-bound-sha256-bce2dd54d8c9421752bb7034f030b472f5254b3aac858e43c25f7856e373d1a4/release-manifest.json",
+      "path": "evidence/releases/aihost-wave4-evidence-bound-sha256-7146226b66b801bc222e100b133e36835c5faee504cd572996029f4ddb663af9/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "95120e7a708c747b252defb001e121b56a73e139dc1e6cd258ca5e2dbce0b4fe"
+      "sha256": "b3864c06eed65eb6d0ceb64422cf11f09e0a0ef356f0910a2be2cb459ed2d7bc"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "command": ".venv/bin/pytest tests/test_gateway_provider_contract.py -q --tb=short",
       "evidence_id": "EPQ-08-E08",
       "path": "tests/test_gateway_provider_contract.py",
@@ -76,7 +76,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-08-E09",
       "path": "assurance/evidence/epq08-provider-contract.json",
       "scope": "ci",
@@ -84,24 +84,24 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-08-E10",
       "path": "assurance/evidence/epq08-conformance.json",
       "scope": "ci",
-      "sha256": "def9d34538eaa15e46f9a5437b8a31e654baf8eed3d40c47d12008096bb3e382"
+      "sha256": "b25893d77c651141e0cdf2a3677bded3b712270baaae0a63bce70f0283e80c82"
     }
   ],
-  "evidence_digest": "2b5e36b6daecdab2e88b38efbbf0b0e0ee532e754ac9aa8245d689ad96c06a95",
+  "evidence_digest": "ae8f647933f97d6c5bde399ec219ce335888012affdc4fdb42306460b1226aa3",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "Wave 3b evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.\nScope: declared single-organization OpenAI-compatible subset qualification: the 149-case canonical provider conformance suite passed with warnings-as-errors and thresholds (0 SSE/tool-call/schema deviations, warm health/readiness recovery <=60 s, bounded 429/503 overload rejection) are declared in spec api_capabilities.qualification_thresholds. This is an in-repository contract qualification, not a third-party certification and not a full OpenAI API parity claim.",
+  "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.\nScope: declared single-organization OpenAI-compatible subset qualification: the 149-case canonical provider conformance suite passed with warnings-as-errors and thresholds (0 SSE/tool-call/schema deviations, warm health/readiness recovery <=60 s, bounded 429/503 overload rejection) are declared in spec api_capabilities.qualification_thresholds. This is an in-repository contract qualification, not a third-party certification and not a full OpenAI API parity claim.",
   "release": {
-    "commit": "b444c2ae84adad7c724f7e756e78faf08c39e6fb",
-    "release_manifest_digest": "4e192edfa1a5a200da824709f26de0b4f53f80ae38b33c19a53321f22bbcf82b",
-    "system_spec_digest": "51d0999866666da9c42ef96ead3925cb3ff44694c4737967da198e188ce6ca4f",
+    "commit": "28d1ebbd01c19df368426b9907395f198923bf54",
+    "release_manifest_digest": "09f6aa0a0ee46931cbf4dc33ad420612cc96c9a1af529de6c4d5bc2d01c6c11f",
+    "system_spec_digest": "b4cf84bff8fddd8d020747544497b9f0453c14c03ca83a0285cae4de2b6e62dd",
     "version": "2026-12-18.1"
   },
   "requalification_triggers": [
@@ -168,7 +168,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "4ead913b0168c9369571313d9c0d8c0fd6ef50acc93c63d8b436b18c648b45a0",
+    "verification_digest": "b11f1c319049d57e138b6b7c9ee07a2fc423f978c50aa03065311c5e87493fb3",
     "verifier": ".venv/bin/pytest tests/test_gateway_provider_contract.py tests/test_responses_endpoint.py -q --tb=short -W error"
   },
   "work_package": "EPQ-08"

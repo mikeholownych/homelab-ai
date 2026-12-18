@@ -1,25 +1,25 @@
 {
-  "baseline_head": "b444c2ae84adad7c724f7e756e78faf08c39e6fb",
+  "baseline_head": "28d1ebbd01c19df368426b9907395f198923bf54",
   "command": "ANSIBLE_STDOUT_CALLBACK=json .venv/bin/ansible-playbook -i inventory/production/hosts.yml playbooks/drift-check.yml --limit ai-5820-01,ai-ms-s1-max-01 --check --diff",
-  "evidence_id": "EPQ-WAVE3B-DRIFT-NO-DRIFT",
+  "evidence_id": "EPQ-WAVE4-DRIFT-NO-DRIFT",
   "exit_code": 0,
   "generated_at": "2026-12-18T00:00:00Z",
   "hosts": {
     "ai-5820-01": {
       "classification": "no_drift",
       "diff_errors": 0,
-      "raw_output_sha256": "cc17cef3201a8238152c476b9a3303123b187a5afcd0c71384af80e7a2ff5441",
+      "raw_output_sha256": "93ffca1a7417e40e46c173ca0b5e0f3214c13d4f74fd194078eaf31905f7077c",
       "tuning_numa_stability": "PASS"
     },
     "ai-ms-s1-max-01": {
       "classification": "no_drift",
       "diff_errors": 0,
-      "raw_output_sha256": "cc17cef3201a8238152c476b9a3303123b187a5afcd0c71384af80e7a2ff5441",
+      "raw_output_sha256": "93ffca1a7417e40e46c173ca0b5e0f3214c13d4f74fd194078eaf31905f7077c",
       "tuning_numa_stability": "PASS"
     }
   },
   "ok": true,
-  "raw_output_sha256": "cc17cef3201a8238152c476b9a3303123b187a5afcd0c71384af80e7a2ff5441",
-  "release_manifest_digest": "4e192edfa1a5a200da824709f26de0b4f53f80ae38b33c19a53321f22bbcf82b",
+  "raw_output_sha256": "93ffca1a7417e40e46c173ca0b5e0f3214c13d4f74fd194078eaf31905f7077c",
+  "release_manifest_digest": "09f6aa0a0ee46931cbf4dc33ad420612cc96c9a1af529de6c4d5bc2d01c6c11f",
   "schema_version": "1.0.0"
 }

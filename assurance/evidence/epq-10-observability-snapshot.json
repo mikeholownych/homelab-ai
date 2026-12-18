@@ -1,0 +1,177 @@
+{
+  "baseline_head": "28d1ebbd01c19df368426b9907395f198923bf54",
+  "dashboards": {
+    "all_four_match": true,
+    "deployed_sha256": {
+      "aihost-host-overview.json": "763f12cbf2e6898ba407c84d53f7be52770677dcc38e684cd35614b44c1b014f",
+      "aihost-host.json": "cfb22220537f5c902ef97c002677a52d5f4103c7f4ab8fbbb4b479dea7cee6fa",
+      "aihost-inference.json": "4f3c385a60b6ac765233d2baf41582d358fb96544ea09cb5ac751e0568c846f8",
+      "observability-stack-health.json": "5f791a78ce0506cc1f0bc3c2f892a7c71073672309cc95c2f40d5c81bd985c46"
+    },
+    "parity": {
+      "aihost-host-overview.json": {
+        "deployed_sha256": "763f12cbf2e6898ba407c84d53f7be52770677dcc38e684cd35614b44c1b014f",
+        "match": true,
+        "rendered_template_sha256": "763f12cbf2e6898ba407c84d53f7be52770677dcc38e684cd35614b44c1b014f",
+        "template_sha256": "8578dbc83ea6601e910008e22054b9979367f67c9171e71215a174858030668f"
+      },
+      "aihost-host.json": {
+        "deployed_sha256": "cfb22220537f5c902ef97c002677a52d5f4103c7f4ab8fbbb4b479dea7cee6fa",
+        "match": true,
+        "rendered_template_sha256": "cfb22220537f5c902ef97c002677a52d5f4103c7f4ab8fbbb4b479dea7cee6fa",
+        "template_sha256": "0734d21f628b595678704f0fbfa8464919364172c261593d7c57e044867ff61d"
+      },
+      "aihost-inference.json": {
+        "deployed_sha256": "4f3c385a60b6ac765233d2baf41582d358fb96544ea09cb5ac751e0568c846f8",
+        "match": true,
+        "rendered_template_sha256": "4f3c385a60b6ac765233d2baf41582d358fb96544ea09cb5ac751e0568c846f8",
+        "template_sha256": "6cf0e3fb37e95bd44d2e9793314eaf6cb826bfc96f05ee23e99e1fa320d22d3b"
+      },
+      "observability-stack-health.json": {
+        "deployed_sha256": "5f791a78ce0506cc1f0bc3c2f892a7c71073672309cc95c2f40d5c81bd985c46",
+        "match": true,
+        "rendered_template_sha256": "5f791a78ce0506cc1f0bc3c2f892a7c71073672309cc95c2f40d5c81bd985c46",
+        "template_sha256": "9991fa9c1a49ead1ca372c5c0b625584d68a1390e500ce0376a652aba842f659"
+      }
+    },
+    "rendered_template_sha256": {
+      "aihost-host-overview.json": "763f12cbf2e6898ba407c84d53f7be52770677dcc38e684cd35614b44c1b014f",
+      "aihost-host.json": "cfb22220537f5c902ef97c002677a52d5f4103c7f4ab8fbbb4b479dea7cee6fa",
+      "aihost-inference.json": "4f3c385a60b6ac765233d2baf41582d358fb96544ea09cb5ac751e0568c846f8",
+      "observability-stack-health.json": "5f791a78ce0506cc1f0bc3c2f892a7c71073672309cc95c2f40d5c81bd985c46"
+    },
+    "template_sha256": {
+      "roles/observability/templates/aihost-host-overview.json.j2": "8578dbc83ea6601e910008e22054b9979367f67c9171e71215a174858030668f",
+      "roles/observability/templates/aihost-host.json.j2": "0734d21f628b595678704f0fbfa8464919364172c261593d7c57e044867ff61d",
+      "roles/observability/templates/aihost-inference.json.j2": "6cf0e3fb37e95bd44d2e9793314eaf6cb826bfc96f05ee23e99e1fa320d22d3b",
+      "roles/observability/templates/observability-stack-health.json.j2": "9991fa9c1a49ead1ca372c5c0b625584d68a1390e500ce0376a652aba842f659"
+    }
+  },
+  "digest": "96a1277211a1d2cf3e83ed4fa7953e98f9e5ec48de2550fd5646a6cf1dce22ab",
+  "evidence_id": "EPQ-WAVE4-OBSERVABILITY-SNAPSHOT",
+  "generated_at": "2026-12-18T16:56:27.268625+00:00",
+  "live": {
+    "alertmanager": {
+      "active_alerts": 0,
+      "cluster_status": "ready",
+      "firing": 0,
+      "pending": 0,
+      "version": "0.35.1"
+    },
+    "victoriametrics_up": {
+      "all_total": 11,
+      "all_up": 11,
+      "core_total": 10,
+      "core_up": 10,
+      "series": [
+        {
+          "instance": "ai-5820-01",
+          "job": "aihost",
+          "value": "1"
+        },
+        {
+          "instance": "ai-ms-s1-max-01",
+          "job": "aihost",
+          "value": "1"
+        },
+        {
+          "instance": "ai-5820-01",
+          "job": "aihost_gateway",
+          "value": "1"
+        },
+        {
+          "instance": "ai-ms-s1-max-01",
+          "job": "aihost_gateway",
+          "value": "1"
+        },
+        {
+          "instance": "grafana",
+          "job": "alertmanager",
+          "value": "1"
+        },
+        {
+          "instance": "grafana",
+          "job": "alloy",
+          "value": "1"
+        },
+        {
+          "instance": "grafana",
+          "job": "integrations/unix",
+          "value": "1"
+        },
+        {
+          "instance": "grafana",
+          "job": "loki",
+          "value": "1"
+        },
+        {
+          "instance": "grafana",
+          "job": "tempo",
+          "value": "1"
+        },
+        {
+          "instance": "grafana",
+          "job": "victoriametrics",
+          "value": "1"
+        },
+        {
+          "instance": "grafana",
+          "job": "vmalert",
+          "value": "1"
+        }
+      ]
+    },
+    "vmalert": {
+      "alerts_total": 0,
+      "firing": 0,
+      "groups": 5,
+      "pending": 0,
+      "rule_health": {
+        "ok": 77
+      },
+      "rules_total": 77,
+      "unhealthy_rules": []
+    }
+  },
+  "ok": true,
+  "release_manifest_digest": "09f6aa0a0ee46931cbf4dc33ad420612cc96c9a1af529de6c4d5bc2d01c6c11f",
+  "rules": {
+    "alert_count": 48,
+    "path": "observability/prometheus/rules/aihost.rules.yml",
+    "promtool_check_rules": {
+      "argv": [
+        "/home/mike/.local/bin/promtool",
+        "check",
+        "rules",
+        "observability/prometheus/rules/aihost.rules.yml"
+      ],
+      "exit_code": 0,
+      "output": "Checking /home/mike/Projects/aihost/observability/prometheus/rules/aihost.rules.yml\n  SUCCESS: 77 rules found"
+    },
+    "promtool_test_rules": {
+      "argv": [
+        "/home/mike/.local/bin/promtool",
+        "test",
+        "rules",
+        "observability/prometheus/tests/aihost.rules.test.yml"
+      ],
+      "exit_code": 0,
+      "output": "SUCCESS"
+    },
+    "rule_count": 77,
+    "sha256": "0e526d0fd1ae3641950c759b491045ddb94c27873d5c1038ab570377e7cb70ca"
+  },
+  "schema_version": "1.0.0",
+  "slo": {
+    "alert_count": 48,
+    "mapped_alert_count": 48,
+    "mapping_sha256": "3823770abf48c9646a121228795353299ae8479875645e24fb9d1ce6751c5f03",
+    "targets": {
+      "bounded_recovery_max_seconds": 60,
+      "gateway_availability_percent": 99.9,
+      "mandatory_evidence_continuity_percent": 100,
+      "worker_failure_detection_max_seconds": 30
+    },
+    "unmapped_alerts": []
+  }
+}

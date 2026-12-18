@@ -2,16 +2,16 @@
   "aiops_cause_coverage": 0.8667,
   "alert_runbook_coverage": 1.0,
   "alert_runbook_matrix_file": "assurance/evidence/epq11-alert-runbook-matrix.json",
-  "baseline_head": "b444c2ae84adad7c724f7e756e78faf08c39e6fb",
+  "baseline_head": "28d1ebbd01c19df368426b9907395f198923bf54",
   "bounds": {
     "max_observed_burst": 4,
     "max_operations_per_burst": 8,
     "no_host_mutation": true
   },
   "evidence_id": "EPQ-WAVE3B-AIOPS-DRILL",
-  "generated_at": "2026-12-18T15:49:07.687854+00:00",
+  "generated_at": "2026-12-18T16:56:07.582692+00:00",
   "ok": true,
-  "release_manifest_digest": "4e192edfa1a5a200da824709f26de0b4f53f80ae38b33c19a53321f22bbcf82b",
+  "release_manifest_digest": "09f6aa0a0ee46931cbf4dc33ad420612cc96c9a1af529de6c4d5bc2d01c6c11f",
   "scenario": {
     "burst_operations": 4,
     "closed_at": 50,

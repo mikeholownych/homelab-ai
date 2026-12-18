@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Automated tests and CI are reproducible, pinned, and bound to a release candidate digest in the assurance tracker.",
   "claim_id": "EPQ-13",
-  "config_digest": "c666564c7e48a919c28bbbc1fe8f34ec52827a5b23d1c0d1f9998aaabc90db9c",
+  "config_digest": "5637c1ea0b132d23aac1656338bb1017352e39ea0ef6fc91bd81fedbfea5deba",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -11,15 +11,15 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-13-E01",
       "path": ".github/workflows/fast-gate.yml",
       "scope": "ci",
-      "sha256": "9e565b951a0138cb6aa55de3176aabca623f51d6c5f70cefd46f555d851f3d19"
+      "sha256": "8536d54e410f548c996860198f2b8e8be4f0d1944dfcee19d33248d978de5887"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-13-E02",
       "path": ".github/workflows/quality.yml",
       "scope": "ci",
@@ -27,7 +27,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-13-E03",
       "path": "Makefile",
       "scope": "source",
@@ -35,7 +35,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-13-E04",
       "path": "pytest.ini",
       "scope": "source",
@@ -43,32 +43,88 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-13-E05",
+      "path": "scripts/epq_ci_verification.py",
+      "scope": "source",
+      "sha256": "de7042a5c50e6f8116f7fdd7ec0d340413f684e50fae5f44b9a3ffd754c00313"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-13-E06",
+      "path": "scripts/release-provenance.py",
+      "scope": "source",
+      "sha256": "8d9c85c87dec646d0771c4839d2d50eff136f65c96f00b9a37d8750e99322e2a"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-13-E07",
+      "path": "scripts/verify-release-manifest.py",
+      "scope": "source",
+      "sha256": "72225ea6ba1507c84dfcfaefcd1cf7a3eebfba51181cea8a38f15d205e7d40fd"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-13-E08",
       "path": "docs/superpowers/specs/2026-12-15-defect-acceptance.md",
       "scope": "source",
       "sha256": "07d3af362d521b1229d0529eaff6079c8947be5b613ecf8fc1bcca73b1f94ccd"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
-      "evidence_id": "EPQ-13-E06",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-13-E09",
       "path": "docs/superpowers/specs/2026-12-17-wave2-defect-discovery.md",
       "scope": "source",
       "sha256": "436fda9dc728cade8df3313d61b6af765cda4b55db83b5bdf59d86db9e1c9daf"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-13-E10",
+      "path": "spec/aihost-system.spec.yml",
+      "scope": "source",
+      "sha256": "b95672100685c855a2e4c697c208fb116ce7f858e31ebd5df46b85161c6928e0"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-13-E11",
+      "path": "evidence/releases/aihost-wave4-evidence-bound-sha256-7146226b66b801bc222e100b133e36835c5faee504cd572996029f4ddb663af9/release-manifest.json",
+      "scope": "independent-review",
+      "sha256": "b3864c06eed65eb6d0ceb64422cf11f09e0a0ef356f0910a2be2cb459ed2d7bc"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-13-E12",
+      "path": "assurance/evidence/epq-13-ci-verification.json",
+      "scope": "ci",
+      "sha256": "66cccbd07a1a8188ad61f6df30a5e32482abb23497ef8ab0d5575d1511142d3f"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-13-E13",
+      "path": "assurance/evidence/release-provenance.json",
+      "scope": "independent-review",
+      "sha256": "c75847cf09d378989126a0158f64f4f7762bfbadaf1838576c1f10b42515d5aa"
     }
   ],
-  "evidence_digest": "9f3db17d375c56d5a45503c60ce4f379807b12bd832045b3b42156aed2818b14",
+  "evidence_digest": "97556ce4f468e09d74c3af0609c3dde98d36d3d9da81418ea343f55e311586ac",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: no verified current-release-bound 3,518-test baseline artifact (only 3,516+ narrative); no signed release pipeline with SBOM/provenance attestation job; test results are not automatically bound to a release candidate digest\nWave 3b evidence-bound. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
+  "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.\nScope: release-bound CI verification receipt records commit, release manifest digest, command exit codes, test counts and input/output digests for gitleaks, promtool check/test, dashboard/rule diff checks, verify-release-manifest, make epq and the fast-gate test suite; a release-candidate CI job builds the deterministic SBOM/attestation bundle and emits a provenance statement bound to the candidate payload digest.",
   "release": {
-    "commit": "b444c2ae84adad7c724f7e756e78faf08c39e6fb",
-    "release_manifest_digest": "4e192edfa1a5a200da824709f26de0b4f53f80ae38b33c19a53321f22bbcf82b",
-    "system_spec_digest": "51d0999866666da9c42ef96ead3925cb3ff44694c4737967da198e188ce6ca4f",
+    "commit": "28d1ebbd01c19df368426b9907395f198923bf54",
+    "release_manifest_digest": "09f6aa0a0ee46931cbf4dc33ad420612cc96c9a1af529de6c4d5bc2d01c6c11f",
+    "system_spec_digest": "b4cf84bff8fddd8d020747544497b9f0453c14c03ca83a0285cae4de2b6e62dd",
     "version": "2026-12-18.1"
   },
   "requalification_triggers": [
@@ -124,17 +180,19 @@
       ],
       "paths": [
         "pytest.ini",
-        "tests/integration"
+        "tests/integration",
+        "scripts/epq_ci_verification.py"
       ],
       "type": "config_change"
     }
   ],
   "schema_version": "1.0.0",
-  "state": "EVIDENCE_PENDING",
+  "state": "VERIFIED",
   "verification": {
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
-    "independent": false,
+    "independent": true,
+    "verification_digest": "57798185a121e02cfbd69f3792740fb0a8e6eebdc6eb8888a864930d0c3805c3",
     "verifier": ".venv/bin/pytest tests/test_release_manifest.py -q --tb=short"
   },
   "work_package": "EPQ-13"

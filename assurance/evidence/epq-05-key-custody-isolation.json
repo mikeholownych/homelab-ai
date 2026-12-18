@@ -1,0 +1,183 @@
+{
+  "access_control_matrix": {
+    "boundaries": {
+      "gateway_uid_only_worker_access": true,
+      "local_origin_inference": "denied",
+      "non_gateway_worker_access": "denied",
+      "remote_client_cidrs": [
+        "10.0.8.95/32",
+        "10.0.8.6/32",
+        "10.0.8.2/32"
+      ]
+    },
+    "enforcement": [
+      "orchestrator_runtime/clients.py",
+      "orchestrator_gateway/asgi.py",
+      "orchestrator_runtime/runtime.py",
+      "tests/test_wave2_rbac.py",
+      "tests/test_gateway_auth_hardening.py"
+    ],
+    "principals": {
+      "admin": {
+        "admin_endpoints": "allowed",
+        "allowed_endpoints": [
+          "/health",
+          "/metrics",
+          "/v1/models",
+          "/v1/chat/completions",
+          "/v1/responses",
+          "/admin/workers",
+          "/admin/reload",
+          "/admin/status"
+        ],
+        "candidate_pinning": "denied",
+        "scopes": [
+          "admin"
+        ],
+        "worker_pinning": "allowed"
+      },
+      "monitoring": {
+        "admin_endpoints": "denied",
+        "allowed_endpoints": [
+          "/health",
+          "/metrics",
+          "/v1/models"
+        ],
+        "candidate_pinning": "denied",
+        "scopes": [
+          "monitoring"
+        ],
+        "worker_pinning": "denied"
+      },
+      "qualification": {
+        "admin_endpoints": "denied",
+        "allowed_endpoints": [
+          "/v1/models",
+          "/v1/chat/completions",
+          "/v1/tokenize",
+          "/v1/responses",
+          "/v1/responses/compact"
+        ],
+        "candidate_pinning": "allowed",
+        "scopes": [
+          "qualification"
+        ],
+        "worker_pinning": "allowed"
+      },
+      "telemetry": {
+        "admin_endpoints": "denied",
+        "allowed_endpoints": [
+          "/v1/models"
+        ],
+        "candidate_pinning": "denied",
+        "scopes": [
+          "telemetry"
+        ],
+        "worker_pinning": "denied"
+      },
+      "unauthenticated": {
+        "admin_endpoints": "denied",
+        "allowed_endpoints": [],
+        "candidate_pinning": "denied",
+        "scopes": [],
+        "worker_pinning": "denied"
+      },
+      "workload": {
+        "admin_endpoints": "denied",
+        "allowed_endpoints": [
+          "/v1/models",
+          "/v1/chat/completions",
+          "/v1/tokenize",
+          "/v1/responses",
+          "/v1/responses/compact"
+        ],
+        "candidate_pinning": "denied",
+        "scopes": [
+          "workload"
+        ],
+        "worker_pinning": "denied"
+      }
+    },
+    "runtime_candidate_pinning_scopes": [
+      "qualification"
+    ],
+    "runtime_pinning_scopes": [
+      "admin",
+      "qualification"
+    ],
+    "runtime_scopes": [
+      "workload",
+      "qualification",
+      "monitoring",
+      "admin",
+      "telemetry"
+    ],
+    "spec_sha256": "b95672100685c855a2e4c697c208fb116ce7f858e31ebd5df46b85161c6928e0"
+  },
+  "approval_reference": "Operator instruction for EPQ Wave 4 (2026-12-18), Single-Organization Enterprise Standard profile",
+  "baseline_head": "28d1ebbd01c19df368426b9907395f198923bf54",
+  "checks": {
+    "access_control_matrix_bound_to_spec": true,
+    "isolated_vault_restore_unseal_verified": true,
+    "key_custody_policy_recorded": true,
+    "private_signing_key_not_tracked": true,
+    "rbac_and_secret_tests_pass": true,
+    "secret_isolation_source_checks": true,
+    "trust_anchor_is_public_only": true,
+    "vault_tmpfs_runtime_mode_0600": true
+  },
+  "custody_policy": {
+    "path": "docs/security/key-custody-and-rotation.md",
+    "sha256": "8799d6cad42bff3d07d7371a0631769fccb5af200ef8a456650ab030249882b3"
+  },
+  "digest": "0823bbfc64ba913c01f011ce2a2b50abdc0721c394e53eb8b80347c7f93faf41",
+  "evidence_id": "EPQ-WAVE4-KEY-CUSTODY-ISOLATION",
+  "generated_at": "2026-12-18T16:57:33.238045+00:00",
+  "isolated_restore_unseal": {
+    "active_leader": true,
+    "approle_login_succeeds": true,
+    "evidence": "assurance/evidence/epq-06-vault-restore-drill.json",
+    "evidence_sha256": "7fb22810da58c3442c5cc22dfd9a524206118e7f6c54e568d1dc1bb5ac2a413e",
+    "ok": true,
+    "production_vault_contacted": false,
+    "rto_seconds": 6.013,
+    "sealed_false_after_unseal": true
+  },
+  "ok": true,
+  "rbac_tests": {
+    "command": ".venv/bin/pytest tests/test_wave2_rbac.py tests/test_no_secrets.py tests/test_gateway_auth_hardening.py tests/test_vault_contract.py -q --tb=short",
+    "exit_code": 0,
+    "tail": [
+      ".................................................................... [ 80%]",
+      "................. [100%]",
+      "85 passed, 88 subtests passed in 103.82s (0:01:43)"
+    ]
+  },
+  "release_manifest_digest": "09f6aa0a0ee46931cbf4dc33ad420612cc96c9a1af529de6c4d5bc2d01c6c11f",
+  "release_signing": {
+    "key_fingerprint": "sha256:c035e8cba4c51bad32dd9a22e53de743b3bf47dc81737b946efe83e222e40aa6",
+    "private_key_tracked_paths": [],
+    "public_only": true,
+    "trust_anchor": "trust/release-signing.pub",
+    "trust_anchor_sha256": "3621213aa4010f59901adb809f2ff9fe8f3e8b1b8cceef80a389adca5a2dc27a"
+  },
+  "schema_version": "1.0.0",
+  "vault_tmpfs_isolation": {
+    "files": [
+      {
+        "mode": "600",
+        "owner": "root:root",
+        "path": "/run/aihost-observability/admin.env"
+      },
+      {
+        "mode": "600",
+        "owner": "root:root",
+        "path": "/run/aihost-observability/renderer.env"
+      }
+    ],
+    "host": "mike@10.0.8.2",
+    "mount_type": "tmpfs",
+    "observability_secrets_unit_sha256": "428928c7f548a0287fba8355da984ae80fdc527b8aa9deb8cc062250e1b05feb",
+    "roles_vault_secrets_sha256": "2b4532c33be799284b62737bce0b93ab3abc98ee27bacd8877b2860e8be72a8a"
+  }
+}

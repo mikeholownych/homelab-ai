@@ -1,7 +1,7 @@
 {
   "as_of": "2026-12-18T00:00:00+00:00",
-  "baseline_head": "b444c2ae84adad7c724f7e756e78faf08c39e6fb",
-  "evidence_id": "EPQ-WAVE3B-INSTALLED-ARTIFACT-ATTESTATION",
+  "baseline_head": "28d1ebbd01c19df368426b9907395f198923bf54",
+  "evidence_id": "EPQ-WAVE4-INSTALLED-ARTIFACT-ATTESTATION",
   "generated_at": "2026-12-18T00:00:00Z",
   "observed_sha256": "74b69b2006efc9d5a8dea32018ff35da04670a3769dbe4832c439ab539b80862",
   "ok": true,
@@ -95,7 +95,7 @@
     "schema_version": "1.0.0",
     "status": "ok"
   },
-  "release_manifest_digest": "4e192edfa1a5a200da824709f26de0b4f53f80ae38b33c19a53321f22bbcf82b",
+  "release_manifest_digest": "09f6aa0a0ee46931cbf4dc33ad420612cc96c9a1af529de6c4d5bc2d01c6c11f",
   "schema_version": "1.0.0",
   "verifier": "scripts/verify-installed-artifacts.py"
 }

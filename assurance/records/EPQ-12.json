@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Performance, capacity and model-quality evidence use reproducible contracts with current-release acceptance envelopes.",
   "claim_id": "EPQ-12",
-  "config_digest": "c666564c7e48a919c28bbbc1fe8f34ec52827a5b23d1c0d1f9998aaabc90db9c",
+  "config_digest": "5637c1ea0b132d23aac1656338bb1017352e39ea0ef6fc91bd81fedbfea5deba",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-12-E01",
       "path": "schemas/benchmark.schema.json",
       "scope": "source",
@@ -19,7 +19,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-12-E02",
       "path": "schemas/benchmark-validity.schema.json",
       "scope": "source",
@@ -27,33 +27,73 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-12-E03",
+      "path": "roles/benchmarking/files/run_benchmark.py",
+      "scope": "source",
+      "sha256": "52ddac162bf5c068b296b98171feb7d897741d893c29909b90426634b09f3d8b"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-12-E04",
       "path": "roles/benchmarking/files/b0-matrix.json",
       "scope": "source",
       "sha256": "09a631eb7f11b6842c19ff324a994f2f8484de13a5ec03740603014084c1107b"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave3b-evidence-bound",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-12-E05",
+      "path": "scripts/epq_performance_probe.py",
+      "scope": "source",
+      "sha256": "f5604a04b010590af64491a9a9d1d8044c82aa70eb2bc167fc51b2fcc98f53ee"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
       "command": ".venv/bin/pytest tests/test_benchmark_contract.py -q --tb=short",
-      "evidence_id": "EPQ-12-E04",
+      "evidence_id": "EPQ-12-E06",
       "path": "tests/test_benchmark_contract.py",
       "scope": "local-test",
       "sha256": "2703bcbe2da5c6c91a2350d652e3f9888ad97114046f2cdd97a3169adb598adc"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-12-E07",
+      "path": "spec/aihost-system.spec.yml",
+      "scope": "source",
+      "sha256": "b95672100685c855a2e4c697c208fb116ce7f858e31ebd5df46b85161c6928e0"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-12-E08",
+      "path": "evidence/releases/aihost-wave4-evidence-bound-sha256-7146226b66b801bc222e100b133e36835c5faee504cd572996029f4ddb663af9/release-manifest.json",
+      "scope": "independent-review",
+      "sha256": "b3864c06eed65eb6d0ceb64422cf11f09e0a0ef356f0910a2be2cb459ed2d7bc"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-12-E09",
+      "path": "assurance/evidence/epq-12-performance-envelope.json",
+      "scope": "live-probe",
+      "sha256": "da09e5fe57b7eb2ef851009c97c7ca745055feff989e83b1bb86e30d2c9eef8a"
     }
   ],
-  "evidence_digest": "f18892a2e184d8f211b39e51a39e4c91c0c51c97bcb4e8e00e148cef54b641e9",
+  "evidence_digest": "ad22e5d093cb15b863cd194fe65daae3b970b88930f3678651aafd06ad9a8114",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: no current-release latency/throughput/VRAM/context envelope enforced as a gate; historical benchmark evidence is not uniformly bound to current digests\nWave 3b evidence-bound. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
+  "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.\nScope: current-release bounded qualification: 5 requests total across bursts of 2/1/2 (max <=8 per burst) through the TLS gateway for MiniCPM5, Strata and HRX Loom; declared context/concurrency/TTFT/decode/headroom/utilization envelopes in spec are checked against live metrics and streaming responses; response correctness and model/engine digests recorded.",
   "release": {
-    "commit": "b444c2ae84adad7c724f7e756e78faf08c39e6fb",
-    "release_manifest_digest": "4e192edfa1a5a200da824709f26de0b4f53f80ae38b33c19a53321f22bbcf82b",
-    "system_spec_digest": "51d0999866666da9c42ef96ead3925cb3ff44694c4737967da198e188ce6ca4f",
+    "commit": "28d1ebbd01c19df368426b9907395f198923bf54",
+    "release_manifest_digest": "09f6aa0a0ee46931cbf4dc33ad420612cc96c9a1af529de6c4d5bc2d01c6c11f",
+    "system_spec_digest": "b4cf84bff8fddd8d020747544497b9f0453c14c03ca83a0285cae4de2b6e62dd",
     "version": "2026-12-18.1"
   },
   "requalification_triggers": [
@@ -109,17 +149,19 @@
       ],
       "paths": [
         "evaluations/engx",
-        "schemas/benchmark-validity.schema.json"
+        "schemas/benchmark-validity.schema.json",
+        "assurance/evidence/epq-12-performance-envelope.json"
       ],
       "type": "config_change"
     }
   ],
   "schema_version": "1.0.0",
-  "state": "EVIDENCE_PENDING",
+  "state": "VERIFIED",
   "verification": {
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
-    "independent": false,
+    "independent": true,
+    "verification_digest": "d81fe16148ebc344aa9940c7c894dfac08d04c1d503a2ccfd89cc0d83a4c8223",
     "verifier": ".venv/bin/pytest tests/test_benchmark_contract.py -q --tb=short"
   },
   "work_package": "EPQ-12"
