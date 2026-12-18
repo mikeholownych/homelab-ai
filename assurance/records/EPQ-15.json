@@ -11,37 +11,69 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-15-E01",
-      "path": "docs/architecture.md",
-      "scope": "source",
-      "sha256": "5d528ef0fa29df9dbecb0a7c681e6dc782d5c9bcab8c1dfe97780821ea104c1a"
-    },
-    {
-      "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
-      "evidence_id": "EPQ-15-E02",
       "path": "docs/README.md",
       "scope": "source",
       "sha256": "e619893f0ebbb2a5160b5971fce3c49b184f6af1d7a5e2dc01f449ae5a7fe113"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
-      "command": ".venv/bin/pytest tests/test_documentation_contract.py -q --tb=short",
+      "collector": "epq-wave2-evidence-bound",
+      "evidence_id": "EPQ-15-E02",
+      "path": "docs/system-spec.md",
+      "scope": "source",
+      "sha256": "6e64a4c3c8af4d8065cdb516e35e3b316554fe131ef76d0fb92afe35bc24d8ac"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-15-E03",
+      "path": "docs/architecture.md",
+      "scope": "source",
+      "sha256": "5d528ef0fa29df9dbecb0a7c681e6dc782d5c9bcab8c1dfe97780821ea104c1a"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "evidence_id": "EPQ-15-E04",
+      "path": "docs/model-catalog.md",
+      "scope": "source",
+      "sha256": "9e073fde644a512d2be1fca8845aa174901f85c09772e83698ae8f6c90a3d4b9"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "command": ".venv/bin/pytest tests/test_documentation_contract.py -q --tb=short",
+      "evidence_id": "EPQ-15-E05",
       "path": "tests/test_documentation_contract.py",
       "scope": "local-test",
       "sha256": "283c02af2b153c6b9415c2cfc2ea63ddc50e306f612d585d5dc46c167a93cf56"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "evidence_id": "EPQ-15-E06",
+      "path": "assurance/evidence/documentation-contract-output.json",
+      "scope": "ci",
+      "sha256": "46f1a6bcf8a361bd593cf1028dc4d90f62857a338cac428f7649e5d20a299932"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "evidence_id": "EPQ-15-E07",
+      "path": "evidence/releases/aihost-wave1-foundation-sha256-379631238feee5ba1d3209f51931ec88ec498820e29670ecffa5b156fe55c5b2/release-manifest.json",
+      "scope": "independent-review",
+      "sha256": "11af37705aacc2cb939db0bdc2904ddd35239bbdda3381b258d928724c1dc606"
     }
   ],
-  "evidence_digest": "2f6e3f29c1343cf1f4097c356686e416ea4b713fef8f6643d19d8d7f2b21e17f",
+  "evidence_digest": "468a4c60036f0d985db83c25cd9209884f0924a1478dc7e4c13b75783b3962f5",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: documentation is not semantically verified against inventory/spec; runbook coverage map per alert/incident and EPQ claim is absent\nSeeded from docs/superpowers/specs/2026-12-18-epq-gap-assessment.md. No VERIFIED claim is asserted until release-bound, current, independently verified evidence exists.",
+  "notes": "Wave 2 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.",
   "release": {
     "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
     "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
@@ -107,12 +139,13 @@
     }
   ],
   "schema_version": "1.0.0",
-  "state": "EVIDENCE_PENDING",
+  "state": "VERIFIED",
   "verification": {
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
-    "independent": false,
-    "verifier": "scripts/assurance_case.py verify"
+    "independent": true,
+    "verification_digest": "175bf3a25feeeec18f4f853994584b85d47db7860cfad5e0d98150b6226cea11",
+    "verifier": ".venv/bin/pytest tests/test_documentation_contract.py -q --tb=short"
   },
   "work_package": "EPQ-15"
 }

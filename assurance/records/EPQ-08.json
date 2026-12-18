@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-08-E01",
       "path": "schemas/gateway-provider.openapi.json",
       "scope": "source",
@@ -19,7 +19,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-08-E02",
       "path": "orchestrator_contract/core.py",
       "scope": "source",
@@ -27,21 +27,37 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
-      "command": ".venv/bin/pytest tests/test_gateway_provider_contract.py -q --tb=short",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-08-E03",
+      "path": "orchestrator_gateway/chat_contract.py",
+      "scope": "source",
+      "sha256": "ae149faccaee92b4803e65dcc245fc87d342cd321a029e793404640210613761"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "evidence_id": "EPQ-08-E04",
+      "path": "docs/operations/gateway-provider-qualification.md",
+      "scope": "source",
+      "sha256": "ffbd1492235c0a4b6186f3229f28877c3affb31f9f3f9593d6051f871ee46a2f"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "command": ".venv/bin/pytest tests/test_gateway_provider_contract.py -q --tb=short",
+      "evidence_id": "EPQ-08-E05",
       "path": "tests/test_gateway_provider_contract.py",
       "scope": "local-test",
       "sha256": "012c4fb1c38f3cf41c473807ab122baaa041488e29d7ef4813d920c4a07f9ef6"
     }
   ],
-  "evidence_digest": "5990ae2b1ea49a788934fd62d31b4907fb2ab69974ad71459fa95b3141e024cd",
+  "evidence_digest": "78e2a4232f74a76eb0e5fceff1ded52fa8c3d5bb66e12aa8909aa4a2f17094f4",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: capability matrix is not a release-bound section of the authoritative spec; no independent external conformance suite result\nSeeded from docs/superpowers/specs/2026-12-18-epq-gap-assessment.md. No VERIFIED claim is asserted until release-bound, current, independently verified evidence exists.",
+  "notes": "BLOCKERS: recovery and startup-recovery thresholds remain TBD in gateway-provider-qualification.md; no completed non-production qualification record for the exact release artifact; no independent external conformance suite result\nWave 2 evidence-bound seed. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
   "release": {
     "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
     "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
@@ -112,7 +128,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": false,
-    "verifier": "scripts/assurance_case.py verify"
+    "verifier": ".venv/bin/pytest tests/test_gateway_provider_contract.py -q --tb=short"
   },
   "work_package": "EPQ-08"
 }

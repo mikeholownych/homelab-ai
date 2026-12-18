@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-04-E01",
       "path": "profiles/hardware/d5820_dual_b65.yml",
       "scope": "source",
@@ -19,29 +19,45 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-04-E02",
+      "path": "profiles/hardware/ms_s1_max_strix_halo.yml",
+      "scope": "source",
+      "sha256": "e434260c396ac6500bb1d85bbc11360a9dca19d558069ead01c2835f18d44490"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "evidence_id": "EPQ-04-E03",
       "path": "roles/validation/files/aggregate_validation.py",
       "scope": "source",
       "sha256": "a8f3da7a832140f9c7dff53dfb5f2afd88668db5ea8335ec69575144388ef30e"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "command": ".venv/bin/pytest tests/test_hardware_validation.py -q --tb=short",
-      "evidence_id": "EPQ-04-E03",
+      "evidence_id": "EPQ-04-E04",
       "path": "tests/test_hardware_validation.py",
       "scope": "local-test",
       "sha256": "d5ed35596b1106c744e738d32f656706e0f8734f331e8fbb19ba7c26706119eb"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "evidence_id": "EPQ-04-E05",
+      "path": "playbooks/validate.yml",
+      "scope": "rendered-ansible",
+      "sha256": "dd7cbebee619d0f415aff4ff80864247e85b2b6ed2b0a1e48769135fd78440e5"
     }
   ],
-  "evidence_digest": "805982bfb5c6f340d2b18307ccc65d99b7b62724c1a752a5b551ceb5c8297ea7",
+  "evidence_digest": "36658540f92c0c3fa7dc30dc3c1d9ebec5072ae7aed88b65b23a75d18b01b1bf",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: hardware profile memory contradiction not reconciled with release-bound host evidence; firmware/ReBAR/PCIe/thermal acceptance is not indexed by evidence digest\nSeeded from docs/superpowers/specs/2026-12-18-epq-gap-assessment.md. No VERIFIED claim is asserted until release-bound, current, independently verified evidence exists.",
+  "notes": "BLOCKERS: hardware profile memory contradiction not reconciled with release-bound host evidence; firmware/ReBAR/PCIe/thermal acceptance is not indexed by evidence digest\nWave 2 evidence-bound seed. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
   "release": {
     "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
     "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
@@ -112,7 +128,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": false,
-    "verifier": "scripts/assurance_case.py verify"
+    "verifier": ".venv/bin/pytest tests/test_hardware_validation.py -q --tb=short"
   },
   "work_package": "EPQ-04"
 }

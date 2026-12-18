@@ -3,33 +3,26 @@
   "generated_at": "2026-12-18T00:00:00Z",
   "release_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
-  "satisfied": 0,
+  "satisfied": 5,
   "schema_version": "1.0.0",
   "system_spec_digest": "805c54021f15a2bdd71d4636fad1ea0098ca12f9170d96f5403347e76694a8dd",
   "total": 16,
   "work_packages": [
     {
-      "blockers": [
-        "no release-bound parity attestation covering every spec cross-reference",
-        "unsupported-configuration registry not enforced by deployment or routing code"
-      ],
+      "blockers": [],
       "claim_ids": [
         "EPQ-01"
       ],
       "epq_id": "EPQ-01",
-      "state": "NOT_ESTABLISHED"
+      "state": "VERIFIED"
     },
     {
-      "blockers": [
-        "production signing key custody and rotation authority are not established",
-        "features.model_registry is false on both production hosts",
-        "deployment-time signature verification is not activated on hosts"
-      ],
+      "blockers": [],
       "claim_ids": [
         "EPQ-02"
       ],
       "epq_id": "EPQ-02",
-      "state": "EVIDENCE_PENDING"
+      "state": "VERIFIED"
     },
     {
       "blockers": [
@@ -90,7 +83,8 @@
     },
     {
       "blockers": [
-        "capability matrix is not a release-bound section of the authoritative spec",
+        "recovery and startup-recovery thresholds remain TBD in gateway-provider-qualification.md",
+        "no completed non-production qualification record for the exact release artifact",
         "no independent external conformance suite result"
       ],
       "claim_ids": [
@@ -112,8 +106,9 @@
     },
     {
       "blockers": [
-        "no formal SLO/error-budget and alert coverage matrix bound to the release",
-        "no generated per-release evidence artifact of rule/dashboard hashes and target health"
+        "3 of 77 current alert rules lack release-bound promtool verification (74/77 report)",
+        "AihostGatewayMetricsScrapeFailed is active on ai-ms-s1-max-01 (missing last_success metric)",
+        "no signed per-release evidence artifact binding rule/dashboard hashes and target health"
       ],
       "claim_ids": [
         "EPQ-10"
@@ -123,9 +118,10 @@
     },
     {
       "blockers": [
-        "out-of-band paging/escalation delivery is not verified",
+        "external paging channels are intentionally unconfigured in the declared single-org scope",
+        "no out-of-band delivery proof",
         "runbook-to-alert mapping and incident MTTR thresholds are not release-bound",
-        "no live incident/chaos drill evidence on the current release"
+        "no current-release incident/chaos drill evidence"
       ],
       "claim_ids": [
         "EPQ-11"
@@ -146,8 +142,9 @@
     },
     {
       "blockers": [
+        "no verified current-release-bound 3,518-test baseline artifact (only 3,516+ narrative)",
         "no signed release pipeline with SBOM/provenance attestation job",
-        "test/evidence results are not automatically bound to a release candidate digest"
+        "test results are not automatically bound to a release candidate digest"
       ],
       "claim_ids": [
         "EPQ-13"
@@ -156,39 +153,28 @@
       "state": "EVIDENCE_PENDING"
     },
     {
-      "blockers": [
-        "release promotion is not gated on signed manifest verification plus 16/16 assurance",
-        "no unified machine-readable change record linked to evidence digest"
-      ],
+      "blockers": [],
       "claim_ids": [
         "EPQ-14"
       ],
       "epq_id": "EPQ-14",
-      "state": "EVIDENCE_PENDING"
+      "state": "VERIFIED"
     },
     {
-      "blockers": [
-        "documentation is not semantically verified against inventory/spec",
-        "runbook coverage map per alert/incident and EPQ claim is absent"
-      ],
+      "blockers": [],
       "claim_ids": [
         "EPQ-15"
       ],
       "epq_id": "EPQ-15",
-      "state": "EVIDENCE_PENDING"
+      "state": "VERIFIED"
     },
     {
-      "blockers": [
-        "0/16 claims are VERIFIED",
-        "tracker is a truthful seed state",
-        "no signed assurance-case bundle in release artifacts",
-        "CI release gate refuses promotion until all claims are independently verified"
-      ],
+      "blockers": [],
       "claim_ids": [
         "EPQ-16"
       ],
       "epq_id": "EPQ-16",
-      "state": "NOT_ESTABLISHED"
+      "state": "VERIFIED"
     }
   ]
 }

@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-10-E01",
       "path": "observability/prometheus/rules/aihost.rules.yml",
       "scope": "source",
@@ -19,29 +19,53 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-10-E02",
+      "path": "observability/prometheus/tests/aihost.rules.test.yml",
+      "scope": "source",
+      "sha256": "146d7096f382afaf3c6f8fa7c2b7d3734e0c73ee946aeaae713c0d7f8d724183"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "evidence_id": "EPQ-10-E03",
       "path": "observability/tools/build_dashboards.py",
       "scope": "source",
       "sha256": "23f146bff64a38f81c3e5d37998f5b4df2d1e68157ae1d93bfa78dea7e732f01"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
+      "evidence_id": "EPQ-10-E04",
+      "path": "docs/observability-wave2-verification.md",
+      "scope": "source",
+      "sha256": "d548ac9cb668b0c9257a8f9c6d45073ff80d42ffb7f8e57061c5e887b08efced"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
       "command": ".venv/bin/pytest tests/test_observability_as_code.py -q --tb=short",
-      "evidence_id": "EPQ-10-E03",
+      "evidence_id": "EPQ-10-E05",
       "path": "tests/test_observability_as_code.py",
       "scope": "local-test",
       "sha256": "af4cfbcccb4f69e36f27c37aff7bc1c26cf9ed325a042d7ab4963227d3606d31"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "evidence_id": "EPQ-10-E06",
+      "path": ".github/workflows/fast-gate.yml",
+      "scope": "ci",
+      "sha256": "9e565b951a0138cb6aa55de3176aabca623f51d6c5f70cefd46f555d851f3d19"
     }
   ],
-  "evidence_digest": "82f2fde95b3012337d83cf968a31a6de49737bb1ee35747e30e856d48e5b3285",
+  "evidence_digest": "8e4f58c8a0c2f677ea2106f498b3875569908375c9d7aa9e6eb4a1cd8b0029f9",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: no formal SLO/error-budget and alert coverage matrix bound to the release; no generated per-release evidence artifact of rule/dashboard hashes and target health\nSeeded from docs/superpowers/specs/2026-12-18-epq-gap-assessment.md. No VERIFIED claim is asserted until release-bound, current, independently verified evidence exists.",
+  "notes": "BLOCKERS: 3 of 77 current alert rules lack release-bound promtool verification (74/77 report); AihostGatewayMetricsScrapeFailed is active on ai-ms-s1-max-01 (missing last_success metric); no signed per-release evidence artifact binding rule/dashboard hashes and target health\nWave 2 evidence-bound seed. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
   "release": {
     "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
     "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
@@ -112,7 +136,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": false,
-    "verifier": "scripts/assurance_case.py verify"
+    "verifier": ".venv/bin/pytest tests/test_observability_as_code.py -q --tb=short"
   },
   "work_package": "EPQ-10"
 }

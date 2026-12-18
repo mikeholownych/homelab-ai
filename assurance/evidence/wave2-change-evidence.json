@@ -1,0 +1,22 @@
+{
+  "evidence_id": "EPQ-WAVE2-CHANGE-EVIDENCE-INDEX",
+  "generated_at": "2026-12-18T00:00:00Z",
+  "quoted_lines": [
+    "6: Closure status: **all 9/9 Wave 2 findings VERIFIED & CLOSED** (2026-12-18 UTC).",
+    "16: - `ansible-playbook -i inventory/production/hosts.yml playbooks/inference.yml --limit ai-5820-01 --check --diff --tags orchestrator` \u2014 recap `ok=48 changed=0 failed=0`; run before the scheduled reconciliation rollback described in W2-006.",
+    "39: | W2-005 | Gateway rollout / R5 | R5 drains are only released on the happy path after restart/candidate transfer; a failed gateway restart or activation/journal failure leaves all workers persistently drained. |",
+    "40: | W2-006 | Ansible drift / reconciler | Controller reconciliation is pinned to stale snapshot `2d8712c` and repeatedly rolls back production gateway release and monitoring writer fixes; 5820 was rolled back during this discovery and is alerting again. |",
+    "116: ### W2-005 \u2014 R5 drains are not released on restart/activation failure paths",
+    "132: ### W2-006 \u2014 Stale controller reconciliation snapshot rolls back production fixes",
+    "162:   - Disposable localhost fixture test (`tests/test_wave2_batch3.py`) runs `drift-check.yml --check --diff`, verifies `changed=0`, confirms `no_drift` reporting, and asserts evidence/hardware/tuning directory trees are byte- and mtime-identical; classifier no-write and normal-write modes both covered.",
+    "163:   - Production verification on `ai-5820-01` and `ai-ms-s1-max-01`: pre-run tree snapshots (files SHA-256/mtime/mode plus directory mtimes) of `/var/lib/local-ai/evidence`, `/var/lib/local-ai/hardware`, `/var/lib/aihost/tuning`, and `/usr/local/libexec`; `ansible-playbook -i inventory/production/hosts.yml playbooks/drift-check.yml --limit ai-5820-01,ai-ms-s1-max-01 --check --diff` completed `ok=47 changed=0 failed=0` (5820, `no_drift`) and `ok=45 changed=0 failed=0` (MS-S1, `blocking_drift` from existing PCIe topology evidence); post-run snapshots were identical on both hosts.",
+    "165:   - MS-S1 `blocking_drift` follow-up: traced to true host evidence drift (`/var/lib/local-ai/evidence/manual/pci.json` from 2026-11-21 and `validation.json` from 2026-12-06 retaining `pcie_topology BLOCKED`), while the current `ms_s1_max_strix_halo` profile marks PCIe not applicable and fresh check-mode classification reports pass. Declared `vault_access` not applicable for MS-S1 (no Vault-managed credentials on the host; client tokens are generated locally), refreshed stale evidence via the owning non-check `playbooks/drift-check.yml --limit ai-ms-s1-max-01` run (`changed=5`, `failed=0`, no service restarts; `validation.json` regenerated `PASS` at `2026-12-18T01:56:18Z`, manual PCIe evidence `not_applicable`), then re-ran `--check --diff` across both hosts: `ai-5820-01 ok=47 changed=0 failed=0`, `ai-ms-s1-max-01 ok=45 changed=0 failed=0`, both `classification: no_drift` (`blocking_drift=0`). Workers on both gateways remained healthy/active with no drains, active AIOps incidents 0, and VM/vmalert/Alertmanager firing/pending alerts 0. Regression assertion added in `tests/test_validation_aggregation.py` (`tests/test_validation_aggregation.py` -> 73 passed).",
+    "172: - **Failure Mode & Blast Radius:** When `AihostGatewayCertExpiringSoon` fires, `name` is `gatewaycertexpiringsoon` and matches no `CAUSES` entry, so the incident is stored with `root_cause=\"other\"`; `remediation.plan` returns `None` and the AIOps loop reports manual review instead of cert recovery. If the cause were mapped, the only action starts `aihost-qualification-canary.service`, which renews model attestations in `/var/lib/aihost-attestations` \u2014 it does not rotate or reload the gateway TLS leaf. With the TLS leaf expiring within 30 days, automated AIOps recovery fails and the remote TLS listener can become unavailable at expiry (especially when scheduled reconciliation is stale as in W2-006)."
+  ],
+  "schema_version": "1.0.0",
+  "source_document": "docs/superpowers/specs/2026-12-17-wave2-defect-discovery.md",
+  "tag_commits": {
+    "epq-wave1-foundation": "200ee410dca0e370183340d29be3de923d66116f",
+    "wave2-verified": "b96aa64f2cc329c1db1ef5bee42b09b1e72a384e"
+  }
+}

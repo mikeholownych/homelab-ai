@@ -11,15 +11,15 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-05-E01",
       "path": "roles/inference_policy/tasks/main.yml",
-      "scope": "source",
+      "scope": "rendered-ansible",
       "sha256": "e660fd285351bcb039a7cd72afb0ada3a7fa0f0883ef509ad8fcd180018d34cb"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "command": ".venv/bin/pytest tests/test_wave2_rbac.py -q --tb=short",
       "evidence_id": "EPQ-05-E02",
       "path": "tests/test_wave2_rbac.py",
@@ -28,21 +28,29 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "command": ".venv/bin/pytest tests/test_no_secrets.py -q --tb=short",
       "evidence_id": "EPQ-05-E03",
       "path": "tests/test_no_secrets.py",
       "scope": "local-test",
       "sha256": "25af2b740e8d6e2243cf2880a9474cbd8b500b021770caaf73b0dc43f9d3055d"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "evidence_id": "EPQ-05-E04",
+      "path": "orchestrator_runtime/clients.py",
+      "scope": "source",
+      "sha256": "4d99c28d8ab244ab47372c0ff4c2f93ba8640931c3ccc4b6f2e8c44dbbbb91e3"
     }
   ],
-  "evidence_digest": "f5e5e3ca439480dd403a10999ca2e811e1f295b56994bd97ce64ccd840ea939e",
+  "evidence_digest": "51f2bf4b41c470f8ef78f0029bcc17597b2afbfbd64d874d8fa1cf54088a2a49",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: release signing key custody and rotation are not production-approved; production Vault unseal ceremony has no independent custody validation; access-control matrix is not bound to the authoritative spec\nSeeded from docs/superpowers/specs/2026-12-18-epq-gap-assessment.md. No VERIFIED claim is asserted until release-bound, current, independently verified evidence exists.",
+  "notes": "BLOCKERS: release signing key custody and rotation are not production-approved; production Vault unseal ceremony has no independent custody validation; access-control matrix is not bound to the authoritative spec\nWave 2 evidence-bound seed. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
   "release": {
     "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
     "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
@@ -113,7 +121,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": false,
-    "verifier": "scripts/assurance_case.py verify"
+    "verifier": ".venv/bin/pytest tests/test_wave2_rbac.py tests/test_no_secrets.py -q --tb=short"
   },
   "work_package": "EPQ-05"
 }

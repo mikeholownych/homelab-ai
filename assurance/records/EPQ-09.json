@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-09-E01",
       "path": "docs/GATEWAY-BOUNDED-ADMISSION-RECOVERY.md",
       "scope": "source",
@@ -19,7 +19,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-09-E02",
       "path": "orchestrator_runtime/admission.py",
       "scope": "source",
@@ -27,21 +27,37 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
-      "command": ".venv/bin/pytest tests/test_gateway_failover.py -q --tb=short",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-09-E03",
+      "path": "orchestrator_runtime/failover.py",
+      "scope": "source",
+      "sha256": "3b6386f69fe15d2e47ce3f50a98bed7ce8497b663dd56247edc0db17244fdc73"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "evidence_id": "EPQ-09-E04",
+      "path": "tasks/r5_drain.yml",
+      "scope": "rendered-ansible",
+      "sha256": "ef6d156b4fed90120dd8ea3d6e29ec30a668e39c282624aa757812421e8df0d7"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "command": ".venv/bin/pytest tests/test_gateway_failover.py -q --tb=short",
+      "evidence_id": "EPQ-09-E05",
       "path": "tests/test_gateway_failover.py",
       "scope": "local-test",
       "sha256": "8dce1dcaa55884c1e5a3e0451480577a1d4eaa509958ced93f6204450d233460"
     }
   ],
-  "evidence_digest": "16b7bab264e37154c78356afb951b2dcaee3999b87f810df8639f729061c0afc",
+  "evidence_digest": "964968d3aa4d01485d26d131bd7579b4f967ce978e0092a7dd8f8522832c1eaa",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: no release-bound failover/soak/restore evidence with SLO thresholds; sustained multi-failure campaign on the exact current release is not recorded\nSeeded from docs/superpowers/specs/2026-12-18-epq-gap-assessment.md. No VERIFIED claim is asserted until release-bound, current, independently verified evidence exists.",
+  "notes": "BLOCKERS: no release-bound failover/soak/restore evidence with SLO thresholds; sustained multi-failure campaign on the exact current release is not recorded\nWave 2 evidence-bound seed. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
   "release": {
     "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
     "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
@@ -112,7 +128,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": false,
-    "verifier": "scripts/assurance_case.py verify"
+    "verifier": ".venv/bin/pytest tests/test_gateway_failover.py -q --tb=short"
   },
   "work_package": "EPQ-09"
 }

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """EPQ-16 machine-verifiable assurance case and release-gate tracker.
 
-Records are honest seed state: none is VERIFIED until release-bound, current,
-independently verified evidence exists.  All commands are read-only except
+Records may be VERIFIED only when release-bound, current, independently
+verified evidence satisfies the L3 gate.  All commands are read-only except
 ``render-tracker``, which writes the two generated tracker artefacts.
 """
 from __future__ import annotations
@@ -116,6 +116,29 @@ def evidence_digest(entries: list[dict[str, Any]]) -> str:
     return sha256_bytes(canonical_json(normalized))
 
 
+def verification_digest(record: dict[str, Any]) -> str:
+    """Canonical digest binding a claim's verifier to its release and evidence.
+
+    The verification_digest field itself is excluded, as is any evidence content
+    that is already covered by evidence_digest.  This keeps the value stable
+    while still changing whenever the verifier, release, config or evidence set
+    changes.
+    """
+    verification = record["verification"]
+    value = {
+        "claim_id": record["claim_id"],
+        "release_manifest_digest": record["release"]["release_manifest_digest"],
+        "system_spec_digest": record["release"]["system_spec_digest"],
+        "config_digest": record["config_digest"],
+        "evidence_digest": record["evidence_digest"],
+        "verifier": verification["verifier"],
+        "executed_at": verification["executed_at"],
+        "exit_code": verification["exit_code"],
+        "independent": verification["independent"],
+    }
+    return sha256_bytes(canonical_json(value))
+
+
 def blockers_from_notes(record: dict[str, Any]) -> list[str]:
     notes = record.get("notes", "")
     prefix = "BLOCKERS:"
@@ -147,10 +170,23 @@ def record_errors(record: dict[str, Any]) -> list[str]:
     if not blockers_from_notes(record) and record.get("state") != "VERIFIED":
         errors.append("non-verified record must list blockers in notes")
     if record.get("state") == "VERIFIED":
-        if record.get("verification", {}).get("independent") is not True:
+        verification = record.get("verification", {})
+        if verification.get("independent") is not True:
             errors.append("VERIFIED record requires independent verification")
+        if verification.get("executed_at") is None:
+            errors.append("VERIFIED record requires an executed verification timestamp")
+        if verification.get("verification_digest") != verification_digest(record):
+            errors.append("VERIFIED record verification_digest is missing or inconsistent")
         if blockers_from_notes(record):
             errors.append("VERIFIED record must not retain blockers")
+        scopes = {entry.get("scope") for entry in record.get("evidence", [])}
+        if not scopes.intersection({"ci", "live-probe", "installed-host", "independent-review"}):
+            errors.append("VERIFIED record requires independently executed evidence (ci/live-probe/installed-host/review)")
+        paths = [entry.get("path", "") for entry in record.get("evidence", [])]
+        if not any(path.startswith("evidence/releases/") for path in paths):
+            errors.append("VERIFIED record requires release-manifest-bound evidence")
+        if not any(path in {"spec/aihost-system.spec.yml", "docs/system-spec.md"} for path in paths):
+            errors.append("VERIFIED record requires system-spec-bound evidence")
     return errors
 
 
@@ -224,7 +260,8 @@ def verify(root: Path, manifest_path: Path) -> int:
     if errors:
         print("\n".join(errors), file=sys.stderr)
         return 1
-    print("verify: OK (0/16 verified; digests current)")
+    satisfied = sum(1 for record in load_records(root).values() if record["state"] == "VERIFIED")
+    print(f"verify: OK ({satisfied}/16 verified; digests current)")
     return 0
 
 
@@ -355,6 +392,11 @@ def build_parser() -> argparse.ArgumentParser:
     digest_cmd = sub.add_parser("digest", help="print canonical evidence digest for files")
     digest_cmd.add_argument("--files", nargs="+", required=True)
     digest_cmd.set_defaults(func="digest")
+    verification_cmd = sub.add_parser(
+        "verification-digest", help="print canonical verification digest for a claim record"
+    )
+    verification_cmd.add_argument("--claim", required=True)
+    verification_cmd.set_defaults(func="verification-digest")
     return parser
 
 
@@ -364,6 +406,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.func == "digest":
             return digest_files(args.files)
+        if args.func == "verification-digest":
+            records = load_records(root)
+            if args.claim not in records:
+                raise AssuranceError(f"unknown claim: {args.claim}")
+            print(verification_digest(records[args.claim]))
+            return 0
         if args.func == "invalidate":
             now = datetime.fromisoformat(args.now.replace("Z", "+00:00"))
             return invalidate(root, args.changed_path, now)

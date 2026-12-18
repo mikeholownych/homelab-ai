@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-13-E01",
       "path": ".github/workflows/fast-gate.yml",
       "scope": "ci",
@@ -19,7 +19,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-13-E02",
       "path": ".github/workflows/quality.yml",
       "scope": "ci",
@@ -27,20 +27,44 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-13-E03",
       "path": "Makefile",
       "scope": "source",
       "sha256": "7e5c895201018751f4bab99ead04b703b5f543158d12a6332ac94d8962edc63a"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "evidence_id": "EPQ-13-E04",
+      "path": "pytest.ini",
+      "scope": "source",
+      "sha256": "03436a7433999315ccdd49df868ad7d72322f19af627873973652874c9bd8f97"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "evidence_id": "EPQ-13-E05",
+      "path": "docs/superpowers/specs/2026-12-15-defect-acceptance.md",
+      "scope": "source",
+      "sha256": "07d3af362d521b1229d0529eaff6079c8947be5b613ecf8fc1bcca73b1f94ccd"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "evidence_id": "EPQ-13-E06",
+      "path": "docs/superpowers/specs/2026-12-17-wave2-defect-discovery.md",
+      "scope": "source",
+      "sha256": "436fda9dc728cade8df3313d61b6af765cda4b55db83b5bdf59d86db9e1c9daf"
     }
   ],
-  "evidence_digest": "2c6667d9f4b39c67e5f1fd10aa93132cb7ac4ba6c818dfeab1cf9f12cfb29518",
+  "evidence_digest": "9f3db17d375c56d5a45503c60ce4f379807b12bd832045b3b42156aed2818b14",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: no signed release pipeline with SBOM/provenance attestation job; test/evidence results are not automatically bound to a release candidate digest\nSeeded from docs/superpowers/specs/2026-12-18-epq-gap-assessment.md. No VERIFIED claim is asserted until release-bound, current, independently verified evidence exists.",
+  "notes": "BLOCKERS: no verified current-release-bound 3,518-test baseline artifact (only 3,516+ narrative); no signed release pipeline with SBOM/provenance attestation job; test results are not automatically bound to a release candidate digest\nWave 2 evidence-bound seed. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
   "release": {
     "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
     "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
@@ -111,7 +135,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": false,
-    "verifier": "scripts/assurance_case.py verify"
+    "verifier": ".venv/bin/pytest tests/test_release_manifest.py -q --tb=short"
   },
   "work_package": "EPQ-13"
 }

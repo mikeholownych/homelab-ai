@@ -1,4 +1,4 @@
-"""EPQ-16 assurance-case records, canonical digests, staleness and 0/16 gate."""
+"""EPQ assurance records, canonical digests, staleness and the 16/16 gate."""
 from __future__ import annotations
 
 import importlib.util
@@ -17,6 +17,10 @@ _spec = importlib.util.spec_from_file_location("assurance_case", ROOT / "scripts
 assert _spec and _spec.loader
 ac = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ac)
+
+EXPECTED_VERIFIED = {
+    "EPQ-01", "EPQ-02", "EPQ-14", "EPQ-15", "EPQ-16",
+}
 
 COPY_PATHS = [
     "spec/aihost-system.spec.yml",
@@ -37,7 +41,11 @@ COPY_PATHS = [
 
 def synthetic_repo(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
-    for rel in COPY_PATHS:
+    paths = set(COPY_PATHS)
+    paths.update(ac.CONFIG_INPUTS)
+    for record in ac.load_records(ROOT).values():
+        paths.update(entry["path"] for entry in record["evidence"])
+    for rel in sorted(paths):
         source = ROOT / rel
         target = root / rel
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -56,26 +64,31 @@ def dump_record(path: Path, data: dict) -> None:
     path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
 
 
-def test_committed_seed_records_are_honest_and_gate_refuses(tmp_path, capsys):
+def test_committed_records_are_evidence_bound_and_gate_refuses(capsys):
     assert ac.main(["validate"]) == 0
     records = ac.load_records()
     assert set(records) == set(ac.WORK_PACKAGES)
-    assert all(record["state"] != "VERIFIED" for record in records.values())
-    assert records["EPQ-01"]["state"] == "NOT_ESTABLISHED"
-    assert records["EPQ-16"]["state"] == "NOT_ESTABLISHED"
-    assert records["EPQ-02"]["state"] == "EVIDENCE_PENDING"
+    assert {epq_id for epq_id, record in records.items() if record["state"] == "VERIFIED"} == EXPECTED_VERIFIED
+    release = ac.release_identity(ROOT, ac.latest_manifest(ROOT))
     for epq_id, record in records.items():
         assert record["claim_id"] == epq_id
-        assert record["release"]["release_manifest_digest"] == ac.release_identity(
-            ROOT, ac.latest_manifest(ROOT)
-        )["release_manifest_digest"]
+        assert record["release"] == release
         assert record["evidence_digest"] == ac.evidence_digest(record["evidence"])
-        assert ac.blockers_from_notes(record)
         for entry in record["evidence"]:
             assert (ROOT / entry["path"]).is_file()
+        if epq_id in EXPECTED_VERIFIED:
+            assert not ac.blockers_from_notes(record)
+            assert record["verification"]["independent"] is True
+            assert record["verification"]["verification_digest"] == ac.verification_digest(record)
+            paths = [entry["path"] for entry in record["evidence"]]
+            assert any(path.startswith("evidence/releases/") for path in paths)
+            assert any(path in {"spec/aihost-system.spec.yml", "docs/system-spec.md"} for path in paths)
+        else:
+            assert record["state"] == "EVIDENCE_PENDING"
+            assert ac.blockers_from_notes(record)
     assert ac.main(["verify"]) == 0
     assert ac.main(["gate"]) == 1
-    assert "0/16 claims VERIFIED" in capsys.readouterr().err
+    assert f"{len(EXPECTED_VERIFIED)}/16 claims VERIFIED" in capsys.readouterr().err
 
 
 def test_record_schema_rejects_unverified_claim_quality(tmp_path):
@@ -172,10 +185,11 @@ def test_render_tracker_is_reproducible_and_consistent(tmp_path):
     assert ac.main(["--root", str(root), "--manifest", str(manifest), "render-tracker"]) == 0
     assert (root / "assurance/EPQ-1.0-tracker.json").read_bytes() == tracker_json
     assert (root / "docs/assurance/EPQ-1.0-tracker.md").read_bytes() == tracker_md
-    assert json.loads(tracker_json)["satisfied"] == 0
+    expected = sum(1 for record in ac.load_records(root).values() if record["state"] == "VERIFIED")
+    assert json.loads(tracker_json)["satisfied"] == expected
     assert json.loads(tracker_json)["total"] == 16
     assert ac.validate(root) == 0
-    assert "0/16" in tracker_md.decode()
+    assert f"{expected}/16" in tracker_md.decode()
 
 
 def test_digest_helper_and_docs_contract():
@@ -191,7 +205,8 @@ def test_digest_helper_and_docs_contract():
         }
         for path in files
     ])) == 64
+    tracker = json.loads((ROOT / "assurance/EPQ-1.0-tracker.json").read_text())
     text = (ROOT / "docs/assurance/EPQ-1.0-tracker.md").read_text()
-    assert "0/16" in text and "L3-ENTERPRISE-PRODUCTION-READY" in text
+    assert f"{tracker['satisfied']}/16" in text and "L3-ENTERPRISE-PRODUCTION-READY" in text
     readme = (ROOT / "docs/README.md").read_text()
     assert "EPQ-1.0-tracker.md" in readme

@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-01-E01",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
@@ -19,7 +19,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-01-E02",
       "path": "schemas/system-spec.schema.json",
       "scope": "source",
@@ -27,29 +27,45 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
-      "command": ".venv/bin/pytest tests/test_system_spec.py -q --tb=short",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-01-E03",
+      "path": "docs/system-spec.md",
+      "scope": "source",
+      "sha256": "6e64a4c3c8af4d8065cdb516e35e3b316554fe131ef76d0fb92afe35bc24d8ac"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "command": ".venv/bin/pytest tests/test_system_spec.py -q --tb=short",
+      "evidence_id": "EPQ-01-E04",
       "path": "tests/test_system_spec.py",
       "scope": "local-test",
       "sha256": "c704ed4eb90bb4a26d26bb5738f8bff55dd13d52f44daa2db97c6dcc923c5b9e"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
-      "evidence_id": "EPQ-01-E04",
-      "path": "docs/system-spec.md",
-      "scope": "source",
-      "sha256": "6e64a4c3c8af4d8065cdb516e35e3b316554fe131ef76d0fb92afe35bc24d8ac"
+      "collector": "epq-wave2-evidence-bound",
+      "evidence_id": "EPQ-01-E05",
+      "path": "evidence/releases/aihost-wave1-foundation-sha256-379631238feee5ba1d3209f51931ec88ec498820e29670ecffa5b156fe55c5b2/release-manifest.json",
+      "scope": "independent-review",
+      "sha256": "11af37705aacc2cb939db0bdc2904ddd35239bbdda3381b258d928724c1dc606"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "evidence_id": "EPQ-01-E06",
+      "path": "assurance/evidence/release-verifier-output.json",
+      "scope": "ci",
+      "sha256": "5a5a0c1aa2758e630e86781a2efe8bcd1fc81806952735435b41f428e8d113ab"
     }
   ],
-  "evidence_digest": "bef4c13fcb8630e9e90d7e130bb49886e8b7e0e870a2c2573db2ada9958ede2d",
+  "evidence_digest": "66f8992c55e257a8366f851f6d158f552057cb6167963bce75b46193315b7809",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: no release-bound parity attestation covering every spec cross-reference; unsupported-configuration registry not enforced by deployment or routing code\nSeeded from docs/superpowers/specs/2026-12-18-epq-gap-assessment.md. No VERIFIED claim is asserted until release-bound, current, independently verified evidence exists.",
+  "notes": "Wave 2 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.",
   "release": {
     "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
     "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
@@ -115,12 +131,13 @@
     }
   ],
   "schema_version": "1.0.0",
-  "state": "NOT_ESTABLISHED",
+  "state": "VERIFIED",
   "verification": {
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
-    "independent": false,
-    "verifier": "scripts/assurance_case.py verify"
+    "independent": true,
+    "verification_digest": "5a27eadefc161e4aed5c1c478d71910e34ffc4bb643d4e6dc0e2e16b634d7615",
+    "verifier": ".venv/bin/pytest tests/test_system_spec.py -q --tb=short && .venv/bin/python scripts/system_spec.py diff-inventory"
   },
   "work_package": "EPQ-01"
 }

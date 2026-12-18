@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-03-E01",
       "path": "playbooks/drift-check.yml",
       "scope": "rendered-ansible",
@@ -19,7 +19,7 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-03-E02",
       "path": "tasks/reliability_fence.yml",
       "scope": "rendered-ansible",
@@ -27,21 +27,29 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
-      "command": ".venv/bin/pytest tests/test_wave2_batch3.py -q --tb=short",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-03-E03",
+      "path": "roles/reconcile_controller/files/snapshot_guard.py",
+      "scope": "source",
+      "sha256": "03857c40815953408f552a1319234814623bb02236fcaa418e4429b856c7b81c"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "command": ".venv/bin/pytest tests/test_wave2_batch3.py -q --tb=short",
+      "evidence_id": "EPQ-03-E04",
       "path": "tests/test_wave2_batch3.py",
       "scope": "local-test",
       "sha256": "13ef93a3c69f0f8ee68c297bfb00d3dd62803a10e0aa0670b881ea8defbd4b45"
     }
   ],
-  "evidence_digest": "9f57f2befcd157b0c07bd49fb764a64efa88d65e351a872505843cc374e9322b",
+  "evidence_digest": "091401ecbff2ac802affd9d75b6488562a8f1a8a198040c0f18fff30bc1a5950",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: reconciliation approved snapshot is not bound to signed release provenance; no release-bound drift/idempotency evidence schema with SLO mapping\nSeeded from docs/superpowers/specs/2026-12-18-epq-gap-assessment.md. No VERIFIED claim is asserted until release-bound, current, independently verified evidence exists.",
+  "notes": "BLOCKERS: reconciliation approved snapshot is not bound to signed release provenance; no release-bound drift/idempotency evidence schema with SLO mapping\nWave 2 evidence-bound seed. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
   "release": {
     "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
     "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
@@ -111,7 +119,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": false,
-    "verifier": "scripts/assurance_case.py verify"
+    "verifier": ".venv/bin/pytest tests/test_wave2_batch3.py -q --tb=short"
   },
   "work_package": "EPQ-03"
 }

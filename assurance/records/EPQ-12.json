@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-12-E01",
       "path": "schemas/benchmark.schema.json",
       "scope": "source",
@@ -19,29 +19,37 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-12-E02",
+      "path": "schemas/benchmark-validity.schema.json",
+      "scope": "source",
+      "sha256": "bd61fd09b2876392dc91abbeacbf6997a1fb08042af9dbe7451f351a3f3448b8"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "evidence_id": "EPQ-12-E03",
       "path": "roles/benchmarking/files/b0-matrix.json",
       "scope": "source",
       "sha256": "09a631eb7f11b6842c19ff324a994f2f8484de13a5ec03740603014084c1107b"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "command": ".venv/bin/pytest tests/test_benchmark_contract.py -q --tb=short",
-      "evidence_id": "EPQ-12-E03",
+      "evidence_id": "EPQ-12-E04",
       "path": "tests/test_benchmark_contract.py",
       "scope": "local-test",
       "sha256": "2703bcbe2da5c6c91a2350d652e3f9888ad97114046f2cdd97a3169adb598adc"
     }
   ],
-  "evidence_digest": "8d6dd782564c4c8bde36d1ac074a0350b0bb9e8d2ad73c33c785998ef6623144",
+  "evidence_digest": "f18892a2e184d8f211b39e51a39e4c91c0c51c97bcb4e8e00e148cef54b641e9",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: no current-release latency/throughput/VRAM/context envelope enforced as a gate; historical benchmark evidence is not uniformly bound to current digests\nSeeded from docs/superpowers/specs/2026-12-18-epq-gap-assessment.md. No VERIFIED claim is asserted until release-bound, current, independently verified evidence exists.",
+  "notes": "BLOCKERS: no current-release latency/throughput/VRAM/context envelope enforced as a gate; historical benchmark evidence is not uniformly bound to current digests\nWave 2 evidence-bound seed. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
   "release": {
     "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
     "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
@@ -112,7 +120,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": false,
-    "verifier": "scripts/assurance_case.py verify"
+    "verifier": ".venv/bin/pytest tests/test_benchmark_contract.py -q --tb=short"
   },
   "work_package": "EPQ-12"
 }

@@ -11,7 +11,7 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-06-E01",
       "path": "orchestrator_runtime/evidence.py",
       "scope": "source",
@@ -19,29 +19,37 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-06-E02",
       "path": "evaluations/backup_gateway_state.py",
-      "scope": "local-test",
+      "scope": "source",
       "sha256": "8b9bf09c015dab98487b2c9f9823d3559e53680a753717f58115223bcd731283"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "command": ".venv/bin/pytest tests/test_gateway_restore_qualification.py -q --tb=short",
       "evidence_id": "EPQ-06-E03",
       "path": "tests/test_gateway_restore_qualification.py",
       "scope": "local-test",
       "sha256": "34957b885dbc935f9bac37b1c2ea66b7cb36e7028faea447cc913a287f89601a"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "evidence_id": "EPQ-06-E04",
+      "path": "docs/security/issue-4-vault-gap-and-design.md",
+      "scope": "source",
+      "sha256": "cf7ed0452fa2ff7563bde7d90976ae8a771901c2393e78d7366694c420036e5c"
     }
   ],
-  "evidence_digest": "85d6e7bef7262858086041742948d9bad901b7997e15d1964d70be87fdb271b3",
+  "evidence_digest": "c422d666f1e288b3f70479fb55a808f40d31a5430b3ffa494eb1b256bf73788c",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: production Vault restore/unseal ceremony is not completed; no release-bound backup/restore evidence record with retention verification\nSeeded from docs/superpowers/specs/2026-12-18-epq-gap-assessment.md. No VERIFIED claim is asserted until release-bound, current, independently verified evidence exists.",
+  "notes": "BLOCKERS: production Vault restore/unseal ceremony is not completed; no release-bound backup/restore evidence record with retention verification\nWave 2 evidence-bound seed. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
   "release": {
     "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
     "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
@@ -112,7 +120,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": false,
-    "verifier": "scripts/assurance_case.py verify"
+    "verifier": ".venv/bin/pytest tests/test_gateway_restore_qualification.py -q --tb=short"
   },
   "work_package": "EPQ-06"
 }

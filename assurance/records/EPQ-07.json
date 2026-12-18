@@ -11,15 +11,15 @@
   "evidence": [
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-07-E01",
       "path": "roles/model_registry/tasks/main.yml",
-      "scope": "source",
+      "scope": "rendered-ansible",
       "sha256": "59143d26d0bb3ea5768d1181569636d5e9848850fb4cedd75a214752e52749ca"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "command": ".venv/bin/pytest tests/test_model_registry_contract.py -q --tb=short",
       "evidence_id": "EPQ-07-E02",
       "path": "tests/test_model_registry_contract.py",
@@ -28,20 +28,28 @@
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave1-foundation-assessment",
+      "collector": "epq-wave2-evidence-bound",
       "evidence_id": "EPQ-07-E03",
       "path": "roles/llama_cpp_sycl/files/validate_llama.py",
       "scope": "source",
       "sha256": "1edd760aa1a37ec91b2379b4ef7b568dbc687ae9a1cceda19a577a14b9226fb4"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave2-evidence-bound",
+      "evidence_id": "EPQ-07-E04",
+      "path": "docs/model-catalog.md",
+      "scope": "source",
+      "sha256": "9e073fde644a512d2be1fca8845aa174901f85c09772e83698ae8f6c90a3d4b9"
     }
   ],
-  "evidence_digest": "1cb4b31709cb4edfaf15e4897adfd6f0b25d80031182070108c1d0f579525e7e",
+  "evidence_digest": "2d5d67560757afb8930249fc75e3f9cf03f4f5f072cc9914f0b4bd2a9572d6ac",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: features.model_registry is false on production hosts; deployed model bytes are not verified against artifact_digest at activation; capability evidence valid_until is not machine-enforced\nSeeded from docs/superpowers/specs/2026-12-18-epq-gap-assessment.md. No VERIFIED claim is asserted until release-bound, current, independently verified evidence exists.",
+  "notes": "BLOCKERS: features.model_registry is false on production hosts; deployed model bytes are not verified against artifact_digest at activation; capability evidence valid_until is not machine-enforced\nWave 2 evidence-bound seed. Not VERIFIED until the listed blockers are closed with release-bound evidence.",
   "release": {
     "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
     "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
@@ -112,7 +120,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": false,
-    "verifier": "scripts/assurance_case.py verify"
+    "verifier": ".venv/bin/pytest tests/test_model_registry_contract.py -q --tb=short"
   },
   "work_package": "EPQ-07"
 }

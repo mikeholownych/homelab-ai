@@ -1,0 +1,55 @@
+{
+  "baseline_head": "fd00623ff57e485595d0a70c363ca80e3de60c84",
+  "checks": [
+    {
+      "argv": [
+        ".venv/bin/python",
+        "scripts/release-bundle.py",
+        "verify-bundle",
+        "--bundle",
+        "evidence/releases/aihost-wave1-foundation-sha256-379631238feee5ba1d3209f51931ec88ec498820e29670ecffa5b156fe55c5b2",
+        "--json"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"errors\": [], \"ok\": true}"
+    },
+    {
+      "argv": [
+        ".venv/bin/python",
+        "scripts/release-bundle.py",
+        "verify-release-pin",
+        "--bundle",
+        "evidence/releases/aihost-wave1-foundation-sha256-379631238feee5ba1d3209f51931ec88ec498820e29670ecffa5b156fe55c5b2",
+        "--json"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"errors\": [], \"ok\": true}"
+    },
+    {
+      "argv": [
+        ".venv/bin/python",
+        "scripts/system_spec.py",
+        "validate"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "validate: OK"
+    },
+    {
+      "argv": [
+        ".venv/bin/python",
+        "scripts/system_spec.py",
+        "diff-inventory"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "diff-inventory: OK"
+    }
+  ],
+  "evidence_id": "EPQ-WAVE2-RELEASE-VERIFIER",
+  "generated_at": "2026-12-18T00:00:00Z",
+  "release_id": "aihost-wave1-foundation-sha256-379631238feee5ba1d3209f51931ec88ec498820e29670ecffa5b156fe55c5b2",
+  "schema_version": "1.0.0"
+}
