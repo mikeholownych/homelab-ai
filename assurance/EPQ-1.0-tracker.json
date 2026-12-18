@@ -1,0 +1,194 @@
+{
+  "assessment_id": "EPQ-1.0",
+  "generated_at": "2026-12-18T00:00:00Z",
+  "release_gate": "L3-ENTERPRISE-PRODUCTION-READY",
+  "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
+  "satisfied": 0,
+  "schema_version": "1.0.0",
+  "system_spec_digest": "805c54021f15a2bdd71d4636fad1ea0098ca12f9170d96f5403347e76694a8dd",
+  "total": 16,
+  "work_packages": [
+    {
+      "blockers": [
+        "no release-bound parity attestation covering every spec cross-reference",
+        "unsupported-configuration registry not enforced by deployment or routing code"
+      ],
+      "claim_ids": [
+        "EPQ-01"
+      ],
+      "epq_id": "EPQ-01",
+      "state": "NOT_ESTABLISHED"
+    },
+    {
+      "blockers": [
+        "production signing key custody and rotation authority are not established",
+        "features.model_registry is false on both production hosts",
+        "deployment-time signature verification is not activated on hosts"
+      ],
+      "claim_ids": [
+        "EPQ-02"
+      ],
+      "epq_id": "EPQ-02",
+      "state": "EVIDENCE_PENDING"
+    },
+    {
+      "blockers": [
+        "reconciliation approved snapshot is not bound to signed release provenance",
+        "no release-bound drift/idempotency evidence schema with SLO mapping"
+      ],
+      "claim_ids": [
+        "EPQ-03"
+      ],
+      "epq_id": "EPQ-03",
+      "state": "EVIDENCE_PENDING"
+    },
+    {
+      "blockers": [
+        "hardware profile memory contradiction not reconciled with release-bound host evidence",
+        "firmware/ReBAR/PCIe/thermal acceptance is not indexed by evidence digest"
+      ],
+      "claim_ids": [
+        "EPQ-04"
+      ],
+      "epq_id": "EPQ-04",
+      "state": "EVIDENCE_PENDING"
+    },
+    {
+      "blockers": [
+        "release signing key custody and rotation are not production-approved",
+        "production Vault unseal ceremony has no independent custody validation",
+        "access-control matrix is not bound to the authoritative spec"
+      ],
+      "claim_ids": [
+        "EPQ-05"
+      ],
+      "epq_id": "EPQ-05",
+      "state": "EVIDENCE_PENDING"
+    },
+    {
+      "blockers": [
+        "production Vault restore/unseal ceremony is not completed",
+        "no release-bound backup/restore evidence record with retention verification"
+      ],
+      "claim_ids": [
+        "EPQ-06"
+      ],
+      "epq_id": "EPQ-06",
+      "state": "EVIDENCE_PENDING"
+    },
+    {
+      "blockers": [
+        "features.model_registry is false on production hosts",
+        "deployed model bytes are not verified against artifact_digest at activation",
+        "capability evidence valid_until is not machine-enforced"
+      ],
+      "claim_ids": [
+        "EPQ-07"
+      ],
+      "epq_id": "EPQ-07",
+      "state": "EVIDENCE_PENDING"
+    },
+    {
+      "blockers": [
+        "capability matrix is not a release-bound section of the authoritative spec",
+        "no independent external conformance suite result"
+      ],
+      "claim_ids": [
+        "EPQ-08"
+      ],
+      "epq_id": "EPQ-08",
+      "state": "EVIDENCE_PENDING"
+    },
+    {
+      "blockers": [
+        "no release-bound failover/soak/restore evidence with SLO thresholds",
+        "sustained multi-failure campaign on the exact current release is not recorded"
+      ],
+      "claim_ids": [
+        "EPQ-09"
+      ],
+      "epq_id": "EPQ-09",
+      "state": "EVIDENCE_PENDING"
+    },
+    {
+      "blockers": [
+        "no formal SLO/error-budget and alert coverage matrix bound to the release",
+        "no generated per-release evidence artifact of rule/dashboard hashes and target health"
+      ],
+      "claim_ids": [
+        "EPQ-10"
+      ],
+      "epq_id": "EPQ-10",
+      "state": "EVIDENCE_PENDING"
+    },
+    {
+      "blockers": [
+        "out-of-band paging/escalation delivery is not verified",
+        "runbook-to-alert mapping and incident MTTR thresholds are not release-bound",
+        "no live incident/chaos drill evidence on the current release"
+      ],
+      "claim_ids": [
+        "EPQ-11"
+      ],
+      "epq_id": "EPQ-11",
+      "state": "EVIDENCE_PENDING"
+    },
+    {
+      "blockers": [
+        "no current-release latency/throughput/VRAM/context envelope enforced as a gate",
+        "historical benchmark evidence is not uniformly bound to current digests"
+      ],
+      "claim_ids": [
+        "EPQ-12"
+      ],
+      "epq_id": "EPQ-12",
+      "state": "EVIDENCE_PENDING"
+    },
+    {
+      "blockers": [
+        "no signed release pipeline with SBOM/provenance attestation job",
+        "test/evidence results are not automatically bound to a release candidate digest"
+      ],
+      "claim_ids": [
+        "EPQ-13"
+      ],
+      "epq_id": "EPQ-13",
+      "state": "EVIDENCE_PENDING"
+    },
+    {
+      "blockers": [
+        "release promotion is not gated on signed manifest verification plus 16/16 assurance",
+        "no unified machine-readable change record linked to evidence digest"
+      ],
+      "claim_ids": [
+        "EPQ-14"
+      ],
+      "epq_id": "EPQ-14",
+      "state": "EVIDENCE_PENDING"
+    },
+    {
+      "blockers": [
+        "documentation is not semantically verified against inventory/spec",
+        "runbook coverage map per alert/incident and EPQ claim is absent"
+      ],
+      "claim_ids": [
+        "EPQ-15"
+      ],
+      "epq_id": "EPQ-15",
+      "state": "EVIDENCE_PENDING"
+    },
+    {
+      "blockers": [
+        "0/16 claims are VERIFIED",
+        "tracker is a truthful seed state",
+        "no signed assurance-case bundle in release artifacts",
+        "CI release gate refuses promotion until all claims are independently verified"
+      ],
+      "claim_ids": [
+        "EPQ-16"
+      ],
+      "epq_id": "EPQ-16",
+      "state": "NOT_ESTABLISHED"
+    }
+  ]
+}

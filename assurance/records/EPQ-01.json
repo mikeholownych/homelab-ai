@@ -1,0 +1,126 @@
+{
+  "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
+  "claim": "A single machine-readable authoritative system specification defines hardware, hosts, engines, models, envelopes, routes, capabilities, security boundaries and unsupported configurations.",
+  "claim_id": "EPQ-01",
+  "config_digest": "9a3b39804e1469d59c3e3519ad485eaf6e3ced2959ebb411daba75917f893b27",
+  "engine_digests": {
+    "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
+    "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
+    "strata": "bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915"
+  },
+  "evidence": [
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave1-foundation-assessment",
+      "evidence_id": "EPQ-01-E01",
+      "path": "spec/aihost-system.spec.yml",
+      "scope": "source",
+      "sha256": "ba83d7ab7bdb324621cb12dbc10fa0971b16baad9ea26dd469b123fe2c628834"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave1-foundation-assessment",
+      "evidence_id": "EPQ-01-E02",
+      "path": "schemas/system-spec.schema.json",
+      "scope": "source",
+      "sha256": "77d7ead361b1a3ccdd086a8ed255096136dbe007643a2b6cc7a0dcd554b0541e"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave1-foundation-assessment",
+      "command": ".venv/bin/pytest tests/test_system_spec.py -q --tb=short",
+      "evidence_id": "EPQ-01-E03",
+      "path": "tests/test_system_spec.py",
+      "scope": "local-test",
+      "sha256": "c704ed4eb90bb4a26d26bb5738f8bff55dd13d52f44daa2db97c6dcc923c5b9e"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave1-foundation-assessment",
+      "evidence_id": "EPQ-01-E04",
+      "path": "docs/system-spec.md",
+      "scope": "source",
+      "sha256": "6e64a4c3c8af4d8065cdb516e35e3b316554fe131ef76d0fb92afe35bc24d8ac"
+    }
+  ],
+  "evidence_digest": "bef4c13fcb8630e9e90d7e130bb49886e8b7e0e870a2c2573db2ada9958ede2d",
+  "model_digests": {
+    "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
+    "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
+    "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
+  },
+  "notes": "BLOCKERS: no release-bound parity attestation covering every spec cross-reference; unsupported-configuration registry not enforced by deployment or routing code\nSeeded from docs/superpowers/specs/2026-12-18-epq-gap-assessment.md. No VERIFIED claim is asserted until release-bound, current, independently verified evidence exists.",
+  "release": {
+    "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
+    "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
+    "system_spec_digest": "805c54021f15a2bdd71d4636fad1ea0098ca12f9170d96f5403347e76694a8dd",
+    "version": "2026-12-18.1"
+  },
+  "requalification_triggers": [
+    {
+      "condition": "release manifest digest or source commit changes",
+      "paths": [
+        "evidence/releases",
+        "spec/aihost-system.spec.yml"
+      ],
+      "type": "release_change"
+    },
+    {
+      "condition": "authoritative system spec or production host config changes",
+      "paths": [
+        "spec/aihost-system.spec.yml",
+        "inventory/production/host_vars"
+      ],
+      "type": "config_change"
+    },
+    {
+      "condition": "active engine runtime digest changes",
+      "paths": [
+        "roles/llama_cpp_sycl",
+        "roles/strata_worker",
+        "roles/hrx_loom"
+      ],
+      "type": "engine_change"
+    },
+    {
+      "condition": "active model artifact digest changes",
+      "paths": [
+        "roles/model_registry",
+        "roles/strata_worker/files"
+      ],
+      "type": "model_change"
+    },
+    {
+      "condition": "drift check reports divergence on any production host",
+      "paths": [
+        "playbooks/drift-check.yml"
+      ],
+      "type": "drift_detected"
+    },
+    {
+      "condition": "evidence age exceeds 90 days",
+      "max_age_days": 90,
+      "type": "time_expiry"
+    },
+    {
+      "condition": "EPQ-01 assurance scope path changed",
+      "invalidates": [
+        "EPQ-01"
+      ],
+      "paths": [
+        "docs/architecture.md",
+        "docs/model-catalog.md"
+      ],
+      "type": "config_change"
+    }
+  ],
+  "schema_version": "1.0.0",
+  "state": "NOT_ESTABLISHED",
+  "verification": {
+    "executed_at": "2026-12-18T00:00:00Z",
+    "exit_code": 0,
+    "independent": false,
+    "verifier": "scripts/assurance_case.py verify"
+  },
+  "work_package": "EPQ-01"
+}

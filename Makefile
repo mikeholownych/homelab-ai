@@ -37,7 +37,7 @@ PLAYBOOKS := \
 	playbooks/vault-post-init.yml \
 	playbooks/vault-server.yml
 
-.PHONY: bootstrap-tools lint syntax test check tuning-smoke tuning-idempotency idempotency quality
+.PHONY: bootstrap-tools lint syntax test check tuning-smoke tuning-idempotency idempotency quality epq
 
 bootstrap-tools:
 	$(PYTHON_BIN) -m venv $(VENV_DIR)
@@ -72,6 +72,18 @@ idempotency: bootstrap-tools
 	$(DOCKER_HARNESS_TIMEOUT) $(VENV_PYTHON) $(BASELINE_CONTAINER_HARNESS) --release resolute --mode idempotency --timeout 900
 
 quality: lint test syntax check idempotency tuning-idempotency
+
+# Bounded EPQ-1.0 gate: release integrity, assurance state and the exact
+# targeted test set. Never runs the container/convergence harnesses.
+epq:
+	@bundle=$$(find evidence/releases -mindepth 1 -maxdepth 1 -type d | head -n 1); \
+		test -n "$$bundle" && $(VENV_PYTHON) scripts/release-bundle.py verify-bundle --bundle "$$bundle" && \
+		$(VENV_PYTHON) scripts/release-bundle.py verify-release-pin --bundle "$$bundle"
+	$(VENV_PYTHON) scripts/assurance_case.py validate
+	$(VENV_PYTHON) scripts/assurance_case.py verify
+	$(PYTEST) tests/test_system_spec.py tests/test_release_manifest.py tests/test_assurance_case.py \
+		tests/test_gateway_release_identity.py tests/test_model_registry_contract.py \
+		tests/test_documentation_contract.py -q --tb=short
 
 .PHONY: deploy
 deploy: export HOST := $(value HOST)

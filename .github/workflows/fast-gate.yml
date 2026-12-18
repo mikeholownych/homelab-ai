@@ -56,6 +56,17 @@ jobs:
           git diff --exit-code
           promtool check rules observability/prometheus/rules/aihost.rules.yml
 
+      - name: Verify EPQ-1.0 release integrity and assurance state
+        run: |
+          bundle=$(find evidence/releases -mindepth 1 -maxdepth 1 -type d | head -n 1)
+          test -n "$bundle"
+          python scripts/release-bundle.py verify-bundle --bundle "$bundle"
+          python scripts/release-bundle.py verify-release-pin --bundle "$bundle"
+          python scripts/assurance_case.py validate
+          python scripts/assurance_case.py verify
+          python scripts/assurance_case.py render-tracker
+          git diff --exit-code -- assurance docs/assurance
+
       - name: Run top-level tests without hardware or container harnesses
         env:
           PYTHONHASHSEED: "0"

@@ -1,0 +1,118 @@
+{
+  "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
+  "claim": "Change management gates deployment, rollout, rollback and recovery on signed provenance and assurance-case completeness.",
+  "claim_id": "EPQ-14",
+  "config_digest": "9a3b39804e1469d59c3e3519ad485eaf6e3ced2959ebb411daba75917f893b27",
+  "engine_digests": {
+    "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
+    "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
+    "strata": "bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915"
+  },
+  "evidence": [
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave1-foundation-assessment",
+      "evidence_id": "EPQ-14-E01",
+      "path": "tasks/r5_drain.yml",
+      "scope": "rendered-ansible",
+      "sha256": "ef6d156b4fed90120dd8ea3d6e29ec30a668e39c282624aa757812421e8df0d7"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave1-foundation-assessment",
+      "evidence_id": "EPQ-14-E02",
+      "path": "roles/orchestrator_gateway/files/gateway-activation.py",
+      "scope": "source",
+      "sha256": "2e4e7d41642857111aee8a9820f8630820e0bae6637df8a8f83ba66cafb6eed9"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave1-foundation-assessment",
+      "command": ".venv/bin/pytest tests/test_reconcile_reload_gates.py -q --tb=short",
+      "evidence_id": "EPQ-14-E03",
+      "path": "tests/test_reconcile_reload_gates.py",
+      "scope": "local-test",
+      "sha256": "dd3485f91abe91bdf9387aee279eed0d84f04d180ff772952473cdaf7b79ea6c"
+    }
+  ],
+  "evidence_digest": "bf05a7397b2ae4d25375d44770a8ce48bbdc0d4c4410ec94d1c9c919535b70b9",
+  "model_digests": {
+    "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
+    "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
+    "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
+  },
+  "notes": "BLOCKERS: release promotion is not gated on signed manifest verification plus 16/16 assurance; no unified machine-readable change record linked to evidence digest\nSeeded from docs/superpowers/specs/2026-12-18-epq-gap-assessment.md. No VERIFIED claim is asserted until release-bound, current, independently verified evidence exists.",
+  "release": {
+    "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
+    "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
+    "system_spec_digest": "805c54021f15a2bdd71d4636fad1ea0098ca12f9170d96f5403347e76694a8dd",
+    "version": "2026-12-18.1"
+  },
+  "requalification_triggers": [
+    {
+      "condition": "release manifest digest or source commit changes",
+      "paths": [
+        "evidence/releases",
+        "spec/aihost-system.spec.yml"
+      ],
+      "type": "release_change"
+    },
+    {
+      "condition": "authoritative system spec or production host config changes",
+      "paths": [
+        "spec/aihost-system.spec.yml",
+        "inventory/production/host_vars"
+      ],
+      "type": "config_change"
+    },
+    {
+      "condition": "active engine runtime digest changes",
+      "paths": [
+        "roles/llama_cpp_sycl",
+        "roles/strata_worker",
+        "roles/hrx_loom"
+      ],
+      "type": "engine_change"
+    },
+    {
+      "condition": "active model artifact digest changes",
+      "paths": [
+        "roles/model_registry",
+        "roles/strata_worker/files"
+      ],
+      "type": "model_change"
+    },
+    {
+      "condition": "drift check reports divergence on any production host",
+      "paths": [
+        "playbooks/drift-check.yml"
+      ],
+      "type": "drift_detected"
+    },
+    {
+      "condition": "evidence age exceeds 90 days",
+      "max_age_days": 90,
+      "type": "time_expiry"
+    },
+    {
+      "condition": "EPQ-14 assurance scope path changed",
+      "invalidates": [
+        "EPQ-14"
+      ],
+      "paths": [
+        "playbooks/candidate.yml",
+        "docs/rollback.md"
+      ],
+      "type": "config_change"
+    }
+  ],
+  "schema_version": "1.0.0",
+  "state": "EVIDENCE_PENDING",
+  "verification": {
+    "executed_at": "2026-12-18T00:00:00Z",
+    "exit_code": 0,
+    "independent": false,
+    "verifier": "scripts/assurance_case.py verify"
+  },
+  "work_package": "EPQ-14"
+}

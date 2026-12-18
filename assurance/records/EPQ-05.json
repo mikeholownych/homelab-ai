@@ -1,0 +1,119 @@
+{
+  "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
+  "claim": "Secrets, identity, access control and data-plane isolation are enforced, audited and tied to the authoritative specification.",
+  "claim_id": "EPQ-05",
+  "config_digest": "9a3b39804e1469d59c3e3519ad485eaf6e3ced2959ebb411daba75917f893b27",
+  "engine_digests": {
+    "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
+    "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
+    "strata": "bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915"
+  },
+  "evidence": [
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave1-foundation-assessment",
+      "evidence_id": "EPQ-05-E01",
+      "path": "roles/inference_policy/tasks/main.yml",
+      "scope": "source",
+      "sha256": "e660fd285351bcb039a7cd72afb0ada3a7fa0f0883ef509ad8fcd180018d34cb"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave1-foundation-assessment",
+      "command": ".venv/bin/pytest tests/test_wave2_rbac.py -q --tb=short",
+      "evidence_id": "EPQ-05-E02",
+      "path": "tests/test_wave2_rbac.py",
+      "scope": "local-test",
+      "sha256": "a004e48b2dcd3156ba868a77be8039e15501f96b1831716387de35800dd21856"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave1-foundation-assessment",
+      "command": ".venv/bin/pytest tests/test_no_secrets.py -q --tb=short",
+      "evidence_id": "EPQ-05-E03",
+      "path": "tests/test_no_secrets.py",
+      "scope": "local-test",
+      "sha256": "25af2b740e8d6e2243cf2880a9474cbd8b500b021770caaf73b0dc43f9d3055d"
+    }
+  ],
+  "evidence_digest": "f5e5e3ca439480dd403a10999ca2e811e1f295b56994bd97ce64ccd840ea939e",
+  "model_digests": {
+    "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
+    "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
+    "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
+  },
+  "notes": "BLOCKERS: release signing key custody and rotation are not production-approved; production Vault unseal ceremony has no independent custody validation; access-control matrix is not bound to the authoritative spec\nSeeded from docs/superpowers/specs/2026-12-18-epq-gap-assessment.md. No VERIFIED claim is asserted until release-bound, current, independently verified evidence exists.",
+  "release": {
+    "commit": "b445c521f1e87af80ce8f13b4e36182703588eef",
+    "release_manifest_digest": "4ec1a57ce6e8222d47d5e55d16553828fea634db6fea97283c1ffb5502a9d7b0",
+    "system_spec_digest": "805c54021f15a2bdd71d4636fad1ea0098ca12f9170d96f5403347e76694a8dd",
+    "version": "2026-12-18.1"
+  },
+  "requalification_triggers": [
+    {
+      "condition": "release manifest digest or source commit changes",
+      "paths": [
+        "evidence/releases",
+        "spec/aihost-system.spec.yml"
+      ],
+      "type": "release_change"
+    },
+    {
+      "condition": "authoritative system spec or production host config changes",
+      "paths": [
+        "spec/aihost-system.spec.yml",
+        "inventory/production/host_vars"
+      ],
+      "type": "config_change"
+    },
+    {
+      "condition": "active engine runtime digest changes",
+      "paths": [
+        "roles/llama_cpp_sycl",
+        "roles/strata_worker",
+        "roles/hrx_loom"
+      ],
+      "type": "engine_change"
+    },
+    {
+      "condition": "active model artifact digest changes",
+      "paths": [
+        "roles/model_registry",
+        "roles/strata_worker/files"
+      ],
+      "type": "model_change"
+    },
+    {
+      "condition": "drift check reports divergence on any production host",
+      "paths": [
+        "playbooks/drift-check.yml"
+      ],
+      "type": "drift_detected"
+    },
+    {
+      "condition": "evidence age exceeds 90 days",
+      "max_age_days": 90,
+      "type": "time_expiry"
+    },
+    {
+      "condition": "EPQ-05 assurance scope path changed",
+      "invalidates": [
+        "EPQ-05"
+      ],
+      "paths": [
+        "roles/vault_secrets",
+        "orchestrator_runtime/clients.py"
+      ],
+      "type": "config_change"
+    }
+  ],
+  "schema_version": "1.0.0",
+  "state": "EVIDENCE_PENDING",
+  "verification": {
+    "executed_at": "2026-12-18T00:00:00Z",
+    "exit_code": 0,
+    "independent": false,
+    "verifier": "scripts/assurance_case.py verify"
+  },
+  "work_package": "EPQ-05"
+}

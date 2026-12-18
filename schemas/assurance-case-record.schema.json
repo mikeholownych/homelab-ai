@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aihost.local/schemas/assurance-case-record.schema.json",
+  "title": "AIHost EPQ-1.0 Assurance Case Record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "claim_id",
+    "work_package",
+    "claim",
+    "acceptance_gate",
+    "state",
+    "release",
+    "config_digest",
+    "engine_digests",
+    "model_digests",
+    "evidence_digest",
+    "evidence",
+    "verification",
+    "requalification_triggers"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "claim_id": { "type": "string", "pattern": "^EPQ-[0-9]{2}(-[A-Z0-9._-]+)?$" },
+    "work_package": {
+      "enum": [
+        "EPQ-01", "EPQ-02", "EPQ-03", "EPQ-04", "EPQ-05", "EPQ-06", "EPQ-07", "EPQ-08",
+        "EPQ-09", "EPQ-10", "EPQ-11", "EPQ-12", "EPQ-13", "EPQ-14", "EPQ-15", "EPQ-16"
+      ]
+    },
+    "claim": { "type": "string", "minLength": 10 },
+    "acceptance_gate": { "const": "L3-ENTERPRISE-PRODUCTION-READY" },
+    "state": { "enum": ["NOT_ESTABLISHED", "EVIDENCE_PENDING", "STALE", "FAILED", "VERIFIED"] },
+    "release": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "commit", "release_manifest_digest", "system_spec_digest"],
+      "properties": {
+        "version": { "type": "string", "minLength": 1 },
+        "commit": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+        "release_manifest_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "system_spec_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      }
+    },
+    "config_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "engine_digests": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+    },
+    "model_digests": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+    },
+    "evidence_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["evidence_id", "path", "sha256", "collected_at", "collector", "scope"],
+        "properties": {
+          "evidence_id": { "type": "string", "minLength": 1 },
+          "path": { "type": "string", "minLength": 1 },
+          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "collected_at": { "type": "string", "format": "date-time" },
+          "collector": { "type": "string", "minLength": 1 },
+          "command": { "type": "string" },
+          "scope": {
+            "enum": ["source", "local-test", "ci", "rendered-ansible", "installed-host", "live-probe", "independent-review"]
+          }
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verifier", "executed_at", "exit_code", "independent"],
+      "properties": {
+        "verifier": { "type": "string", "minLength": 1 },
+        "executed_at": { "type": "string", "format": "date-time" },
+        "exit_code": { "const": 0 },
+        "independent": { "type": "boolean" },
+        "verification_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      }
+    },
+    "requalification_triggers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "condition"],
+        "properties": {
+          "type": {
+            "enum": [
+              "release_change", "config_change", "engine_change", "model_change",
+              "hardware_change", "policy_change", "drift_detected", "time_expiry",
+              "incident", "schema_change"
+            ]
+          },
+          "condition": { "type": "string", "minLength": 1 },
+          "paths": { "type": "array", "items": { "type": "string" } },
+          "max_age_days": { "type": "integer", "minimum": 1 },
+          "invalidates": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "previous_record_digest": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" },
+    "notes": { "type": "string" }
+  }
+}

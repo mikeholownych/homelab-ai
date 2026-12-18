@@ -43,3 +43,7 @@ from the relevant `README.md` sections, and coverage is contract-tested by
 - [`GATEWAY-SINGLE-HOST-QUALIFICATION.md`](GATEWAY-SINGLE-HOST-QUALIFICATION.md) — Single-host gateway acceptance gates, live probes, failure drills and verified state backups.
 
 - [`GATEWAY-BOUNDED-ADMISSION-RECOVERY.md`](GATEWAY-BOUNDED-ADMISSION-RECOVERY.md) — Opt-in bounded admission and durable activation recovery.
+
+## Assurance
+- [`assurance/EPQ-1.0-tracker.md`](assurance/EPQ-1.0-tracker.md) — Generated EPQ-1.0 assurance tracker; authoritative `0/16` release-gate state.
+- [`../spec/aihost-system.spec.yml`](../spec/aihost-system.spec.yml) — Authoritative system specification rendered as [`system-spec.md`](system-spec.md).
