@@ -1,5 +1,5 @@
 {
-  "baseline_head": "0a476af3e2f17281248d1c306b430edb90e022f8",
+  "baseline_head": "5f1d3555c83e68132ca3791f4d511d9d593bbd27",
   "checks": [
     {
       "argv": [
@@ -7,7 +7,7 @@
         "scripts/release-bundle.py",
         "verify-bundle",
         "--bundle",
-        "evidence/releases/aihost-wave6-quality-clean-sha256-561c13a1719e9388e04614fbf635ce89beb03fef90d84feb5a67c4cce32b4602",
+        "evidence/releases/aihost-wave7-context-fit-sha256-cbedff5114d360f11629fe6cb3c1b9fae5d6d1e769a6ba7a9d16ffc62aa0527c",
         "--json"
       ],
       "exit_code": 0,
@@ -20,7 +20,7 @@
         "scripts/release-bundle.py",
         "verify-release-pin",
         "--bundle",
-        "evidence/releases/aihost-wave6-quality-clean-sha256-561c13a1719e9388e04614fbf635ce89beb03fef90d84feb5a67c4cce32b4602",
+        "evidence/releases/aihost-wave7-context-fit-sha256-cbedff5114d360f11629fe6cb3c1b9fae5d6d1e769a6ba7a9d16ffc62aa0527c",
         "--json"
       ],
       "exit_code": 0,
@@ -48,8 +48,8 @@
       "stdout": "diff-inventory: OK"
     }
   ],
-  "evidence_id": "EPQ-WAVE6-RELEASE-VERIFIER",
+  "evidence_id": "EPQ-WAVE7-RELEASE-VERIFIER",
   "generated_at": "2026-12-19T00:00:00Z",
-  "release_id": "aihost-wave6-quality-clean-sha256-561c13a1719e9388e04614fbf635ce89beb03fef90d84feb5a67c4cce32b4602",
+  "release_id": "aihost-wave7-context-fit-sha256-cbedff5114d360f11629fe6cb3c1b9fae5d6d1e769a6ba7a9d16ffc62aa0527c",
   "schema_version": "1.0.0"
 }

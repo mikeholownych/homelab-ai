@@ -2,8 +2,8 @@
 
 - Release gate: `L3-ENTERPRISE-PRODUCTION-READY`
 - Satisfied: **16/16**
-- Release manifest digest: `71e0d4ac20252c9ab75718ba5f28c954ec1df5f0af1c3345e9f18dd07d8e18a4`
-- System spec digest: `b4cf84bff8fddd8d020747544497b9f0453c14c03ca83a0285cae4de2b6e62dd`
+- Release manifest digest: `861e2e66b4f3c2c28789ca1ab6c278118a078922ee82c086cac763aa11622f37`
+- System spec digest: `9aeaf669bd1e766860760f13ccd029ec20ba2bd9af92ed5afb73929ccae917d9`
 - Generated at: `2026-12-18T00:00:00Z`
 
 No claim is marked VERIFIED until release-bound, current, independently verified

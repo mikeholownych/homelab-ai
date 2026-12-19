@@ -1,5 +1,5 @@
 {
-  "baseline_head": "0a476af3e2f17281248d1c306b430edb90e022f8",
+  "baseline_head": "5f1d3555c83e68132ca3791f4d511d9d593bbd27",
   "dashboards": {
     "all_four_match": false,
     "all_six_match": true,
@@ -67,9 +67,9 @@
       "roles/observability/templates/observability-stack-health.json.j2": "19d99fb870b9f15af33e1bf4ffab6fcbbb1711e5a008a5754b69d4fc345f5137"
     }
   },
-  "digest": "7068e9fb44c913e7567f11f7818810132295811397a8602e40e71be719ee1538",
+  "digest": "efd5805cbddef614126a4dbe69d63c62c88afec78bbfa9d2a7bd18823bf088b4",
   "evidence_id": "EPQ-WAVE4-OBSERVABILITY-SNAPSHOT",
-  "generated_at": "2026-12-19T02:23:28.180515+00:00",
+  "generated_at": "2026-12-19T03:55:15.552671+00:00",
   "live": {
     "alertmanager": {
       "active_alerts": 0,
@@ -154,7 +154,7 @@
     }
   },
   "ok": true,
-  "release_manifest_digest": "71e0d4ac20252c9ab75718ba5f28c954ec1df5f0af1c3345e9f18dd07d8e18a4",
+  "release_manifest_digest": "861e2e66b4f3c2c28789ca1ab6c278118a078922ee82c086cac763aa11622f37",
   "rules": {
     "alert_count": 48,
     "path": "observability/prometheus/rules/aihost.rules.yml",

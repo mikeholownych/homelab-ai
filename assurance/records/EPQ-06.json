@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Gateway evidence chain integrity, backup, restore and encryption provide verified durability with release-bound RPO/RTO evidence.",
   "claim_id": "EPQ-06",
-  "config_digest": "3ff0279afd5b384ee6f0d1d10e201297b59306979fe280f74e2d4e389f35cabd",
+  "config_digest": "25628f4137d0c7d0f6d2b13757d966c312e7c43b5247589074079c0c659d3532",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -97,15 +97,15 @@
       "evidence_id": "EPQ-06-E11",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "fdf064f0826ef6db943549f0d46dabccb0ba7277e495b5a35f5050b76e77c094"
+      "sha256": "56d14caac13d786481e3ccd21566355fec2879a00b5e6c9815fbdd72ed84bc51"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-06-E12",
-      "path": "evidence/releases/aihost-wave6-quality-clean-sha256-561c13a1719e9388e04614fbf635ce89beb03fef90d84feb5a67c4cce32b4602/release-manifest.json",
+      "path": "evidence/releases/aihost-wave7-context-fit-sha256-cbedff5114d360f11629fe6cb3c1b9fae5d6d1e769a6ba7a9d16ffc62aa0527c/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "daac848f2da054e5549555ff7b5ca6cebacf0b2b339236d78d989a8268887d3a"
+      "sha256": "1f9d79fa6fb589d0eba27e822d63f93c80dbb7f2872eb2f7de7e1ae33d67c1ac"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -124,7 +124,7 @@
       "sha256": "0a00f5e2530793be3296c8b277201e0e19856adb8b9ba661554f9df3a05a435b"
     }
   ],
-  "evidence_digest": "73a4935b49c5c15281a90cac271562cb60aef75646b8e2f25eef1a955305b977",
+  "evidence_digest": "5a6e10a5235d904df97a9ea6d148d377327d5bfbf389cef2a17980a9522ae1a9",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -132,9 +132,9 @@
   },
   "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.\nScope: latest encrypted production Vault Raft snapshot restored and unsealed inside a disposable container on an ephemeral loopback port with tmpfs storage; production Vault untouched; policies, auth mounts, AppRole roles, audit device and required secret paths verified without recording values; container/temp data scrubbed after RTO/RPO capture. Latest gateway backup (105,905 records) verified and restored into isolation with continuity preserved; 7-snapshot retention verified.",
   "release": {
-    "commit": "0a476af3e2f17281248d1c306b430edb90e022f8",
-    "release_manifest_digest": "71e0d4ac20252c9ab75718ba5f28c954ec1df5f0af1c3345e9f18dd07d8e18a4",
-    "system_spec_digest": "b4cf84bff8fddd8d020747544497b9f0453c14c03ca83a0285cae4de2b6e62dd",
+    "commit": "5f1d3555c83e68132ca3791f4d511d9d593bbd27",
+    "release_manifest_digest": "861e2e66b4f3c2c28789ca1ab6c278118a078922ee82c086cac763aa11622f37",
+    "system_spec_digest": "9aeaf669bd1e766860760f13ccd029ec20ba2bd9af92ed5afb73929ccae917d9",
     "version": "2026-12-18.1"
   },
   "requalification_triggers": [
@@ -202,7 +202,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "d3df8396ab584ce883e911fef1cf3cdf1b1ad541da9958a126b9dc842c1e86b1",
+    "verification_digest": "e1ac30315cc123d7c20100c50fab039e88d9c01f8e12fe4bc675a7fe10cbe65c",
     "verifier": ".venv/bin/pytest tests/test_gateway_restore_qualification.py tests/test_vault_snapshot_backup.py -q --tb=short"
   },
   "work_package": "EPQ-06"
