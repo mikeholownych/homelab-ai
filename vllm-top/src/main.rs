@@ -1,6 +1,7 @@
 mod app;
 mod cli;
 mod fleet;
+mod fleet_config;
 mod config;
 mod discover;
 mod gpu;

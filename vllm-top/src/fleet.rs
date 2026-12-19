@@ -1,7 +1,7 @@
 mod console;
 mod frames;
 mod telemetry;
-use crate::{cli::Cli, config::InstanceDef, metrics::Snapshot, source};
+use crate::{cli::Cli, config::InstanceDef, fleet_config::{self as fleet_config, FleetConfig}, metrics::Snapshot, source};
 use anyhow::{ensure, Result};
 use frames::Frames;
 use reqwest::{blocking::Client, redirect::Policy, Certificate};
@@ -18,7 +18,6 @@ use std::{
 use telemetry::*;
 
 const LIMIT: Duration = Duration::from_millis(4000);
-const HOSTS: [(&str, &str); 2] = [("ai-5820-01", "10.0.8.5"), ("ai-ms-s1-max-01", "10.0.8.6")];
 const GIB: u64 = 1 << 30;
 
 #[derive(Default, Serialize, serde::Deserialize)]
@@ -58,21 +57,21 @@ pub fn local(defs: Vec<InstanceDef>) -> Result<()> {
     Ok(())
 }
 
-fn on_host(i: usize) -> bool {
+fn on_host(i: usize, config: &FleetConfig) -> bool {
     fs::read_to_string("/etc/hostname")
-        .is_ok_and(|s| s.trim().split('.').next() == Some(HOSTS[i].0))
+        .is_ok_and(|s| s.trim().split('.').next() == Some(config.hosts[i].name.as_str()))
 }
 
 // Only fixed commands and inventory addresses go through SSH. Never forward a credential
 // in argv, diagnostics or a URL. Bound the child even when the outer poll times out.
-fn probe(i: usize, script: &str) -> Result<Vec<u8>> {
+fn probe(i: usize, config: &FleetConfig, script: &str) -> Result<Vec<u8>> {
     let mut cmd = Command::new("timeout");
     // 3.0s hard bound with a 0.5s kill-after: an occasional slow SSH handshake no
     // longer gets killed at the old 1.4s limit. Health/metrics/incidents are still
     // collected on their own fast schedule; GPU falls back to the cached reading
     // below when the probe misses the per-host window.
     cmd.args(["-k", "0.5", "3.0"]);
-    if on_host(i) {
+    if on_host(i, config) {
         cmd.args(["sh", "-c", script]);
     } else {
         cmd.args([
@@ -81,7 +80,7 @@ fn probe(i: usize, script: &str) -> Result<Vec<u8>> {
             "-oBatchMode=yes",
             "-oStrictHostKeyChecking=yes",
             "-oConnectTimeout=2",
-            HOSTS[i].1,
+            config.hosts[i].address.split(':').next().unwrap_or(&config.hosts[i].address),
             script,
         ]);
     }
@@ -90,8 +89,8 @@ fn probe(i: usize, script: &str) -> Result<Vec<u8>> {
     Ok(out.stdout)
 }
 
-fn file(i: usize, path: &str) -> Result<Vec<u8>> {
-    Ok(fs::read(path.replace("{host}", HOSTS[i].0))?)
+fn file(i: usize, config: &FleetConfig, path: &str) -> Result<Vec<u8>> {
+    Ok(fs::read(path.replace("{host}", &config.hosts[i].name))?)
 }
 
 /// Last known-good GPU telemetry per host, retained briefly so a single
@@ -111,22 +110,25 @@ struct Gateway {
     token: String,
 }
 
-fn gateway(i: usize, cli: &Cli) -> Result<Gateway> {
-    let (host, ip) = HOSTS[i];
-    let dir = format!("evidence/{host}");
+fn gateway(i: usize, config: &FleetConfig, cli: &Cli) -> Result<Gateway> {
+    let host = &config.hosts[i];
+    let dir = format!("evidence/{}", host.name);
     let ca = if let Some(path) = &cli.ca_cert {
-        file(i, path)?
+        file(i, config, path)?
+    } else if let Some(ca_path) = &host.ca_cert {
+        fs::read(ca_path.replace("{host}", &host.name))?
     } else {
-        let alias = if i == 0 { "t5820" } else { "ms-s1" };
         fs::read(format!("{dir}/gateway-ca.crt"))
             .or_else(|_| {
                 fs::read(format!(
-                    "/etc/local-ai/orchestrator/clients/{host}/gateway-ca.crt"
+                    "/etc/local-ai/orchestrator/clients/{}/gateway-ca.crt",
+                    host.name
                 ))
             })
             .or_else(|_| {
                 fs::read(format!(
-                    "/usr/local/share/ca-certificates/aihost-{alias}-gateway-ca.crt"
+                    "/usr/local/share/ca-certificates/aihost-{}-gateway-ca.crt",
+                    host.name
                 ))
             })?
     };
@@ -139,7 +141,9 @@ fn gateway(i: usize, cli: &Cli) -> Result<Gateway> {
         .timeout(LIMIT)
         .build()?;
     let bytes = if let Some(path) = &cli.token_file {
-        file(i, path)?
+        file(i, config, path)?
+    } else if let Some(token_path) = &host.token_file {
+        fs::read(token_path.replace("{host}", &host.name))?
     } else {
         const READ_CLIENT: &str = r#"
             for f in /etc/local-ai/orchestrator/clients/operator.token /etc/local-ai/orchestrator/clients/monitoring.token; do
@@ -151,7 +155,7 @@ fn gateway(i: usize, cli: &Cli) -> Result<Gateway> {
             .or_else(|_| fs::read(format!("{dir}/monitoring.token")))
         {
             Ok(bytes) => bytes,
-            Err(_) => match probe(i, READ_CLIENT) {
+            Err(_) => match probe(i, config, READ_CLIENT) {
                 Ok(b) => b,
                 Err(e) => return Err(e),
             },
@@ -163,7 +167,7 @@ fn gateway(i: usize, cli: &Cli) -> Result<Gateway> {
         .urls
         .get(i)
         .cloned()
-        .unwrap_or_else(|| format!("https://{ip}:8443"));
+        .unwrap_or_else(|| FleetConfig::url(config, host));
     Ok(Gateway {
         client,
         url: url.trim_end_matches('/').into(),
@@ -201,20 +205,21 @@ impl Gateway {
     }
 }
 
-fn gpu(i: usize) -> Result<Value> {
-    let kind = if i == 0 { "intel slots" } else { "amd" };
+fn gpu(i: usize, config: &FleetConfig) -> Result<Value> {
+    let kind = &config.hosts[i].gpu_kind;
     let script = format!(
         "python3 - {kind} <<'PY'\n{}\nPY",
         include_str!("fleet_gpu.py")
     );
-    Ok(serde_json::from_slice(&probe(i, &script)?)?)
+    Ok(serde_json::from_slice(&probe(i, config, &script)?)?)
 }
 
-fn gauges(i: usize, raw: Value, gpu_stale: bool) -> Result<Vec<Value>> {
+fn gauges(i: usize, config: &FleetConfig, raw: Value, gpu_stale: bool) -> Result<Vec<Value>> {
     let mut rows = vec![];
+    let host_name = &config.hosts[i].name;
     for n in 0..(2 - i) {
         let g = &raw[n];
-        let mut row = json!({"host":HOSTS[i].0,"gpu":n,"busy_percent":g["busy"]});
+        let mut row = json!({"host":host_name,"gpu":n,"busy_percent":g["busy"]});
         if i == 0 {
             row["device"] = json!("Intel Arc B65");
             row["used_bytes"] = json!(g["memory"]["used_mib"]["tile_0"]["current"]
@@ -247,8 +252,8 @@ fn gauges(i: usize, raw: Value, gpu_stale: bool) -> Result<Vec<Value>> {
     Ok(rows)
 }
 
-fn workers(i: usize, body: Value, report: &mut Report) {
-    let host = HOSTS[i].0;
+fn workers(i: usize, config: &FleetConfig, body: Value, report: &mut Report) {
+    let host = &config.hosts[i].name;
     let defs: &[(&str, &str, u8)] = if i == 0 {
         &[
             ("b0-live-minicpm5-gpu0", "MiniCPM5 llama.cpp SYCL", 0),
@@ -312,6 +317,7 @@ fn workers(i: usize, body: Value, report: &mut Report) {
 /// cannot starve this host's results or blank the whole fleet view.
 fn poll_host(
     i: usize,
+    config: FleetConfig,
     cli: Arc<Cli>,
     paths: &[&str; 3],
 ) -> [Option<Result<Value>>; 4] {
@@ -319,15 +325,17 @@ fn poll_host(
     let mut parts: [Option<Result<Value>>; 4] = Default::default();
 
     let gpu_tx = tx.clone();
+    let config_gpu = config.clone();
     thread::spawn(move || {
-        let _ = gpu_tx.send((3, gpu(i)));
+        let _ = gpu_tx.send((3, gpu(i, &config_gpu)));
     });
 
     let gateway_tx = tx.clone();
     // Own the path strings so they can cross the `'static` thread boundary.
     let owned_paths = [paths[0].to_string(), paths[1].to_string(), paths[2].to_string()];
+    let config_gw = config.clone();
     thread::spawn(move || {
-        match gateway(i, &cli) {
+        match gateway(i, &config_gw, &cli) {
             Ok(client) => {
                 let client = Arc::new(client);
                 for (n, path) in owned_paths.iter().enumerate() {
@@ -357,6 +365,7 @@ fn poll_host(
 }
 
 fn poll(
+    config: &FleetConfig,
     cli: Arc<Cli>,
     windows: &mut [Window; 2],
     gpu_cache: &mut GpuCache,
@@ -366,10 +375,11 @@ fn poll(
 
     // Each host is polled under its own deadline: one slow or failed host no
     // longer consumes the sibling's results or blanks the entire fleet view.
-    let handles: Vec<_> = (0..HOSTS.len())
+    let handles: Vec<_> = (0..config.hosts.len())
         .map(|i| {
             let cli = cli.clone();
-            thread::spawn(move || poll_host(i, cli, &PATHS))
+            let config = config.clone();
+            thread::spawn(move || poll_host(i, config, cli, &PATHS))
         })
         .collect();
     for (i, handle) in handles.into_iter().enumerate() {
@@ -384,7 +394,7 @@ fn poll(
     let mut peer_lifetime = None;
     let mut peer_cache = None;
     for (i, chunk) in parts.chunks_mut(4).enumerate() {
-        let host = HOSTS[i].0;
+        let host = &config.hosts[i].name;
         // One host-level error when all gateway requests fail together.
         let no_extra = !chunk[1..3].iter().any(|r| matches!(r, Some(Ok(_))));
         // Capture the live GPU reading before take() consumes chunk[3], so it can
@@ -441,7 +451,7 @@ fn poll(
                 peer_cache =
                     prefix_ratio(&body["workers"]["ms-s1-hrx-loom-qwen4-peer"]["engine_stats"]);
             }
-            workers(i, body, &mut report);
+            workers(i, config, body, &mut report);
         }
         if let Some(Value::String(text)) = text {
             let (routes, ttft) = metrics(host, &text, &mut windows[i], Instant::now());
@@ -452,7 +462,7 @@ fn poll(
             }
             report.aiops[i]["tls_days"] = routes["tls_days"].clone();
             report.routing.push(routes);
-            for w in report.workers.iter_mut().filter(|w| w["host"] == host) {
+            for w in report.workers.iter_mut().filter(|w| w["host"] == *host) {
                 let model = w["public_model_id"]
                     .as_str()
                     .or_else(|| w["model"].as_str())
@@ -474,7 +484,7 @@ fn poll(
                     w["slot_fill"] = body[0]["slots"].clone();
                 }
             }
-            match gauges(i, body, gpu_stale) {
+            match gauges(i, config, body, gpu_stale) {
                 Ok(rows) => report.gpus.extend(rows),
                 Err(_) => report.errors.push(format!("{host} GPU incomplete")),
             }
@@ -532,16 +542,18 @@ fn deliver(ip: &str, data: &[u8]) -> Result<()> {
     Ok(wrote?)
 }
 
-fn publish(cli: Arc<Cli>, mut frames: Frames) -> Result<()> {
+fn publish(config: &FleetConfig, cli: Arc<Cli>, mut frames: Frames) -> Result<()> {
     let mut history = History::new();
     while let Some(report) = frames.next(&cli, &mut history)? {
         let data = serde_json::to_vec(&report)?;
         thread::scope(|scope| {
-            for (host, ip) in HOSTS {
+            for host in &config.hosts {
+                let ip = host.address.split(':').next().unwrap_or(&host.address);
                 let bytes = &data;
+                let host_name = host.name.clone();
                 scope.spawn(move || {
                     if deliver(ip, bytes).is_err() {
-                        eprintln!("{host} snapshot delivery failed");
+                        eprintln!("{host_name} snapshot delivery failed");
                     }
                 });
             }
@@ -552,6 +564,14 @@ fn publish(cli: Arc<Cli>, mut frames: Frames) -> Result<()> {
 }
 
 pub fn run(cli: Cli) -> Result<()> {
+    let (config, config_path) = fleet_config::load(cli.config.as_deref())?;
+    if config_path.is_none() && cli.cluster {
+        eprintln!(
+            "vllm-top: no fleet.toml found; using built-in default fleet. \
+             Copy vllm-top/fleet.example.toml to ./fleet.toml or \
+             ~/.config/vllm-top/fleet.toml to customize hosts."
+        );
+    }
     ensure!(
         cli.urls.is_empty()
             || (cli.urls.len() == 2
@@ -561,9 +581,9 @@ pub fn run(cli: Cli) -> Result<()> {
         "custom fleet URLs require two HTTPS URLs and explicit CA and token files"
     );
     let cli = Arc::new(cli);
-    let mut frames = Frames::new(&cli)?;
+    let mut frames = Frames::new(&cli, config.clone())?;
     if cli.publish {
-        return publish(cli, frames);
+        return publish(&config, cli, frames);
     }
     if cli.once {
         let mut history = History::new();

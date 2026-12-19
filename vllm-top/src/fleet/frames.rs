@@ -35,10 +35,11 @@ pub(super) struct Frames {
     input: Option<Playback>,
     output: Option<fs::File>,
     gpu_cache: GpuCache,
+    pub(crate) config: FleetConfig,
 }
 
 impl Frames {
-    pub(super) fn new(cli: &Cli) -> Result<Self> {
+    pub(super) fn new(cli: &Cli, config: FleetConfig) -> Result<Self> {
         let input = if let Some(path) = &cli.replay {
             let reader = BufReader::new(fs::File::open(path)?);
             Some(
@@ -54,6 +55,7 @@ impl Frames {
             input,
             output: cli.record.as_deref().map(create).transpose()?,
             gpu_cache: GpuCache::default(),
+            config,
         })
     }
     pub(super) fn next(&mut self, cli: &Arc<Cli>, history: &mut History) -> Result<Option<Report>> {
@@ -87,7 +89,7 @@ impl Frames {
                 }
             }
         } else {
-            let mut report = poll(cli.clone(), &mut self.windows, &mut self.gpu_cache);
+            let mut report = poll(&self.config, cli.clone(), &mut self.windows, &mut self.gpu_cache);
             update(&mut report, history);
             report
         };

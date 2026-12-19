@@ -38,12 +38,13 @@ fn brief() -> Result<String> {
     Ok(fs::read_to_string(file.path())?)
 }
 
-fn execute(cli: &Cli, w: &Value, action: &str) -> Result<String> {
-    let i = HOSTS
+fn execute(cli: &Cli, config: &FleetConfig, w: &Value, action: &str) -> Result<String> {
+    let i = config
+        .hosts
         .iter()
-        .position(|(name, _)| w["host"] == *name)
+        .position(|h| w["host"] == *h.name)
         .ok_or_else(|| anyhow::anyhow!("unknown host"))?;
-    let host = HOSTS[i].0;
+    let host = &config.hosts[i].name;
     let id = w["id"].as_str().unwrap();
     if action == "preview" {
         ensure!(
@@ -82,7 +83,7 @@ fn execute(cli: &Cli, w: &Value, action: &str) -> Result<String> {
         "undrain" => ("drained", "active"),
         _ => anyhow::bail!("invalid action"),
     };
-    let api = gateway(i, cli)?;
+    let api = gateway(i, config, cli)?;
     let current = api.get("/health?strict=true")?;
     ensure!(
         current["workers"][id]["drain"]["state"] == before,
@@ -599,6 +600,7 @@ pub(super) fn interactive(cli: Arc<Cli>, mut frames: Frames) -> Result<()> {
     let mut modal = Modal::Closed;
     let mut next = Instant::now();
     let mut report = Report::default();
+    let config = frames.config.clone();
     loop {
         if !ended && !view.frozen && Instant::now() >= next && !matches!(modal, Modal::Confirm(_)) {
             let previous = report.workers.get(view.selected).map(|w| w["id"].clone());
@@ -653,7 +655,7 @@ pub(super) fn interactive(cli: Arc<Cli>, mut frames: Frames) -> Result<()> {
         match &mut modal {
             Modal::Confirm(_) => {
                 if let Some(action) = modal.confirm(key.code) {
-                    let result = execute(&cli, &report.workers[selected], &action).unwrap_or_else(|_| {
+                    let result = execute(&cli, &config, &report.workers[selected], &action).unwrap_or_else(|_| {
                         "Action unconfirmed. Check authorization and current state before retrying.".into()
                     });
                     modal = Modal::View(clean(&result), 0);
