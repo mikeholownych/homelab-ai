@@ -7,12 +7,18 @@ compliance to be recorded for EPQ-05. Production Vault is not modified by this p
 ## Release signing key custody
 
 - **Trust anchor:** `trust/release-signing.pub` (Ed25519 public key, fingerprint
-  `sha256:c035e8cba4c51bad32dd9a22e53de743b3bf47dc81737b946efe83e222e40aa6`) is committed and is the only
+  `sha256:3b2eae8255338e53314fc214bfab0ca41f2486d528c55a66e789079f284c64c1`) is committed and is the only
   signing trust material in Git.
 - **Private key custody:** the Ed25519 private signing key is held offline in the operator-controlled
-  handoff area outside the repository (`/tmp/opencode/release-signing.key` on the controller in this
-  deployment profile, mode restricted to the operator). It is never staged, committed, printed or placed in
-  release evidence. The repository secret scan (`gitleaks dir .`) must remain clean.
+  custody directory outside the repository at
+  `/home/mike/.local/share/aihost/pki/release-signing/ed25519-release-20261219.key` (directory mode `0700`,
+  key file mode `0600`). It is never staged, committed, printed or placed in release evidence. The
+  repository secret scan (`gitleaks dir .`) must remain clean.
+- **Rotation event (2026-12-19):** superseded trust anchor
+  `sha256:a0405c302592cd484a4d5541751d1d603fbd2cb5ccc03cfd2f917c486705cd9b` was rotated to
+  `sha256:3b2eae8255338e53314fc214bfab0ca41f2486d528c55a66e789079f284c64c1`, with the new private key held
+  in custody at `/home/mike/.local/share/aihost/pki/release-signing/`. The superseded public key was removed
+  from `trust/release-signing.pub` after re-signing and publishing the replacement release bundle.
 - **Rotation procedure:** generate a new Ed25519 key pair outside the repository; update
   `trust/release-signing.pub` through a reviewed change; build a new deterministic bundle with
   `scripts/release-bundle.py build`; sign the payload offline with `scripts/release-bundle.py sign`; update
