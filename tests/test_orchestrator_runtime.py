@@ -676,7 +676,7 @@ def _make_auto_runtime(auto_router, tmp_path):
 
     records = [replace(worker(pool, status="qualified", capabilities=("navigation", "reasoning", "tools", "structured_output")),
                        public_model_id="engineering/qwen4-loom" if pool == "loom" else f"engineering/{pool}",
-                       pool=pool, reasoning_budget=4096, context_limit=1048576 if pool == "loom" else 65536)
+                       pool=pool, reasoning_budget=4096, context_limit=131072 if pool == "loom" else 65536)
                for pool in ("minicpm5", "deep", "loom")]
     runtime = OrchestratorRuntime(CapabilityRegistry(records),
                                   {w.pool: InMemoryAdapter("ok") for w in records},
@@ -689,7 +689,7 @@ def test_auto_dispatch_and_limits(auto_runtime):
     views = {item["id"]: item for item in runtime.alias_view()}
     assert views["engineering/auto"]["context_length"] == 131072
     assert views["engineering/auto"]["max_model_len"] == 131072
-    assert views["engineering/qwen4-loom"]["context_length"] == 1048576
+    assert views["engineering/qwen4-loom"]["context_length"] == 131072
     assert views["engineering/minicpm5"]["context_length"] == 65536
     assert len(views["engineering/auto"]["serving"]) == 3
     request = {"model": "engineering/auto", "messages": [{"role": "user", "content": "code"}]}

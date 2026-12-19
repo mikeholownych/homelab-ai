@@ -272,8 +272,8 @@ hosts:
       ray_enabled: false
       distributed_vllm_enabled: false
     gateway:
-      release_id: t5820-gateway-sha256-50897114f8c8937bc9e75842551d72c5e25ce10d6c4acc98e2d9b148b13bb906
-      release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-50897114f8c8937bc9e75842551d72c5e25ce10d6c4acc98e2d9b148b13bb906  # yamllint disable-line rule:line-length
+      release_id: t5820-gateway-sha256-570cf05c87f63f144aff37401f8894477e6d74ec7713c9f99138f01d07674428
+      release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-570cf05c87f63f144aff37401f8894477e6d74ec7713c9f99138f01d07674428  # yamllint disable-line rule:line-length
       local_port: 8010
       remote_host: 10.0.8.5
       remote_port: 8443
@@ -319,8 +319,8 @@ hosts:
       ray_enabled: false
       distributed_vllm_enabled: false
     gateway:
-      release_id: ms-s1-gateway-sha256-50897114f8c8937bc9e75842551d72c5e25ce10d6c4acc98e2d9b148b13bb906
-      release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-50897114f8c8937bc9e75842551d72c5e25ce10d6c4acc98e2d9b148b13bb906  # yamllint disable-line rule:line-length
+      release_id: ms-s1-gateway-sha256-570cf05c87f63f144aff37401f8894477e6d74ec7713c9f99138f01d07674428
+      release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-570cf05c87f63f144aff37401f8894477e6d74ec7713c9f99138f01d07674428  # yamllint disable-line rule:line-length
       local_port: 8010
       remote_host: 10.0.8.6
       remote_port: 8443
@@ -587,7 +587,7 @@ models:
       - /var/lib/local-ai/models/loom/Qwen4-35B-A3B-b3db17de10560f6b5001dbe9f8297e15a4773de3/parameter/Qwen4-35B-A3B-Q4_K_M.gguf  # yamllint disable-line rule:line-length
       - /var/lib/local-ai/models/loom/Qwen4-35B-A3B-b3db17de10560f6b5001dbe9f8297e15a4773de3/parameter/mmproj-Qwen4-35B-A3B-BF16.gguf  # yamllint disable-line rule:line-length
       - /var/lib/local-ai/models/loom/Qwen4-35B-A3B-b3db17de10560f6b5001dbe9f8297e15a4773de3/parameter/mtp-Qwen4-35B-A3B-Q8_0.gguf  # yamllint disable-line rule:line-length
-    context_length: 1048576
+    context_length: 131072
     max_concurrency: 64
     reasoning_budget: 4096
     answer_allowance: 8192
@@ -788,7 +788,7 @@ workers:
     state: running
     gpu_assignment:
       - ai-ms-s1-max-01/integrated-gpu-0
-    context_limit: 1048576
+    context_limit: 131072
     max_concurrency: 64
     artifact_digest: sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928
     runtime_image_digest: sha256:d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0
@@ -903,7 +903,7 @@ workers:
     state: running
     gpu_assignment:
       - integrated-gpu-0
-    context_limit: 1048576
+    context_limit: 131072
     max_concurrency: 64
     artifact_digest: sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928
     runtime_image_digest: sha256:d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0
@@ -942,7 +942,7 @@ pools:
     host: ai-5820-01
     workers:
       - ai-5820-01/ms-s1-hrx-loom-qwen4-peer
-    context_limit: 1048576
+    context_limit: 131072
     max_concurrency: 64
     fallback: []
   ai-5820-01/minicpm5:
@@ -956,7 +956,7 @@ pools:
     host: ai-ms-s1-max-01
     workers:
       - ai-ms-s1-max-01/ms-s1-hrx-loom-qwen4
-    context_limit: 1048576
+    context_limit: 131072
     max_concurrency: 64
     fallback: []
 routes:
@@ -1318,7 +1318,7 @@ performance_envelopes:
       gateway: ai-ms-s1-max-01
       pool: loom
       worker_id: ms-s1-hrx-loom-qwen4
-      context_length: 1048576
+      context_length: 131072
       max_concurrency: 64
       probe_concurrency: 2
       max_ttft_seconds: 60

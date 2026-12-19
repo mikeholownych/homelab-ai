@@ -71,6 +71,26 @@ COMPLEXITY_TIERS = ("simple", "medium", "complex")
 ROUTING_STRATEGIES = ("first_match", "least_latency", "least_busy", "cost_optimized", "quality_first")
 
 
+def context_window_fits(
+    worker_context_length: int,
+    estimated_input_tokens: int,
+    effective_max_tokens: int,
+) -> bool:
+    """True only when the prompt plus its reserved output budget fit the worker context window."""
+    return (
+        isinstance(worker_context_length, int)
+        and not isinstance(worker_context_length, bool)
+        and worker_context_length > 0
+        and isinstance(estimated_input_tokens, int)
+        and not isinstance(estimated_input_tokens, bool)
+        and estimated_input_tokens >= 0
+        and isinstance(effective_max_tokens, int)
+        and not isinstance(effective_max_tokens, bool)
+        and effective_max_tokens >= 0
+        and estimated_input_tokens + effective_max_tokens <= worker_context_length
+    )
+
+
 # quality_first picks the pool at request time, so the reasoning policy follows the selected pool and matches the
 # pinned alias of that pool (engineering/deep, engineering/lead, engineering/interactive-rocm).
 QUALITY_FIRST_POOL_POLICIES: dict[str, RoutePolicy] = {

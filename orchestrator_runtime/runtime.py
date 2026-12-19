@@ -44,7 +44,7 @@ from .evidence import EvidenceStore, scrub
 from .guardrails import GuardrailScanner, INJECTION_PATTERNS, SECRET_PATTERNS
 from .health import HealthManager
 from .metrics import MetricsRegistry
-from .routing import RouteDecision, Router
+from .routing import RouteDecision, Router, context_window_fits
 from .telemetry import RequestTelemetryBuffer, RequestTelemetryRecord, TelemetryService
 from .tracing import OTLPTraceExporter, Span, TraceContext
 
@@ -468,6 +468,18 @@ class _ContextReject:
     worker_id: str
     limits_version: str
     minimum: int
+
+
+@dataclass
+class _ContextWindowReject:
+    prompt_tokens: int
+    token_source: str
+    effective_max_tokens: int
+    required_tokens: int
+    available_fallback_context: int
+    context_length: int
+    worker_id: str
+    limits_version: str
 
 
 class OrchestratorRuntime:
@@ -1245,6 +1257,120 @@ class OrchestratorRuntime:
             out.append(worker)
         return out
 
+    def _worker_context_limit(self, worker: WorkerRecord, request: dict[str, Any]) -> int:
+        state = self.capacity.state(worker.worker_id)
+        context = state.ctx_per_slot if state is not None else worker.context_limit
+        if request.get("model") == "engineering/auto":
+            context = min(context, AUTO_CONTEXT_LIMIT)
+        return int(context)
+
+    @staticmethod
+    def _effective_max_from_applied(request: dict[str, Any],
+                                    applied: reasoning_policy.AppliedReasoning) -> int:
+        asked = [value for key in ("max_tokens", "max_completion_tokens")
+                 if isinstance(value := request.get(key), int) and not isinstance(value, bool) and value > 0]
+        requested = min(asked) if asked else None
+        return min(applied.output_cap, requested or applied.output_cap)
+
+    def _effective_max_tokens(self, request: dict[str, Any], worker: WorkerRecord,
+                              policy: reasoning_policy.RoutePolicy, profile: str | None) -> int:
+        return self._effective_max_from_applied(
+            request, self._prepare_prompt(request, worker, policy, profile))
+
+    def _filter_context_fit_candidates(
+        self,
+        workers: list[WorkerRecord],
+        request: dict[str, Any],
+        estimated_input_tokens: int,
+        policy: reasoning_policy.RoutePolicy,
+        profile: str | None,
+        cais_by_worker: dict[str, Any],
+        counts: dict[str, int | None],
+    ) -> tuple[list[WorkerRecord], list[tuple[WorkerRecord, int, int, int, str]]]:
+        fitting: list[WorkerRecord] = []
+        rejected: list[tuple[WorkerRecord, int, int, int, str]] = []
+        for worker in workers:
+            worker_policy = (self._cais_route_policy(cais_by_worker, worker, policy)
+                             if cais_by_worker else policy)
+            applied = self._prepare_prompt(request, worker, worker_policy, profile)
+            effective_max = self._effective_max_from_applied(request, applied)
+            engine = self.capacity.engines.get(worker.worker_id)
+            if worker.worker_id in counts:
+                counted = counts[worker.worker_id]
+            else:
+                counted = engine.count_prompt(applied.request) if engine is not None else None
+                counts[worker.worker_id] = counted
+            input_tokens = counted if counted is not None else estimated_input_tokens
+            source = "exact" if counted is not None else "estimated_conservative"
+            context = self._worker_context_limit(worker, request)
+            if context_window_fits(context, input_tokens, effective_max):
+                fitting.append(worker)
+            else:
+                rejected.append((worker, context, effective_max, int(input_tokens), source))
+        return fitting, rejected
+
+    def _route_context_ceilings(self, pools: list[str | None],
+                                request: dict[str, Any]) -> dict[str | None, int]:
+        ceilings: dict[str | None, int] = {}
+        for pool in pools:
+            values = []
+            for row in self.registry.snapshot():
+                if pool is not None and row.get("pool") != pool:
+                    continue
+                worker = self.registry.record(row["worker_id"])
+                if worker is not None:
+                    values.append(self._worker_context_limit(worker, request))
+            ceilings[pool] = max(values, default=0)
+        return ceilings
+
+    def _request_fits_route_fallback(
+        self,
+        *,
+        request: dict[str, Any],
+        estimated_input_tokens: int,
+        policy: reasoning_policy.RoutePolicy,
+        profile: str | None,
+        pools: list[str | None],
+        skip_pool: str | None,
+        capabilities: frozenset[str],
+        needs: frozenset[str],
+        include_candidates: bool,
+        public_model: str | None,
+        worker_id: str | None,
+        client: Any,
+        excluded: set[str],
+        cais_by_worker: dict[str, Any],
+        cais_eval: Any,
+        route: dict[str, Any],
+        model_defaulted: bool,
+    ) -> bool:
+        for other_pool in pools:
+            if other_pool == skip_pool:
+                continue
+            candidates = self._eligible(
+                other_pool, capabilities,
+                public_model if (other_pool is None and worker_id is None and cais_eval is None
+                                 and not (self.router is None and model_defaulted)) else None,
+                needs,
+                include_candidates or (other_pool is not None and route.get("canary") == other_pool),
+                set(), pinned_worker_id=worker_id,
+            )
+            if cais_eval is not None:
+                candidates = [w for w in candidates if w.worker_id in cais_by_worker]
+            if client is not None:
+                candidates = [w for w in candidates if client.permits_pool(w.pool)]
+            if worker_id:
+                candidates = [w for w in candidates if w.worker_id == worker_id]
+            candidates = [w for w in candidates if w.worker_id not in excluded]
+            for candidate in candidates:
+                candidate_policy = (self._cais_route_policy(cais_by_worker, candidate, policy)
+                                    if cais_eval is not None else policy)
+                effective = self._effective_max_tokens(request, candidate, candidate_policy, profile)
+                if context_window_fits(self._worker_context_limit(candidate, request),
+                                       estimated_input_tokens, effective):
+                    return True
+        return False
+
     def _prepare_prompt(self, request: dict[str, Any], worker: WorkerRecord, policy: reasoning_policy.RoutePolicy,
                         profile: str | None) -> reasoning_policy.AppliedReasoning:
         caps = self.capacity.capabilities(worker.worker_id)
@@ -1380,6 +1506,74 @@ class OrchestratorRuntime:
                         "context_length": reject.context_length, "requested_completion": reject.requested,
                         "available_completion": reject.available, "min_completion": reject.minimum,
                         "worker_id": reject.worker_id, "limits_version": reject.limits_version},
+        }
+
+    def _reject_context_window(self, request_id: str, reject: _ContextWindowReject,
+                               client_id: str) -> dict[str, Any]:
+        self.metrics.inference_requests_total.inc(status="rejected")
+        self.evidence.append(
+            "routing_rejected", request_id=request_id, client_id=client_id,
+            failure_class="context_window_exceeded", worker_id=reject.worker_id,
+            prompt_tokens=reject.prompt_tokens, token_source=reject.token_source,
+            effective_max_tokens=reject.effective_max_tokens, required_tokens=reject.required_tokens,
+            available_fallback_context=reject.available_fallback_context,
+            context_length=reject.context_length,
+        )
+        if hasattr(self, "telemetry"):
+            try:
+                worker_rec = self.registry.record(reject.worker_id)
+                self.telemetry.record(RequestTelemetryRecord(
+                    request_id=request_id,
+                    client_id=client_id,
+                    worker_id=reject.worker_id,
+                    pool=getattr(worker_rec, "pool", "unknown") if worker_rec else "unknown",
+                    model=getattr(worker_rec, "public_model_id", "unknown") if worker_rec else "unknown",
+                    model_id=getattr(worker_rec, "model_id", "unknown") if worker_rec else "unknown",
+                    artifact_digest=getattr(worker_rec, "artifact_digest", "unknown") if worker_rec else "unknown",
+                    stream=False,
+                    priority="unknown",
+                    status="rejected",
+                    termination="output_limit",
+                    finish_reason="length",
+                    prompt_tokens=reject.prompt_tokens,
+                    completion_tokens=0,
+                    cached_prompt_tokens=None,
+                    queue_duration_seconds=0.0,
+                    ttft_seconds=None,
+                    ttft_provenance=None,
+                    inter_token_latency_seconds=None,
+                    itl_provenance=None,
+                    duration_seconds=0.0,
+                    timestamp=datetime.now(timezone.utc).isoformat(),
+                    error_message="context_window_exceeded",
+                    details={"required_tokens": reject.required_tokens,
+                             "available_fallback_context": reject.available_fallback_context,
+                             "effective_max_tokens": reject.effective_max_tokens,
+                             "context_length": reject.context_length},
+                ))
+            except Exception:
+                pass
+        return {
+            "status": "rejected",
+            "failure_class": "context_window_exceeded",
+            "request_id": request_id,
+            "http_status": 413,
+            "message": (
+                f"Request requires {reject.required_tokens} tokens ({reject.prompt_tokens} input + "
+                f"{reject.effective_max_tokens} reserved output) but the available fallback context is "
+                f"{reject.available_fallback_context} tokens; the larger-context pool is unavailable or saturated. "
+                "Reduce the conversation or retry when the larger-context pool has capacity."
+            ),
+            "details": {
+                "required_tokens": reject.required_tokens,
+                "available_fallback_context": reject.available_fallback_context,
+                "prompt_tokens": reject.prompt_tokens,
+                "prompt_tokens_source": reject.token_source,
+                "effective_max_tokens": reject.effective_max_tokens,
+                "context_length": reject.context_length,
+                "worker_id": reject.worker_id,
+                "limits_version": reject.limits_version,
+            },
         }
 
     def complete(
@@ -1811,6 +2005,12 @@ class OrchestratorRuntime:
             pools, route["auto_reason"] = self._auto_order(pools, decision, sticky)
         missing: set[str] = set()
         context_reject: _ContextReject | None = None
+        context_window_reject: _ContextWindowReject | None = None
+        pool_context_ceilings = self._route_context_ceilings(pools, request)
+        high_context_ceiling = max(pool_context_ceilings.values(), default=0)
+        fallback_context_ceiling = max(
+            (value for value in pool_context_ceilings.values() if value < high_context_ceiling), default=0)
+        high_context_unavailable = False
         any_candidate = False
         excluded: set[str] = set()
         retried = False
@@ -1831,6 +2031,49 @@ class OrchestratorRuntime:
             if worker_id:
                 ordered_all = [w for w in ordered_all if w.worker_id == worker_id]
             ordered_all = [w for w in ordered_all if w.worker_id not in excluded]
+            if not ordered_all:
+                if (pool_context_ceilings.get(pool, 0) == high_context_ceiling
+                        and high_context_ceiling > fallback_context_ceiling > 0):
+                    high_context_unavailable = True
+                index += 1
+                continue
+            if auto:
+                fitting, context_rejected = self._filter_context_fit_candidates(
+                    ordered_all, request, estimate, policy, reasoning_profile,
+                    cais_by_worker if cais_eval is not None else {}, counts)
+                if context_rejected:
+                    sample = max(context_rejected, key=lambda item: (item[1], item[3] + item[2]))
+                    max_context = max(item[1] for item in context_rejected)
+                    max_effective = max(item[2] for item in context_rejected)
+                    prompt_tokens = max(item[3] for item in context_rejected)
+                    token_source = sample[4]
+                    state = self.capacity.state(sample[0].worker_id)
+                    limits_version = state.limits_version if state is not None else "unknown"
+                    required_tokens = prompt_tokens + max_effective
+                    context_window_reject = _ContextWindowReject(
+                        prompt_tokens=prompt_tokens,
+                        token_source=token_source,
+                        effective_max_tokens=max_effective,
+                        required_tokens=required_tokens,
+                        available_fallback_context=max_context,
+                        context_length=max_context,
+                        worker_id=sample[0].worker_id,
+                        limits_version=limits_version,
+                    )
+                    asked = [value for key in ("max_tokens", "max_completion_tokens")
+                             if isinstance(value := request.get(key), int)
+                             and not isinstance(value, bool) and value > 0]
+                    context_reject = _ContextReject(
+                        prompt_tokens=prompt_tokens,
+                        token_source=token_source,
+                        context_length=max_context,
+                        requested=min(asked) if asked else None,
+                        available=max(0, max_context - prompt_tokens - SAFETY_MARGIN_TOKENS),
+                        worker_id=sample[0].worker_id,
+                        limits_version=limits_version,
+                        minimum=AUTO_MIN_HEADROOM,
+                    )
+                ordered_all = fitting
             if not ordered_all:
                 index += 1
                 continue
@@ -1870,10 +2113,63 @@ class OrchestratorRuntime:
                     continue
             if isinstance(plan, _ContextReject):
                 context_reject = plan  # fit-checked fallback: a later pool may have a larger window
+                effective_max = self._effective_max_tokens(
+                    request, ordered[0], self._cais_route_policy(cais_by_worker, ordered[0], policy),
+                    reasoning_profile)
+                context_window_reject = _ContextWindowReject(
+                    prompt_tokens=plan.prompt_tokens,
+                    token_source=plan.token_source,
+                    effective_max_tokens=effective_max,
+                    required_tokens=plan.prompt_tokens + effective_max,
+                    available_fallback_context=plan.context_length,
+                    context_length=plan.context_length,
+                    worker_id=plan.worker_id,
+                    limits_version=plan.limits_version,
+                )
                 if auto:
                     route["auto_reason"] = "context_fit"
                 index += 1
                 continue
+            pool_is_high_context = (
+                pool_context_ceilings.get(pool, 0) == high_context_ceiling
+                and high_context_ceiling > fallback_context_ceiling > 0)
+            if pool_is_high_context:
+                load = self._pool_load_snapshot().get(pool) if pool is not None else None
+                pool_busy = bool(
+                    load and load.get("capacity") and isinstance(load.get("active"), int)
+                    and load["active"] >= load["capacity"])
+                if pool_busy:
+                    fallback_fits = self._request_fits_route_fallback(
+                        request=request, estimated_input_tokens=estimate, policy=policy,
+                        profile=reasoning_profile, pools=pools, skip_pool=pool, capabilities=capabilities,
+                        needs=needs, include_candidates=include_candidates, public_model=public_model,
+                        worker_id=worker_id, client=client, excluded=excluded, cais_by_worker=cais_by_worker,
+                        cais_eval=cais_eval, route=route, model_defaulted=model_defaulted,
+                    )
+                    if fallback_fits:
+                        if auto:
+                            index += 1
+                            continue
+                    else:
+                        high_context_unavailable = True
+                        if context_window_reject is None:
+                            effective = self._effective_max_tokens(
+                                request, ordered[0],
+                                self._cais_route_policy(cais_by_worker, ordered[0], policy)
+                                if cais_eval is not None else policy,
+                                reasoning_profile)
+                            state = self.capacity.state(ordered[0].worker_id)
+                            context_window_reject = _ContextWindowReject(
+                                prompt_tokens=estimate,
+                                token_source="estimated_conservative",
+                                effective_max_tokens=effective,
+                                required_tokens=estimate + effective,
+                                available_fallback_context=fallback_context_ceiling,
+                                context_length=fallback_context_ceiling,
+                                worker_id=ordered[0].worker_id,
+                                limits_version=state.limits_version if state is not None else "unknown",
+                            )
+                        return self._reject_context_window(request_id, context_window_reject, client_id)
             # Workers that can take this exact sized request: same served model (same tokenizer, so the count holds)
             # and a window at least as large. Anything else is re-planned only if it ends up being granted.
             planned_state = self.capacity.state(plan.worker.worker_id)
@@ -1901,14 +2197,47 @@ class OrchestratorRuntime:
             try:
                 granted_id = self.admission.acquire(ticket, still_eligible)
             except PoolUnavailable:
+                if (pool_context_ceilings.get(pool, 0) == high_context_ceiling
+                        and high_context_ceiling > fallback_context_ceiling > 0):
+                    high_context_unavailable = True
                 index += 1
                 continue
             except AdmissionCancelled:
                 return self._cancelled(request_id, client_id, pool, entry.get("cancel_reason") or
                                        ("gateway_shutdown" if self.shutting_down.is_set() else "client_disconnect"), queued=True)
             except AdmissionRejected as rejection:
+                high_context_pool = (
+                    pool_context_ceilings.get(pool, 0) == high_context_ceiling
+                    and high_context_ceiling > fallback_context_ceiling > 0)
+                if rejection.code == "capacity_exhausted" and high_context_pool:
+                    high_context_unavailable = True
+                    fallback_fits = self._request_fits_route_fallback(
+                        request=request, estimated_input_tokens=estimate, policy=policy,
+                        profile=reasoning_profile, pools=pools, skip_pool=pool, capabilities=capabilities,
+                        needs=needs, include_candidates=include_candidates, public_model=public_model,
+                        worker_id=worker_id, client=client, excluded=excluded, cais_by_worker=cais_by_worker,
+                        cais_eval=cais_eval, route=route, model_defaulted=model_defaulted,
+                    )
+                    if not fallback_fits:
+                        if context_window_reject is None:
+                            effective = self._effective_max_tokens(
+                                request, ordered[0],
+                                self._cais_route_policy(cais_by_worker, ordered[0], policy)
+                                if cais_eval is not None else policy,
+                                reasoning_profile) if ordered else 0
+                            context_window_reject = _ContextWindowReject(
+                                prompt_tokens=estimate,
+                                token_source="estimated_conservative",
+                                effective_max_tokens=effective,
+                                required_tokens=estimate + effective,
+                                available_fallback_context=fallback_context_ceiling,
+                                context_length=fallback_context_ceiling,
+                                worker_id=worker_id or "none",
+                                limits_version="unknown",
+                            )
+                        return self._reject_context_window(request_id, context_window_reject, client_id)
                 if rejection.code == "capacity_exhausted" and decision is not None \
-                        and (decision.fallback_on_saturation or sticky in ("deep", "loom")) \
+                        and (decision.fallback_on_saturation or sticky in ("deep", "loom") or auto) \
                         and index + 1 < len(pools):
                     self.evidence.append("saturation_fallback", request_id=request_id, client_id=client_id, from_pool=pool)
                     index += 1
@@ -1947,6 +2276,21 @@ class OrchestratorRuntime:
                     if isinstance(replanned, _ContextReject):
                         self.admission.release(granted_id, ok=None)
                         context_reject = replanned
+                        effective_max = self._effective_max_tokens(
+                            request, worker,
+                            self._cais_route_policy(cais_by_worker, worker, policy)
+                            if cais_eval is not None else policy,
+                            reasoning_profile)
+                        context_window_reject = _ContextWindowReject(
+                            prompt_tokens=replanned.prompt_tokens,
+                            token_source=replanned.token_source,
+                            effective_max_tokens=effective_max,
+                            required_tokens=replanned.prompt_tokens + effective_max,
+                            available_fallback_context=replanned.context_length,
+                            context_length=replanned.context_length,
+                            worker_id=replanned.worker_id,
+                            limits_version=replanned.limits_version,
+                        )
                         excluded.add(granted_id)
                         continue
                     # Prompt counting may have blocked while the granted worker drained.
@@ -2069,6 +2413,8 @@ class OrchestratorRuntime:
                     outcome["headers"]["X-AIHost-Cache"] = "MISS" if cache_key else "BYPASS"
             return outcome
 
+        if context_window_reject is not None and high_context_unavailable:
+            return self._reject_context_window(request_id, context_window_reject, client_id)
         if worker_id and not any_candidate and route.get("rule_id") == "pinned":
             self.metrics.scheduler_dispatch_decisions_total.inc(worker_id="none", decision="rejected_unavailable")
             self.metrics.inference_completions_total.inc(worker_id="none", outcome="failed", failure_class="worker_unavailable")
