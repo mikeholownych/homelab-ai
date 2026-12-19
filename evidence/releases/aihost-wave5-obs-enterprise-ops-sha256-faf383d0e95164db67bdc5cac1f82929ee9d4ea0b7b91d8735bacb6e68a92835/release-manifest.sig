@@ -1,1 +1,0 @@
-{"algorithm": "ed25519", "key_fingerprint": "sha256:c035e8cba4c51bad32dd9a22e53de743b3bf47dc81737b946efe83e222e40aa6", "signature": "46e185b4f206684d2056a29bed342eff9f4bcefda4ae587b5aad95b2dc3abcf09377e97a642e6823559c398e2c162feb24e52f235168d25ba4b70399e13d2c0a"}
