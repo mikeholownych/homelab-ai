@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Automated tests and CI are reproducible, pinned, and bound to a release candidate digest in the assurance tracker.",
   "claim_id": "EPQ-13",
-  "config_digest": "40d3c0cb35970f8e5a477a61f8fb87d41d2c2c6800d34264449b53f587c7c97c",
+  "config_digest": "a7272b8a2b11d5d28317e82239ec68a37de31c3766c2dd17837ebc8dc1689de2",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -87,15 +87,15 @@
       "evidence_id": "EPQ-13-E10",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "b052529bfce77bf5a48f64dbf5dc949ec9cd8077f365909bc26eab3bda80f972"
+      "sha256": "2262ec1fb13f950e8012fdc0e0c543da83d1d16cd0c3c539a9b1695b0f4d0e9d"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-13-E11",
-      "path": "evidence/releases/aihost-wave12-epq-reseal-sha256-5b5d20a7e54b5ce39bf5859a262227faa08ccdeb6160a1fc307cbc82696ab33e/release-manifest.json",
+      "path": "evidence/releases/aihost-wave13-epq-reseal-sha256-c1e8844b7c5c25a71e42df3b63e8a2696dee3d2e111d39582d33f615bd887585/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "cbb5a212b050514f2de7be7aa9c1af49c18e21eed295559d5960051d55ce8529"
+      "sha256": "18699688d03b6d4e586436410f9cbb79194e988f2ca7eb2b1a9a12cf793532c9"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -114,16 +114,16 @@
       "sha256": "d8efeff9d94e7c8cc008ba8403e4ec7c5e7a4dab468458c94649c27974ae2036"
     }
   ],
-  "evidence_digest": "bc42ce8061809814f444612824922fd4d2ff61a953232bd8d3499d9aa2ff73d1",
+  "evidence_digest": "42627208b3ac5541de6f2fd19110231032fd147a11870e168d8e840908b2f72a",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "Release-bound VERIFIED after 2026-12-19 trust-anchor rotation and release re-seal; the L3 acceptance gate is satisfied by the listed current evidence. No blockers remain.",
+  "notes": "Release-bound VERIFIED after 2026-12-19 Loom 55 GiB envelope and vllm-top update; the L3 acceptance gate is satisfied by the listed current evidence. No blockers remain.",
   "release": {
-    "commit": "0fd3ee3e2ff8a3c3d5272d1c3abd7c612a8ec01b",
-    "release_manifest_digest": "97fb01d95ac76fe2440a480ae05ea8c6aa28d94e4f2e9a1b6c82cc6f9b36cf10",
+    "commit": "a6678516cae47e18ef62df5bc6ca3ad3d466b300",
+    "release_manifest_digest": "19fd09d48d73fa0c771d60d2570043dfe02db5a535a839fa09933d4936f4408b",
     "system_spec_digest": "2aeea89d668a6093d76e5a156c713bfb130d9d7e4a426b94038f7b0b80af4333",
     "version": "2026-12-19.1"
   },
@@ -189,10 +189,10 @@
   "schema_version": "1.0.0",
   "state": "VERIFIED",
   "verification": {
-    "executed_at": "2026-12-19T17:07:50Z",
+    "executed_at": "2026-12-19T18:59:23Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "181d6eba6fa9c0f097e75b750244f89638960739aa2b804a704a3473e5c8a91c",
+    "verification_digest": "73856209fb63d857f4ffaf054f4cd3dd6b720b1e40ad5d0d5bc848b2220b386f",
     "verifier": "make epq"
   },
   "work_package": "EPQ-13"

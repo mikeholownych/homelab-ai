@@ -6,7 +6,7 @@
 - **Spec revision:** `2026-12-19.1`
 - **Status:** `active`
 - **Baseline commit:** `ba785876d661f49c1484ef8ecf65df66999969fe`
-- **Release manifest digest:** `97fb01d95ac76fe2440a480ae05ea8c6aa28d94e4f2e9a1b6c82cc6f9b36cf10`
+- **Release manifest digest:** `19fd09d48d73fa0c771d60d2570043dfe02db5a535a839fa09933d4936f4408b`
 
 ## Platform baseline
 
