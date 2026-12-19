@@ -1,5 +1,5 @@
 {
-  "baseline_head": "5f1d3555c83e68132ca3791f4d511d9d593bbd27",
+  "baseline_head": "215772938c92b44fd6b099d038a0d6871610a957",
   "checks": [
     {
       "argv": [
@@ -7,12 +7,12 @@
         "scripts/release-bundle.py",
         "verify-bundle",
         "--bundle",
-        "evidence/releases/aihost-wave7-context-fit-sha256-cbedff5114d360f11629fe6cb3c1b9fae5d6d1e769a6ba7a9d16ffc62aa0527c",
+        "evidence/releases/aihost-wave8-docs-audit-sha256-129625754e9e2e57a7c75455c001c8084a6341db9bdf626a812e5515ea55867a",
         "--json"
       ],
       "exit_code": 0,
       "stderr": "",
-      "stdout": "{\"errors\": [], \"ok\": true}"
+      "stdout": "{\"errors\": [], \"ok\": true}\n"
     },
     {
       "argv": [
@@ -20,12 +20,12 @@
         "scripts/release-bundle.py",
         "verify-release-pin",
         "--bundle",
-        "evidence/releases/aihost-wave7-context-fit-sha256-cbedff5114d360f11629fe6cb3c1b9fae5d6d1e769a6ba7a9d16ffc62aa0527c",
+        "evidence/releases/aihost-wave8-docs-audit-sha256-129625754e9e2e57a7c75455c001c8084a6341db9bdf626a812e5515ea55867a",
         "--json"
       ],
       "exit_code": 0,
       "stderr": "",
-      "stdout": "{\"errors\": [], \"ok\": true}"
+      "stdout": "{\"errors\": [], \"ok\": true}\n"
     },
     {
       "argv": [
@@ -35,7 +35,7 @@
       ],
       "exit_code": 0,
       "stderr": "",
-      "stdout": "validate: OK"
+      "stdout": "validate: OK\n"
     },
     {
       "argv": [
@@ -45,11 +45,11 @@
       ],
       "exit_code": 0,
       "stderr": "",
-      "stdout": "diff-inventory: OK"
+      "stdout": "diff-inventory: OK\n"
     }
   ],
-  "evidence_id": "EPQ-WAVE7-RELEASE-VERIFIER",
+  "evidence_id": "EPQ-WAVE8-RELEASE-VERIFIER",
   "generated_at": "2026-12-19T00:00:00Z",
-  "release_id": "aihost-wave7-context-fit-sha256-cbedff5114d360f11629fe6cb3c1b9fae5d6d1e769a6ba7a9d16ffc62aa0527c",
+  "release_id": "aihost-wave8-docs-audit-sha256-129625754e9e2e57a7c75455c001c8084a6341db9bdf626a812e5515ea55867a",
   "schema_version": "1.0.0"
 }
