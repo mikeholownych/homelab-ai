@@ -1,8 +1,18 @@
 ---
+- name: Build the vllm-top release binary on the controller
+  ansible.builtin.command: cargo build --release --locked
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+  args:
+    chdir: "{{ playbook_dir }}/../vllm-top"
+  when: vllm_top_console_enabled | bool
+
 - name: Check the locally built vllm-top binary reports an acceptable version
   ansible.builtin.command:
     argv: ["{{ vllm_top_console_binary_src }}", --version]
-  register: vllm_top_console_version
+  register: vllm_top_console_local_version
   delegate_to: localhost
   become: false
   changed_when: false
@@ -12,22 +22,21 @@
 - name: Require the minimum version
   ansible.builtin.assert:
     that: >-
-      (vllm_top_console_version.stdout | regex_search('[0-9]+\.[0-9]+\.[0-9]+'))
+      (vllm_top_console_local_version.stdout | regex_search('[0-9]+\.[0-9]+\.[0-9]+'))
       is version(vllm_top_console_min_version, '>=')
     fail_msg: >-
       vllm-top {{ vllm_top_console_min_version }} or newer is required;
-      found: {{ vllm_top_console_version.stdout | default('unknown') }}
+      found: {{ vllm_top_console_local_version.stdout | default('unknown') }}
   when: vllm_top_console_enabled | bool
 
-- name: Build the vllm-top release binary on the controller
-  ansible.builtin.command: cargo build --release
-  delegate_to: localhost
-  become: false
-  changed_when: false
-  check_mode: false
-  args:
-    chdir: "{{ playbook_dir }}/../vllm-top"
-    creates: "{{ playbook_dir }}/../vllm-top/target/release/vllm-top"
+- name: Require the exact pinned vllm-top version
+  ansible.builtin.assert:
+    that: >-
+      (vllm_top_console_local_version.stdout | regex_search('[0-9]+\.[0-9]+\.[0-9]+'))
+      == vllm_top_console_version
+    fail_msg: >-
+      vllm-top {{ vllm_top_console_version }} is required;
+      found: {{ vllm_top_console_local_version.stdout | default('unknown') }}
   when: vllm_top_console_enabled | bool
 
 
