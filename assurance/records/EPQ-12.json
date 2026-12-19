@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Performance, capacity and model-quality evidence use reproducible contracts with current-release acceptance envelopes.",
   "claim_id": "EPQ-12",
-  "config_digest": "ea1678c2ca9fad176a4c815198bbc59c955d0298c4e792a6e382c3ea55221fdb",
+  "config_digest": "b9261f2f028cb1e25cefa55657f7b450ecb3f3bdb03b6a02e6669d9ff445e985",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -64,7 +64,7 @@
       "evidence_id": "EPQ-12-E07",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "dc99bc319c19061911b25641e0df47c7b778c82b9a6053b5dee1643495a5b6d2"
+      "sha256": "3d5b230bb5790a66eb7ea56911067963bef745f49e52d52df1ff972eb9fd0c58"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -83,7 +83,7 @@
       "sha256": "da09e5fe57b7eb2ef851009c97c7ca745055feff989e83b1bb86e30d2c9eef8a"
     }
   ],
-  "evidence_digest": "028e4140fb0e3e811fefd8d952080acd074f6a10f14f05aa32f98ede86890a94",
+  "evidence_digest": "34c6fb72810f892259cadad122aaf002e78c3873d1c74206e5d75d433e4b0bb5",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -162,7 +162,7 @@
     "executed_at": "2026-12-19T11:30:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "4e379e61d7f0b6f72c209b5f47fdfccf18761a28d8e748756f40a252e2c7f98d"
+    "verification_digest": "a1ec2efcf04af027b0bc88eaaed9915c327852af7294364e7a6be7786e7258d9"
   },
   "work_package": "EPQ-12"
 }

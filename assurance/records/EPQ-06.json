@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Gateway evidence chain integrity, backup, restore and encryption provide verified durability with release-bound RPO/RTO evidence.",
   "claim_id": "EPQ-06",
-  "config_digest": "ea1678c2ca9fad176a4c815198bbc59c955d0298c4e792a6e382c3ea55221fdb",
+  "config_digest": "b9261f2f028cb1e25cefa55657f7b450ecb3f3bdb03b6a02e6669d9ff445e985",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -97,7 +97,7 @@
       "evidence_id": "EPQ-06-E11",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "dc99bc319c19061911b25641e0df47c7b778c82b9a6053b5dee1643495a5b6d2"
+      "sha256": "3d5b230bb5790a66eb7ea56911067963bef745f49e52d52df1ff972eb9fd0c58"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -124,7 +124,7 @@
       "sha256": "0a00f5e2530793be3296c8b277201e0e19856adb8b9ba661554f9df3a05a435b"
     }
   ],
-  "evidence_digest": "613a8aa7ee573267e06415e58db3558a7be79e8f813f258b5f7cfd166b905944",
+  "evidence_digest": "4280203ca32033d542aa20e86c00bca4a0e99f772e8e82f8c71a4e9a288c6263",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -203,7 +203,7 @@
     "executed_at": "2026-12-19T11:30:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "98eb539ad52153f034b86dce41501c06c58e68e1006c0a3fe4d9d09176bb5830"
+    "verification_digest": "3e8648fcb0cfb0b54d7d408441cad84d546922b7f13ff38ee72f2f65df0dd8ec"
   },
   "work_package": "EPQ-06"
 }

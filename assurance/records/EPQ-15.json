@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Documentation and operational runbooks are generated from or verified against the authoritative specification without factual drift.",
   "claim_id": "EPQ-15",
-  "config_digest": "ea1678c2ca9fad176a4c815198bbc59c955d0298c4e792a6e382c3ea55221fdb",
+  "config_digest": "b9261f2f028cb1e25cefa55657f7b450ecb3f3bdb03b6a02e6669d9ff445e985",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -145,7 +145,7 @@
     "executed_at": "2026-12-19T11:30:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "f406e0ead01adacdb61ab79c02029fb50d2f10961d094ae6f0aceb4be1793c8e"
+    "verification_digest": "7676e65e7e839dec76af75d2429397f58a4e398ed1dab577ac81ece3e8428100"
   },
   "work_package": "EPQ-15"
 }

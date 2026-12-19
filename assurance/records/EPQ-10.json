@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Metrics, logs, traces, dashboards and alerts are generated as code, verified live, and recorded as release-bound evidence.",
   "claim_id": "EPQ-10",
-  "config_digest": "ea1678c2ca9fad176a4c815198bbc59c955d0298c4e792a6e382c3ea55221fdb",
+  "config_digest": "b9261f2f028cb1e25cefa55657f7b450ecb3f3bdb03b6a02e6669d9ff445e985",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -119,7 +119,7 @@
       "evidence_id": "EPQ-10-E14",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "dc99bc319c19061911b25641e0df47c7b778c82b9a6053b5dee1643495a5b6d2"
+      "sha256": "3d5b230bb5790a66eb7ea56911067963bef745f49e52d52df1ff972eb9fd0c58"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -155,7 +155,7 @@
       "sha256": "8536d54e410f548c996860198f2b8e8be4f0d1944dfcee19d33248d978de5887"
     }
   ],
-  "evidence_digest": "04e9ce817371975809b34737c8365be840dc8ef67e2f877fc7fb8ba7ae45dc4d",
+  "evidence_digest": "ec7219e57049159fe22717b3a5f7d23b4a20f611cf31fd575899b46d13986559",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -235,7 +235,7 @@
     "executed_at": "2026-12-19T11:30:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "acafb04e4d629ac2d83fbec5fece6c77859e0dd5698e7f9a1ea4757faadce39b"
+    "verification_digest": "4f5a007c93ac41d78c9e0a19b3362a0e74b9353ab8ebba8e1380734f5107ae7f"
   },
   "work_package": "EPQ-10"
 }

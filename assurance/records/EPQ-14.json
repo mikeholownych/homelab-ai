@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Change management gates deployment, rollout, rollback and recovery on signed provenance and assurance-case completeness.",
   "claim_id": "EPQ-14",
-  "config_digest": "ea1678c2ca9fad176a4c815198bbc59c955d0298c4e792a6e382c3ea55221fdb",
+  "config_digest": "b9261f2f028cb1e25cefa55657f7b450ecb3f3bdb03b6a02e6669d9ff445e985",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -71,7 +71,7 @@
       "evidence_id": "EPQ-14-E08",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "dc99bc319c19061911b25641e0df47c7b778c82b9a6053b5dee1643495a5b6d2"
+      "sha256": "3d5b230bb5790a66eb7ea56911067963bef745f49e52d52df1ff972eb9fd0c58"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -106,7 +106,7 @@
       "sha256": "50c3ef9521f3541db2525c98321094fe3f7de2b33c22e69054d0d87c7ed1016b"
     }
   ],
-  "evidence_digest": "66cac0d9fe2a56b458ca5f04743f72111075f4ab35d8d914f17cc4688eb9b9ca",
+  "evidence_digest": "e6d5ac70ce0dcf02bed151b8bf3ecda23e6c63a7025a7f9708d687c99fd54d0f",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -184,7 +184,7 @@
     "executed_at": "2026-12-19T11:30:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "99d464b78bdcc9f1ea27a006385e2f3334328f2b859c92311c4660733feab949"
+    "verification_digest": "e36903e5dc2297693107bc80f64696c52c02449f3a50db72c33ae96a18188ea2"
   },
   "work_package": "EPQ-14"
 }
