@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Hardware, platform and OS tuning claims are collected from hosts, classified, and qualified against release-bound acceptance thresholds.",
   "claim_id": "EPQ-04",
-  "config_digest": "197cb351461a3a6715465335d1d8a221900b25963a59538c5d80129e85ef91c8",
+  "config_digest": "40d3c0cb35970f8e5a477a61f8fb87d41d2c2c6800d34264449b53f587c7c97c",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -56,15 +56,15 @@
       "evidence_id": "EPQ-04-E06",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "291571a573ef307976e412470d975c06abe566cd51a656ad558e6c1469b40574"
+      "sha256": "b052529bfce77bf5a48f64dbf5dc949ec9cd8077f365909bc26eab3bda80f972"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-04-E07",
-      "path": "evidence/releases/aihost-wave11-epq-re-sign-sha256-67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e/release-manifest.json",
+      "path": "evidence/releases/aihost-wave12-epq-reseal-sha256-5b5d20a7e54b5ce39bf5859a262227faa08ccdeb6160a1fc307cbc82696ab33e/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "50c3ef9521f3541db2525c98321094fe3f7de2b33c22e69054d0d87c7ed1016b"
+      "sha256": "cbb5a212b050514f2de7be7aa9c1af49c18e21eed295559d5960051d55ce8529"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -75,16 +75,16 @@
       "sha256": "275dcd90add7c2fcbd77a21528e0d8cfa1509340f054c66a3ca8ec78e5c95eb4"
     }
   ],
-  "evidence_digest": "747ec8433916af408edade7220255380387dab5b4afb91a04373db7b9a12beef",
+  "evidence_digest": "5465da4fc4826f33f45e7f7fdec83f555f59facdd4d4cab83c768ffe9a74e089",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED.",
+  "notes": "Release-bound VERIFIED after 2026-12-19 trust-anchor rotation and release re-seal; the L3 acceptance gate is satisfied by the listed current evidence. No blockers remain.",
   "release": {
-    "commit": "f93a3ea3c9497b65bd5da1cd5ecbd2edf9d5ce1a",
-    "release_manifest_digest": "67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e",
+    "commit": "0fd3ee3e2ff8a3c3d5272d1c3abd7c612a8ec01b",
+    "release_manifest_digest": "97fb01d95ac76fe2440a480ae05ea8c6aa28d94e4f2e9a1b6c82cc6f9b36cf10",
     "system_spec_digest": "2aeea89d668a6093d76e5a156c713bfb130d9d7e4a426b94038f7b0b80af4333",
     "version": "2026-12-19.1"
   },
@@ -147,12 +147,12 @@
     }
   ],
   "schema_version": "1.0.0",
-  "state": "STALE",
+  "state": "VERIFIED",
   "verification": {
-    "executed_at": "2026-12-19T11:30:00Z",
+    "executed_at": "2026-12-19T17:07:50Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "c70d258673d7a927d2977ed46542b4601363283f92a265f83bf30a148a8b4fd2",
+    "verification_digest": "14acd7467d22a892ee23ad4c206e1e3351a28c0398cad3f7f0783df171254749",
     "verifier": "make epq"
   },
   "work_package": "EPQ-04"
