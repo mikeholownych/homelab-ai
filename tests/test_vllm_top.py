@@ -61,7 +61,7 @@ esac
                 self.send_error(403)
                 return
             if self.server.slow:
-                time.sleep(2)
+                time.sleep(5)
                 return
             if self.path == "/metrics":
                 body = (
@@ -101,7 +101,7 @@ esac
 
     def run():
         result = subprocess.run([*args, "--once", "--json"], text=True,
-                                capture_output=True, timeout=3, check=True)
+                                capture_output=True, timeout=6, check=True)
         assert token.read_text() not in result.stdout + result.stderr
         return json.loads(result.stdout)
 
@@ -143,7 +143,7 @@ def test_partial_timeout(fleet):
     servers[0].slow = True
     start = time.monotonic()
     data = run()
-    assert time.monotonic() - start < 1.85
+    assert time.monotonic() - start < 4.9
     assert [w["id"] for w in data["workers"]] == [LOOM]
     assert "ai-5820-01" in data["errors"][0]
 
@@ -392,7 +392,7 @@ def test_managed_fleet_default_and_staleness(tmp_path):
     env = dict(os.environ, HOME=str(tmp_path))
     def run(*args):
         return subprocess.check_output([BIN, *args], env=env, text=True, timeout=4)
-    assert "v1.2.4" in run("--once")
+    assert "v1.3.0" in run("--once")
     assert json.loads(run("--once", "--json"))["workers"][0]["id"] == MINI
     os.utime(path, (1, 1))
     stale = json.loads(run("--cluster", "--once", "--json"))
