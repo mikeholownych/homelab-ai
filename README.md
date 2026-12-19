@@ -36,7 +36,7 @@ The v1.0.0 release qualifies the **Dell Precision 5820 Tower** (`ai-5820-01`) as
 - **Hardware Profile**: `profiles/hardware/d5820_dual_b65.yml`
 - **OS**: Ubuntu 26.04 LTS (`resolute`), kernel 7.0+
 - **Serving Architecture**: two GPU-isolated production workers coordinated by `orchestrator_gateway` (local `127.0.0.1:8010`, remote TLS `10.0.8.5:8443`):
-  - **MiniCPM5 Pool (GPU 0)**: `llama.cpp` SYCL container worker `b0-live-minicpm5-gpu0` serving `MiniCPM5-15B-A2.5B-Q8_0` on port `8002` (131072 native context / 2 slots, gateway 65536 context envelope, concurrency 2, reasoning budget 4096).
+  - **MiniCPM5 Pool (GPU 0)**: `llama.cpp` SYCL container worker `b0-live-minicpm5-gpu0` serving `MiniCPM5-15B-A2.5B-Q8_0` on port `8002` (131072 total `--ctx-size` across 2 slots, 65536 per-slot/gateway envelope, concurrency 2, reasoning budget 4096).
   - **Deep Pool (GPU 1)**: Strata worker `b0-live-strata-deep-worker` serving `qwen3.8-flash-next-coder-iq1_m` on port `8001` (65536 context, concurrency 1, reasoning budget 4096).
   - **Loom Peer Pool**: remote MS-S1 HRX Loom worker `ms-s1-hrx-loom-qwen4-peer` (`Qwen/Qwen4-35B-A3B`, `https://10.0.8.6:8443`, advertised context 1048576, concurrency 64).
   - **Gateway**: Authenticated reverse proxy on port 8443 providing bearer token authentication, RBAC/scoped worker pinning, guardrails, circuit breaking, request queueing, caching, and W3C distributed tracing.
@@ -90,7 +90,8 @@ Inventory files reside under `inventory/production/` and `inventory/lab/`:
   - `gpu.yml`: GPU driver and runtime configuration.
   - `cluster.yml`: Fleet clustering metadata.
   - `monitoring.yml`: Telemetry and logging configuration.
-- `inventory/production/host_vars/ai-5820-01.yml`: Host-specific overrides (e.g. `ansible_host`).
+- `inventory/production/host_vars/ai-5820-01.yml` and `ai-ms-s1-max-01.yml`: Host-specific overrides and release bindings.
+- `grafana` (10.0.8.2) is the observability host and `vault-vm` (10.0.8.254) is the supporting Vault host in the production inventory.
 
 ---
 
@@ -119,7 +120,7 @@ See `docs/vault.md` for full credential lifecycle instructions.
 
 ## 6. How to Bootstrap the Host
 
-To perform initial bootstrapping from clean Ubuntu 24.04 install:
+To perform initial bootstrapping from a clean supported Ubuntu install (26.04 LTS production; 24.04 LTS remains a legacy baseline/harness target):
 ```bash
 ansible-playbook playbooks/bootstrap.yml --limit ai-5820-01 --ask-become-pass --tags bootstrap,vault
 ```
@@ -138,11 +139,11 @@ ansible-playbook playbooks/site.yml --limit ai-5820-01
 
 ## 8. How Scheduled Reconciliation Works
 
-- Native systemd service and timer units (`aihost-reconcile.service` / `aihost-reconcile.timer`) run periodically.
-- Scheduled runs invoke `scripts/run-ansible-snapshot site.yml` from a deployed snapshot.
-- Execution uses `flock` to guarantee single-instance execution.
-- No `git pull` or network mutations occur during unattended reconciliation.
-- Logs are preserved under `/var/log/local-ai/reconciliation/`.
+- Reconciliation runs from the controller (`mike-dev`) as user systemd units: `aihost-reconcile.timer`/`.service` for `ai-5820-01` and `aihost-reconcile-ai-ms-s1-max-01.timer`/`.service` half an hour later for `ai-ms-s1-max-01`.
+- Scheduled runs invoke `scripts/run-ansible-snapshot` against a pinned controller snapshot; they never pull `main`.
+- Execution uses `flock` to guarantee single-instance execution per host and a separate lock directory for each target.
+- On-host lifecycle timers are disabled on both inference hosts because the controller holds the private CA key and Vault AppRole credentials.
+- Logs and evidence are preserved under `~/.local/share/aihost/reconcile/evidence/` and `/var/log/local-ai/reconciliation/`; see `docs/operations.md`.
 
 ---
 
@@ -163,7 +164,7 @@ ansible-playbook playbooks/site.yml --limit ai-5820-01
 
 ## 10. How Upgrades Work
 
-- High-risk components (the llama.cpp SYCL runtime, Level Zero, Intel driver, Kernel) use explicit Git version pins. vLLM and PyTorch XPU are retired on this platform.
+- High-risk components (the llama.cpp SYCL runtime, Strata, HRX Loom, Level Zero, Intel/ROCm drivers, and kernel/firmware) use explicit Git version pins. vLLM XPU, Gufo, llama.cpp HIP, llama.cpp Vulkan, and PyTorch XPU are retired on this platform and must remain stopped.
 - Tracked lifecycle versions: `current`, `candidate`, and `previous_known_good`.
 - Execute candidate upgrade:
   ```bash

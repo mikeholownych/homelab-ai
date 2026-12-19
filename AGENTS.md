@@ -17,11 +17,12 @@
   - `ai-5820-01` gateway listens on `127.0.0.1:8010` (local HTTP) and `10.0.8.5:8443` (remote HTTPS)—never probe port `8088`. Pass the monitoring/operator bearer token from `/etc/local-ai/orchestrator/clients/` when querying `/health` or `/v1/models`, and never print or log secret values.
   - `ai-ms-s1-max-01` rejects inference requests on `127.0.0.1:8010` (`local_origin_forbidden`); remote inference/attestation probes must originate from an allowed remote client IP over `:8443` using `t5820-gateway-peer.token` and `gateway-ca.crt`.
 - **T5820 Dual-B65 Split**:
-  - **GPU 0 (`127.0.0.1:8002`)**: `llama.cpp` SYCL (`TP=1`, `MiniCPM5-15B-A2.5B Q8_0`, `--ctx-size 131072 --parallel 2`). Do not pass unverified flags like `--no-mmap`.
-  - **GPU 1 (`127.0.0.1:8001`)**: `aihost-strata-worker.service` (`Strata`, `TP=1`). Keep GPU 1 `llama` workers disabled so port `8001` never collides with Strata.
+  - **GPU 0 (`127.0.0.1:8002`)**: `aihost-llama-gpu0.service` — `llama.cpp` SYCL (`MiniCPM5-15B-A2.5B-Q8_0`, container `--ctx-size 131072 --parallel 2`; served/gateway envelope 65536, concurrency 2). Do not pass unverified flags like `--no-mmap`.
+  - **GPU 1 (`127.0.0.1:8001`)**: `aihost-strata-worker.service` (`Strata`, model `qwen3.8-flash-next-coder-iq1_m`, 65536 context, concurrency 1). Keep GPU 1 `llama` workers disabled so port `8001` never collides with Strata.
+- **MS-S1 Loom**: `ai-ms-s1-max-01` runs exclusive `aihost-hrx-loom.service` (`HRX Loom`, worker `ms-s1-hrx-loom-qwen4`, model `Qwen/Qwen4-35B-A3B`, loopback `127.0.0.1:18080`, advertised context 1048576, release-bound served context 131072, concurrency 64). Remote inference uses `https://10.0.8.6:8443`; direct loopback inference is forbidden by the remote-origin policy.
 
 ## Commands
-- **Targeted Tests (Default)**: `.venv/bin/pytest tests/unit/ -q --tb=short` or `.venv/bin/pytest tests/<file>.py -q --tb=short`
+- **Targeted Tests (Default)**: `.venv/bin/pytest tests/<file>.py -q --tb=short` (run only the targeted test file for the change)
 - **Observability Tests**: `.venv/bin/pytest tests/test_observability_as_code.py -q` and `promtool check rules` / `promtool test rules`
 - **Dashboard Sync**: `python3 observability/tools/build_dashboards.py`
 - **Lint & Syntax**: `make lint` (`yamllint .` / `ansible-lint .`) and `make syntax`
@@ -33,7 +34,7 @@
 
 ## Deployment & Verification Guardrails
 - **Tag-Scoped Deploys**: Prefer `--limit <host> --tags <role>` (e.g., `--tags orchestrator` or `--tags llama,orchestrator`) over host-wide runs when updating single components.
-- **Service Verification**: After deploying or restarting services (`aihost-orchestrator-gateway`, `grafana`, `vllm`, `llama`, `strata`), run a single non-blocking check via `systemctl status <service>` and `journalctl -u <service> -n 50 --no-pager`. Never attach to user `pts/*` sessions.
+- **Service Verification**: After deploying or restarting services (`aihost-orchestrator-gateway`, `aihost-llama-gpu0`, `aihost-strata-worker`, `aihost-hrx-loom`, `grafana`), run a single non-blocking check via `systemctl status <service>` (or `--user` on the controller) and `journalctl -u <service> -n 50 --no-pager`. Never attach to user `pts/*` sessions.
 - **Inventory & Release Bumps**: When deploying gateway updates, verify release identifiers in `inventory/production/hosts.yml` (and `host_vars/*`) match the deployed artifacts.
 
 ## Code Conventions

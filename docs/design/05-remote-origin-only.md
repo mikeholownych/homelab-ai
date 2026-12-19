@@ -1,6 +1,6 @@
 # Design 05: work is initiated only by remote clients
 
-- **Status:** ACCEPTED (review below), 2026-10-07.
+- **Status:** ACCEPTED (review below), 2026-10-07. Retained as the design record; the 'Current state' section below is the historical baseline at design time.
 - **Covers:** todo.md "Policy: no work initiated on the aihost".
 - **Requirement (operator):**
   - production flow is remote client → gateway → worker;
@@ -16,7 +16,7 @@
   - `roles/vllm_xpu/files/validate_vllm.py` (`local-ai-validate-vllm`);
   - `tools/t5820_stream_probe.py`;
   - `~/engx/{engx.py,cand.sh,runqueue.sh}`.
-- Retired vLLM units are still installed; `vllm_xpu` is still in `playbooks/inference.yml`.
+- (Historical baseline only) Retired vLLM units were still installed and `vllm_xpu` still listed in `playbooks/inference.yml`; current HEAD has removed vLLM from active inference and keeps it as stopped rollback records.
 - Non-inference local consumers (allowed):
   - the gateway HealthManager (`/health`, `/metrics`, `/slots` to workers);
   - the gateway readiness probe (`/v1/models`);

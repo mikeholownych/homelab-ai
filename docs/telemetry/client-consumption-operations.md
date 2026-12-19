@@ -2,27 +2,34 @@
 
 ## 1. Production Baseline and Architecture
 
-Host: `ai-5820-01` (`10.0.8.5`)  
+Hosts: `ai-5820-01` (`10.0.8.5`) and `ai-ms-s1-max-01` (`10.0.8.6`)  
 Gateway Listeners:
-- **Workload & Telemetry (Remote HTTPS):** `https://10.0.8.5:8443` (mTLS / TLS with client Bearer token)
-- **Monitoring (Local Loopback HTTP):** `http://127.0.0.1:8000` (`/health`, `/metrics`, unauthenticated loopback)
+- **Workload & Telemetry (Remote HTTPS):** `https://10.0.8.5:8443` (5820) and `https://10.0.8.6:8443` (MS-S1), TLS with client Bearer token; mTLS is available but not enabled in production (`orchestrator_gateway_tls_require_client_cert: false`).
+- **Monitoring (Local Loopback HTTP):** `http://127.0.0.1:8010` (`/health`, `/metrics`; local listener serves monitoring routes only, workload/admin paths return `local_origin_forbidden`).
 
 ### Worker Topology
-The T5820 appliance runs two dedicated `llama.cpp` worker instances across two Intel Arc Pro B65 GPUs:
+The production fleet currently runs three active workers across two inference hosts (retired vLLM/Gufo/HIP/Vulkan records remain stopped):
 
-1. **Lead Worker:**
-   - Worker ID: `b0-live-llama-worker1`
-   - Model ID: `Qwen3.6-35B-A3B-UD-Q4_K_M`
-   - Public Model Alias: `engineering/lead` (and default `engineering/b0`)
+1. **MiniCPM5 Worker (`ai-5820-01`, GPU 0):**
+   - Worker ID: `b0-live-minicpm5-gpu0` (`aihost-llama-gpu0.service`)
+   - Model ID: `MiniCPM5-15B-A2.5B-Q8_0`
+   - Public Model Aliases: `engineering/minicpm5`, `engineering/fast`; `engineering/auto` default pool
    - Hardware: Intel Arc Pro B65 (GPU 0, ~32 GiB VRAM)
-   - Port: `http://127.0.0.1:8081`
+   - Port: `http://127.0.0.1:8002`
 
-2. **Deep Worker:**
-   - Worker ID: `b0-live-llama-deep-worker2`
-   - Model ID: `Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M`
-   - Public Model Alias: `engineering/deep`
+2. **Deep Worker (`ai-5820-01`, GPU 1):**
+   - Worker ID: `b0-live-strata-deep-worker` (`aihost-strata-worker.service`)
+   - Model ID: `qwen3.8-flash-next-coder-iq1_m`
+   - Public Model Aliases: `engineering/deep`, `engineering/reason`
    - Hardware: Intel Arc Pro B65 (GPU 1, ~32 GiB VRAM)
-   - Port: `http://127.0.0.1:8082`
+   - Port: `http://127.0.0.1:8001`
+
+3. **Loom Worker (`ai-ms-s1-max-01`, integrated Radeon 8060S):**
+   - Worker ID: `ms-s1-hrx-loom-qwen4` (`aihost-hrx-loom.service`; 5820 peer `ms-s1-hrx-loom-qwen4-peer`)
+   - Model ID: `Qwen/Qwen4-35B-A3B`
+   - Public Model Aliases: `engineering/qwen4-loom`, `engineering/lead`, `engineering/long`, `engineering/lead-reasoning`
+   - Endpoint: local `http://127.0.0.1:18080`; remote gateway `https://10.0.8.6:8443`
+   - Context/concurrency: release-bound served 131072 (advertised 1048576), concurrency 64, reasoning budget 4096
 
 ---
 
@@ -83,12 +90,13 @@ Clients configured with only `workload` scope can discover capabilities and quer
 Deploying gateway updates containing the telemetry interface is executed through Ansible with zero downtime for running worker containers:
 
 ### Step 1: Commit and Update Release Identifier
-Commit changes to the repository, retrieve the commit short hash (`<COMMIT_SHA>`), and update the release pins in [`inventory/production/host_vars/ai-5820-01.yml`](file:///home/mike/Projects/aihost/inventory/production/host_vars/ai-5820-01.yml):
+Commit changes to the repository, compute the gateway content digest with `roles/orchestrator_gateway/files/gateway-artifact.py` (content-addressed release ID), and update the release pins in the affected host vars (e.g. [`inventory/production/host_vars/ai-5820-01.yml`](file:///home/mike/Projects/aihost/inventory/production/host_vars/ai-5820-01.yml)):
 
 ```yaml
-orchestrator_gateway_release_id: "t5820-gateway-<COMMIT_SHA>"
-orchestrator_gateway_release_dir: "/var/lib/aihost/releases/t5820-gateway-<COMMIT_SHA>"
+orchestrator_gateway_release_id: "t5820-gateway-sha256-<artifact-digest>"
+orchestrator_gateway_release_dir: "/var/lib/aihost/releases/t5820-gateway-sha256-<artifact-digest>"
 ```
+MS-S1 uses the `ms-s1-gateway-sha256-<artifact-digest>` prefix with the same artifact digest.
 
 ### Step 2: Converge Gateway via Ansible
 Run the scoped Ansible playbook targeting only the orchestrator service on `ai-5820-01`:
@@ -101,10 +109,10 @@ Run the scoped Ansible playbook targeting only the orchestrator service on `ai-5
 
 The playbook performs:
 1. Creation of `/var/lib/aihost/releases/t5820-gateway-<COMMIT_SHA>`.
-2. Atomic deployment of `orchestrator_gateway` and `orchestrator_runtime`.
+2. Atomic deployment of `orchestrator_gateway`, `orchestrator_runtime`, and `orchestrator_contract` under the content-addressed per-release venv/directory.
 3. Updating `/etc/aihost/orchestrator-gateway/clients.json` with client scopes (including `telemetry`).
 4. Graceful restart of `aihost-orchestrator-gateway.service`.
-5. Inference workers (`aihost-llama-worker1` and `aihost-llama-worker2`) remain online and untouched.
+5. Inference workers (`aihost-llama-gpu0.service`, `aihost-strata-worker.service`, `aihost-hrx-loom.service`) remain online and untouched.
 
 ---
 
@@ -136,7 +144,7 @@ curl -k -s -H "Authorization: Bearer <CLIENT_TOKEN>" \
 ### 4. Worker Scope Telemetry
 ```bash
 curl -k -s -H "Authorization: Bearer <CLIENT_TOKEN>" \
-  https://10.0.8.5:8443/v1/telemetry/inference?scope=worker&worker_id=b0-live-llama-worker1 | jq .
+  https://10.0.8.5:8443/v1/telemetry/inference?scope=worker&worker_id=b0-live-minicpm5-gpu0 | jq .
 # Expected: HTTP 200 with cache occupancies, engine counters, and latency distributions.
 ```
 
@@ -147,7 +155,7 @@ Execute an inference request, capture `X-Request-ID`, and immediately query its 
 # Send streaming request and capture X-Request-ID
 REQ_ID=$(curl -k -s -D - -H "Authorization: Bearer <CLIENT_TOKEN>" \
   -H "Content-Type: application/json" \
-  -d '{"model": "engineering/lead", "messages": [{"role": "user", "content": "ping"}], "stream": true}' \
+  -d '{"model": "engineering/qwen4-loom", "messages": [{"role": "user", "content": "ping"}], "stream": true}' \
   https://10.0.8.5:8443/v1/chat/completions | grep -i "x-request-id:" | awk '{print $2}' | tr -d '\r\n')
 
 # Query telemetry for this request
@@ -162,10 +170,10 @@ curl -k -s -H "Authorization: Bearer <CLIENT_TOKEN>" \
 
 If any anomaly or operational defect is observed:
 
-1. Update `orchestrator_gateway_release_id` in `inventory/production/host_vars/ai-5820-01.yml` back to the previous verified release:
+1. Update `orchestrator_gateway_release_id` in the affected host's `inventory/production/host_vars/<host>.yml` back to the previous verified content-addressed release (from the previous reviewed commit/release manifest):
    ```yaml
-   orchestrator_gateway_release_id: "t5820-gateway-c74ebaf"
-   orchestrator_gateway_release_dir: "/opt/aihost/releases/t5820-gateway-c74ebaf"
+   orchestrator_gateway_release_id: "t5820-gateway-sha256-<previous-64-hex-digest>"
+   orchestrator_gateway_release_dir: "/var/lib/aihost/releases/t5820-gateway-sha256-<previous-64-hex-digest>"
    ```
 2. Re-converge the orchestrator gateway:
    ```bash

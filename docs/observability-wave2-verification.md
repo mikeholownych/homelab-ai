@@ -1,6 +1,6 @@
 # Observability Wave 2 Verification Evidence
 
-Date: 2026-12-17 UTC. Scope: approved observability coverage, canary/dead-man,
+Date: 2026-12-17 UTC. This is the historical Wave 2 verification record; current thresholds and the six-dashboard suite are documented in `docs/observability.md` and rendered from code. Scope: approved observability coverage, canary/dead-man,
 Alertmanager, cardinality, fast/slow scrape split, and single-source rules.
 All host changes were applied through Ansible from `inventory/production/hosts.yml`.
 
@@ -172,7 +172,7 @@ All host changes were applied through Ansible from `inventory/production/hosts.y
   `observability/prometheus/rules/aihost.rules.yml` SHA-256.
 - Active vmalert/Alertmanager alert state at final check (`20:24:17Z`):
   - `AihostGpuMemoryPressureWarning` firing for `ai-5820-01` GPU 1 at ratio `0.8950`
-    (>0.80 threshold) — expected real condition exposed by the P0 exporter fix.
+    (the threshold at that time was 0.80; the current rules use 0.92 warning / 0.96 critical) — expected real condition exposed by the P0 exporter fix.
   - No other firing alerts; no vmalert syntax/evaluation errors; `AihostGpuIdlePowerHigh`
     pending state cleared after power returned below threshold at the final check.
 - Tests after final changes:
@@ -217,7 +217,7 @@ All host changes were applied through Ansible from `inventory/production/hosts.y
 - Scoped deployment `ansible-playbook -i inventory/production/hosts.yml playbooks/gateway_telemetry.yml --limit grafana --tags aiops,alloy,dashboards`:
   `ok=25 changed=10 failed=0`; deployed dashboard files match repository templates.
 - Verification `20:53Z`: observability services active; `alertmanager` target `up=1`;
-  `aihost_deadman_healthy=1` with age ~24s; Grafana API returns all four dashboards and
+  `aihost_deadman_healthy=1` with age ~24s; Grafana API returned all four dashboards deployed in that wave (the suite now has six) and
   `/api/ds/query` through VictoriaMetrics returns live values for deadman, Alertmanager,
   canary, GPU VRAM ratio, engine stalled, and ITL p95 queries.
 - Targeted tests: `tests/test_gateway_ops.py::test_dashboard_and_expiry` plus

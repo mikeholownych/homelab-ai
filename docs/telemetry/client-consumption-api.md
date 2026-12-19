@@ -5,7 +5,7 @@
 The Client Telemetry API provides secure, versioned, read-only visibility into operational measurements from the T5820 inference appliance (`ai-5820-01`). It is implemented directly inside the authenticated orchestrator gateway (`orchestrator_gateway` / `orchestrator_runtime`) to expose live execution metrics—including Time to First Token (TTFT), Inter-Token Latency (ITL), queue wait times, token counts, and worker cache performance—to authorized client applications (such as Nexus context managers or monitoring daemons).
 
 ### Core Principles
-- **Engine-Agnostic Contract:** The API contract uses normalized, standardized metric definitions that apply consistently across worker backends (`llama.cpp`, `vLLM`, or custom engines).
+- **Engine-Agnostic Contract:** The API contract uses normalized, standardized metric definitions that apply consistently across the active worker engines (`llama.cpp` SYCL, Strata, and HRX Loom) and future adapters.
 - **Read-Only Non-Disruptive Access:** Telemetry queries cannot mutate appliance state, alter scheduling priorities, or degrade ongoing model inferences.
 - **Strict Data Isolation:** Request-level telemetry is strictly isolated by authenticated client ID. Requests executed by one client cannot be discovered, enumerated, or viewed by another client.
 - **Zero Content Leakage:** Telemetry records store strictly operational execution metadata (timings, counts, statuses). Raw prompts, completions, system messages, and credentials are never stored in the telemetry ring buffer.
@@ -191,24 +191,34 @@ None.
   ],
   "active_workers": [
     {
-      "worker_id": "b0-live-llama-worker1",
-      "pool": "lead",
+      "worker_id": "b0-live-minicpm5-gpu0",
+      "pool": "minicpm5",
       "role": "production",
-      "model_id": "Qwen3.6-35B-A3B-UD-Q4_K_M",
-      "public_model_id": "engineering/lead",
+      "model_id": "MiniCPM5-15B-A2.5B-Q8_0",
+      "public_model_id": "engineering/minicpm5",
       "engine": "llama.cpp",
+      "context_limit": 65536,
+      "max_concurrency": 2
+    },
+    {
+      "worker_id": "b0-live-strata-deep-worker",
+      "pool": "deep",
+      "role": "production",
+      "model_id": "qwen3.8-flash-next-coder-iq1_m",
+      "public_model_id": "engineering/deep",
+      "engine": "strata",
       "context_limit": 65536,
       "max_concurrency": 1
     },
     {
-      "worker_id": "b0-live-llama-deep-worker2",
-      "pool": "deep",
+      "worker_id": "ms-s1-hrx-loom-qwen4-peer",
+      "pool": "loom",
       "role": "production",
-      "model_id": "Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M",
-      "public_model_id": "engineering/deep",
-      "engine": "llama.cpp",
-      "context_limit": 65536,
-      "max_concurrency": 1
+      "model_id": "Qwen/Qwen4-35B-A3B",
+      "public_model_id": "engineering/qwen4-loom",
+      "engine": "hrx_loom",
+      "context_limit": 131072,
+      "max_concurrency": 64
     }
   ]
 }
@@ -225,7 +235,7 @@ Retrieves bounded telemetry observations across appliance, worker, and request s
 |---|---|---|---|---|
 | `scope` | string | Optional | Scope level: `appliance`, `worker`, `request`, or `all`. | Defaults to `all` for telemetry clients, or `request` when `request_id` is supplied. |
 | `request_id` | string | Optional | Correlation UUID of a specific request. | Client must own the request. If provided, effective scope is `request`. |
-| `worker_id` | string | Optional | Target worker identifier (e.g., `b0-live-llama-worker1`). | Must match a registered worker. |
+| `worker_id` | string | Optional | Target worker identifier (e.g., `b0-live-minicpm5-gpu0`). | Must match a registered worker. |
 | `model` | string | Optional | Filter requests by public model alias or engine model id. | |
 | `metric` | string | Optional | Filter output to a specific metric name (e.g. `ttft_seconds`). | Must match a cataloged metric name. |
 | `limit` | integer | Optional | Maximum number of request records returned. | Integer between 1 and 100. Default: 10. |
@@ -253,10 +263,10 @@ Provides high-resolution telemetry for individual inference requests, correlated
     {
       "request_id": "c1234567-89ab-cdef-0123-456789abcdef",
       "client_id": "nexus",
-      "worker_id": "b0-live-llama-worker1",
-      "pool": "lead",
-      "model": "engineering/lead",
-      "model_id": "Qwen3.6-35B-A3B-UD-Q4_K_M",
+      "worker_id": "b0-live-minicpm5-gpu0",
+      "pool": "minicpm5",
+      "model": "engineering/minicpm5",
+      "model_id": "MiniCPM5-15B-A2.5B-Q8_0",
       "artifact_digest": "sha256:d489...665e",
       "stream": true,
       "priority": "interactive",
@@ -296,7 +306,7 @@ Provides high-resolution telemetry for individual inference requests, correlated
 
 Provides worker-level engine stats, cache occupancies, active concurrency, and latency distributions.
 
-`GET /v1/telemetry/inference?scope=worker&worker_id=b0-live-llama-worker1`
+`GET /v1/telemetry/inference?scope=worker&worker_id=b0-live-minicpm5-gpu0`
 
 ```json
 {
@@ -308,12 +318,12 @@ Provides worker-level engine stats, cache occupancies, active concurrency, and l
   "scope": "worker",
   "workers": [
     {
-      "worker_id": "b0-live-llama-worker1",
-      "pool": "lead",
+      "worker_id": "b0-live-minicpm5-gpu0",
+      "pool": "minicpm5",
       "role": "production",
-      "model_id": "Qwen3.6-35B-A3B-UD-Q4_K_M",
-      "public_model_id": "engineering/lead",
-      "artifact_digest": "sha256:d489...665e",
+      "model_id": "MiniCPM5-15B-A2.5B-Q8_0",
+      "public_model_id": "engineering/minicpm5",
+      "artifact_digest": "sha256:ae49af3b...",
       "engine": "llama.cpp",
       "gpu_assignment": [0],
       "status": "ready",
@@ -401,17 +411,18 @@ Provides global gateway admission health, queue depths, and worker fleet availab
       "version": "2026-10-09"
     },
     "workers_summary": {
-      "total": 2,
-      "healthy": 2,
-      "available": 2
+      "total": 3,
+      "healthy": 3,
+      "available": 3
     },
     "admission": {
       "queued_work": 0,
       "active_work": 1,
       "dependency_blocked_work": 0,
       "queue_depth_by_pool": {
-        "lead": 0,
-        "deep": 0
+        "minicpm5": 0,
+        "deep": 0,
+        "loom": 0
       }
     },
     "totals": {

@@ -47,7 +47,7 @@ Every change to it goes through a reviewed PR. The second approver is the qualif
 #  "reasoning":{"mode":"off","answer_allowance":8192}}
 SSL_CERT_FILE=<gateway CA> ENGX_PYTHON=.venv/bin/python \
   .venv/bin/python evaluations/cais/run_qualification.py run \
-    --base https://10.0.8.5:8443 --token-file - --model engineering/lead \
+    --base https://10.0.8.5:8443 --token-file - --model engineering/qwen4-loom \
     --profile profile.json --capability coding.routine --corpus base --reps 2 \
     --out evaluations/cais/results  < <(sudo cat /etc/local-ai/orchestrator/clients/qualification.token)
 ```
@@ -82,7 +82,7 @@ Re-grade it independently (no model needed). Mismatches exit 1:
 ## 4. Enable enforcement (approval required)
 
 1. Deploy the CAIS-capable release with mode `off`. Confirm `GET /v1/cais` reports `"mode": "off"` and legacy traffic
-   is unchanged (validator `single_gpu_inference`, vllm-top).
+   is unchanged (validator `single_gpu_inference`, and `vllm-top`).
 2. Set `orchestrator_gateway_cais_mode: enforce` in host_vars and reconcile (env change, journaled restart).
 3. If the authoritative ledger already has records, the gateway starts with `anti_rollback_baseline_missing` (it never
    trusts ledgers it has not accepted before). Compare `GET /v1/cais` → `ledger_heads` with the reviewed Git head,

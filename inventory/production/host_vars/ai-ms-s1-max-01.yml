@@ -76,7 +76,7 @@ llama_cpp_hip_host: "10.0.8.6"
 # Phase 3b: a non-loopback bind requires the per-worker key
 # (/etc/local-ai/llama-hip/<worker_key>/worker-api-key, generated on first converge).
 llama_cpp_hip_api_key_required: true
-# Capability-mix cutover (docs/superpowers/plans/2026-11-22-lead-rocm-capability-mix.md Task 9): the R-text winner
+# Capability-mix cutover (historical 2026-11-22 research record under research/capability-mix/): the R-text winner
 # Qwen3.8-27B-UD-Q4_K_M (Task 6 smoke: research/capability-mix/evidence/20261122T212239Z/r-text-qwen38-27b.md) replaces
 # Qwen3-Coder-30B Q8 as the primary ROCm worker, same file and digest as the ai-5820-01 lead. The Coder GGUF stays on
 # disk (models/Qwen3-Coder-30B-A3B-Instruct-GGUF/, models/gguf/) as the rollback artifact; no secondary coding alias.

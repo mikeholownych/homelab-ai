@@ -20,10 +20,10 @@ commits, receipts or generated-content logs. No warning is accepted by the stric
 | Mixed workload | 15 minutes, at most two probe requests in flight, cache bypass, streaming/nonstreaming and paced readers | `evaluations/qualify_single_host.py soak` accepts 120–3,005 seconds and requires `duration // 6` completions within 500 requests. The qualification client sends at most five requests per minute. |
 | Resource stability | >=100 health and >=6 resource samples; all strict health checks ready; health p99 <250ms | Memory peak <512MiB; median last-third growth <=max(16MiB,20% of first-third median); FD growth <=4; task growth <=2; same gateway PID |
 | Short-prompt latency | >=10 streamed samples/model; measured TTFT p95 <10 seconds for the bounded profile | Report misses and successful goodput; these are initial acceptance targets, not long-context guarantees |
-| Worker loss | One unavailable worker produces truthful strict/non-strict health; unaffected alias works; unavailable alias fails closed; restored alias works | evaluations/qualify_gateway_faults.py; worker2 only, idle preflight, appliance-side restart watchdog, timer-state restoration |
+| Worker loss | One unavailable worker produces truthful strict/non-strict health; unaffected alias works; unavailable alias fails closed; restored alias works | evaluations/qualify_gateway_faults.py (confirm its worker unit constants match the active inventory); idle preflight, appliance-side restart watchdog, timer-state restoration |
 | Backup / restore | Copy complete evidence prefix and required sealed predecessors; verify hashes and continuation on a separate restored copy | evaluations/qualify_gateway_restore.py; 512MiB snapshot budget; live evidence never edited |
 | Retention | Private, verified controller snapshots; prune whole snapshots only after a new backup verifies | evaluations/backup_gateway_state.py; 7 retained snapshots by default; minimum 2; no live evidence pruning |
-| Interrupted release / reboot | Recover an identifiable release with working credentials, evidence and both model aliases | Candidate recovery preflight exists; an actual appliance interruption/reboot drill requires an idle maintenance window |
+| Interrupted release / reboot | Recover an identifiable release with working credentials, evidence and the active model aliases | Candidate recovery preflight exists; an actual appliance interruption/reboot drill requires an idle maintenance window |
 | Operational visibility | Failure visible in unit state/journal; disk pressure visible; backup freshness checked; notification delivery tested separately | systemctl --user status aihost-gateway-backup.service; existing host disk alerts; external delivery is not proved by local journal entries |
 
 These resource bounds are finite-run gates, not proof of indefinite memory plateau. Paced HTTP readers
@@ -35,13 +35,13 @@ remain distinct from this small contract suite.
 ## Concurrent workloads and deadlines
 
 Do not interrupt other clients to make a benchmark pass. Record concurrent client identity and worker
-execution windows without storing prompt content. The single-slot workers cannot preempt an existing
+execution windows without storing prompt content. Active inference workers cannot preempt an existing
 long generation. A probe can therefore miss its 30-second admission deadline while the gateway stays
 healthy. That is a failed completion/latency observation, even when the deadline error is the correct
 bounded-overload response. Never increase deadlines or exclude those samples retroactively.
 
-The initial 31 October live run observed OpenCode activity on the lead worker during probe admission
-timeouts. Preserve those failures and the evidence timeline. A dedicated latency promise requires an
+The initial 31 October live run observed OpenCode activity on the then-active lead worker during probe admission
+timeouts (that worker has since been replaced by the current MiniCPM5/Strata/Loom topology). Preserve those failures and the evidence timeline. A dedicated latency promise requires an
 explicit workload envelope, admission policy or reserved capacity; do not truncate existing clients'
 8192-token requests merely to pass a short-probe benchmark.
 
@@ -50,10 +50,7 @@ explicit workload envelope, admission policy or reserved capacity; do not trunca
 Run the HTTP and fault tools on mike-dev with the existing CA certificate and an ephemeral JSON object
 of operator, qualification and ansible-admin tokens on stdin. Required flags are --ca,
 --expected-release and --output. The HTTP runner accepts `--duration` from 120 to 3,005 seconds for `soak`
-and 120 to 3,600 seconds for `contracts`. Production acceptance uses 900 seconds. The fault runner is a deliberate worker2 outage, not a
-read-only command. It refuses active reconciliation or already-in-flight work, arms a 180-second
-appliance-side restart watchdog before stopping worker2, restores worker2 in finally, verifies health
-and inference, and restores the controller timer's prior state. Do not run it alongside a soak.
+and 120 to 3,600 seconds for `contracts`. Production acceptance uses 900 seconds. The fault runner is a deliberate single-worker outage, not a read-only command; its hard-coded unit constants must be verified against the active inventory before use. It refuses active reconciliation or already-in-flight work, arms a 180-second appliance-side restart watchdog before stopping the selected worker, restores it in finally, verifies health and inference, and restores the controller timer's prior state. Do not run it alongside a soak.
 
 The Nexus runner takes the absolute installed client module path and output receipt as positional
 arguments, plus {token,endpoint,release} on stdin. Supply NODE_EXTRA_CA_CERTS in the process environment;

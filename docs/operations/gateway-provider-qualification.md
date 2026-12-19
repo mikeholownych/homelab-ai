@@ -2,7 +2,7 @@
 
 **Scope:** non-production only. This runbook does not authorize production traffic, service restarts, credential changes, host configuration edits, or interruption of shared workers.
 **Contract:** `docs/superpowers/specs/2026-12-06-gateway-provider-contract.md`
-**Status at 2026-12-06:** the non-production qualification procedure remains **NOT_RUN / BLOCKED_ENVIRONMENT** because no non-production gateway and worker environment was identified. A separate, bounded production smoke probe was run after explicit user authorization; it does not satisfy this runbook or qualify the current checkout. See `HOMELAB_AI_GATEWAY_COMPLETION_2026-12-06T0846Z.md` for its results and limitations.
+**Status at 2026-12-06:** the non-production qualification procedure remains **NOT_RUN / BLOCKED_ENVIRONMENT** because no non-production gateway and worker environment was identified. A separate, bounded production smoke probe was run after explicit user authorization; it does not satisfy this runbook or qualify the current checkout. The bounded probe's results and limitations are recorded in the EPQ-08 evidence record (`assurance/records/EPQ-08.json`) and the gateway acceptance ledger (`docs/operations/gateway-quality.md`).
 
 ## Entry conditions
 

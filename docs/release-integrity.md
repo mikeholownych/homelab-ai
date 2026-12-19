@@ -1,20 +1,21 @@
 # Release integrity (EPQ-02)
 
 This document defines the repository-side release integrity controls introduced by
-EPQ-1.0 Wave 1. It is deliberately foundation-only: a signed, deterministic bundle
-and fail-closed verifiers exist in the repository, but no live host was changed and
-the L3 verdict remains `0/16` until the EPQ-16 evidence gates complete.
+EPQ-1.0 Wave 1. The signed, deterministic bundle and fail-closed verifiers are in
+production use; the EPQ-16 assurance tracker is `16/16 VERIFIED` and binds every claim
+to the current release manifest digest (see `assurance/EPQ-1.0-tracker.json` and
+`docs/assurance/EPQ-1.0-tracker.md`).
 
 ## Trust anchor and key custody
 
 - `trust/release-signing.pub` contains **only** a public Ed25519 key and its
   `sha256:<hex>` fingerprint (SHA-256 of the DER SubjectPublicKeyInfo). No private
   key, seed, passphrase, or secret is stored in Git, Ansible inventory, or host images.
-- The committed Wave 1 key is a bootstrap/offline signing key generated for this
-  foundation bundle. Its private half was created outside the repository and is not
-  retained in any tracked file. Production operation requires an operator-held key
-  (Vault-operated, HSM, or offline air-gapped) and a documented rotation before the
-  first production release is signed with it.
+- The committed trust key is the operator-held offline Ed25519 signing key's public
+  half; custody and rotation are recorded in `docs/security/key-custody-and-rotation.md`.
+  The private key is never present in Git, Ansible inventory, or host images, and
+  production operation requires an operator-held key (Vault-operated, HSM, or offline
+  air-gapped) with documented rotation.
 - Rotation procedure: generate a new Ed25519 keypair offline, add the new public key
   and fingerprint to `trust/release-signing.pub` with a dated comment, re-sign the
   release payload, verify with `verify-bundle`, then remove the superseded key only
@@ -101,7 +102,9 @@ record and referenced from the EPQ-16 assurance case.
 
 - Production signing key custody, rotation authority, and HSM/Vault integration are
   not deployed by Wave 1.
-- `evidence/releases/` contains a bootstrap offline-signed bundle only; CI release
-  job wiring and host activation enforcement are follow-on work.
+- Release verification is wired into the fast-gate CI workflow and `make epq`; the
+  deployment preflight (`tasks/release_manifest_preflight.yml`) enforces the signed
+  manifest before activation. The repository retains the currently bound signed bundle
+  under `evidence/releases/`; publication of future bundles follows the ceremony below.
 - `features.model_registry` remains `false` on production hosts; EPQ-02 subject
   verification is repository/CI-side until a separately authorized deployment.

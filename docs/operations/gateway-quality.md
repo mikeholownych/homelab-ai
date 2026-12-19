@@ -2,10 +2,7 @@
 
 ## Source and deployment boundary
 
-This change is based on deployed snapshot e463fafa2552bdf51bf5ee2594c1d1ecf663c509,
-so candidate recovery and ASGI worker drain routes are retained. The controller source
-checkout is /home/mike/Projects/aihost; the isolated implementation branch is
-feat/gateway-quality. Production is unchanged until an explicit snapshot promotion.
+This strengthening change was originally based on deployed snapshot e463fafa2552bdf51bf5ee2594c1d1ecf663c509; candidate recovery and ASGI worker drain routes were retained. The controls below remain part of the current gateway and are enforced on the current content-addressed release in `inventory/production/host_vars/` and `spec/aihost-system.spec.yml`. Production promotion still requires the reviewed snapshot and release preflight.
 
 The gateway supports the documented chat, tokenization, model/route, outcome and management
 APIs. It does not claim implementation of every OpenAI API or every optional field.
@@ -70,8 +67,7 @@ deleted, because predecessor integrity depends on it.
 4. Decide degraded-start policy explicitly. Existing all-required-workers startup policy is preserved.
 5. Evaluate representative engineering/tool/structured-output workloads through the exact gateway.
    Healthy HTTP transport is not proof of frontier model quality.
-6. The single T5820 remains a single-host failure domain. Independent standby/failover qualification
-   is a separate project; neither multi-worker routing nor this change supplies host-level HA.
+6. Each gateway host remains a single-host failure domain (the fleet has two active inference hosts but no active-active host failover claim). Independent standby/failover qualification is a separate project; neither multi-worker routing nor this change supplies host-level HA.
 
 Run the targeted gateway/runtime/activation tests with PYTHONPATH=. in the checkout. The existing
 release-identity contract must pass after the inventory points at the code commit. Run all configured

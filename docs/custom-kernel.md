@@ -1,8 +1,7 @@
 # Custom Kernel Policy and Workflow
 
 **Status: scaffolding only. No custom kernel is built, deployed, or planned
-until a concrete blocker appears.** Supported Ubuntu 24.04 kernels (GA and
-approved HWE/OEM tracks) are the default.
+until a concrete blocker appears.** Supported Ubuntu 26.04 kernels (production active hosts) and Ubuntu 24.04 kernels (legacy harness/reference track) are the default.
 
 ## Justification triggers
 
@@ -51,12 +50,12 @@ patch set -> containerized build environment with pinned toolchain ->
 versioned `.deb` artifact -> SHA256 recorded -> deployment only through the
 `os_tuning` `custom_kernel` block (requires
 `os_tuning_custom_kernel_certified=true` and matching artifact/sha256 pins) ->
-reboot -> full hardware/XPU/inference validation -> benchmark comparison ->
+reboot -> full hardware/driver/inference validation -> benchmark comparison ->
 promotion per policies/tuning.yml.
 
 Rules:
 
-- kernels are never built interactively on the P620;
+- kernels are never built interactively on production hosts;
 - artifacts are reproducible from committed inputs alone;
 - the previous kernel always remains bootable for rollback;
 - acceptance requires reboot persistence plus complete validation evidence.

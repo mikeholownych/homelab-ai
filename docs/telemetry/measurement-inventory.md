@@ -32,7 +32,7 @@ Operational measurements originate across multiple appliance subsystems and trav
    - **Queue Wait:** Measured by gateway admission scheduler ([`admission.py`](file:///home/mike/Projects/aihost/orchestrator_runtime/admission.py)) as the monotonic delta between ticket creation and slot acquisition.
    - **Streaming TTFT & ITL:** Measured by the SSE streaming loop in [`server.py`](file:///home/mike/Projects/aihost/orchestrator_gateway/server.py). The gateway records the exact duration until the first SSE chunk arrives, and monotonic intervals between subsequent chunk deltas.
    - **Non-Streaming TTFT & ITL:** Extracted from the worker's JSON response `timings` field (`prompt_ms` for TTFT, `predicted_ms / predicted_n` for ITL) in [`runtime.py`](file:///home/mike/Projects/aihost/orchestrator_runtime/runtime.py).
-3. **GPU Hardware Sensors (Out-of-Band):** Intel Arc Pro B65 hardware metrics (VRAM allocation, GPU core frequency, temperature, wattage) are polled on-host by `vllm-top` directly via `/usr/bin/xpu-smi`. They do not transit the gateway proxy path and are explicitly classified as unsupported over the gateway client API.
+3. **GPU Hardware Sensors (Out-of-Band):** Host hardware metrics (Intel Arc Pro B65 VRAM allocation/frequency/temperature/wattage via `xpu-smi`/sysfs, and MS-S1 Strix Halo GTT/edge temperature/package power via sysfs/amdgpu) are collected by `vllm-top` and the `aihost-metrics` textfile bridge on the appliance. They do not transit the gateway proxy path and are explicitly classified as unsupported over the gateway client API.
 
 ---
 
@@ -79,7 +79,7 @@ Operational measurements originate across multiple appliance subsystems and trav
   - ITL is computed from the engine's predicted generation duration divided by token count (`predicted_ms / predicted_n`).
 
 ### 3.2 Gateway vs. Host Hardware Metrics
-vllm-top 1.0.3 displays host GPU sensors (VRAM allocated/free, GPU utilization, temperatures, wattage). These measurements are read directly from Intel oneAPI Level Zero and `xpu-smi` by the console running locally on the appliance host.
+The managed `vllm-top` console (deployed by `roles/vllm_top_console`, current repository release 1.1.1) displays host GPU sensors (VRAM/GTT allocated/free, GPU utilization, temperatures, wattage) read directly from Intel oneAPI Level Zero/`xpu-smi` on the 5820 and sysfs/amdgpu on MS-S1, together with gateway worker metrics.
 Exposing host GPU hardware sensors over the gateway API is explicitly declared **unsupported** in `/v1/telemetry/capabilities` for three reasons:
 1. **Separation of Concerns:** The gateway is an application-level model proxy, not a hardware monitoring agent. Hardware metrics belong in node-level Prometheus exporters (`intel_gpu_exporter` / `node_exporter`).
 2. **Multi-Tenant GPU Sharing:** Dual Arc Pro B65 cards are shared by dedicated worker processes. Correlating raw board-level wattage or VRAM memory pages to an individual ephemeral HTTP request is physically imprecise and architecturally misleading.

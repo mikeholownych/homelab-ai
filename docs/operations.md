@@ -2,10 +2,7 @@
 
 ## Fleet Scope
 
-Every procedure below targets the active production appliance `ai-5820-01` by example.
-Future commissioning of `ai-p620-01` follows the identical operational runbooks once
-physical connectivity is established. Host-specific overrides live in host variables
-(`hardware_profile`, benchmarking PSU/TDP budgets, storage mount points).
+Every procedure below targets the active production fleet `ai-5820-01` and `ai-ms-s1-max-01` by example. Future commissioning of the uncommissioned `ai-p620-01` follows the identical operational runbooks once physical connectivity is established. Host-specific overrides live in host variables (`hardware_profile`, benchmarking PSU/TDP budgets, storage mount points, and gateway release bindings). The authoritative host, model, route and security inventory is `spec/aihost-system.spec.yml`.
 
 ## Common Operator Procedures
 
@@ -42,8 +39,8 @@ ansible-playbook playbooks/validate.yml --limit ai-5820-01
 ### 6. Performance Benchmarking
 Execute configurable benchmark profiles:
 ```bash
-ansible-playbook playbooks/benchmark.yml --limit ai-p620-01 -e "benchmark_profile=small"
-ansible-playbook playbooks/benchmark.yml --limit ai-p620-01 -e "benchmark_profile=large_70b"
+ansible-playbook playbooks/benchmark.yml --limit ai-5820-01 -e "benchmark_profile=small"
+ansible-playbook playbooks/benchmark.yml --limit ai-5820-01 -e "benchmark_profile=large_70b"
 ```
 Profiles include: `small`, `medium_32b`, `large_70b`, `low_precision_moe`,
 and `sustained_load`.
@@ -61,20 +58,20 @@ single active-profile run.
 Assess or apply routine security patches:
 ```bash
 # Assessment
-ansible-playbook playbooks/patch.yml --limit ai-p620-01
+ansible-playbook playbooks/patch.yml --limit ai-5820-01
 
 # Application with reboot if required
-ansible-playbook playbooks/patch.yml --limit ai-p620-01 -e "patch_apply=true"
+ansible-playbook playbooks/patch.yml --limit ai-5820-01 -e "patch_apply=true"
 ```
 
 ### 8. Component Upgrade & Rollback
 Upgrade a runtime component or roll back to previous known good:
 ```bash
-# Upgrade
-ansible-playbook playbooks/upgrade.yml --limit ai-p620-01 -e "upgrade_component=vllm upgrade_version=0.7.3"
+# Upgrade (tracked lifecycle component; retired vLLM/HIP/Gufo/Vulkan remain disabled)
+ansible-playbook playbooks/upgrade.yml --limit ai-5820-01 -e "upgrade_component=llama_cpp upgrade_version=<committed-candidate-version>"
 
 # Rollback
-ansible-playbook playbooks/upgrade.yml --limit ai-p620-01 -e "upgrade_component=vllm upgrade_mode=rollback"
+ansible-playbook playbooks/upgrade.yml --limit ai-5820-01 -e "upgrade_component=llama_cpp upgrade_mode=rollback"
 ```
 
 ### 9. Git SHA in evidence
@@ -87,13 +84,12 @@ evidence stays attributable:
 ```
 
 ### 10. Failure Visibility
-Timer failures alert through `aihost-alert@%n`: alerts always append to
-`/var/log/local-ai/alerts/alerts.log`; configure `/etc/local-ai/alert.env`
-(out-of-band, not committed) with `AIHOST_ALERT_COMMAND=/path/to/hook` to
-forward alerts elsewhere. The command receives `<unit> <timestamp> [<context>]`
-as argv — direct callers pass a provenance context (drift classification,
-thermal `state=critical temperature_c=<peak>`); content is never
-shell-interpolated. The local log line records the same context when present.
+Timer failures alert through `aihost-alert@%n`: alerts append locally and can be
+forwarded via `/etc/local-ai/alert.env` (`AIHOST_ALERT_COMMAND`) using argv-only
+context. Prometheus/vmalert alerts on the `grafana` host route through Alertmanager
+to the authenticated gateway AIOps webhook (`/aiops/webhook/api/v2/alerts`) and the
+controller incident journal; external paging (PagerDuty/Slack/email) is intentionally
+not configured in the single-organization boundary (`docs/operations/epq11-single-org-notification-boundary.md`).
 
 ### 11. Evidence Durability
 Mirror the evidence tree off-host behind `monitoring_evidence_sync_enabled`
@@ -111,19 +107,19 @@ the running kernel after return, confirms GPU enumeration, then imports
 `validate.yml`.
 
 ### 13. Observability Stack
-The telemetry ingestion layer is installed, not at commissioning-adjacent
-drift time, but only once `observability_stack_status` is set to
-`commissioned` with `observability_install_enabled: true` (see
-`docs/observability.md` for the pre-flight checklist and the Vault secret
-`secret/local-ai/observability/grafana-admin`).
-```bash
-ansible-playbook playbooks/site.yml --limit ai-5820-01 --tags observability
-```
-Components: Alloy scrapes node + orchestrator gateway `/metrics`, llama.cpp worker
-metrics, and the GPU textfile directory, remote-writes to VictoriaMetrics, and
-forwards logs to Loki; vmalert evaluates recording rules (host-level GPU
-thermal/severity always, per-tuning profile series once live `/metrics` names are
-validated); Grafana serves the host overview dashboard. All services bind loopback only.
+The production observability stack runs on the dedicated `grafana` host
+(`10.0.8.2`): Alloy, VictoriaMetrics, vmalert, Alertmanager, Grafana, Grafana
+Image Renderer, Loki and Tempo, provisioned by the hash-pinned `observability`
+role. Alloy scrapes both active inference hosts (`10.0.8.5:9100`,
+`10.0.8.6:9100`, `job="aihost"`) plus the loopback gateway metrics bridge and
+remote-writes to VictoriaMetrics; vmalert evaluates the 48 alerts and 29
+recording rules rendered from `roles/observability/templates/`; Grafana serves
+six inter-linked dashboards. The inference hosts keep `features.observability:
+false`; use `docs/observability.md` for the architecture, thresholds and
+verification checklist. The Vault secret is
+`secret/local-ai/observability/grafana-admin` (three distinct values stored in
+root-only mode-0600 tmpfs files). All services bind loopback only except the
+documented HTTPS/scrape paths.
 
 ### 14. Phase-Gated Host Commissioning
 For initial node commissioning or major baseline re-acceptance, use the ordered entrypoint `playbooks/commission.yml`:

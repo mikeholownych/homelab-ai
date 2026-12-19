@@ -25,7 +25,9 @@ The authoritative production truth is machine-readable in [`spec/aihost-system.s
 **`ai-ms-s1-max-01`** — MS-S1 MAX (`profiles/hardware/ms_s1_max_strix_halo.yml` — Active Production Appliance):
 - **CPU / GPU**: AMD Ryzen AI Max+ 395 with integrated Radeon 8060S (Strix Halo unified memory; 122 GiB profile memory class / 61 GiB GPU pool; NPU required)
 - **OS**: Ubuntu 26.04 LTS (`resolute`), kernel 7.0+
-- **Network**: `10.0.8.6` (local gateway `127.0.0.1:8010`, remote TLS gateway `10.0.8.6:8443`)
+- **Network**: `10.0.8.6` (local gateway `127.0.0.1:8010`, remote TLS gateway `10.0.8.6:8443`, Loom worker `127.0.0.1:18080`)
+
+Supporting production hosts from the same authoritative spec are `grafana` (`10.0.8.2`, observability stack) and `vault-vm` (`10.0.8.254`, Vault).
 
 **`ai-p620-01`** — Lenovo ThinkStation P620 (`profiles/hardware/p620_dual_b65.yml` — Uncommissioned Future Profile):
 - **Model**: Lenovo ThinkStation P620 `30E1S7NJ00`
@@ -55,9 +57,9 @@ The production fleet is converged to a release-aware pinned serving stack:
   - On Ubuntu 24.04: Intel Compute Runtime + Level Zero loader/runtime (`libze-intel-gpu1`), fail-closed before mutation.
   - MS-S1 runs the ROCm/Strix Halo stack for HRX Loom; prior Gufo and Vulkan workers are retired.
 - **Primary Serving Architecture**:
-  - **ai-5820-01 GPU 0 — MiniCPM5 Pool**: containerized `llama.cpp` SYCL worker `b0-live-minicpm5-gpu0` serving `MiniCPM5-15B-A2.5B-Q8_0` on `127.0.0.1:8002` (131072 native context / 2 slots; gateway 65536 context envelope, concurrency 2, reasoning budget 4096).
+  - **ai-5820-01 GPU 0 — MiniCPM5 Pool**: containerized `llama.cpp` SYCL worker `b0-live-minicpm5-gpu0` serving `MiniCPM5-15B-A2.5B-Q8_0` on `127.0.0.1:8002` (131072 total `--ctx-size` over 2 slots; served/gateway context envelope 65536, concurrency 2, reasoning budget 4096).
   - **ai-5820-01 GPU 1 — Deep Pool**: Strata worker `b0-live-strata-deep-worker` serving `qwen3.8-flash-next-coder-iq1_m` on `127.0.0.1:8001` (65536 context, concurrency 1, reasoning budget 4096).
-  - **MS-S1 — Loom Pool**: exclusive HRX Loom worker `ms-s1-hrx-loom-qwen4` serving `Qwen/Qwen4-35B-A3B` on the integrated GPU behind `https://10.0.8.6:8443` (advertised context 1048576; release-bound served context envelope 131072, concurrency 64, reasoning budget 4096). The 5820 gateway exposes this as peer worker `ms-s1-hrx-loom-qwen4-peer`.
+  - **MS-S1 — Loom Pool**: exclusive HRX Loom worker `ms-s1-hrx-loom-qwen4` serving `Qwen/Qwen4-35B-A3B` on the integrated GPU at loopback `127.0.0.1:18080` behind `https://10.0.8.6:8443` (advertised context 1048576; release-bound served context envelope 131072, concurrency 64, reasoning budget 4096). The 5820 gateway exposes this as peer worker `ms-s1-hrx-loom-qwen4-peer`.
   - **Retired engines**: `vLLM` XPU, Gufo, `llama.cpp` HIP, and `llama.cpp` Vulkan workers are stopped/retired rollback-only records and are never active production routes.
 - **Orchestration Gateway**:
   - Authenticated reverse proxies (`orchestrator_gateway`) run as `aihost-orchestrator-gateway.service` with local management at `127.0.0.1:8010` and remote TLS at `:8443` (`10.0.8.5` for 5820, `10.0.8.6` for MS-S1).
@@ -66,7 +68,7 @@ The production fleet is converged to a release-aware pinned serving stack:
 
 ## 4. Operational Boundaries and Future Integration
 
-- **Clustering**: Standalone single-node initial topology designed with fleet-shaped inventory metadata for future Ray / distributed vLLM clusters.
+- **Clustering**: Active two-node inference fleet (`ai-5820-01` and `ai-ms-s1-max-01`) with fleet-shaped inventory metadata for future Ray / distributed inference clusters; clustering is currently disabled and vLLM is retired.
 - **CMDB Export**: Product-neutral Configuration Item (CI) export adhering to `schemas/cmdb.schema.json`.
 - **ITSM Hooks**: Bounded change authorization envelope adhering to `schemas/itsm.schema.json`.
-- **Observability**: Continuous ingestion via the `observability` role (Grafana Alloy -> VictoriaMetrics + vmalert recording rules -> Grafana, logs -> Loki), hash-pinned and fail-closed until the commissioning checklist in `docs/observability.md` passes; telemetry feeds every evidence and benchmarking run.
+- **Observability**: Continuous ingestion on the `grafana` host (`10.0.8.2`) via the hash-pinned `observability` role (Grafana Alloy -> VictoriaMetrics + vmalert -> Alertmanager/Grafana, plus Loki logs and Tempo traces). Both active inference hosts expose node_exporter/textfile and loopback-bridged gateway metrics; six dashboards and 48 alerts are rendered from code. The inference hosts keep `features.observability: false` because the stack runs on `grafana`. See `docs/observability.md`.

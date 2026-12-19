@@ -1,3 +1,5 @@
+> **Historical record:** This document records the 2026-09-30 issue investigation and design baseline. Current production truth is in `spec/aihost-system.spec.yml` and `docs/system-spec.md`; active engines are llama.cpp SYCL, Strata, and HRX Loom, and vLLM/Gufo/HIP/Vulkan are retired rollback records.
+
 # Issue #4: Vault deployment gap and production design
 
 ## Current status (2026-12-18)

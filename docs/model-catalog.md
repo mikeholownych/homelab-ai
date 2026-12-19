@@ -1,11 +1,13 @@
-# Model Catalog (dual-B65 inference hosts)
+# Model Catalog (production inference hosts)
 
 The model registry role ships a **curated, advisory catalog** of candidate
 models, quantizations, and tensor-parallel sizes for the dual-Intel Arc Pro B65
-hosts. It is **not desired state**: `model_registry_models` remains empty until
-commissioning pins each model to an exact revision with per-artifact SHA256
-hashes (downloads are sha256-enforced). The catalog is the reviewed starting
-point for that pinning.
+hosts. It is **not desired state**: `model_registry_models` remains empty on
+production (`features.model_registry: false`) until a reviewed change pins a
+model to an exact revision with per-artifact SHA256 hashes (downloads are
+sha256-enforced). The catalog is the reviewed starting point for that pinning.
+The live production model and route truth is the authoritative specification
+`spec/aihost-system.spec.yml` (also covering the MS-S1 HRX Loom peer).
 
 Source of truth: `roles/model_registry/files/model-catalog.yml`, validated at
 runtime by `roles/model_registry/tasks/catalog.yml` and by
@@ -25,11 +27,11 @@ size_gib / recommended_tensor_parallel + model_catalog_kv_cache_reserve_gib
 
 ## Active Production Serving Models
 
-The authoritative machine-readable list, including exact artifact digests, routes, aliases, concurrency envelopes, and qualification evidence, is [`spec/aihost-system.spec.yml`](../spec/aihost-system.spec.yml) (rendered at [`docs/system-spec.md`](system-spec.md)). Current active production serving:
+The authoritative machine-readable list, including exact artifact digests, routes, aliases, concurrency envelopes, and qualification evidence, is [`spec/aihost-system.spec.yml`](../spec/aihost-system.spec.yml) (rendered at [`docs/system-spec.md`](system-spec.md)). Current active production serving (per `spec/aihost-system.spec.yml`):
 
 | Host / Pool | Worker | Model Identifier | Engine | Quantization | Target | Endpoint | Context / Concurrency / Reasoning | Notes |
 |---|---|---|---|---|---|---|---|---|
-| **ai-5820-01 / minicpm5** | `b0-live-minicpm5-gpu0` | `MiniCPM5-15B-A2.5B-Q8_0` | llama.cpp SYCL | Q8_0 | GPU 0 | `127.0.0.1:8002` | 131072 native / 65536 gateway / 2 slots / 4096 | Source `openbmb/MiniCPM5-15B-A2.5B-GGUF` rev `9f0e57b2…`; artifact `sha256:ae49af3b…`; aliases `engineering/minicpm5`, `engineering/fast` |
+| **ai-5820-01 / minicpm5** | `b0-live-minicpm5-gpu0` | `MiniCPM5-15B-A2.5B-Q8_0` | llama.cpp SYCL | Q8_0 | GPU 0 | `127.0.0.1:8002` | 131072 total `--ctx-size` / 2 × 65536 slots / gateway 65536 / concurrency 2 / reasoning 4096 | Source `openbmb/MiniCPM5-15B-A2.5B-GGUF` rev `9f0e57b2…`; artifact `sha256:ae49af3b…`; aliases `engineering/minicpm5`, `engineering/fast`; `engineering/auto` default pool |
 | **ai-5820-01 / deep** | `b0-live-strata-deep-worker` | `qwen3.8-flash-next-coder-iq1_m` | Strata | IQ1_M | GPU 1 | `127.0.0.1:8001` | 65536 / 1 / 4096 | Artifact `sha256:93558718…`; aliases `engineering/deep`, `engineering/reason` |
 | **ai-ms-s1-max-01 / loom** | `ms-s1-hrx-loom-qwen4` (5820 peer `ms-s1-hrx-loom-qwen4-peer`) | `Qwen/Qwen4-35B-A3B` | HRX Loom | Q4_K_M + BF16 mmproj + Q8_0 MTP | MS-S1 integrated GPU | `https://10.0.8.6:8443` (local `127.0.0.1:18080`) | 131072 served (1048576 advertised) / 64 / 4096 | Artifact `sha256:ed973b19…`; aliases `engineering/qwen4-loom`, `engineering/lead`, `engineering/long`, `engineering/lead-reasoning` |
 

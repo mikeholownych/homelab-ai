@@ -1,14 +1,8 @@
 # NUMA Discovery and Tuning
 
-Priority area for the P620: the Threadripper PRO 3945WX (WRX80) exposes multiple
-NUMA nodes, and GPU-to-node locality can materially affect model-load time and
-token throughput when host-side copies dominate.
+Future multi-node locality planning is most relevant to the uncommissioned P620 (`ai-p620-01`): the Threadripper PRO 3945WX (WRX80) exposes multiple NUMA nodes, and GPU-to-node locality can materially affect model-load time and token throughput when host-side copies dominate.
 
-The Precision 5820 (`ai-5820-01`) is a single-socket Xeon (W-2123) platform and
-presents a single NUMA node; GPU-to-node locality concerns are materially reduced
-there, but the same per-device sysfs proximity discovery applies and no locality
-is assumed for either host. The `d5820_dual_b65` profile shares the same
-NUMA/PCIe discovery and tuning switches.
+The commissioned Precision 5820 (`ai-5820-01`) is a single-socket Xeon (W-2123) platform and presents a single NUMA node; GPU-to-node locality concerns are materially reduced there, but the same per-device sysfs proximity discovery applies and no locality is assumed for any host. The MS-S1 MAX (`ai-ms-s1-max-01`) uses Strix Halo unified memory with unified-memory tuning in `docs/tuning.md`; the `d5820_dual_b65` profile shares the same NUMA/PCIe discovery and tuning switches.
 
 ## Discovery (always on)
 
@@ -55,7 +49,7 @@ These knobs exist for controlled comparison runs only.
 
 ## Workflow
 
-1. Commission each node; capture the baseline `numa.json` (both `ai-p620-01` and `ai-5820-01`).
+1. Commission each node; capture the baseline `numa.json` for active hosts (`ai-5820-01`, `ai-ms-s1-max-01`) and for `ai-p620-01` when commissioned.
 2. Benchmark reference runs (default placement).
 3. Create a candidate profile enabling one binding mode; certify the flag in
    inventory for the test window; converge; benchmark identical profiles.

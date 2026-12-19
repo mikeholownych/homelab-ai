@@ -1,10 +1,8 @@
 # PCIe Validation and Benchmarking
 
-The P620 platform is PCIe 4.0; the Arc Pro B65 cards are Gen5-capable. **Gen4
-negotiated links are the expected maximum on this host and are never reported
-as faults.**
+The future Lenovo P620 (`ai-p620-01`, uncommissioned) platform is PCIe 4.0; the Arc Pro B65 cards are Gen5-capable. **Gen4 negotiated links are the expected maximum on that host and are never reported as faults.**
 
-The Precision 5820 (`ai-5820-01`, profile `d5820_dual_b65.yml`) is a Gen3
+The commissioned Precision 5820 (`ai-5820-01`, profile `d5820_dual_b65.yml`) is a Gen3
 platform: **Gen3 x16 negotiated links are the expected maximum there.** The B65
 report peak Gen5 capability (`host_link.max_generation: 5`) and the 5820 root
 complex may advertise Gen5, but the physical C422 (LGA2066) topology negotiates
@@ -56,5 +54,4 @@ apply during experiments (all default true and stay true).
   of P2P support is informational; claiming it without a successful measured
   transfer is prohibited.
 
-Nothing in this area can be verified until the real GPUs are present; all such
-probes report NOT_TESTED today.
+PCIe link state is collected on the active Intel host (`ai-5820-01`: Gen3 x16 slot, PCIe not applicable to the integrated Radeon 8060S on `ai-ms-s1-max-01`). Level Zero P2P probes remain detected-never-assumed and report `NOT_TESTED`/unavailable unless recorded in evidence; Gen4 P620 expectations apply only after that host is commissioned.

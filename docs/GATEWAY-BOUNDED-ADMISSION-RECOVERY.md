@@ -1,19 +1,19 @@
 # Bounded admission and durable gateway activation
 
 This increment closes two concrete single-host gaps: an opt-in route that need not queue behind a
-long lead generation, and appliance-owned recovery of interrupted gateway activation files. It does
-not change the existing pinned aliases, client profiles, credentials or the two model worker services.
+long Loom generation, and appliance-owned recovery of interrupted gateway activation files. It does
+not change the existing pinned aliases, client profiles, credentials or the active model worker services.
 
 ## Explicit low-wait routing
 
 Select `engineering/interactive` as the model. It is a named routing rule, advertised through
 `/v1/models` with the intersection of its workers' capabilities and minimum context limits. It may
-use either the lead or deep model: this is an explicit latency/quality tradeoff, not model equivalence.
-Alternatively, a generic routed request for `engineering/b0` can opt in with
-`X-Task-Class: interactive-fast`. Explicit aliases such as `engineering/lead`, `engineering/deep`
-and `engineering/lead-reasoning` bypass task rules and retain their existing model and waiting policy.
+use either the Loom or deep model: this is an explicit latency/quality tradeoff, not model equivalence.
+Alternatively, a generic routed request can opt in with `X-Task-Class: interactive-fast`. Explicit
+aliases such as `engineering/lead` (Loom), `engineering/deep`, `engineering/minicpm5`, and
+`engineering/lead-reasoning` bypass task rules and retain their existing model and waiting policy.
 
-Both opt-in rules wait at most 100 ms in each candidate pool's admission queue, use lead then deep,
+Both opt-in rules wait at most 100 ms in each candidate pool's admission queue, use loom then deep,
 and request reasoning off with a 1024-token default answer allowance. Existing rules and their
 8192-token allowances are unchanged. A caller can still supply its finite output allowance under
 existing context/budget policy. If both eligible pools are busy, the gateway returns HTTP 429 with

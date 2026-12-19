@@ -1,13 +1,13 @@
 # OS Tuning Framework
 
-Evidence-driven OS optimization for the P620 + dual Arc Pro B65 workstation.
+Evidence-driven OS optimization for the active production inference fleet: `ai-5820-01` (dual Intel Arc Pro B65) and `ai-ms-s1-max-01` (AMD Strix Halo unified memory), with `ai-p620-01` retained as the uncommissioned future profile.
 The framework makes tuning **versioned, reproducible, benchmarkable, reversible,
 and promotable only when measured evidence justifies it**.
 
 ## 1. Why the repository starts from a conservative baseline
 
 The `baseline` profile (`profiles/tuning/baseline.yml`) manages nothing that
-Ubuntu 24.04 and the supported Intel stack do not already do well. Generic
+Ubuntu 26.04 and the supported vendor stack do not already do well (Ubuntu 24.04 remains the legacy harness/reference track). Generic
 "Linux performance tuning" advice (THP always, swappiness 10, performance
 governor, disabled C-states) is frequently wrong for inference workloads with
 large device-resident models, and each change carries power, thermal, or
@@ -17,7 +17,7 @@ latency-jitter risk. The baseline exists to:
 - make every future comparison attributable to exactly one change,
 - prove the collection/validation machinery before any mutation is allowed.
 
-The first real benchmark run on the P620 must establish this untouched baseline.
+The first real benchmark run on each host must establish this untouched baseline.
 **No candidate may be promoted before that evidence exists.**
 
 ## 2. How tuning candidates are created
@@ -38,16 +38,16 @@ file must validate against it (checked in CI).
 
 ```bash
 # 1. Converge onto the candidate explicitly (never leave a candidate selected)
-.venv/bin/ansible-playbook playbooks/site.yml --limit ai-p620-01 \
+.venv/bin/ansible-playbook playbooks/site.yml --limit ai-5820-01 \
   -e "os_tuning_profile=inference_candidate_01"
 
 # 2. Benchmark (repeat >= policies/tuning.yml promotion.criteria.min_runs_per_profile)
 scripts/run-ansible-snapshot --repo-root "$PWD" --schema-root "$PWD/schemas" \
-  --inventory inventory/production/hosts.yml --target ai-p620-01 \
+  --inventory inventory/production/hosts.yml --target ai-5820-01 \
   --playbook benchmark.yml --lock-root /run/lock/aihost
 
 # 3. Reconverge back onto the authoritative baseline
-.venv/bin/ansible-playbook playbooks/site.yml --limit ai-p620-01
+.venv/bin/ansible-playbook playbooks/site.yml --limit ai-5820-01
 ```
 
 Every benchmark document records the live governor/EPP/THP/hugepages/sysctl/
@@ -92,9 +92,7 @@ role never changes firmware modes automatically.
 ## 7. How PCIe topology is validated
 
 See `docs/pcie.md`. Per GPU: negotiated/max generation and width, slot width,
-BAR sizes, ReBAR state, AER counters, plus host IOMMU state. Gen4 links are the
-expected maximum on this WRX80 host and are not faults; degraded widths are
-classified by `hardware_validation`.
+BAR sizes, ReBAR state, AER counters, plus host IOMMU state. Gen4 links are the expected maximum on the future WRX80 P620, Gen3 is expected on the commissioned 5820, and PCIe is not applicable to the MS-S1 integrated GPU; degraded widths are classified by `hardware_validation`.
 
 ## 8. How candidate results are evaluated
 
@@ -155,7 +153,7 @@ policy lives in `policies/tuning.yml` under `kernel_experiments`.
 See `docs/custom-kernel.md` and `kernel/README.md`: pinned upstream version +
 checksum, versioned config, numbered patch series, containerized pinned
 toolchain, checksummed `.deb` artifacts deployed only by Ansible after the
-certification gate. Kernels are never built interactively on the P620.
+certification gate. Kernels are never built interactively on production hosts.
 
 ## 14. How scheduled reconciliation enforces the selected profile
 
