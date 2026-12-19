@@ -86,15 +86,38 @@ def intel(index: int) -> dict:
     return stats
 
 
+def loom_cap_bytes() -> int | None:
+    """Read the live Loom retained-memory ceiling from its /v1/status endpoint."""
+    try:
+        response = subprocess.check_output(
+            ["curl", "-q", "--noproxy", "*", "-fsS", "--max-time", "0.8",
+             "http://127.0.0.1:18080/v1/status"],
+            timeout=1.0, stderr=subprocess.DEVNULL)
+        document = json.loads(response)
+        pools = ((document.get("server") or {}).get("resources") or {}).get("pools") or []
+        for pool in pools:
+            retained = ((pool or {}).get("memory") or {}).get("retained") or {}
+            limit = retained.get("limit_bytes")
+            if isinstance(limit, int) and not isinstance(limit, bool) and limit > 0:
+                return limit
+    except (OSError, ValueError, TypeError, AttributeError, subprocess.SubprocessError):
+        pass
+    return None
+
+
 def amd() -> dict:
     device = next(Path("/sys/class/drm").glob("card*/device/mem_info_gtt_total")).parent
     power = next(device.glob("hwmon/hwmon*/power1_average"), None)
     if power is None:
         power = next(device.glob("hwmon/hwmon*/power1_input"), None)
-    return dict(used=read(device / "mem_info_gtt_used"),
-                total=read(device / "mem_info_gtt_total"),
-                busy=read(device / "gpu_busy_percent"),
-                watts=read(power) / 1e6 if power else None, **limits(device))
+    row = dict(used=read(device / "mem_info_gtt_used"),
+               total=read(device / "mem_info_gtt_total"),
+               busy=read(device / "gpu_busy_percent"),
+               watts=read(power) / 1e6 if power else None, **limits(device))
+    cap = loom_cap_bytes()
+    if cap is not None:
+        row["loom_cap_bytes"] = cap
+    return row
 
 
 if sys.argv[1] == "amd":

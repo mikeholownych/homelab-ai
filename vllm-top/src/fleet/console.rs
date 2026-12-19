@@ -435,12 +435,14 @@ fn format_lines(report: &Report, history: &History, view: &View, width: u16) -> 
     for g in &report.gpus {
         let used = g["used_bytes"].as_f64().unwrap_or_default() / GIB as f64;
         let total = g["total_bytes"].as_f64().unwrap_or_default() / GIB as f64;
-        let status = cap_status(used / 49.).filter(|_| g["loom_cap_bytes"].is_number());
-        let cap = if g["loom_cap_bytes"].is_number() {
+        let cap_gib = g["loom_cap_bytes"].as_f64().unwrap_or_default() / GIB as f64;
+        let status = cap_status(used / cap_gib).filter(|_| cap_gib > 0.);
+        let cap = if cap_gib > 0. {
             format!(
-                " {} {:.1}% of 49 GiB",
+                " {} {:.1}% of {:.0} GiB",
                 status.unwrap_or(""),
-                used / 49. * 100.
+                used / cap_gib * 100.,
+                cap_gib
             )
         } else {
             String::new()

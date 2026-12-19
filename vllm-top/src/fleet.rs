@@ -229,10 +229,12 @@ fn gauges(i: usize, config: &FleetConfig, raw: Value, gpu_stale: bool) -> Result
             row["used_bytes"] = g["used"].clone();
             row["total_bytes"] = g["total"].clone();
             row["power_w"] = g["watts"].clone();
-            row["loom_cap_bytes"] = json!(49 * GIB);
-            row["loom_cap_status"] = json!(g["used"]
-                .as_f64()
-                .and_then(|n| cap_status(n / (49 * GIB) as f64)));
+            if let Some(cap) = g["loom_cap_bytes"].as_f64().filter(|n| *n > 0.0) {
+                row["loom_cap_bytes"] = json!(cap as u64);
+                row["loom_cap_status"] = json!(g["used"]
+                    .as_f64()
+                    .and_then(|n| cap_status(n / cap)));
+            }
         }
         ensure!(
             row["used_bytes"].is_number() && row["total_bytes"].is_number(),

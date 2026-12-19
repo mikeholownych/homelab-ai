@@ -597,8 +597,11 @@ fn detail(f: &mut Frame, area: Rect, workers: &[&Value], r: &Report, h: &History
                 if let Some(limit) = cap.filter(|x| *x > 0.) {
                     let ratio = used / limit;
                     let badge = cap_status(ratio);
-                    let label =
-                        badge.map_or("Loom cap 49 GiB".into(), |b| format!("{b} Loom cap 49 GiB"));
+                    let cap_gib = limit / GIB as f64;
+                    let label = badge.map_or(
+                        format!("Loom cap {cap_gib:.0} GiB"),
+                        |b| format!("{b} Loom cap {cap_gib:.0} GiB"),
+                    );
                     let mut meter = gpu_meter(&label, ratio, gpu.width - 2);
                     if let Some(b) = badge {
                         meter.spans[0].style = Style::default()
@@ -895,7 +898,7 @@ fn ingress_and_idle_turn() {
     r.aiops
         .push(json!({"host":"primary","active_work":2,"queued_work":3,"open_breakers":0}));
     r.gpus
-        .push(json!({"used_bytes":45*GIB,"total_bytes":61*GIB,"loom_cap_bytes":49*GIB}));
+        .push(json!({"used_bytes":48*GIB,"total_bytes":61*GIB,"loom_cap_bytes":55*GIB}));
     let h = History::from([("deep".into(), t)]);
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(240, 67)).unwrap();
     terminal

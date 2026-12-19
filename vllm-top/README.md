@@ -422,7 +422,9 @@ Overrides change gateway URLs only.
 
 GPU reads need Python 3 and noninteractive SSH with known host keys for
 remote hosts. Intel readings use xpu-smi and GT0 idle counters. AMD readings
-use DRM GTT and hwmon. The 49 GiB comparison uses system-wide GTT usage,
+use DRM GTT and hwmon. The Loom cap comparison reads the engine's live
+`server.resources.pools[].memory.retained.limit_bytes` from `/v1/status` and
+uses system-wide GTT usage,
 which includes other processes. The B65 memory size and expected MiniCPM5 geometry
 are configured constants. The gateways supply aggregate occupancy and
 Loom pool counts. The T5820 peer copy of Loom is excluded.

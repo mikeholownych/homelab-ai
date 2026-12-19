@@ -37,7 +37,7 @@ def fleet(tmp_path, monkeypatch):
     ssh.write_text("""#!/bin/sh
 case "$*" in
  *10.0.8.5*) echo '[{"memory":{"used_mib":{"tile_0":{"current":2048}}},"power":{"gpu_power_w":{"tile_0":{"current":41}}},"busy":35,"power_cap_w":42,"slots":[{"id":0,"used_tokens":32768,"capacity":65536},{"id":1,"used_tokens":0,"capacity":65536}]},{"memory":{"used_mib":{"tile_0":{"current":4096}}},"power":{"gpu_power_w":{"tile_0":{"current":50}}},"busy":20}]';;
- *) echo '[{"used":1073741824,"total":65868951552,"busy":0,"watts":18}]';;
+ *) echo '[{"used":1073741824,"total":65868951552,"busy":0,"watts":18,"loom_cap_bytes":59055800320}]';;
 esac
 """)
     ssh.chmod(0o700)
@@ -134,7 +134,7 @@ def test_cluster(fleet):
     assert loom["pool_resident_tokens"] == 42 and loom["kv_cache_usage"] is None
     arc, _, halo = data["gpus"]
     assert (arc["used_bytes"], arc["power_w"], arc["busy_percent"]) == (2**31, 41, 35)
-    assert halo["loom_cap_bytes"] == 49 * 2**30
+    assert halo["loom_cap_bytes"] == 59055800320
     assert halo["total_bytes"] == 65868951552 and halo["used_bytes"] == 2**30
 
 
@@ -214,7 +214,10 @@ def test_gpu_probe(monkeypatch, tmp_path, capsys):
         (sensors / "temp10_input").write_text("80000")
         (sensors / "temp10_crit").write_text("100000")
 
-    def stats(args, timeout):
+    def stats(args, timeout, **kwargs):
+        if args[0] == "curl":
+            return json.dumps({"server": {"resources": {"pools": [
+                {"memory": {"retained": {"limit_bytes": 59055800320}}}]}}})
         time.sleep(.07)
         return json.dumps({"pci_bdf": "bdf" + args[3]})
 
@@ -234,7 +237,8 @@ def test_gpu_probe(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(sys, "argv", [str(script), "amd"])
     runpy.run_path(str(script))
     assert json.loads(capsys.readouterr().out) == [
-        {"used": 1048576, "total": 65868951552, "busy": 17, "watts": 18}]
+        {"used": 1048576, "total": 65868951552, "busy": 17, "watts": 18,
+         "loom_cap_bytes": 59055800320}]
 
 
 def test_cluster_terminal_confirmation(fleet):
@@ -424,7 +428,7 @@ def test_decode_timing_routes_and_cap(fleet, tmp_path):
         f'aihost_inference_inter_token_latency_seconds_count{{worker_id="{DEEP}"}} 20\n'
     ).encode()
     ssh = tmp_path / "ssh"
-    ssh.write_text(ssh.read_text().replace("1073741824", str(45 * 2**30)))
+    ssh.write_text(ssh.read_text().replace("1073741824", str(48 * 2**30)))
     data = run()
     assert data["workers"][1]["decode_avg_tok_s"] == 80
     assert data["routing"][0]["other"] == 7
