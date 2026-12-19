@@ -66,11 +66,8 @@ fn on_host(i: usize, config: &FleetConfig) -> bool {
 // in argv, diagnostics or a URL. Bound the child even when the outer poll times out.
 fn probe(i: usize, config: &FleetConfig, script: &str) -> Result<Vec<u8>> {
     let mut cmd = Command::new("timeout");
-    // 3.0s hard bound with a 0.5s kill-after: an occasional slow SSH handshake no
-    // longer gets killed at the old 1.4s limit. Health/metrics/incidents are still
-    // collected on their own fast schedule; GPU falls back to the cached reading
-    // below when the probe misses the per-host window.
-    cmd.args(["-k", "0.5", "3.0"]);
+    // Bound the SSH child so a hung handshake cannot stall the per-host poll.
+    cmd.args(["-k", "1", "8"]);
     if on_host(i, config) {
         cmd.args(["sh", "-c", script]);
     } else {
@@ -564,7 +561,7 @@ fn publish(config: &FleetConfig, cli: Arc<Cli>, mut frames: Frames) -> Result<()
 }
 
 pub fn run(cli: Cli) -> Result<()> {
-    let (config, config_path) = fleet_config::load(cli.config.as_deref())?;
+    let (mut config, config_path) = fleet_config::load(cli.config.as_deref())?;
     if config_path.is_none() && cli.cluster {
         eprintln!(
             "vllm-top: no fleet.toml found; using built-in default fleet. \
@@ -572,6 +569,28 @@ pub fn run(cli: Cli) -> Result<()> {
              ~/.config/vllm-top/fleet.toml to customize hosts."
         );
     }
+    // --host name=ip_or_url overrides add/replace fleet hosts.
+    for override_str in &cli.host {
+        let (name, addr) = override_str
+            .split_once('=')
+            .ok_or_else(|| anyhow::anyhow!("--host requires name=addr format, got {override_str:?}"))?;
+        let name = name.trim();
+        let addr = addr.trim();
+        ensure!(!name.is_empty() && !addr.is_empty(), "empty --host name or address");
+        if let Some(existing) = config.hosts.iter_mut().find(|h| h.name == name) {
+            existing.address = addr.to_string();
+        } else {
+            config.hosts.push(fleet_config::FleetHost {
+                name: name.to_string(),
+                address: addr.to_string(),
+                ca_cert: None,
+                token_file: None,
+                workers: Vec::new(),
+                gpu_kind: "intel-slots".to_string(),
+            });
+        }
+    }
+    ensure!(!config.hosts.is_empty(), "fleet config defines no hosts");
     ensure!(
         cli.urls.is_empty()
             || (cli.urls.len() == 2

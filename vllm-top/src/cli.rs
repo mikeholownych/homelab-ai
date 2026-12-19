@@ -40,6 +40,9 @@ pub struct Cli {
     /// Fleet bearer credential file (supports {host}).
     #[arg(long, requires = "cluster")]
     pub token_file: Option<String>,
+    /// Add/override a fleet host as name=ip_or_url (repeatable). Requires --cluster.
+    #[arg(long, requires = "cluster", value_name = "HOST=ADDR")]
+    pub host: Vec<String>,
 
     /// Endpoint to monitor: a vLLM server URL (direct) or a Prometheus base URL.
     /// Repeat the flag to monitor several instances.
