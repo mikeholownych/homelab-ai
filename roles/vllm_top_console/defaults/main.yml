@@ -19,7 +19,12 @@ vllm_top_console_loom_instance_enabled: false
 vllm_top_console_loom_url: "http://127.0.0.1:18080"
 vllm_top_console_service: vllm-top-console.service
 # Minimum acceptable version; the play fails rather than installing something older.
-vllm_top_console_min_version: "1.2.4"
+vllm_top_console_min_version: "1.3.0"
+# Exact version pin; the build must report this version.
+vllm_top_console_version: "1.3.0"
+# Fleet configuration rendered to ~/.config/vllm-top/fleet.toml (0600) from inventory.
+vllm_top_console_fleet_toml: "/home/{{ vllm_top_console_user }}/.config/vllm-top/fleet.toml"
+vllm_top_console_fleet_hosts: []
 # Listening ports discovery never probes. The gateway's remote TLS listener only accepts remote clients; a local
 # plain-HTTP probe of it would be counted as a refused local-origin request on every scan.
 vllm_top_console_ignore_ports:
