@@ -2,7 +2,7 @@
   "assessment_id": "EPQ-1.0",
   "generated_at": "2026-12-18T00:00:00Z",
   "release_gate": "L3-ENTERPRISE-PRODUCTION-READY",
-  "release_manifest_digest": "9e5ee2b2c13e0657992c9bd484d795c04842e15fca715b2f9781d2c55164b271",
+  "release_manifest_digest": "71e0d4ac20252c9ab75718ba5f28c954ec1df5f0af1c3345e9f18dd07d8e18a4",
   "satisfied": 16,
   "schema_version": "1.0.0",
   "system_spec_digest": "b4cf84bff8fddd8d020747544497b9f0453c14c03ca83a0285cae4de2b6e62dd",

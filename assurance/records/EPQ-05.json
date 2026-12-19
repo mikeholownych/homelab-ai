@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Secrets, identity, access control and data-plane isolation are enforced, audited and tied to the authoritative specification.",
   "claim_id": "EPQ-05",
-  "config_digest": "ca09ebe5ff8ceab3ce406b12ca74896f6bffce14925e01c6165229098218c2fd",
+  "config_digest": "3ff0279afd5b384ee6f0d1d10e201297b59306979fe280f74e2d4e389f35cabd",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -23,7 +23,7 @@
       "evidence_id": "EPQ-05-E02",
       "path": "roles/vault_secrets/tasks/main.yml",
       "scope": "rendered-ansible",
-      "sha256": "2b4532c33be799284b62737bce0b93ab3abc98ee27bacd8877b2860e8be72a8a"
+      "sha256": "0457c68689032e057bc547a4c0c6d6a322b5073c3225de137638b00281d2f80c"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -91,15 +91,15 @@
       "evidence_id": "EPQ-05-E10",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "ea783499564eb8afd94f5b7cdf98f498b6fd0b71da322210c1fd00a96d35e127"
+      "sha256": "fdf064f0826ef6db943549f0d46dabccb0ba7277e495b5a35f5050b76e77c094"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-05-E11",
-      "path": "evidence/releases/aihost-wave5-obs-enterprise-ops-sha256-faf383d0e95164db67bdc5cac1f82929ee9d4ea0b7b91d8735bacb6e68a92835/release-manifest.json",
+      "path": "evidence/releases/aihost-wave6-quality-clean-sha256-561c13a1719e9388e04614fbf635ce89beb03fef90d84feb5a67c4cce32b4602/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "4ed364494919b58da740b5607cf26e5835f71c6e41601e9da972603efcb0b553"
+      "sha256": "daac848f2da054e5549555ff7b5ca6cebacf0b2b339236d78d989a8268887d3a"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -118,7 +118,7 @@
       "sha256": "7fb22810da58c3442c5cc22dfd9a524206118e7f6c54e568d1dc1bb5ac2a413e"
     }
   ],
-  "evidence_digest": "d0f7d03337a4f19fd5348b65846af199c06eec8d78b89061b66a6bbdb246a640",
+  "evidence_digest": "16f3e2349bb9ec2e039287ea048cc6c68c4af71cd11a92f08db9e4e3ac14d562",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -126,8 +126,8 @@
   },
   "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.\nScope: Single-Organization profile key custody and isolation: release trust anchor is public-only fingerprint sha256:c035e8cba4c51bad32dd9a22e53de743b3bf47dc81737b946efe83e222e40aa6, no private signing key tracked, rotation procedure documented; observability runtime secrets are 0600 root:root on tmpfs; access-control matrix is declared in spec and matches runtime scope constants and RBAC tests; isolated Vault restore/unseal verifies protected recovery custody without contacting production Vault.",
   "release": {
-    "commit": "c624c61b0807ea33a83735d77c549df3b9002782",
-    "release_manifest_digest": "9e5ee2b2c13e0657992c9bd484d795c04842e15fca715b2f9781d2c55164b271",
+    "commit": "0a476af3e2f17281248d1c306b430edb90e022f8",
+    "release_manifest_digest": "71e0d4ac20252c9ab75718ba5f28c954ec1df5f0af1c3345e9f18dd07d8e18a4",
     "system_spec_digest": "b4cf84bff8fddd8d020747544497b9f0453c14c03ca83a0285cae4de2b6e62dd",
     "version": "2026-12-18.1"
   },
@@ -198,7 +198,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "a163dca8f90761643e0cccd95f7029f7fa01772e7c284b1ce13984fc9236b392",
+    "verification_digest": "0419c41d9d54dfdf36fb8246a7973ef52539691b104e752a0b118eb220b7368b",
     "verifier": ".venv/bin/pytest tests/test_wave2_rbac.py tests/test_no_secrets.py tests/test_gateway_auth_hardening.py tests/test_vault_contract.py -q --tb=short"
   },
   "work_package": "EPQ-05"

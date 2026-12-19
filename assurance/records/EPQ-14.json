@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Change management gates deployment, rollout, rollback and recovery on signed provenance and assurance-case completeness.",
   "claim_id": "EPQ-14",
-  "config_digest": "ca09ebe5ff8ceab3ce406b12ca74896f6bffce14925e01c6165229098218c2fd",
+  "config_digest": "3ff0279afd5b384ee6f0d1d10e201297b59306979fe280f74e2d4e389f35cabd",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -63,7 +63,7 @@
       "evidence_id": "EPQ-14-E07",
       "path": "playbooks/candidate.yml",
       "scope": "rendered-ansible",
-      "sha256": "c0f88ee5c7807ece458b4e97c9047973e0780b26e4c3dd266618b35e423bf591"
+      "sha256": "a57d019fc317d349c31a0755ab99063cf11788607b19f2198da9097db1f56879"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -71,7 +71,7 @@
       "evidence_id": "EPQ-14-E08",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "ea783499564eb8afd94f5b7cdf98f498b6fd0b71da322210c1fd00a96d35e127"
+      "sha256": "fdf064f0826ef6db943549f0d46dabccb0ba7277e495b5a35f5050b76e77c094"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -95,18 +95,18 @@
       "evidence_id": "EPQ-14-E11",
       "path": "assurance/evidence/release-verifier-output.json",
       "scope": "ci",
-      "sha256": "6ffd357e41a1a5d0faec23efe0e14379b532e0f0743d46d08b99886c8b00a51e"
+      "sha256": "ce127e05232121e67bdf49224082f02e137bbc3d177817d45d8f00bb9aa0941c"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-14-E12",
-      "path": "evidence/releases/aihost-wave5-obs-enterprise-ops-sha256-faf383d0e95164db67bdc5cac1f82929ee9d4ea0b7b91d8735bacb6e68a92835/release-manifest.json",
+      "path": "evidence/releases/aihost-wave6-quality-clean-sha256-561c13a1719e9388e04614fbf635ce89beb03fef90d84feb5a67c4cce32b4602/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "4ed364494919b58da740b5607cf26e5835f71c6e41601e9da972603efcb0b553"
+      "sha256": "daac848f2da054e5549555ff7b5ca6cebacf0b2b339236d78d989a8268887d3a"
     }
   ],
-  "evidence_digest": "84e04c4b0dd6fe4b5df3a3d8283aa21cc4e87c7cd048b89a00afe887dc86bd4c",
+  "evidence_digest": "c9521183f15ceb260f31749a52afdac1faac6278e02954b75162336d1cda8ad8",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -114,8 +114,8 @@
   },
   "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.",
   "release": {
-    "commit": "c624c61b0807ea33a83735d77c549df3b9002782",
-    "release_manifest_digest": "9e5ee2b2c13e0657992c9bd484d795c04842e15fca715b2f9781d2c55164b271",
+    "commit": "0a476af3e2f17281248d1c306b430edb90e022f8",
+    "release_manifest_digest": "71e0d4ac20252c9ab75718ba5f28c954ec1df5f0af1c3345e9f18dd07d8e18a4",
     "system_spec_digest": "b4cf84bff8fddd8d020747544497b9f0453c14c03ca83a0285cae4de2b6e62dd",
     "version": "2026-12-18.1"
   },
@@ -183,7 +183,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "d9cf1f1f08cfa5f7a871ecd9e62ddc46d8de4dfca52f6312020db43e1b68b889",
+    "verification_digest": "e20d4995411c3511aeef362d2a4d7aaa333e6f93f0484708812df579ffbd19cb",
     "verifier": ".venv/bin/pytest tests/test_reconcile_reload_gates.py -q --tb=short"
   },
   "work_package": "EPQ-14"

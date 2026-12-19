@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Documentation and operational runbooks are generated from or verified against the authoritative specification without factual drift.",
   "claim_id": "EPQ-15",
-  "config_digest": "ca09ebe5ff8ceab3ce406b12ca74896f6bffce14925e01c6165229098218c2fd",
+  "config_digest": "3ff0279afd5b384ee6f0d1d10e201297b59306979fe280f74e2d4e389f35cabd",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -23,7 +23,7 @@
       "evidence_id": "EPQ-15-E02",
       "path": "docs/system-spec.md",
       "scope": "source",
-      "sha256": "f70192d8974d7834c2eb8cf8cfd2abf03d87f2f6a11502be811f46d8cf227bc3"
+      "sha256": "70595f05008cc7803bc240ec7a48504df74988fe61c506decc5dd364e240aea7"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -62,12 +62,12 @@
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-15-E07",
-      "path": "evidence/releases/aihost-wave5-obs-enterprise-ops-sha256-faf383d0e95164db67bdc5cac1f82929ee9d4ea0b7b91d8735bacb6e68a92835/release-manifest.json",
+      "path": "evidence/releases/aihost-wave6-quality-clean-sha256-561c13a1719e9388e04614fbf635ce89beb03fef90d84feb5a67c4cce32b4602/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "4ed364494919b58da740b5607cf26e5835f71c6e41601e9da972603efcb0b553"
+      "sha256": "daac848f2da054e5549555ff7b5ca6cebacf0b2b339236d78d989a8268887d3a"
     }
   ],
-  "evidence_digest": "fbfae243891b866781d441cffc5f3688c805d540dcb79843c98db456093a336a",
+  "evidence_digest": "b670c211819256afe2d816e0d74c3f261e9bbbf77eb481d8a8ea2148d9368262",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -75,8 +75,8 @@
   },
   "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.",
   "release": {
-    "commit": "c624c61b0807ea33a83735d77c549df3b9002782",
-    "release_manifest_digest": "9e5ee2b2c13e0657992c9bd484d795c04842e15fca715b2f9781d2c55164b271",
+    "commit": "0a476af3e2f17281248d1c306b430edb90e022f8",
+    "release_manifest_digest": "71e0d4ac20252c9ab75718ba5f28c954ec1df5f0af1c3345e9f18dd07d8e18a4",
     "system_spec_digest": "b4cf84bff8fddd8d020747544497b9f0453c14c03ca83a0285cae4de2b6e62dd",
     "version": "2026-12-18.1"
   },
@@ -144,7 +144,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "ed2bdf4c9ac9abdf0b69cb4974f6ff9513993e5c9292fded685797620befcb33",
+    "verification_digest": "321165054e77e9a8ad187bd885dcedbba9940a58329b924a7ce565fc46d59305",
     "verifier": ".venv/bin/pytest tests/test_documentation_contract.py -q --tb=short"
   },
   "work_package": "EPQ-15"

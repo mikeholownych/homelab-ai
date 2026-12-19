@@ -2,7 +2,7 @@
 
 - Release gate: `L3-ENTERPRISE-PRODUCTION-READY`
 - Satisfied: **16/16**
-- Release manifest digest: `9e5ee2b2c13e0657992c9bd484d795c04842e15fca715b2f9781d2c55164b271`
+- Release manifest digest: `71e0d4ac20252c9ab75718ba5f28c954ec1df5f0af1c3345e9f18dd07d8e18a4`
 - System spec digest: `b4cf84bff8fddd8d020747544497b9f0453c14c03ca83a0285cae4de2b6e62dd`
 - Generated at: `2026-12-18T00:00:00Z`
 
