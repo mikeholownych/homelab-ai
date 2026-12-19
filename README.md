@@ -31,7 +31,7 @@ The platform combines a unified OpenAI-compatible inference gateway, idempotent 
 
 - Metrics, logs and traces built from code: Grafana Alloy, VictoriaMetrics, vmalert, Alertmanager, Loki, Tempo and Grafana.
 - A six-dashboard Grafana IT Operations & SecOps suite covering appliance/GPU telemetry, inference performance, host and GPU health, observability stack health, SLO/executive posture and security/compliance.
-- `vllm-top` terminal console for live fleet/worker metrics and GPU/APU telemetry.
+- `vllm-top` v1.3.0 terminal console for live fleet/worker metrics and GPU/APU telemetry, configured via `fleet.toml`.
 - Closed-loop AIOps triage engine with bounded automated remediation, global action budgets, deploy-lease awareness, post-remediation health verification, episodic incident memory and predictive trend alerts.
 - Alert-to-runbook coverage with sanitized incident annotations and an explicit single-organization notification boundary.
 
@@ -247,7 +247,7 @@ The observability stack is deployed on `<observability-host>` and scrapes infere
 - Grafana Alloy -> VictoriaMetrics (metrics) and Loki (logs), with Tempo for traces and service graphs.
 - vmalert alerting/recording rules rendered from a single source template, Alertmanager routing to the authenticated gateway AIOps webhook, and synthetic canary/dead-man checks.
 - Six Grafana dashboards (IT Operations and SecOps): appliance/GPU overview, inference performance, host/GPU health, stack health, SLO executive and security compliance.
-- `vllm-top` terminal console for fleet and per-worker telemetry.
+- `vllm-top` v1.3.0 terminal console for fleet and per-worker telemetry.
 - Closed-loop AIOps incident triage with bounded remediation actions, deploy-lease awareness, health verification and episodic memory.
 
 See [`docs/observability.md`](docs/observability.md), [`docs/operations/epq11-single-org-notification-boundary.md`](docs/operations/epq11-single-org-notification-boundary.md) and [`docs/operations/gateway-tls-cert-renewal.md`](docs/operations/gateway-tls-cert-renewal.md).
