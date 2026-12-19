@@ -17,7 +17,9 @@
   poll: 5
   when:
     - not ansible_check_mode
-    - not observability_alertmanager_binary.stat.exists or observability_alertmanager_binary.stat.checksum != observability_alertmanager_binary_inner_sha256
+    - >-
+      not observability_alertmanager_binary.stat.exists or
+      observability_alertmanager_binary.stat.checksum != observability_alertmanager_binary_inner_sha256
 
 - name: Allocate temporary Alertmanager extraction directory
   ansible.builtin.tempfile:
@@ -26,7 +28,9 @@
   register: observability_alertmanager_extract_dir
   when:
     - not ansible_check_mode
-    - not observability_alertmanager_binary.stat.exists or observability_alertmanager_binary.stat.checksum != observability_alertmanager_binary_inner_sha256
+    - >-
+      not observability_alertmanager_binary.stat.exists or
+      observability_alertmanager_binary.stat.checksum != observability_alertmanager_binary_inner_sha256
 
 - name: Extract pinned Alertmanager archive
   ansible.builtin.unarchive:
@@ -36,11 +40,15 @@
   when:
     - not ansible_check_mode
     - observability_alertmanager_extract_dir.path is defined
-    - not observability_alertmanager_binary.stat.exists or observability_alertmanager_binary.stat.checksum != observability_alertmanager_binary_inner_sha256
+    - >-
+      not observability_alertmanager_binary.stat.exists or
+      observability_alertmanager_binary.stat.checksum != observability_alertmanager_binary_inner_sha256
 
 - name: Install pinned Alertmanager binary
   ansible.builtin.copy:
-    src: "{{ observability_alertmanager_extract_dir.path }}/alertmanager-{{ observability_alertmanager_version }}.linux-amd64/alertmanager"
+    src: >-
+      {{ observability_alertmanager_extract_dir.path }}/alertmanager-{{
+      observability_alertmanager_version }}.linux-amd64/alertmanager
     dest: "{{ observability_install_root }}/bin/alertmanager"
     remote_src: true
     owner: root
@@ -91,5 +99,7 @@
     name: aihost-observability-alertmanager.service
     daemon_reload: "{{ observability_alertmanager_unit.changed }}"
     enabled: true
-    state: "{{ 'restarted' if (observability_alertmanager_config.changed or observability_alertmanager_unit.changed) else 'started' }}"
+    state: >-
+      {{ 'restarted' if (observability_alertmanager_config.changed or
+      observability_alertmanager_unit.changed) else 'started' }}
   when: not ansible_check_mode

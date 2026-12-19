@@ -134,7 +134,9 @@
         that:
           - llama_cpp_container_workers == _candidate_merge.ansible_facts.llama_cpp_container_workers
           - orchestrator_gateway_workers == _candidate_merge.ansible_facts.orchestrator_gateway_workers
-          - orchestrator_gateway_model_aliases == _candidate_gateway_prune.ansible_facts.orchestrator_gateway_model_aliases
+          - >-
+            orchestrator_gateway_model_aliases ==
+            _candidate_gateway_prune.ansible_facts.orchestrator_gateway_model_aliases
           - orchestrator_gateway_routes == _candidate_gateway_prune.ansible_facts.orchestrator_gateway_routes
           - >-
             orchestrator_gateway_production_worker_count ==

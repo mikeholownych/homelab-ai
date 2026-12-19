@@ -1224,7 +1224,11 @@ observability_slos:
   alert_to_slo:
     AihostGatewayCertExpiringSoon: [gateway_availability]
     HRXLoomMetricsScrapeFailed: [gateway_availability, worker_failure_detection, mandatory_evidence_continuity]
-    HRXLoomMetricsDownWithGPUAllocation: [gateway_availability, worker_failure_detection, bounded_recovery, mandatory_evidence_continuity]
+    HRXLoomMetricsDownWithGPUAllocation:
+      - gateway_availability
+      - worker_failure_detection
+      - bounded_recovery
+      - mandatory_evidence_continuity
     HRXLoomGatewayCircuitBreakerOpen: [gateway_availability, worker_failure_detection, bounded_recovery]
     StrixHaloGTTNearSaturation: [gateway_availability, worker_failure_detection]
     HRXLoomMetricsScrapeStale: [gateway_availability, worker_failure_detection, mandatory_evidence_continuity]
@@ -1237,7 +1241,11 @@ observability_slos:
     AihostTargetDown: [gateway_availability, worker_failure_detection, bounded_recovery, mandatory_evidence_continuity]
     HostHighMemoryUsage: [gateway_availability, worker_failure_detection]
     HostRootDiskLow: [gateway_availability, worker_failure_detection]
-    AihostMetricsFileStale: [gateway_availability, worker_failure_detection, bounded_recovery, mandatory_evidence_continuity]
+    AihostMetricsFileStale:
+      - gateway_availability
+      - worker_failure_detection
+      - bounded_recovery
+      - mandatory_evidence_continuity
     AihostWorkerUnhealthy: [gateway_availability, worker_failure_detection, bounded_recovery]
     AihostWorkerEngineStatsMissing: [worker_failure_detection, mandatory_evidence_continuity]
     AihostInferenceErrorRatioHigh: [gateway_availability, worker_failure_detection, bounded_recovery]
@@ -1257,8 +1265,16 @@ observability_slos:
     AihostCircuitBreakerHalfOpen: [gateway_availability, worker_failure_detection, bounded_recovery]
     AihostCircuitBreakerFlapping: [gateway_availability, worker_failure_detection, bounded_recovery]
     AihostGpuIdlePowerHigh: [gateway_availability, worker_failure_detection]
-    AihostGatewayMetricsScrapeFailed: [gateway_availability, worker_failure_detection, bounded_recovery, mandatory_evidence_continuity]
-    AihostSyntheticCanaryStale: [gateway_availability, worker_failure_detection, bounded_recovery, mandatory_evidence_continuity]
+    AihostGatewayMetricsScrapeFailed:
+      - gateway_availability
+      - worker_failure_detection
+      - bounded_recovery
+      - mandatory_evidence_continuity
+    AihostSyntheticCanaryStale:
+      - gateway_availability
+      - worker_failure_detection
+      - bounded_recovery
+      - mandatory_evidence_continuity
     AIHostHighTTFTAnomaly: [worker_failure_detection, bounded_recovery]
     AIHostFrequentFailover: [worker_failure_detection, bounded_recovery]
     AihostInFlightFailoverSpike: [worker_failure_detection, bounded_recovery]
@@ -1321,7 +1337,12 @@ access_control_matrix:
       admin_endpoints: denied
     workload:
       scopes: [workload]
-      allowed_endpoints: [/v1/models, /v1/chat/completions, /v1/tokenize, /v1/responses, /v1/responses/compact]
+      allowed_endpoints:
+        - /v1/models
+        - /v1/chat/completions
+        - /v1/tokenize
+        - /v1/responses
+        - /v1/responses/compact
       worker_pinning: denied
       candidate_pinning: denied
       admin_endpoints: denied
@@ -1339,7 +1360,15 @@ access_control_matrix:
       admin_endpoints: denied
     admin:
       scopes: [admin]
-      allowed_endpoints: [/health, /metrics, /v1/models, /v1/chat/completions, /v1/responses, /admin/workers, /admin/reload, /admin/status]
+      allowed_endpoints:
+        - /health
+        - /metrics
+        - /v1/models
+        - /v1/chat/completions
+        - /v1/responses
+        - /admin/workers
+        - /admin/reload
+        - /admin/status
       worker_pinning: allowed
       candidate_pinning: denied
       admin_endpoints: allowed

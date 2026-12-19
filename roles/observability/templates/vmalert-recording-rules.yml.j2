@@ -2,833 +2,948 @@
 # Derived host-level metrics and active alerts are stored back in VictoriaMetrics.
 # Generated from roles/observability/templates/vmalert-recording-rules.yml.j2; do not edit on the host.
 {% raw %}
+---
 groups:
   - name: aihost_gateway_tls
     interval: 30s
     rules:
-    - alert: AihostGatewayCertExpiringSoon
-      expr: aihost_gateway_tls_not_after_seconds - time() < 30 * 86400 and aihost_gateway_tls_not_after_seconds
-        > 0
-      for: 5m
-      labels:
-        severity: warning
-        service: gateway
-      annotations:
-        summary: Gateway TLS certificate expires in less than 30 days
-        description: Gateway TLS certificate has {{ $value }} seconds remaining before
-          expiry; threshold is 30 days.
-        current_value: '{{ $value }}'
-        threshold: 30d
-        runbook_hint: Renew the gateway leaf certificate and reload aihost-orchestrator-gateway
+      - alert: AihostGatewayCertExpiringSoon
+        expr: aihost_gateway_tls_not_after_seconds - time() <
+          30 * 86400 and aihost_gateway_tls_not_after_seconds
+          > 0
+        for: 5m
+        labels:
+          severity: warning
+          service: gateway
+        annotations:
+          summary: Gateway TLS certificate expires in less than
+            30 days
+          description: Gateway TLS certificate has {{ $value }}
+            seconds remaining before expiry; threshold is 30 days.
+          current_value: '{{ $value }}'
+          threshold: 30d
+          runbook_hint: Renew the gateway leaf certificate and
+            reload aihost-orchestrator-gateway
   - name: aihost_host_synthesis
     interval: 15s
     rules:
-    - record: aihost:gpu_temperature_celsius:peak
-      expr: max by (instance, gpu) (aihost_gpu_temperature_celsius)
-    - record: aihost:gpu_thermal_severity:peak
-      expr: max by (instance) (aihost_gpu_thermal_severity)
-    - record: aihost:gpu_power_watts:total
-      expr: sum by (instance) (rate(aihost_gpu_energy_joules_total{domain="card"}[1m]))
-    - record: aihost:llama_model_file_cache_residency:ratio
-      expr: aihost_llama_model_file_cached_bytes / aihost_llama_model_file_size_bytes
-    - record: aihost:llama_worker_major_faults:rate5m
-      expr: rate(aihost_llama_worker_major_faults_total[5m])
-    - record: aihost:cpu_utilization:percent
-      expr: 100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[1m])))
-    - record: aihost:memory_utilization:percent
-      expr: 100 * (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes))
-    - record: aihost:engine_decode_tokens_per_second:rate5m
-      expr: rate(aihost_engine_generation_tokens_total[5m]) / (rate(aihost_engine_generation_seconds_total[5m])
-        > 0)
-    - record: aihost:engine_prompt_eval_tokens_per_second:rate5m
-      expr: rate(aihost_engine_prompt_tokens_total[5m]) / (rate(aihost_engine_prompt_seconds_total[5m])
-        > 0)
-    - record: aihost:engine_prefix_cache_hit_ratio:rate1h
-      expr: "sum by (worker_id, pool, engine) (rate(aihost_engine_prompt_tokens_cached_total[1h]))\n\
-        / ((sum by (worker_id, pool, engine) (rate(aihost_engine_prompt_tokens_cached_total[1h]))\n\
-        \    + sum by (worker_id, pool, engine) (rate(aihost_engine_prompt_tokens_total[1h])))\
-        \ > 0)"
-    - record: aihost:inference_completions:rate5m
-      expr: sum by (worker_id, outcome) (rate(aihost_inference_completions_total[5m]))
-    - record: aihost:inference_error_ratio:rate5m
-      expr: "(\n  sum by (instance, worker_id) (rate(aihost_inference_completions_total{outcome=~\"\
-        failed|timed_out\"}[5m]))\n  or (0 * sum by (instance, worker_id) (rate(aihost_inference_completions_total{outcome=\"\
-        completed\"}[5m])))\n)\n/ (sum by (instance, worker_id) (\n    rate(aihost_inference_completions_total{outcome=~\"\
-        completed|failed|timed_out\"}[5m])) > 0)"
-    - record: aihost:inference_duration_seconds:p50_5m
-      expr: histogram_quantile(0.5, sum by (pool, le) (rate(aihost_inference_duration_seconds_bucket[5m])))
-    - record: aihost:inference_duration_seconds:p95_5m
-      expr: histogram_quantile(0.95, sum by (pool, le) (rate(aihost_inference_duration_seconds_bucket[5m])))
-    - record: aihost:inference_tokens_estimated_share:rate1h
-      expr: "(\n  (sum(rate(aihost_inference_prompt_tokens_total{source=\"estimated\"\
-        }[1h])) or vector(0))\n  + (sum(rate(aihost_inference_completion_tokens_total{source=\"\
-        estimated\"}[1h])) or vector(0))\n)\n/ ((sum(rate(aihost_inference_prompt_tokens_total[1h]))\n\
-        \    + sum(rate(aihost_inference_completion_tokens_total[1h]))) > 0)"
-    - record: aihost:gpu_utilization_ratio:rate5m
-      expr: 'clamp(1 - rate(aihost_gpu_gt_idle_residency_seconds_total{gt="gt0"}[5m]),
-        0, 1)
-  
-        or (aihost_gpu_busy_percent / 100)'
-    - record: aihost:gpu_power_watts:rate5m
-      expr: 'sum by (gpu, instance) (rate(aihost_gpu_energy_joules_total{domain="card"}[5m]))
-  
-        or sum by (gpu, instance) (aihost_gpu_power_watts)'
-    - record: aihost:joules_per_generated_token_incl_idle:rate15m
-      expr: "sum by (worker_id, instance) (\n  sum by (instance, gpu) (rate(aihost_gpu_energy_joules_total{domain=\"\
-        card\"}[15m]))\n  * on (instance, gpu) group_left (worker_id)\n    max by (instance,\
-        \ gpu, worker_id) (aihost_worker_info))\n/ (sum by (worker_id, instance) (rate(aihost_engine_generation_tokens_total[15m]))\
-        \ > 0)"
-    - record: aihost:gpu_temperature_headroom_celsius:min
-      expr: min by (instance, gpu) (aihost_gpu_temperature_limit_celsius - on (instance,
-        gpu, bdf, sensor) aihost_gpu_temperature_celsius)
-    - record: aihost:gpu_vram_usage_ratio:ratio
-      expr: sum by (gpu, bdf, instance) (aihost_gpu_vram_used_bytes) / sum by (gpu,
-        bdf, instance) (aihost_gpu_vram_total_bytes > 0)
-    - record: aihost:moe_expert_cache_hit_ratio:rate5m
-      expr: "(sum by (instance, worker_id, model) (rate(homelab_ai_moe_expert_cache_hits_total[5m]))\
-        \ or (0 * sum by (instance, worker_id, model) (rate(homelab_ai_moe_expert_cache_misses_total[5m]))))\
-        \ / (sum by (instance, worker_id, model) (\n  rate(homelab_ai_moe_expert_cache_hits_total[5m])\n\
-        \  + rate(homelab_ai_moe_expert_cache_misses_total[5m])\n) > 0)"
-    - record: aihost:nvme_expert_read_latency_seconds:p95_5m
-      expr: "histogram_quantile(0.95,\n  sum by (instance, worker_id, role, model, le)\
-        \ (\n    rate(homelab_ai_nvme_expert_read_latency_seconds_bucket[5m])))"
-    - record: aihost:cpu_core_busy_ratio:rate5m
-      expr: 1 - rate(node_cpu_seconds_total{mode="idle"}[5m])
-    - record: aihost:cpu_busiest_core_ratio:rate5m
-      expr: max by (instance) (1 - rate(node_cpu_seconds_total{mode="idle"}[5m]))
+      - record: aihost:gpu_temperature_celsius:peak
+        expr: max by (instance, gpu) (aihost_gpu_temperature_celsius)
+      - record: aihost:gpu_thermal_severity:peak
+        expr: max by (instance) (aihost_gpu_thermal_severity)
+      - record: aihost:gpu_power_watts:total
+        expr: sum by (instance) (rate(aihost_gpu_energy_joules_total{domain="card"}[1m]))
+      - record: aihost:llama_model_file_cache_residency:ratio
+        expr: aihost_llama_model_file_cached_bytes / aihost_llama_model_file_size_bytes
+      - record: aihost:llama_worker_major_faults:rate5m
+        expr: rate(aihost_llama_worker_major_faults_total[5m])
+      - record: aihost:cpu_utilization:percent
+        expr: 100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[1m])))
+      - record: aihost:memory_utilization:percent
+        expr: 100 * (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes))
+      - record: aihost:engine_decode_tokens_per_second:rate5m
+        expr: rate(aihost_engine_generation_tokens_total[5m])
+          / (rate(aihost_engine_generation_seconds_total[5m])
+          > 0)
+      - record: aihost:engine_prompt_eval_tokens_per_second:rate5m
+        expr: rate(aihost_engine_prompt_tokens_total[5m]) / (rate(aihost_engine_prompt_seconds_total[5m])
+          > 0)
+      - record: aihost:engine_prefix_cache_hit_ratio:rate1h
+        expr: "sum by (worker_id, pool, engine) (rate(aihost_engine_prompt_tokens_cached_total[1h]))\n\
+          / ((sum by (worker_id, pool, engine) (rate(aihost_engine_prompt_tokens_cached_total[1h]))\n\
+          \    + sum by (worker_id, pool, engine) (rate(aihost_engine_prompt_tokens_total[1h])))\
+          \ > 0)"
+      - record: aihost:inference_completions:rate5m
+        expr: sum by (worker_id, outcome) (rate(aihost_inference_completions_total[5m]))
+      - record: aihost:inference_error_ratio:rate5m
+        expr: "(\n  sum by (instance, worker_id) (rate(aihost_inference_completions_total{outcome=~\"\
+          failed|timed_out\"}[5m]))\n  or (0 * sum by (instance,\
+          \ worker_id) (rate(aihost_inference_completions_total{outcome=\"\
+          completed\"}[5m])))\n)\n/ (sum by (instance, worker_id)\
+          \ (\n    rate(aihost_inference_completions_total{outcome=~\"\
+          completed|failed|timed_out\"}[5m])) > 0)"
+      - record: aihost:inference_duration_seconds:p50_5m
+        expr: histogram_quantile(0.5, sum by (pool, le) (rate(aihost_inference_duration_seconds_bucket[5m])))
+      - record: aihost:inference_duration_seconds:p95_5m
+        expr: histogram_quantile(0.95, sum by (pool, le) (rate(aihost_inference_duration_seconds_bucket[5m])))
+      - record: aihost:inference_tokens_estimated_share:rate1h
+        expr: "(\n  (sum(rate(aihost_inference_prompt_tokens_total{source=\"\
+          estimated\"}[1h])) or vector(0))\n  + (sum(rate(aihost_inference_completion_tokens_total{source=\"\
+          estimated\"}[1h])) or vector(0))\n)\n/ ((sum(rate(aihost_inference_prompt_tokens_total[1h]))\n\
+          \    + sum(rate(aihost_inference_completion_tokens_total[1h])))\
+          \ > 0)"
+      - record: aihost:gpu_utilization_ratio:rate5m
+        expr: 'clamp(1 - rate(aihost_gpu_gt_idle_residency_seconds_total{gt="gt0"}[5m]),
+          0, 1)
+
+          or (aihost_gpu_busy_percent / 100)'
+      - record: aihost:gpu_power_watts:rate5m
+        expr: 'sum by (gpu, instance) (rate(aihost_gpu_energy_joules_total{domain="card"}[5m]))
+
+          or sum by (gpu, instance) (aihost_gpu_power_watts)'
+      - record: aihost:joules_per_generated_token_incl_idle:rate15m
+        expr: "sum by (worker_id, instance) (\n  sum by (instance,\
+          \ gpu) (rate(aihost_gpu_energy_joules_total{domain=\"\
+          card\"}[15m]))\n  * on (instance, gpu) group_left (worker_id)\n\
+          \    max by (instance, gpu, worker_id) (aihost_worker_info))\n\
+          / (sum by (worker_id, instance) (rate(aihost_engine_generation_tokens_total[15m]))\
+          \ > 0)"
+      - record: aihost:gpu_temperature_headroom_celsius:min
+        expr: min by (instance, gpu) (aihost_gpu_temperature_limit_celsius
+          - on (instance, gpu, bdf, sensor) aihost_gpu_temperature_celsius)
+      - record: aihost:gpu_vram_usage_ratio:ratio
+        expr: sum by (gpu, bdf, instance) (aihost_gpu_vram_used_bytes)
+          / sum by (gpu, bdf, instance) (aihost_gpu_vram_total_bytes
+          > 0)
+      - record: aihost:moe_expert_cache_hit_ratio:rate5m
+        expr: "(sum by (instance, worker_id, model) (rate(homelab_ai_moe_expert_cache_hits_total[5m]))\
+          \ or (0 * sum by (instance, worker_id, model) (rate(homelab_ai_moe_expert_cache_misses_total[5m]))))\
+          \ / (sum by (instance, worker_id, model) (\n  rate(homelab_ai_moe_expert_cache_hits_total[5m])\n\
+          \  + rate(homelab_ai_moe_expert_cache_misses_total[5m])\n\
+          ) > 0)"
+      - record: aihost:nvme_expert_read_latency_seconds:p95_5m
+        expr: "histogram_quantile(0.95,\n  sum by (instance, worker_id,\
+          \ role, model, le) (\n    rate(homelab_ai_nvme_expert_read_latency_seconds_bucket[5m])))"
+      - record: aihost:cpu_core_busy_ratio:rate5m
+        expr: 1 - rate(node_cpu_seconds_total{mode="idle"}[5m])
+      - record: aihost:cpu_busiest_core_ratio:rate5m
+        expr: max by (instance) (1 - rate(node_cpu_seconds_total{mode="idle"}[5m]))
   - name: aihost_alerts
     interval: 15s
     rules:
-    - alert: HRXLoomMetricsScrapeFailed
-      expr: aihost_hrx_loom_metrics_scrape_success{instance="ai-ms-s1-max-01"} == 0
-      for: 1m
-      labels:
-        severity: critical
-        service: inference
-      annotations:
-        summary: HRX Loom metrics scrape failed on {{ $labels.instance }}
-        description: The local Loom textfile bridge is running but has not collected
-          a valid metrics payload for at least one minute.
-        current_value: '{{ $value }}'
-        threshold: '0'
-        runbook_hint: Check Loom /metrics endpoint and aihost-metrics on ai-ms-s1-max-01
-    - alert: HRXLoomMetricsDownWithGPUAllocation
-      expr: (aihost_hrx_loom_metrics_scrape_success{instance="ai-ms-s1-max-01"} == 0)
-        and on (instance) ((aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"}
-        or vector(0)) > 0)
-      for: 2m
-      labels:
-        severity: critical
-        service: inference
-      annotations:
-        summary: HRX Loom metrics are down while GPU memory remains allocated
-        description: The Loom metrics endpoint has failed for over two minutes while
-          the Strix Halo reports GPU/GTT allocation.
-        current_value: '{{ $value }}'
-        threshold: scrape success=0 and GPU ratio>0
-        runbook_hint: Inspect Loom process and node_exporter textfile bridge on ai-ms-s1-max-01
-    - alert: HRXLoomGatewayCircuitBreakerOpen
-      expr: aihost_circuit_breaker_state{target_type="worker",target_id="ms-s1-hrx-loom-qwen4"}
-        == 1
-      for: 1m
-      labels:
-        severity: critical
-        service: gateway
-      annotations:
-        summary: Qwen4 Loom gateway circuit breaker is open
-        description: The gateway circuit breaker for ms-s1-hrx-loom-qwen4 is open; its
-          configured trip threshold is five consecutive failures.
-        current_value: '{{ $value }}'
-        threshold: '1'
-        runbook_hint: Check Loom worker health, recent provider errors and circuit breaker
-          state
-    - alert: StrixHaloGTTNearSaturation
-      expr: aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"} > 0.94
-      for: 5m
-      labels:
-        severity: warning
-        service: inference
-      annotations:
-        summary: Strix Halo GTT allocation exceeds 94%
-        description: GPU/GTT allocation on {{ $labels.instance }} has remained above
-          94% for five minutes.
-        current_value: '{{ $value }}'
-        threshold: '0.94'
-        runbook_hint: Inspect Loom context/KV allocation and free GTT headroom before
-          OOM
-    - alert: HRXLoomMetricsScrapeStale
-      expr: time() - aihost_hrx_loom_metrics_scrape_timestamp_seconds{instance="ai-ms-s1-max-01"}
-        > 180
-      for: 1m
-      labels:
-        severity: warning
-        service: inference
-      annotations:
-        summary: HRX Loom metrics are stale on {{ $labels.instance }}
-        description: The latest local scrape-attempt timestamp is more than three minutes
-          old.
-        current_value: '{{ $value }}'
-        threshold: 180s
-        runbook_hint: Check aihost-metrics.timer and local Loom metrics bridge
-    - alert: HRXLoomMetricsBridgeMissing
-      expr: absent(aihost_hrx_loom_metrics_scrape_success{instance="ai-ms-s1-max-01"})
-      for: 3m
-      labels:
-        severity: critical
-        service: inference
-      annotations:
-        summary: HRX Loom metrics bridge is missing on ai-ms-s1-max-01
-        description: No Loom scrape status series has reached the central metrics store
-          for three minutes.
-        current_value: '{{ $value }}'
-        threshold: absent series
-        runbook_hint: Check node_exporter textfile path and Alloy scrape on ai-ms-s1-max-01
-    - alert: GPUTemperatureWarning
-      expr: max by (instance, gpu, sensor) (aihost_gpu_temperature_celsius) >= 75
-      for: 2m
-      labels:
-        severity: warning
-        service: gpu
-      annotations:
-        summary: "GPU {{ $labels.gpu }} sensor {{ $labels.sensor }} temperature warning\
-          \ ({{ $value }}\xB0C)"
-        description: "GPU {{ $labels.gpu }} sensor {{ $labels.sensor }} on {{ $labels.instance\
-          \ }} exceeded 75\xB0C for 2 minutes."
-        current_value: '{{ $value }}'
-        threshold: "75\xB0C"
-        runbook_hint: Inspect GPU workload and cooling; check thermal sensors
-    - alert: GPUTemperatureCritical
-      expr: max by (instance, gpu, sensor) (aihost_gpu_temperature_celsius) >= 85
-      for: 1m
-      labels:
-        severity: critical
-        service: gpu
-      annotations:
-        summary: "GPU {{ $labels.gpu }} sensor {{ $labels.sensor }} temperature CRITICAL\
-          \ ({{ $value }}\xB0C)"
-        description: "GPU {{ $labels.gpu }} sensor {{ $labels.sensor }} on {{ $labels.instance\
-          \ }} reached 85\xB0C critical threshold."
-        current_value: '{{ $value }}'
-        threshold: "85\xB0C"
-        runbook_hint: Imminent thermal throttling; reduce workload and inspect cooling
-    - alert: GPUThermalSeverityElevated
-      expr: aihost:gpu_thermal_severity:peak >= 1
-      for: 1m
-      labels:
-        severity: warning
-        service: gpu
-      annotations:
-        summary: GPU thermal severity elevated (level {{ $value }})
-        description: Kernel or driver reports elevated GPU thermal severity on {{ $labels.instance
-          }}.
-        current_value: '{{ $value }}'
-        threshold: '1'
-        runbook_hint: Check GPU temperatures and throttle status on the reported host
-    - alert: InferenceWorkerDown
-      expr: node_systemd_unit_state{name=~"aihost-(llama-gpu0|strata-worker)[.]service",
-        state="active"} == 0
-      for: 1m
-      labels:
-        severity: critical
-        service: inference
-      annotations:
-        summary: Inference worker {{ $labels.name }} is DOWN
-        description: Worker service {{ $labels.name }} is not in active state on {{
-          $labels.instance }}.
-        current_value: '{{ $value }}'
-        threshold: '1'
-        runbook_hint: Inspect worker unit, engine logs and drain state; restart through
-          managed recovery
-    - alert: OrchestratorGatewayDown
-      expr: node_systemd_unit_state{name="aihost-orchestrator-gateway.service", state="active"}
-        == 0
-      for: 1m
-      labels:
-        severity: critical
-        service: gateway
-      annotations:
-        summary: Orchestrator Gateway is DOWN
-        description: Authentication & routing gateway service is not active on {{ $labels.instance
-          }}.
-        current_value: '{{ $value }}'
-        threshold: '1'
-        runbook_hint: Check gateway service and activation recovery; verify workers
-          remain reachable
-    - alert: AihostTargetDown
-      expr: min by (instance, job) (up{job=~"aihost(_gateway)?"}) == 0
-      for: 1m
-      labels:
-        severity: critical
-        service: observability
-      annotations:
-        summary: aihost telemetry target is unreachable
-        description: Alloy cannot scrape node_exporter on aihost ({{ $labels.instance
-          }} job {{ $labels.job }}).
-        current_value: '{{ $value }}'
-        threshold: up==0
-        runbook_hint: Check node_exporter and network path to {{ $labels.instance }}
-    - alert: HostHighMemoryUsage
-      expr: aihost:memory_utilization:percent >= 92
-      for: 3m
-      labels:
-        severity: warning
-        service: host
-      annotations:
-        summary: Host memory utilization exceeds 92%
-        description: Host {{ $labels.instance }} memory utilization is {{ $value | printf
-          "%.1f" }}%.
-        current_value: '{{ $value }}'
-        threshold: 92%
-        runbook_hint: Inspect memory users, swap and GPU unified-memory pressure
-    - alert: HostRootDiskLow
-      expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})
-        * 100 < 15
-      for: 5m
-      labels:
-        severity: warning
-        service: host
-      annotations:
-        summary: Root filesystem space below 15%
-        description: Root filesystem free space on {{ $labels.instance }} is below 15%.
-        current_value: '{{ $value }}'
-        threshold: 15%
-        runbook_hint: Free disk space or expand the root filesystem
-    - alert: AihostMetricsFileStale
-      expr: time() - aihost_metrics_last_success_timestamp_seconds > 180 or (up{job="aihost"}
-        == 1 unless on (instance) aihost_metrics_last_success_timestamp_seconds)
-      for: 2m
-      labels:
-        severity: warning
-        service: observability
-      annotations:
-        summary: Host GPU and appliance telemetry has not refreshed for >3m
-        description: aihost-metrics.timer runs every minute; metrics timestamp is stale
-          (>180s) on {{ $labels.instance }}.
-        current_value: '{{ $value }}'
-        threshold: 180s
-        runbook_hint: Check aihost-metrics.timer/service and textfile path on {{ $labels.instance
-          }}
-    - alert: AihostWorkerUnhealthy
-      expr: aihost_worker_health_status == 0
-      for: 2m
-      labels:
-        severity: critical
-        service: inference
-      annotations:
-        summary: Worker {{ $labels.worker_id }} is reported unhealthy by the gateway
-        description: Gateway health check probes failed for worker {{ $labels.worker_id
-          }} on {{ $labels.instance }}.
-        current_value: '{{ $value }}'
-        threshold: '0'
-        runbook_hint: Inspect worker health, engine logs and watchdog recovery state
-    - alert: AihostWorkerEngineStatsMissing
-      expr: aihost_worker_health_status == 1 unless on (instance, worker_id) aihost_engine_requests_running
-      for: 5m
-      labels:
-        severity: warning
-        service: inference
-      annotations:
-        summary: Worker {{ $labels.worker_id }} is healthy but engine statistics are
-          missing
-        description: Engine stats are missing while worker {{ $labels.worker_id }} is
-          declared healthy.
-        current_value: '{{ $value }}'
-        threshold: missing series
-        runbook_hint: Check engine /metrics and gateway telemetry adapter for {{ $labels.worker_id
-          }}
-    - alert: AihostInferenceErrorRatioHigh
-      expr: 'aihost:inference_error_ratio:rate5m > 0.05
-  
-        and on (instance, worker_id) sum by (instance, worker_id) (rate(aihost_inference_completions_total[5m]))
-        > 0.01'
-      for: 10m
-      labels:
-        severity: warning
-        service: inference
-      annotations:
-        summary: More than 5% of requests to {{ $labels.worker_id }} are failing on
-          provider side
-        description: Provider error ratio exceeds 5% on {{ $labels.worker_id }} ({{
-          $labels.instance }}).
-        current_value: '{{ $value }}'
-        threshold: '0.05'
-        runbook_hint: Inspect provider errors, timeouts and worker health; check recent
-          deploy/runtime
-    - alert: AihostRequestsQueueingInEngine
-      expr: aihost_engine_requests_waiting > 0
-      for: 5m
-      labels:
-        severity: warning
-        service: inference
-      annotations:
-        summary: '{{ $labels.worker_id }} has sustained request queueing in engine'
-        description: Requests are waiting for an available engine slot on {{ $labels.worker_id
-          }}.
-        current_value: '{{ $value }}'
-        threshold: '>0'
-        runbook_hint: Check concurrency limits, inflight requests and worker responsiveness
-    - alert: AihostKvCacheNearFull
-      expr: aihost_engine_kv_cache_usage_ratio > 0.9
-      for: 10m
-      labels:
-        severity: warning
-        service: inference
-      annotations:
-        summary: '{{ $labels.worker_id }} context KV cache occupancy is above 90%'
-        description: Engine KV cache occupancy exceeded 90% for 10 minutes on {{ $labels.worker_id
-          }}.
-        current_value: '{{ $value }}'
-        threshold: '0.90'
-        runbook_hint: Inspect active context/token growth and KV cache headroom before
-          expansion
-    - alert: AihostGpuNearKernelTemperatureLimit
-      expr: aihost:gpu_temperature_headroom_celsius:min < 10
-      for: 2m
-      labels:
-        severity: critical
-        service: gpu
-      annotations:
-        summary: "GPU {{ $labels.gpu }} temperature headroom below 10\xB0C to kernel\
-          \ limit"
-        description: "GPU {{ $labels.gpu }} on {{ $labels.instance }} is within 10\xB0\
-          C of critical kernel shutdown threshold."
-        current_value: '{{ $value }}'
-        threshold: "10\xB0C"
-        runbook_hint: Reduce GPU load and inspect cooling immediately
-    - alert: AihostLocalAiDiskLow
-      expr: (node_filesystem_avail_bytes{mountpoint="/var/lib/local-ai"} / node_filesystem_size_bytes{mountpoint="/var/lib/local-ai"})
-        * 100 < 10
-      for: 10m
-      labels:
-        severity: warning
-        service: host
-      annotations:
-        summary: Model & cache storage /var/lib/local-ai below 10% free space
-        description: LVM volume free space on /var/lib/local-ai is below 10% on {{ $labels.instance
-          }}.
-        current_value: '{{ $value }}'
-        threshold: 10%
-        runbook_hint: Free model/cache storage or expand /var/lib/local-ai
-    - alert: AihostCircuitBreakerOpen
-      expr: aihost_circuit_breaker_state == 1
-      for: 1m
-      labels:
-        severity: critical
-        service: gateway
-      annotations:
-        summary: Circuit breaker for {{ $labels.target_type }} '{{ $labels.target_id
-          }}' has tripped to OPEN
-        description: Circuit breaker for target '{{ $labels.target_id }}' tripped to
-          OPEN state on {{ $labels.instance }}.
-        current_value: '{{ $value }}'
-        threshold: '1'
-        runbook_hint: Inspect provider failures and circuit breaker health for {{ $labels.target_id
-          }}
-    - alert: AihostHighGuardrailViolationRate
-      expr: rate(aihost_guardrail_violations_total[5m]) > 0.1
-      for: 2m
-      labels:
-        severity: warning
-        service: gateway
-      annotations:
-        summary: Anomalous rate of security guardrail or DLP secret violations detected
-        description: Guardrail violations exceed 0.1 events/s on {{ $labels.instance
-          }}.
-        current_value: '{{ $value }}'
-        threshold: 0.1/s
-        runbook_hint: Inspect guardrail violation types and client behavior; preserve
-          DLP handling
-    - alert: AihostStreamingSlowConsumerSpike
-      expr: sum by (instance, worker_id) (rate(aihost_streaming_slow_consumer_disconnects_total[5m]))
-        > 0.05
-      for: 2m
-      labels:
-        severity: warning
-        service: gateway
-      annotations:
-        summary: Anomalous rate of slow consumer disconnects on worker '{{ $labels.worker_id
-          }}'
-        description: Slow consumer disconnections exceed 0.05/s on worker '{{ $labels.worker_id
-          }}' ({{ $labels.instance }}).
-        current_value: '{{ $value }}'
-        threshold: 0.05/s
-        runbook_hint: Check client network/streaming consumers and worker SSE queue
-          backpressure
-    - alert: AihostEngineStalled
-      expr: max by (instance, worker_id, pool, engine) (aihost_engine_stalled_seconds)
-        > 30
-      for: 2m
-      labels:
-        severity: warning
-        service: inference
-      annotations:
-        summary: Worker {{ $labels.worker_id }} has active work with no token progress
-          for >30s
-        description: Engine stalled counter={{ $value }}s on {{ $labels.worker_id }}
-          ({{ $labels.instance }}); threshold=30s.
-        current_value: '{{ $value }}'
-        threshold: 30s
-        runbook_hint: Inspect engine logs and /admin/workers; watchdog restart threshold
-          is 120s
-    - alert: AihostEngineStalledCritical
-      expr: max by (instance, worker_id, pool, engine) (aihost_engine_stalled_seconds)
-        > 120
-      for: 1m
-      labels:
-        severity: critical
-        service: inference
-      annotations:
-        summary: Worker {{ $labels.worker_id }} stalled past 120s restart threshold
-        description: Engine stalled counter={{ $value }}s on {{ $labels.worker_id }}
-          ({{ $labels.instance }}); threshold=120s.
-        current_value: '{{ $value }}'
-        threshold: 120s
-        runbook_hint: Check worker recovery fence, engine logs and watchdog state
-    - alert: AihostGpuMemoryPressureWarning
-      expr: max by (instance, gpu, bdf) (aihost:gpu_vram_usage_ratio:ratio) > 0.92
-      for: 10m
-      labels:
-        severity: warning
-        service: inference
-      annotations:
-        summary: GPU {{ $labels.gpu }} memory/GTT pressure >92% on {{ $labels.instance
-          }}
-        description: GPU memory usage ratio={{ $value | printf "%.3f" }} on {{ $labels.instance
-          }} GPU {{ $labels.gpu }}; threshold=92%.
-        current_value: '{{ $value }}'
-        threshold: 92%
-        runbook_hint: Check worker KV/context growth, model residency and GTT headroom
-          before 64k expansion
-    - alert: AihostGpuMemoryPressureCritical
-      expr: max by (instance, gpu, bdf) (aihost:gpu_vram_usage_ratio:ratio) > 0.96
-      for: 5m
-      labels:
-        severity: critical
-        service: inference
-      annotations:
-        summary: GPU {{ $labels.gpu }} memory/GTT pressure >96% on {{ $labels.instance
-          }}
-        description: GPU memory usage ratio={{ $value | printf "%.3f" }} on {{ $labels.instance
-          }} GPU {{ $labels.gpu }}; threshold=96%.
-        current_value: '{{ $value }}'
-        threshold: 96%
-        runbook_hint: Reduce concurrent context/KV allocation before OOM or host swap
-          stall
-    - alert: AihostKvCachePressure
-      expr: max by (instance, worker_id, pool, engine) (aihost_engine_kv_cache_usage_ratio)
-        > 0.80
-      for: 5m
-      labels:
-        severity: warning
-        service: inference
-      annotations:
-        summary: Engine KV cache occupancy >80% on {{ $labels.worker_id }}
-        description: Engine KV occupancy={{ $value | printf "%.3f" }} on {{ $labels.worker_id
-          }} ({{ $labels.instance }}); threshold=0.80.
-        current_value: '{{ $value }}'
-        threshold: '0.80'
-        runbook_hint: Check context growth and 64k KV expansion headroom
-    - alert: HostMemoryPressureHigh
-      expr: '(aihost:memory_utilization:percent >= 85)
-  
-        or (rate(node_pressure_memory_waiting_seconds_total[5m]) > 0.05)'
-      for: 10m
-      labels:
-        severity: warning
-        service: host
-      annotations:
-        summary: Host {{ $labels.instance }} memory pressure elevated
-        description: Host memory utilization >=85% or memory PSI wait rate >0.05 on
-          {{ $labels.instance }}.
-        current_value: '{{ $value }}'
-        threshold: 85% or PSI>0.05
-        runbook_hint: Check swap, page-cache residency and GPU unified-memory pressure
-    - alert: AihostCircuitBreakerHalfOpen
-      expr: aihost_circuit_breaker_state == 0.5
-      for: 2m
-      labels:
-        severity: warning
-        service: gateway
-      annotations:
-        summary: Circuit breaker half-open for {{ $labels.target_type }} {{ $labels.target_id
-          }}
-        description: Circuit breaker for {{ $labels.target_id }} on {{ $labels.instance
-          }} is half-open.
-        current_value: '{{ $value }}'
-        threshold: '0.5'
-        runbook_hint: Inspect worker health probe failures and recovery ladder
-    - alert: AihostCircuitBreakerFlapping
-      expr: changes(aihost_circuit_breaker_state[15m]) >= 4
-      for: 2m
-      labels:
-        severity: warning
-        service: gateway
-      annotations:
-        summary: Circuit breaker is flapping for {{ $labels.target_type }} {{ $labels.target_id
-          }}
-        description: Circuit breaker for {{ $labels.target_id }} on {{ $labels.instance
-          }} changed state >=4 times in 15m.
-        current_value: '{{ $value }}'
-        threshold: '>=4 changes/15m'
-        runbook_hint: Check intermittent provider failures and probe stability
-    - alert: AihostGpuIdlePowerHigh
-      expr: "(\n  (aihost:gpu_power_watts:rate5m{instance=\"ai-5820-01\"} > 65)\n  or\
-        \ (aihost:gpu_power_watts:rate5m{instance=\"ai-ms-s1-max-01\"} > 40)\n)\nand\
-        \ on (instance) (sum by (instance) (aihost_engine_requests_running) == 0)"
-      for: 10m
-      labels:
-        severity: warning
-        service: gpu
-      annotations:
-        summary: GPU draws compute power while host is idle on {{ $labels.instance }}
-        description: 'GPU {{ $labels.gpu }} power={{ $value | printf "%.1f" }}W while
-          no active engine requests; thresholds: T5820=65W, MS-S1=40W.'
-        current_value: '{{ $value }}'
-        threshold: T5820 65W / MS-S1 40W
-        runbook_hint: Check leaked engine process, GPU driver state and worker active_run
-          metrics
-    - alert: AihostGatewayMetricsScrapeFailed
-      expr: aihost_gateway_metrics_scrape_success == 0 or (time() - aihost_gateway_metrics_last_success_timestamp_seconds
-        > 60) or (up{job="aihost"} == 1 unless on (instance) aihost_gateway_metrics_last_success_timestamp_seconds)
-      for: 2m
-      labels:
-        severity: warning
-        service: observability
-      annotations:
-        summary: Gateway metrics bridge failed or is stale on {{ $labels.instance }}
-        description: Gateway /metrics bridge scrape is failing or its timestamp is older
-          than 60s on {{ $labels.instance }}.
-        current_value: '{{ $value }}'
-        threshold: 60s or scrape_success=0
-        runbook_hint: Check aihost-gateway-metrics.timer, localhost gateway 8010 /metrics
-          auth and bridge logs
-    - alert: AihostSyntheticCanaryStale
-      expr: time() - max_over_time(aihost_synthetic_canary_last_success_timestamp_seconds[30m])
-        > 1200 or absent(aihost_synthetic_canary_last_success_timestamp_seconds)
-      for: 5m
-      labels:
-        severity: critical
-        service: observability
-      annotations:
-        summary: End-to-end synthetic canary has not succeeded in >20m
-        description: Canary last success is older than 20 minutes or its heartbeat metric
-          is absent.
-        current_value: '{{ $value }}'
-        threshold: 1200s
-        runbook_hint: Check controller aihost-synthetic-canary.timer/service and gateway
-          health
+      - alert: HRXLoomMetricsScrapeFailed
+        expr: aihost_hrx_loom_metrics_scrape_success{instance="ai-ms-s1-max-01"}
+          == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: inference
+        annotations:
+          summary: HRX Loom metrics scrape failed on {{ $labels.instance
+            }}
+          description: The local Loom textfile bridge is running
+            but has not collected a valid metrics payload for
+            at least one minute.
+          current_value: '{{ $value }}'
+          threshold: '0'
+          runbook_hint: Check Loom /metrics endpoint and aihost-metrics
+            on ai-ms-s1-max-01
+      - alert: HRXLoomMetricsDownWithGPUAllocation
+        expr: (aihost_hrx_loom_metrics_scrape_success{instance="ai-ms-s1-max-01"}
+          == 0) and on (instance) ((aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"}
+          or vector(0)) > 0)
+        for: 2m
+        labels:
+          severity: critical
+          service: inference
+        annotations:
+          summary: HRX Loom metrics are down while GPU memory
+            remains allocated
+          description: The Loom metrics endpoint has failed for
+            over two minutes while the Strix Halo reports GPU/GTT
+            allocation.
+          current_value: '{{ $value }}'
+          threshold: scrape success=0 and GPU ratio>0
+          runbook_hint: Inspect Loom process and node_exporter
+            textfile bridge on ai-ms-s1-max-01
+      - alert: HRXLoomGatewayCircuitBreakerOpen
+        expr: aihost_circuit_breaker_state{target_type="worker",target_id="ms-s1-hrx-loom-qwen4"}
+          == 1
+        for: 1m
+        labels:
+          severity: critical
+          service: gateway
+        annotations:
+          summary: Qwen4 Loom gateway circuit breaker is open
+          description: The gateway circuit breaker for ms-s1-hrx-loom-qwen4
+            is open; its configured trip threshold is five consecutive
+            failures.
+          current_value: '{{ $value }}'
+          threshold: '1'
+          runbook_hint: Check Loom worker health, recent provider
+            errors and circuit breaker state
+      - alert: StrixHaloGTTNearSaturation
+        expr: aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"}
+          > 0.94
+        for: 5m
+        labels:
+          severity: warning
+          service: inference
+        annotations:
+          summary: Strix Halo GTT allocation exceeds 94%
+          description: GPU/GTT allocation on {{ $labels.instance
+            }} has remained above 94% for five minutes.
+          current_value: '{{ $value }}'
+          threshold: '0.94'
+          runbook_hint: Inspect Loom context/KV allocation and
+            free GTT headroom before OOM
+      - alert: HRXLoomMetricsScrapeStale
+        expr: time() - aihost_hrx_loom_metrics_scrape_timestamp_seconds{instance="ai-ms-s1-max-01"}
+          > 180
+        for: 1m
+        labels:
+          severity: warning
+          service: inference
+        annotations:
+          summary: HRX Loom metrics are stale on {{ $labels.instance
+            }}
+          description: The latest local scrape-attempt timestamp
+            is more than three minutes old.
+          current_value: '{{ $value }}'
+          threshold: 180s
+          runbook_hint: Check aihost-metrics.timer and local Loom
+            metrics bridge
+      - alert: HRXLoomMetricsBridgeMissing
+        expr: absent(aihost_hrx_loom_metrics_scrape_success{instance="ai-ms-s1-max-01"})
+        for: 3m
+        labels:
+          severity: critical
+          service: inference
+        annotations:
+          summary: HRX Loom metrics bridge is missing on ai-ms-s1-max-01
+          description: No Loom scrape status series has reached
+            the central metrics store for three minutes.
+          current_value: '{{ $value }}'
+          threshold: absent series
+          runbook_hint: Check node_exporter textfile path and
+            Alloy scrape on ai-ms-s1-max-01
+      - alert: GPUTemperatureWarning
+        expr: max by (instance, gpu, sensor) (aihost_gpu_temperature_celsius)
+          >= 75
+        for: 2m
+        labels:
+          severity: warning
+          service: gpu
+        annotations:
+          summary: GPU {{ $labels.gpu }} sensor {{ $labels.sensor
+            }} temperature warning ({{ $value }}°C)
+          description: GPU {{ $labels.gpu }} sensor {{ $labels.sensor
+            }} on {{ $labels.instance }} exceeded 75°C for 2 minutes.
+          current_value: '{{ $value }}'
+          threshold: 75°C
+          runbook_hint: Inspect GPU workload and cooling; check
+            thermal sensors
+      - alert: GPUTemperatureCritical
+        expr: max by (instance, gpu, sensor) (aihost_gpu_temperature_celsius)
+          >= 85
+        for: 1m
+        labels:
+          severity: critical
+          service: gpu
+        annotations:
+          summary: GPU {{ $labels.gpu }} sensor {{ $labels.sensor
+            }} temperature CRITICAL ({{ $value }}°C)
+          description: GPU {{ $labels.gpu }} sensor {{ $labels.sensor
+            }} on {{ $labels.instance }} reached 85°C critical
+            threshold.
+          current_value: '{{ $value }}'
+          threshold: 85°C
+          runbook_hint: Imminent thermal throttling; reduce workload
+            and inspect cooling
+      - alert: GPUThermalSeverityElevated
+        expr: aihost:gpu_thermal_severity:peak >= 1
+        for: 1m
+        labels:
+          severity: warning
+          service: gpu
+        annotations:
+          summary: GPU thermal severity elevated (level {{ $value
+            }})
+          description: Kernel or driver reports elevated GPU thermal
+            severity on {{ $labels.instance }}.
+          current_value: '{{ $value }}'
+          threshold: '1'
+          runbook_hint: Check GPU temperatures and throttle status
+            on the reported host
+      - alert: InferenceWorkerDown
+        expr: node_systemd_unit_state{name=~"aihost-(llama-gpu0|strata-worker)[.]service",
+          state="active"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: inference
+        annotations:
+          summary: Inference worker {{ $labels.name }} is DOWN
+          description: Worker service {{ $labels.name }} is not
+            in active state on {{ $labels.instance }}.
+          current_value: '{{ $value }}'
+          threshold: '1'
+          runbook_hint: Inspect worker unit, engine logs and drain
+            state; restart through managed recovery
+      - alert: OrchestratorGatewayDown
+        expr: node_systemd_unit_state{name="aihost-orchestrator-gateway.service",
+          state="active"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: gateway
+        annotations:
+          summary: Orchestrator Gateway is DOWN
+          description: Authentication & routing gateway service
+            is not active on {{ $labels.instance }}.
+          current_value: '{{ $value }}'
+          threshold: '1'
+          runbook_hint: Check gateway service and activation recovery;
+            verify workers remain reachable
+      - alert: AihostTargetDown
+        expr: min by (instance, job) (up{job=~"aihost(_gateway)?"})
+          == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: observability
+        annotations:
+          summary: aihost telemetry target is unreachable
+          description: Alloy cannot scrape node_exporter on aihost
+            ({{ $labels.instance }} job {{ $labels.job }}).
+          current_value: '{{ $value }}'
+          threshold: up==0
+          runbook_hint: Check node_exporter and network path to
+            {{ $labels.instance }}
+      - alert: HostHighMemoryUsage
+        expr: aihost:memory_utilization:percent >= 92
+        for: 3m
+        labels:
+          severity: warning
+          service: host
+        annotations:
+          summary: Host memory utilization exceeds 92%
+          description: Host {{ $labels.instance }} memory utilization
+            is {{ $value | printf "%.1f" }}%.
+          current_value: '{{ $value }}'
+          threshold: 92%
+          runbook_hint: Inspect memory users, swap and GPU unified-memory
+            pressure
+      - alert: HostRootDiskLow
+        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})
+          * 100 < 15
+        for: 5m
+        labels:
+          severity: warning
+          service: host
+        annotations:
+          summary: Root filesystem space below 15%
+          description: Root filesystem free space on {{ $labels.instance
+            }} is below 15%.
+          current_value: '{{ $value }}'
+          threshold: 15%
+          runbook_hint: Free disk space or expand the root filesystem
+      - alert: AihostMetricsFileStale
+        expr: time() - aihost_metrics_last_success_timestamp_seconds
+          > 180 or (up{job="aihost"} == 1 unless on (instance)
+          aihost_metrics_last_success_timestamp_seconds)
+        for: 2m
+        labels:
+          severity: warning
+          service: observability
+        annotations:
+          summary: Host GPU and appliance telemetry has not refreshed
+            for >3m
+          description: aihost-metrics.timer runs every minute;
+            metrics timestamp is stale (>180s) on {{ $labels.instance
+            }}.
+          current_value: '{{ $value }}'
+          threshold: 180s
+          runbook_hint: Check aihost-metrics.timer/service and
+            textfile path on {{ $labels.instance }}
+      - alert: AihostWorkerUnhealthy
+        expr: aihost_worker_health_status == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: inference
+        annotations:
+          summary: Worker {{ $labels.worker_id }} is reported
+            unhealthy by the gateway
+          description: Gateway health check probes failed for
+            worker {{ $labels.worker_id }} on {{ $labels.instance
+            }}.
+          current_value: '{{ $value }}'
+          threshold: '0'
+          runbook_hint: Inspect worker health, engine logs and
+            watchdog recovery state
+      - alert: AihostWorkerEngineStatsMissing
+        expr: aihost_worker_health_status == 1 unless on (instance,
+          worker_id) aihost_engine_requests_running
+        for: 5m
+        labels:
+          severity: warning
+          service: inference
+        annotations:
+          summary: Worker {{ $labels.worker_id }} is healthy but
+            engine statistics are missing
+          description: Engine stats are missing while worker {{
+            $labels.worker_id }} is declared healthy.
+          current_value: '{{ $value }}'
+          threshold: missing series
+          runbook_hint: Check engine /metrics and gateway telemetry
+            adapter for {{ $labels.worker_id }}
+      - alert: AihostInferenceErrorRatioHigh
+        expr: 'aihost:inference_error_ratio:rate5m > 0.05
+
+          and on (instance, worker_id) sum by (instance, worker_id)
+          (rate(aihost_inference_completions_total[5m])) > 0.01'
+        for: 10m
+        labels:
+          severity: warning
+          service: inference
+        annotations:
+          summary: More than 5% of requests to {{ $labels.worker_id
+            }} are failing on provider side
+          description: Provider error ratio exceeds 5% on {{ $labels.worker_id
+            }} ({{ $labels.instance }}).
+          current_value: '{{ $value }}'
+          threshold: '0.05'
+          runbook_hint: Inspect provider errors, timeouts and
+            worker health; check recent deploy/runtime
+      - alert: AihostRequestsQueueingInEngine
+        expr: aihost_engine_requests_waiting > 0
+        for: 5m
+        labels:
+          severity: warning
+          service: inference
+        annotations:
+          summary: '{{ $labels.worker_id }} has sustained request
+            queueing in engine'
+          description: Requests are waiting for an available engine
+            slot on {{ $labels.worker_id }}.
+          current_value: '{{ $value }}'
+          threshold: '>0'
+          runbook_hint: Check concurrency limits, inflight requests
+            and worker responsiveness
+      - alert: AihostKvCacheNearFull
+        expr: aihost_engine_kv_cache_usage_ratio > 0.9
+        for: 10m
+        labels:
+          severity: warning
+          service: inference
+        annotations:
+          summary: '{{ $labels.worker_id }} context KV cache occupancy
+            is above 90%'
+          description: Engine KV cache occupancy exceeded 90%
+            for 10 minutes on {{ $labels.worker_id }}.
+          current_value: '{{ $value }}'
+          threshold: '0.90'
+          runbook_hint: Inspect active context/token growth and
+            KV cache headroom before expansion
+      - alert: AihostGpuNearKernelTemperatureLimit
+        expr: aihost:gpu_temperature_headroom_celsius:min < 10
+        for: 2m
+        labels:
+          severity: critical
+          service: gpu
+        annotations:
+          summary: GPU {{ $labels.gpu }} temperature headroom
+            below 10°C to kernel limit
+          description: GPU {{ $labels.gpu }} on {{ $labels.instance
+            }} is within 10°C of critical kernel shutdown threshold.
+          current_value: '{{ $value }}'
+          threshold: 10°C
+          runbook_hint: Reduce GPU load and inspect cooling immediately
+      - alert: AihostLocalAiDiskLow
+        expr: (node_filesystem_avail_bytes{mountpoint="/var/lib/local-ai"}
+          / node_filesystem_size_bytes{mountpoint="/var/lib/local-ai"})
+          * 100 < 10
+        for: 10m
+        labels:
+          severity: warning
+          service: host
+        annotations:
+          summary: Model & cache storage /var/lib/local-ai below
+            10% free space
+          description: LVM volume free space on /var/lib/local-ai
+            is below 10% on {{ $labels.instance }}.
+          current_value: '{{ $value }}'
+          threshold: 10%
+          runbook_hint: Free model/cache storage or expand /var/lib/local-ai
+      - alert: AihostCircuitBreakerOpen
+        expr: aihost_circuit_breaker_state == 1
+        for: 1m
+        labels:
+          severity: critical
+          service: gateway
+        annotations:
+          summary: Circuit breaker for {{ $labels.target_type
+            }} '{{ $labels.target_id }}' has tripped to OPEN
+          description: Circuit breaker for target '{{ $labels.target_id
+            }}' tripped to OPEN state on {{ $labels.instance }}.
+          current_value: '{{ $value }}'
+          threshold: '1'
+          runbook_hint: Inspect provider failures and circuit
+            breaker health for {{ $labels.target_id }}
+      - alert: AihostHighGuardrailViolationRate
+        expr: rate(aihost_guardrail_violations_total[5m]) > 0.1
+        for: 2m
+        labels:
+          severity: warning
+          service: gateway
+        annotations:
+          summary: Anomalous rate of security guardrail or DLP
+            secret violations detected
+          description: Guardrail violations exceed 0.1 events/s
+            on {{ $labels.instance }}.
+          current_value: '{{ $value }}'
+          threshold: 0.1/s
+          runbook_hint: Inspect guardrail violation types and
+            client behavior; preserve DLP handling
+      - alert: AihostStreamingSlowConsumerSpike
+        expr: sum by (instance, worker_id) (rate(aihost_streaming_slow_consumer_disconnects_total[5m]))
+          > 0.05
+        for: 2m
+        labels:
+          severity: warning
+          service: gateway
+        annotations:
+          summary: Anomalous rate of slow consumer disconnects
+            on worker '{{ $labels.worker_id }}'
+          description: Slow consumer disconnections exceed 0.05/s
+            on worker '{{ $labels.worker_id }}' ({{ $labels.instance
+            }}).
+          current_value: '{{ $value }}'
+          threshold: 0.05/s
+          runbook_hint: Check client network/streaming consumers
+            and worker SSE queue backpressure
+      - alert: AihostEngineStalled
+        expr: max by (instance, worker_id, pool, engine) (aihost_engine_stalled_seconds)
+          > 30
+        for: 2m
+        labels:
+          severity: warning
+          service: inference
+        annotations:
+          summary: Worker {{ $labels.worker_id }} has active work
+            with no token progress for >30s
+          description: Engine stalled counter={{ $value }}s on
+            {{ $labels.worker_id }} ({{ $labels.instance }});
+            threshold=30s.
+          current_value: '{{ $value }}'
+          threshold: 30s
+          runbook_hint: Inspect engine logs and /admin/workers;
+            watchdog restart threshold is 120s
+      - alert: AihostEngineStalledCritical
+        expr: max by (instance, worker_id, pool, engine) (aihost_engine_stalled_seconds)
+          > 120
+        for: 1m
+        labels:
+          severity: critical
+          service: inference
+        annotations:
+          summary: Worker {{ $labels.worker_id }} stalled past
+            120s restart threshold
+          description: Engine stalled counter={{ $value }}s on
+            {{ $labels.worker_id }} ({{ $labels.instance }});
+            threshold=120s.
+          current_value: '{{ $value }}'
+          threshold: 120s
+          runbook_hint: Check worker recovery fence, engine logs
+            and watchdog state
+      - alert: AihostGpuMemoryPressureWarning
+        expr: max by (instance, gpu, bdf) (aihost:gpu_vram_usage_ratio:ratio)
+          > 0.92
+        for: 10m
+        labels:
+          severity: warning
+          service: inference
+        annotations:
+          summary: GPU {{ $labels.gpu }} memory/GTT pressure >92%
+            on {{ $labels.instance }}
+          description: GPU memory usage ratio={{ $value | printf
+            "%.3f" }} on {{ $labels.instance }} GPU {{ $labels.gpu
+            }}; threshold=92%.
+          current_value: '{{ $value }}'
+          threshold: 92%
+          runbook_hint: Check worker KV/context growth, model
+            residency and GTT headroom before 64k expansion
+      - alert: AihostGpuMemoryPressureCritical
+        expr: max by (instance, gpu, bdf) (aihost:gpu_vram_usage_ratio:ratio)
+          > 0.96
+        for: 5m
+        labels:
+          severity: critical
+          service: inference
+        annotations:
+          summary: GPU {{ $labels.gpu }} memory/GTT pressure >96%
+            on {{ $labels.instance }}
+          description: GPU memory usage ratio={{ $value | printf
+            "%.3f" }} on {{ $labels.instance }} GPU {{ $labels.gpu
+            }}; threshold=96%.
+          current_value: '{{ $value }}'
+          threshold: 96%
+          runbook_hint: Reduce concurrent context/KV allocation
+            before OOM or host swap stall
+      - alert: AihostKvCachePressure
+        expr: max by (instance, worker_id, pool, engine) (aihost_engine_kv_cache_usage_ratio)
+          > 0.80
+        for: 5m
+        labels:
+          severity: warning
+          service: inference
+        annotations:
+          summary: Engine KV cache occupancy >80% on {{ $labels.worker_id
+            }}
+          description: Engine KV occupancy={{ $value | printf
+            "%.3f" }} on {{ $labels.worker_id }} ({{ $labels.instance
+            }}); threshold=0.80.
+          current_value: '{{ $value }}'
+          threshold: '0.80'
+          runbook_hint: Check context growth and 64k KV expansion
+            headroom
+      - alert: HostMemoryPressureHigh
+        expr: '(aihost:memory_utilization:percent >= 85)
+
+          or (rate(node_pressure_memory_waiting_seconds_total[5m])
+          > 0.05)'
+        for: 10m
+        labels:
+          severity: warning
+          service: host
+        annotations:
+          summary: Host {{ $labels.instance }} memory pressure
+            elevated
+          description: Host memory utilization >=85% or memory
+            PSI wait rate >0.05 on {{ $labels.instance }}.
+          current_value: '{{ $value }}'
+          threshold: 85% or PSI>0.05
+          runbook_hint: Check swap, page-cache residency and GPU
+            unified-memory pressure
+      - alert: AihostCircuitBreakerHalfOpen
+        expr: aihost_circuit_breaker_state == 0.5
+        for: 2m
+        labels:
+          severity: warning
+          service: gateway
+        annotations:
+          summary: Circuit breaker half-open for {{ $labels.target_type
+            }} {{ $labels.target_id }}
+          description: Circuit breaker for {{ $labels.target_id
+            }} on {{ $labels.instance }} is half-open.
+          current_value: '{{ $value }}'
+          threshold: '0.5'
+          runbook_hint: Inspect worker health probe failures and
+            recovery ladder
+      - alert: AihostCircuitBreakerFlapping
+        expr: changes(aihost_circuit_breaker_state[15m]) >= 4
+        for: 2m
+        labels:
+          severity: warning
+          service: gateway
+        annotations:
+          summary: Circuit breaker is flapping for {{ $labels.target_type
+            }} {{ $labels.target_id }}
+          description: Circuit breaker for {{ $labels.target_id
+            }} on {{ $labels.instance }} changed state >=4 times
+            in 15m.
+          current_value: '{{ $value }}'
+          threshold: '>=4 changes/15m'
+          runbook_hint: Check intermittent provider failures and
+            probe stability
+      - alert: AihostGpuIdlePowerHigh
+        expr: "(\n  (aihost:gpu_power_watts:rate5m{instance=\"\
+          ai-5820-01\"} > 65)\n  or (aihost:gpu_power_watts:rate5m{instance=\"\
+          ai-ms-s1-max-01\"} > 40)\n)\nand on (instance) (sum\
+          \ by (instance) (aihost_engine_requests_running) ==\
+          \ 0)"
+        for: 10m
+        labels:
+          severity: warning
+          service: gpu
+        annotations:
+          summary: GPU draws compute power while host is idle
+            on {{ $labels.instance }}
+          description: 'GPU {{ $labels.gpu }} power={{ $value
+            | printf "%.1f" }}W while no active engine requests;
+            thresholds: T5820=65W, MS-S1=40W.'
+          current_value: '{{ $value }}'
+          threshold: T5820 65W / MS-S1 40W
+          runbook_hint: Check leaked engine process, GPU driver
+            state and worker active_run metrics
+      - alert: AihostGatewayMetricsScrapeFailed
+        expr: aihost_gateway_metrics_scrape_success == 0 or (time()
+          - aihost_gateway_metrics_last_success_timestamp_seconds
+          > 60) or (up{job="aihost"} == 1 unless on (instance)
+          aihost_gateway_metrics_last_success_timestamp_seconds)
+        for: 2m
+        labels:
+          severity: warning
+          service: observability
+        annotations:
+          summary: Gateway metrics bridge failed or is stale on
+            {{ $labels.instance }}
+          description: Gateway /metrics bridge scrape is failing
+            or its timestamp is older than 60s on {{ $labels.instance
+            }}.
+          current_value: '{{ $value }}'
+          threshold: 60s or scrape_success=0
+          runbook_hint: Check aihost-gateway-metrics.timer, localhost
+            gateway 8010 /metrics auth and bridge logs
+      - alert: AihostSyntheticCanaryStale
+        expr: time() - max_over_time(aihost_synthetic_canary_last_success_timestamp_seconds[30m])
+          > 1200 or absent(aihost_synthetic_canary_last_success_timestamp_seconds)
+        for: 5m
+        labels:
+          severity: critical
+          service: observability
+        annotations:
+          summary: End-to-end synthetic canary has not succeeded
+            in >20m
+          description: Canary last success is older than 20 minutes
+            or its heartbeat metric is absent.
+          current_value: '{{ $value }}'
+          threshold: 1200s
+          runbook_hint: Check controller aihost-synthetic-canary.timer/service
+            and gateway health
   - name: aihost_aiops
     interval: 30s
     rules:
-    - record: aihost:ttft_seconds:p95
-      expr: '(histogram_quantile(0.95, sum by (instance, model, le) (rate(aihost_ttft_seconds_bucket[5m])))
-        >= 0)
-  
-        or sum by (instance, model) (0 * aihost_worker_info) or on() vector(0)'
-    - record: aihost:failover_clamp:rate5m
-      expr: '(sum by (instance)
-  
-        (rate(aihost_auto_route_selections_total{reason=~"inflight_failover|eligible_fallback"}[5m])
-  
-        or rate(aihost_max_tokens_clamped_total[5m])))
-  
-        or sum by (instance) (0 * aihost_worker_info) or on() vector(0)'
-    - record: aihost:itl_seconds:p95_5m
-      expr: "histogram_quantile(0.95,\n  sum by (instance, worker_id, le) (\n    rate(aihost_inference_inter_token_latency_seconds_bucket[5m])))"
-    - record: aihost:itl_seconds:p50_5m
-      expr: "histogram_quantile(0.50,\n  sum by (instance, worker_id, le) (\n    rate(aihost_inference_inter_token_latency_seconds_bucket[5m])))"
-    - record: aihost:inflight_failover:rate5m
-      expr: "sum by (instance) (\n  rate(aihost_auto_route_selections_total{reason=\"\
-        inflight_failover\"}[5m]))"
-    - alert: AIHostHighTTFTAnomaly
-      expr: "aihost:ttft_seconds:p95\n  > clamp_min(1.5 * avg_over_time(aihost:ttft_seconds:p95[1h]\
-        \ offset 5m), 0.5)\nand aihost:ttft_seconds:p95 > 0.5\nand on(instance, model)\
-        \ sum by (instance, model) (increase(aihost_ttft_seconds_count[5m])) >= 10"
-      for: 5m
-      labels:
-        severity: warning
-        service: gateway
-      annotations:
-        summary: TTFT p95 degraded above baseline on {{ $labels.instance }} / {{ $labels.model
-          }}
-        description: TTFT p95={{ $value | printf "%.3f" }}s; floor=0.500s; baseline
-          multiplier=1.5 on {{ $labels.instance }} {{ $labels.model }}.
-        current_value: '{{ $value }}'
-        threshold: 0.500s and 1.5x hourly baseline
-        runbook_hint: Check prompt queueing, prefill pressure, expert streaming and
-          gateway scheduler
-    - alert: AIHostFrequentFailover
-      expr: aihost:failover_clamp:rate5m > 0.05
-      for: 5m
-      labels:
-        severity: warning
-        service: gateway
-      annotations:
-        summary: More than three fallback or token clamp events per minute
-        description: Fallback or token clamp rate={{ $value | printf "%.3f" }}/s on
-          {{ $labels.instance }}; threshold=0.050/s.
-        current_value: '{{ $value }}'
-        threshold: 0.05/s
-        runbook_hint: Check primary worker health, failover reasons and token limits
-    - alert: AihostInFlightFailoverSpike
-      expr: aihost:inflight_failover:rate5m > 0.05
-      for: 5m
-      labels:
-        severity: warning
-        service: gateway
-      annotations:
-        summary: Inflight failover events >3/min on {{ $labels.instance }}
-        description: Inflight failover rate={{ $value | printf "%.3f" }}/s on {{ $labels.instance
-          }}; threshold=0.050/s.
-        current_value: '{{ $value }}'
-        threshold: 0.05/s
-        runbook_hint: Check primary worker health, circuit breaker state and reservation
-          cancellations
-    - alert: AihostITLDegradation
-      expr: 'aihost:itl_seconds:p95_5m > 0.25
-  
-        and on(instance, worker_id) sum by (instance, worker_id) (rate(aihost_inference_inter_token_latency_seconds_count[5m]))
-        > 0.01'
-      for: 10m
-      labels:
-        severity: warning
-        service: gateway
-      annotations:
-        summary: ITL p95 >250ms on {{ $labels.worker_id }}
-        description: ITL p95={{ $value | printf "%.3f" }}s on {{ $labels.worker_id }}
-          ({{ $labels.instance }}); threshold=0.250s.
-        current_value: '{{ $value }}'
-        threshold: 0.25s
-        runbook_hint: Check worker decode latency, queueing, PCIe/NVMe expert streaming
-          and slow clients
-    - alert: AihostITLJitterHigh
-      expr: '(aihost:itl_seconds:p95_5m - aihost:itl_seconds:p50_5m) > 0.20
-  
-        and on(instance, worker_id) sum by (instance, worker_id) (rate(aihost_inference_inter_token_latency_seconds_count[5m]))
-        > 0.01'
-      for: 10m
-      labels:
-        severity: warning
-        service: gateway
-      annotations:
-        summary: ITL jitter >200ms on {{ $labels.worker_id }}
-        description: ITL p95-p50={{ $value | printf "%.3f" }}s on {{ $labels.worker_id
-          }} ({{ $labels.instance }}); threshold=0.200s.
-        current_value: '{{ $value }}'
-        threshold: 0.20s
-        runbook_hint: Check scheduler contention, page-cache faults and storage stalls
-    - alert: AIHostGPUMemoryExhaustionPredicted
-      expr: '((predict_linear(aihost:gpu_vram_usage_ratio:ratio{instance="ai-5820-01"}[2h],
-        21600) or vector(0)) >= 1.0)
-  
-        and deriv(aihost:gpu_vram_usage_ratio:ratio{instance="ai-5820-01"}[2h]) > 0
-  
-        and count_over_time(aihost:gpu_vram_usage_ratio:ratio{instance="ai-5820-01"}[2h])
-        >= 120
-  
-        and min_over_time(aihost:gpu_vram_usage_ratio:ratio{instance="ai-5820-01"}[2h])
-        > 0.05'
-      for: 15m
-      labels:
-        severity: warning
-        service: inference
-      annotations:
-        summary: ai-5820-01 GPU VRAM usage projected to reach 100% within six hours
-        description: GPU VRAM projection={{ $value | printf "%.3f" }} on ai-5820-01;
-          threshold=1.0 in 6h.
-        current_value: '{{ $value }}'
-        threshold: 1.0 in 6h
-        runbook_hint: Check memory growth and KV/model allocation before OOM
-    - alert: AIHostGTTHeadroomPredicted
-      expr: '((predict_linear(aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"}[2h],
-        21600) or vector(0)) >= 0.9)
-  
-        and deriv(aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"}[2h])
-        > 0
-  
-        and count_over_time(aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"}[2h])
-        >= 120
-  
-        and min_over_time(aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"}[2h])
-        > 0.05'
-      for: 15m
-      labels:
-        severity: warning
-        service: inference
-      annotations:
-        summary: ai-ms-s1-max-01 GTT usage projected to reach 90% within six hours
-        description: GTT projection={{ $value | printf "%.3f" }} on ai-ms-s1-max-01;
-          threshold=0.9 in 6h.
-        current_value: '{{ $value }}'
-        threshold: 0.9 in 6h
-        runbook_hint: Inspect Loom pool/context growth and GTT headroom
-    - alert: AIHostRapidMemoryClimb
-      expr: '((deriv(aihost:gpu_vram_usage_ratio:ratio[30m]) or vector(0)) * 1800 >
-        0.10)
-  
-        and count_over_time(aihost:gpu_vram_usage_ratio:ratio[30m]) >= 60'
-      for: 5m
-      labels:
-        severity: warning
-        service: inference
-      annotations:
-        summary: GPU VRAM or GTT usage rising by more than 10 percentage points per
-          30 minutes
-        description: VRAM/GTT climb={{ $value | printf "%.3f" }} on {{ $labels.instance
-          }} GPU {{ $labels.gpu }}; threshold=0.10/30m.
-        current_value: '{{ $value }}'
-        threshold: 0.10 per 30m
-        runbook_hint: Check memory leak or request context growth
+      - record: aihost:ttft_seconds:p95
+        expr: '(histogram_quantile(0.95, sum by (instance, model,
+          le) (rate(aihost_ttft_seconds_bucket[5m]))) >= 0)
+
+          or sum by (instance, model) (0 * aihost_worker_info)
+          or on() vector(0)'
+      - record: aihost:failover_clamp:rate5m
+        expr: '(sum by (instance)
+
+          (rate(aihost_auto_route_selections_total{reason=~"inflight_failover|eligible_fallback"}[5m])
+
+          or rate(aihost_max_tokens_clamped_total[5m])))
+
+          or sum by (instance) (0 * aihost_worker_info) or on()
+          vector(0)'
+      - record: aihost:itl_seconds:p95_5m
+        expr: "histogram_quantile(0.95,\n  sum by (instance, worker_id,\
+          \ le) (\n    rate(aihost_inference_inter_token_latency_seconds_bucket[5m])))"
+      - record: aihost:itl_seconds:p50_5m
+        expr: "histogram_quantile(0.50,\n  sum by (instance, worker_id,\
+          \ le) (\n    rate(aihost_inference_inter_token_latency_seconds_bucket[5m])))"
+      - record: aihost:inflight_failover:rate5m
+        expr: "sum by (instance) (\n  rate(aihost_auto_route_selections_total{reason=\"\
+          inflight_failover\"}[5m]))"
+      - alert: AIHostHighTTFTAnomaly
+        expr: "aihost:ttft_seconds:p95\n  > clamp_min(1.5 * avg_over_time(aihost:ttft_seconds:p95[1h]\
+          \ offset 5m), 0.5)\nand aihost:ttft_seconds:p95 > 0.5\n\
+          and on(instance, model) sum by (instance, model) (increase(aihost_ttft_seconds_count[5m]))\
+          \ >= 10"
+        for: 5m
+        labels:
+          severity: warning
+          service: gateway
+        annotations:
+          summary: TTFT p95 degraded above baseline on {{ $labels.instance
+            }} / {{ $labels.model }}
+          description: TTFT p95={{ $value | printf "%.3f" }}s;
+            floor=0.500s; baseline multiplier=1.5 on {{ $labels.instance
+            }} {{ $labels.model }}.
+          current_value: '{{ $value }}'
+          threshold: 0.500s and 1.5x hourly baseline
+          runbook_hint: Check prompt queueing, prefill pressure,
+            expert streaming and gateway scheduler
+      - alert: AIHostFrequentFailover
+        expr: aihost:failover_clamp:rate5m > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          service: gateway
+        annotations:
+          summary: More than three fallback or token clamp events
+            per minute
+          description: Fallback or token clamp rate={{ $value
+            | printf "%.3f" }}/s on {{ $labels.instance }}; threshold=0.050/s.
+          current_value: '{{ $value }}'
+          threshold: 0.05/s
+          runbook_hint: Check primary worker health, failover
+            reasons and token limits
+      - alert: AihostInFlightFailoverSpike
+        expr: aihost:inflight_failover:rate5m > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          service: gateway
+        annotations:
+          summary: Inflight failover events >3/min on {{ $labels.instance
+            }}
+          description: Inflight failover rate={{ $value | printf
+            "%.3f" }}/s on {{ $labels.instance }}; threshold=0.050/s.
+          current_value: '{{ $value }}'
+          threshold: 0.05/s
+          runbook_hint: Check primary worker health, circuit breaker
+            state and reservation cancellations
+      - alert: AihostITLDegradation
+        expr: 'aihost:itl_seconds:p95_5m > 0.25
+
+          and on(instance, worker_id) sum by (instance, worker_id)
+          (rate(aihost_inference_inter_token_latency_seconds_count[5m]))
+          > 0.01'
+        for: 10m
+        labels:
+          severity: warning
+          service: gateway
+        annotations:
+          summary: ITL p95 >250ms on {{ $labels.worker_id }}
+          description: ITL p95={{ $value | printf "%.3f" }}s on
+            {{ $labels.worker_id }} ({{ $labels.instance }});
+            threshold=0.250s.
+          current_value: '{{ $value }}'
+          threshold: 0.25s
+          runbook_hint: Check worker decode latency, queueing,
+            PCIe/NVMe expert streaming and slow clients
+      - alert: AihostITLJitterHigh
+        expr: '(aihost:itl_seconds:p95_5m - aihost:itl_seconds:p50_5m)
+          > 0.20
+
+          and on(instance, worker_id) sum by (instance, worker_id)
+          (rate(aihost_inference_inter_token_latency_seconds_count[5m]))
+          > 0.01'
+        for: 10m
+        labels:
+          severity: warning
+          service: gateway
+        annotations:
+          summary: ITL jitter >200ms on {{ $labels.worker_id }}
+          description: ITL p95-p50={{ $value | printf "%.3f" }}s
+            on {{ $labels.worker_id }} ({{ $labels.instance }});
+            threshold=0.200s.
+          current_value: '{{ $value }}'
+          threshold: 0.20s
+          runbook_hint: Check scheduler contention, page-cache
+            faults and storage stalls
+      - alert: AIHostGPUMemoryExhaustionPredicted
+        expr: '((predict_linear(aihost:gpu_vram_usage_ratio:ratio{instance="ai-5820-01"}[2h],
+          21600) or vector(0)) >= 1.0)
+
+          and deriv(aihost:gpu_vram_usage_ratio:ratio{instance="ai-5820-01"}[2h])
+          > 0
+
+          and count_over_time(aihost:gpu_vram_usage_ratio:ratio{instance="ai-5820-01"}[2h])
+          >= 120
+
+          and min_over_time(aihost:gpu_vram_usage_ratio:ratio{instance="ai-5820-01"}[2h])
+          > 0.05'
+        for: 15m
+        labels:
+          severity: warning
+          service: inference
+        annotations:
+          summary: ai-5820-01 GPU VRAM usage projected to reach
+            100% within six hours
+          description: GPU VRAM projection={{ $value | printf
+            "%.3f" }} on ai-5820-01; threshold=1.0 in 6h.
+          current_value: '{{ $value }}'
+          threshold: 1.0 in 6h
+          runbook_hint: Check memory growth and KV/model allocation
+            before OOM
+      - alert: AIHostGTTHeadroomPredicted
+        expr: '((predict_linear(aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"}[2h],
+          21600) or vector(0)) >= 0.9)
+
+          and deriv(aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"}[2h])
+          > 0
+
+          and count_over_time(aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"}[2h])
+          >= 120
+
+          and min_over_time(aihost:gpu_vram_usage_ratio:ratio{instance="ai-ms-s1-max-01"}[2h])
+          > 0.05'
+        for: 15m
+        labels:
+          severity: warning
+          service: inference
+        annotations:
+          summary: ai-ms-s1-max-01 GTT usage projected to reach
+            90% within six hours
+          description: GTT projection={{ $value | printf "%.3f"
+            }} on ai-ms-s1-max-01; threshold=0.9 in 6h.
+          current_value: '{{ $value }}'
+          threshold: 0.9 in 6h
+          runbook_hint: Inspect Loom pool/context growth and GTT
+            headroom
+      - alert: AIHostRapidMemoryClimb
+        expr: '((deriv(aihost:gpu_vram_usage_ratio:ratio[30m])
+          or vector(0)) * 1800 > 0.10)
+
+          and count_over_time(aihost:gpu_vram_usage_ratio:ratio[30m])
+          >= 60'
+        for: 5m
+        labels:
+          severity: warning
+          service: inference
+        annotations:
+          summary: GPU VRAM or GTT usage rising by more than 10
+            percentage points per 30 minutes
+          description: VRAM/GTT climb={{ $value | printf "%.3f"
+            }} on {{ $labels.instance }} GPU {{ $labels.gpu }};
+            threshold=0.10/30m.
+          current_value: '{{ $value }}'
+          threshold: 0.10 per 30m
+          runbook_hint: Check memory leak or request context growth
   - name: aihost_predictive_trends
     interval: 30s
     rules:
-    - alert: AihostKvCacheExhaustionPredicted
-      expr: >
-        predict_linear(aihost_engine_kv_cache_usage_ratio[15m], 1800) > 0.90
-        and on (instance, worker_id)
-        max by (instance, worker_id) (aihost_engine_requests_running) > 0
-      for: 10m
-      labels:
-        severity: warning
-        service: inference
-        class: predictive_warning
-      annotations:
-        summary: KV cache on {{ $labels.worker_id }} predicted to exhaust within 30 minutes
-        description: KV cache usage predicts >90% saturation within 30 minutes on {{ $labels.worker_id }} ({{ $labels.instance }}) while active_run > 0; projection={{ $value | printf "%.3f" }}.
-        current_value: '{{ $value }}'
-        threshold: '0.90 in 30m'
-        runbook_hint: Diagnostic only; inspect context growth, active sessions and KV-cache headroom
-    - alert: AihostGpuMemoryLeakPredicted
-      expr: >
-        predict_linear(aihost:gpu_vram_usage_ratio:ratio[30m], 3600) > 0.94
-      for: 15m
-      labels:
-        severity: warning
-        service: inference
-        class: predictive_warning
-      annotations:
-        summary: GPU memory leak predicted on {{ $labels.instance }} GPU {{ $labels.gpu }}
-        description: GPU VRAM/GTT projection={{ $value | printf "%.3f" }} on {{ $labels.instance }} GPU {{ $labels.gpu }}; threshold=0.94 in 1h (critical threshold 0.96).
-        current_value: '{{ $value }}'
-        threshold: '0.94 in 1h'
-        runbook_hint: Diagnostic only; inspect VRAM/GTT creep and long-lived worker allocations
-    - alert: AihostDecodeThroughputDegradation
-      expr: >
-        avg_over_time(aihost:engine_decode_tokens_per_second:rate5m[10m])
-        < (1 - 0.35) * avg_over_time(aihost:engine_decode_tokens_per_second:rate5m[1h] offset 10m)
-        and on (instance, worker_id)
-        max by (instance, worker_id) (aihost_engine_requests_running) > 0
-      for: 10m
-      labels:
-        severity: warning
-        service: inference
-        class: predictive_warning
-      annotations:
-        summary: Decode throughput on {{ $labels.worker_id }} dropped >35% below rolling baseline
-        description: Current 10m average decode tokens/s={{ $value | printf "%.1f" }} on {{ $labels.worker_id }} ({{ $labels.instance }}) is more than 35% below its rolling hourly baseline while active_run > 0.
-        current_value: '{{ $value }}'
-        threshold: '35% below rolling baseline'
-        runbook_hint: Diagnostic only; inspect thermal/clock throttling, queueing and worker logs
+      - alert: AihostKvCacheExhaustionPredicted
+        expr: 'predict_linear(aihost_engine_kv_cache_usage_ratio[15m],
+          1800) > 0.90 and on (instance, worker_id) max by (instance,
+          worker_id) (aihost_engine_requests_running) > 0
+
+          '
+        for: 10m
+        labels:
+          severity: warning
+          service: inference
+          class: predictive_warning
+        annotations:
+          summary: KV cache on {{ $labels.worker_id }} predicted
+            to exhaust within 30 minutes
+          description: KV cache usage predicts >90% saturation
+            within 30 minutes on {{ $labels.worker_id }} ({{ $labels.instance
+            }}) while active_run > 0; projection={{ $value | printf
+            "%.3f" }}.
+          current_value: '{{ $value }}'
+          threshold: 0.90 in 30m
+          runbook_hint: Diagnostic only; inspect context growth,
+            active sessions and KV-cache headroom
+      - alert: AihostGpuMemoryLeakPredicted
+        expr: 'predict_linear(aihost:gpu_vram_usage_ratio:ratio[30m],
+          3600) > 0.94
+
+          '
+        for: 15m
+        labels:
+          severity: warning
+          service: inference
+          class: predictive_warning
+        annotations:
+          summary: GPU memory leak predicted on {{ $labels.instance
+            }} GPU {{ $labels.gpu }}
+          description: GPU VRAM/GTT projection={{ $value | printf
+            "%.3f" }} on {{ $labels.instance }} GPU {{ $labels.gpu
+            }}; threshold=0.94 in 1h (critical threshold 0.96).
+          current_value: '{{ $value }}'
+          threshold: 0.94 in 1h
+          runbook_hint: Diagnostic only; inspect VRAM/GTT creep
+            and long-lived worker allocations
+      - alert: AihostDecodeThroughputDegradation
+        expr: 'avg_over_time(aihost:engine_decode_tokens_per_second:rate5m[10m])
+          < (1 - 0.35) * avg_over_time(aihost:engine_decode_tokens_per_second:rate5m[1h]
+          offset 10m) and on (instance, worker_id) max by (instance,
+          worker_id) (aihost_engine_requests_running) > 0
+
+          '
+        for: 10m
+        labels:
+          severity: warning
+          service: inference
+          class: predictive_warning
+        annotations:
+          summary: Decode throughput on {{ $labels.worker_id }}
+            dropped >35% below rolling baseline
+          description: Current 10m average decode tokens/s={{
+            $value | printf "%.1f" }} on {{ $labels.worker_id
+            }} ({{ $labels.instance }}) is more than 35% below
+            its rolling hourly baseline while active_run > 0.
+          current_value: '{{ $value }}'
+          threshold: 35% below rolling baseline
+          runbook_hint: Diagnostic only; inspect thermal/clock
+            throttling, queueing and worker logs
 {% endraw %}
 {% if observability_vllm_recording_rules_enabled | bool %}
   - name: aihost_per_tuning_profile

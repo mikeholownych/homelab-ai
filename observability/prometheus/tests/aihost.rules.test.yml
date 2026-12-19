@@ -35,11 +35,14 @@ tests:
   - name: error ratio preserves instance and counts provider failures while ignoring caller faults
     interval: 1m
     input_series:
-      - series: 'aihost_inference_completions_total{instance="h",worker_id="w1",outcome="completed",failure_class="none"}'
+      - series: "aihost_inference_completions_total{instance=\"h\",worker_id=\"w1\",outcome=\"completed\",\
+                  failure_class=\"none\"}"
         values: '0+540x20'
-      - series: 'aihost_inference_completions_total{instance="h",worker_id="w1",outcome="failed",failure_class="provider"}'
+      - series: "aihost_inference_completions_total{instance=\"h\",worker_id=\"w1\",outcome=\"failed\",\
+                  failure_class=\"provider\"}"
         values: '0+60x20'
-      - series: 'aihost_inference_completions_total{instance="h",worker_id="w1",outcome="rejected",failure_class="invalid_request"}'
+      - series: "aihost_inference_completions_total{instance=\"h\",worker_id=\"w1\",outcome=\"rejected\",\
+                  failure_class=\"invalid_request\"}"
         values: '0+6000x20'
     promql_expr_test:
       - expr: aihost:inference_error_ratio:rate5m
@@ -51,9 +54,11 @@ tests:
   - name: a healthy worker with traffic and no failures reads an error ratio of 0, an idle one has no sample
     interval: 1m
     input_series:
-      - series: 'aihost_inference_completions_total{instance="h",worker_id="w1",outcome="completed",failure_class="none"}'
+      - series: "aihost_inference_completions_total{instance=\"h\",worker_id=\"w1\",outcome=\"completed\",\
+                  failure_class=\"none\"}"
         values: '0+9x20'
-      - series: 'aihost_inference_completions_total{instance="h",worker_id="w2",outcome="completed",failure_class="none"}'
+      - series: "aihost_inference_completions_total{instance=\"h\",worker_id=\"w2\",outcome=\"completed\",\
+                  failure_class=\"none\"}"
         values: '5+0x20'
     promql_expr_test:
       - expr: aihost:inference_error_ratio:rate5m
@@ -289,7 +294,13 @@ tests:
       - eval_time: 4m
         alertname: AihostEngineStalled
         exp_alerts:
-          - exp_labels: {severity: warning, service: inference, instance: h, worker_id: w1, pool: deep, engine: llama.cpp}
+          - exp_labels:
+              severity: warning
+              service: inference
+              instance: h
+              worker_id: w1
+              pool: deep
+              engine: llama.cpp
             exp_annotations:
               summary: "Worker w1 has active work with no token progress for >30s"
               description: "Engine stalled counter=40s on w1 (h); threshold=30s."
@@ -450,7 +461,9 @@ tests:
           - exp_labels: {severity: warning, service: inference, class: predictive_warning, instance: h, worker_id: w1}
             exp_annotations:
               summary: "KV cache on w1 predicted to exhaust within 30 minutes"
-              description: "KV cache usage predicts >90% saturation within 30 minutes on w1 (h) while active_run > 0; projection=1.360."
+              description: >-
+                KV cache usage predicts >90% saturation within 30 minutes on w1 (h) while active_run > 0;
+                projection=1.360.
               current_value: "1.36"
               threshold: "0.90 in 30m"
               runbook_hint: "Diagnostic only; inspect context growth, active sessions and KV-cache headroom"
@@ -479,7 +492,13 @@ tests:
       - eval_time: 20m
         alertname: AihostGpuMemoryLeakPredicted
         exp_alerts:
-          - exp_labels: {severity: warning, service: inference, class: predictive_warning, instance: h, gpu: "0", bdf: "0000:51:00.0"}
+          - exp_labels:
+              severity: warning
+              service: inference
+              class: predictive_warning
+              instance: h
+              gpu: '0'
+              bdf: '0000:51:00.0'
             exp_annotations:
               summary: "GPU memory leak predicted on h GPU 0"
               description: "GPU VRAM/GTT projection=2.100 on h GPU 0; threshold=0.94 in 1h (critical threshold 0.96)."
@@ -498,10 +517,19 @@ tests:
       - eval_time: 42m
         alertname: AihostDecodeThroughputDegradation
         exp_alerts:
-          - exp_labels: {severity: warning, service: inference, class: predictive_warning, instance: h, worker_id: w1, pool: p, engine: e}
+          - exp_labels:
+              severity: warning
+              service: inference
+              class: predictive_warning
+              instance: h
+              worker_id: w1
+              pool: p
+              engine: e
             exp_annotations:
               summary: "Decode throughput on w1 dropped >35% below rolling baseline"
-              description: "Current 10m average decode tokens/s=40.0 on w1 (h) is more than 35% below its rolling hourly baseline while active_run > 0."
+              description: >-
+                Current 10m average decode tokens/s=40.0 on w1 (h) is more than 35% below its rolling hourly
+                baseline while active_run > 0.
               current_value: "40"
               threshold: "35% below rolling baseline"
               runbook_hint: "Diagnostic only; inspect thermal/clock throttling, queueing and worker logs"

@@ -74,7 +74,8 @@
         flock -n 9
         test ! -L "$live"
         test -d "$live"
-        unexpected=$(find "$live" -mindepth 1 -maxdepth 1 ! \( -type f \( -name admin.env -o -name renderer.env \) \) -print -quit)
+        unexpected=$(find "$live" -mindepth 1 -maxdepth 1 \
+          ! \( -type f \( -name admin.env -o -name renderer.env \) \) -print -quit)
         test -z "$unexpected"
         if test -f "$target" && test ! -L "$target" &&
           cmp -s admin.env "$live/admin.env" && cmp -s renderer.env "$live/renderer.env" &&
