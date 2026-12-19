@@ -1,0 +1,30 @@
+# vllm-top fleet configuration — rendered by Ansible (roles/vllm_top_console).
+# Do not edit by hand; changes will be overwritten on the next converge.
+# Search order when --config is not given:
+#   ./fleet.toml -> $VLLM_TOP_CONFIG -> ~/.config/vllm-top/fleet.toml
+
+# Poll interval in milliseconds (default 2000 for cluster mode).
+poll_ms = {{ vllm_top_console_poll_ms | default(2000) }}
+
+# History samples kept per graph (default 240).
+history = {{ vllm_top_console_history | default(240) }}
+
+{% for host in vllm_top_console_fleet_hosts %}
+[[hosts]]
+name = {{ host.name | to_json }}
+address = {{ host.address | to_json }}
+{% if host.ca_cert is defined %}
+ca_cert = {{ host.ca_cert | to_json }}
+{% endif %}
+{% if host.token_file is defined %}
+token_file = {{ host.token_file | to_json }}
+{% endif %}
+gpu_kind = {{ host.gpu_kind | to_json }}
+
+{% for worker in host.workers %}
+[[hosts.workers]]
+id = {{ worker.id | to_json }}
+name = {{ worker.name | to_json }}
+gpu = {{ worker.gpu }}
+{% endfor %}
+{% endfor %}

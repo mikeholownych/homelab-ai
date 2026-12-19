@@ -321,6 +321,28 @@ node_exporter_disabled_collectors: [xfs, thermal_zone]
 # TTY1 monitoring console (vllm-top, built from ~/Projects/vllm-top)
 vllm_top_console_enabled: true
 vllm_top_console_fleet: true
+vllm_top_console_fleet_hosts:
+  - name: ai-5820-01
+    address: "10.0.8.5:8443"
+    ca_cert: "/etc/local-ai/orchestrator/clients/ai-5820-01/gateway-ca.crt"
+    token_file: "/etc/local-ai/orchestrator/clients/ai-5820-01/operator.token"
+    gpu_kind: intel-slots
+    workers:
+      - id: b0-live-minicpm5-gpu0
+        name: "MiniCPM5 llama.cpp SYCL"
+        gpu: 0
+      - id: b0-live-strata-deep-worker
+        name: "Strata Deep"
+        gpu: 1
+  - name: ai-ms-s1-max-01
+    address: "10.0.8.6:8443"
+    ca_cert: "/etc/local-ai/orchestrator/clients/ai-ms-s1-max-01/gateway-ca.crt"
+    token_file: "/etc/local-ai/orchestrator/clients/ai-ms-s1-max-01/operator.token"
+    gpu_kind: amd
+    workers:
+      - id: ms-s1-hrx-loom-qwen4
+        name: "Qwen4 hrx-loom"
+        gpu: 0
 
 orchestrator_gateway_enabled: true
 orchestrator_gateway_port: 8010

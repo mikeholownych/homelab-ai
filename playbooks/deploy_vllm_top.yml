@@ -1,0 +1,8 @@
+---
+# Minimal playbook to deploy vllm-top console without the reliability fence.
+- name: Deploy vllm-top console binary and fleet.toml
+  hosts: ai-5820-01:ai-ms-s1-max-01
+  gather_facts: false
+  become: true
+  roles:
+    - role: vllm_top_console

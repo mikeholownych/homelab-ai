@@ -19,6 +19,18 @@
       found: {{ vllm_top_console_version.stdout | default('unknown') }}
   when: vllm_top_console_enabled | bool
 
+- name: Build the vllm-top release binary on the controller
+  ansible.builtin.shell: cargo build --release
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+  args:
+    chdir: "{{ playbook_dir }}/../vllm-top"
+    creates: "{{ playbook_dir }}/../vllm-top/target/release/vllm-top"
+  when: vllm_top_console_enabled | bool
+
+
 - name: Create the vllm-top user configuration directory
   ansible.builtin.file:
     path: "{{ vllm_top_console_user_config | dirname }}"
@@ -40,6 +52,18 @@
   when:
     - vllm_top_console_enabled | bool
     - vllm_top_console_gateway_workers | length > 0 or vllm_top_console_loom_instance_enabled | bool
+  notify: Restart vllm-top console
+
+- name: Render fleet.toml from inventory (0600)
+  ansible.builtin.template:
+    src: fleet.toml.j2
+    dest: "{{ vllm_top_console_fleet_toml }}"
+    owner: "{{ vllm_top_console_user }}"
+    group: "{{ vllm_top_console_user }}"
+    mode: "0600"
+  when:
+    - vllm_top_console_enabled | bool
+    - vllm_top_console_fleet | bool
   notify: Restart vllm-top console
 
 - name: Install the vllm-top binary (root-owned)
