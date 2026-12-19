@@ -11,11 +11,18 @@ ROOT = Path(__file__).resolve().parents[1]
 SCHEMAS_DIR = ROOT / "schemas"
 ROUTES_SCHEMA_PATH = SCHEMAS_DIR / "gateway-routes.schema.json"
 CLIENTS_SCHEMA_PATH = SCHEMAS_DIR / "gateway-clients.schema.json"
+LOOM_SURFACE_SCHEMA_PATH = SCHEMAS_DIR / "loom-capacity-surface.schema.json"
+IOQ_CANDIDATE_SCHEMA_PATH = SCHEMAS_DIR / "ioq-candidate.schema.json"
 PROD_INVENTORY = ROOT / "inventory/production/host_vars/ai-5820-01.yml"
 
 
 def test_schemas_are_valid_draft202012():
-    for schema_path in (ROUTES_SCHEMA_PATH, CLIENTS_SCHEMA_PATH):
+    for schema_path in (
+        ROUTES_SCHEMA_PATH,
+        CLIENTS_SCHEMA_PATH,
+        LOOM_SURFACE_SCHEMA_PATH,
+        IOQ_CANDIDATE_SCHEMA_PATH,
+    ):
         raw = json.loads(schema_path.read_text(encoding="utf-8"))
         jsonschema.Draft202012Validator.check_schema(raw)
 

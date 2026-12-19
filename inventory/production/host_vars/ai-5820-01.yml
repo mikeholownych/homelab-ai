@@ -190,6 +190,8 @@ llama_cpp_container_workers:
     port: 8002
     config_dir: /etc/local-ai/llama/minicpm5-gpu0
     model_file: minicpm5-15b-a2.5b-q8_0/MiniCPM5-15B-A2.5B-Q8_0.gguf
+    artifact_file_sha256:
+      - ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03
     served_name: MiniCPM5-15B-A2.5B-Q8_0
     context: 131072
     cpuset_cpus: "0,1,4,5"
@@ -295,6 +297,9 @@ strata_worker_log_dir: /var/log/local-ai/strata
 strata_worker_host: 127.0.0.1
 strata_worker_port: 8001
 strata_worker_start_timeout: 900
+strata_worker_artifact_file_sha256:
+  - e11083ba855e7666b48ea3f2db6a9c3a20c18751a012cc24f948de91b7087fad
+  - 316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113
 # The scalar profile is authoritative. GPU 0 and port 8002 belong to MiniCPM5.
 strata_worker_retired_units: [aihost-llama-worker2.service]
 strata_worker_retired_unit_files: [/etc/systemd/system/aihost-llama-worker2.service]

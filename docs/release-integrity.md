@@ -101,13 +101,28 @@ system spec. Publishing a new bundle prunes the superseded bundle automatically 
 repository quality and bundle-contract checks never encounter stale manifests. `SHA256SUMS` and verifier JSON output are retained with the release
 record and referenced from the EPQ-16 assurance case.
 
-## Residual gaps (not closed by this foundation)
+## Residual gaps
 
-- Production signing key custody, rotation authority, and HSM/Vault integration are
-  not deployed by Wave 1.
-- Release verification is wired into the fast-gate CI workflow and `make epq`; the
-  deployment preflight (`tasks/release_manifest_preflight.yml`) enforces the signed
-  manifest before activation. The repository retains the currently bound signed bundle
-  under `evidence/releases/`; publication of future bundles follows the ceremony below.
-- `features.model_registry` remains `false` on production hosts; EPQ-02 subject
-  verification is repository/CI-side until a separately authorized deployment.
+- Release signing uses the active operator-held offline Ed25519 ceremony with the
+  public trust anchor in `trust/release-signing.pub`; the private key remains outside
+  the repository, Ansible inventory, and host images. Key custody and rotation are
+  documented in `docs/security/key-custody-and-rotation.md`. HSM/Vault-backed online
+  signing is not deployed, so the final signing step remains an explicit operator
+  ceremony performed against a clean committed tree.
+- Release verification is enforced in CI by `.github/workflows/fast-gate.yml` and
+  locally by `make epq` (`verify-bundle`, `verify-release-pin`, and assurance-case
+  validation/verification). The deployment preflight
+  (`tasks/release_manifest_preflight.yml` / `playbooks/release-preflight.yml`)
+  enforces the signed manifest before activation. The repository retains the currently
+  bound signed bundle under `evidence/releases/`; publication of future bundles follows
+  the ceremony above.
+- `features.model_registry` remains `false` on production hosts (`ai-5820-01` and
+  `ai-ms-s1-max-01`), so model materialization/download is not enabled. As the
+  pre-start enforcement layer, the active worker roles (`llama_cpp_container` /
+  `llama_cpp_sycl`, `strata_worker`, and `hrx_loom`) verify the SHA-256 of every
+  on-disk model file/shard against the pinned inventory/spec
+  `artifact_file_sha256` / `artifact_sha256` values before activation and fail closed
+  on missing or mismatched artifacts. `scripts/system_spec.py validate` also warns on
+  active worker qualification dates that are expired or within 14 days of
+  expiration, and `scripts/verify-installed-artifacts.py` fails closed on expired
+  capability `valid_until` dates at deployment preflight.

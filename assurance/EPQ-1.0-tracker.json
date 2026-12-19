@@ -3,138 +3,170 @@
   "generated_at": "2026-12-18T00:00:00Z",
   "release_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "release_manifest_digest": "67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e",
-  "satisfied": 16,
+  "satisfied": 0,
   "schema_version": "1.0.0",
-  "system_spec_digest": "401f1fabd293defffda7020f1db4c5dc25ea0cecd23a2f21d9d128714de47041",
+  "system_spec_digest": "2aeea89d668a6093d76e5a156c713bfb130d9d7e4a426b94038f7b0b80af4333",
   "total": 16,
   "work_packages": [
     {
-      "blockers": [],
+      "blockers": [
+        "STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED."
+      ],
       "claim_ids": [
         "EPQ-01"
       ],
       "epq_id": "EPQ-01",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED."
+      ],
       "claim_ids": [
         "EPQ-02"
       ],
       "epq_id": "EPQ-02",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED."
+      ],
       "claim_ids": [
         "EPQ-03"
       ],
       "epq_id": "EPQ-03",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED."
+      ],
       "claim_ids": [
         "EPQ-04"
       ],
       "epq_id": "EPQ-04",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED."
+      ],
       "claim_ids": [
         "EPQ-05"
       ],
       "epq_id": "EPQ-05",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED."
+      ],
       "claim_ids": [
         "EPQ-06"
       ],
       "epq_id": "EPQ-06",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED."
+      ],
       "claim_ids": [
         "EPQ-07"
       ],
       "epq_id": "EPQ-07",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED."
+      ],
       "claim_ids": [
         "EPQ-08"
       ],
       "epq_id": "EPQ-08",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED."
+      ],
       "claim_ids": [
         "EPQ-09"
       ],
       "epq_id": "EPQ-09",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED."
+      ],
       "claim_ids": [
         "EPQ-10"
       ],
       "epq_id": "EPQ-10",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED."
+      ],
       "claim_ids": [
         "EPQ-11"
       ],
       "epq_id": "EPQ-11",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED."
+      ],
       "claim_ids": [
         "EPQ-12"
       ],
       "epq_id": "EPQ-12",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED."
+      ],
       "claim_ids": [
         "EPQ-13"
       ],
       "epq_id": "EPQ-13",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED."
+      ],
       "claim_ids": [
         "EPQ-14"
       ],
       "epq_id": "EPQ-14",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED."
+      ],
       "claim_ids": [
         "EPQ-15"
       ],
       "epq_id": "EPQ-15",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED."
+      ],
       "claim_ids": [
         "EPQ-16"
       ],
       "epq_id": "EPQ-16",
-      "state": "VERIFIED"
+      "state": "STALE"
     }
   ]
 }

@@ -1,0 +1,11 @@
+{
+  "worker_id": "ms-s1-hrx-loom-qwen4",
+  "model_id": "Qwen/Qwen4-35B-A3B",
+  "artifact_digest": "sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
+  "runtime_image_digest": "sha256:d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
+  "engine": "hrx_loom",
+  "topology": "hrx-loom",
+  "hardware_class": "amd-ryzen-ai-max-plus-395-radeon-8060s",
+  "reasoning_budget": 4096,
+  "reasoning": {"mode": "on", "budget": 4096, "answer_allowance": 8192}
+}

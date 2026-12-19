@@ -53,6 +53,46 @@
     fail_msg: "{{ strata_worker_instance.cli }} does not match its pinned SHA-256"
   when: strata_worker_instance.cli_sha256 | length > 0
 
+# EPQ-07: verify every on-disk model shard before fending/installing/starting the unit.
+- name: Load the Strata profile for model artifact digest verification
+  ansible.builtin.set_fact:
+    strata_worker_profile_document: >-
+      {{ lookup('ansible.builtin.file', role_path ~ '/files/' ~ strata_worker_instance.config_source) | from_json }}
+
+- name: Resolve Strata model artifact digest expectations
+  ansible.builtin.set_fact:
+    strata_worker_expected_model_artifacts: >-
+      {{ dict(strata_worker_profile_document.artifact_paths | zip(
+           strata_worker_instance.artifact_file_sha256
+           | default(strata_worker_profile_document.artifact_file_sha256
+                     | default(strata_worker_artifact_file_sha256 | default([])))
+         )) }}
+
+- name: Hash each on-disk Strata model shard
+  ansible.builtin.stat:
+    path: "{{ item.key }}"
+    checksum_algorithm: sha256
+    follow: false
+  loop: "{{ strata_worker_expected_model_artifacts | dict2items }}"
+  register: strata_worker_model_digest_stat
+  when: not ansible_check_mode
+
+- name: Require every Strata model shard to match its pinned SHA-256
+  ansible.builtin.assert:
+    that:
+      - strata_worker_expected_model_artifacts | length > 0
+      - strata_worker_expected_model_artifacts | length == strata_worker_profile_document.artifact_paths | length
+      - item.stat.exists | default(false)
+      - item.stat.isreg | default(false)
+      - item.stat.checksum | default('') ==
+        (item.item.value | string | regex_replace('^sha256:', ''))
+    fail_msg: >-
+      Fail-closed model artifact digest check for Strata worker shard {{ item.item.key }}:
+      expected sha256={{ item.item.value | default('UNSET') }}
+      observed={{ item.stat.checksum | default('MISSING') }}.
+  loop: "{{ strata_worker_model_digest_stat.results | default([]) }}"
+  when: not ansible_check_mode
+
 - name: Create Strata directories
   ansible.builtin.file:
     path: "{{ item.path }}"

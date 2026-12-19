@@ -7,6 +7,7 @@ import hashlib
 import json
 import re
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -212,7 +213,60 @@ def load_spec(path: Path) -> dict[str, Any]:
     return spec
 
 
-def validate_cross_references(spec: dict[str, Any]) -> list[str]:
+VALID_UNTIL_WARNING_DAYS = 14
+
+
+def _parse_valid_until(raw: Any) -> datetime:
+    deadline = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+    if deadline.tzinfo is None:
+        deadline = deadline.replace(tzinfo=timezone.utc)
+    return deadline
+
+
+def _utc(as_of: datetime | None) -> datetime:
+    value = as_of or datetime.now(timezone.utc)
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def active_worker_valid_until_warnings(
+    spec: dict[str, Any],
+    *,
+    as_of: datetime | None = None,
+    warning_days: int = VALID_UNTIL_WARNING_DAYS,
+) -> list[str]:
+    """Return warnings for active workers whose qualification expires soon."""
+    now = _utc(as_of)
+    horizon = now + timedelta(days=warning_days)
+    warnings: list[str] = []
+    for worker_id, worker in sorted(spec.get("workers", {}).items()):
+        if worker.get("lifecycle") != "active":
+            continue
+        raw = worker.get("valid_until")
+        if not raw:
+            continue
+        try:
+            deadline = _parse_valid_until(raw)
+        except ValueError:
+            warnings.append(f"active worker {worker_id} has malformed valid_until {raw!r}")
+            continue
+        if deadline <= now:
+            warnings.append(
+                f"active worker {worker_id} qualification valid_until expired at {deadline.isoformat()}"
+            )
+        elif deadline <= horizon:
+            days = (deadline - now).total_seconds() / 86400
+            warnings.append(
+                f"active worker {worker_id} qualification valid_until expires in "
+                f"{days:.1f} days at {deadline.isoformat()}"
+            )
+    return warnings
+
+
+def validate_cross_references(
+    spec: dict[str, Any], *, as_of: datetime | None = None
+) -> list[str]:
     errors: list[str] = []
     hosts = spec.get("hosts", {})
     profiles = spec.get("hardware_profiles", {})
@@ -313,6 +367,20 @@ def validate_cross_references(spec: dict[str, Any]) -> list[str]:
             errors.append(f"worker {worker_id} runtime_image_digest invalid")
         if not worker.get("valid_until"):
             errors.append(f"worker {worker_id} needs valid_until")
+        elif worker.get("lifecycle") == "active":
+            try:
+                deadline = _parse_valid_until(worker["valid_until"])
+            except ValueError:
+                errors.append(
+                    f"active worker {worker_id} has malformed valid_until "
+                    f"{worker['valid_until']!r}"
+                )
+            else:
+                if deadline <= _utc(as_of):
+                    errors.append(
+                        f"active worker {worker_id} qualification valid_until expired at "
+                        f"{deadline.isoformat()}"
+                    )
 
     for pool_key, pool in pools.items():
         host_name = pool.get("host")
@@ -779,6 +847,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "validate":
             errors = validate_spec(args.spec, args.schema, args.root)
+            if not errors:
+                for warning in active_worker_valid_until_warnings(load_spec(args.spec)):
+                    print(f"WARNING: {warning}", file=sys.stderr)
         elif args.command == "diff-inventory":
             errors = diff_inventory(args.spec, args.root)
         else:

@@ -49,9 +49,11 @@
     - llama_cpp_container_enabled | bool
     - item.value.image_ref is defined
 # END immutable candidate image selection
-- name: Verify the declared model files exist
+- name: Verify the declared model files exist and hash them
   ansible.builtin.stat:
     path: "{{ llama_cpp_container_model_dir }}/{{ item.value.model_file }}"
+    checksum_algorithm: sha256
+    follow: false
   loop: "{{ llama_cpp_container_workers | dict2items }}"
   loop_control:
     label: "{{ item.key }}"
@@ -60,13 +62,36 @@
 
 - name: Require the model files before starting any worker
   ansible.builtin.assert:
-    that: item.stat.exists | default(true)
+    that:
+      - item.stat.exists | default(false)
+      - item.stat.isreg | default(false)
     fail_msg: >-
       Model file missing for {{ item.item.key }}: {{ llama_cpp_container_model_dir }}/{{ item.item.value.model_file }}
   loop: "{{ llama_cpp_container_model_stat.results | default([]) }}"
   loop_control:
     label: "{{ item.item.key }}"
   when: llama_cpp_container_enabled | bool and not ansible_check_mode
+
+- name: Verify pinned llama.cpp model artifact digests before activation
+  ansible.builtin.assert:
+    that:
+      - item.item.value.artifact_file_sha256 is defined
+      - item.item.value.artifact_file_sha256 | length > 0
+      - item.item.value.artifact_file_sha256[0] | string | regex_replace('^sha256:', '') is match('^[0-9a-f]{64}$')
+      - item.stat.checksum | default('') ==
+        (item.item.value.artifact_file_sha256[0] | string | regex_replace('^sha256:', ''))
+    fail_msg: >-
+      Fail-closed model artifact digest check for {{ item.item.key }}:
+      {{ llama_cpp_container_model_dir }}/{{ item.item.value.model_file }}
+      expected sha256={{ (item.item.value.artifact_file_sha256 | default(['UNSET']))[0] }}
+      observed={{ item.stat.checksum | default('MISSING') }}.
+  loop: "{{ llama_cpp_container_model_stat.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  when:
+    - llama_cpp_container_enabled | bool
+    - llama_cpp_container_verify_model_digests | default(true) | bool
+    - not ansible_check_mode
 
 - name: Create the runtime account's image-copy temp directory
   ansible.builtin.file:

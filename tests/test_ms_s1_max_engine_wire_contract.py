@@ -104,6 +104,64 @@ def test_loom_reconcile_preserves_an_already_running_managed_model_server():
     assert gpu_wait["when"] == ["not ansible_check_mode", "hrx_loom_service_active.rc != 0"]
 
 
+def test_loom_model_digest_verification_fails_closed(tmp_path):
+    import hashlib
+    import os
+    import subprocess
+
+    role_tasks = load("roles/hrx_loom/tasks/main.yml")
+    loom_block = next(task["block"] for task in role_tasks if task["name"] == "Install and run pinned Qwen4 on the integrated GPU")
+    names = (
+        "Hash each pinned HRX Loom model artifact",
+        "Require every HRX Loom model artifact to match its pinned SHA-256",
+    )
+    checks = [next(task for task in loom_block if task["name"] == name) for name in names]
+    digest_index = loom_block.index(checks[0])
+    unit_index = loom_block.index(next(task for task in loom_block if task["name"] == "Preview the loopback-only Loom service unit"))
+    assert digest_index < unit_index
+
+    defaults = load("roles/hrx_loom/defaults/main.yml")
+    relative_paths = defaults["hrx_loom_model_relative_paths"]
+    model_dir = tmp_path / "loom-model"
+    digests = []
+    for index, relative in enumerate(relative_paths):
+        target = model_dir / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(f"loom-artifact-{index}".encode())
+        digests.append(hashlib.sha256(target.read_bytes()).hexdigest())
+
+    def run(expected):
+        play = dict(
+            hosts="localhost",
+            connection="local",
+            gather_facts=False,
+            tasks=checks,
+            vars=dict(
+                hrx_loom_enabled=True,
+                hrx_loom_model_dir=str(model_dir),
+                hrx_loom_model_relative_paths=relative_paths,
+                hrx_loom_artifact_file_sha256=expected,
+            ),
+        )
+        playbook = tmp_path / "digest.yml"
+        playbook.write_text(yaml.safe_dump([play]))
+        return subprocess.run(
+            [ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", str(playbook)],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            env={**os.environ, "ANSIBLE_BECOME": "false", "ANSIBLE_CACHE_PLUGIN": "memory"},
+        )
+
+    assert run(digests).returncode == 0
+    mismatch = run([digests[0], "0" * 64, digests[2]])
+    assert mismatch.returncode != 0 and "Fail-closed model artifact digest check for HRX Loom" in mismatch.stdout
+    (model_dir / relative_paths[2]).unlink()
+    missing = run(digests)
+    assert missing.returncode != 0 and "Fail-closed model artifact digest check for HRX Loom" in missing.stdout
+
+
 def test_gpu_stack_stays_rocm_only():
     hv = host_vars()
     assert hv["rocm_install_enabled"] is True

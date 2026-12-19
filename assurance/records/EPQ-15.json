@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Documentation and operational runbooks are generated from or verified against the authoritative specification without factual drift.",
   "claim_id": "EPQ-15",
-  "config_digest": "b9261f2f028cb1e25cefa55657f7b450ecb3f3bdb03b6a02e6669d9ff445e985",
+  "config_digest": "197cb351461a3a6715465335d1d8a221900b25963a59538c5d80129e85ef91c8",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -23,7 +23,7 @@
       "evidence_id": "EPQ-15-E02",
       "path": "docs/system-spec.md",
       "scope": "source",
-      "sha256": "950366c4ff8f0443537d47d4fc3c0d415994a599a3c9d0032dfc3242a9ceb89a"
+      "sha256": "8a78d883e2132b8ebaccf469853c065a2a1c1a3e4b81fbc1c9d5337b01e93ce4"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -67,18 +67,18 @@
       "sha256": "50c3ef9521f3541db2525c98321094fe3f7de2b33c22e69054d0d87c7ed1016b"
     }
   ],
-  "evidence_digest": "30f8a9dfb8b6b8a06bd4b6f93fc1072dd3aec79231ddb877ef1c7cddf9722c54",
+  "evidence_digest": "bd0ff6db6ca53a02b892fa5f9bce4cf3f614006b8ef1237fde29147f264d4466",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.",
+  "notes": "BLOCKERS: STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED.",
   "release": {
-    "version": "2026-12-18.1",
     "commit": "f93a3ea3c9497b65bd5da1cd5ecbd2edf9d5ce1a",
     "release_manifest_digest": "67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e",
-    "system_spec_digest": "401f1fabd293defffda7020f1db4c5dc25ea0cecd23a2f21d9d128714de47041"
+    "system_spec_digest": "2aeea89d668a6093d76e5a156c713bfb130d9d7e4a426b94038f7b0b80af4333",
+    "version": "2026-12-19.1"
   },
   "requalification_triggers": [
     {
@@ -139,13 +139,13 @@
     }
   ],
   "schema_version": "1.0.0",
-  "state": "VERIFIED",
+  "state": "STALE",
   "verification": {
-    "verifier": "make epq",
     "executed_at": "2026-12-19T11:30:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "7676e65e7e839dec76af75d2429397f58a4e398ed1dab577ac81ece3e8428100"
+    "verification_digest": "31df146f820af8894c01810a47dcccbffee6a14d54fb95fb4085b52950bf487f",
+    "verifier": "make epq"
   },
   "work_package": "EPQ-15"
 }

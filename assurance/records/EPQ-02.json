@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "A signed release manifest with deterministic SBOM and model/engine attestations is verified before deployment and binds the trusted system specification.",
   "claim_id": "EPQ-02",
-  "config_digest": "b9261f2f028cb1e25cefa55657f7b450ecb3f3bdb03b6a02e6669d9ff445e985",
+  "config_digest": "197cb351461a3a6715465335d1d8a221900b25963a59538c5d80129e85ef91c8",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -47,7 +47,7 @@
       "evidence_id": "EPQ-02-E05",
       "path": "docs/release-integrity.md",
       "scope": "source",
-      "sha256": "f46b301fe0f32c143a7b8100c5363f4bd55ecc67d07498ef00ea704362c635c7"
+      "sha256": "a6a9904a990af1eeb586937e16cebfa5916b5472ae01302288d6a6700c9ce14b"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -55,7 +55,7 @@
       "evidence_id": "EPQ-02-E06",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "3d5b230bb5790a66eb7ea56911067963bef745f49e52d52df1ff972eb9fd0c58"
+      "sha256": "291571a573ef307976e412470d975c06abe566cd51a656ad558e6c1469b40574"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -63,7 +63,7 @@
       "evidence_id": "EPQ-02-E07",
       "path": "docs/system-spec.md",
       "scope": "source",
-      "sha256": "950366c4ff8f0443537d47d4fc3c0d415994a599a3c9d0032dfc3242a9ceb89a"
+      "sha256": "8a78d883e2132b8ebaccf469853c065a2a1c1a3e4b81fbc1c9d5337b01e93ce4"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -139,18 +139,18 @@
       "sha256": "fc3f7b91e523708f8aa26a7a2228eec78dcfd842e92a495d77168e10f4ef1d2e"
     }
   ],
-  "evidence_digest": "ab7f61f9d744efbb6fdf86c5d141522e19fb6b8278d9325698a39cdfa644112c",
+  "evidence_digest": "49ce580d9b5a12ba623dc713acf6416ff8941781be6d14be50d1eb4a5e6c9a1b",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.",
+  "notes": "BLOCKERS: STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED.",
   "release": {
-    "version": "2026-12-18.1",
     "commit": "f93a3ea3c9497b65bd5da1cd5ecbd2edf9d5ce1a",
     "release_manifest_digest": "67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e",
-    "system_spec_digest": "401f1fabd293defffda7020f1db4c5dc25ea0cecd23a2f21d9d128714de47041"
+    "system_spec_digest": "2aeea89d668a6093d76e5a156c713bfb130d9d7e4a426b94038f7b0b80af4333",
+    "version": "2026-12-19.1"
   },
   "requalification_triggers": [
     {
@@ -211,13 +211,13 @@
     }
   ],
   "schema_version": "1.0.0",
-  "state": "VERIFIED",
+  "state": "STALE",
   "verification": {
-    "verifier": "make epq",
     "executed_at": "2026-12-19T11:30:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "437415b7278028be3dd96c0cd95cd2c31f6736b439d2a02d3d7179ecca486769"
+    "verification_digest": "72fbd6dbb6e028875ab7253cbf9a7e40f7eb4231745684b12546d8b7740c3a60",
+    "verifier": "make epq"
   },
   "work_package": "EPQ-02"
 }

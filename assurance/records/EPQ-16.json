@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "A machine-verifiable assurance case records release-bound claims, detects stale evidence, and refuses release unless all claims are verified.",
   "claim_id": "EPQ-16",
-  "config_digest": "b9261f2f028cb1e25cefa55657f7b450ecb3f3bdb03b6a02e6669d9ff445e985",
+  "config_digest": "197cb351461a3a6715465335d1d8a221900b25963a59538c5d80129e85ef91c8",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -31,7 +31,7 @@
       "evidence_id": "EPQ-16-E03",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "3d5b230bb5790a66eb7ea56911067963bef745f49e52d52df1ff972eb9fd0c58"
+      "sha256": "291571a573ef307976e412470d975c06abe566cd51a656ad558e6c1469b40574"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -55,7 +55,7 @@
       "evidence_id": "EPQ-16-E06",
       "path": "assurance/EPQ-1.0-tracker.json",
       "scope": "source",
-      "sha256": "584abe8768187d1527f6037d737a5bedc804ad9db28ceffc42d9bced43f08e22"
+      "sha256": "48e710fea97aaef32fa44fe5da4cad2614860a6442ad5e71a94aaa87b4ef1061"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -63,7 +63,7 @@
       "evidence_id": "EPQ-16-E07",
       "path": "docs/assurance/EPQ-1.0-tracker.md",
       "scope": "source",
-      "sha256": "63fd45755325e7ceb52742d2c4a7215d67ad326ebbebbd6c1c30d8b40a6fc3a2"
+      "sha256": "bf1445be785a613f808cbcb1b299c3b85e1ce4abddafc6ba301093083ecc0a3a"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -83,18 +83,18 @@
       "sha256": "565b16442786eb308adf96819a81e4eab8f62ef7136e27129ff58b2f30087080"
     }
   ],
-  "evidence_digest": "dd4608257fe14b8b4d7afb50fb260692d18026a8c2b1329cd5922b4f4c9ab057",
+  "evidence_digest": "b3aa2efc7c23ad1384354717eae0417e43bfe8eecb7cac6094a3fcc0f9c2b7cb",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.",
+  "notes": "BLOCKERS: STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED.",
   "release": {
-    "version": "2026-12-18.1",
     "commit": "f93a3ea3c9497b65bd5da1cd5ecbd2edf9d5ce1a",
     "release_manifest_digest": "67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e",
-    "system_spec_digest": "401f1fabd293defffda7020f1db4c5dc25ea0cecd23a2f21d9d128714de47041"
+    "system_spec_digest": "2aeea89d668a6093d76e5a156c713bfb130d9d7e4a426b94038f7b0b80af4333",
+    "version": "2026-12-19.1"
   },
   "requalification_triggers": [
     {
@@ -155,13 +155,13 @@
     }
   ],
   "schema_version": "1.0.0",
-  "state": "VERIFIED",
+  "state": "STALE",
   "verification": {
-    "verifier": "make epq",
     "executed_at": "2026-12-19T11:30:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "560c2dd782292c003789bfcae3e0f22a8e30f037a34398143579c55b298778ab"
+    "verification_digest": "eb999f719092b05b063b35bff995926d2b40c24dc359d84416e2b280da617487",
+    "verifier": "make epq"
   },
   "work_package": "EPQ-16"
 }

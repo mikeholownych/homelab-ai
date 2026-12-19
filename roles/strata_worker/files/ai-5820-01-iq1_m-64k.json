@@ -64,6 +64,14 @@
   "2048",
   "--prompt-cache-spread"
  ],
+ "artifact_paths": [
+  "/var/lib/local-ai/models/gguf/flashnext-gsq-coder/IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00001-of-00002.gguf",
+  "/var/lib/local-ai/models/gguf/flashnext-gsq-coder/IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00002-of-00002.gguf"
+ ],
+ "artifact_file_sha256": [
+  "e11083ba855e7666b48ea3f2db6a9c3a20c18751a012cc24f948de91b7087fad",
+  "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"
+ ],
  "args_written": [
   "--pack",
   "/var/lib/local-ai/strata-data/packs/coder-iq1_m",

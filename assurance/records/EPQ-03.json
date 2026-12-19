@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Infrastructure and configuration are versioned, idempotent, drift-checked and bound to an approved release snapshot.",
   "claim_id": "EPQ-03",
-  "config_digest": "b9261f2f028cb1e25cefa55657f7b450ecb3f3bdb03b6a02e6669d9ff445e985",
+  "config_digest": "197cb351461a3a6715465335d1d8a221900b25963a59538c5d80129e85ef91c8",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -73,7 +73,7 @@
       "evidence_id": "EPQ-03-E08",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "3d5b230bb5790a66eb7ea56911067963bef745f49e52d52df1ff972eb9fd0c58"
+      "sha256": "291571a573ef307976e412470d975c06abe566cd51a656ad558e6c1469b40574"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -100,18 +100,18 @@
       "sha256": "5d3e3905591dcc9e8615c5eb0bfd6a780f05672eb7afb8dd1e696afa70fc62cd"
     }
   ],
-  "evidence_digest": "c346ea0973ad347603cc4a4994320208c5161b9a6ec933766f2ed3644cad90eb",
+  "evidence_digest": "003448d7dc21912d088a88adf65c145fbfd0cee8086de9952626459e62c1f982",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.\nScope: snapshot_guard verifies the approved snapshot and the signed release manifest digest against the system-spec release_binding over the controller checkout (unit tests and template rendering); drift-check --check --diff reported no_drift with zero changed tasks on both active hosts. The reconcile timer remains disabled on hosts until an operator deploys the role.",
+  "notes": "BLOCKERS: STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED.",
   "release": {
-    "version": "2026-12-18.1",
     "commit": "f93a3ea3c9497b65bd5da1cd5ecbd2edf9d5ce1a",
     "release_manifest_digest": "67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e",
-    "system_spec_digest": "401f1fabd293defffda7020f1db4c5dc25ea0cecd23a2f21d9d128714de47041"
+    "system_spec_digest": "2aeea89d668a6093d76e5a156c713bfb130d9d7e4a426b94038f7b0b80af4333",
+    "version": "2026-12-19.1"
   },
   "requalification_triggers": [
     {
@@ -172,13 +172,13 @@
     }
   ],
   "schema_version": "1.0.0",
-  "state": "VERIFIED",
+  "state": "STALE",
   "verification": {
-    "verifier": "make epq",
     "executed_at": "2026-12-19T11:30:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "3c697744fbc404eae87a7aea3af1ed451c0cca2f61908dc50ea9a971e1f10acb"
+    "verification_digest": "d88180fa931289d00ff24cc8dd75e5b0080a2377cdd4852f23f3897ed762b6e0",
+    "verifier": "make epq"
   },
   "work_package": "EPQ-03"
 }

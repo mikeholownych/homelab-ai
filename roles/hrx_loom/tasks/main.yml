@@ -273,6 +273,36 @@
       loop: "{{ hrx_loom_model_files.results }}"
       when: not ansible_check_mode
 
+    # EPQ-07: fail closed on any missing, truncated or tampered model artifact
+    # before the unit template can schedule a systemd restart.
+    - name: Hash each pinned HRX Loom model artifact
+      ansible.builtin.stat:
+        path: "{{ hrx_loom_model_dir }}/{{ item[0] }}"
+        checksum_algorithm: sha256
+        follow: false
+      loop: >-
+        {{ hrx_loom_model_relative_paths | zip(hrx_loom_artifact_file_sha256 | default([])) | list }}
+      register: hrx_loom_model_digest_stat
+      when:
+        - not ansible_check_mode
+        - hrx_loom_enabled | bool
+
+    - name: Require every HRX Loom model artifact to match its pinned SHA-256
+      ansible.builtin.assert:
+        that:
+          - hrx_loom_artifact_file_sha256 | default([]) | length == hrx_loom_model_relative_paths | length
+          - item.stat.exists | default(false)
+          - item.stat.isreg | default(false)
+          - item.stat.checksum | default('') == (item.item[1] | string | regex_replace('^sha256:', ''))
+        fail_msg: >-
+          Fail-closed model artifact digest check for HRX Loom artifact {{ item.item[0] }}:
+          expected sha256={{ item.item[1] | default('UNSET') }}
+          observed={{ item.stat.checksum | default('MISSING') }}.
+      loop: "{{ hrx_loom_model_digest_stat.results | default([]) }}"
+      when:
+        - not ansible_check_mode
+        - hrx_loom_enabled | bool
+
     - name: Preview the loopback-only Loom service unit
       ansible.builtin.template: &loom_unit
         src: hrx-loom.service.j2

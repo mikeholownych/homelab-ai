@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aihost.local/schemas/ioq-candidate.schema.json",
+  "title": "IOQ-1.0 Non-Authoritative Optimization Candidate Proposal",
+  "description": "A recommendation-only optimization candidate proposal. It cannot approve CAIS grants, mutate production inventory, or sign release manifests.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "candidate_id",
+    "created_at",
+    "baseline_spec_digest",
+    "baseline_release_manifest_digest",
+    "target_host",
+    "target_pool",
+    "target_worker_id",
+    "subsystem",
+    "hypothesis",
+    "mutation",
+    "rollback_mutation",
+    "objective_metrics",
+    "authorization"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "candidate_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "baseline_spec_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "baseline_release_manifest_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "target_host": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target_pool": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target_worker_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "subsystem": {
+      "enum": [
+        "admission_envelope",
+        "routing_policy",
+        "kv_cache_affinity",
+        "engine_flags",
+        "reasoning_budget",
+        "speculative_decoding",
+        "os_tuning"
+      ]
+    },
+    "hypothesis": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mutation": {
+      "type": "object"
+    },
+    "rollback_mutation": {
+      "type": "object"
+    },
+    "objective_metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accepted_task_efficiency",
+        "cais_pass_rate",
+        "wall_clock_p95_ms",
+        "retry_penalty",
+        "energy_ratio",
+        "thermal_delta_c"
+      ],
+      "properties": {
+        "accepted_task_efficiency": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cais_pass_rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "wall_clock_p95_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "retry_penalty": {
+          "type": "number",
+          "minimum": 0
+        },
+        "energy_ratio": {
+          "type": "number",
+          "minimum": 0
+        },
+        "thermal_delta_c": {
+          "type": "number"
+        }
+      }
+    },
+    "authorization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "requires_cais_grant",
+        "requires_offline_signature"
+      ],
+      "properties": {
+        "mode": {
+          "const": "recommendation_only"
+        },
+        "requires_cais_grant": {
+          "const": true
+        },
+        "requires_offline_signature": {
+          "const": true
+        }
+      }
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

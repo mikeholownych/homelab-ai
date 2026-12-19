@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Model and engine lifecycle uses exact revision/hash pinning, provenance and requalification triggers on the enforced deployment path.",
   "claim_id": "EPQ-07",
-  "config_digest": "b9261f2f028cb1e25cefa55657f7b450ecb3f3bdb03b6a02e6669d9ff445e985",
+  "config_digest": "197cb351461a3a6715465335d1d8a221900b25963a59538c5d80129e85ef91c8",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -73,7 +73,7 @@
       "evidence_id": "EPQ-07-E08",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "3d5b230bb5790a66eb7ea56911067963bef745f49e52d52df1ff972eb9fd0c58"
+      "sha256": "291571a573ef307976e412470d975c06abe566cd51a656ad558e6c1469b40574"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -100,18 +100,18 @@
       "sha256": "867f4b305cbf0873510c350a98f057b8e9a926541fbae1ce59c1425fc6a1e0dc"
     }
   ],
-  "evidence_digest": "f3aaa4bb16bf38d9ae738f1c20b8e9e0ca47550f7b2244f23af56a4f924b6eac",
+  "evidence_digest": "a64882317d432c57610cedbc3f453e309f426cdecb3e1da83ff0f17677d0d1a6",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.\nScope: features.model_registry remains false by design (no model materialization or download). Raw installed model bytes (artifact_file_sha256), the strata CLI binary and the llama.cpp-sycl container image digest are verified read-only against the signed release; the Loom locked-Python runtime digest is verified from the worker-reported runtime digest; capability valid_until is machine-enforced by scripts/verify-installed-artifacts.py at the activation preflight.",
+  "notes": "BLOCKERS: STALE: release bundle requires offline Ed25519 re-sign after spec revision 2026-12-19.1 hardware profile/model digest update - the current signed manifest 67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e no longer matches the normalized system spec digest. Run scripts/release-bundle.py build, offline sign, and verify-bundle, then update release_binding.release_manifest_digest and rebind records to restore VERIFIED.",
   "release": {
-    "version": "2026-12-18.1",
     "commit": "f93a3ea3c9497b65bd5da1cd5ecbd2edf9d5ce1a",
     "release_manifest_digest": "67c795a0600b08d5d9982bdda9359058b1a1ac03928e3aa7e3602a8dfffbaa0e",
-    "system_spec_digest": "401f1fabd293defffda7020f1db4c5dc25ea0cecd23a2f21d9d128714de47041"
+    "system_spec_digest": "2aeea89d668a6093d76e5a156c713bfb130d9d7e4a426b94038f7b0b80af4333",
+    "version": "2026-12-19.1"
   },
   "requalification_triggers": [
     {
@@ -173,13 +173,13 @@
     }
   ],
   "schema_version": "1.0.0",
-  "state": "VERIFIED",
+  "state": "STALE",
   "verification": {
-    "verifier": "make epq",
     "executed_at": "2026-12-19T11:30:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "54d6c32bcd95f07d4e80a14817f4812b0a95a030474cccebd436dd4b82e6507f"
+    "verification_digest": "73d1e43111b1b461d26ff751c36f86b3538413aec5ab0f21fd14554acfc0e489",
+    "verifier": "make epq"
   },
   "work_package": "EPQ-07"
 }

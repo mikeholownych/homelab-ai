@@ -1,7 +1,7 @@
 ---
 schema_version: 1.0.0
 spec_id: aihost-production-system
-spec_revision: 2026-12-18.1
+spec_revision: 2026-12-19.1
 status: active
 release_binding:
   baseline_commit: ba785876d661f49c1484ef8ecf65df66999969fe
@@ -22,7 +22,7 @@ tooling:
 hardware_profiles:
   d5820_dual_b65:
     path: profiles/hardware/d5820_dual_b65.yml
-    profile_sha256: 929f0428b5da7d4fc9d049bd76cf99b5cbab4555433d010f13f0c7f2f1df4071
+    profile_sha256: 470c1564d05f13e84fdef50563084a79c3236a6a91ba5980a06a64edbe8541ab
     qualification_status: commissioned
     platform:
       manufacturer: Dell
@@ -41,7 +41,7 @@ hardware_profiles:
       sockets_expected: 1
     gpu:
       count_expected: 2
-      architecture: Alchemist
+      architecture: Xe2 Battlemage
       approved_pci_devices:
         - vendor_id: '8086'
           device_id: '0xe222'

@@ -373,6 +373,58 @@ fi
     assert json.loads(stamp.read_text())["sha256"] == hashlib.sha256(b"rebuilt").hexdigest()
 
 
+def test_llama_model_digest_verification_fails_closed(tmp_path: Path) -> None:
+    import hashlib
+    import os
+    import subprocess
+
+    tasks = load_yaml("roles/llama_cpp_sycl/tasks/main.yml")
+    verify_index = next(
+        i for i, task in enumerate(tasks)
+        if task["name"].startswith("Verify the pinned llama.cpp model artifact digest")
+    )
+    flush_index = next(
+        i for i, task in enumerate(tasks)
+        if task["name"].startswith("Apply pending llama-server changes")
+    )
+    assert verify_index < flush_index
+    verify_task = tasks[verify_index]
+
+    model = tmp_path / "model.gguf"
+    model.write_bytes(b"verified-model-bytes")
+    digest = hashlib.sha256(model.read_bytes()).hexdigest()
+
+    def run(path: str, expected: str) -> subprocess.CompletedProcess[str]:
+        play = dict(
+            hosts="localhost",
+            connection="local",
+            gather_facts=False,
+            tasks=[verify_task],
+            vars=dict(
+                llama_cpp_sycl_model_path=path,
+                llama_cpp_sycl_model_sha256=expected,
+                llama_cpp_sycl_service_enabled=True,
+            ),
+        )
+        playbook = tmp_path / "digest.yml"
+        playbook.write_text(yaml.safe_dump([play]))
+        return subprocess.run(
+            [REPO_ROOT / ".venv/bin/ansible-playbook", "-i", "localhost,", str(playbook)],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            env={**os.environ, "ANSIBLE_BECOME": "false", "ANSIBLE_CACHE_PLUGIN": "memory"},
+        )
+
+    assert run(str(model), digest).returncode == 0
+    mismatch = run(str(model), "0" * 64)
+    assert mismatch.returncode != 0 and "Fail-closed model artifact digest check" in mismatch.stdout
+    model.unlink()
+    missing = run(str(model), digest)
+    assert missing.returncode != 0 and "Fail-closed model artifact digest check" in missing.stdout
+
+
 def test_sycl_service_and_validator_agree_on_model_arguments(tmp_path: Path):
     import os
     import shlex

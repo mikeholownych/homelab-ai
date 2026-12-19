@@ -301,6 +301,40 @@
     - Restart llama-server service
   tags: [inference, runtime, llama_cpp]
 
+# EPQ-07: verify the on-disk model bytes before any handler can restart the unit.
+- name: Verify the pinned llama.cpp model artifact digest before activation
+  vars:
+    llama_cpp_sycl_expected_model_sha256: >-
+      {{ ((llama_cpp_sycl_model_sha256 | default(none))
+          if (llama_cpp_sycl_model_sha256 | default(none))
+          else ((llama_cpp_sycl_artifact_file_sha256 | default([])) | first | default('')))
+         | string | regex_replace('^sha256:', '') }}
+  block:
+    - name: Hash the llama.cpp model artifact
+      ansible.builtin.stat:
+        path: "{{ llama_cpp_sycl_model_path }}"
+        checksum_algorithm: sha256
+        follow: false
+      register: llama_cpp_sycl_model_digest_stat
+
+    - name: Require the llama.cpp model artifact to match its pinned SHA-256
+      ansible.builtin.assert:
+        that:
+          - llama_cpp_sycl_model_path | default(none) is not none
+          - llama_cpp_sycl_expected_model_sha256 is match('^[0-9a-f]{64}$')
+          - llama_cpp_sycl_model_digest_stat.stat.exists | default(false)
+          - llama_cpp_sycl_model_digest_stat.stat.isreg | default(false)
+          - llama_cpp_sycl_model_digest_stat.stat.checksum | default('') == llama_cpp_sycl_expected_model_sha256
+        fail_msg: >-
+          Fail-closed model artifact digest check for llama.cpp SYCL:
+          {{ llama_cpp_sycl_model_path }} expected sha256={{
+          llama_cpp_sycl_expected_model_sha256 or 'UNSET' }} observed={{
+          llama_cpp_sycl_model_digest_stat.stat.checksum | default('MISSING') }}.
+  when:
+    - llama_cpp_sycl_service_enabled | default(false) | bool
+    - not ansible_check_mode
+  tags: [inference, runtime, llama_cpp]
+
 - name: Apply pending llama-server changes before validation
   ansible.builtin.meta: flush_handlers
   when:

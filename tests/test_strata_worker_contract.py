@@ -232,6 +232,69 @@ def test_strata_readiness_matches_installed_profile():
             assert not thread.is_alive()
 
 
+def test_strata_model_digest_verification_fails_closed(tmp_path) -> None:
+    import hashlib
+    import json
+    import os
+    import subprocess
+    import sys
+
+    role = REPO_ROOT / "roles/strata_worker"
+    tasks = yaml.safe_load((role / "tasks/instance.yml").read_text())
+    start = next(
+        i for i, task in enumerate(tasks)
+        if task.get("name", "").startswith("Load the Strata profile for model artifact digest")
+    )
+    end = next(i for i, task in enumerate(tasks) if task.get("name") == "Create Strata directories")
+    checks = tasks[start:end]
+    assert any(task.get("name", "").startswith("Require every Strata model shard") for task in checks)
+
+    fake_role = tmp_path / "role"
+    (fake_role / "files").mkdir(parents=True)
+    shards = [tmp_path / "shard-1.gguf", tmp_path / "shard-2.gguf"]
+    for index, shard in enumerate(shards):
+        shard.write_bytes(f"strata-shard-{index}".encode())
+    digests = [hashlib.sha256(shard.read_bytes()).hexdigest() for shard in shards]
+    config = {"artifact_paths": [str(shard) for shard in shards], "artifact_file_sha256": digests}
+    config_path = fake_role / "files" / "profile.json"
+    config_path.write_text(json.dumps(config))
+
+    def run() -> subprocess.CompletedProcess[str]:
+        play = dict(
+            hosts="localhost",
+            connection="local",
+            gather_facts=False,
+            tasks=checks,
+            vars=dict(
+                ansible_python_interpreter=sys.executable,
+                role_path=str(fake_role),
+                strata_worker_instance={"config_source": "profile.json"},
+            ),
+        )
+        playbook = tmp_path / "digest.yml"
+        playbook.write_text(yaml.safe_dump([play]))
+        return subprocess.run(
+            [str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,", str(playbook)],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            env={**os.environ, "ANSIBLE_BECOME": "false", "ANSIBLE_CACHE_PLUGIN": "memory"},
+        )
+
+    assert run().returncode == 0
+    config["artifact_file_sha256"] = [digests[0], "0" * 64]
+    config_path.write_text(json.dumps(config))
+    mismatch = run()
+    assert mismatch.returncode != 0 and "Fail-closed model artifact digest check for Strata" in mismatch.stdout
+    config_path.unlink()
+    shards[1].unlink()
+    config_path.write_text(json.dumps({"artifact_paths": [str(shards[0]), str(shards[1])],
+                                       "artifact_file_sha256": digests}))
+    missing = run()
+    assert missing.returncode != 0 and "Fail-closed model artifact digest check for Strata" in missing.stdout
+
+
 def test_strata_route_matches_profile_before_transition():
     import json
 

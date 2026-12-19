@@ -182,6 +182,10 @@ hrx_loom_managed: true
 hrx_loom_enabled: true
 hrx_loom_exclusive: true
 hrx_loom_worker_id: ms-s1-hrx-loom-qwen4
+hrx_loom_artifact_file_sha256:
+  - 064e8f1ca0dd253ca8e6ee0120824aec43c005163654e69f7f770bf640197dea
+  - 1beaf1fe78ba5a6adfbcf3dd58e40997562f015bb1c126253d55fd11f4d186ab
+  - 665a2bdff3350c3fece326cb27c93d181ef1a24eeaf7490cc07b9127714ab0e4
 hrx_loom_listen: 127.0.0.1:18080
 hrx_loom_memory_bytes: 52613349376 # 49 GiB leaves 12.3 GiB of the measured 61.3 GiB GTT.
 hrx_loom_lockup_timeout_ms: 60000

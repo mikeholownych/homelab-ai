@@ -21,7 +21,7 @@ cpu:
 
 gpu:
   count_expected: 2
-  architecture: Alchemist
+  architecture: Xe2 Battlemage
   approved_pci_devices:
     - vendor_id: "8086"
       device_id: "0xe222"

@@ -13,6 +13,15 @@ hrx_loom_hf_home: "{{ hrx_loom_cache_dir }}/huggingface"
 hrx_loom_hub_cache: "{{ hrx_loom_hf_home }}/hub"
 hrx_loom_venv: /var/lib/local-ai/hrx-loom/venv
 hrx_loom_model_dir: /var/lib/local-ai/models/loom/Qwen4-35B-A3B-{{ hrx_loom_card_revision }}
+# EPQ-07: on-disk model artifact pins (order mirrors spec artifact_paths).
+hrx_loom_model_relative_paths:
+  - parameter/Qwen4-35B-A3B-Q4_K_M.gguf
+  - parameter/mmproj-Qwen4-35B-A3B-BF16.gguf
+  - parameter/mtp-Qwen4-35B-A3B-Q8_0.gguf
+hrx_loom_artifact_file_sha256:
+  - 064e8f1ca0dd253ca8e6ee0120824aec43c005163654e69f7f770bf640197dea
+  - 1beaf1fe78ba5a6adfbcf3dd58e40997562f015bb1c126253d55fd11f4d186ab
+  - 665a2bdff3350c3fece326cb27c93d181ef1a24eeaf7490cc07b9127714ab0e4
 hrx_loom_listen: 127.0.0.1:8080
 hrx_loom_device: "amdgpu://?completion_spin_ns=4294967295"
 hrx_loom_memory_bytes: 52613349376
