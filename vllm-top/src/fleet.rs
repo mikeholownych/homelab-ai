@@ -135,7 +135,10 @@ fn gateway(i: usize, cli: &Cli) -> Result<Gateway> {
             .or_else(|_| fs::read(format!("{dir}/monitoring.token")))
         {
             Ok(bytes) => bytes,
-            Err(_) => probe(i, READ_CLIENT)?,
+            Err(_) => match probe(i, READ_CLIENT) {
+                Ok(b) => b,
+                Err(e) => return Err(e),
+            },
         }
     };
     let token = std::str::from_utf8(&bytes)?.trim();
@@ -163,7 +166,9 @@ impl Gateway {
         ensure!(
             response.status().is_success()
                 || (path.starts_with("/health") && response.status().as_u16() == 503),
-            "gateway unavailable"
+            "gateway returned HTTP {} for {}",
+            response.status(),
+            path
         );
         if path == "/metrics" {
             return Ok(Value::String(response.text()?));
@@ -285,37 +290,74 @@ fn workers(i: usize, body: Value, report: &mut Report) {
     }
 }
 
-fn poll(cli: Arc<Cli>, windows: &mut [Window; 2]) -> Report {
-    let deadline = Instant::now() + LIMIT;
+/// Poll one host's four endpoints (health, metrics, incidents, GPU) under its
+/// own deadline, independent of the sibling host, so a slow or failed peer
+/// cannot starve this host's results or blank the whole fleet view.
+fn poll_host(
+    i: usize,
+    cli: Arc<Cli>,
+    paths: &[&str; 3],
+) -> [Option<Result<Value>>; 4] {
     let (tx, rx) = mpsc::channel();
-    const PATHS: [&str; 3] = ["/health?strict=true", "/metrics", "/aiops/incidents"];
-    let mut parts: [Option<Result<Value>>; 8] = Default::default();
-    for i in 0..HOSTS.len() {
-        let gpu_tx = tx.clone();
-        thread::spawn(move || {
-            let _ = gpu_tx.send((4 * i + 3, gpu(i)));
-        });
-        let (tx, cli) = (tx.clone(), cli.clone());
-        thread::spawn(move || {
-            let Ok(client) = gateway(i, &cli) else {
-                let _ = tx.send((4 * i, Err(anyhow::anyhow!("credentials"))));
-                return;
-            };
-            let client = Arc::new(client);
-            for (n, path) in PATHS.into_iter().enumerate() {
-                let (tx, client) = (tx.clone(), client.clone());
-                thread::spawn(move || {
-                    let _ = tx.send((4 * i + n, client.get(path)));
-                });
+    let mut parts: [Option<Result<Value>>; 4] = Default::default();
+
+    let gpu_tx = tx.clone();
+    thread::spawn(move || {
+        let _ = gpu_tx.send((3, gpu(i)));
+    });
+
+    let gateway_tx = tx.clone();
+    // Own the path strings so they can cross the `'static` thread boundary.
+    let owned_paths = [paths[0].to_string(), paths[1].to_string(), paths[2].to_string()];
+    thread::spawn(move || {
+        match gateway(i, &cli) {
+            Ok(client) => {
+                let client = Arc::new(client);
+                for (n, path) in owned_paths.iter().enumerate() {
+                    let (path_tx, client) = (gateway_tx.clone(), client.clone());
+                    let path = path.clone();
+                    thread::spawn(move || {
+                        let _ = path_tx.send((n, client.get(path.as_str())));
+                    });
+                }
             }
-        });
-    }
+            Err(e) => {
+                let _ = gateway_tx.clone().send((0, Err(e)));
+            }
+        }
+    });
+
     drop(tx);
+    let deadline = Instant::now() + LIMIT;
     while let Ok((index, result)) =
         rx.recv_timeout(deadline.saturating_duration_since(Instant::now()))
     {
-        parts[index] = Some(result);
+        if index < 4 {
+            parts[index] = Some(result);
+        }
     }
+    parts
+}
+
+fn poll(cli: Arc<Cli>, windows: &mut [Window; 2]) -> Report {
+    const PATHS: [&str; 3] = ["/health?strict=true", "/metrics", "/aiops/incidents"];
+    let mut parts: [Option<Result<Value>>; 8] = Default::default();
+
+    // Each host is polled under its own deadline: one slow or failed host no
+    // longer consumes the sibling's results or blanks the entire fleet view.
+    let handles: Vec<_> = (0..HOSTS.len())
+        .map(|i| {
+            let cli = cli.clone();
+            thread::spawn(move || poll_host(i, cli, &PATHS))
+        })
+        .collect();
+    for (i, handle) in handles.into_iter().enumerate() {
+        let host_parts = handle.join().expect("host poll thread panicked");
+        for (j, part) in host_parts.into_iter().enumerate() {
+            parts[4 * i + j] = part;
+        }
+    }
+
     let mut report = Report::default();
     let mut peer_ttft = None;
     let mut peer_lifetime = None;
@@ -324,13 +366,18 @@ fn poll(cli: Arc<Cli>, windows: &mut [Window; 2]) -> Report {
         let host = HOSTS[i].0;
         // One host-level error when all gateway requests fail together.
         let no_extra = !chunk[1..3].iter().any(|r| matches!(r, Some(Ok(_))));
-        let mut take = |n: usize, name: &str| {
+        let mut take = |n: usize, name: &str| -> Option<Value> {
             match chunk[n].take() {
                 Some(Ok(v)) => return Some(v),
-                Some(Err(_)) => report.errors.push(format!("{host} {name} unavailable")),
-                None => report.errors.push(format!("{host} {name} timeout")),
+                Some(Err(e)) => {
+                    report.errors.push(format!("{host} {name}: {e}"));
+                    None
+                }
+                None => {
+                    report.errors.push(format!("{host} {name} timeout"));
+                    None
+                }
             }
-            None
         };
         let health = take(0, "gateway");
         let (text, incidents) = if health.is_none() && no_extra {
