@@ -89,8 +89,9 @@ fn config_path_order(explicit: Option<&str>) -> Option<PathBuf> {
             return Some(p);
         }
     }
-    std::env::var_os("HOME").map(|home| {
-        PathBuf::from(home).join(".config/vllm-top/fleet.toml")
+    std::env::var_os("HOME").and_then(|home| {
+        let p = PathBuf::from(home).join(".config/vllm-top/fleet.toml");
+        p.exists().then_some(p)
     })
 }
 
@@ -146,7 +147,7 @@ fn default_fleet() -> FleetConfig {
                     name: "Qwen4 hrx-loom".to_string(),
                     gpu: 0,
                 }],
-                gpu_kind: "amd-gtt".to_string(),
+                gpu_kind: "amd".to_string(),
             },
         ],
         poll_ms: 2000,
