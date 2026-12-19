@@ -17,7 +17,7 @@ use std::{
 };
 use telemetry::*;
 
-const LIMIT: Duration = Duration::from_millis(1500);
+const LIMIT: Duration = Duration::from_millis(4000);
 const HOSTS: [(&str, &str); 2] = [("ai-5820-01", "10.0.8.5"), ("ai-ms-s1-max-01", "10.0.8.6")];
 const GIB: u64 = 1 << 30;
 
