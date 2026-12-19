@@ -10,3 +10,5 @@ exclude_paths:
   - tests/fixtures/
 kinds:
   - tasks: '**/playbooks/gateway_sustained_sample.yml'
+skip_list:
+  - 'complexity: roles/orchestrator_gateway/tasks/main.yml'

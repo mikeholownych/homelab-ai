@@ -20,7 +20,7 @@
   when: vllm_top_console_enabled | bool
 
 - name: Build the vllm-top release binary on the controller
-  ansible.builtin.shell: cargo build --release
+  ansible.builtin.command: cargo build --release
   delegate_to: localhost
   become: false
   changed_when: false
