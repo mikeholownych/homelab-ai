@@ -386,6 +386,23 @@
     - not ansible_check_mode
   tags: [gateway_tls]
 
+- name: Install MS-S1 peer gateway CA in controller OS trust store
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../evidence/ai-ms-s1-max-01/gateway-ca.crt"
+    dest: /usr/local/share/ca-certificates/aihost-ms-s1-gateway-ca.crt
+    owner: root
+    group: root
+    mode: "0644"
+  delegate_to: localhost
+  become: true
+  notify: Update controller CA trust store
+  when:
+    - orchestrator_gateway_enabled | bool
+    - orchestrator_gateway_remote_host | length > 0
+    - orchestrator_gateway_tls_controller_trust_store_enabled | bool
+    - not ansible_check_mode
+  tags: [gateway_tls]
+
 - name: Install explicitly trusted peer gateway CA files on this host
   ansible.builtin.copy:
     src: "{{ item.src }}"

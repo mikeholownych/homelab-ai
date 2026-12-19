@@ -8,6 +8,7 @@ use reqwest::{blocking::Client, redirect::Policy, Certificate};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::{
+    collections::BTreeMap,
     fs,
     process::{Command, Stdio},
     sync::{mpsc, Arc},
@@ -66,7 +67,11 @@ fn on_host(i: usize) -> bool {
 // in argv, diagnostics or a URL. Bound the child even when the outer poll times out.
 fn probe(i: usize, script: &str) -> Result<Vec<u8>> {
     let mut cmd = Command::new("timeout");
-    cmd.args(["-k", "0.1", "1.4"]);
+    // 3.0s hard bound with a 0.5s kill-after: an occasional slow SSH handshake no
+    // longer gets killed at the old 1.4s limit. Health/metrics/incidents are still
+    // collected on their own fast schedule; GPU falls back to the cached reading
+    // below when the probe misses the per-host window.
+    cmd.args(["-k", "0.5", "3.0"]);
     if on_host(i) {
         cmd.args(["sh", "-c", script]);
     } else {
@@ -75,7 +80,7 @@ fn probe(i: usize, script: &str) -> Result<Vec<u8>> {
             "-T",
             "-oBatchMode=yes",
             "-oStrictHostKeyChecking=yes",
-            "-oConnectTimeout=1",
+            "-oConnectTimeout=2",
             HOSTS[i].1,
             script,
         ]);
@@ -88,6 +93,17 @@ fn probe(i: usize, script: &str) -> Result<Vec<u8>> {
 fn file(i: usize, path: &str) -> Result<Vec<u8>> {
     Ok(fs::read(path.replace("{host}", HOSTS[i].0))?)
 }
+
+/// Last known-good GPU telemetry per host, retained briefly so a single
+/// transient SSH probe timeout does not blank GPU telemetry to unavailable.
+#[derive(Default, Clone)]
+struct GpuCache {
+    entries: BTreeMap<usize, (Instant, Value)>,
+}
+
+/// A cached GPU reading is trusted for this long (~2-3 ticks at the 4s publish
+/// cadence) before GPU telemetry falls back to unavailable.
+const GPU_CACHE_TTL: Duration = Duration::from_secs(10);
 
 struct Gateway {
     client: Client,
@@ -194,7 +210,7 @@ fn gpu(i: usize) -> Result<Value> {
     Ok(serde_json::from_slice(&probe(i, &script)?)?)
 }
 
-fn gauges(i: usize, raw: Value) -> Result<Vec<Value>> {
+fn gauges(i: usize, raw: Value, gpu_stale: bool) -> Result<Vec<Value>> {
     let mut rows = vec![];
     for n in 0..(2 - i) {
         let g = &raw[n];
@@ -225,6 +241,7 @@ fn gauges(i: usize, raw: Value) -> Result<Vec<Value>> {
         }
         row["thermal_warning"] = json!(near_limit(&row, "temp_c", "temp_limit_c"));
         row["power_warning"] = json!(near_limit(&row, "power_w", "power_cap_w"));
+        row["stale"] = json!(gpu_stale);
         rows.push(row);
     }
     Ok(rows)
@@ -339,7 +356,11 @@ fn poll_host(
     parts
 }
 
-fn poll(cli: Arc<Cli>, windows: &mut [Window; 2]) -> Report {
+fn poll(
+    cli: Arc<Cli>,
+    windows: &mut [Window; 2],
+    gpu_cache: &mut GpuCache,
+) -> Report {
     const PATHS: [&str; 3] = ["/health?strict=true", "/metrics", "/aiops/incidents"];
     let mut parts: [Option<Result<Value>>; 8] = Default::default();
 
@@ -366,6 +387,9 @@ fn poll(cli: Arc<Cli>, windows: &mut [Window; 2]) -> Report {
         let host = HOSTS[i].0;
         // One host-level error when all gateway requests fail together.
         let no_extra = !chunk[1..3].iter().any(|r| matches!(r, Some(Ok(_))));
+        // Capture the live GPU reading before take() consumes chunk[3], so it can
+        // be cached for fallback on a transient probe timeout.
+        let live_gpu = chunk[3].as_ref().and_then(|r| r.as_ref().ok()).cloned();
         let mut take = |n: usize, name: &str| -> Option<Value> {
             match chunk[n].take() {
                 Some(Ok(v)) => return Some(v),
@@ -385,7 +409,25 @@ fn poll(cli: Arc<Cli>, windows: &mut [Window; 2]) -> Report {
         } else {
             (take(1, "metrics"), take(2, "incidents"))
         };
-        let cards = take(3, "GPU");
+        let mut cards = take(3, "GPU");
+        let mut gpu_stale = false;
+        if cards.is_none() {
+            // Fall back to the last known-good GPU reading so a single transient
+            // SSH probe timeout does not blank GPU telemetry to unavailable.
+            if let Some((ts, body)) = gpu_cache.entries.get(&i) {
+                if Instant::now().duration_since(*ts) <= GPU_CACHE_TTL {
+                    cards = Some(body.clone());
+                    gpu_stale = true;
+                }
+            }
+        }
+        // Remember the last known-good live GPU reading; drop the entry when the
+        // probe keeps failing so stale telemetry does not linger indefinitely.
+        if let Some(body) = &live_gpu {
+            gpu_cache.entries.insert(i, (Instant::now(), body.clone()));
+        } else if cards.is_none() {
+            gpu_cache.entries.remove(&i);
+        }
         report
             .aiops
             .push(incident_state(host, health.as_ref(), incidents.as_ref()));
@@ -432,7 +474,7 @@ fn poll(cli: Arc<Cli>, windows: &mut [Window; 2]) -> Report {
                     w["slot_fill"] = body[0]["slots"].clone();
                 }
             }
-            match gauges(i, body) {
+            match gauges(i, body, gpu_stale) {
                 Ok(rows) => report.gpus.extend(rows),
                 Err(_) => report.errors.push(format!("{host} GPU incomplete")),
             }

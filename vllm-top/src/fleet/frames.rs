@@ -34,6 +34,7 @@ pub(super) struct Frames {
     modified: Option<std::time::SystemTime>,
     input: Option<Playback>,
     output: Option<fs::File>,
+    gpu_cache: GpuCache,
 }
 
 impl Frames {
@@ -52,6 +53,7 @@ impl Frames {
             modified: None,
             input,
             output: cli.record.as_deref().map(create).transpose()?,
+            gpu_cache: GpuCache::default(),
         })
     }
     pub(super) fn next(&mut self, cli: &Arc<Cli>, history: &mut History) -> Result<Option<Report>> {
@@ -85,7 +87,7 @@ impl Frames {
                 }
             }
         } else {
-            let mut report = poll(cli.clone(), &mut self.windows);
+            let mut report = poll(cli.clone(), &mut self.windows, &mut self.gpu_cache);
             update(&mut report, history);
             report
         };
