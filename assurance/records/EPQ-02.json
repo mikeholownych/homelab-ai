@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "A signed release manifest with deterministic SBOM and model/engine attestations is verified before deployment and binds the trusted system specification.",
   "claim_id": "EPQ-02",
-  "config_digest": "7da11b42deda49790361bec5abfd13acdf97b30d573a48c677973ebe79517650",
+  "config_digest": "6e52c02d2f91bc6297b64572289b0d3e600ff1e51d020acda0e1a38dcdae0255",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -39,7 +39,7 @@
       "evidence_id": "EPQ-02-E04",
       "path": "trust/release-signing.pub",
       "scope": "source",
-      "sha256": "3621213aa4010f59901adb809f2ff9fe8f3e8b1b8cceef80a389adca5a2dc27a"
+      "sha256": "cedc27c54f8c5e48fa889bf41681a3e72754f5c3c6cc7f02b1776e5a8acddd2f"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -55,7 +55,7 @@
       "evidence_id": "EPQ-02-E06",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "fa23eda05703d7804d5a5f3d3b37a30572dd20acf289c4d529fb6c0cde22b8f9"
+      "sha256": "55c942f880052c16af787148b5b8597d0e7a13b02de82e3fb4cd9deae7948e70"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -69,33 +69,33 @@
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-02-E08",
-      "path": "evidence/releases/aihost-wave9-quality-gates-sha256-4c97361c720cd807fedfd266e43a8966aa2a5d9c60637b53ffaf1580d6e700b4/release-manifest.json",
+      "path": "evidence/releases/aihost-wave10-epq-re-sign-sha256-792a30a12265defefda5a2ac25dd8b28f33b3b24c00dc1096b4c31c3fd522c71/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "95a9062b0a5f4e6e7bc821d6d166c9b1358e8ed88a1a8a8403d9c4046a4583b3"
+      "sha256": "dd28aa97c22e0d8fe8341f12ece385bd01463f339860c6216e199be2b93334d7"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-02-E09",
-      "path": "evidence/releases/aihost-wave9-quality-gates-sha256-4c97361c720cd807fedfd266e43a8966aa2a5d9c60637b53ffaf1580d6e700b4/sbom.cdx.json",
+      "path": "evidence/releases/aihost-wave10-epq-re-sign-sha256-792a30a12265defefda5a2ac25dd8b28f33b3b24c00dc1096b4c31c3fd522c71/sbom.cdx.json",
       "scope": "independent-review",
-      "sha256": "bdfb5ef1d5b65f30722dc4433fe5dfa60e06ee59bd1c7a1a7339938291d90255"
+      "sha256": "ff104ac1ff4cd529279baee87d206c6776ede57f66036447f6c681821f2fffe0"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-02-E10",
-      "path": "evidence/releases/aihost-wave9-quality-gates-sha256-4c97361c720cd807fedfd266e43a8966aa2a5d9c60637b53ffaf1580d6e700b4/attestations.json",
+      "path": "evidence/releases/aihost-wave10-epq-re-sign-sha256-792a30a12265defefda5a2ac25dd8b28f33b3b24c00dc1096b4c31c3fd522c71/attestations.json",
       "scope": "independent-review",
-      "sha256": "d38ea5a598978a634eda3a8e19f0271cd9ee37217698ab593275b15b628ec479"
+      "sha256": "06d806f39ec9aa41c0489fbcfb4be75b98ca9261d81ab7e1a3196949944141cc"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-02-E11",
-      "path": "evidence/releases/aihost-wave9-quality-gates-sha256-4c97361c720cd807fedfd266e43a8966aa2a5d9c60637b53ffaf1580d6e700b4/SHA256SUMS",
+      "path": "evidence/releases/aihost-wave10-epq-re-sign-sha256-792a30a12265defefda5a2ac25dd8b28f33b3b24c00dc1096b4c31c3fd522c71/SHA256SUMS",
       "scope": "independent-review",
-      "sha256": "aebf9e4a03938f725c8b304d5b136a6013e46015541c075c76d9a7ab22d67ac3"
+      "sha256": "55af770c08a89cd194366a9051f5b0da7120dee363c11c00d8e6c697d0a528cc"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -139,7 +139,7 @@
       "sha256": "fc3f7b91e523708f8aa26a7a2228eec78dcfd842e92a495d77168e10f4ef1d2e"
     }
   ],
-  "evidence_digest": "2ebbdff693983f63926341e07013f99c6886a6a1d4068a8283691db884b86ba2",
+  "evidence_digest": "daff36173e2536f7fb700edd8af97ef394a59c0f2398099d782bcd6181dd60af",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -147,10 +147,10 @@
   },
   "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.",
   "release": {
-    "commit": "5f36c8e90537dfb60576529714e7b2fcf690a126",
-    "release_manifest_digest": "2492ca414105c53993129b8a801443a312e29e21e2da0ec2c1004ba2bc7d8591",
-    "system_spec_digest": "edad80f0cb6a94cee57aa822b23b77ceca06d53ecd96edf5c0f91c077cf15a06",
-    "version": "2026-12-18.1"
+    "version": "2026-12-18.1",
+    "commit": "d46b46ea061cbb535c724ec7b88628a8f85f2c11",
+    "release_manifest_digest": "792a30a12265defefda5a2ac25dd8b28f33b3b24c00dc1096b4c31c3fd522c71",
+    "system_spec_digest": "401f1fabd293defffda7020f1db4c5dc25ea0cecd23a2f21d9d128714de47041"
   },
   "requalification_triggers": [
     {
@@ -213,11 +213,11 @@
   "schema_version": "1.0.0",
   "state": "VERIFIED",
   "verification": {
-    "executed_at": "2026-12-18T00:00:00Z",
+    "verifier": "make epq",
+    "executed_at": "2026-12-19T09:30:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "451ae2a1fdc405f3bad58db512d02b3829b10ffc035c1efe4157ca4564c4544c",
-    "verifier": ".venv/bin/python scripts/verify-release-manifest.py && .venv/bin/python scripts/release-bundle.py verify-bundle && .venv/bin/python scripts/release-bundle.py verify-release-pin && .venv/bin/pytest tests/test_release_manifest.py -q --tb=short"
+    "verification_digest": "ceea932a185f4dbf3bc83741c3ca2d9c24d8cd67a247ece06f1b226858796f29"
   },
   "work_package": "EPQ-02"
 }

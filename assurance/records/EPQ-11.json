@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Incident response and bounded automated remediation have verified escalation, runbooks and release-bound drill evidence.",
   "claim_id": "EPQ-11",
-  "config_digest": "7da11b42deda49790361bec5abfd13acdf97b30d573a48c677973ebe79517650",
+  "config_digest": "6e52c02d2f91bc6297b64572289b0d3e600ff1e51d020acda0e1a38dcdae0255",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -72,15 +72,15 @@
       "evidence_id": "EPQ-11-E08",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "fa23eda05703d7804d5a5f3d3b37a30572dd20acf289c4d529fb6c0cde22b8f9"
+      "sha256": "55c942f880052c16af787148b5b8597d0e7a13b02de82e3fb4cd9deae7948e70"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-11-E09",
-      "path": "evidence/releases/aihost-wave9-quality-gates-sha256-4c97361c720cd807fedfd266e43a8966aa2a5d9c60637b53ffaf1580d6e700b4/release-manifest.json",
+      "path": "evidence/releases/aihost-wave10-epq-re-sign-sha256-792a30a12265defefda5a2ac25dd8b28f33b3b24c00dc1096b4c31c3fd522c71/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "95a9062b0a5f4e6e7bc821d6d166c9b1358e8ed88a1a8a8403d9c4046a4583b3"
+      "sha256": "dd28aa97c22e0d8fe8341f12ece385bd01463f339860c6216e199be2b93334d7"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -107,7 +107,7 @@
       "sha256": "64e2bd48f634c38a43ebcbc0a37f518c06651967b63829e7f4509693dce411f9"
     }
   ],
-  "evidence_digest": "0717385e26ba58b8d588f6d0912c3f509c7f423e953f5724c8a19010c127f4da",
+  "evidence_digest": "81b78b19c84900aa8ede030cf97dc58f5fc929e0ba27ebe8bfa3975f7d348431",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -115,10 +115,10 @@
   },
   "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.\nScope: bounded in-process AIOps drill (4 operations) covering authenticated webhook ingestion -> RCA/episodic memory lookup -> remediating -> verifying -> closed with dual-signal verification; 48/48 production alerts carry runbook hints; 13/15 AIOps causes map to production alerts (gpu_driver_fault and cert_or_attestation_expiring reported uncovered). Notification boundary is the single-organization controller incident journal + Alertmanager + authenticated gateway webhook; external paging is intentionally unconfigured and no out-of-band delivery is claimed.",
   "release": {
-    "commit": "5f36c8e90537dfb60576529714e7b2fcf690a126",
-    "release_manifest_digest": "2492ca414105c53993129b8a801443a312e29e21e2da0ec2c1004ba2bc7d8591",
-    "system_spec_digest": "edad80f0cb6a94cee57aa822b23b77ceca06d53ecd96edf5c0f91c077cf15a06",
-    "version": "2026-12-18.1"
+    "version": "2026-12-18.1",
+    "commit": "d46b46ea061cbb535c724ec7b88628a8f85f2c11",
+    "release_manifest_digest": "792a30a12265defefda5a2ac25dd8b28f33b3b24c00dc1096b4c31c3fd522c71",
+    "system_spec_digest": "401f1fabd293defffda7020f1db4c5dc25ea0cecd23a2f21d9d128714de47041"
   },
   "requalification_triggers": [
     {
@@ -182,11 +182,11 @@
   "schema_version": "1.0.0",
   "state": "VERIFIED",
   "verification": {
-    "executed_at": "2026-12-18T00:00:00Z",
+    "verifier": "make epq",
+    "executed_at": "2026-12-19T09:30:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "dc79cb36230b7b629db35c7f570ac700952007337a1d13cafb01d7326f848af6",
-    "verifier": ".venv/bin/pytest tests/test_aiops_safety.py -q --tb=short"
+    "verification_digest": "2412023bbb90bcb82083c1c094a560d6549eb59d82fdf406162c13a4d8bc850a"
   },
   "work_package": "EPQ-11"
 }
