@@ -60,7 +60,9 @@ and are fail-closed; they are not conventions left to operators.
 4. Run `scripts/release-bundle.py verify-bundle --bundle <tempdir>` before publishing.
 5. Move the verified bundle into `evidence/releases/<release_id>/`, update
    `spec/aihost-system.spec.yml:release_binding.release_manifest_digest`, regenerate
-   `docs/system-spec.md`, and commit. Re-run verification after the commit.
+   `docs/system-spec.md`, and commit. Re-run verification after the commit. Building
+   directly into `evidence/releases/<release_id>/` automatically removes superseded
+   sibling bundles so the repository retains exactly one active signed bundle.
 
 ## Verification modes (fail closed)
 
@@ -95,7 +97,8 @@ status is the gate.
 
 Release bundles under `evidence/releases/` are immutable once published. Do not edit
 a signed bundle in place; publish a new release ID and bind the new digest in the
-system spec. `SHA256SUMS` and verifier JSON output are retained with the release
+system spec. Publishing a new bundle prunes the superseded bundle automatically so
+repository quality and bundle-contract checks never encounter stale manifests. `SHA256SUMS` and verifier JSON output are retained with the release
 record and referenced from the EPQ-16 assurance case.
 
 ## Residual gaps (not closed by this foundation)

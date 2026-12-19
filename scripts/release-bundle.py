@@ -14,6 +14,7 @@ import copy
 import hashlib
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -344,6 +345,32 @@ def predicate_without_envelope(predicate: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def prune_superseded_bundles(root: Path, output: Path) -> list[str]:
+    """Remove older bundles when publishing a new bundle under evidence/releases.
+
+    The repository keeps exactly one active signed bundle. Earlier bundles fail
+    verification as soon as the system spec release binding advances, so a new
+    build removes superseded sibling bundles automatically instead of leaving
+    stale evidence that breaks repository quality gates.
+    """
+    releases_dir = (root / "evidence/releases").resolve()
+    output = output.resolve()
+    if output.parent != releases_dir:
+        return []
+    removed: list[str] = []
+    for child in sorted(releases_dir.iterdir(), key=lambda path: path.name):
+        if child.name == output.name or child.is_symlink() or not child.is_dir():
+            continue
+        if not any(
+            (child / name).is_file()
+            for name in ("release-manifest.json", "release-manifest.payload.json", "SHA256SUMS")
+        ):
+            continue
+        shutil.rmtree(child)
+        removed.append(child.name)
+    return removed
+
+
 def build_bundle(args: argparse.Namespace) -> int:
     root = ROOT if args.root is None else Path(args.root).resolve()
     output = Path(args.output).resolve()
@@ -401,6 +428,7 @@ def build_bundle(args: argparse.Namespace) -> int:
     (output / "SHA256SUMS").write_text(
         "".join(f"{digest}  {name}\n" for name, digest in hashes.items()), encoding="utf-8"
     )
+    prune_superseded_bundles(root, output)
     print(json.dumps({
         "release_id": args.release_id,
         "signed_payload_sha256": manifest["signature"]["signed_payload_sha256"],

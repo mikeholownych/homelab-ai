@@ -18,8 +18,8 @@
 
 | Host | Lifecycle | Address | Hardware profile | OS | Node roles | Gateway release |
 |---|---|---|---|---|---|---|
-| `ai-5820-01` | `active_production` | `10.0.8.5` | `d5820_dual_b65` | `26.04`/`resolute` | `gpu=yes, inference=yes` | `t5820-gateway-sha256-570cf05c87f63f144aff37401f8894477e6d74ec7713c9f99138f01d07674428` |
-| `ai-ms-s1-max-01` | `active_production` | `10.0.8.6` | `ms_s1_max_strix_halo` | `26.04`/`resolute` | `gpu=yes, inference=yes` | `ms-s1-gateway-sha256-570cf05c87f63f144aff37401f8894477e6d74ec7713c9f99138f01d07674428` |
+| `ai-5820-01` | `active_production` | `10.0.8.5` | `d5820_dual_b65` | `26.04`/`resolute` | `gpu=yes, inference=yes` | `t5820-gateway-sha256-5d208db516e3a530a1236fe8cde59af4fef427f01c43662bd71dd1a8a5dbca0a` |
+| `ai-ms-s1-max-01` | `active_production` | `10.0.8.6` | `ms_s1_max_strix_halo` | `26.04`/`resolute` | `gpu=yes, inference=yes` | `ms-s1-gateway-sha256-5d208db516e3a530a1236fe8cde59af4fef427f01c43662bd71dd1a8a5dbca0a` |
 | `ai-p620-01` | `uncommissioned` | `CHANGE_ME` | `p620_dual_b65` | `—`/`—` | `gpu=yes, inference=yes` | `—` |
 | `grafana` | `observability` | `10.0.8.2` | `vm_standard` | `—`/`—` | `gpu=no, inference=no, observability=yes` | `—` |
 | `vault-vm` | `supporting` | `10.0.8.254` | `—` | `—`/`—` | `—` | `—` |

@@ -106,7 +106,7 @@ def test_ms_s1_gateway_exposes_only_the_exclusive_qwen4_loom_route():
     assert loom["model_id"] == "Qwen/Qwen4-35B-A3B"
     # Single-tool proposal and JSON-object shape passed direct Loom probes; gateway evidence is pinned below.
     assert loom["capabilities"] == ["navigation", "reasoning", "structured_output", "tool_call_proposal", "vision"]
-    assert loom["context_limit"] == 1_048_576 and loom["max_concurrency"] == 64
+    assert loom["context_limit"] == 131072 and loom["max_concurrency"] == 64
     assert loom["resource_envelope"]["initial_rows"] == 4
     assert loom["resource_envelope"]["http_connection_limit"] == 64
     assert loom["status"] == "qualified"

@@ -1,303 +1,317 @@
-# Local AI Workstation Configuration-as-Code
+# homelab-ai — Local AI Platform Configuration-as-Code
 
-Production-quality Configuration-as-Code (CaC) repository using Ansible for managing a local AI workstation fleet, targeting the commissioned **Dell Precision 5820 Tower** (`ai-5820-01`, dual Intel Arc Pro B65 32 GB GPUs) and **MS-S1 MAX** (`ai-ms-s1-max-01`, AMD Ryzen AI Max+ 395 / Radeon 8060S) running **Ubuntu 26.04 LTS (Resolute Raccoon)**. The Lenovo ThinkStation P620 (`ai-p620-01`) remains an uncommissioned future profile.
+`homelab-ai` is a production-oriented Configuration-as-Code (CaC) platform for deploying and operating heterogeneous local AI inference fleets with Ansible. It is designed for engineers and homelab operators who want a reproducible, patched, observable and auditable inference platform on their own hardware rather than a collection of hand-maintained host scripts.
 
-Authoritative machine-readable specification: [`spec/aihost-system.spec.yml`](spec/aihost-system.spec.yml); generated human view: [`docs/system-spec.md`](docs/system-spec.md).
-
----
-
-## 1. Prerequisites
-
-- Operator machine with Python 3.12+ and `venv`
-- Target host network connectivity via SSH
-- HashiCorp Vault server accessible via HTTPS
-- Valid Vault AppRole credentials (or machine secret provisioned out-of-band)
-- Base Python packages and Ansible collections installed:
-  ```bash
-  python3 -m venv .venv
-  .venv/bin/pip install --require-hashes -r requirements.txt
-  .venv/bin/ansible-galaxy collection install -r requirements.yml
-  ```
+The platform combines a unified OpenAI-compatible inference gateway, idempotent host/GPU/APU configuration roles, rolling deployment and drift control, a full observability and closed-loop AIOps stack, and machine-verifiable release assurance.
 
 ---
 
-## 2. Supported Host Profile
+## Core Platform Capabilities
 
-The v1.0.0 release qualifies the **Dell Precision 5820 Tower** (`ai-5820-01`) as the primary commissioned dual-B65 inference appliance. The Lenovo ThinkStation P620 (`ai-p620-01`) profile is retained as an uncommissioned future node under `uncommissioned_hosts`.
+### Heterogeneous Multi-Node Orchestration (`orchestrator_gateway`)
 
-**Dell Precision 5820 Tower** (`ai-5820-01` — Active Production Appliance):
-- **Model**: Dell Precision 5820 Tower
-- **CPU**: Intel Xeon W-2123 (4C / 8T)
-- **RAM**: 64 GB ECC DDR4 (4 × 16 GiB installed, 61.22 GiB usable; 8 DIMM slots; Xeon W RDIMMs support up to 256 GB)
-- **Storage**: 2 × NVMe M.2 (OS on #1, models/cache on #2 mounted via linear LVM at `/var/lib/local-ai`)
-- **PSU**: 950 W internal (Dell 10-pin → dual 8-pin GPU harness)
-- **Network**: 1 GbE onboard (`10.0.8.5`)
-- **GPUs**: 2 × ASRock Intel Arc Pro B65 Creator (32 GB VRAM each, Xe2 Battlemage architecture, Level Zero backend), PCIe Gen3 x16 link negotiation on Intel C422 platform
-- **Hardware Profile**: `profiles/hardware/d5820_dual_b65.yml`
-- **OS**: Ubuntu 26.04 LTS (`resolute`), kernel 7.0+
-- **Serving Architecture**: two GPU-isolated production workers coordinated by `orchestrator_gateway` (local `127.0.0.1:8010`, remote TLS `10.0.8.5:8443`):
-  - **MiniCPM5 Pool (GPU 0)**: `llama.cpp` SYCL container worker `b0-live-minicpm5-gpu0` serving `MiniCPM5-15B-A2.5B-Q8_0` on port `8002` (131072 total `--ctx-size` across 2 slots, 65536 per-slot/gateway envelope, concurrency 2, reasoning budget 4096).
-  - **Deep Pool (GPU 1)**: Strata worker `b0-live-strata-deep-worker` serving `qwen3.8-flash-next-coder-iq1_m` on port `8001` (65536 context, concurrency 1, reasoning budget 4096).
-  - **Loom Peer Pool**: remote MS-S1 HRX Loom worker `ms-s1-hrx-loom-qwen4-peer` (`Qwen/Qwen4-35B-A3B`, `https://10.0.8.6:8443`, advertised context 1048576, concurrency 64).
-  - **Gateway**: Authenticated reverse proxy on port 8443 providing bearer token authentication, RBAC/scoped worker pinning, guardrails, circuit breaking, request queueing, caching, and W3C distributed tracing.
-  - **Engine Selection**: `llama.cpp` SYCL and Strata are active on GPU 0/1 respectively; `vLLM` XPU, Gufo, `llama.cpp` HIP, and `llama.cpp` Vulkan are retired rollback-only entries.
+`orchestrator_gateway` is a unified OpenAI-compatible API gateway routing across mixed GPU/APU backends — for example `llama.cpp` SYCL/ROCm workers, Strata, HRX Loom, or custom OpenAI-compatible workers. Capabilities include:
 
-**MS-S1 MAX** (`ai-ms-s1-max-01` — Active Production Appliance):
-- **Hardware Profile**: `profiles/hardware/ms_s1_max_strix_halo.yml`
-- **CPU / GPU**: AMD Ryzen AI Max+ 395 with integrated Radeon 8060S (Strix Halo unified memory, 122 GiB profile memory class / 61 GiB GPU pool; NPU required)
-- **OS**: Ubuntu 26.04 LTS (`resolute`), kernel 7.0+
-- **Serving Architecture**: exclusive **HRX Loom** worker `ms-s1-hrx-loom-qwen4` serving `Qwen/Qwen4-35B-A3B` on the integrated GPU through local gateway `127.0.0.1:8010` / remote TLS `10.0.8.6:8443` (advertised context 1048576, concurrency 64, reasoning budget 4096). Prior Gufo and `llama.cpp` Vulkan workers are stopped/retired rollback records.
+- Pool- and worker-aware routing across hosts with different accelerators, models and serving engines.
+- Sticky-session affinity with automatic failover when the preferred pool or worker becomes unavailable, saturated or circuit-broken.
+- Token-fit candidate filtering across mixed context windows, including structured `413 context_window_exceeded` / `400 context_length_exceeded` responses when no candidate pool can fit a request.
+- RBAC and principal scoping: workload, telemetry, monitoring, qualification and admin scopes, plus scoped worker pinning for admin/qualification principals.
+- Runtime input/output guardrails, bounded reasoning/output limits, request quotas, response caching, circuit breakers and W3C trace context propagation.
+- Single remote TLS front door with an in-host loopback monitoring listener; local-origin workload requests are refused.
 
-**Lenovo ThinkStation P620** (`ai-p620-01` — Uncommissioned Future Profile):
-- **Model**: Lenovo ThinkStation P620 `30E1S7NJ00`
-- **CPU**: AMD Ryzen Threadripper PRO 3945WX (12C / 24T)
-- **RAM**: 48 GB ECC DDR4-3200
-- **Storage**: 1 TB NVMe SSD
-- **PSU**: 1000 W internal power supply
-- **Network**: 10 GbE onboard NIC
-- **GPUs**: 2 × ASRock Intel Arc Pro B65 (32 GB VRAM each, 64 GB aggregate VRAM, PCIe Gen4 link negotiation on P620 WRX80 platform)
-- **Hardware Profile**: `profiles/hardware/p620_dual_b65.yml`
-- **Inventory Group**: `uncommissioned_hosts` (pending physical hardware delivery and commissioning)
+### Zero-Downtime Rolling Deployments & Drift Control
 
-> **Aggregate VRAM caveat**: 64 GB is a *multi-device memory pool* (two independent 32 GB device-local memory spaces), not a single transparent 64 GB device. In our dual-worker architecture, each GPU runs an independent model worker with dedicated VRAM, maximizing concurrent throughput without cross-device synchronization overhead. Default model sizing respects per-device 32 GB limits.
+- Idempotent Ansible deployment roles for OS baseline, storage, GPU/APU drivers, inference runtimes, gateways, observability and security policy.
+- R5 drain-and-safe-swap rollouts with automatic drain rollback on failure and strict post-activation health/identity verification.
+- Content-addressed gateway release identities and durable activation recovery for interrupted deployments.
+- Vault-backed secret injection into root-only tmpfs runtime files; no plaintext secrets in Git or Ansible Vault.
+- Read-only configuration drift verification via `playbooks/drift-check.yml`, fail-closed validation aggregation, and controller-side scheduled reconciliation from a pinned repository snapshot.
+
+### Full-Stack Observability & Closed-Loop AIOps
+
+- Metrics, logs and traces built from code: Grafana Alloy, VictoriaMetrics, vmalert, Alertmanager, Loki, Tempo and Grafana.
+- A six-dashboard Grafana IT Operations & SecOps suite covering appliance/GPU telemetry, inference performance, host and GPU health, observability stack health, SLO/executive posture and security/compliance.
+- `vllm-top` terminal console for live fleet/worker metrics and GPU/APU telemetry.
+- Closed-loop AIOps triage engine with bounded automated remediation, global action budgets, deploy-lease awareness, post-remediation health verification, episodic incident memory and predictive trend alerts.
+- Alert-to-runbook coverage with sanitized incident annotations and an explicit single-organization notification boundary.
+
+### Machine-Verifiable Release & Assurance Qualification (EPQ-1.0)
+
+- Declarative system specification in [`spec/aihost-system.spec.yml`](spec/aihost-system.spec.yml) with schema validation and inventory/hardware parity checks.
+- Offline-signed release manifests with deterministic CycloneDX SBOMs, subject digests and model/engine attestations under `evidence/releases/`.
+- Automated assurance-case records, tracker rendering and release gates via `make epq`, requiring all EPQ-01..EPQ-16 claims to be `VERIFIED` with release-bound, current evidence.
+
+> **Reference Production Profile:** The repository ships one concrete worked deployment profile captured in [`spec/aihost-system.spec.yml`](spec/aihost-system.spec.yml) and rendered at [`docs/system-spec.md`](docs/system-spec.md). Use it as a reference for inventory shape, hardware/model/engine pins, route tables, access-control matrices and observability SLOs, then adapt every value to your own environment.
 
 ---
 
-## 3. Initial Ubuntu Install Assumptions
+## Getting Started / Adapting to Your Environment
 
-- Supported Base OS releases:
-  - **Ubuntu 26.04 LTS (Resolute Raccoon)**: Current production release for both commissioned hosts (`ai-5820-01`, `ai-ms-s1-max-01`), kernel >= 7.0.
-  - **Ubuntu 24.04 LTS (Noble Numbat)**: Retained legacy baseline/harness release, kernel >= 6.17 HWE.
-- Standard partition layout with ext4/XFS on root NVMe; dedicated linear LVM volume on secondary storage.
-- Initial administrative user with `sudo` permissions
-- Basic network connectivity and SSH server active
-- BIOS settings configured:
-  - Above 4G Decoding: **Enabled**
-  - Resizable BAR (ReBAR): **Enabled**
-  - IOMMU (AMD-Vi / Intel VT-d): **Enabled**
+Follow this sequence to adopt the platform on your own hardware. Substitute your own paths and hostnames (`<your-env>`, `<inference-host>`, `<observability-host>`, `<gateway-host>`, `<vault-host>`).
 
-> **OMIX Server qualification caveat and package boundary**: Official upstream Intel OMIX 0.3.0 documentation explicitly qualifies Ubuntu Desktop 24.04.4. Ubuntu Server deployments (both 24.04 and 26.04) operate under qualification caveats; acceptance requires recorded, schema-valid evidence at every stage rather than assumptions. The package boundary is strictly isolated by release: Ubuntu 24.04 remains fail-closed before mutation (`ppa:kobuk-team/intel-graphics` forbidden), while Ubuntu 26.04 installs exact pinned packages (`intel-omix=0.3.0-9~26.04`, `intel-omix-dev=0.3.0-9~26.04`) from Intel's official repository suite `resolute/intel-omix/0.3.0` verified with signing key `E0258B57D9C442D5DB1855C271740E4DE392BFE3`.
+### 1. Copy and customize inventory and hardware profiles
 
----
+1. Create an environment inventory under `inventory/<your-env>/` (start from `inventory/production/hosts.yml` and `inventory/production/group_vars/`).
+2. Copy `inventory/production/host_vars/TEMPLATE.yml` to `inventory/<your-env>/host_vars/<inference-host>.yml` and replace every `REPLACE_ME` value (`ansible_host`, `node_metadata.environment`, `hardware_profile`, capabilities/features, storage/GPU/worker/gateway settings).
+3. Copy `profiles/hardware/template.yml` to `profiles/hardware/<your-profile>.yml` and populate it from actual `dmidecode`, `lspci`, GPU/APU and sysfs evidence. Reference it via `hardware_profile` in host vars.
+4. Keep `os_tuning_profile: baseline` until measured tuning evidence justifies a candidate (profiles live under `profiles/tuning/` and validate against `schemas/os-tuning.schema.json`).
+5. Declare one or more inference workers in the host vars (`orchestrator_gateway_workers`, routes, model aliases, context/concurrency envelopes). Add an observability host inventory entry for Grafana/VictoriaMetrics/Alertmanager/Loki/Tempo and a Vault host entry if Vault is managed by this repository or externally.
 
-## 4. How to Configure Inventory
+See [`inventory/README.md`](inventory/README.md), [`docs/architecture.md`](docs/architecture.md), [`docs/commissioning.md`](docs/commissioning.md) and [`docs/tuning.md`](docs/tuning.md).
 
-Inventory files reside under `inventory/production/` and `inventory/lab/`:
-- `inventory/production/hosts.yml`: Node list and cluster group hierarchy.
-- `inventory/production/group_vars/`:
-  - `all.yml`: Environment-wide baseline policies and directories.
-  - `inference.yml`: Inference model selection and secret paths.
-  - `gpu.yml`: GPU driver and runtime configuration.
-  - `cluster.yml`: Fleet clustering metadata.
-  - `monitoring.yml`: Telemetry and logging configuration.
-- `inventory/production/host_vars/ai-5820-01.yml` and `ai-ms-s1-max-01.yml`: Host-specific overrides and release bindings.
-- `grafana` (10.0.8.2) is the observability host and `vault-vm` (10.0.8.254) is the supporting Vault host in the production inventory.
+### 2. Configure Vault and TLS secrets
 
----
+HashiCorp Vault is the secret authority. No credential is committed to Git, and Ansible Vault is not used.
 
-## 5. How to Authenticate to HashiCorp Vault
+1. Provision AppRole credentials to the controller-protected path (or host `/etc/vault/role-id` and `/etc/vault/secret-id` when the host self-runs) following [`docs/vault.md`](docs/vault.md).
+2. Create the required KV paths under the prefix declared by your inventory (for example shared secrets, host-specific secrets, service keys and observability credentials). Runtime copies are written only to root-only mode-0600 tmpfs files.
+3. Configure gateway TLS: the Ansible controller generates and retains the private CA key outside the repository and installs the server leaf; clients trust the published CA anchor. Keep private keys offline and never place them in inventory or logs. See [`docs/gateway-auth-hardening.md`](docs/gateway-auth-hardening.md), [`docs/security/key-custody-and-rotation.md`](docs/security/key-custody-and-rotation.md) and the renewal runbook [`docs/operations/gateway-tls-cert-renewal.md`](docs/operations/gateway-tls-cert-renewal.md).
+4. Store only public fingerprints/trust anchors in the repository. For release signing, keep the Ed25519 private key outside the repository.
 
-HashiCorp Vault is the system of record for secrets: no credential is committed to this repository (a test and a CI secret scan enforce it), Ansible Vault is not used, and secrets are read from Vault at convergence. See the secret-at-rest note below for the runtime copies that exist between reconciliations.
+### 3. Run bootstrap, preflight and drift checks
 
-**Credential placement depends on the execution model:**
-
-- **Initial operator workflow (remote controller):** `roles/vault_integration` reads AppRole credentials on the *Ansible controller* from protected local paths (see `docs/vault.md`); lookups are delegated to localhost and never logged.
-- **Scheduled self-runs (post-commissioning):** the deployed snapshot executes on the host itself, and credentials are provisioned at `/etc/vault/role-id` and `/etc/vault/secret-id` (`0600`, root-owned), ideally delivered via systemd `LoadCredential=`.
-
-1. Provision AppRole credentials to whichever location matches your execution model.
-2. During playbook execution, `roles/vault_integration` authenticates via AppRole to obtain a short-lived token.
-3. Vault path structure:
-   - `secret/local-ai/shared/`: Shared fleet secrets
-   - `secret/local-ai/hosts/<hostname>/`: Host-specific secrets
-   - `secret/local-ai/services/`: Service API keys and certificates
-   - `secret/local-ai/observability/`: Grafana admin password, secret key and image renderer token (see `docs/observability.md`)
-
-**Secret-at-rest note:** service API keys retrieved at convergence are rendered into root-readable runtime env files (`0600`). This means Vault is not the only live copy between reconciliations; revocation takes effect at next convergence or service restart. Moving key delivery fully to systemd credentials refreshed at unit start is the planned refinement.
-
-See `docs/vault.md` for full credential lifecycle instructions.
-
----
-
-## 6. How to Bootstrap the Host
-
-To perform initial bootstrapping from a clean supported Ubuntu install (26.04 LTS production; 24.04 LTS remains a legacy baseline/harness target):
 ```bash
-ansible-playbook playbooks/bootstrap.yml --limit ai-5820-01 --ask-become-pass --tags bootstrap,vault
-```
-This installs core Python packages, operator SSH public keys, sudo rules, and sets up Vault preflight checks.
+# Install controller tooling (Python 3.12+, Ansible, pinned collections)
+python3 -m venv .venv
+.venv/bin/pip install --require-hashes -r requirements.txt
+.venv/bin/ansible-galaxy collection install -r requirements.yml
 
----
+# Bootstrap access, baseline packages, operator keys and Vault preflight
+.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/bootstrap.yml \
+  --limit <inference-host> --ask-become-pass --tags bootstrap,vault
 
-## 7. How to Run Full Convergence
-
-Execute the authoritative site playbook to converge the host to the complete desired state:
-```bash
-ansible-playbook playbooks/site.yml --limit ai-5820-01
+# Read-only preflight and configuration drift check
+.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/validate.yml --limit <inference-host>
+.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/drift-check.yml --limit <inference-host> --check
 ```
 
----
+### 4. Deploy with Ansible
 
-## 8. How Scheduled Reconciliation Works
-
-- Reconciliation runs from the controller (`mike-dev`) as user systemd units: `aihost-reconcile.timer`/`.service` for `ai-5820-01` and `aihost-reconcile-ai-ms-s1-max-01.timer`/`.service` half an hour later for `ai-ms-s1-max-01`.
-- Scheduled runs invoke `scripts/run-ansible-snapshot` against a pinned controller snapshot; they never pull `main`.
-- Execution uses `flock` to guarantee single-instance execution per host and a separate lock directory for each target.
-- On-host lifecycle timers are disabled on both inference hosts because the controller holds the private CA key and Vault AppRole credentials.
-- Logs and evidence are preserved under `~/.local/share/aihost/reconcile/evidence/` and `/var/log/local-ai/reconciliation/`; see `docs/operations.md`.
-
----
-
-## 9. How Patching Works
-
-- Routine patches are separated from high-risk GPU/runtime components.
-- Run patch assessment (dry run):
-  ```bash
-  ansible-playbook playbooks/patch.yml --limit ai-5820-01
-  ```
-- Apply routine patches and reboot if required:
-  ```bash
-  ansible-playbook playbooks/patch.yml --limit ai-5820-01 -e "patch_apply=true"
-  ```
-- See `docs/patching.md` for complete patching policy details.
-
----
-
-## 10. How Upgrades Work
-
-- High-risk components (the llama.cpp SYCL runtime, Strata, HRX Loom, Level Zero, Intel/ROCm drivers, and kernel/firmware) use explicit Git version pins. vLLM XPU, Gufo, llama.cpp HIP, llama.cpp Vulkan, and PyTorch XPU are retired on this platform and must remain stopped.
-- Tracked lifecycle versions: `current`, `candidate`, and `previous_known_good`.
-- Execute candidate upgrade:
-  ```bash
-  ansible-playbook playbooks/upgrade.yml --limit ai-5820-01 -e "upgrade_component=llama_cpp upgrade_version=<committed-candidate-version>"
-  ```
-- See `docs/upgrades.md`.
-
----
-
-## 11. How Validation Works
-
-Independent validation probes execute read-only checks across hardware, drivers, runtimes, and services:
 ```bash
-ansible-playbook playbooks/validate.yml --limit ai-5820-01
+# Full desired-state convergence for an inference host
+.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/site.yml --limit <inference-host>
+
+# Converge the observability host (Alloy, VictoriaMetrics, vmalert, Alertmanager, Grafana, Loki, Tempo)
+.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/site.yml --limit <observability-host>
 ```
-Results are aggregated into `validation.json` validating against `schemas/validation.schema.json`.
 
----
+Gateway releases use content-addressed identities and R5 drain/safe-swap rollouts. Validate the release manifest before activation (`playbooks/release-preflight.yml` / `tasks/release_manifest_preflight.yml`) and use the candidate transaction playbooks for controlled upgrades.
 
-## 12. How Benchmarks Work
+### 5. Verify health and telemetry
 
-Run reproducible performance benchmarks across 5 predefined profiles:
 ```bash
-ansible-playbook playbooks/benchmark.yml --limit ai-5820-01 -e "benchmark_profile=small"
-ansible-playbook playbooks/benchmark.yml --limit ai-5820-01 -e "benchmark_profile=large_70b"
+# Strict gateway health and model discovery (bearer token from your protected client path)
+curl --cacert <gateway-ca.crt> -H "Authorization: Bearer <token>" \
+  "https://<gateway-host>:8443/health?strict=true"
+curl --cacert <gateway-ca.crt> -H "Authorization: Bearer <token>" \
+  "https://<gateway-host>:8443/v1/models"
+
+# Terminal console: live fleet view or one-shot snapshot
+vllm-top
+vllm-top --once --json
+
+# Independent validation and benchmark
+.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/validate.yml --limit <inference-host>
+.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/benchmark.yml \
+  --limit <inference-host> -e "benchmark_profile=small"
 ```
-Profiles include: `small`, `medium_32b`, `large_70b`, `low_precision_moe`, and `sustained_load`.
+
+Open Grafana on `<observability-host>` and verify the six IT Operations/SecOps dashboards, target freshness, canary heartbeat and Alertmanager health. See [`docs/observability.md`](docs/observability.md).
 
 ---
 
-## 13. How to Interpret Evidence
+## Reference Configuration and Operations Guide
 
-Every major lifecycle run writes an evidence bundle under `evidence/<hostname>/<timestamp>/` (or `/var/lib/aihost/evidence/` on target):
-- `manifest.json`: Run metadata, Git SHA, and recap counts
-- `hardware.json` & `pci.json`: Discovered topology and link status
-- `validation.json`: Independent validation results
-- `benchmark.json`: Performance and telemetry data
-- `SHA256SUMS`: Cryptographic checksums of all run artifacts
+### 1. Prerequisites
 
----
+- Operator/controller machine with Python 3.12+ and `venv`.
+- SSH connectivity and sudo access to target hosts.
+- HashiCorp Vault accessible over HTTPS with AppRole credentials (or an out-of-band machine secret).
+- Pinned Python packages and Ansible collections installed from `requirements.txt` and `requirements.yml`.
+- An inventory under `inventory/<your-env>/` (see `inventory/README.md`) and hardware/tuning profiles under `profiles/`.
 
-## 14. How to Add Further Hosts
+### 2. Supported Host Profile
 
-The current active two-node fleet is `ai-5820-01` and `ai-ms-s1-max-01`; `ai-p620-01` remains an uncommissioned future profile. Repeat this workflow for any future host and update `spec/aihost-system.spec.yml`:
-1. Add node definition in `inventory/production/hosts.yml`.
-2. Copy `inventory/production/host_vars/TEMPLATE.yml` to `inventory/production/host_vars/<hostname>.yml` and replace every `REPLACE_ME` value. Every field is annotated inline; keep `os_tuning_profile: baseline` until benchmark evidence justifies a change.
-3. If the new platform is not already covered, copy `profiles/hardware/template.yml` to `profiles/hardware/<profile>.yml` and complete it from `dmidecode`, `lspci`, and sysfs evidence (the shipped profiles are worked examples). Reference it via `hardware_profile` in the host vars.
-4. For OS tuning changes, copy `profiles/tuning/_template/template.yml` to `profiles/tuning/<profile>.yml`; it must validate against `schemas/os-tuning.schema.json` (see `docs/tuning.md` and `policies/tuning.yml`).
-5. Provision SSH keys and Vault AppRole credentials.
-6. Execute bootstrap and site convergence.
+Supported hosts include bare-metal GPU servers (discrete accelerator profiles) and unified-memory APU systems, with per-host hardware profiles under `profiles/hardware/`. A hardware profile declares expected platform identity, CPU, GPU/APU count, memory, PCIe/link expectations and firmware prerequisites; validation fails closed on mismatches. Shipped profiles are worked examples — create a profile for your hardware from observed evidence.
 
----
+### 3. Ubuntu Install Assumptions
 
-## 15. How Clustering is Enabled
+- **Ubuntu 26.04 LTS** is the primary production baseline for supported inference/observability hosts; **Ubuntu 24.04 LTS** is retained for the legacy baseline/container harness.
+- Standard ext4/XFS root filesystem on NVMe and a dedicated data volume mounted at `/var/lib/local-ai` for models, caches and local evidence.
+- Initial administrative user with sudo and active SSH server.
+- BIOS/firmware settings: Above 4G Decoding enabled, Resizable BAR enabled where applicable, IOMMU (AMD-Vi / Intel VT-d) enabled, and approved firmware applied.
+- GPU/APU vendor stack choices are release-specific and fail closed before mutation until the pinned repository/key/compute checks pass.
 
-- Future multi-node clustering (Ray / distributed inference; vLLM is retired on this platform) is configured via inventory variables:
-  ```yaml
-  features:
-    clustering: true
-  cluster:
-    name: "ai-cluster-01"
-    enabled: true
-  ```
-- See `docs/clustering.md`.
+### 4. Inventory
 
----
+Inventory lives under `inventory/<your-env>/`:
+- `hosts.yml`: host list and group hierarchy (`production`, `inference`, `gpu`, `monitoring`, `cluster`, `observability`, `vault_servers`, `uncommissioned_hosts`).
+- `group_vars/`: environment-wide baseline policies, inference/gateway model selection, GPU runtime, monitoring, observability and cluster metadata.
+- `host_vars/TEMPLATE.yml`: annotated template for host-specific overrides (`ansible_host`, hardware profile, tuning profile, feature toggles, storage, workers, routes, release bindings).
+- `host_vars/<host>.yml`: concrete host overrides. Keep model/engine pins exact and immutable.
 
-## 16. Future CMDB Integration Boundary
+### 5. Vault
 
-- `playbooks/facts-export.yml` and `roles/cmdb_export` emit standardized Configuration Item JSON conforming to `schemas/cmdb.schema.json`.
-- Neutral export adapter supports integration with ServiceNow, Jira Assets, Device42, or NetBox.
-- See `docs/cmdb.md`.
+HashiCorp Vault is the sole secret authority. `roles/vault_integration` authenticates with AppRole on the controller (or host-protected credential files for snapshot self-runs), resolves short-lived tokens and minimizes secret exposure. Runtime secrets are staged to root-only `0600` files on tmpfs. See [`docs/vault.md`](docs/vault.md), [`docs/security/key-custody-and-rotation.md`](docs/security/key-custody-and-rotation.md) and the encrypted backup/restore runbook.
 
----
+### 6. Bootstrap
 
-## 17. Future ITSM Integration Boundary
-
-- `roles/itsm_hooks` validates change tickets conforming to `schemas/itsm.schema.json`.
-- Strict type-safe authorization checks ensure execution only within approved maintenance windows for permitted actions.
-- No free-form ticket text is executed.
-- See `docs/itsm.md`.
-
----
-
-## 18. Rollback Procedure
-
-To roll back a component following a failed upgrade or regression:
 ```bash
-ansible-playbook playbooks/upgrade.yml --limit ai-5820-01 -e "upgrade_component=llama_cpp upgrade_mode=rollback"
+.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/bootstrap.yml \
+  --limit <host> --ask-become-pass --tags bootstrap,vault
 ```
-Or revert the Git commit and re-converge:
+
+Installs minimal Python/system prerequisites, operator SSH keys, sudo rules and Vault preflight checks. Use `playbooks/commission.yml` for phased initial hardware/storage/driver commissioning.
+
+### 7. Convergence
+
 ```bash
-git revert <commit-sha>
-ansible-playbook playbooks/site.yml --limit ai-5820-01
+.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/site.yml --limit <host>
 ```
-See `docs/rollback.md` for full rollback runbook.
+
+`site.yml` is the authoritative desired-state convergence entrypoint. It applies the host's declared roles idempotently; a second run must report no material changes. For deployments to production, prefer tag-scoped or candidate-scoped rollouts over host-wide changes.
+
+### 8. Scheduled Reconciliation
+
+Controller-side systemd user timers (`aihost-reconcile*.timer` / `.service`) reconcile each host from a pinned repository snapshot using `scripts/run-ansible-snapshot`; unattended runs never pull `main`. Each target has `flock` single-instance protection, independent lock directories and evidence logs under `~/.local/share/aihost/reconcile/evidence/`. Scope and move the snapshot explicitly:
+
+```bash
+.venv/bin/ansible-playbook playbooks/reconcile-controller.yml \
+  -e reconcile_controller_snapshot_ref=<reviewed-commit>
+```
+
+See [`docs/operations.md`](docs/operations.md) and [`docs/operations/reconciliation-reloads.md`](docs/operations/reconciliation-reloads.md).
+
+### 9. Patching
+
+Patching is strictly Ansible-managed; indiscriminate `apt upgrade`/`dist-upgrade` is prohibited so pinned GPU/runtime stacks are not silently mutated. Routine OS/security allowlists are separated from high-risk components (kernel, vendor GPU/APU driver, Level Zero, inference runtimes, firmware/BIOS).
+
+```bash
+# Assessment (dry run)
+.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/patch.yml --limit <host>
+# Apply permitted routine patches (reboot handled/verified by the workflow)
+.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/patch.yml --limit <host> -e "patch_apply=true"
+```
+
+See [`docs/patching.md`](docs/patching.md) and `policies/patching.yml`.
+
+### 10. Upgrades
+
+High-risk runtime upgrades are explicit Git desired-state changes with lifecycle pins (`current`, `candidate`, `previous_known_good`). Gateway upgrades use content-addressed releases and R5 drain/activation recovery.
+
+```bash
+# Candidate component upgrade (example lifecycle component; use your pinned component/version)
+.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/upgrade.yml \
+  --limit <host> -e "upgrade_component=llama_cpp upgrade_version=<committed-candidate-version>"
+```
+
+Run validation and benchmark gates before promotion. See [`docs/upgrades.md`](docs/upgrades.md) and [`docs/operations/LLAMA-IMAGE-BUMP.md`](docs/operations/LLAMA-IMAGE-BUMP.md).
+
+### 11. Validation
+
+```bash
+.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/validate.yml --limit <host>
+```
+
+Independent read-only probes check hardware, drivers, runtimes, services, security and reconciliation posture and emit `validation.json` conforming to `schemas/validation.schema.json`. Drift checks run in read-only mode:
+
+```bash
+.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/drift-check.yml --limit <host> --check
+```
+
+### 12. Benchmarks
+
+Reproducible benchmark profiles exercise throughput, latency, memory, thermal/power behavior and sustained load (profiles include `small`, `medium_32b`, `large_70b`, `low_precision_moe`, `sustained_load`, configurable in `roles/benchmarking/`):
+
+```bash
+.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/benchmark.yml \
+  --limit <host> -e "benchmark_profile=sustained_load"
+```
+
+OS tuning is evidence-driven: baseline -> benchmark -> one controlled candidate -> benchmark -> compare -> promote or reject (`docs/tuning.md`, `policies/tuning.yml`).
+
+### 13. Evidence
+
+Lifecycle runs write evidence bundles under `evidence/<hostname>/<timestamp>/` (and `/var/lib/aihost/evidence/` on target):
+- `manifest.json`: run metadata, Git SHA and recap counts.
+- `hardware.json`, `pci.json`, `numa.json`, `kernel.json`, `io.json`: discovered topology and tuning provenance.
+- `validation.json`: independent validation results.
+- `benchmark.json` and telemetry samples: performance, thermal and power data.
+- `SHA256SUMS`: cryptographic digests of run artifacts.
+
+Reconciliation, release manifests, assurance records and drill receipts are retained separately under `evidence/releases/`, `assurance/` and controller evidence directories.
+
+### 14. Observability
+
+The observability stack is deployed on `<observability-host>` and scrapes inference hosts and their loopback gateway bridges. It provides:
+- Grafana Alloy -> VictoriaMetrics (metrics) and Loki (logs), with Tempo for traces and service graphs.
+- vmalert alerting/recording rules rendered from a single source template, Alertmanager routing to the authenticated gateway AIOps webhook, and synthetic canary/dead-man checks.
+- Six Grafana dashboards (IT Operations and SecOps): appliance/GPU overview, inference performance, host/GPU health, stack health, SLO executive and security compliance.
+- `vllm-top` terminal console for fleet and per-worker telemetry.
+- Closed-loop AIOps incident triage with bounded remediation actions, deploy-lease awareness, health verification and episodic memory.
+
+See [`docs/observability.md`](docs/observability.md), [`docs/operations/epq11-single-org-notification-boundary.md`](docs/operations/epq11-single-org-notification-boundary.md) and [`docs/operations/gateway-tls-cert-renewal.md`](docs/operations/gateway-tls-cert-renewal.md).
+
+### 15. Adding a Future Host
+
+1. Add the host to `inventory/<your-env>/hosts.yml` and create `inventory/<your-env>/host_vars/<new-host>.yml` from `TEMPLATE.yml`, replacing all `REPLACE_ME` fields.
+2. Create or reuse a matching hardware profile under `profiles/hardware/` and select it with `hardware_profile`; keep `os_tuning_profile: baseline` initially.
+3. Add the host to `spec/aihost-system.spec.yml` (and regenerate `docs/system-spec.md`) if it becomes part of the authoritative production system.
+4. Provision SSH access, Vault AppRole credentials and firewall/TLS policy; run `bootstrap.yml`, `commission.yml` (phased preflight/storage/driver/GPU validation), `validate.yml`, `benchmark.yml`, then `site.yml` and `drift-check.yml`.
+
+### 16. Clustering
+
+The inventory and roles carry fleet/cluster metadata for future multi-node clustering (for example Ray or distributed inference):
+
+```yaml
+cluster:
+  name: "<cluster-name>"
+  enabled: true
+features:
+  clustering: true
+```
+
+Clustering stays disabled until explicitly qualified for your environment. See [`docs/clustering.md`](docs/clustering.md).
+
+### 17. CMDB Integration Boundary
+
+`playbooks/facts-export.yml` and `roles/cmdb_export` export product-neutral Configuration Item JSON conforming to `schemas/cmdb.schema.json` for integration with ServiceNow, Jira Assets, Device42, NetBox or similar systems. See [`docs/cmdb.md`](docs/cmdb.md).
+
+### 18. ITSM Change Boundary
+
+`roles/itsm_hooks` validates change tickets against `schemas/itsm.schema.json`, enforcing risk/approval/maintenance-window/allowlisted-action checks without ever executing free-form ticket text. See [`docs/itsm.md`](docs/itsm.md).
+
+### 19. Rollback
+
+```bash
+# Roll back a lifecycle component to its previous_known_good pin
+.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/upgrade.yml \
+  --limit <host> -e "upgrade_component=llama_cpp upgrade_mode=rollback"
+```
+
+Or revert the Git change, redeploy the reviewed controller snapshot and re-converge. For gateway activation failures, the durable activation-recovery timer restores the prior unit/environment and strict health; follow [`docs/GATEWAY-BOUNDED-ADMISSION-RECOVERY.md`](docs/GATEWAY-BOUNDED-ADMISSION-RECOVERY.md) and [`docs/rollback.md`](docs/rollback.md). Sealed evidence is never silently deleted.
+
+### 20. Release Integrity and Assurance
+
+- Release bundles live under `evidence/releases/<release-id>/` and contain a signed manifest, canonical payload, detached Ed25519 signature, CycloneDX SBOM, attestations and `SHA256SUMS`.
+- `spec/aihost-system.spec.yml` is the declarative source of truth for hosts, hardware profiles, engines, models, workers/pools, routes, capabilities, access control, security boundaries and unsupported configurations.
+- Run the assurance gate locally with `make epq` (verifies the signed bundle and release pin, validates/verifies the assurance case, and runs the targeted contract tests). EPQ records must be `16/16 VERIFIED` and evidence digests current before promotion.
+
+See [`docs/release-integrity.md`](docs/release-integrity.md) and [`docs/assurance/EPQ-1.0-tracker.md`](docs/assurance/EPQ-1.0-tracker.md).
 
 ---
 
-## 19. OS Tuning Framework
+## Documentation and Runbooks
 
-OS tuning is evidence-driven and versioned. The authoritative profile is
-`os_tuning_profile: baseline`, which manages nothing until benchmark evidence
-justifies a change:
-
-- Profiles live in `profiles/tuning/` and validate against
-  `schemas/os-tuning.schema.json`.
-- Workflow: baseline -> benchmark -> one controlled candidate -> benchmark ->
-  compare -> retain or reject (`docs/tuning.md`).
-- Promotion criteria and thresholds: `policies/tuning.yml`.
-- NUMA, PCIe, IRQ, CPU-power, memory, hugepages, I/O, and kernel telemetry are
-  collected into every evidence run (`numa.json`, `cpu-power.json`,
-  `interrupts.json`, `memory-policy.json`, `hugepages.json`, `io.json`,
-  `kernel.json`, `tuning-profile.json`).
-- Custom kernels remain disabled scaffolding (`kernel/`, `docs/custom-kernel.md`);
-  supported Ubuntu kernels are always tried first.
-
----
-
-## 20. Observability Stack
-
-A continuous telemetry ingestion layer ships as the `observability` role
-(Grafana Alloy -> VictoriaMetrics + vmalert recording rules -> Grafana, and
-logs to Loki), hash-pinned to exact upstream artifact SHA-256s and installed
-only via `get_url` with `checksum` verification. It is **fail-closed**:
-`observability_install_enabled` defaults to `false` and
-`observability_stack_status` to `pre_verification_fail_closed`. Nothing
-downloads or starts until the commissioning checklist in
-`docs/observability.md` passes on physical hardware, when the Grafana admin
-password is read from Vault
-(`secret/local-ai/observability/grafana-admin`) into a mode-0600 file. Enable
-per host with `features.observability: true`.
-
-A complete index of the design, runbook, and reference documents (hardware
-commissioning, GPU/XPU, NUMA/PCIe, tuning, security, model catalog, Vault,
-observability, and more) lives in [`docs/README.md`](docs/README.md).
+- [`docs/README.md`](docs/README.md) — complete documentation index.
+- [`docs/system-spec.md`](docs/system-spec.md) — generated human view of the authoritative system specification.
+- [`docs/architecture.md`](docs/architecture.md) — end-to-end architecture and software stack.
+- [`docs/commissioning.md`](docs/commissioning.md) — hardware commissioning and re-acceptance runbooks.
+- [`docs/operations.md`](docs/operations.md) — day-2 operations, reconciliation, patching, upgrades and evidence.
+- [`docs/observability.md`](docs/observability.md) — observability architecture, dashboards, alerts and thresholds.
+- [`docs/operations/cais.md`](docs/operations/cais.md) — capability-aware inference scheduling operations.
+- [`docs/operations/gateway-quality.md`](docs/operations/gateway-quality.md) — gateway hardening and acceptance ledger.
+- [`docs/GATEWAY-SINGLE-HOST-QUALIFICATION.md`](docs/GATEWAY-SINGLE-HOST-QUALIFICATION.md) — single-host acceptance gates and live probes.
+- [`docs/GATEWAY-BOUNDED-ADMISSION-RECOVERY.md`](docs/GATEWAY-BOUNDED-ADMISSION-RECOVERY.md) — bounded admission and durable gateway activation recovery.
+- [`docs/vault.md`](docs/vault.md) — Vault runtime integration, backup and disaster recovery.
+- [`docs/security/key-custody-and-rotation.md`](docs/security/key-custody-and-rotation.md) — signing key custody, secret isolation and rotation.

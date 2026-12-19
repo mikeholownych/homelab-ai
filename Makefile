@@ -8,6 +8,10 @@ ANSIBLE_LINT := $(VENV_DIR)/bin/ansible-lint
 ANSIBLE_GALAXY := $(VENV_DIR)/bin/ansible-galaxy
 PYTEST := PYTHONHASHSEED=0 PY_COLORS=0 $(VENV_DIR)/bin/pytest
 YAMLLINT := $(VENV_DIR)/bin/yamllint
+GATEWAY_TEST_PYTHON ?= $(CURDIR)/$(VENV_DIR)-gateway-test/bin/python
+GATEWAY_PRODUCTION_PYTHON ?= python3.14
+GITLEAKS ?= gitleaks
+PROMTOOL ?= promtool
 # Harness budget (--timeout 900: a cold image build plus four convergence runs, measured 444 s with a cached image)
 # plus its two 120 s cleanup calls and a margin, so the harness always cleans up first.
 DOCKER_HARNESS_TIMEOUT := timeout -k 10s 1170s
@@ -37,7 +41,7 @@ PLAYBOOKS := \
 	playbooks/vault-post-init.yml \
 	playbooks/vault-server.yml
 
-.PHONY: bootstrap-tools lint syntax test check tuning-smoke tuning-idempotency idempotency quality epq
+.PHONY: bootstrap-tools lint syntax test check tuning-smoke tuning-idempotency idempotency quality epq ci-local
 
 bootstrap-tools:
 	$(PYTHON_BIN) -m venv $(VENV_DIR)
@@ -84,6 +88,57 @@ epq:
 	$(PYTEST) tests/test_system_spec.py tests/test_release_manifest.py tests/test_assurance_case.py \
 		tests/test_gateway_release_identity.py tests/test_model_registry_contract.py \
 		tests/test_documentation_contract.py -q --tb=short
+
+# Exact local equivalents of the five GitHub Actions checks in quality.yml and
+# fast-gate.yml. Run on a clean committed tree so the generated-diff and
+# release-candidate source-identity checks match CI.
+ci-local:
+	@set -eu; \
+	echo "==> [1/5] quality.yml: repository quality (make quality)"; \
+	AIHOST_HARNESS_PREBUILT=1 $(MAKE) quality; \
+	echo "==> [2/5] quality.yml: gateway protocol and failure qualification"; \
+	if [ ! -x $(VENV_DIR)-gateway-test/bin/python ]; then \
+		python3 -m venv $(VENV_DIR)-gateway-test; \
+		$(VENV_DIR)-gateway-test/bin/python -m pip install --require-hashes --only-binary=:all: -r requirements-gateway-test.lock; \
+	fi; \
+	GATEWAY_TEST_PYTHON=$(GATEWAY_TEST_PYTHON) sh scripts/check-gateway-quality; \
+	prod_dir=$$(mktemp -d "$${TMPDIR:-/tmp}/aihost-gateway-prod.XXXXXXXX"); \
+	trap 'rm -rf "$$prod_dir"' EXIT; \
+	$(GATEWAY_PRODUCTION_PYTHON) -m venv "$$prod_dir/venv"; \
+	"$$prod_dir/venv/bin/python" -m pip install --require-hashes --only-binary=:all: -r roles/orchestrator_gateway/files/gateway-requirements.lock; \
+	"$$prod_dir/venv/bin/python" -m pip check; \
+	"$$prod_dir/venv/bin/python" -B -m tests.gateway_production_auth_probe; \
+	echo "==> [3/5] quality.yml: working-tree secret scan (gitleaks)"; \
+	scan_dir="$$prod_dir/secret-scan"; \
+	mkdir -p "$$scan_dir"; \
+	git ls-files -z > "$$prod_dir/secret-files.list"; \
+	tar -cf "$$prod_dir/secret-files.tar" --null -T "$$prod_dir/secret-files.list"; \
+	tar -xf "$$prod_dir/secret-files.tar" -C "$$scan_dir"; \
+	( cd "$$scan_dir" && $(GITLEAKS) dir . --config .gitleaks.toml --no-banner --redact --exit-code 1 ); \
+	echo "==> [4/5] fast-gate.yml: Fast repository checks"; \
+	$(MAKE) syntax; \
+	ANSIBLE_CONFIG=ansible.cfg $(ANSIBLE_PLAYBOOK) --syntax-check playbooks/rotate_tokens.yml; \
+	$(VENV_PYTHON) -m pip install --require-hashes -r requirements-gateway-test.lock; \
+	$(VENV_PYTHON) observability/tools/build_dashboards.py; \
+	git diff --exit-code; \
+	$(PROMTOOL) check rules observability/prometheus/rules/aihost.rules.yml; \
+	bundle=$$(find evidence/releases -mindepth 1 -maxdepth 1 -type d | head -n 1); \
+	test -n "$$bundle"; \
+	$(VENV_PYTHON) scripts/release-bundle.py verify-bundle --bundle "$$bundle"; \
+	$(VENV_PYTHON) scripts/release-bundle.py verify-release-pin --bundle "$$bundle"; \
+	$(VENV_PYTHON) scripts/verify-release-manifest.py; \
+	$(VENV_PYTHON) scripts/assurance_case.py validate; \
+	$(VENV_PYTHON) scripts/assurance_case.py verify; \
+	$(VENV_PYTHON) scripts/assurance_case.py render-tracker; \
+	git diff --exit-code -- assurance docs/assurance; \
+	PYTHONHASHSEED=0 PY_COLORS=0 $(VENV_DIR)/bin/pytest tests/test_*.py -q --tb=short -m 'not hardware and not integration and not slow' -k 'not test_docker_users_group_transition_probe_passes'; \
+	echo "==> [5/5] fast-gate.yml: Release candidate SBOM and provenance"; \
+	tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/aihost-release-candidate.XXXXXXXX"); \
+	trap 'rm -rf "$$prod_dir" "$$tmp"' EXIT; \
+	sha=$$(git rev-parse HEAD); \
+	rid="ci-candidate-sha256-$$(printf '%s' "$$sha" | sha256sum | cut -d' ' -f1)"; \
+	$(VENV_PYTHON) scripts/release-bundle.py --root . build --output "$$tmp/release-candidate" --release-id "$$rid" --created-at "$$(date -u +%Y-%m-%dT%H:%M:%SZ)"; \
+	$(VENV_PYTHON) scripts/release-provenance.py --root . --bundle "$$tmp/release-candidate" --output "$$tmp/release-provenance.json"
 
 .PHONY: deploy
 deploy: export HOST := $(value HOST)

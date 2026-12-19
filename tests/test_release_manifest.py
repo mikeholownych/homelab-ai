@@ -109,6 +109,30 @@ def save_manifest(bundle: Path, manifest: dict) -> None:
     (bundle / "release-manifest.json").write_text(rb.canonical_json(manifest).decode() + "\n")
 
 
+def test_build_prunes_superseded_evidence_bundles(tmp_path, monkeypatch):
+    root = synthetic_repo(tmp_path, monkeypatch)
+    releases = root / "evidence/releases"
+    old = releases / ("aihost-wave0-old-sha256-" + "0" * 64)
+    old.mkdir(parents=True)
+    (old / "release-manifest.json").write_text("{}\n")
+    unrelated = releases / "notes"
+    unrelated.mkdir()
+    (unrelated / "README.txt").write_text("keep\n")
+    _private, public = write_ed25519_pair(tmp_path)
+    new_bundle = releases / RELEASE_ID
+    assert rb.main([
+        "--root", str(root), "build",
+        "--output", str(new_bundle),
+        "--release-id", RELEASE_ID,
+        "--created-at", CREATED_AT,
+        "--public-key", str(public),
+    ]) == 0
+    assert not old.exists()
+    assert unrelated.is_dir()
+    assert (new_bundle / "release-manifest.json").is_file()
+    assert list(releases.glob("*/release-manifest.json")) == [new_bundle / "release-manifest.json"]
+
+
 def test_manifest_schema_validation_and_required_fields():
     schema = json.loads((ROOT / "schemas/release-manifest.schema.json").read_text())
     validator = jsonschema.Draft202012Validator(schema)

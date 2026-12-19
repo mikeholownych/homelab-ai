@@ -272,8 +272,8 @@ hosts:
       ray_enabled: false
       distributed_vllm_enabled: false
     gateway:
-      release_id: t5820-gateway-sha256-570cf05c87f63f144aff37401f8894477e6d74ec7713c9f99138f01d07674428
-      release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-570cf05c87f63f144aff37401f8894477e6d74ec7713c9f99138f01d07674428  # yamllint disable-line rule:line-length
+      release_id: t5820-gateway-sha256-5d208db516e3a530a1236fe8cde59af4fef427f01c43662bd71dd1a8a5dbca0a
+      release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-5d208db516e3a530a1236fe8cde59af4fef427f01c43662bd71dd1a8a5dbca0a  # yamllint disable-line rule:line-length
       local_port: 8010
       remote_host: 10.0.8.5
       remote_port: 8443
@@ -319,8 +319,8 @@ hosts:
       ray_enabled: false
       distributed_vllm_enabled: false
     gateway:
-      release_id: ms-s1-gateway-sha256-570cf05c87f63f144aff37401f8894477e6d74ec7713c9f99138f01d07674428
-      release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-570cf05c87f63f144aff37401f8894477e6d74ec7713c9f99138f01d07674428  # yamllint disable-line rule:line-length
+      release_id: ms-s1-gateway-sha256-5d208db516e3a530a1236fe8cde59af4fef427f01c43662bd71dd1a8a5dbca0a
+      release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-5d208db516e3a530a1236fe8cde59af4fef427f01c43662bd71dd1a8a5dbca0a  # yamllint disable-line rule:line-length
       local_port: 8010
       remote_host: 10.0.8.6
       remote_port: 8443

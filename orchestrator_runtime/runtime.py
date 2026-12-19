@@ -473,7 +473,7 @@ class _ContextReject:
 @dataclass
 class _ContextWindowReject:
     prompt_tokens: int
-    token_source: str
+    prompt_count_source: str
     effective_max_tokens: int
     required_tokens: int
     available_fallback_context: int
@@ -1514,7 +1514,7 @@ class OrchestratorRuntime:
         self.evidence.append(
             "routing_rejected", request_id=request_id, client_id=client_id,
             failure_class="context_window_exceeded", worker_id=reject.worker_id,
-            prompt_tokens=reject.prompt_tokens, token_source=reject.token_source,
+            prompt_tokens=reject.prompt_tokens, token_source=reject.prompt_count_source,
             effective_max_tokens=reject.effective_max_tokens, required_tokens=reject.required_tokens,
             available_fallback_context=reject.available_fallback_context,
             context_length=reject.context_length,
@@ -1568,7 +1568,7 @@ class OrchestratorRuntime:
                 "required_tokens": reject.required_tokens,
                 "available_fallback_context": reject.available_fallback_context,
                 "prompt_tokens": reject.prompt_tokens,
-                "prompt_tokens_source": reject.token_source,
+                "prompt_tokens_source": reject.prompt_count_source,
                 "effective_max_tokens": reject.effective_max_tokens,
                 "context_length": reject.context_length,
                 "worker_id": reject.worker_id,
@@ -2052,7 +2052,7 @@ class OrchestratorRuntime:
                     required_tokens = prompt_tokens + max_effective
                     context_window_reject = _ContextWindowReject(
                         prompt_tokens=prompt_tokens,
-                        token_source=token_source,
+                        prompt_count_source=token_source,
                         effective_max_tokens=max_effective,
                         required_tokens=required_tokens,
                         available_fallback_context=max_context,
@@ -2118,7 +2118,7 @@ class OrchestratorRuntime:
                     reasoning_profile)
                 context_window_reject = _ContextWindowReject(
                     prompt_tokens=plan.prompt_tokens,
-                    token_source=plan.token_source,
+                    prompt_count_source=plan.token_source,
                     effective_max_tokens=effective_max,
                     required_tokens=plan.prompt_tokens + effective_max,
                     available_fallback_context=plan.context_length,
@@ -2161,7 +2161,7 @@ class OrchestratorRuntime:
                             state = self.capacity.state(ordered[0].worker_id)
                             context_window_reject = _ContextWindowReject(
                                 prompt_tokens=estimate,
-                                token_source="estimated_conservative",
+                                prompt_count_source="estimated_conservative",
                                 effective_max_tokens=effective,
                                 required_tokens=estimate + effective,
                                 available_fallback_context=fallback_context_ceiling,
@@ -2227,7 +2227,7 @@ class OrchestratorRuntime:
                                 reasoning_profile) if ordered else 0
                             context_window_reject = _ContextWindowReject(
                                 prompt_tokens=estimate,
-                                token_source="estimated_conservative",
+                                prompt_count_source="estimated_conservative",
                                 effective_max_tokens=effective,
                                 required_tokens=estimate + effective,
                                 available_fallback_context=fallback_context_ceiling,
@@ -2283,7 +2283,7 @@ class OrchestratorRuntime:
                             reasoning_profile)
                         context_window_reject = _ContextWindowReject(
                             prompt_tokens=replanned.prompt_tokens,
-                            token_source=replanned.token_source,
+                            prompt_count_source=replanned.token_source,
                             effective_max_tokens=effective_max,
                             required_tokens=replanned.prompt_tokens + effective_max,
                             available_fallback_context=replanned.context_length,
