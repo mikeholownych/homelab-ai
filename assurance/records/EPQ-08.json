@@ -55,7 +55,7 @@
       "evidence_id": "EPQ-08-E06",
       "path": "docs/system-spec.md",
       "scope": "source",
-      "sha256": "b1eac6e3098f8681d549924c0325f0c0ccd11f4e85c7518925669d9fd23538a7"
+      "sha256": "3c2c2687dfd4a20a06bec3e79a239b423fdfaac21546233964f0b45f2a0344da"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -91,7 +91,7 @@
       "sha256": "b25893d77c651141e0cdf2a3677bded3b712270baaae0a63bce70f0283e80c82"
     }
   ],
-  "evidence_digest": "7c3cc727f86dab1d87efea1b92db7602851bd549e3a7356ce7707b1eb7506ff6",
+  "evidence_digest": "427a98b1f2a7fb0bc24f612447564992871c47267c969fbc521a9d4b72ff8bfb",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -169,7 +169,7 @@
     "executed_at": "2026-12-19T09:30:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "806c8440bb4a4b55af6cc07e1cd636c5ee3859d4dcc48801625cf4d33dfe0a09"
+    "verification_digest": "8f2665a20bce74773fa2c62ac03ced21c74d397357863ef1dd1de5c9b144c6e8"
   },
   "work_package": "EPQ-08"
 }
