@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Automated tests and CI are reproducible, pinned, and bound to a release candidate digest in the assurance tracker.",
   "claim_id": "EPQ-13",
-  "config_digest": "9c781fe2d93a9e9de2300d894443fa083cf6d6e0cbe9555b88c448907502f220",
+  "config_digest": "7da11b42deda49790361bec5abfd13acdf97b30d573a48c677973ebe79517650",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -31,7 +31,7 @@
       "evidence_id": "EPQ-13-E03",
       "path": "Makefile",
       "scope": "source",
-      "sha256": "7e5c895201018751f4bab99ead04b703b5f543158d12a6332ac94d8962edc63a"
+      "sha256": "68af8c2cb61834e65eb21ded0aeb7ded5e74effb177cfbf2e38889d69dca7b3c"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -87,15 +87,15 @@
       "evidence_id": "EPQ-13-E10",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "bff8e020bafd681b59f133b76198721e11cbe9bdb69180340beacdf6a3491aa2"
+      "sha256": "fa23eda05703d7804d5a5f3d3b37a30572dd20acf289c4d529fb6c0cde22b8f9"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-13-E11",
-      "path": "evidence/releases/aihost-wave8-docs-audit-sha256-129625754e9e2e57a7c75455c001c8084a6341db9bdf626a812e5515ea55867a/release-manifest.json",
+      "path": "evidence/releases/aihost-wave9-quality-gates-sha256-4c97361c720cd807fedfd266e43a8966aa2a5d9c60637b53ffaf1580d6e700b4/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "2768cfdb1127ebb235f042c6bda823c0f0bfb4cfcce4adb3579d22f0ae29c588"
+      "sha256": "95a9062b0a5f4e6e7bc821d6d166c9b1358e8ed88a1a8a8403d9c4046a4583b3"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -114,7 +114,7 @@
       "sha256": "d8efeff9d94e7c8cc008ba8403e4ec7c5e7a4dab468458c94649c27974ae2036"
     }
   ],
-  "evidence_digest": "6d7a5b035e84c513d65b9ee82f5bbdd005521c29246d1f22bf3f6d676d583fea",
+  "evidence_digest": "8ad2f064d4db5f35df116830412ab91c51afc09b6f7cabc5b6e70d4fcd10b51e",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -122,9 +122,9 @@
   },
   "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.\nScope: release-bound CI verification receipt records commit, release manifest digest, command exit codes, test counts and input/output digests for gitleaks, promtool check/test, dashboard/rule diff checks, verify-release-manifest, make epq and the fast-gate test suite; a release-candidate CI job builds the deterministic SBOM/attestation bundle and emits a provenance statement bound to the candidate payload digest.",
   "release": {
-    "commit": "215772938c92b44fd6b099d038a0d6871610a957",
-    "release_manifest_digest": "4c900cefcca3cfce0624f474a13859b620176d9bbdcc6b653cd0dc4bc0b6bdd2",
-    "system_spec_digest": "9aeaf669bd1e766860760f13ccd029ec20ba2bd9af92ed5afb73929ccae917d9",
+    "commit": "5f36c8e90537dfb60576529714e7b2fcf690a126",
+    "release_manifest_digest": "2492ca414105c53993129b8a801443a312e29e21e2da0ec2c1004ba2bc7d8591",
+    "system_spec_digest": "edad80f0cb6a94cee57aa822b23b77ceca06d53ecd96edf5c0f91c077cf15a06",
     "version": "2026-12-18.1"
   },
   "requalification_triggers": [
@@ -192,7 +192,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "300530924850038d1749b0b4911df64cdfbc3222963ae4fe46b43e15062a4d98",
+    "verification_digest": "77f69014933ea65e08fd6addd13ba6a4a4beacf440be1f3f4d2b5f6ad0b8c4f9",
     "verifier": ".venv/bin/pytest tests/test_release_manifest.py -q --tb=short"
   },
   "work_package": "EPQ-13"

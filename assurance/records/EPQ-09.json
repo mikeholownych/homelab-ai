@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Bounded admission, failover, drain/restore and lifecycle safety are qualified on the exact deployed release.",
   "claim_id": "EPQ-09",
-  "config_digest": "9c781fe2d93a9e9de2300d894443fa083cf6d6e0cbe9555b88c448907502f220",
+  "config_digest": "7da11b42deda49790361bec5abfd13acdf97b30d573a48c677973ebe79517650",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -64,15 +64,15 @@
       "evidence_id": "EPQ-09-E07",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "bff8e020bafd681b59f133b76198721e11cbe9bdb69180340beacdf6a3491aa2"
+      "sha256": "fa23eda05703d7804d5a5f3d3b37a30572dd20acf289c4d529fb6c0cde22b8f9"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-09-E08",
-      "path": "evidence/releases/aihost-wave8-docs-audit-sha256-129625754e9e2e57a7c75455c001c8084a6341db9bdf626a812e5515ea55867a/release-manifest.json",
+      "path": "evidence/releases/aihost-wave9-quality-gates-sha256-4c97361c720cd807fedfd266e43a8966aa2a5d9c60637b53ffaf1580d6e700b4/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "2768cfdb1127ebb235f042c6bda823c0f0bfb4cfcce4adb3579d22f0ae29c588"
+      "sha256": "95a9062b0a5f4e6e7bc821d6d166c9b1358e8ed88a1a8a8403d9c4046a4583b3"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -91,7 +91,7 @@
       "sha256": "7c4de0ab066ef474e8e04ae123aaa4d6d02ee304e0598b3308d3c271f1752cec"
     }
   ],
-  "evidence_digest": "5f959ae75f9b474ab20292e16c4041e4b7ceace81203708eb1848e5bdce0cbd0",
+  "evidence_digest": "70632f24569036ea57fafae9f08353700a41039d89de31f9f6ceac2c13e89db6",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -99,9 +99,9 @@
   },
   "notes": "Wave 4 evidence-bound VERIFIED: the L3 acceptance gate is satisfied by the listed release-bound, current, independently recomputed evidence. No blockers remain.\nScope: bounded multi-failure fault drill within the <=8 operations-per-burst safety bound (max observed burst 7): sticky/auto failover under simulated Loom breaker-open plus circuit breaker closed->open->half-open->closed recovery, in-process with no host mutation. Sustained multi-failure campaigns remain outside the declared single-organization bounded-probe standard.",
   "release": {
-    "commit": "215772938c92b44fd6b099d038a0d6871610a957",
-    "release_manifest_digest": "4c900cefcca3cfce0624f474a13859b620176d9bbdcc6b653cd0dc4bc0b6bdd2",
-    "system_spec_digest": "9aeaf669bd1e766860760f13ccd029ec20ba2bd9af92ed5afb73929ccae917d9",
+    "commit": "5f36c8e90537dfb60576529714e7b2fcf690a126",
+    "release_manifest_digest": "2492ca414105c53993129b8a801443a312e29e21e2da0ec2c1004ba2bc7d8591",
+    "system_spec_digest": "edad80f0cb6a94cee57aa822b23b77ceca06d53ecd96edf5c0f91c077cf15a06",
     "version": "2026-12-18.1"
   },
   "requalification_triggers": [
@@ -168,7 +168,7 @@
     "executed_at": "2026-12-18T00:00:00Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "2cff8a296c932d0bddbdd4c5965d1ad3b1867ec036b35c5736b911a00b664f65",
+    "verification_digest": "565ad5feddf85f8e4d113e19614940e361cde9011bdcd108ad9889619a9f6557",
     "verifier": ".venv/bin/pytest tests/test_gateway_failover.py -q --tb=short"
   },
   "work_package": "EPQ-09"
