@@ -180,7 +180,7 @@ name = "example-host"
 address = "10.0.0.1:8443"
 ca_cert = "/etc/local-ai/orchestrator/clients/example-host/gateway-ca.crt"
 token_file = "/etc/local-ai/orchestrator/clients/example-host/operator.token"
-gpu_kind = "amd-gtt"
+gpu_kind = "amd"
 
 [[hosts.workers]]
 id = "worker-1"
@@ -191,7 +191,7 @@ gpu = 0
         assert_eq!(cfg.hosts.len(), 1);
         assert_eq!(cfg.hosts[0].name, "example-host");
         assert_eq!(cfg.hosts[0].address, "10.0.0.1:8443");
-        assert_eq!(cfg.hosts[0].gpu_kind, "amd-gtt");
+        assert_eq!(cfg.hosts[0].gpu_kind, "amd");
         let w = &cfg.hosts[0].workers[0];
         assert_eq!(w.id, "worker-1");
         assert_eq!(w.name, "Example Worker");
@@ -204,5 +204,30 @@ gpu = 0
         let cfg: FleetConfig = toml::from_str(toml).expect("serde allows empty hosts");
         assert!(cfg.hosts.is_empty());
         assert!(load(Some("/nonexistent/fleet.toml")).is_err());
+    }
+
+    #[test]
+    fn no_hardcoded_private_ips_or_hostnames_in_source() {
+        let src = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/fleet.rs"),
+        )
+        .expect("reads fleet.rs");
+        // The built-in default fallback (default_fleet) may contain the
+        // original deployment's values; everything else must be config-driven.
+        let before_default = src.split("fn default_fleet").next().unwrap_or("");
+        let after_default = src.split("fn default_fleet").nth(1).unwrap_or("");
+        let end_of_default = after_default
+            .split("}\n")
+            .next()
+            .unwrap_or(after_default);
+        let default_body = after_default.splitn(2, '{').nth(1).unwrap_or("");
+        let outside_default = format!("{before_default}{end_of_default}");
+        for needle in ["10.0.8.5", "10.0.8.6", "ai-5820-01", "ai-ms-s1-max-01"] {
+            assert!(
+                !outside_default.contains(needle),
+                "hardcoded {needle} in fleet.rs outside default_fleet"
+            );
+        }
+        assert!(!src.contains("const HOSTS"), "const HOSTS must be removed");
     }
 }
