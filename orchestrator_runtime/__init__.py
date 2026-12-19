@@ -1,6 +1,14 @@
 """Fail-closed runtime primitives for cooperative engineering inference."""
 
-from .admission import AdmissionCancelled, AdmissionController, AdmissionRejected, PoolUnavailable
+from .admission import (
+    AdmissionCancelled,
+    AdmissionController,
+    AdmissionRejected,
+    CapacityBucket,
+    CapacitySurface,
+    CapacitySurfaceError,
+    PoolUnavailable,
+)
 from .cache import CacheEntry, ResponseCache
 from .capabilities import Capability
 from .capacity import CapacityState, CapacityTracker
@@ -47,6 +55,9 @@ __all__ = [
     "AdmissionCancelled",
     "AdmissionController",
     "AdmissionRejected",
+    "CapacityBucket",
+    "CapacitySurface",
+    "CapacitySurfaceError",
     "CacheEntry",
     "Capability",
     "CapacityState",

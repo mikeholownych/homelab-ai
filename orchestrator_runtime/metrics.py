@@ -651,6 +651,16 @@ class MetricsRegistry:
             "Requests refused at admission: capacity_exhausted and deadline_exceeded (429/504), quota_exceeded (429).",
             ("code", "pool"),
         )
+        self.admission_context_bucket_cap = self._register_gauge(
+            "aihost_admission_context_bucket_cap",
+            "Effective concurrency ceiling admitted for each measured context bucket on a worker.",
+            ("worker_id", "context_bucket"),
+        )
+        self.admission_surface_rejections_total = self._register_counter(
+            "aihost_admission_surface_rejections_total",
+            "Admission decisions blocked by a worker capacity surface, by worker and reason.",
+            ("worker_id", "reason"),
+        )
         self.prompt_token_counts_total = self._register_counter(
             "aihost_prompt_token_counts_total",
             "How the gateway sized each request's prompt: exact (worker tokenizer over the rendered request) or "

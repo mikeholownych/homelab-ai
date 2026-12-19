@@ -9,6 +9,10 @@ The runner is read-only with respect to production hosts: it talks only to the a
 (never a worker port directly), verifies the target alias identity against the execution profile before
 and during the sweep, and emits a deterministic capacity-surface artifact. It never writes the CAIS
 ledger/capabilities or grants qualifications.
+
+Host DRM GTT metrics (``mem_info_gtt_used``) are exposed on ``node_exporter`` (:9100/metrics), scraped or
+tunneled from the controller, rather than on the gateway :8443/metrics endpoint; pass that URL with
+``--metrics-url`` when GTT sampling is required.
 """
 from __future__ import annotations
 
@@ -1090,7 +1094,16 @@ def _add_run_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--out", default=None)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--grid-json", default=None)
-    parser.add_argument("--metrics-url", default=None)
+    parser.add_argument(
+        "--metrics-url",
+        default=None,
+        help=(
+            "Optional Prometheus text endpoint for host DRM GTT (mem_info_gtt_used) and thermal samples. "
+            "These are exposed on node_exporter (:9100/metrics), scraped or tunneled from the controller "
+            "(for example ssh -L 9106:127.0.0.1:9100 ... then --metrics-url http://127.0.0.1:9106/metrics), "
+            "not on the gateway :8443/metrics endpoint."
+        ),
+    )
     parser.add_argument("--max-tokens", type=int, default=DEFAULT_MAX_TOKENS)
     parser.add_argument(
         "--ttft-p95-threshold-ms", "--ttft-p95-ms",

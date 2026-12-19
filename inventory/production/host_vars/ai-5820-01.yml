@@ -721,6 +721,8 @@ orchestrator_gateway_workers:
     token_file: worker-ms1-loom-peer
     pool: loom
     engine: hrx_loom
+    # Same physical MS-S1 Loom engine; bind the measured 2D context x concurrency envelope.
+    capacity_surface: profiles/capacity/loom-ms-s1-surface.json
     topology: hrx-loom-gateway-peer
     hardware_class: amd-ryzen-ai-max-plus-395-radeon-8060s
     gpu_assignment: ["ai-ms-s1-max-01/integrated-gpu-0"]

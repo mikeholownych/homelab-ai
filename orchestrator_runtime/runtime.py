@@ -201,6 +201,8 @@ class WorkerRecord:
     # capacity are observed through that gateway; generation still uses the OpenAI provider adapter.
     remote_gateway_worker_id: str | None = None
     remote_model_id: str | None = None
+    # Measured context-bucketed concurrency envelope (schemas/loom-capacity-surface.schema.json) bound to this worker.
+    capacity_surface: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         if self.revision in {"", "main", "latest"}:
@@ -553,6 +555,9 @@ class OrchestratorRuntime:
             max_wait_seconds=float(os.environ.get("ORCHESTRATOR_QUEUE_MAX_WAIT_SECONDS", "120")),
             metrics=self.metrics,
         )
+        for record in self.registry.snapshot():
+            if record.get("capacity_surface") is not None:
+                self.admission.set_capacity_surface(record["worker_id"], record["capacity_surface"])
         self.circuit_breakers = (getattr(self.router, "circuit_breakers", None)
                                  or CircuitBreakerRegistry(evidence=self.evidence, metrics=self.metrics))
         if self.router is not None and getattr(self.router, "circuit_breakers", None) is None:
@@ -2177,6 +2182,7 @@ class OrchestratorRuntime:
                 planned_state is not None and (s := self.capacity.state(w.worker_id)) is not None
                 and s.model_alias == planned_state.model_alias and s.ctx_per_slot >= planned_state.ctx_per_slot)]
             ticket = self.admission.new_ticket(pool or "default", priority=priority, client_id=client_id, deadline=deadline,
+                                               context_tokens=plan.prompt_tokens,
                                                max_wait_seconds=(decision.max_queue_wait_ms / 1000.0
                                                                  if decision and decision.max_queue_wait_ms is not None else None))
             if self.shutting_down.is_set():
@@ -2258,7 +2264,7 @@ class OrchestratorRuntime:
                 lapsed = (self.cais.admits(candidate, self.registry.record(worker.worker_id), cais_eval.required_context)
                           if candidate is not None else cais_policy.INVALID)
                 if lapsed is not None:
-                    self.admission.release(worker.worker_id, ok=None)
+                    self.admission.release(worker.worker_id, ok=None, context_tokens=ticket.context_tokens)
                     return self._cais_deny(request_id, client_id, cais_eval, trace_context,
                                            failure_class=_CAIS_LAPSED.get(lapsed, "no_qualified_model"),
                                            message=f"qualification check failed while the request was queued ({lapsed})",
@@ -2267,14 +2273,14 @@ class OrchestratorRuntime:
             # between the last queue callback and the caller receiving that slot.
             try:
                 if granted_id not in still_eligible() or self.capacity.state(granted_id) is None:
-                    self.admission.release(granted_id, ok=None)
+                    self.admission.release(granted_id, ok=None, context_tokens=ticket.context_tokens)
                     excluded.add(granted_id)
                     continue
                 if granted_id != plan.worker.worker_id or not self._plan_limits_current(plan, request):
                     replanned = self._plan(request, worker, self._cais_route_policy(cais_by_worker, worker, policy),
                                            reasoning_profile)
                     if isinstance(replanned, _ContextReject):
-                        self.admission.release(granted_id, ok=None)
+                        self.admission.release(granted_id, ok=None, context_tokens=ticket.context_tokens)
                         context_reject = replanned
                         effective_max = self._effective_max_tokens(
                             request, worker,
@@ -2295,12 +2301,12 @@ class OrchestratorRuntime:
                         continue
                     # Prompt counting may have blocked while the granted worker drained.
                     if granted_id not in still_eligible() or not self._plan_limits_current(replanned, request):
-                        self.admission.release(granted_id, ok=None)
+                        self.admission.release(granted_id, ok=None, context_tokens=ticket.context_tokens)
                         excluded.add(granted_id)
                         continue
                     plan = replanned
             except Exception:
-                self.admission.release(granted_id, ok=None)
+                self.admission.release(granted_id, ok=None, context_tokens=ticket.context_tokens)
                 raise
             target_pool = pool if pool is not None else worker.pool
             if client is not None and target_pool in client.pool_quotas and target_pool not in admitted_pools:
@@ -2308,7 +2314,7 @@ class OrchestratorRuntime:
                     self.registry_clients_admit(client, pool=target_pool)
                     admitted_pools.add(target_pool)
                 except QuotaExceeded as error:
-                    self.admission.release(worker.worker_id, ok=None)
+                    self.admission.release(worker.worker_id, ok=None, context_tokens=ticket.context_tokens)
                     self.metrics.admission_rejections_total.inc(code="pool_quota_exceeded", pool=target_pool)
                     self.evidence.append("admission_rejected", request_id=request_id, client_id=client_id, failure_class="pool_quota_exceeded",
                                          trace_id=trace_context.trace_id if trace_context else None, span_id=trace_context.span_id if trace_context else None)
@@ -2667,12 +2673,13 @@ class OrchestratorRuntime:
                   t0_ns: int | None = None) -> dict[str, Any]:
         t0_ns = t0_ns or time.time_ns()
         worker = plan.worker
+        release_context = ticket.context_tokens if ticket is not None else plan.prompt_tokens
         clamped = tuple(clamped_fields) + plan.clamped
         for name in clamped:
             self.metrics.client_limit_clamped_total.inc(client_id=client_id, field=name)
         adapter = self.adapters.get(worker.worker_id)
         if adapter is None:
-            self.admission.release(worker.worker_id, ok=False, distress=True)
+            self.admission.release(worker.worker_id, ok=False, distress=True, context_tokens=release_context)
             self.metrics.scheduler_dispatch_decisions_total.inc(worker_id=worker.worker_id, decision="rejected_unhealthy")
             self.metrics.inference_completions_total.inc(worker_id=worker.worker_id, outcome="failed", failure_class="adapter_unavailable")
             self.health.record_worker_observation(worker.worker_id, healthy=False, error="adapter_unavailable")
@@ -2703,7 +2710,7 @@ class OrchestratorRuntime:
                 span_id=trace_context.span_id if trace_context else None,
             )
         except BaseException:
-            self.admission.release(worker.worker_id, ok=None)
+            self.admission.release(worker.worker_id, ok=None, context_tokens=release_context)
             raise
 
         started = time.monotonic()
@@ -2719,7 +2726,8 @@ class OrchestratorRuntime:
             nonlocal released
             if not released:
                 released = True
-                self.admission.release(worker.worker_id, ok=ok, duration=duration, distress=distress)
+                self.admission.release(worker.worker_id, ok=ok, duration=duration, distress=distress,
+                                       context_tokens=release_context)
 
         def cancelled_result() -> dict[str, Any]:
             release(None)
@@ -3384,7 +3392,9 @@ class OrchestratorRuntime:
             if not plans:
                 self.metrics.shadow_comparisons_total.inc(pool=pool, result="context")
                 return
-            ticket = self.admission.new_ticket(pool, priority="background", client_id="shadow")
+            ticket = self.admission.new_ticket(
+                pool, priority="background", client_id="shadow",
+                context_tokens=max(plan.prompt_tokens for plan in plans.values()))
             try:
                 granted = self.admission.acquire(ticket, lambda: list(plans), wait=False)
             except (AdmissionRejected, AdmissionCancelled, PoolUnavailable):
@@ -3426,7 +3436,8 @@ class OrchestratorRuntime:
             except Exception:  # noqa: BLE001
                 output, ok = None, False
             finally:
-                self.admission.release(granted, ok=None if cancel.is_set() else ok, duration=time.monotonic() - started)
+                self.admission.release(granted, ok=None if cancel.is_set() else ok, duration=time.monotonic() - started,
+                                       context_tokens=ticket.context_tokens)
             primary_message = primary["choices"][0]["message"]
             if cancel.is_set():
                 return

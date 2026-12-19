@@ -46,6 +46,22 @@ def _credential_path(token_file: str) -> Path:
     return Path(root) / path
 
 
+def _capacity_surface(value: Any) -> dict[str, Any] | None:
+    if value is None:
+        return None
+    if isinstance(value, dict):
+        return value
+    if isinstance(value, str):
+        path = Path(value)
+        if not path.is_absolute():
+            path = Path(__file__).resolve().parents[1] / path
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(loaded, dict):
+            raise ValueError(f"capacity surface {value!r} must be a JSON object")
+        return loaded
+    raise ValueError("worker capacity_surface must be an object or a profile path")
+
+
 def worker_records() -> list[WorkerRecord]:
     specs = os.environ.get("ORCHESTRATOR_WORKER_SPECS")
     if specs:
@@ -87,6 +103,7 @@ def worker_records() -> list[WorkerRecord]:
                     hardware_class=spec.get("hardware_class", "unspecified"),
                     remote_gateway_worker_id=spec.get("remote_gateway_worker_id"),
                     remote_model_id=spec.get("remote_model_id"),
+                    capacity_surface=_capacity_surface(spec.get("capacity_surface")),
                 )
             )
         return records
@@ -114,6 +131,7 @@ def worker_records() -> list[WorkerRecord]:
             valid_until=os.environ["ORCHESTRATOR_VALID_UNTIL"],
             endpoint=worker_endpoint,
             auth_token=worker_token,
+            capacity_surface=_capacity_surface(os.environ.get("ORCHESTRATOR_CAPACITY_SURFACE")),
         )
     ]
 

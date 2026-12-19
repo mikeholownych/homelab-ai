@@ -358,6 +358,8 @@ orchestrator_gateway_workers:
     auth_mode: none
     pool: loom
     engine: hrx_loom
+    # Measured 2D context x concurrency envelope; resolved from the committed profile by gateway.env.j2.
+    capacity_surface: profiles/capacity/loom-ms-s1-surface.json
     port: 18080
     public_model_id: engineering/qwen4-loom
     model_id: Qwen/Qwen4-35B-A3B
