@@ -1,11 +1,10 @@
----
 schema_version: 1.0.0
 spec_id: aihost-production-system
 spec_revision: 2026-12-18.1
 status: active
 release_binding:
   baseline_commit: ba785876d661f49c1484ef8ecf65df66999969fe
-  release_manifest_digest: 2492ca414105c53993129b8a801443a312e29e21e2da0ec2c1004ba2bc7d8591
+  release_manifest_digest: ba40631d7c786e05806b60f3cb4e38df6d94b8e44329e3f7b4a162fd591a7ccf
 platform_baseline:
   production_os: Ubuntu 26.04 LTS (Resolute Raccoon)
   platform_release: '26.04'
@@ -13,12 +12,12 @@ platform_baseline:
   kernel_minimum: '7.0'
 tooling:
   vllm-top:
-    version: "1.3.0"
-    binary_sha256: ""
+    version: 1.3.0
+    binary_sha256: ''
     installed_on:
-      - ai-5820-01
-      - ai-ms-s1-max-01
-      - localhost
+    - ai-5820-01
+    - ai-ms-s1-max-01
+    - localhost
 hardware_profiles:
   d5820_dual_b65:
     path: profiles/hardware/d5820_dual_b65.yml
@@ -29,38 +28,38 @@ hardware_profiles:
       product_family: Precision 5820 Tower
       machine_type_model: Precision 5820 Tower
       product_name_patterns:
-        - Precision 5820
-        - Precision 5820 Tower
-        - Precision Tower 5820
+      - Precision 5820
+      - Precision 5820 Tower
+      - Precision Tower 5820
     cpu:
       vendor: Intel
       model_patterns:
-        - Intel(R) Xeon(R) W-2123
-        - Intel Xeon W-2123
-        - W-2123
+      - Intel(R) Xeon(R) W-2123
+      - Intel Xeon W-2123
+      - W-2123
       sockets_expected: 1
     gpu:
       count_expected: 2
       architecture: Alchemist
       approved_pci_devices:
-        - vendor_id: '8086'
-          device_id: '0xe222'
-          subsystem_vendor_id: '0x1849'
-          subsystem_device_id: '0xe222'
-          model: Intel Arc Pro B65
-          source: Intel Xe KMD supported hardware table
-          source_url: https://dgpu-docs.intel.com/overview/supported-hardware/xe-driver-gpus.html
+      - vendor_id: '8086'
+        device_id: '0xe222'
+        subsystem_vendor_id: '0x1849'
+        subsystem_device_id: '0xe222'
+        model: Intel Arc Pro B65
+        source: Intel Xe KMD supported hardware table
+        source_url: https://dgpu-docs.intel.com/overview/supported-hardware/xe-driver-gpus.html
       expected_models:
-        - vendor: Intel
-          model: Intel Arc Pro B65
-          memory_gib:
-            approximate: 32
-            tolerance_gib: 4
-        - vendor: Intel
-          model: Intel Arc Pro B65
-          memory_gib:
-            approximate: 32
-            tolerance_gib: 4
+      - vendor: Intel
+        model: Intel Arc Pro B65
+        memory_gib:
+          approximate: 32
+          tolerance_gib: 4
+      - vendor: Intel
+        model: Intel Arc Pro B65
+        memory_gib:
+          approximate: 32
+          tolerance_gib: 4
     memory:
       installed_gib:
         expected: 64
@@ -94,31 +93,31 @@ hardware_profiles:
       product_family: MS-S1 MAX
       machine_type_model: MS-S1 MAX
       product_name_patterns:
-        - MS-S1 MAX
-        - MS-S1
+      - MS-S1 MAX
+      - MS-S1
     cpu:
       vendor: AMD
       model_patterns:
-        - RYZEN AI MAX+ 395
-        - Ryzen AI Max+ 395
-        - AMD RYZEN AI MAX+ 395
+      - RYZEN AI MAX+ 395
+      - Ryzen AI Max+ 395
+      - AMD RYZEN AI MAX+ 395
       sockets_expected: 1
     gpu:
       count_expected: 1
       architecture: Strix Halo
       approved_pci_devices:
-        - vendor_id: '1002'
-          device_id: '1586'
-          model: Radeon 8060S
-          source: Live rocminfo gfx1151 / PCI 1002:1586 on ai-ms-s1-max-01
-          source_url: https://www.amd.com/en/products/processors/laptop/ryzen-ai-max-series.html
+      - vendor_id: '1002'
+        device_id: '1586'
+        model: Radeon 8060S
+        source: Live rocminfo gfx1151 / PCI 1002:1586 on ai-ms-s1-max-01
+        source_url: https://www.amd.com/en/products/processors/laptop/ryzen-ai-max-series.html
       expected_models:
-        - vendor: AMD
-          model: Radeon 8060S
-          memory_gib:
-            approximate: 61
-            tolerance_gib: 4
-            source: rocminfo_coarse_pool
+      - vendor: AMD
+        model: Radeon 8060S
+        memory_gib:
+          approximate: 61
+          tolerance_gib: 4
+          source: rocminfo_coarse_pool
     memory:
       installed_gib:
         expected: 122
@@ -127,8 +126,8 @@ hardware_profiles:
         classification: initial_commissioning
     pcie:
       applicable: false
-      not_applicable_reason: The Radeon 8060S is an integrated GPU using the APU's unified memory; no
-        discrete PCIe slot lanes exist to qualify.
+      not_applicable_reason: The Radeon 8060S is an integrated GPU using the APU's
+        unified memory; no discrete PCIe slot lanes exist to qualify.
       host_link:
         max_generation: 4
         expected_negotiated_generation: 0
@@ -155,32 +154,32 @@ hardware_profiles:
       product_family: ThinkStation P620
       machine_type_model: 30E1S7NJ00
       product_name_patterns:
-        - ThinkStation P620
+      - ThinkStation P620
     cpu:
       vendor: AMD
       model_patterns:
-        - AMD Ryzen Threadripper PRO 3945WX
-        - AMD Ryzen Threadripper PRO 3945WX 12-Cores
+      - AMD Ryzen Threadripper PRO 3945WX
+      - AMD Ryzen Threadripper PRO 3945WX 12-Cores
       sockets_expected: 1
     gpu:
       count_expected: 2
       approved_pci_devices:
-        - vendor_id: '8086'
-          device_id: e222
-          model: Intel Arc Pro B65
-          source: Intel Xe KMD supported hardware table
-          source_url: https://dgpu-docs.intel.com/overview/supported-hardware/xe-driver-gpus.html
+      - vendor_id: '8086'
+        device_id: e222
+        model: Intel Arc Pro B65
+        source: Intel Xe KMD supported hardware table
+        source_url: https://dgpu-docs.intel.com/overview/supported-hardware/xe-driver-gpus.html
       expected_models:
-        - vendor: Intel
-          model: Intel Arc Pro B65
-          memory_gib:
-            approximate: 32
-            tolerance_gib: 4
-        - vendor: Intel
-          model: Intel Arc Pro B65
-          memory_gib:
-            approximate: 32
-            tolerance_gib: 4
+      - vendor: Intel
+        model: Intel Arc Pro B65
+        memory_gib:
+          approximate: 32
+          tolerance_gib: 4
+      - vendor: Intel
+        model: Intel Arc Pro B65
+        memory_gib:
+          approximate: 32
+          tolerance_gib: 4
     memory:
       installed_gib:
         expected: 48
@@ -214,15 +213,15 @@ hardware_profiles:
       product_family: Standard PC (Q35 + ICH9, 2009)
       machine_type_model: Standard PC
       product_name_patterns:
-        - Standard PC
-        - QEMU
-        - KVM
+      - Standard PC
+      - QEMU
+      - KVM
     cpu:
       vendor: GenuineIntel
       model_patterns:
-        - QEMU
-        - Intel
-        - Common KVM processor
+      - QEMU
+      - Intel
+      - Common KVM processor
       sockets_expected: 1
     gpu:
       count_expected: 0
@@ -249,12 +248,12 @@ hosts:
   ai-5820-01:
     ansible_host: 10.0.8.5
     inventory_groups:
-      - all
-      - cluster
-      - gpu
-      - inference
-      - monitoring
-      - production
+    - all
+    - cluster
+    - gpu
+    - inference
+    - monitoring
+    - production
     lifecycle: active_production
     hardware_profile: d5820_dual_b65
     platform_release: '26.04'
@@ -281,27 +280,27 @@ hosts:
       distributed_vllm_enabled: false
     gateway:
       release_id: t5820-gateway-sha256-5d208db516e3a530a1236fe8cde59af4fef427f01c43662bd71dd1a8a5dbca0a
-      release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-5d208db516e3a530a1236fe8cde59af4fef427f01c43662bd71dd1a8a5dbca0a  # yamllint disable-line rule:line-length
+      release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-5d208db516e3a530a1236fe8cde59af4fef427f01c43662bd71dd1a8a5dbca0a
       local_port: 8010
       remote_host: 10.0.8.5
       remote_port: 8443
       local_listener_mode: local
       tls_sans:
-        - IP:10.0.8.5
-        - DNS:ai-5820-01
+      - IP:10.0.8.5
+      - DNS:ai-5820-01
       allowed_client_cidrs:
-        - 10.0.8.95/32
-        - 10.0.8.6/32
-        - 10.0.8.2/32
+      - 10.0.8.95/32
+      - 10.0.8.6/32
+      - 10.0.8.2/32
   ai-ms-s1-max-01:
     ansible_host: 10.0.8.6
     inventory_groups:
-      - all
-      - cluster
-      - gpu
-      - inference
-      - monitoring
-      - production
+    - all
+    - cluster
+    - gpu
+    - inference
+    - monitoring
+    - production
     lifecycle: active_production
     hardware_profile: ms_s1_max_strix_halo
     platform_release: '26.04'
@@ -328,22 +327,22 @@ hosts:
       distributed_vllm_enabled: false
     gateway:
       release_id: ms-s1-gateway-sha256-5d208db516e3a530a1236fe8cde59af4fef427f01c43662bd71dd1a8a5dbca0a
-      release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-5d208db516e3a530a1236fe8cde59af4fef427f01c43662bd71dd1a8a5dbca0a  # yamllint disable-line rule:line-length
+      release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-5d208db516e3a530a1236fe8cde59af4fef427f01c43662bd71dd1a8a5dbca0a
       local_port: 8010
       remote_host: 10.0.8.6
       remote_port: 8443
       local_listener_mode: local
       tls_sans:
-        - IP:10.0.8.6
-        - DNS:ai-ms-s1-max-01
+      - IP:10.0.8.6
+      - DNS:ai-ms-s1-max-01
       allowed_client_cidrs:
-        - 10.0.8.95/32
-        - 10.0.8.5/32
+      - 10.0.8.95/32
+      - 10.0.8.5/32
   ai-p620-01:
     ansible_host: CHANGE_ME
     inventory_groups:
-      - all
-      - uncommissioned_hosts
+    - all
+    - uncommissioned_hosts
     lifecycle: uncommissioned
     hardware_profile: p620_dual_b65
     platform_release: null
@@ -371,8 +370,8 @@ hosts:
   grafana:
     ansible_host: 10.0.8.2
     inventory_groups:
-      - all
-      - observability
+    - all
+    - observability
     lifecycle: observability
     hardware_profile: vm_standard
     platform_release: null
@@ -401,8 +400,8 @@ hosts:
   vault-vm:
     ansible_host: 10.0.8.254
     inventory_groups:
-      - all
-      - vault_servers
+    - all
+    - vault_servers
     lifecycle: supporting
     hardware_profile: null
     platform_release: null
@@ -414,19 +413,19 @@ engines:
   llama.cpp-sycl:
     lifecycle: active
     type: llama.cpp-sycl
-    version_or_revision: ghcr.io/ggml-org/llama.cpp@sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68  # yamllint disable-line rule:line-length
+    version_or_revision: ghcr.io/ggml-org/llama.cpp@sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68
     runtime_digest: sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68
     adapter: llama.cpp
     supported_features:
-      - chat_completions
-      - streaming
-      - tools
-      - structured_output
-      - reasoning_budget
+    - chat_completions
+    - streaming
+    - tools
+    - structured_output
+    - reasoning_budget
     unsupported_features:
-      - embeddings
-      - audio
-      - image_generation
+    - embeddings
+    - audio
+    - image_generation
     metrics_path: /metrics
   strata:
     lifecycle: active
@@ -436,15 +435,15 @@ engines:
     binary_sha256: bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915
     adapter: llama.cpp
     supported_features:
-      - chat_completions
-      - streaming
-      - tools
-      - structured_output
-      - reasoning_budget
+    - chat_completions
+    - streaming
+    - tools
+    - structured_output
+    - reasoning_budget
     unsupported_features:
-      - embeddings
-      - audio
-      - image_generation
+    - embeddings
+    - audio
+    - image_generation
     metrics_path: /metrics/prometheus
   hrx-loom:
     lifecycle: active
@@ -455,44 +454,44 @@ engines:
     binary_sha256: 6252bb0df262351175bdb2c4aaca22ffa63d80d791659aa4d2fa5c92a0af426f
     adapter: hrx_loom
     supported_features:
-      - chat_completions
-      - streaming
-      - tools
-      - structured_output
-      - reasoning_budget
-      - vision_prefill
+    - chat_completions
+    - streaming
+    - tools
+    - structured_output
+    - reasoning_budget
+    - vision_prefill
     unsupported_features:
-      - embeddings
-      - audio
-      - image_generation
+    - embeddings
+    - audio
+    - image_generation
     metrics_path: /metrics
   vllm-xpu:
     lifecycle: retired
     type: vllm-xpu
-    version_or_revision: docker.io/vllm/vllm-openai-xpu:v0.34.0@sha256:a49fe492ef736568d4ace5ca047a6e973fdf93de18e86b20cf22a77c65f286f2  # yamllint disable-line rule:line-length
+    version_or_revision: docker.io/vllm/vllm-openai-xpu:v0.34.0@sha256:a49fe492ef736568d4ace5ca047a6e973fdf93de18e86b20cf22a77c65f286f2
     runtime_digest: sha256:a49fe492ef736568d4ace5ca047a6e973fdf93de18e86b20cf22a77c65f286f2
     adapter: vllm
     supported_features:
-      - chat_completions
-      - streaming
-      - tools
-      - structured_output
+    - chat_completions
+    - streaming
+    - tools
+    - structured_output
     unsupported_features:
-      - active_deployment
+    - active_deployment
     metrics_path: /metrics
   gufo:
     lifecycle: retired
     type: gufo
-    version_or_revision: ghcr.io/gufo-org/toolboxes/gufo-runtime@sha256:5879bce86eafb25d8fcd2e60098461487b44084f5d31fd932ebf772038e7afec  # yamllint disable-line rule:line-length
+    version_or_revision: ghcr.io/gufo-org/toolboxes/gufo-runtime@sha256:5879bce86eafb25d8fcd2e60098461487b44084f5d31fd932ebf772038e7afec
     runtime_digest: sha256:5879bce86eafb25d8fcd2e60098461487b44084f5d31fd932ebf772038e7afec
     adapter: llama.cpp
     supported_features:
-      - chat_completions
-      - streaming
-      - tools
-      - structured_output
+    - chat_completions
+    - streaming
+    - tools
+    - structured_output
     unsupported_features:
-      - active_deployment
+    - active_deployment
     metrics_path: /metrics
   llama.cpp-hip:
     lifecycle: retired
@@ -501,26 +500,26 @@ engines:
     runtime_digest: sha256:9c44da4d33fa3e1250ec910d3af7b7acd1154baef3fe0efda53d91ae4a9f4184
     adapter: llama.cpp
     supported_features:
-      - chat_completions
-      - streaming
-      - tools
-      - structured_output
+    - chat_completions
+    - streaming
+    - tools
+    - structured_output
     unsupported_features:
-      - active_deployment
+    - active_deployment
     metrics_path: /metrics
   llama.cpp-vulkan:
     lifecycle: retired
     type: llama.cpp-vulkan
-    version_or_revision: localhost/llama-vulkan:b12464@sha256:9e00b761bb368ccd031da0ccb16220870aed3cafb4acb9f7b8252cb9b228298b  # yamllint disable-line rule:line-length
+    version_or_revision: localhost/llama-vulkan:b12464@sha256:9e00b761bb368ccd031da0ccb16220870aed3cafb4acb9f7b8252cb9b228298b
     runtime_digest: sha256:9e00b761bb368ccd031da0ccb16220870aed3cafb4acb9f7b8252cb9b228298b
     adapter: llama.cpp
     supported_features:
-      - chat_completions
-      - streaming
-      - tools
-      - structured_output
+    - chat_completions
+    - streaming
+    - tools
+    - structured_output
     unsupported_features:
-      - active_deployment
+    - active_deployment
     metrics_path: /metrics
 models:
   MiniCPM5-15B-A2.5B-Q8_0:
@@ -530,28 +529,28 @@ models:
     source_repo: openbmb/MiniCPM5-15B-A2.5B-GGUF
     source_revision: 9f0e57b2c67d789c4d746ea10090653fa37886c9
     artifact_paths:
-      - minicpm5-15b-a2.5b-q8_0/MiniCPM5-15B-A2.5B-Q8_0.gguf
+    - minicpm5-15b-a2.5b-q8_0/MiniCPM5-15B-A2.5B-Q8_0.gguf
     context_length: 65536
     max_concurrency: 2
     reasoning_budget: 4096
     answer_allowance: 8192
     capabilities:
-      - navigation
-      - coding
-      - structured_output
-      - tool_call_proposal
-      - review
+    - navigation
+    - coding
+    - structured_output
+    - tool_call_proposal
+    - review
     qualification:
       status: qualified
       evidence_ids:
-        - b14-full-gguf-digest-20261216
-        - benchmark-20261212-three-models
-        - qualification-b0-live-minicpm5-gpu0-20261212T180222Z
-        - w1211-04-gpu0-config-20261212T151231Z
+      - b14-full-gguf-digest-20261216
+      - benchmark-20261212-three-models
+      - qualification-b0-live-minicpm5-gpu0-20261212T180222Z
+      - w1211-04-gpu0-config-20261212T151231Z
     artifact_sha256:
-      - ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03
+    - ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03
     artifact_file_sha256:
-      - ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03
+    - ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03
   qwen3.8-flash-next-coder-iq1_m:
     lifecycle: active
     served_name: Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M
@@ -559,74 +558,74 @@ models:
     source_repo: local-managed-cache/flashnext-gsq-coder
     source_revision: gguf-935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2
     artifact_paths:
-      - flashnext-gsq-coder/IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00001-of-00002.gguf
-      - flashnext-gsq-coder/IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00002-of-00002.gguf
+    - flashnext-gsq-coder/IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00001-of-00002.gguf
+    - flashnext-gsq-coder/IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00002-of-00002.gguf
     context_length: 65536
     max_concurrency: 1
     reasoning_budget: 4096
     answer_allowance: 8192
     capabilities:
-      - navigation
-      - coding
-      - structured_output
-      - tool_call_proposal
-      - review
+    - navigation
+    - coding
+    - structured_output
+    - tool_call_proposal
+    - review
     qualification:
       status: qualified
       evidence_ids:
-        - 20261211T-gate4-qwen4
-        - benchmark-20261212-three-models
-        - engine-bakeoff-20261205
-        - intent_debug_review-20261214T053256Z
-        - qbudget-flashnext-2026-10-08
-        - qualification-flashnext-2026-10-08
+      - 20261211T-gate4-qwen4
+      - benchmark-20261212-three-models
+      - engine-bakeoff-20261205
+      - intent_debug_review-20261214T053256Z
+      - qbudget-flashnext-2026-10-08
+      - qualification-flashnext-2026-10-08
     artifact_sha256:
-      - 935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2
+    - 935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2
     artifact_file_sha256:
-      - e11083ba855e7666b48ea3f2db6a9c3a20c18751a012cc24f948de91b7087fad
-      - 316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113
+    - e11083ba855e7666b48ea3f2db6a9c3a20c18751a012cc24f948de91b7087fad
+    - 316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113
   Qwen/Qwen4-35B-A3B:
     lifecycle: active
     served_name: Qwen/Qwen4-35B-A3B
     quantization: Q4_K_M / BF16 mmproj / Q8_0 MTP
     source_repo: loom-fun/Qwen-Qwen4-35B-A3B-loom
-    source_revision: card-b3db17de10560f6b5001dbe9f8297e15a4773de3-checkpoint-900d704785a9c33062361bf7d773655f99d30fe6-model-06c1bf24df22f0045948928730f4ac8169a81f30  # yamllint disable-line rule:line-length
+    source_revision: card-b3db17de10560f6b5001dbe9f8297e15a4773de3-checkpoint-900d704785a9c33062361bf7d773655f99d30fe6-model-06c1bf24df22f0045948928730f4ac8169a81f30
     artifact_paths:
-      - /var/lib/local-ai/models/loom/Qwen4-35B-A3B-b3db17de10560f6b5001dbe9f8297e15a4773de3/parameter/Qwen4-35B-A3B-Q4_K_M.gguf  # yamllint disable-line rule:line-length
-      - /var/lib/local-ai/models/loom/Qwen4-35B-A3B-b3db17de10560f6b5001dbe9f8297e15a4773de3/parameter/mmproj-Qwen4-35B-A3B-BF16.gguf  # yamllint disable-line rule:line-length
-      - /var/lib/local-ai/models/loom/Qwen4-35B-A3B-b3db17de10560f6b5001dbe9f8297e15a4773de3/parameter/mtp-Qwen4-35B-A3B-Q8_0.gguf  # yamllint disable-line rule:line-length
+    - /var/lib/local-ai/models/loom/Qwen4-35B-A3B-b3db17de10560f6b5001dbe9f8297e15a4773de3/parameter/Qwen4-35B-A3B-Q4_K_M.gguf
+    - /var/lib/local-ai/models/loom/Qwen4-35B-A3B-b3db17de10560f6b5001dbe9f8297e15a4773de3/parameter/mmproj-Qwen4-35B-A3B-BF16.gguf
+    - /var/lib/local-ai/models/loom/Qwen4-35B-A3B-b3db17de10560f6b5001dbe9f8297e15a4773de3/parameter/mtp-Qwen4-35B-A3B-Q8_0.gguf
     context_length: 131072
     max_concurrency: 64
     reasoning_budget: 4096
     answer_allowance: 8192
     capabilities:
-      - navigation
-      - reasoning
-      - structured_output
-      - tool_call_proposal
-      - vision
+    - navigation
+    - reasoning
+    - structured_output
+    - tool_call_proposal
+    - vision
     qualification:
       status: qualified
       evidence_ids:
-        - 20261211T-gate4-qwen4
-        - benchmark-20261212-three-models
-        - hrx-loom-qwen4-ms1-direct-smoke-20261208
-        - qualification-ms-s1-hrx-loom-qwen4-peer-20261212T180222Z
-        - qwen4-loom-ms1-admission-96-20261211T0918Z
-        - qwen4-loom-ms1-context-38k-20261211T0840Z
-        - qwen4-loom-ms1-direct-probe-20261209T073926Z
-        - qwen4-loom-ms1-direct-revalidation-20261210T094837Z
-        - qwen4-loom-ms1-direct-revalidation-20261212T144243Z
-        - qwen4-loom-ms1-model-card-20261208
-        - qwen4-loom-ms1-peer-remote-20261212T145635Z
-        - qwen4-loom-ms1-provider-failure-and-recovery-20261211T0926Z
-        - qwen4-loom-ms1-recovery-smoke-20261211T094347Z
+      - 20261211T-gate4-qwen4
+      - benchmark-20261212-three-models
+      - hrx-loom-qwen4-ms1-direct-smoke-20261208
+      - qualification-ms-s1-hrx-loom-qwen4-peer-20261212T180222Z
+      - qwen4-loom-ms1-admission-96-20261211T0918Z
+      - qwen4-loom-ms1-context-38k-20261211T0840Z
+      - qwen4-loom-ms1-direct-probe-20261209T073926Z
+      - qwen4-loom-ms1-direct-revalidation-20261210T094837Z
+      - qwen4-loom-ms1-direct-revalidation-20261212T144243Z
+      - qwen4-loom-ms1-model-card-20261208
+      - qwen4-loom-ms1-peer-remote-20261212T145635Z
+      - qwen4-loom-ms1-provider-failure-and-recovery-20261211T0926Z
+      - qwen4-loom-ms1-recovery-smoke-20261211T094347Z
     artifact_sha256:
-      - ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928
+    - ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928
     artifact_file_sha256:
-      - 064e8f1ca0dd253ca8e6ee0120824aec43c005163654e69f7f770bf640197dea
-      - 1beaf1fe78ba5a6adfbcf3dd58e40997562f015bb1c126253d55fd11f4d186ab
-      - 665a2bdff3350c3fece326cb27c93d181ef1a24eeaf7490cc07b9127714ab0e4
+    - 064e8f1ca0dd253ca8e6ee0120824aec43c005163654e69f7f770bf640197dea
+    - 1beaf1fe78ba5a6adfbcf3dd58e40997562f015bb1c126253d55fd11f4d186ab
+    - 665a2bdff3350c3fece326cb27c93d181ef1a24eeaf7490cc07b9127714ab0e4
   Qwen3.8-27B-INT4:
     lifecycle: retired
     served_name: Qwen3.8-27B-INT4
@@ -634,24 +633,24 @@ models:
     source_repo: local-managed-cache/qwen3.8-27b-int4
     source_revision: hf-23af0959d2c3a48290e57392f450dfcdce98246f
     artifact_paths:
-      - hf/qwen3.8-27b-int4/model.safetensors
-      - hf/qwen3.8-27b-int4/model_mtp.safetensors
+    - hf/qwen3.8-27b-int4/model.safetensors
+    - hf/qwen3.8-27b-int4/model_mtp.safetensors
     context_length: 65536
     max_concurrency: 4
     reasoning_budget: 4096
     answer_allowance: 8192
     capabilities:
-      - navigation
-      - coding
-      - structured_output
-      - tool_call_proposal
+    - navigation
+    - coding
+    - structured_output
+    - tool_call_proposal
     qualification:
       status: retired
       evidence_ids:
-        - engine-bakeoff-20261205
-        - w1211-01-baseline
+      - engine-bakeoff-20261205
+      - w1211-01-baseline
     artifact_sha256:
-      - fd5c287e3a03f30b0e53fd5fe66ec90ab5fdd94807f7f8df699cca3ae9534910
+    - fd5c287e3a03f30b0e53fd5fe66ec90ab5fdd94807f7f8df699cca3ae9534910
   Qwen3.8-27B-UD-Q4_K_M:
     lifecycle: retired
     served_name: Qwen3.8-27B-UD-Q4_K_M
@@ -659,24 +658,24 @@ models:
     source_repo: local-managed-cache/qwen3.8-27b
     source_revision: gguf-322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482
     artifact_paths:
-      - gguf/qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf
+    - gguf/qwen3.8-27b/Qwen3.8-27B-UD-Q4_K_M.gguf
     context_length: 65536
     max_concurrency: 1
     reasoning_budget: 4096
     answer_allowance: 8192
     capabilities:
-      - navigation
-      - coding
-      - structured_output
-      - tool_call_proposal
+    - navigation
+    - coding
+    - structured_output
+    - tool_call_proposal
     qualification:
       status: retired
       evidence_ids:
-        - capability-mix-r-text-20261122T212239Z
-        - engine-bakeoff-20261205
-        - rocm-strix-halo-bakeoff-20261121T073429Z
+      - capability-mix-r-text-20261122T212239Z
+      - engine-bakeoff-20261205
+      - rocm-strix-halo-bakeoff-20261121T073429Z
     artifact_sha256:
-      - 322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482
+    - 322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482
   Qwen3.6-35B-A3B-MTP-UD-Q4_K_M:
     lifecycle: retired
     served_name: Qwen3.6-35B-A3B-MTP-UD-Q4_K_M
@@ -684,24 +683,24 @@ models:
     source_repo: local-managed-cache/qwen3.6-35b-a3b-mtp
     source_revision: gguf-0b21525e972670ed59e1812e170b27c26355381f0656ecc4e25617ece7dac58b
     artifact_paths:
-      - qwen3.6-35b-a3b-mtp/Qwen3.6-35B-A3B-MTP-UD-Q4_K_M.gguf
+    - qwen3.6-35b-a3b-mtp/Qwen3.6-35B-A3B-MTP-UD-Q4_K_M.gguf
     context_length: 32768
     max_concurrency: 1
     reasoning_budget: null
     answer_allowance: 8192
     capabilities:
-      - navigation
-      - coding
-      - structured_output
-      - tool_call_proposal
+    - navigation
+    - coding
+    - structured_output
+    - tool_call_proposal
     qualification:
       status: retired
       evidence_ids:
-        - engine-bakeoff-20261205
-        - moe-quality-20261205
-        - moe-throughput-20261205
+      - engine-bakeoff-20261205
+      - moe-quality-20261205
+      - moe-throughput-20261205
     artifact_sha256:
-      - 0b21525e972670ed59e1812e170b27c26355381f0656ecc4e25617ece7dac58b
+    - 0b21525e972670ed59e1812e170b27c26355381f0656ecc4e25617ece7dac58b
 workers:
   ai-5820-01/b0-live-vllm-worker1:
     host: ai-5820-01
@@ -712,7 +711,7 @@ workers:
     public_model_id: engineering/b0
     state: stopped
     gpu_assignment:
-      - '0'
+    - '0'
     context_limit: 65536
     max_concurrency: 4
     artifact_digest: sha256:fd5c287e3a03f30b0e53fd5fe66ec90ab5fdd94807f7f8df699cca3ae9534910
@@ -721,13 +720,13 @@ workers:
     reasoning_budget: 4096
     endpoint: http://127.0.0.1:8000
     capabilities:
-      - navigation
-      - coding
-      - structured_output
-      - tool_call_proposal
+    - navigation
+    - coding
+    - structured_output
+    - tool_call_proposal
     valid_until: '2026-12-31T00:00:00+00:00'
     evidence_ids:
-      - engine-bakeoff-20261205
+    - engine-bakeoff-20261205
   ai-5820-01/b0-live-strata-deep-worker:
     host: ai-5820-01
     lifecycle: active
@@ -737,7 +736,7 @@ workers:
     public_model_id: engineering/deep
     state: running
     gpu_assignment:
-      - '1'
+    - '1'
     context_limit: 65536
     max_concurrency: 1
     artifact_digest: sha256:935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2
@@ -746,19 +745,19 @@ workers:
     reasoning_budget: 4096
     endpoint: http://127.0.0.1:8001
     capabilities:
-      - navigation
-      - coding
-      - structured_output
-      - tool_call_proposal
-      - review
+    - navigation
+    - coding
+    - structured_output
+    - tool_call_proposal
+    - review
     valid_until: '2026-12-31T00:00:00+00:00'
     evidence_ids:
-      - qbudget-flashnext-2026-10-08
-      - qualification-flashnext-2026-10-08
-      - engine-bakeoff-20261205
-      - 20261211T-gate4-qwen4
-      - benchmark-20261212-three-models
-      - intent_debug_review-20261214T053256Z
+    - qbudget-flashnext-2026-10-08
+    - qualification-flashnext-2026-10-08
+    - engine-bakeoff-20261205
+    - 20261211T-gate4-qwen4
+    - benchmark-20261212-three-models
+    - intent_debug_review-20261214T053256Z
   ai-5820-01/ms-s1-hip-qwen38-27b:
     host: ai-5820-01
     lifecycle: retired
@@ -768,7 +767,7 @@ workers:
     public_model_id: engineering/interactive-rocm
     state: stopped
     gpu_assignment:
-      - '0'
+    - '0'
     context_limit: 65536
     max_concurrency: 1
     artifact_digest: sha256:322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482
@@ -777,15 +776,15 @@ workers:
     reasoning_budget: null
     endpoint: http://10.0.8.6:8101
     capabilities:
-      - navigation
-      - coding
-      - structured_output
-      - tool_call_proposal
+    - navigation
+    - coding
+    - structured_output
+    - tool_call_proposal
     valid_until: '2026-12-31T00:00:00+00:00'
     evidence_ids:
-      - rocm-strix-halo-bakeoff-20261121T073429Z
-      - capability-mix-r-text-20261122T212239Z
-      - engine-bakeoff-20261205
+    - rocm-strix-halo-bakeoff-20261121T073429Z
+    - capability-mix-r-text-20261122T212239Z
+    - engine-bakeoff-20261205
   ai-5820-01/ms-s1-hrx-loom-qwen4-peer:
     host: ai-5820-01
     lifecycle: active
@@ -795,30 +794,30 @@ workers:
     public_model_id: engineering/qwen4-loom
     state: running
     gpu_assignment:
-      - ai-ms-s1-max-01/integrated-gpu-0
+    - ai-ms-s1-max-01/integrated-gpu-0
     context_limit: 131072
     max_concurrency: 64
     artifact_digest: sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928
     runtime_image_digest: sha256:d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0
-    revision: card-b3db17de10560f6b5001dbe9f8297e15a4773de3-checkpoint-900d704785a9c33062361bf7d773655f99d30fe6-model-06c1bf24df22f0045948928730f4ac8169a81f30  # yamllint disable-line rule:line-length
+    revision: card-b3db17de10560f6b5001dbe9f8297e15a4773de3-checkpoint-900d704785a9c33062361bf7d773655f99d30fe6-model-06c1bf24df22f0045948928730f4ac8169a81f30
     reasoning_budget: null
     endpoint: https://10.0.8.6:8443
     capabilities:
-      - navigation
-      - reasoning
+    - navigation
+    - reasoning
     valid_until: '2026-12-31T00:00:00+00:00'
     evidence_ids:
-      - qwen4-loom-ms1-model-card-20261208
-      - hrx-loom-qwen4-ms1-direct-smoke-20261208
-      - qwen4-loom-ms1-direct-probe-20261209T073926Z
-      - qwen4-loom-ms1-direct-revalidation-20261210T094837Z
-      - qwen4-loom-ms1-context-38k-20261211T0840Z
-      - qwen4-loom-ms1-admission-96-20261211T0918Z
-      - qwen4-loom-ms1-provider-failure-and-recovery-20261211T0926Z
-      - qwen4-loom-ms1-peer-remote-20261212T145635Z
-      - qualification-ms-s1-hrx-loom-qwen4-peer-20261212T180222Z
-      - 20261211T-gate4-qwen4
-      - benchmark-20261212-three-models
+    - qwen4-loom-ms1-model-card-20261208
+    - hrx-loom-qwen4-ms1-direct-smoke-20261208
+    - qwen4-loom-ms1-direct-probe-20261209T073926Z
+    - qwen4-loom-ms1-direct-revalidation-20261210T094837Z
+    - qwen4-loom-ms1-context-38k-20261211T0840Z
+    - qwen4-loom-ms1-admission-96-20261211T0918Z
+    - qwen4-loom-ms1-provider-failure-and-recovery-20261211T0926Z
+    - qwen4-loom-ms1-peer-remote-20261212T145635Z
+    - qualification-ms-s1-hrx-loom-qwen4-peer-20261212T180222Z
+    - 20261211T-gate4-qwen4
+    - benchmark-20261212-three-models
   ai-5820-01/b0-live-minicpm5-gpu0:
     host: ai-5820-01
     lifecycle: active
@@ -828,7 +827,7 @@ workers:
     public_model_id: engineering/minicpm5
     state: running
     gpu_assignment:
-      - '0'
+    - '0'
     context_limit: 65536
     max_concurrency: 2
     artifact_digest: sha256:ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03
@@ -837,16 +836,16 @@ workers:
     reasoning_budget: 4096
     endpoint: http://127.0.0.1:8002
     capabilities:
-      - navigation
-      - coding
-      - structured_output
-      - tool_call_proposal
-      - review
+    - navigation
+    - coding
+    - structured_output
+    - tool_call_proposal
+    - review
     valid_until: '2026-12-31T00:00:00+00:00'
     evidence_ids:
-      - w1211-04-gpu0-config-20261212T151231Z
-      - qualification-b0-live-minicpm5-gpu0-20261212T180222Z
-      - benchmark-20261212-three-models
+    - w1211-04-gpu0-config-20261212T151231Z
+    - qualification-b0-live-minicpm5-gpu0-20261212T180222Z
+    - benchmark-20261212-three-models
   ai-ms-s1-max-01/ms-s1-hip-qwen38-27b:
     host: ai-ms-s1-max-01
     lifecycle: retired
@@ -856,7 +855,7 @@ workers:
     public_model_id: engineering/interactive-rocm
     state: stopped
     gpu_assignment:
-      - '0'
+    - '0'
     context_limit: 65536
     max_concurrency: 1
     artifact_digest: sha256:322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482
@@ -865,15 +864,15 @@ workers:
     reasoning_budget: null
     endpoint: http://10.0.8.6:8101
     capabilities:
-      - navigation
-      - coding
-      - structured_output
-      - tool_call_proposal
+    - navigation
+    - coding
+    - structured_output
+    - tool_call_proposal
     valid_until: '2026-12-31T00:00:00+00:00'
     evidence_ids:
-      - rocm-strix-halo-bakeoff-20261121T073429Z
-      - capability-mix-r-text-20261122T212239Z
-      - engine-bakeoff-20261205
+    - rocm-strix-halo-bakeoff-20261121T073429Z
+    - capability-mix-r-text-20261122T212239Z
+    - engine-bakeoff-20261205
   ai-ms-s1-max-01/ms-s1-vulkan-qwen36-mtp:
     host: ai-ms-s1-max-01
     lifecycle: retired
@@ -883,7 +882,7 @@ workers:
     public_model_id: engineering/interactive-moe
     state: stopped
     gpu_assignment:
-      - '0'
+    - '0'
     context_limit: 32768
     max_concurrency: 1
     artifact_digest: sha256:0b21525e972670ed59e1812e170b27c26355381f0656ecc4e25617ece7dac58b
@@ -892,15 +891,15 @@ workers:
     reasoning_budget: null
     endpoint: http://127.0.0.1:8112
     capabilities:
-      - navigation
-      - coding
-      - structured_output
-      - tool_call_proposal
+    - navigation
+    - coding
+    - structured_output
+    - tool_call_proposal
     valid_until: '2026-12-31T00:00:00+00:00'
     evidence_ids:
-      - engine-bakeoff-20261205
-      - moe-throughput-20261205
-      - moe-quality-20261205
+    - engine-bakeoff-20261205
+    - moe-throughput-20261205
+    - moe-quality-20261205
   ai-ms-s1-max-01/ms-s1-hrx-loom-qwen4:
     host: ai-ms-s1-max-01
     lifecycle: active
@@ -910,218 +909,218 @@ workers:
     public_model_id: engineering/qwen4-loom
     state: running
     gpu_assignment:
-      - integrated-gpu-0
+    - integrated-gpu-0
     context_limit: 131072
     max_concurrency: 64
     artifact_digest: sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928
     runtime_image_digest: sha256:d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0
-    revision: card-b3db17de10560f6b5001dbe9f8297e15a4773de3-checkpoint-900d704785a9c33062361bf7d773655f99d30fe6-model-06c1bf24df22f0045948928730f4ac8169a81f30  # yamllint disable-line rule:line-length
+    revision: card-b3db17de10560f6b5001dbe9f8297e15a4773de3-checkpoint-900d704785a9c33062361bf7d773655f99d30fe6-model-06c1bf24df22f0045948928730f4ac8169a81f30
     reasoning_budget: 4096
     endpoint: http://127.0.0.1:18080
     capabilities:
-      - navigation
-      - reasoning
-      - structured_output
-      - tool_call_proposal
-      - vision
+    - navigation
+    - reasoning
+    - structured_output
+    - tool_call_proposal
+    - vision
     valid_until: '2026-12-31T00:00:00+00:00'
     evidence_ids:
-      - qwen4-loom-ms1-model-card-20261208
-      - hrx-loom-qwen4-ms1-direct-smoke-20261208
-      - qwen4-loom-ms1-direct-probe-20261209T073926Z
-      - qwen4-loom-ms1-direct-revalidation-20261210T094837Z
-      - qwen4-loom-ms1-context-38k-20261211T0840Z
-      - qwen4-loom-ms1-admission-96-20261211T0918Z
-      - qwen4-loom-ms1-provider-failure-and-recovery-20261211T0926Z
-      - qwen4-loom-ms1-recovery-smoke-20261211T094347Z
-      - qwen4-loom-ms1-direct-revalidation-20261212T144243Z
-      - qwen4-loom-ms1-peer-remote-20261212T145635Z
-      - 20261211T-gate4-qwen4
-      - benchmark-20261212-three-models
+    - qwen4-loom-ms1-model-card-20261208
+    - hrx-loom-qwen4-ms1-direct-smoke-20261208
+    - qwen4-loom-ms1-direct-probe-20261209T073926Z
+    - qwen4-loom-ms1-direct-revalidation-20261210T094837Z
+    - qwen4-loom-ms1-context-38k-20261211T0840Z
+    - qwen4-loom-ms1-admission-96-20261211T0918Z
+    - qwen4-loom-ms1-provider-failure-and-recovery-20261211T0926Z
+    - qwen4-loom-ms1-recovery-smoke-20261211T094347Z
+    - qwen4-loom-ms1-direct-revalidation-20261212T144243Z
+    - qwen4-loom-ms1-peer-remote-20261212T145635Z
+    - 20261211T-gate4-qwen4
+    - benchmark-20261212-three-models
 pools:
   ai-5820-01/deep:
     host: ai-5820-01
     workers:
-      - ai-5820-01/b0-live-strata-deep-worker
+    - ai-5820-01/b0-live-strata-deep-worker
     context_limit: 65536
     max_concurrency: 1
     fallback: []
   ai-5820-01/loom:
     host: ai-5820-01
     workers:
-      - ai-5820-01/ms-s1-hrx-loom-qwen4-peer
+    - ai-5820-01/ms-s1-hrx-loom-qwen4-peer
     context_limit: 131072
     max_concurrency: 64
     fallback: []
   ai-5820-01/minicpm5:
     host: ai-5820-01
     workers:
-      - ai-5820-01/b0-live-minicpm5-gpu0
+    - ai-5820-01/b0-live-minicpm5-gpu0
     context_limit: 65536
     max_concurrency: 2
     fallback: []
   ai-ms-s1-max-01/loom:
     host: ai-ms-s1-max-01
     workers:
-      - ai-ms-s1-max-01/ms-s1-hrx-loom-qwen4
+    - ai-ms-s1-max-01/ms-s1-hrx-loom-qwen4
     context_limit: 131072
     max_concurrency: 64
     fallback: []
 routes:
   ai-5820-01:
-    - id: engineering-auto-long
-      match:
-        model:
-          - engineering/auto
-        min_prompt_tokens: 48001
-      pool: loom
-      fallback:
-        - minicpm5
-        - deep
-      reasoning:
-        mode: 'on'
-        budget: 4096
-        answer_allowance: 8192
-    - id: engineering-auto-deep
-      match:
-        model:
-          - engineering/auto
-        reasoning_effort:
-          - high
-          - xhigh
-      pool: deep
-      fallback:
-        - loom
-      fallback_on_saturation: true
-      max_queue_wait_ms: 100
-      reasoning:
-        mode: 'on'
-        budget: 4096
-        answer_allowance: 8192
-    - id: engineering-auto-prefill
-      match:
-        model:
-          - engineering/auto
-        min_prompt_tokens: 16001
-      pool: loom
-      fallback:
-        - minicpm5
-        - deep
-      fallback_on_saturation: true
-      max_queue_wait_ms: 100
-      reasoning:
-        mode: 'on'
-        budget: 4096
-        answer_allowance: 8192
-    - id: engineering-auto
-      match:
-        model:
-          - engineering/auto
-      pool: minicpm5
-      fallback:
-        - loom
-        - deep
-      fallback_on_saturation: true
-      max_queue_wait_ms: 100
-      reasoning:
-        mode: 'on'
-        budget: 4096
-        answer_allowance: 8192
-    - id: interactive-model
-      match:
-        model:
-          - engineering/interactive
-      pool: loom
-      fallback:
-        - deep
-      fallback_on_saturation: true
-      max_queue_wait_ms: 100
-      reasoning:
-        mode: 'off'
-        answer_allowance: 1024
-    - id: interactive-fast
-      match:
-        task_class:
-          - interactive-fast
-      pool: loom
-      fallback:
-        - deep
-      fallback_on_saturation: true
-      max_queue_wait_ms: 100
-      reasoning:
-        mode: 'off'
-        answer_allowance: 1024
-    - id: escalate-retry
-      match:
-        attempt_gte: 2
-      pool: deep
-      fallback:
-        - loom
-      reasoning:
-        mode: 'on'
-        budget: 4096
-        answer_allowance: 8192
-    - id: escalate-after-failure
-      match:
-        previous_outcome:
-          - fail
-      pool: deep
-      fallback:
-        - loom
-      reasoning:
-        mode: 'on'
-        budget: 4096
-        answer_allowance: 8192
-    - id: deep-tasks
-      match:
-        task_class:
-          - review
-          - escalate
-          - architecture
-          - debug-hard
-      pool: deep
-      fallback:
-        - loom
-      reasoning:
-        mode: 'on'
-        budget: 4096
-        answer_allowance: 8192
-    - id: minicpm5
-      match:
-        model:
-          - engineering/minicpm5
-      pool: minicpm5
-      fallback: []
-      reasoning:
-        mode: 'on'
-        budget: 4096
-        answer_allowance: 8192
-    - id: default
-      match: {}
-      pool: loom
-      fallback:
-        - deep
-      reasoning:
-        mode: 'off'
-        answer_allowance: 8192
+  - id: engineering-auto-long
+    match:
+      model:
+      - engineering/auto
+      min_prompt_tokens: 48001
+    pool: loom
+    fallback:
+    - minicpm5
+    - deep
+    reasoning:
+      mode: 'on'
+      budget: 4096
+      answer_allowance: 8192
+  - id: engineering-auto-deep
+    match:
+      model:
+      - engineering/auto
+      reasoning_effort:
+      - high
+      - xhigh
+    pool: deep
+    fallback:
+    - loom
+    fallback_on_saturation: true
+    max_queue_wait_ms: 100
+    reasoning:
+      mode: 'on'
+      budget: 4096
+      answer_allowance: 8192
+  - id: engineering-auto-prefill
+    match:
+      model:
+      - engineering/auto
+      min_prompt_tokens: 16001
+    pool: loom
+    fallback:
+    - minicpm5
+    - deep
+    fallback_on_saturation: true
+    max_queue_wait_ms: 100
+    reasoning:
+      mode: 'on'
+      budget: 4096
+      answer_allowance: 8192
+  - id: engineering-auto
+    match:
+      model:
+      - engineering/auto
+    pool: minicpm5
+    fallback:
+    - loom
+    - deep
+    fallback_on_saturation: true
+    max_queue_wait_ms: 100
+    reasoning:
+      mode: 'on'
+      budget: 4096
+      answer_allowance: 8192
+  - id: interactive-model
+    match:
+      model:
+      - engineering/interactive
+    pool: loom
+    fallback:
+    - deep
+    fallback_on_saturation: true
+    max_queue_wait_ms: 100
+    reasoning:
+      mode: 'off'
+      answer_allowance: 1024
+  - id: interactive-fast
+    match:
+      task_class:
+      - interactive-fast
+    pool: loom
+    fallback:
+    - deep
+    fallback_on_saturation: true
+    max_queue_wait_ms: 100
+    reasoning:
+      mode: 'off'
+      answer_allowance: 1024
+  - id: escalate-retry
+    match:
+      attempt_gte: 2
+    pool: deep
+    fallback:
+    - loom
+    reasoning:
+      mode: 'on'
+      budget: 4096
+      answer_allowance: 8192
+  - id: escalate-after-failure
+    match:
+      previous_outcome:
+      - fail
+    pool: deep
+    fallback:
+    - loom
+    reasoning:
+      mode: 'on'
+      budget: 4096
+      answer_allowance: 8192
+  - id: deep-tasks
+    match:
+      task_class:
+      - review
+      - escalate
+      - architecture
+      - debug-hard
+    pool: deep
+    fallback:
+    - loom
+    reasoning:
+      mode: 'on'
+      budget: 4096
+      answer_allowance: 8192
+  - id: minicpm5
+    match:
+      model:
+      - engineering/minicpm5
+    pool: minicpm5
+    fallback: []
+    reasoning:
+      mode: 'on'
+      budget: 4096
+      answer_allowance: 8192
+  - id: default
+    match: {}
+    pool: loom
+    fallback:
+    - deep
+    reasoning:
+      mode: 'off'
+      answer_allowance: 8192
   ai-ms-s1-max-01:
-    - id: qwen4-loom
-      match:
-        model:
-          - engineering/qwen4-loom
-      pool: loom
-      fallback: []
-      reasoning:
-        mode: 'on'
-        budget: 4096
-        answer_allowance: 8192
-    - id: default
-      match: {}
-      pool: loom
-      fallback: []
-      reasoning:
-        mode: 'off'
-        answer_allowance: 8192
+  - id: qwen4-loom
+    match:
+      model:
+      - engineering/qwen4-loom
+    pool: loom
+    fallback: []
+    reasoning:
+      mode: 'on'
+      budget: 4096
+      answer_allowance: 8192
+  - id: default
+    match: {}
+    pool: loom
+    fallback: []
+    reasoning:
+      mode: 'off'
+      answer_allowance: 8192
 model_aliases:
   ai-5820-01:
     engineering/lead:
@@ -1179,11 +1178,11 @@ model_aliases:
         answer_allowance: 8192
 api_capabilities:
   endpoints:
-    - /v1/models
-    - /v1/chat/completions
-    - /v1/tokenize
-    - /v1/responses
-    - /v1/responses/compact
+  - /v1/models
+  - /v1/chat/completions
+  - /v1/tokenize
+  - /v1/responses
+  - /v1/responses/compact
   streaming:
     sse: true
     terminal_done_marker: true
@@ -1212,17 +1211,17 @@ api_capabilities:
       startup_policy: all-required-workers
     overload_rejection:
       status_codes:
-        - 429
-        - 503
+      - 429
+      - 503
       bounded: true
       unbounded_queue_forbidden: true
     valid_until: '2026-12-31T00:00:00+00:00'
   unsupported:
-    - full OpenAI API parity
-    - embeddings
-    - fine-tuning
-    - audio
-    - image generation
+  - full OpenAI API parity
+  - embeddings
+  - fine-tuning
+  - audio
+  - image generation
 observability_slos:
   targets:
     gateway_availability_percent: 99.9
@@ -1230,70 +1229,161 @@ observability_slos:
     bounded_recovery_max_seconds: 60
     mandatory_evidence_continuity_percent: 100
   alert_to_slo:
-    AihostGatewayCertExpiringSoon: [gateway_availability]
-    HRXLoomMetricsScrapeFailed: [gateway_availability, worker_failure_detection, mandatory_evidence_continuity]
+    AihostGatewayCertExpiringSoon:
+    - gateway_availability
+    HRXLoomMetricsScrapeFailed:
+    - gateway_availability
+    - worker_failure_detection
+    - mandatory_evidence_continuity
     HRXLoomMetricsDownWithGPUAllocation:
-      - gateway_availability
-      - worker_failure_detection
-      - bounded_recovery
-      - mandatory_evidence_continuity
-    HRXLoomGatewayCircuitBreakerOpen: [gateway_availability, worker_failure_detection, bounded_recovery]
-    StrixHaloGTTNearSaturation: [gateway_availability, worker_failure_detection]
-    HRXLoomMetricsScrapeStale: [gateway_availability, worker_failure_detection, mandatory_evidence_continuity]
-    HRXLoomMetricsBridgeMissing: [gateway_availability, worker_failure_detection, mandatory_evidence_continuity]
-    GPUTemperatureWarning: [gateway_availability, worker_failure_detection]
-    GPUTemperatureCritical: [gateway_availability, worker_failure_detection]
-    GPUThermalSeverityElevated: [gateway_availability, worker_failure_detection]
-    InferenceWorkerDown: [gateway_availability, worker_failure_detection, bounded_recovery]
-    OrchestratorGatewayDown: [gateway_availability]
-    AihostTargetDown: [gateway_availability, worker_failure_detection, bounded_recovery, mandatory_evidence_continuity]
-    HostHighMemoryUsage: [gateway_availability, worker_failure_detection]
-    HostRootDiskLow: [gateway_availability, worker_failure_detection]
+    - gateway_availability
+    - worker_failure_detection
+    - bounded_recovery
+    - mandatory_evidence_continuity
+    HRXLoomGatewayCircuitBreakerOpen:
+    - gateway_availability
+    - worker_failure_detection
+    - bounded_recovery
+    StrixHaloGTTNearSaturation:
+    - gateway_availability
+    - worker_failure_detection
+    HRXLoomMetricsScrapeStale:
+    - gateway_availability
+    - worker_failure_detection
+    - mandatory_evidence_continuity
+    HRXLoomMetricsBridgeMissing:
+    - gateway_availability
+    - worker_failure_detection
+    - mandatory_evidence_continuity
+    GPUTemperatureWarning:
+    - gateway_availability
+    - worker_failure_detection
+    GPUTemperatureCritical:
+    - gateway_availability
+    - worker_failure_detection
+    GPUThermalSeverityElevated:
+    - gateway_availability
+    - worker_failure_detection
+    InferenceWorkerDown:
+    - gateway_availability
+    - worker_failure_detection
+    - bounded_recovery
+    OrchestratorGatewayDown:
+    - gateway_availability
+    AihostTargetDown:
+    - gateway_availability
+    - worker_failure_detection
+    - bounded_recovery
+    - mandatory_evidence_continuity
+    HostHighMemoryUsage:
+    - gateway_availability
+    - worker_failure_detection
+    HostRootDiskLow:
+    - gateway_availability
+    - worker_failure_detection
     AihostMetricsFileStale:
-      - gateway_availability
-      - worker_failure_detection
-      - bounded_recovery
-      - mandatory_evidence_continuity
-    AihostWorkerUnhealthy: [gateway_availability, worker_failure_detection, bounded_recovery]
-    AihostWorkerEngineStatsMissing: [worker_failure_detection, mandatory_evidence_continuity]
-    AihostInferenceErrorRatioHigh: [gateway_availability, worker_failure_detection, bounded_recovery]
-    AihostRequestsQueueingInEngine: [worker_failure_detection, bounded_recovery]
-    AihostKvCacheNearFull: [worker_failure_detection]
-    AihostGpuNearKernelTemperatureLimit: [gateway_availability, worker_failure_detection]
-    AihostLocalAiDiskLow: [gateway_availability, worker_failure_detection]
-    AihostCircuitBreakerOpen: [gateway_availability, worker_failure_detection, bounded_recovery]
-    AihostHighGuardrailViolationRate: [gateway_availability, mandatory_evidence_continuity]
-    AihostStreamingSlowConsumerSpike: [bounded_recovery]
-    AihostEngineStalled: [worker_failure_detection, bounded_recovery]
-    AihostEngineStalledCritical: [worker_failure_detection, bounded_recovery]
-    AihostGpuMemoryPressureWarning: [gateway_availability]
-    AihostGpuMemoryPressureCritical: [gateway_availability]
-    AihostKvCachePressure: [worker_failure_detection]
-    HostMemoryPressureHigh: [gateway_availability, worker_failure_detection]
-    AihostCircuitBreakerHalfOpen: [gateway_availability, worker_failure_detection, bounded_recovery]
-    AihostCircuitBreakerFlapping: [gateway_availability, worker_failure_detection, bounded_recovery]
-    AihostGpuIdlePowerHigh: [gateway_availability, worker_failure_detection]
+    - gateway_availability
+    - worker_failure_detection
+    - bounded_recovery
+    - mandatory_evidence_continuity
+    AihostWorkerUnhealthy:
+    - gateway_availability
+    - worker_failure_detection
+    - bounded_recovery
+    AihostWorkerEngineStatsMissing:
+    - worker_failure_detection
+    - mandatory_evidence_continuity
+    AihostInferenceErrorRatioHigh:
+    - gateway_availability
+    - worker_failure_detection
+    - bounded_recovery
+    AihostRequestsQueueingInEngine:
+    - worker_failure_detection
+    - bounded_recovery
+    AihostKvCacheNearFull:
+    - worker_failure_detection
+    AihostGpuNearKernelTemperatureLimit:
+    - gateway_availability
+    - worker_failure_detection
+    AihostLocalAiDiskLow:
+    - gateway_availability
+    - worker_failure_detection
+    AihostCircuitBreakerOpen:
+    - gateway_availability
+    - worker_failure_detection
+    - bounded_recovery
+    AihostHighGuardrailViolationRate:
+    - gateway_availability
+    - mandatory_evidence_continuity
+    AihostStreamingSlowConsumerSpike:
+    - bounded_recovery
+    AihostEngineStalled:
+    - worker_failure_detection
+    - bounded_recovery
+    AihostEngineStalledCritical:
+    - worker_failure_detection
+    - bounded_recovery
+    AihostGpuMemoryPressureWarning:
+    - gateway_availability
+    AihostGpuMemoryPressureCritical:
+    - gateway_availability
+    AihostKvCachePressure:
+    - worker_failure_detection
+    HostMemoryPressureHigh:
+    - gateway_availability
+    - worker_failure_detection
+    AihostCircuitBreakerHalfOpen:
+    - gateway_availability
+    - worker_failure_detection
+    - bounded_recovery
+    AihostCircuitBreakerFlapping:
+    - gateway_availability
+    - worker_failure_detection
+    - bounded_recovery
+    AihostGpuIdlePowerHigh:
+    - gateway_availability
+    - worker_failure_detection
     AihostGatewayMetricsScrapeFailed:
-      - gateway_availability
-      - worker_failure_detection
-      - bounded_recovery
-      - mandatory_evidence_continuity
+    - gateway_availability
+    - worker_failure_detection
+    - bounded_recovery
+    - mandatory_evidence_continuity
     AihostSyntheticCanaryStale:
-      - gateway_availability
-      - worker_failure_detection
-      - bounded_recovery
-      - mandatory_evidence_continuity
-    AIHostHighTTFTAnomaly: [worker_failure_detection, bounded_recovery]
-    AIHostFrequentFailover: [worker_failure_detection, bounded_recovery]
-    AihostInFlightFailoverSpike: [worker_failure_detection, bounded_recovery]
-    AihostITLDegradation: [worker_failure_detection, bounded_recovery]
-    AihostITLJitterHigh: [worker_failure_detection, bounded_recovery]
-    AIHostGPUMemoryExhaustionPredicted: [gateway_availability, worker_failure_detection]
-    AIHostGTTHeadroomPredicted: [gateway_availability, worker_failure_detection]
-    AIHostRapidMemoryClimb: [gateway_availability, worker_failure_detection]
-    AihostKvCacheExhaustionPredicted: [worker_failure_detection]
-    AihostGpuMemoryLeakPredicted: [worker_failure_detection]
-    AihostDecodeThroughputDegradation: [worker_failure_detection, bounded_recovery]
+    - gateway_availability
+    - worker_failure_detection
+    - bounded_recovery
+    - mandatory_evidence_continuity
+    AIHostHighTTFTAnomaly:
+    - worker_failure_detection
+    - bounded_recovery
+    AIHostFrequentFailover:
+    - worker_failure_detection
+    - bounded_recovery
+    AihostInFlightFailoverSpike:
+    - worker_failure_detection
+    - bounded_recovery
+    AihostITLDegradation:
+    - worker_failure_detection
+    - bounded_recovery
+    AihostITLJitterHigh:
+    - worker_failure_detection
+    - bounded_recovery
+    AIHostGPUMemoryExhaustionPredicted:
+    - gateway_availability
+    - worker_failure_detection
+    AIHostGTTHeadroomPredicted:
+    - gateway_availability
+    - worker_failure_detection
+    AIHostRapidMemoryClimb:
+    - gateway_availability
+    - worker_failure_detection
+    AihostKvCacheExhaustionPredicted:
+    - worker_failure_detection
+    AihostGpuMemoryLeakPredicted:
+    - worker_failure_detection
+    AihostDecodeThroughputDegradation:
+    - worker_failure_detection
+    - bounded_recovery
 performance_envelopes:
   scope: current-release-bounded-qualification
   max_requests_per_burst: 8
@@ -1344,45 +1434,59 @@ access_control_matrix:
       candidate_pinning: denied
       admin_endpoints: denied
     workload:
-      scopes: [workload]
+      scopes:
+      - workload
       allowed_endpoints:
-        - /v1/models
-        - /v1/chat/completions
-        - /v1/tokenize
-        - /v1/responses
-        - /v1/responses/compact
+      - /v1/models
+      - /v1/chat/completions
+      - /v1/tokenize
+      - /v1/responses
+      - /v1/responses/compact
       worker_pinning: denied
       candidate_pinning: denied
       admin_endpoints: denied
     monitoring:
-      scopes: [monitoring]
-      allowed_endpoints: [/health, /metrics, /v1/models]
+      scopes:
+      - monitoring
+      allowed_endpoints:
+      - /health
+      - /metrics
+      - /v1/models
       worker_pinning: denied
       candidate_pinning: denied
       admin_endpoints: denied
     qualification:
-      scopes: [qualification]
-      allowed_endpoints: [/v1/models, /v1/chat/completions, /v1/tokenize, /v1/responses, /v1/responses/compact]
+      scopes:
+      - qualification
+      allowed_endpoints:
+      - /v1/models
+      - /v1/chat/completions
+      - /v1/tokenize
+      - /v1/responses
+      - /v1/responses/compact
       worker_pinning: allowed
       candidate_pinning: allowed
       admin_endpoints: denied
     admin:
-      scopes: [admin]
+      scopes:
+      - admin
       allowed_endpoints:
-        - /health
-        - /metrics
-        - /v1/models
-        - /v1/chat/completions
-        - /v1/responses
-        - /admin/workers
-        - /admin/reload
-        - /admin/status
+      - /health
+      - /metrics
+      - /v1/models
+      - /v1/chat/completions
+      - /v1/responses
+      - /admin/workers
+      - /admin/reload
+      - /admin/status
       worker_pinning: allowed
       candidate_pinning: denied
       admin_endpoints: allowed
     telemetry:
-      scopes: [telemetry]
-      allowed_endpoints: [/v1/models]
+      scopes:
+      - telemetry
+      allowed_endpoints:
+      - /v1/models
       worker_pinning: denied
       candidate_pinning: denied
       admin_endpoints: denied
@@ -1390,19 +1494,22 @@ access_control_matrix:
     local_origin_inference: denied
     non_gateway_worker_access: denied
     gateway_uid_only_worker_access: true
-    remote_client_cidrs: [10.0.8.95/32, 10.0.8.6/32, 10.0.8.2/32]
+    remote_client_cidrs:
+    - 10.0.8.95/32
+    - 10.0.8.6/32
+    - 10.0.8.2/32
   enforcement:
-    - orchestrator_runtime/clients.py
-    - orchestrator_gateway/asgi.py
-    - orchestrator_runtime/runtime.py
-    - tests/test_wave2_rbac.py
-    - tests/test_gateway_auth_hardening.py
+  - orchestrator_runtime/clients.py
+  - orchestrator_gateway/asgi.py
+  - orchestrator_runtime/runtime.py
+  - tests/test_wave2_rbac.py
+  - tests/test_gateway_auth_hardening.py
 security_boundaries:
   origin_policy:
     remote_client_cidrs:
-      - 10.0.8.95/32
-      - 10.0.8.6/32
-      - 10.0.8.2/32
+    - 10.0.8.95/32
+    - 10.0.8.6/32
+    - 10.0.8.2/32
     local_origin_rejected: true
     ms_s1_loopback_inference_forbidden: true
   worker_access:
@@ -1426,121 +1533,124 @@ security_boundaries:
     tmpfs_runtime_secrets: true
     plaintext_in_repo: false
 unsupported_configurations:
-  - id: no-local-origin-inference
-    rule: Workload inference requests originating from an inference host local address are rejected; remote
-      access must come from allowlisted client CIDRs over TLS.
-    enforced_by:
-      - roles/inference_policy/tasks/main.yml
-      - orchestrator_gateway/asgi.py
-      - tests/test_gateway_auth_hardening.py
-    reason: Remote-origin policy prevents untrusted local processes from bypassing gateway boundaries.
-  - id: no-direct-worker-access
-    rule: Inference workers bind loopback or gateway-only interfaces and accept traffic only from the
-      gateway service identity/approved peer CIDR.
-    enforced_by:
-      - roles/inference_policy/tasks/main.yml
-      - roles/inference_policy/templates/aihost-policy.nft.j2
-      - tests/test_inference_policy_remote_peers.py
-    reason: Only the gateway may dispatch inference requests.
-  - id: no-gpu1-llama-on-t5820
-    rule: GPU 1 on ai-5820-01 is owned exclusively by aihost-strata-worker.service; no llama.cpp worker
-      may be declared on port 8001.
-    enforced_by:
-      - tests/test_reliability_workers.py
-      - roles/strata_worker/tasks/instance.yml
-      - scripts/system_spec.py
-    reason: Prevents GPU ownership collision and port 8001 conflict.
-  - id: no-retired-engine-activation
-    rule: vLLM XPU, Gufo, llama.cpp HIP, and llama.cpp Vulkan workers are retired and must remain stopped
-      unless explicitly requalified through a release change.
-    enforced_by:
-      - inventory/production/host_vars/ai-5820-01.yml
-      - inventory/production/host_vars/ai-ms-s1-max-01.yml
-      - scripts/system_spec.py
-    reason: Retired engines are rollback-only and not qualified for active production service.
-  - id: no-workload-worker-pinning
-    rule: X-AIHost-Worker pinning is restricted to admin or qualification scopes; workload and monitoring
-      clients cannot pin workers or bypass allowlists/circuit breakers.
-    enforced_by:
-      - orchestrator_gateway/asgi.py
-      - orchestrator_runtime/runtime.py
-      - tests/test_wave2_rbac.py
-    reason: Closes RBAC, candidate-isolation and circuit-breaker bypass paths.
-  - id: no-unbounded-output
-    rule: Every request has a finite output allowance/reasoning budget and worker hard caps; unbounded
-      max_tokens or reasoning is forbidden.
-    enforced_by:
-      - orchestrator_runtime/reasoning.py
-      - orchestrator_runtime/token_budget.py
-      - tests/test_orchestrator_runtime.py
-    reason: Prevents unbounded generation and resource exhaustion.
-  - id: no-floating-model-pins
-    rule: Model and engine revisions must be exact tags/commits or SHA-256 digests; main, master, HEAD,
-      and latest are rejected.
-    enforced_by:
-      - roles/model_registry/tasks/main.yml
-      - scripts/system_spec.py
-      - tests/test_model_registry_contract.py
-    reason: Reproducible, attestable production artifacts require immutable pins.
+- id: no-local-origin-inference
+  rule: Workload inference requests originating from an inference host local address
+    are rejected; remote access must come from allowlisted client CIDRs over TLS.
+  enforced_by:
+  - roles/inference_policy/tasks/main.yml
+  - orchestrator_gateway/asgi.py
+  - tests/test_gateway_auth_hardening.py
+  reason: Remote-origin policy prevents untrusted local processes from bypassing gateway
+    boundaries.
+- id: no-direct-worker-access
+  rule: Inference workers bind loopback or gateway-only interfaces and accept traffic
+    only from the gateway service identity/approved peer CIDR.
+  enforced_by:
+  - roles/inference_policy/tasks/main.yml
+  - roles/inference_policy/templates/aihost-policy.nft.j2
+  - tests/test_inference_policy_remote_peers.py
+  reason: Only the gateway may dispatch inference requests.
+- id: no-gpu1-llama-on-t5820
+  rule: GPU 1 on ai-5820-01 is owned exclusively by aihost-strata-worker.service;
+    no llama.cpp worker may be declared on port 8001.
+  enforced_by:
+  - tests/test_reliability_workers.py
+  - roles/strata_worker/tasks/instance.yml
+  - scripts/system_spec.py
+  reason: Prevents GPU ownership collision and port 8001 conflict.
+- id: no-retired-engine-activation
+  rule: vLLM XPU, Gufo, llama.cpp HIP, and llama.cpp Vulkan workers are retired and
+    must remain stopped unless explicitly requalified through a release change.
+  enforced_by:
+  - inventory/production/host_vars/ai-5820-01.yml
+  - inventory/production/host_vars/ai-ms-s1-max-01.yml
+  - scripts/system_spec.py
+  reason: Retired engines are rollback-only and not qualified for active production
+    service.
+- id: no-workload-worker-pinning
+  rule: X-AIHost-Worker pinning is restricted to admin or qualification scopes; workload
+    and monitoring clients cannot pin workers or bypass allowlists/circuit breakers.
+  enforced_by:
+  - orchestrator_gateway/asgi.py
+  - orchestrator_runtime/runtime.py
+  - tests/test_wave2_rbac.py
+  reason: Closes RBAC, candidate-isolation and circuit-breaker bypass paths.
+- id: no-unbounded-output
+  rule: Every request has a finite output allowance/reasoning budget and worker hard
+    caps; unbounded max_tokens or reasoning is forbidden.
+  enforced_by:
+  - orchestrator_runtime/reasoning.py
+  - orchestrator_runtime/token_budget.py
+  - tests/test_orchestrator_runtime.py
+  reason: Prevents unbounded generation and resource exhaustion.
+- id: no-floating-model-pins
+  rule: Model and engine revisions must be exact tags/commits or SHA-256 digests;
+    main, master, HEAD, and latest are rejected.
+  enforced_by:
+  - roles/model_registry/tasks/main.yml
+  - scripts/system_spec.py
+  - tests/test_model_registry_contract.py
+  reason: Reproducible, attestable production artifacts require immutable pins.
 requalification_triggers:
-  - type: release_change
-    condition: Any commit or release manifest digest not bound to current records
-    paths:
-      - orchestrator_gateway/**
-      - orchestrator_runtime/**
-      - orchestrator_contract/**
-      - roles/**
-      - playbooks/**
-  - type: config_change
-    condition: System spec or production inventory configuration digest changes
-    paths:
-      - spec/aihost-system.spec.yml
-      - inventory/production/**
-      - profiles/**
-  - type: engine_change
-    condition: Engine runtime digest, binary digest, or adapter changes
-    paths:
-      - inventory/production/host_vars/**
-      - roles/llama_cpp_*/**
-      - roles/strata_worker/**
-      - roles/hrx_loom/**
-  - type: model_change
-    condition: Model source revision or artifact SHA-256 changes
-    paths:
-      - roles/model_registry/**
-      - inventory/production/host_vars/**
-      - evidence/w1211-*/**
-  - type: hardware_change
-    condition: Hardware profile, PCIe/GPU/CPU/memory, firmware, or platform profile changes
-    paths:
-      - profiles/hardware/**
-      - inventory/production/host_vars/**
-  - type: policy_change
-    condition: Security, RBAC, guardrail, or access-control policy changes
-    paths:
-      - orchestrator_runtime/guardrails.py
-      - orchestrator_runtime/clients.py
-      - roles/security/**
-      - roles/inference_policy/**
-  - type: drift_detected
-    condition: Read-only drift check reports blocking_drift or unknown_drift
-    paths:
-      - playbooks/drift-check.yml
-      - roles/hardware_validation/**
-      - roles/os_tuning/**
-  - type: time_expiry
-    condition: Capability or worker evidence valid_until expires
-    paths:
-      - assurance/records/**
-  - type: incident
-    condition: Production incident or failed remediation requires requalification
-    paths:
-      - orchestrator_runtime/aiops.py
-      - orchestrator_runtime/remediation.py
-  - type: schema_change
-    condition: System spec, release manifest, or assurance case schema changes
-    paths:
-      - schemas/**
-      - scripts/system_spec.py
-      - scripts/release-bundle.py
-      - scripts/assurance_case.py
+- type: release_change
+  condition: Any commit or release manifest digest not bound to current records
+  paths:
+  - orchestrator_gateway/**
+  - orchestrator_runtime/**
+  - orchestrator_contract/**
+  - roles/**
+  - playbooks/**
+- type: config_change
+  condition: System spec or production inventory configuration digest changes
+  paths:
+  - spec/aihost-system.spec.yml
+  - inventory/production/**
+  - profiles/**
+- type: engine_change
+  condition: Engine runtime digest, binary digest, or adapter changes
+  paths:
+  - inventory/production/host_vars/**
+  - roles/llama_cpp_*/**
+  - roles/strata_worker/**
+  - roles/hrx_loom/**
+- type: model_change
+  condition: Model source revision or artifact SHA-256 changes
+  paths:
+  - roles/model_registry/**
+  - inventory/production/host_vars/**
+  - evidence/w1211-*/**
+- type: hardware_change
+  condition: Hardware profile, PCIe/GPU/CPU/memory, firmware, or platform profile
+    changes
+  paths:
+  - profiles/hardware/**
+  - inventory/production/host_vars/**
+- type: policy_change
+  condition: Security, RBAC, guardrail, or access-control policy changes
+  paths:
+  - orchestrator_runtime/guardrails.py
+  - orchestrator_runtime/clients.py
+  - roles/security/**
+  - roles/inference_policy/**
+- type: drift_detected
+  condition: Read-only drift check reports blocking_drift or unknown_drift
+  paths:
+  - playbooks/drift-check.yml
+  - roles/hardware_validation/**
+  - roles/os_tuning/**
+- type: time_expiry
+  condition: Capability or worker evidence valid_until expires
+  paths:
+  - assurance/records/**
+- type: incident
+  condition: Production incident or failed remediation requires requalification
+  paths:
+  - orchestrator_runtime/aiops.py
+  - orchestrator_runtime/remediation.py
+- type: schema_change
+  condition: System spec, release manifest, or assurance case schema changes
+  paths:
+  - schemas/**
+  - scripts/system_spec.py
+  - scripts/release-bundle.py
+  - scripts/assurance_case.py
