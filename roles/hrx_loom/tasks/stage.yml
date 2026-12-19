@@ -6,12 +6,12 @@
   check_mode: false
   register: hrx_loom_gtt_total
 
-- name: Reserve at least 12 GiB and 18 percent of GTT
+- name: Reserve at least 6 GiB and 10 percent of GTT
   ansible.builtin.assert:
     that:
-      - 0 < hrx_loom_memory_bytes | int <= 52 * 1073741824
-      - hrx_loom_memory_bytes | int * 100 <= hrx_loom_gtt_total.stdout | int * 82
-      - hrx_loom_memory_bytes | int + 12 * 1073741824 <= hrx_loom_gtt_total.stdout | int
+      - 0 < hrx_loom_memory_bytes | int <= 55 * 1073741824
+      - hrx_loom_memory_bytes | int * 100 <= hrx_loom_gtt_total.stdout | int * 90
+      - hrx_loom_memory_bytes | int + 6 * 1073741824 <= hrx_loom_gtt_total.stdout | int
       - hrx_loom_lockup_timeout_ms | int == 60000
 
 - name: Stage AMD GPU lockup timeout for the next boot

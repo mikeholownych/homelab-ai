@@ -47,7 +47,7 @@ def test_staged_limits_contract():
     play, = yaml.safe_load(text)
     assert play["hosts"] == "ai-ms-s1-max-01" and play["serial"] == 1
     assert "never" in play["tags"] and play["vars"]["reboot_for_kernel_args"] is False
-    for gate in ("active_work == 0", "queued_work == 0", "--memory_bytes=52613349376"):
+    for gate in ("active_work == 0", "queued_work == 0", "--memory_bytes=59055800320"):
         assert text.index(gate) < text.index("state: restarted")
     assert "amdgpu.lockup_timeout=60000" in text and "/proc/cmdline" in text
     assert "aihost-hrx-loom.service" in text and "/health?strict=true" in text

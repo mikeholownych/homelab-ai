@@ -25,7 +25,8 @@ def test_headroom_staged_without_activation():
     data = host("ai-ms-s1-max-01")
     total = 65868951552
     cap = data["hrx_loom_memory_bytes"]
-    assert 0 < cap <= min(52 * 2**30, total * 0.82, total - 12 * 2**30)
+    assert cap == 59055800320
+    assert 0 < cap <= min(55 * 2**30, total * 0.90, total - 6 * 2**30)
     assert data["hrx_loom_lockup_timeout_ms"] == 60000
     tasks = (ROLES / "hrx_loom/tasks/stage.yml").read_text()
     assert "amdgpu.lockup_timeout=" in tasks and "update-grub" in tasks

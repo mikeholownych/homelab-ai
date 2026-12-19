@@ -24,7 +24,7 @@ hrx_loom_artifact_file_sha256:
   - 665a2bdff3350c3fece326cb27c93d181ef1a24eeaf7490cc07b9127714ab0e4
 hrx_loom_listen: 127.0.0.1:8080
 hrx_loom_device: "amdgpu://?completion_spin_ns=4294967295"
-hrx_loom_memory_bytes: 52613349376
+hrx_loom_memory_bytes: 59055800320
 hrx_loom_service: aihost-hrx-loom.service
 hrx_loom_watchdog_service: aihost-hrx-loom-watchdog.service
 hrx_loom_watchdog_timer: aihost-hrx-loom-watchdog.timer

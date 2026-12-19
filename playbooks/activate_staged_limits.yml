@@ -17,11 +17,11 @@
       register: staged_loom
       no_log: true
 
-    - name: Require the staged 49 GiB limit
+    - name: Require the staged 55 GiB limit
       ansible.builtin.assert:
         that:
-          - hrx_loom_memory_bytes | int == 52613349376
-          - "'--memory_bytes=52613349376' in staged_loom.stdout.split()"
+          - hrx_loom_memory_bytes | int == 59055800320
+          - "'--memory_bytes=59055800320' in staged_loom.stdout.split()"
       no_log: true
 
     - name: Inspect running kernel arguments

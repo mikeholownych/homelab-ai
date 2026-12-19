@@ -83,7 +83,7 @@ def valid_worker_limits(host: str, values: dict[str, Any]) -> bool:
         if (
             values["hrx_loom_device"] != "amdgpu://?completion_spin_ns=4294967295"
             or not values["hrx_loom_exclusive"]
-            or not _within(values["hrx_loom_memory_bytes"], 52613349376)
+            or not _within(values["hrx_loom_memory_bytes"], 59055800320)
         ):
             return False
         identity, gpu, slots, context = (
