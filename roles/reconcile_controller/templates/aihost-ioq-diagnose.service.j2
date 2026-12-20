@@ -1,0 +1,21 @@
+[Unit]
+Description=aihost IOQ-1.0 recommendation-only diagnosis (snapshot {{ reconcile_controller_snapshot_ref[:12] }})
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory={{ reconcile_controller_snapshot_dir }}
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONPATH={{ reconcile_controller_snapshot_dir }}
+ExecStart={{ reconcile_controller_snapshot_dir }}/.venv/bin/python {{ reconcile_controller_snapshot_dir }}/scripts/ioq-diagnose-loop \
+  --snapshot-dir {{ reconcile_controller_snapshot_dir }} \
+  --root {{ reconcile_controller_ioq_root }} \
+  --spec {{ reconcile_controller_snapshot_dir }}/spec/aihost-system.spec.yml \
+  --metrics-url {{ reconcile_controller_ioq_metrics_url }} \
+  --metrics-ssh-host {{ reconcile_controller_ioq_metrics_ssh_host }} \
+{% for host in reconcile_controller_ioq_evidence_hosts %}  --evidence-host {{ host.name }}={{ host.address }} \
+{% endfor %}  --max-records {{ reconcile_controller_ioq_max_records }}
+TimeoutStartSec=900
+UMask=0077
+Nice=15
+NoNewPrivileges=true

@@ -202,3 +202,49 @@
       {{ 'stopped' if not (reconcile_controller_watchdog_enabled | bool)
          else ('restarted' if reconcile_controller_watchdog_unit.changed else 'started') }}
   tags: [reconcile, worker_watchdog]
+
+- name: Validate the IOQ diagnosis loop settings
+  when: reconcile_controller_target in aihost_watchdog_hosts
+  ansible.builtin.assert:
+    that:
+      - reconcile_controller_ioq_root is string and reconcile_controller_ioq_root | length > 0
+      - reconcile_controller_ioq_schedule is string and reconcile_controller_ioq_schedule | length > 0
+      - reconcile_controller_ioq_metrics_url is match('^https?://')
+      - reconcile_controller_ioq_metrics_ssh_host is match('^[A-Za-z0-9_.:-]+$')
+      - reconcile_controller_ioq_max_records | int >= 1
+      - reconcile_controller_ioq_evidence_hosts is sequence and reconcile_controller_ioq_evidence_hosts is not string
+      - reconcile_controller_ioq_evidence_hosts | length > 0
+  tags: [reconcile, ioq]
+
+- name: Create the IOQ diagnosis directories
+  when: reconcile_controller_target in aihost_watchdog_hosts
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - "{{ reconcile_controller_ioq_root }}"
+    - "{{ reconcile_controller_ioq_root }}/evidence"
+    - "{{ reconcile_controller_ioq_root }}/corpus"
+    - "{{ reconcile_controller_ioq_root }}/reports"
+  tags: [reconcile, ioq]
+
+- name: Install the IOQ diagnosis units
+  when: reconcile_controller_target in aihost_watchdog_hosts
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ reconcile_controller_unit_dir }}/{{ item }}"
+    mode: "0644"
+  loop: [aihost-ioq-diagnose.service, aihost-ioq-diagnose.timer]
+  register: reconcile_controller_ioq_units
+  tags: [reconcile, ioq]
+
+- name: Establish the IOQ diagnosis timer state
+  when: reconcile_controller_target in aihost_watchdog_hosts
+  ansible.builtin.systemd_service:
+    name: aihost-ioq-diagnose.timer
+    scope: user
+    daemon_reload: "{{ reconcile_controller_ioq_units.changed }}"
+    enabled: "{{ reconcile_controller_ioq_diagnose_enabled | bool }}"
+    state: "{{ 'started' if reconcile_controller_ioq_diagnose_enabled | bool else 'stopped' }}"
+  tags: [reconcile, ioq]

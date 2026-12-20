@@ -50,7 +50,9 @@ def test_watchdog_requires_attribution_and_idle(watchdog):
     assert not watchdog.fault(worker, 0, True, False)
     assert watchdog.fault(worker, 0, True, True)
     assert watchdog.fault(worker, 121, False, False)
-    worker.update(status="unhealthy", consecutive_failures=4)
+    worker.update(status="unhealthy", consecutive_failures=watchdog.UNHEALTHY_RECOVERY_FAILURES - 1)
+    assert not watchdog.fault(worker, 0, False, False)
+    worker.update(consecutive_failures=watchdog.UNHEALTHY_RECOVERY_FAILURES)
     assert watchdog.fault(worker, 0, False, False)
     for drain in ({}, {"state": "drained", "inflight": 0}, {"state": "active", "inflight": 1}):
         assert not watchdog.fault(dict(worker, drain=drain), 150, True, True)
@@ -86,7 +88,7 @@ def test_health_tick_and_readmission_are_bound_to_drain(watchdog, tmp_path, monk
     tick = watchdog.Gateway.__new__(watchdog.Gateway)
     tick.workers = {"gpu": ("worker.service", 0, "model")}
     tick.config = {"gpu": ""}
-    view = {"status": "unhealthy", "consecutive_failures": 4, "last_check_timestamp": "2026-12-15T10:00:00+00:00",
+    view = {"status": "unhealthy", "consecutive_failures": 36, "last_check_timestamp": "2026-12-15T10:00:00+00:00",
             "drain": {"state": "active", "inflight": 0}}
     health = (200, {"workers": {"gpu": view}})
     tick.request = Mock(return_value=health)
@@ -229,7 +231,7 @@ def recovery_tick(watchdog, tmp_path):
     tick.workers = {"gpu": ("unit.service", 0, "model")}
     tick.config = {"gpu": ""}
     tick.request = Mock()
-    view = {"status": "unhealthy", "consecutive_failures": 4,
+    view = {"status": "unhealthy", "consecutive_failures": 36,
             "last_check_timestamp": "2026-12-15T10:00:00+00:00",
             "drain": {"state": "drained", "inflight": 0, "since": 5100}}
     return tick, tmp_path / "state.json", view

@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily IOQ-1.0 recommendation-only diagnosis
+
+[Timer]
+OnCalendar={{ reconcile_controller_ioq_schedule }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

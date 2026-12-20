@@ -87,12 +87,18 @@ def valid_stamp(value: object) -> bool:
     return type(value) in (int, float) and 0 < value <= sys.float_info.max
 
 
+# A worker reload (SIGKILL recovery or planned restart) can be unhealthy for several minutes while the
+# model loads. At the gateway's 10s probe cadence, 36 failures is six minutes: outlast a cold start
+# before the controller watchdog treats the condition as a persistent fault.
+UNHEALTHY_RECOVERY_FAILURES = 36
+
+
 def fault(worker: dict, stalled: float, vram: bool, unavailable: bool) -> bool:
     drain = worker.get("drain", {})
     if drain.get("state") != "active" or not idle(drain):
         return False
     if worker.get("status") == "unhealthy":
-        return worker.get("consecutive_failures", 0) >= 3
+        return worker.get("consecutive_failures", 0) >= UNHEALTHY_RECOVERY_FAILURES
     return worker.get("status") == "healthy" and (stalled >= 120 or (vram and unavailable))
 
 

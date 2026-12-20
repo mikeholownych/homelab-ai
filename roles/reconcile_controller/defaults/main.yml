@@ -61,3 +61,17 @@ reconcile_controller_watchdog_max_restarts_per_hour: 3
 # Needs --slot-save-path on the workers (roles/llama_cpp_container: llama_cpp_container_slot_persistence)
 # and the gateway admin slot route.
 reconcile_controller_watchdog_slot_save_interval: 300
+
+# Continuous IOQ-1.0 recommendation loop (docs/IOQ-1.0-SPEC.md). It is deliberately non-authoritative: it writes only
+# under the controller's ~/.local/share/aihost/ioq directory, never the Git tree, CAIS ledger, or production hosts.
+reconcile_controller_ioq_diagnose_enabled: true
+reconcile_controller_ioq_root: "{{ ansible_facts.env.HOME }}/.local/share/aihost/ioq"
+reconcile_controller_ioq_schedule: "*-*-* 04:30:00"
+reconcile_controller_ioq_metrics_url: "http://10.0.8.2:8428"
+reconcile_controller_ioq_metrics_ssh_host: "10.0.8.2"
+reconcile_controller_ioq_max_records: 500
+reconcile_controller_ioq_evidence_hosts:
+  - name: ai-5820-01
+    address: 10.0.8.5
+  - name: ai-ms-s1-max-01
+    address: 10.0.8.6

@@ -40,3 +40,16 @@ def test_recovery_targets_only_current_invocation(monkeypatch, tmp_path):
     assert run.call_count == 1 and "_SYSTEMD_INVOCATION_ID=old" in run.call_args.args[0]
     wd.check("loom.service", "worker")
     assert run.call_args.args[0] == ["systemctl", "--no-block", "try-restart", "loom.service"]
+
+
+def test_recovery_defers_unhealthy_restart_during_worker_startup_grace(monkeypatch, tmp_path):
+    from unittest.mock import Mock
+    from roles.hrx_loom.files import loom_watchdog as wd
+    monkeypatch.setattr(wd, "HISTORY", tmp_path / "history")
+    monkeypatch.setattr(wd, "invocation", lambda unit: "current")
+    monkeypatch.setattr(wd, "startup_grace_active", lambda unit: True)
+    run = Mock(return_value=Mock(returncode=1, stdout=b""))
+    monkeypatch.setattr(wd.subprocess, "run", run)
+    monkeypatch.setattr(wd, "unhealthy", lambda worker: True)
+    wd.check("unit.service", "worker")
+    assert not any(call.args[0][-2:] == ["try-restart", "unit.service"] for call in run.call_args_list)

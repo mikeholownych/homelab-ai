@@ -13,6 +13,32 @@ DUAL_GPU = {
 }
 SYCL_FAULTS = ("CL_OUT_OF_RESOURCES", "ZE_RESULT_ERROR_DEVICE_LOST")
 HISTORY = Path("/run/aihost-loom-watchdog/history")
+# A SIGKILL recovery reloads the model; SYCL worker startup has been observed to take several minutes.
+# Do not treat gateway health failures during that startup window as a reason to restart the loading process.
+STARTUP_GRACE_SECONDS = 420.0
+
+
+def startup_grace_active(unit: str) -> bool:
+    """True while the unit became active less than STARTUP_GRACE_SECONDS ago."""
+    try:
+        result = subprocess.check_output(
+            ["systemctl", "show", unit, "-p", "ActiveEnterTimestampMonotonic"],
+            timeout=3, text=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    for line in result.splitlines():
+        if not line.startswith("ActiveEnterTimestampMonotonic="):
+            continue
+        try:
+            started_us = int(line.split("=", 1)[1])
+        except ValueError:
+            return False
+        if started_us <= 0:
+            return False
+        age = (time.monotonic_ns() // 1000 - started_us) / 1_000_000.0
+        return 0.0 <= age < STARTUP_GRACE_SECONDS
+    return False
 
 
 def reserve(path: Path, now: float) -> bool:
@@ -66,8 +92,11 @@ def check(unit: str, worker: str, *, history: Path | None = None,
     if journal.returncode not in (0, 1):
         raise RuntimeError("journal query failed")
     driver_fault = journal.returncode == 0 and any(f.encode() in journal.stdout for f in faults)
-    if not driver_fault and not unhealthy(worker):
-        return
+    if not driver_fault:
+        if not unhealthy(worker):
+            return
+        if startup_grace_active(unit):
+            return
     if invocation(unit) != current:
         return
     if not reserve(history or HISTORY, time.monotonic()):

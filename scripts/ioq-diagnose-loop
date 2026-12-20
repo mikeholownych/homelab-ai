@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Pull sanitized gateway evidence chains and run the non-authoritative IOQ-1.0 diagnosis loop.
+
+This runner is deliberately non-authoritative: it writes only under ``--root`` (the controller's
+``~/.local/share/aihost/ioq`` directory), never to the Git working tree, the CAIS ledger, or production hosts.
+Every emitted candidate is validated by ``scripts/ioq-diagnose`` with
+``authorization.mode = "recommendation_only"``.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urlsplit
+
+
+def utc_stamp() -> str:
+    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def ssh(addr: str, command: str, *, timeout: int = 180) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["ssh", "-n", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", f"mike@{addr}", command],
+        capture_output=True, timeout=timeout,
+    )
+
+
+def pull_evidence(root: Path, host: str, addr: str) -> dict:
+    destination = root / "evidence" / f"{host}.jsonl"
+    destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    result = ssh(addr, "sudo cat /var/lib/aihost-gateway/evidence-chain.jsonl")
+    if result.returncode != 0 or not result.stdout:
+        raise SystemExit(f"evidence pull failed for {host}@{addr}: {result.stderr.decode('utf-8', 'replace')[:300]}")
+    temporary = destination.with_suffix(".jsonl.tmp")
+    temporary.write_bytes(result.stdout)
+    temporary.chmod(0o600)
+    os.replace(temporary, destination)
+    return {
+        "host": host,
+        "address": addr,
+        "path": str(destination),
+        "bytes": destination.stat().st_size,
+        "sha256": sha256_file(destination),
+    }
+
+
+def combine_evidence(root: Path, sources: list[dict]) -> Path:
+    handle = tempfile.NamedTemporaryFile("wb", dir=root / "evidence", prefix="combined-", suffix=".jsonl", delete=False)
+    try:
+        for source in sources:
+            with Path(source["path"]).open("rb") as stream:
+                for line in stream:
+                    if line.strip():
+                        handle.write(line if line.endswith(b"\n") else line + b"\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    finally:
+        handle.close()
+    Path(handle.name).chmod(0o600)
+    return Path(handle.name)
+
+
+def tcp_open(host: str, port: int, timeout: float = 1.0) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def metrics_target(metrics_url: str, ssh_host: str | None) -> tuple[str, subprocess.Popen | None, str | None]:
+    """Return an effective metrics URL plus an optional SSH tunnel and tunnel description."""
+    parts = urlsplit(metrics_url)
+    host = parts.hostname or ""
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    if host and tcp_open(host, port):
+        return metrics_url, None, None
+    if not ssh_host:
+        raise SystemExit(f"metrics endpoint {metrics_url} is unreachable and no --metrics-ssh-host was provided")
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        local_port = probe.getsockname()[1]
+    tunnel = subprocess.Popen(
+        ["ssh", "-N", "-o", "ExitOnForwardFailure=yes", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+         "-L", f"127.0.0.1:{local_port}:127.0.0.1:{port}", f"mike@{ssh_host}"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    deadline = time.monotonic() + 15.0
+    while time.monotonic() < deadline:
+        if tunnel.poll() is not None:
+            break
+        if tcp_open("127.0.0.1", local_port, 0.5):
+            effective = f"http://127.0.0.1:{local_port}"
+            return effective, tunnel, f"ssh -L 127.0.0.1:{local_port}:127.0.0.1:{port} mike@{ssh_host} ({metrics_url})"
+        time.sleep(0.1)
+    tunnel.terminate()
+    try:
+        tunnel.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        tunnel.kill()
+    raise SystemExit(f"could not establish SSH metrics tunnel to {metrics_url} via {ssh_host}")
+
+
+def run_checked(argv: list[str], *, cwd: Path) -> subprocess.CompletedProcess:
+    env = os.environ.copy()
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    result = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, timeout=600)
+    if result.returncode != 0:
+        raise SystemExit(
+            f"command failed ({result.returncode}): {' '.join(argv[:3])}\n"
+            f"{result.stdout[-2000:]}\n{result.stderr[-2000:]}"
+        )
+    return result
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--snapshot-dir", type=Path, required=True)
+    parser.add_argument("--root", type=Path, required=True)
+    parser.add_argument("--spec", type=Path, required=True)
+    parser.add_argument("--metrics-url", default="http://10.0.8.2:8428")
+    parser.add_argument("--metrics-ssh-host", default="10.0.8.2")
+    parser.add_argument("--evidence-host", action="append", default=[], metavar="HOST=ADDRESS")
+    parser.add_argument("--max-records", type=int, default=500)
+    args = parser.parse_args(argv)
+
+    snapshot = args.snapshot_dir.resolve()
+    root = args.root.expanduser().resolve()
+    if not (snapshot / "scripts/ioq-extract-corpus").is_file() or not (snapshot / "scripts/ioq-diagnose").is_file():
+        raise SystemExit(f"snapshot {snapshot} does not contain the IOQ scripts")
+    if not args.spec.is_file():
+        raise SystemExit(f"spec not found: {args.spec}")
+    if not args.evidence_host:
+        raise SystemExit("at least one --evidence-host HOST=ADDRESS is required")
+    evidence_hosts: list[tuple[str, str]] = []
+    for item in args.evidence_host:
+        host, sep, address = item.partition("=")
+        if not sep or not host or not address:
+            raise SystemExit(f"invalid --evidence-host {item!r}; expected HOST=ADDRESS")
+        evidence_hosts.append((host, address))
+
+    for directory in ("evidence", "corpus", "reports"):
+        (root / directory).mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(root, 0o700)
+
+    started_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    stamp = utc_stamp()
+    run_dir = root / "reports" / stamp
+    suffix = 1
+    while run_dir.exists():
+        run_dir = root / "reports" / f"{stamp}-{suffix}"
+        suffix += 1
+    run_dir.mkdir(parents=True, mode=0o700)
+
+    sources = [pull_evidence(root, host, address) for host, address in evidence_hosts]
+    combined = combine_evidence(root, sources)
+    corpus_path = root / "corpus" / f"ioq-corpus-{stamp}.json"
+    try:
+        extract = run_checked([
+            sys.executable, str(snapshot / "scripts/ioq-extract-corpus"),
+            "--evidence-jsonl", str(combined),
+            "--out", str(corpus_path),
+            "--max-records", str(args.max_records),
+            "--spec", str(args.spec),
+        ], cwd=snapshot)
+    finally:
+        combined.unlink(missing_ok=True)
+
+    effective_url, tunnel, tunnel_note = metrics_target(args.metrics_url, args.metrics_ssh_host)
+    try:
+        diagnose = run_checked([
+            sys.executable, str(snapshot / "scripts/ioq-diagnose"),
+            "--corpus", str(corpus_path),
+            "--metrics-url", effective_url,
+            "--spec", str(args.spec),
+            "--out-dir", str(run_dir),
+        ], cwd=snapshot)
+    finally:
+        if tunnel is not None:
+            tunnel.terminate()
+            try:
+                tunnel.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                tunnel.kill()
+
+    report_path = run_dir / "diagnosis-report.json"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    corpus = json.loads(corpus_path.read_text(encoding="utf-8"))
+    candidates = []
+    for path in sorted(run_dir.glob("candidate-*.json")):
+        candidate = json.loads(path.read_text(encoding="utf-8"))
+        if candidate.get("authorization", {}).get("mode") != "recommendation_only":
+            raise SystemExit(f"non-recommendation candidate emitted: {path}")
+        candidates.append({"file": path.name, "candidate_id": candidate.get("candidate_id"),
+                           "subsystem": candidate.get("subsystem"), "authorization": candidate.get("authorization")})
+    # Also publish a timestamped top-level report copy for simple discovery in reports/.
+    top_level_report = root / "reports" / f"diagnosis-report-{stamp}.json"
+    top_level_report.write_text(report_path.read_text(encoding="utf-8"), encoding="utf-8")
+    top_level_report.chmod(0o600)
+    manifest = {
+        "schema_version": "1.0.0",
+        "mode": "recommendation_only",
+        "started_at": started_at,
+        "finished_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+        "snapshot_dir": str(snapshot),
+        "spec": str(args.spec),
+        "authoritative_state_modified": False,
+        "evidence_sources": sources,
+        "corpus": {
+            "path": str(corpus_path),
+            "sha256": sha256_file(corpus_path),
+            "record_count": corpus.get("summary", {}).get("record_count"),
+            "accepted_task_efficiency": corpus.get("baseline_e_task", {}).get("overall", {}).get("accepted_task_efficiency"),
+        },
+        "metrics": {
+            "requested_url": args.metrics_url,
+            "effective_url": effective_url,
+            "tunnel": tunnel_note,
+            "source": report.get("metrics", {}).get("source"),
+            "sample_count": report.get("metrics", {}).get("sample_count"),
+        },
+        "report_path": str(report_path),
+        "report_copy": str(top_level_report),
+        "triggered_rules": [rule["rule_id"] for rule in report.get("rules", []) if rule.get("triggered")],
+        "candidates": candidates,
+        "extract_stdout": extract.stdout.strip(),
+        "diagnose_stdout": diagnose.stdout.strip(),
+    }
+    (run_dir / "run-manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (run_dir / "run-manifest.json").chmod(0o600)
+    print(json.dumps({
+        "report": str(report_path),
+        "report_copy": str(top_level_report),
+        "records": manifest["corpus"]["record_count"],
+        "accepted_task_efficiency": manifest["corpus"]["accepted_task_efficiency"],
+        "triggered_rules": manifest["triggered_rules"],
+        "candidates": len(candidates),
+        "metrics_effective_url": effective_url,
+        "mode": "recommendation_only",
+    }, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
