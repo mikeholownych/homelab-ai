@@ -515,7 +515,7 @@ orchestrator_gateway_routes:
   - id: engineering-auto-long
     match: {model: [engineering/auto], min_prompt_tokens: 48001}
     pool: loom
-    fallback: [minicpm5, deep]
+    fallback: [deep]
     reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}
   - id: engineering-auto-deep
     match: {model: [engineering/auto], reasoning_effort: [high, xhigh]}
@@ -525,9 +525,17 @@ orchestrator_gateway_routes:
     max_queue_wait_ms: 100
     reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}
   - id: engineering-auto-prefill
-    match: {model: [engineering/auto], min_prompt_tokens: 16001}
+    match: {model: [engineering/auto], min_prompt_tokens: 16001, max_prompt_tokens: 32768}
     pool: loom
     fallback: [minicpm5, deep]
+    fallback_on_saturation: true
+    max_queue_wait_ms: 100
+    reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}
+  # >32768 tokens never advertises minicpm5: its SYCL FLASH_ATTN_EXT path crashes under long prompts.
+  - id: engineering-auto-mid
+    match: {model: [engineering/auto], min_prompt_tokens: 32769, max_prompt_tokens: 48000}
+    pool: loom
+    fallback: [deep]
     fallback_on_saturation: true
     max_queue_wait_ms: 100
     reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}

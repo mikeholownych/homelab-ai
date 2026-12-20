@@ -976,7 +976,6 @@ routes:
         min_prompt_tokens: 48001
       pool: loom
       fallback:
-        - minicpm5
         - deep
       reasoning:
         mode: 'on'
@@ -1003,9 +1002,25 @@ routes:
         model:
           - engineering/auto
         min_prompt_tokens: 16001
+        max_prompt_tokens: 32768
       pool: loom
       fallback:
         - minicpm5
+        - deep
+      fallback_on_saturation: true
+      max_queue_wait_ms: 100
+      reasoning:
+        mode: 'on'
+        budget: 4096
+        answer_allowance: 8192
+    - id: engineering-auto-mid
+      match:
+        model:
+          - engineering/auto
+        min_prompt_tokens: 32769
+        max_prompt_tokens: 48000
+      pool: loom
+      fallback:
         - deep
       fallback_on_saturation: true
       max_queue_wait_ms: 100

@@ -84,9 +84,10 @@
 
 | Route | Match | Pool | Fallback | Reasoning |
 |---|---|---|---|---|
-| `engineering-auto-long` | `min_prompt_tokens=48001, model=engineering/auto` | `loom` | `minicpm5, deep` | `answer_allowance=8192, budget=4096, mode=on` |
+| `engineering-auto-long` | `min_prompt_tokens=48001, model=engineering/auto` | `loom` | `deep` | `answer_allowance=8192, budget=4096, mode=on` |
 | `engineering-auto-deep` | `model=engineering/auto, reasoning_effort=high, xhigh` | `deep` | `loom` | `answer_allowance=8192, budget=4096, mode=on` |
-| `engineering-auto-prefill` | `min_prompt_tokens=16001, model=engineering/auto` | `loom` | `minicpm5, deep` | `answer_allowance=8192, budget=4096, mode=on` |
+| `engineering-auto-prefill` | `max_prompt_tokens=32768, min_prompt_tokens=16001, model=engineering/auto` | `loom` | `minicpm5, deep` | `answer_allowance=8192, budget=4096, mode=on` |
+| `engineering-auto-mid` | `max_prompt_tokens=48000, min_prompt_tokens=32769, model=engineering/auto` | `loom` | `deep` | `answer_allowance=8192, budget=4096, mode=on` |
 | `engineering-auto` | `model=engineering/auto` | `minicpm5` | `loom, deep` | `answer_allowance=8192, budget=4096, mode=on` |
 | `interactive-model` | `model=engineering/interactive` | `loom` | `deep` | `answer_allowance=1024, mode=off` |
 | `interactive-fast` | `task_class=interactive-fast` | `loom` | `deep` | `answer_allowance=1024, mode=off` |

@@ -649,11 +649,14 @@ def auto_router():
 
 @pytest.mark.parametrize("tokens,effort,pools", [
     (16001, "medium", ("loom", "minicpm5", "deep")),
+    (32768, "medium", ("loom", "minicpm5", "deep")),
+    (32769, "medium", ("loom", "deep")),
     (48000, "high", ("deep", "loom")),
+    (32769, "high", ("deep", "loom")),
     (16000, "medium", ("minicpm5", "loom", "deep")),
     (100, "low", ("minicpm5", "loom", "deep")),
-    (48001, "high", ("loom", "minicpm5", "deep")),
-    (51000, "low", ("loom", "minicpm5", "deep")),
+    (48001, "high", ("loom", "deep")),
+    (51000, "low", ("loom", "deep")),
     (100, "high", ("deep", "loom")),
     (100, "xhigh", ("deep", "loom")),
 ])

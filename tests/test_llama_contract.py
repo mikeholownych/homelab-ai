@@ -117,6 +117,13 @@ def test_t5820_minicpm5_is_gpu0_only_and_routed_explicitly():
     assert peer_worker["reasoning_budget"] == 4096
     route = next(route for route in host["orchestrator_gateway_routes"] if route["id"] == "minicpm5")
     assert route["pool"] == "minicpm5"
+    routes = {entry["id"]: entry for entry in host["orchestrator_gateway_routes"]}
+    assert routes["engineering-auto-long"]["fallback"] == ["deep"]
+    assert routes["engineering-auto-mid"]["fallback"] == ["deep"]
+    assert routes["engineering-auto-mid"]["match"] == {
+        "model": ["engineering/auto"], "min_prompt_tokens": 32769, "max_prompt_tokens": 48000,
+    }
+    assert routes["engineering-auto-prefill"]["match"]["max_prompt_tokens"] == 32768
     gateway_worker = next(
         entry for entry in host["orchestrator_gateway_workers"] if entry["worker_id"] == worker["worker_id"]
     )
