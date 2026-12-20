@@ -158,7 +158,7 @@ def test_active_worker_valid_until_warns_and_expired_fails():
     from datetime import datetime, timezone
 
     spec = load_spec()
-    as_of = datetime(2026, 12, 19, tzinfo=timezone.utc)
+    as_of = datetime(2027, 2, 5, tzinfo=timezone.utc)
     warnings = system_spec.active_worker_valid_until_warnings(spec, as_of=as_of)
     assert len(warnings) >= 4
     assert all("expires in" in warning for warning in warnings)
@@ -166,7 +166,7 @@ def test_active_worker_valid_until_warns_and_expired_fails():
 
     expired = copy.deepcopy(spec)
     expired["workers"]["ai-5820-01/b0-live-minicpm5-gpu0"]["valid_until"] = (
-        "2026-12-01T00:00:00+00:00"
+        "2027-01-01T00:00:00+00:00"
     )
     errors = system_spec.validate_cross_references(expired, as_of=as_of)
     assert any("valid_until expired" in error for error in errors), errors

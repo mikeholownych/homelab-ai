@@ -336,7 +336,7 @@ def test_installed_artifacts_refuse_missing_artifact():
 def test_installed_artifacts_enforce_valid_until_expiry():
     verifier = _load_installed_verifier()
     spec, cli, observed = _installed_observed(verifier)
-    expired = verifier.verify(spec, observed, as_of=datetime(2027, 1, 1, tzinfo=timezone.utc),
+    expired = verifier.verify(spec, observed, as_of=datetime(2027, 3, 1, tzinfo=timezone.utc),
                               cli_by_host=cli)
     assert expired["ok"] is False
     assert any("valid_until expired" in error for error in expired["errors"])
