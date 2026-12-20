@@ -120,7 +120,7 @@
       "evidence_id": "EPQ-02-E14",
       "path": "tests/test_release_manifest.py",
       "scope": "local-test",
-      "sha256": "91a25f0fe33cc66314422ee9a88cd7bd4838bb4b830af66e3a5abade589092af"
+      "sha256": "a062609e3c46b248e7d1171568d51709b212b22148f773776dc3ae340d67a434"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -139,7 +139,7 @@
       "sha256": "fc3f7b91e523708f8aa26a7a2228eec78dcfd842e92a495d77168e10f4ef1d2e"
     }
   ],
-  "evidence_digest": "3fa86e73ac8d8d851e0c20d3ba1aa1eb648495792105284e1afc2e5d873fe55f",
+  "evidence_digest": "fd9804b5c44d4250d83eea6066ba1a8808981b55f15d92ac96e1a2fc2c9acf5e",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -216,7 +216,7 @@
     "executed_at": "2026-12-19T18:59:23Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "647bcfc6e8caf1dd1036433316fe50b89480a61c7d671b9675c729e62cd1887a",
+    "verification_digest": "ff772e4acc5c195f7cce69164f69d19d6c5de44b591cbfe88fea769ba69342a4",
     "verifier": "make epq"
   },
   "work_package": "EPQ-02"

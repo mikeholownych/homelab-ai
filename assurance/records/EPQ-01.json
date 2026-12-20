@@ -40,7 +40,7 @@
       "evidence_id": "EPQ-01-E04",
       "path": "tests/test_system_spec.py",
       "scope": "local-test",
-      "sha256": "fd2428f0be0194cfb04fa88a89d9df2f1cff8b5adadae1dbb60ec96559ae6839"
+      "sha256": "7a63f40959ec6214b5ebc2e06736316d5e17f5792d6bc66e8c87867dc28efcf2"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -59,7 +59,7 @@
       "sha256": "58a045c69d178703deb6f89c5e2ab24b53d6083c405122468b19c9d410e7da6e"
     }
   ],
-  "evidence_digest": "1771974438a197b7e6ba335c9b342a473d44b9c5456c208e1f0bc9606c4d8bbd",
+  "evidence_digest": "160c075a7df3513cdd69f2a6efccc275391a4d1b0b9af58e984d5d96c4113cd0",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -136,7 +136,7 @@
     "executed_at": "2026-12-19T18:59:23Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "b00c943ddf1c3c174a25df3e61003d7373c014393a51f5119a958e35813e4826",
+    "verification_digest": "8edd73c9c4bdc668bf20ed64eb39b6c91515418ff54708524099a523fd24d81d",
     "verifier": "make epq"
   },
   "work_package": "EPQ-01"
