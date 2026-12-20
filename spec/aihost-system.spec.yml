@@ -801,7 +801,7 @@ workers:
     artifact_digest: sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928
     runtime_image_digest: sha256:d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0
     revision: card-b3db17de10560f6b5001dbe9f8297e15a4773de3-checkpoint-900d704785a9c33062361bf7d773655f99d30fe6-model-06c1bf24df22f0045948928730f4ac8169a81f30  # yamllint disable-line rule:line-length
-    reasoning_budget: null
+    reasoning_budget: 4096
     endpoint: https://10.0.8.6:8443
     capabilities:
       - navigation
@@ -1157,7 +1157,8 @@ model_aliases:
     engineering/qwen4-loom:
       pool: loom
       reasoning:
-        mode: 'off'
+        mode: 'on'
+        budget: 4096
         answer_allowance: 8192
     engineering/long:
       pool: loom

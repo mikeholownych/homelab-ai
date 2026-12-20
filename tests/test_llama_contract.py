@@ -97,6 +97,7 @@ def test_t5820_minicpm5_is_gpu0_only_and_routed_explicitly():
     assert worker["context"] == 131072
     assert "--device" in worker["args"] and "--parallel" in worker["args"]
     assert worker["args"][worker["args"].index("--parallel") + 1] == "2"
+    assert worker["args"][worker["args"].index("-fa") + 1] == "off"
     assert host["llama_cpp_container_image"] == "ghcr.io/ggml-org/llama.cpp"
     assert host["llama_cpp_container_digest"] == "sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68"
     assert worker["image_ref"] == (
@@ -105,6 +106,14 @@ def test_t5820_minicpm5_is_gpu0_only_and_routed_explicitly():
 
     aliases = host["orchestrator_gateway_model_aliases"]
     assert aliases["engineering/minicpm5"]["pool"] == "minicpm5"
+    assert aliases["engineering/qwen4-loom"]["reasoning"] == {
+        "mode": "on", "budget": 4096, "answer_allowance": 8192,
+    }
+    peer_worker = next(
+        entry for entry in host["orchestrator_gateway_workers"]
+        if entry["worker_id"] == "ms-s1-hrx-loom-qwen4-peer"
+    )
+    assert peer_worker["reasoning_budget"] == 4096
     route = next(route for route in host["orchestrator_gateway_routes"] if route["id"] == "minicpm5")
     assert route["pool"] == "minicpm5"
     gateway_worker = next(

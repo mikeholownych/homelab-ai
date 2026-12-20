@@ -197,7 +197,7 @@ llama_cpp_container_workers:
     cpuset_cpus: "0,1,4,5"
     image_ref: ghcr.io/ggml-org/llama.cpp@sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68
     reasoning_budget: 4096
-    args: ["-ngl", "99", "--jinja", "-fa", "on", "-b", "4096", "-ub", "2048", "--metrics",
+    args: ["-ngl", "99", "--jinja", "-fa", "off", "-b", "4096", "-ub", "2048", "--metrics",
            "--lazy-mode", "on", "--cache-ram", "8192", "--device", "SYCL0", "--parallel", "2"]
 # GPU 1 has no llama.cpp worker definition; aihost-strata-worker.service owns port 8001.
 
@@ -589,7 +589,7 @@ orchestrator_gateway_model_aliases:
   engineering/minicpm5: {pool: minicpm5, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
   engineering/fast: {pool: minicpm5, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
   # Explicit production route to MS-S1's single-GPU HRX Loom/Qwen4 worker; auto routing remains benchmark-governed.
-  engineering/qwen4-loom: {pool: loom, reasoning: {mode: "off", answer_allowance: 8192}}
+  engineering/qwen4-loom: {pool: loom, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
   engineering/long: {pool: loom, reasoning: {mode: "off", answer_allowance: 8192}}
   # Operator decision 2026-10-11 (V5): lead reasoning stays off by default; 8192 (the Q-BUDGET choice) is opt-in for
   # demanding tasks through this alias. The observed gain was 6.7 points at 2-3x time per task.
@@ -721,6 +721,7 @@ orchestrator_gateway_workers:
     token_file: worker-ms1-loom-peer
     pool: loom
     engine: hrx_loom
+    reasoning_budget: 4096
     # Same physical MS-S1 Loom engine; bind the measured 2D context x concurrency envelope.
     capacity_surface: profiles/capacity/loom-ms-s1-surface.json
     topology: hrx-loom-gateway-peer

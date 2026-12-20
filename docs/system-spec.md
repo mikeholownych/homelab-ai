@@ -106,7 +106,7 @@
 | `engineering/lead-reasoning` | `loom` | `answer_allowance=8192, budget=8192, mode=on` |
 | `engineering/long` | `loom` | `answer_allowance=8192, mode=off` |
 | `engineering/minicpm5` | `minicpm5` | `answer_allowance=8192, budget=4096, mode=on` |
-| `engineering/qwen4-loom` | `loom` | `answer_allowance=8192, mode=off` |
+| `engineering/qwen4-loom` | `loom` | `answer_allowance=8192, budget=4096, mode=on` |
 | `engineering/reason` | `deep` | `answer_allowance=8192, budget=4096, mode=on` |
 
 ### `ai-ms-s1-max-01` routes

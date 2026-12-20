@@ -6,6 +6,6 @@
   "engine": "hrx_loom",
   "topology": "hrx-loom-gateway-peer",
   "hardware_class": "amd-ryzen-ai-max-plus-395-radeon-8060s",
-  "reasoning_budget": null,
-  "reasoning": {"mode": "off", "answer_allowance": 8192}
+  "reasoning_budget": 4096,
+  "reasoning": {"mode": "on", "budget": 4096, "answer_allowance": 8192}
 }
