@@ -1,0 +1,466 @@
+{
+ "capability": "coding.complex",
+ "capability_version": 1,
+ "context_envelope": 9318,
+ "executor": {
+  "git_commit": "954d6d74c6d208ba1de0fc4bb67c99c3f4d8f774",
+  "host": "mike-dev",
+  "id": "evaluations/cais/run_qualification.py",
+  "sha256": "9d3121af0e35c70940a145f369b452e7155f42a36119fe28530c258e032b7105"
+ },
+ "finished_at": "2026-12-20T06:45:40.321922+00:00",
+ "independence": "internal",
+ "independence_basis": "in-repo engx corpus with hidden pytest oracles; graded under bubblewrap; re-scorable",
+ "observed_serving": {
+  "after": {
+   "artifact_digest": "sha256:935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2",
+   "capacity_source": "observed",
+   "engine": "strata",
+   "engine_version": "Strata 0.1.73",
+   "model_id": "qwen3.8-flash-next-coder-iq1_m",
+   "pool": "deep",
+   "quantization": null,
+   "role": "production",
+   "worker_id": "b0-live-strata-deep-worker"
+  },
+  "alias": "engineering/deep",
+  "alias_reasoning": {
+   "budget": 4096,
+   "mode": "on"
+  },
+  "before": {
+   "artifact_digest": "sha256:935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2",
+   "capacity_source": "observed",
+   "engine": "strata",
+   "engine_version": "Strata 0.1.73",
+   "model_id": "qwen3.8-flash-next-coder-iq1_m",
+   "pool": "deep",
+   "quantization": null,
+   "role": "production",
+   "worker_id": "b0-live-strata-deep-worker"
+  },
+  "gateway": "https://10.0.8.5:8443"
+ },
+ "profile": {
+  "artifact_digest": "sha256:935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2",
+  "engine": "strata",
+  "hardware_class": "intel-arc-pro-b65-32g",
+  "model_id": "qwen3.8-flash-next-coder-iq1_m",
+  "reasoning_budget": 4096,
+  "runtime_image_digest": "sha256:bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915",
+  "topology": "strata-sycl"
+ },
+ "profile_digest": "sha256:0af40b120d4305c3068ef152286c28cf91f39b3a6bef4fca43bf2753404da2e8",
+ "reasoning": {
+  "answer_allowance": 8192,
+  "budget": 4096,
+  "mode": "on"
+ },
+ "run_id": "coding.complex-935587187e4b-20261220T054818Z",
+ "sampling": {
+  "infra_retry_policy": {
+   "pause_seconds": 65,
+   "retries": 2
+  },
+  "note": "temperature 0; repeats are correlated, the task is the unit",
+  "response_cache": "bypass",
+  "seed": null,
+  "temperature": 0
+ },
+ "schema": "cais-evidence-bundle/v1",
+ "started_at": "2026-12-20T05:48:18.124874+00:00",
+ "suite": {
+  "corpus_digest": "04099f85c9e5c725",
+  "id": "engx-hard",
+  "max_attempts": 3,
+  "max_tokens": 8192,
+  "tasks": [
+   "H01-semver-range",
+   "H02-cron-next",
+   "H03-json-patch",
+   "H04-build-order",
+   "H05-retry",
+   "H06-allocate",
+   "H07-sqlite-rebuild",
+   "H08-glob",
+   "H09-ledger-root-cause",
+   "H10-perf-report"
+  ],
+  "temperature": 0,
+  "version": "04099f85c9e5c725-a3-t8192"
+ },
+ "trials": [
+  {
+   "attempts": 1,
+   "final_files": {
+    "semver.py": "import re\n\n\nVERSION_RE = re.compile(\n    r\"^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\"\n    r\"(?:-([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?$\"\n)\n\nIDENTIFIER_RE = re.compile(r\"^[0-9A-Za-z-]+$\")\nNUMERIC_RE = re.compile(r\"^[0-9]+$\")\n\n\ndef parse_version(value):\n    if not isinstance(value, str):\n        raise ValueError(\"invalid version\")\n\n    match = VERSION_RE.match(value)\n    if not match:\n        raise ValueError(\"invalid version\")\n\n    major, minor, patch, prerelease = match.groups()\n    major = int(major)\n    minor = int(minor)\n    patch = int(patch)\n\n    if prerelease is None:\n        return (major, minor, patch, None)\n\n    identifiers = prerelease.split(\".\")\n    parsed = []\n    for identifier in identifiers:\n        if not IDENTIFIER_RE.match(identifier):\n            raise ValueError(\"invalid version\")\n\n        if NUMERIC_RE.match(identifier):\n            if len(identifier) > 1 and identifier[0] == \"0\":\n                raise ValueError(\"invalid version\")\n            parsed.append((0, int(identifier)))\n        else:\n            parsed.append((1, identifier))\n\n    return (major, minor, patch, tuple(parsed))\n\n\ndef compare_versions(a, b):\n    for i in range(3):\n        if a[i] < b[i]:\n            return -1\n        if a[i] > b[i]:\n            return 1\n\n    a_pre = a[3]\n    b_pre = b[3]\n\n    if a_pre is None and b_pre is None:\n        return 0\n    if a_pre is None:\n        return 1\n    if b_pre is None:\n        return -1\n\n    for x, y in zip(a_pre, b_pre):\n        x_kind, x_value = x\n        y_kind, y_value = y\n\n        if x_kind != y_kind:\n            return -1 if x_kind == 0 else 1\n\n        if x_value < y_value:\n            return -1\n        if x_value > y_value:\n            return 1\n\n    if len(a_pre) < len(b_pre):\n        return -1\n    if len(a_pre) > len(b_pre):\n        return 1\n    return 0\n\n\ndef parse_comparator(text):\n    if not isinstance(text, str) or not text:\n        raise ValueError(\"invalid comparator\")\n\n    operators = (\">=\", \"<=\", \">\", \"<\", \"=\", \"^\", \"~\")\n    operator = \"\"\n    version_text = text\n\n    for op in operators:\n        if text.startswith(op):\n            operator = op\n            version_text = text[len(op):]\n            break\n\n    if not version_text:\n        raise ValueError(\"invalid comparator\")\n\n    version = parse_version(version_text)\n    return operator, version\n\n\ndef parse_range(rng):\n    if not isinstance(rng, str):\n        raise ValueError(\"invalid range\")\n\n    parts = rng.split(\"||\")\n    if not parts:\n        raise ValueError(\"invalid range\")\n\n    parsed_sets = []\n    for part in parts:\n        part = part.strip()\n        if not part:\n            raise ValueError(\"invalid range\")\n\n        comparators = part.split()\n        if not comparators:\n            raise ValueError(\"invalid range\")\n\n        parsed_set = []\n        for comparator in comparators:\n            parsed_set.append(parse_comparator(comparator))\n        parsed_sets.append(parsed_set)\n\n    return parsed_sets\n\n\ndef comparator_matches(version, comparator):\n    operator, target = comparator\n\n    if operator == \"\":\n        return compare_versions(version, target) == 0\n    if operator == \"=\":\n        return compare_versions(version, target) == 0\n    if operator == \">\":\n        return compare_versions(version, target) > 0\n    if operator == \">=\":\n        return compare_versions(version, target) >= 0\n    if operator == \"<\":\n        return compare_versions(version, target) < 0\n    if operator == \"<=\":\n        return compare_versions(version, target) <= 0\n\n    major, minor, patch, _ = target\n\n    if operator == \"^\":\n        if major > 0:\n            upper = (major + 1, 0, 0, None)\n        elif minor > 0:\n            upper = (0, minor + 1, 0, None)\n        else:\n            upper = (0, 0, patch + 1, None)\n    elif operator == \"~\":\n        upper = (major, minor + 1, 0, None)\n    else:\n        raise ValueError(\"invalid comparator\")\n\n    return compare_versions(version, target) >= 0 and compare_versions(version, upper) < 0\n\n\ndef prerelease_rule_ok(version, comparator_set):\n    if version[3] is None:\n        return True\n\n    for _, target in comparator_set:\n        if target[3] is not None and target[:3] == version[:3]:\n            return True\n\n    return False\n\n\ndef satisfies(version, rng):\n    parsed_version = parse_version(version)\n    parsed_range = parse_range(rng)\n\n    for comparator_set in parsed_range:\n        if all(comparator_matches(parsed_version, comparator) for comparator in comparator_set):\n            if prerelease_rule_ok(parsed_version, comparator_set):\n                return True\n\n    return False\n"
+   },
+   "final_files_sha256": "eac78cc65f030571193359c86eed01ff87702bb260dc960a766881ffd68fc1a8",
+   "infra_retries": 0,
+   "latency_ms": 124770.8,
+   "max_context_tokens": 6204,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "H01-semver-range",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 6204,
+   "ttft_ms": 1484.2
+  },
+  {
+   "attempts": 2,
+   "final_files": {
+    "cron.py": "from datetime import datetime, timedelta\n\n\ndef next_fire(expr, after):\n    \"\"\"Return the first naive datetime STRICTLY after `after` (a naive datetime) that matches cron expression `expr`.\n    Results always have second == 0 and microsecond == 0.\n\n    `expr` has exactly 5 whitespace-separated fields: minute (0-59), hour (0-23), day-of-month (1-31),\n    month (1-12), day-of-week (0-7, where both 0 and 7 mean Sunday, 1 = Monday ... 6 = Saturday).\n    Each field is a comma-separated list of items. An item is \"*\" (the whole field range), \"N\", or \"A-B\" (A <= B),\n    optionally followed by \"/S\" (S >= 1): take every S-th value of the item starting at its first value.\n    \"*/S\" starts at the field minimum and \"N/S\" means N through the field maximum in steps of S.\n\n    Day matching: a field is \"unrestricted\" only if it is exactly \"*\". If both day-of-month and day-of-week are\n    restricted, a day matches when EITHER matches; otherwise both must match.\n\n    Empty items, out-of-range values, A > B, S < 1, non-digit characters, or a wrong number of fields raise\n    ValueError. If the expression has no match within 3000 days after `after` (e.g. \"0 0 30 2 *\"), raise ValueError.\n    \"\"\"\n    fields = expr.split()\n    if len(fields) != 5:\n        raise ValueError\n\n    ranges = [\n        (0, 59),\n        (0, 23),\n        (1, 31),\n        (1, 12),\n        (0, 7),\n    ]\n\n    def parse_field(field, lo, hi):\n        if field == \"\":\n            raise ValueError\n\n        values = set()\n\n        for item in field.split(\",\"):\n            if item == \"\":\n                raise ValueError\n\n            if \"/\" in item:\n                base, step_text = item.split(\"/\", 1)\n                if \"/\" in step_text:\n                    raise ValueError\n                if not step_text.isdigit():\n                    raise ValueError\n                step = int(step_text)\n                if step < 1:\n                    raise ValueError\n            else:\n                base = item\n                step = 1\n\n            if base == \"*\":\n                start = lo\n                end = hi\n            elif \"-\" in base:\n                start_text, end_text = base.split(\"-\", 1)\n                if \"-\" in end_text:\n                    raise ValueError\n                if not start_text.isdigit() or not end_text.isdigit():\n                    raise ValueError\n                start = int(start_text)\n                end = int(end_text)\n                if start > end:\n                    raise ValueError\n            else:\n                if not base.isdigit():\n                    raise ValueError\n                start = int(base)\n                end = start if step == 1 else hi\n\n            if start < lo or end > hi:\n                raise ValueError\n\n            values.update(range(start, end + 1, step))\n\n        return values\n\n    minutes = parse_field(fields[0], *ranges[0])\n    hours = parse_field(fields[1], *ranges[1])\n    doms = parse_field(fields[2], *ranges[2])\n    months = parse_field(fields[3], *ranges[3])\n    dows = parse_field(fields[4], *ranges[4])\n\n    dow_values = set()\n    for d in dows:\n        dow_values.add(0 if d == 7 else d)\n\n    dom_restricted = fields[2] != \"*\"\n    dow_restricted = fields[4] != \"*\"\n\n    start = after + timedelta(minutes=1)\n    start = start.replace(second=0, microsecond=0)\n\n    limit = after + timedelta(days=3000)\n\n    current = start\n    while current <= limit:\n        if current.minute not in minutes:\n            current += timedelta(minutes=1)\n            continue\n\n        if current.hour not in hours:\n            current += timedelta(hours=1)\n            current = current.replace(minute=0)\n            continue\n\n        if current.month not in months:\n            if current.month == 12:\n                current = datetime(current.year + 1, 1, 1)\n            else:\n                current = datetime(current.year, current.month + 1, 1)\n            continue\n\n        cron_dow = (current.weekday() + 1) % 7\n        dom_ok = current.day in doms\n        dow_ok = cron_dow in dow_values\n\n        if dom_restricted and dow_restricted:\n            day_ok = dom_ok or dow_ok\n        else:\n            day_ok = dom_ok and dow_ok\n\n        if not day_ok:\n            current += timedelta(days=1)\n            current = current.replace(hour=0, minute=0)\n            continue\n\n        return current\n\n    raise ValueError\n"
+   },
+   "final_files_sha256": "f09a258394c505deea1277b35b8abe7d64ac726a090f6b0c335a163dd7e03557",
+   "infra_retries": 0,
+   "latency_ms": 202816.8,
+   "max_context_tokens": 7460,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "H02-cron-next",
+   "terminations": [
+    "stop",
+    "stop"
+   ],
+   "tokens": 13444,
+   "ttft_ms": 4579.5
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "jsonpatch.py": "import copy\n\n\nclass PatchError(ValueError):\n    pass\n\n\ndef apply_patch(doc, ops):\n    try:\n        return _apply_patch(doc, ops)\n    except Exception as exc:\n        raise PatchError from exc\n\n\ndef _apply_patch(doc, ops):\n    if not isinstance(ops, list):\n        raise PatchError\n\n    result = copy.deepcopy(doc)\n\n    for op in ops:\n        if not isinstance(op, dict):\n            raise PatchError\n\n        kind = op.get(\"op\")\n        path = op.get(\"path\")\n\n        if kind not in {\"add\", \"remove\", \"replace\", \"move\", \"copy\", \"test\"}:\n            raise PatchError\n\n        if not isinstance(path, str):\n            raise PatchError\n\n        path_tokens = _parse_pointer(path)\n\n        if kind in {\"add\", \"replace\", \"test\"}:\n            if \"value\" not in op:\n                raise PatchError\n            value = copy.deepcopy(op[\"value\"])\n\n            if kind == \"add\":\n                result = _add(result, path_tokens, value)\n            elif kind == \"replace\":\n                if not path_tokens:\n                    result = value\n                else:\n                    parent, token = _resolve_parent(result, path_tokens)\n                    _replace(parent, token, value)\n            else:\n                actual = _get(result, path_tokens)\n                if not _json_equal(actual, value):\n                    raise PatchError\n\n        elif kind == \"remove\":\n            if not path_tokens:\n                raise PatchError\n            _remove(result, path_tokens)\n\n        elif kind == \"move\":\n            if \"from\" not in op:\n                raise PatchError\n            source = op[\"from\"]\n            if not isinstance(source, str):\n                raise PatchError\n\n            from_tokens = _parse_pointer(source)\n\n            if _is_proper_descendant(path_tokens, from_tokens):\n                raise PatchError\n\n            if from_tokens == path_tokens:\n                _get(result, from_tokens)\n                continue\n\n            value = _remove(result, from_tokens)\n            result = _add(result, path_tokens, value)\n\n        elif kind == \"copy\":\n            if \"from\" not in op:\n                raise PatchError\n            source = op[\"from\"]\n            if not isinstance(source, str):\n                raise PatchError\n\n            from_tokens = _parse_pointer(source)\n            value = copy.deepcopy(_get(result, from_tokens))\n            result = _add(result, path_tokens, value)\n\n    return result\n\n\ndef _parse_pointer(path):\n    if path == \"\":\n        return []\n\n    if not path.startswith(\"/\"):\n        raise PatchError\n\n    raw_tokens = path[1:].split(\"/\")\n    tokens = []\n\n    for raw in raw_tokens:\n        token = []\n        i = 0\n        while i < len(raw):\n            ch = raw[i]\n            if ch == \"~\":\n                if i + 1 >= len(raw):\n                    raise PatchError\n                nxt = raw[i + 1]\n                if nxt == \"0\":\n                    token.append(\"~\")\n                elif nxt == \"1\":\n                    token.append(\"/\")\n                else:\n                    raise PatchError\n                i += 2\n            else:\n                token.append(ch)\n                i += 1\n        tokens.append(\"\".join(token))\n\n    return tokens\n\n\ndef _is_list_index(token):\n    if token == \"0\":\n        return True\n    if not token:\n        return False\n    if token[0] not in \"123456789\":\n        return False\n    return all(ch in \"0123456789\" for ch in token)\n\n\ndef _get(root, tokens):\n    current = root\n    for token in tokens:\n        if isinstance(current, dict):\n            if token not in current:\n                raise PatchError\n            current = current[token]\n        elif isinstance(current, list):\n            if not _is_list_index(token):\n                raise PatchError\n            idx = int(token)\n            if idx < 0 or idx >= len(current):\n                raise PatchError\n            current = current[idx]\n        else:\n            raise PatchError\n    return current\n\n\ndef _resolve_parent(root, tokens):\n    if not tokens:\n        raise PatchError\n\n    current = root\n    for token in tokens[:-1]:\n        if isinstance(current, dict):\n            if token not in current:\n                raise PatchError\n            current = current[token]\n        elif isinstance(current, list):\n            if not _is_list_index(token):\n                raise PatchError\n            idx = int(token)\n            if idx < 0 or idx >= len(current):\n                raise PatchError\n            current = current[idx]\n        else:\n            raise PatchError\n\n    return current, tokens[-1]\n\n\ndef _add(root, tokens, value):\n    if not tokens:\n        return value\n\n    parent, token = _resolve_parent(root, tokens)\n\n    if isinstance(parent, dict):\n        parent[token] = value\n    elif isinstance(parent, list):\n        if token == \"-\":\n            parent.append(value)\n        elif _is_list_index(token):\n            idx = int(token)\n            if idx < 0 or idx > len(parent):\n                raise PatchError\n            parent.insert(idx, value)\n        else:\n            raise PatchError\n    else:\n        raise PatchError\n\n    return root\n\n\ndef _remove(root, tokens):\n    if not tokens:\n        raise PatchError\n\n    parent, token = _resolve_parent(root, tokens)\n\n    if isinstance(parent, dict):\n        if token not in parent:\n            raise PatchError\n        return parent.pop(token)\n\n    if isinstance(parent, list):\n        if not _is_list_index(token):\n            raise PatchError\n        idx = int(token)\n        if idx < 0 or idx >= len(parent):\n            raise PatchError\n        return parent.pop(idx)\n\n    raise PatchError\n\n\ndef _replace(parent, token, value):\n    if isinstance(parent, dict):\n        if token not in parent:\n            raise PatchError\n        parent[token] = value\n    elif isinstance(parent, list):\n        if not _is_list_index(token):\n            raise PatchError\n        idx = int(token)\n        if idx < 0 or idx >= len(parent):\n            raise PatchError\n        parent[idx] = value\n    else:\n        raise PatchError\n\n\ndef _is_proper_descendant(path_tokens, from_tokens):\n    return (\n        len(path_tokens) > len(from_tokens)\n        and path_tokens[:len(from_tokens)] == from_tokens\n    )\n\n\ndef _json_equal(a, b):\n    if isinstance(a, bool) or isinstance(b, bool):\n        return type(a) is type(b) and a == b\n\n    if isinstance(a, dict) and isinstance(b, dict):\n        return a.keys() == b.keys() and all(_json_equal(a[k], b[k]) for k in a)\n\n    if isinstance(a, list) and isinstance(b, list):\n        return len(a) == len(b) and all(_json_equal(x, y) for x, y in zip(a, b))\n\n    if isinstance(a, (int, float)) and isinstance(b, (int, float)):\n        return a == b\n\n    return a == b\n"
+   },
+   "final_files_sha256": "b55e6b689caed4b69712dfdb5c3c880b1767e9f0b36e02b476752fbed25e6197",
+   "infra_retries": 0,
+   "latency_ms": 137087.6,
+   "max_context_tokens": 6642,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "H03-json-patch",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 6642,
+   "ttft_ms": 1512.8
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "graph.py": "class CycleError(Exception):\n    def __init__(self, cycle):\n        super().__init__(\"dependency cycle: \" + \" -> \".join(cycle))\n        self.cycle = cycle\n\n\ndef build_order(deps):\n    \"\"\"`deps` maps each target (str) to an iterable of targets it depends on (duplicates allowed). Targets that only\n    appear as dependencies are leaves. Return a list of ALL targets in which every target comes after all of its\n    dependencies. Whenever several targets are ready, the lexicographically smallest is placed first, so the\n    order is unique.\n\n    If the graph has a cycle (including a target depending on itself), raise CycleError(cycle) where `cycle`\n    lists the targets on the cycle: it starts with the lexicographically smallest target ON the cycle, each element\n    depends on the next one, and it ends by repeating the first element (e.g. [\"a\", \"b\", \"a\"], or [\"x\", \"x\"]).\n    Targets that merely lead into a cycle are not part of it. Inputs with cycles contain exactly one cycle.\n    `deps` must not be modified.\n    \"\"\"\n    nodes = set(deps.keys())\n\n    def normalize_dependencies(raw):\n        if isinstance(raw, str):\n            return {raw}\n        return set(raw)\n\n    dep_map = {}\n    for target, raw_deps in deps.items():\n        normalized = normalize_dependencies(raw_deps)\n        dep_map[target] = normalized\n        nodes.update(normalized)\n\n    for node in nodes:\n        dep_map.setdefault(node, set())\n\n    color = {node: 0 for node in nodes}\n    stack = []\n    pos = {}\n    iterators = {}\n\n    for start in sorted(nodes):\n        if color[start] != 0:\n            continue\n\n        color[start] = 1\n        stack.append(start)\n        pos[start] = len(stack) - 1\n        iterators[start] = iter(sorted(dep_map[start]))\n\n        while stack:\n            u = stack[-1]\n\n            try:\n                v = next(iterators[u])\n            except StopIteration:\n                color[u] = 2\n                del pos[u]\n                stack.pop()\n                continue\n\n            if color[v] == 0:\n                color[v] = 1\n                pos[v] = len(stack)\n                stack.append(v)\n                iterators[v] = iter(sorted(dep_map[v]))\n            elif color[v] == 1:\n                cycle_nodes = stack[pos[v]:]\n                smallest = min(cycle_nodes)\n                idx = cycle_nodes.index(smallest)\n                cycle = cycle_nodes[idx:] + cycle_nodes[:idx] + [smallest]\n                raise CycleError(cycle)\n\n    indegree = {node: len(dep_map[node]) for node in nodes}\n    dependents = {node: [] for node in nodes}\n\n    for target, dependencies in dep_map.items():\n        for dependency in dependencies:\n            dependents[dependency].append(target)\n\n    import heapq\n\n    heap = [node for node in nodes if indegree[node] == 0]\n    heapq.heapify(heap)\n\n    order = []\n    while heap:\n        node = heapq.heappop(heap)\n        order.append(node)\n\n        for dependent in dependents[node]:\n            indegree[dependent] -= 1\n            if indegree[dependent] == 0:\n                heapq.heappush(heap, dependent)\n\n    return order\n"
+   },
+   "final_files_sha256": "8a711186dfb93fca6bc64ff71f87638030d1e3e71994cae8d65856c38cd0f413",
+   "infra_retries": 0,
+   "latency_ms": 118483.2,
+   "max_context_tokens": 5448,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "H04-build-order",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 5448,
+   "ttft_ms": 1293.6
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "retry.py": "import time\n\n\nclass RetryError(Exception):\n    def __init__(self, attempts, last):\n        super().__init__(\"gave up after %d attempts: %r\" % (attempts, last))\n        self.attempts = attempts\n        self.last = last\n\n\ndef retry(fn, *, attempts=3, base_delay=0.1, max_delay=2.0, retry_on=(Exception,), deadline=None, clock=None, sleep=None):\n    \"\"\"Call fn() until it returns, and return its result.\n\n    - At most `attempts` calls in total; attempts < 1 raises ValueError before fn is called.\n    - Only exceptions that are instances of `retry_on` are retried. Any other exception propagates immediately,\n      unchanged (no RetryError, no sleep).\n    - Before retry number k (k = 1 before the second call, 2 before the third, ...) sleep exactly\n      min(max_delay, base_delay * 2 ** (k - 1)) seconds. Never sleep after the last allowed call.\n    - `deadline` (seconds, optional; 0 is a valid deadline) limits total time, measured with clock() from just before\n      the first call. If the time already elapsed plus the next delay would reach or exceed the deadline, give up\n      instead of sleeping.\n    - Giving up raises RetryError whose `.attempts` is the number of calls actually made and whose `.last` is the\n      last exception; the RetryError is chained to it (`raise ... from last`).\n    - `clock` and `sleep` default to time.monotonic and time.sleep.\n    \"\"\"\n    if attempts < 1:\n        raise ValueError(\"attempts must be at least 1\")\n\n    if clock is None:\n        clock = time.monotonic\n    if sleep is None:\n        sleep = time.sleep\n\n    start = clock()\n    last = None\n    calls = 0\n\n    for attempt in range(attempts):\n        calls += 1\n        try:\n            return fn()\n        except retry_on as exc:\n            last = exc\n\n        if attempt == attempts - 1:\n            break\n\n        delay = min(max_delay, base_delay * 2 ** attempt)\n\n        if deadline is not None and clock() - start + delay >= deadline:\n            break\n\n        sleep(delay)\n\n    raise RetryError(calls, last) from last\n"
+   },
+   "final_files_sha256": "f64296530b4ff63bbe9f1b7990b444208eb7d610826c7302baff8129528d1337",
+   "infra_retries": 0,
+   "latency_ms": 101515.7,
+   "max_context_tokens": 5717,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "H05-retry",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 5717,
+   "ttft_ms": 1610.8
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "money.py": "def allocate(amount, ratios):\n    \"\"\"Split the integer `amount` (cents; may be negative) into len(ratios) integer parts proportional to `ratios`,\n    returned as a list in the same order, whose sum is exactly `amount`.\n\n    Work on the magnitude |amount|: each part first gets its exact proportional share rounded toward zero. The\n    cents left over are then handed out one at a time to the parts with the largest fractional remainder of their\n    exact share; ties go to the lower index. Finally every part takes the sign of `amount`. A part whose ratio\n    is 0 always gets 0. Results must be exact for any size of amount (no floating point error).\n\n    `amount` must be an int (bool is not accepted), else TypeError. `ratios` must be a non-empty list of\n    non-negative ints (bools not accepted) with a positive sum, else ValueError.\n    \"\"\"\n    if not isinstance(amount, int) or isinstance(amount, bool):\n        raise TypeError(\"amount must be an int\")\n\n    if not isinstance(ratios, list) or not ratios:\n        raise ValueError(\"ratios must be a non-empty list of non-negative ints\")\n\n    for ratio in ratios:\n        if not isinstance(ratio, int) or isinstance(ratio, bool) or ratio < 0:\n            raise ValueError(\"ratios must contain only non-negative ints\")\n\n    total_ratio = sum(ratios)\n    if total_ratio <= 0:\n        raise ValueError(\"ratios must have a positive sum\")\n\n    magnitude = abs(amount)\n    parts = [(magnitude * ratio) // total_ratio for ratio in ratios]\n    remainder = magnitude - sum(parts)\n\n    if remainder:\n        fractional_remainders = [\n            (magnitude * ratio) % total_ratio for ratio in ratios\n        ]\n        indices = [i for i, ratio in enumerate(ratios) if ratio != 0]\n        indices.sort(key=lambda i: (-fractional_remainders[i], i))\n\n        for i in indices[:remainder]:\n            parts[i] += 1\n\n    if amount < 0:\n        parts = [-part for part in parts]\n\n    return parts\n"
+   },
+   "final_files_sha256": "cf02d866b7b0093dd6aadbe8b3218374489194fd85c1ac97a03cb7de9e6ba982",
+   "infra_retries": 0,
+   "latency_ms": 128392.1,
+   "max_context_tokens": 5159,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "H06-allocate",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 5159,
+   "ttft_ms": 4366.5
+  },
+  {
+   "attempts": 3,
+   "final_files": {
+    "shop.py": "import sqlite3\nfrom decimal import Decimal, ROUND_HALF_UP\n\n\ndef init_v1(conn):\n    conn.executescript(\"\"\"\n        CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL);\n        CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER REFERENCES customers(id),\n                             amount REAL NOT NULL, legacy_flag INTEGER);\n        CREATE INDEX idx_orders_customer ON orders(customer_id);\n        CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,\n                                  sku TEXT NOT NULL);\n        CREATE TABLE schema_version (version INTEGER);\n        INSERT INTO schema_version VALUES (1);\n    \"\"\")\n\n\ndef version(conn):\n    return conn.execute(\"SELECT version FROM schema_version\").fetchone()[0]\n\n\ndef _get_foreign_keys(conn):\n    try:\n        return bool(conn.foreign_keys)\n    except AttributeError:\n        pass\n\n    try:\n        return bool(conn.execute(\"PRAGMA foreign_keys\").fetchone()[0])\n    except sqlite3.Error:\n        return False\n\n\ndef _set_foreign_keys(conn, value):\n    try:\n        conn.foreign_keys = value\n    except AttributeError:\n        pass\n\n    try:\n        conn.execute(\"PRAGMA foreign_keys = {}\".format(\"ON\" if value else \"OFF\"))\n    except sqlite3.Error:\n        pass\n\n\ndef migrate(conn):\n    if version(conn) >= 2:\n        return\n\n    original_foreign_keys = _get_foreign_keys(conn)\n\n    if original_foreign_keys:\n        _set_foreign_keys(conn, False)\n\n    rows = conn.execute(\"SELECT id, customer_id, amount FROM orders\").fetchall()\n\n    conn.execute(\"DROP TABLE orders\")\n    conn.execute(\n        \"CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER REFERENCES customers(id), amount_cents INTEGER NOT NULL)\"\n    )\n\n    for order_id, customer_id, amount in rows:\n        amount_cents = int((Decimal(repr(float(amount))) * 100).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n        conn.execute(\"INSERT INTO orders VALUES (?, ?, ?)\", (order_id, customer_id, amount_cents))\n\n    conn.execute(\"CREATE INDEX idx_orders_customer ON orders(customer_id)\")\n\n    _set_foreign_keys(conn, original_foreign_keys)\n\n    conn.execute(\"UPDATE schema_version SET version = 2\")\n"
+   },
+   "final_files_sha256": "46726d76a05d8af0dca72d1f0fceb186012c57b9db9cf2b2a02e00453cd8cd57",
+   "infra_retries": 0,
+   "latency_ms": 295147.6,
+   "max_context_tokens": 6465,
+   "outcome": "fail",
+   "repeat": 0,
+   "task_id": "H07-sqlite-rebuild",
+   "terminations": [
+    "stop",
+    "stop",
+    "stop"
+   ],
+   "tokens": 17626,
+   "ttft_ms": 1397.9
+  },
+  {
+   "attempts": 2,
+   "final_files": {
+    "globber.py": "def glob_match(pattern, path):\n    r\"\"\"Return True if the \"/\"-separated relative `path` matches `pattern` (case-sensitive, whole path).\n\n    Pattern syntax:\n    - `?` matches exactly one character other than \"/\".\n    - `*` matches zero or more characters other than \"/\".\n    - `[...]` matches one character other than \"/\" that is in the set; `[!...]` one that is NOT in the set.\n      The set holds literal characters and ranges `a-z`. A `]` right after `[` or `[!` is a literal member, and a\n      `-` first or last in the set is literal. Backslash has no special meaning inside a set.\n      An unterminated `[` raises ValueError.\n    - `\\x` (backslash then any character) matches x literally. A trailing lone backslash raises ValueError.\n    - A pattern segment (text between unescaped \"/\" outside sets) that is exactly `**` matches zero or more whole\n      path segments. Elsewhere `**` is just two `*`.\n    - Any other character matches itself.\n    Matching must stay fast for patterns with many `*` or `**` (no exponential backtracking).\n    \"\"\"\n\n    def parse_pattern(p):\n        segments = []\n        current = []\n        i = 0\n        n = len(p)\n\n        while i < n:\n            c = p[i]\n\n            if c == \"\\\\\":\n                if i + 1 >= n:\n                    raise ValueError(\"trailing lone backslash\")\n                current.append((\"literal\", p[i + 1]))\n                i += 2\n                continue\n\n            if c == \"/\":\n                segments.append(current)\n                current = []\n                i += 1\n                continue\n\n            if c == \"[\":\n                j = i + 1\n                negate = False\n                if j < n and p[j] == \"!\":\n                    negate = True\n                    j += 1\n\n                members = []\n                first = True\n\n                while j < n:\n                    if p[j] == \"]\" and not first:\n                        break\n\n                    ch = p[j]\n                    j += 1\n\n                    if j + 1 < n and p[j] == \"-\" and p[j + 1] != \"]\":\n                        start = ch\n                        end = p[j + 1]\n                        j += 2\n                        members.append((start, end))\n                    else:\n                        members.append((ch, ch))\n\n                    first = False\n\n                if j >= n:\n                    raise ValueError(\"unterminated [\")\n\n                current.append((\"set\", negate, members))\n                i = j + 1\n                continue\n\n            if c == \"*\":\n                current.append((\"star\",))\n                i += 1\n                continue\n\n            if c == \"?\":\n                current.append((\"qmark\",))\n                i += 1\n                continue\n\n            current.append((\"literal\", c))\n            i += 1\n\n        segments.append(current)\n        return segments\n\n    def match_segment(tokens, s):\n        m = len(s)\n        dp = [False] * (m + 1)\n        dp[0] = True\n\n        for token in tokens:\n            ndp = [False] * (m + 1)\n            kind = token[0]\n\n            if kind == \"literal\":\n                ch = token[1]\n                for k in range(m):\n                    if dp[k] and s[k] == ch:\n                        ndp[k + 1] = True\n                dp = ndp\n\n            elif kind == \"qmark\":\n                for k in range(m):\n                    if dp[k] and s[k] != \"/\":\n                        ndp[k + 1] = True\n                dp = ndp\n\n            elif kind == \"star\":\n                reachable = False\n                for t in range(m + 1):\n                    if dp[t]:\n                        reachable = True\n                    ndp[t] = reachable\n                dp = ndp\n\n            elif kind == \"set\":\n                _, negate, members = token\n                for k in range(m):\n                    if not dp[k]:\n                        continue\n                    ch = s[k]\n                    if ch == \"/\":\n                        continue\n                    in_set = False\n                    for a, b in members:\n                        if a <= ch <= b:\n                            in_set = True\n                            break\n                    if in_set != negate:\n                        ndp[k + 1] = True\n                dp = ndp\n\n        return dp[m]\n\n    def is_globstar_segment(seg):\n        return len(seg) == 2 and seg[0] == (\"star\",) and seg[1] == (\"star\",)\n\n    def match_segments(pattern_segments, path_segments):\n        ps = len(pattern_segments)\n        pp = len(path_segments)\n\n        dp = [[False] * (pp + 1) for _ in range(ps + 1)]\n        dp[0][0] = True\n\n        for i in range(1, ps + 1):\n            seg = pattern_segments[i - 1]\n            if is_globstar_segment(seg):\n                for j in range(pp + 1):\n                    if dp[i - 1][j]:\n                        for k in range(j, pp + 1):\n                            dp[i][k] = True\n            else:\n                for j in range(1, pp + 1):\n                    if dp[i - 1][j - 1] and match_segment(seg, path_segments[j - 1]):\n                        dp[i][j] = True\n\n        return dp[ps][pp]\n\n    pattern_segments = parse_pattern(pattern)\n    path_segments = path.split(\"/\")\n\n    return match_segments(pattern_segments, path_segments)\n"
+   },
+   "final_files_sha256": "35301927136e8d8c59b2da08defa53262689db45e1603d10bda431c567511555",
+   "infra_retries": 0,
+   "latency_ms": 261616.6,
+   "max_context_tokens": 8346,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "H08-glob",
+   "terminations": [
+    "stop",
+    "stop"
+   ],
+   "tokens": 15102,
+   "ttft_ms": 1503.9
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "events.py": "from collections import namedtuple\nfrom decimal import Decimal\nimport re\n\nEvent = namedtuple(\"Event\", \"id kind account target amount\")\n\n_AMOUNT_RE = re.compile(r\"[0-9]+(?:\\.[0-9]{1,2})?\")\n\n\ndef parse_event(raw):\n    \"\"\"Validate a raw event dict and return an Event.\n\n    Required keys: \"id\" (non-empty str), \"kind\" (\"deposit\", \"withdraw\" or \"transfer\"), \"account\" (non-empty str) and\n    \"amount\" (a str of digits, optionally followed by \".\" and one or two digits, e.g. \"5\", \"0.1\", \"12.34\"; its value\n    must be > 0). A transfer also needs \"target\" (non-empty str, different from \"account\"); other kinds ignore it.\n    Anything else (missing keys, wrong types, \"1e2\", \"1.234\", \"-5\", \"0.00\", ...) raises ValueError.\n    \"\"\"\n    if not isinstance(raw, dict):\n        raise ValueError(\"event must be a dict\")\n\n    try:\n        event_id = raw[\"id\"]\n        kind = raw[\"kind\"]\n        account = raw[\"account\"]\n        amount_raw = raw[\"amount\"]\n    except KeyError:\n        raise ValueError(\"missing required key\")\n\n    if not isinstance(event_id, str) or event_id == \"\":\n        raise ValueError(\"id must be a non-empty string\")\n\n    if not isinstance(kind, str) or kind not in (\"deposit\", \"withdraw\", \"transfer\"):\n        raise ValueError(\"bad kind\")\n\n    if not isinstance(account, str) or account == \"\":\n        raise ValueError(\"account must be a non-empty string\")\n\n    if not isinstance(amount_raw, str) or not _AMOUNT_RE.fullmatch(amount_raw):\n        raise ValueError(\"bad amount\")\n\n    amount = Decimal(amount_raw)\n    if amount <= 0:\n        raise ValueError(\"amount must be positive\")\n\n    target = None\n    if kind == \"transfer\":\n        try:\n            target = raw[\"target\"]\n        except KeyError:\n            raise ValueError(\"transfer requires target\")\n\n        if not isinstance(target, str) or target == \"\":\n            raise ValueError(\"target must be a non-empty string\")\n\n        if target == account:\n            raise ValueError(\"target must differ from account\")\n\n    return Event(event_id, kind, account, target, amount)\n",
+    "ledger.py": "from decimal import Decimal\nfrom events import parse_event\n\nZERO = Decimal(\"0.00\")\nCENTS = Decimal(\"0.01\")\n\n\nclass Ledger:\n    \"\"\"In-memory account ledger.\n\n    - balance(acct) returns a decimal.Decimal with exactly two decimal places; unknown accounts have Decimal(\"0.00\").\n    - apply(raw) returns True when the event is applied, or False when an event with the same id was already APPLIED\n      (it is then ignored).\n    - Invalid events (see events.parse_event) and events that would make any balance negative raise ValueError,\n      change nothing, and are not remembered: a later event with the same id is processed normally.\n    - withdraw and transfer may bring a balance down to exactly zero.\n    - A transfer moves the amount from `account` to `target` atomically.\n    \"\"\"\n\n    def __init__(self):\n        self._bal = {}\n        self._seen = set()\n\n    def balance(self, acct):\n        return self._bal.get(acct, ZERO)\n\n    def apply(self, raw):\n        if isinstance(raw, dict):\n            event_id = raw.get(\"id\")\n            if event_id in self._seen:\n                return False\n        else:\n            event_id = None\n\n        ev = parse_event(raw)\n\n        if ev.kind == \"deposit\":\n            self._credit(ev.account, ev.amount)\n        elif ev.kind == \"withdraw\":\n            self._debit(ev.account, ev.amount)\n        else:\n            self._debit(ev.account, ev.amount)\n            self._credit(ev.target, ev.amount)\n\n        self._seen.add(ev.id)\n        return True\n\n    def _credit(self, acct, amount):\n        self._bal[acct] = (self._bal.get(acct, ZERO) + amount).quantize(CENTS)\n\n    def _debit(self, acct, amount):\n        bal = self._bal.get(acct, ZERO)\n        new_bal = (bal - amount).quantize(CENTS)\n        if new_bal < 0:\n            raise ValueError(\"insufficient funds\")\n        self._bal[acct] = new_bal\n"
+   },
+   "final_files_sha256": "06baaadd0fc36767bb605e02eaaac5dc8a3444d71fe9f009da70fb6d98d97563",
+   "infra_retries": 0,
+   "latency_ms": 129982.1,
+   "max_context_tokens": 6351,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "H09-ledger-root-cause",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 6351,
+   "ttft_ms": 1672.2
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "report.py": "def top_k(scores, k):\n    \"\"\"Return the k (user, total) pairs with the highest totals, highest first; ties are broken by user ascending.\n    `scores` is a list of (user, points) pairs; a user may appear many times and their points are summed.\n    k <= 0 returns []. If fewer than k users exist, all are returned.\"\"\"\n    if k <= 0:\n        return []\n\n    totals = {}\n    for user, points in scores:\n        totals[user] = totals.get(user, 0) + points\n\n    if not totals:\n        return []\n\n    # Stable sort: first by user ascending, then by total descending.\n    # This preserves the original tie-breaking without negating totals.\n    items = sorted(totals.items(), key=lambda item: item[0])\n    items.sort(key=lambda item: item[1], reverse=True)\n\n    if isinstance(k, int):\n        return items[:k]\n\n    result = []\n    for item in items:\n        if len(result) >= k:\n            break\n        result.append(item)\n    return result\n\n\ndef merge_ranges(ranges):\n    \"\"\"Merge closed integer ranges (a, b) with a <= b. Ranges that overlap or touch (e.g. (1, 2) and (3, 4)) are merged.\n    Returns a sorted list of (start, end) tuples. A range with a > b raises ValueError.\"\"\"\n    out = []\n    for a, b in ranges:\n        if a > b:\n            raise ValueError(\"bad range\")\n        out.append((a, b))\n\n    if not out:\n        return []\n\n    out.sort(key=lambda x: (x[0], x[1]))\n\n    merged = [out[0]]\n    for a, b in out[1:]:\n        last_a, last_b = merged[-1]\n        if a <= last_b + 1:\n            if b > last_b:\n                merged[-1] = (last_a, b)\n        else:\n            merged.append((a, b))\n\n    return merged\n"
+   },
+   "final_files_sha256": "b22bd05f575027b8a7e5b9f7169221108b7e78ed3f36598a193e3efbbbcfe9fb",
+   "infra_retries": 0,
+   "latency_ms": 121037.5,
+   "max_context_tokens": 5667,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "H10-perf-report",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 5667,
+   "ttft_ms": 1619.0
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "semver.py": "import re\n\n\n_VERSION_RE = re.compile(\n    r\"^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\"\n    r\"(?:-([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?$\"\n)\n\n\ndef _parse_version(s):\n    if not isinstance(s, str):\n        raise ValueError(\"invalid version\")\n\n    m = _VERSION_RE.match(s)\n    if not m:\n        raise ValueError(\"invalid version\")\n\n    major, minor, patch, pre = m.groups()\n    major = int(m.group(1))\n    minor = int(m.group(2))\n    patch = int(m.group(3))\n\n    if pre is None:\n        prerelease = ()\n    else:\n        prerelease = tuple(pre.split(\".\"))\n        for ident in prerelease:\n            if ident.isdigit():\n                if len(ident) > 1 and ident[0] == \"0\":\n                    raise ValueError(\"invalid version\")\n\n    return (major, minor, patch, prerelease)\n\n\ndef _is_numeric_ident(ident):\n    return ident.isdigit()\n\n\ndef _cmp_ident(a, b):\n    a_num = _is_numeric_ident(a)\n    b_num = _is_numeric_ident(b)\n\n    if a_num and b_num:\n        ai = int(a)\n        bi = int(b)\n        if ai < bi:\n            return -1\n        if ai > bi:\n            return 1\n        return 0\n\n    if a_num and not b_num:\n        return -1\n    if not a_num and b_num:\n        return 1\n\n    if a < b:\n        return -1\n    if a > b:\n        return 1\n    return 0\n\n\ndef _cmp_versions(a, b):\n    for i in range(3):\n        if a[i] < b[i]:\n            return -1\n        if a[i] > b[i]:\n            return 1\n\n    a_pre = a[3]\n    b_pre = b[3]\n\n    if not a_pre and not b_pre:\n        return 0\n    if not a_pre and b_pre:\n        return 1\n    if a_pre and not b_pre:\n        return -1\n\n    for x, y in zip(a_pre, b_pre):\n        c = _cmp_ident(x, y)\n        if c:\n            return c\n\n    if len(a_pre) < len(b_pre):\n        return -1\n    if len(a_pre) > len(b_pre):\n        return 1\n    return 0\n\n\ndef _parse_comparator(c):\n    if not isinstance(c, str) or not c:\n        raise ValueError(\"invalid comparator\")\n\n    if c[0] == \"=\":\n        op = \"=\"\n        ver = c[1:]\n    elif c[0] == \">\":\n        if len(c) > 1 and c[1] == \"=\":\n            op = \">=\"\n            ver = c[2:]\n        else:\n            op = \">\"\n            ver = c[1:]\n    elif c[0] == \"<\":\n        if len(c) > 1 and c[1] == \"=\":\n            op = \"<=\"\n            ver = c[2:]\n        else:\n            op = \"<\"\n            ver = c[1:]\n    elif c[0] == \"^\":\n        op = \"^\"\n        ver = c[1:]\n    elif c[0] == \"~\":\n        op = \"~\"\n        ver = c[1:]\n    else:\n        op = \"=\"\n        ver = c\n\n    target = _parse_version(ver)\n    return op, target\n\n\ndef _upper_bound(op, target):\n    major, minor, patch, _ = target\n\n    if op == \"^\":\n        if major > 0:\n            return (major + 1, 0, 0, ())\n        if minor > 0:\n            return (0, minor + 1, 0, ())\n        return (0, 0, patch + 1, ())\n\n    if op == \"~\":\n        return (major, minor + 1, 0, ())\n\n    return None\n\n\ndef _comparator_satisfies(version, op, target):\n    c = _cmp_versions(version, target)\n\n    if op == \"=\":\n        return c == 0\n    if op == \">\":\n        return c > 0\n    if op == \">=\":\n        return c >= 0\n    if op == \"<\":\n        return c < 0\n    if op == \"<=\":\n        return c <= 0\n\n    upper = _upper_bound(op, target)\n    return c >= 0 and _cmp_versions(version, upper) < 0\n\n\ndef _prerelease_rule_ok(version, comparators):\n    if not version[3]:\n        return True\n\n    for _, target in comparators:\n        if (\n            version[:3] == target[:3]\n            and target[3]\n        ):\n            return True\n\n    return False\n\n\ndef satisfies(version, rng):\n    parsed_version = _parse_version(version)\n\n    if not isinstance(rng, str):\n        raise ValueError(\"invalid range\")\n\n    sets = re.split(r\"\\s*\\|\\|\\s*\", rng)\n    parsed_sets = []\n\n    for raw_set in sets:\n        comparators = raw_set.split()\n        if not comparators:\n            raise ValueError(\"invalid range\")\n\n        parsed_comparators = []\n        for comp in comparators:\n            parsed_comparators.append(_parse_comparator(comp))\n\n        parsed_sets.append(parsed_comparators)\n\n    for comparators in parsed_sets:\n        if not _prerelease_rule_ok(parsed_version, comparators):\n            continue\n\n        ok = True\n        for op, target in comparators:\n            if not _comparator_satisfies(parsed_version, op, target):\n                ok = False\n                break\n\n        if ok:\n            return True\n\n    return False\n"
+   },
+   "final_files_sha256": "04bc4b90a28a7afbcdebbc3711ab97616184dd84ccac653f2ac36ebeaa0e59e1",
+   "infra_retries": 0,
+   "latency_ms": 139652.1,
+   "max_context_tokens": 6327,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "H01-semver-range",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 6327,
+   "ttft_ms": 4579.9
+  },
+  {
+   "attempts": 3,
+   "final_files": {
+    "cron.py": "from datetime import datetime, timedelta\n\n\ndef next_fire(expr, after):\n    \"\"\"Return the first naive datetime STRICTLY after `after` (a naive datetime) that matches cron expression `expr`.\n    Results always have second == 0 and microsecond == 0.\n\n    `expr` has exactly 5 whitespace-separated fields: minute (0-59), hour (0-23), day-of-month (1-31),\n    month (1-12), day-of-week (0-7, where both 0 and 7 mean Sunday, 1 = Monday ... 6 = Saturday).\n    Each field is a comma-separated list of items. An item is \"*\" (the whole field range), \"N\", or \"A-B\" (A <= B),\n    optionally followed by \"/S\" (S >= 1): take every S-th value of the item starting at its first value.\n    \"*/S\" starts at the field minimum and \"N/S\" means N through the field maximum in steps of S.\n\n    Day matching: a field is \"unrestricted\" only if it is exactly \"*\". If both day-of-month and day-of-week are\n    restricted, a day matches when EITHER matches; otherwise both must match.\n\n    Empty items, out-of-range values, A > B, S < 1, non-digit characters, or a wrong number of fields raise\n    ValueError. If the expression has no match within 3000 days after `after` (e.g. \"0 0 30 2 *\"), raise ValueError.\n    \"\"\"\n    fields = expr.split()\n    if len(fields) != 5:\n        raise ValueError(\"cron expression must have exactly 5 fields\")\n\n    def parse_field(field, lo, hi, normalize_dow=False):\n        if field == \"\":\n            raise ValueError(\"empty field\")\n\n        unrestricted = field == \"*\"\n        values = set()\n\n        for item in field.split(\",\"):\n            if item == \"\":\n                raise ValueError(\"empty item\")\n\n            if \"/\" in item:\n                base, step_s = item.split(\"/\", 1)\n                if \"/\" in step_s:\n                    raise ValueError(\"invalid item\")\n                if not step_s or not step_s.isdigit():\n                    raise ValueError(\"invalid step\")\n                step = int(step_s)\n                if step < 1:\n                    raise ValueError(\"step must be >= 1\")\n                has_step = True\n            else:\n                base = item\n                step = 1\n                has_step = False\n\n            if base == \"*\":\n                start, end = lo, hi\n            elif \"-\" in base:\n                parts = base.split(\"-\")\n                if len(parts) != 2:\n                    raise ValueError(\"invalid range\")\n                a_s, b_s = parts\n                if not a_s.isdigit() or not b_s.isdigit():\n                    raise ValueError(\"invalid range\")\n                start, end = int(a_s), int(b_s)\n                if start > end:\n                    raise ValueError(\"range start must be <= end\")\n            else:\n                if not base.isdigit():\n                    raise ValueError(\"invalid value\")\n                start = int(base)\n                end = hi if has_step else start\n\n            if start < lo or end > hi:\n                raise ValueError(\"out-of-range value\")\n\n            for v in range(start, end + 1, step):\n                if normalize_dow and v == 7:\n                    v = 0\n                values.add(v)\n\n        return values, unrestricted\n\n    minute_set, _ = parse_field(fields[0], 0, 59)\n    hour_set, _ = parse_field(fields[1], 0, 23)\n    dom_set, dom_restricted = parse_field(fields[2], 1, 31)\n    month_set, _ = parse_field(fields[3], 1, 12)\n    dow_set, dow_restricted = parse_field(fields[4], 0, 7, normalize_dow=True)\n\n    minute_list = sorted(minute_set)\n    hour_list = sorted(hour_set)\n\n    start = after.replace(second=0, microsecond=0) + timedelta(minutes=1)\n    limit = after + timedelta(days=3000)\n\n    current = start\n    while current <= limit:\n        if current.month not in month_set:\n            if current.month == 12:\n                current = datetime(current.year + 1, 1, 1)\n            else:\n                current = datetime(current.year, current.month + 1, 1)\n            continue\n\n        dom_ok = current.day in dom_set\n        dow_ok = ((current.weekday() + 1) % 7) in dow_set\n\n        if dom_restricted and dow_restricted:\n            day_ok = dom_ok or dow_ok\n        else:\n            day_ok = dom_ok and dow_ok\n\n        if not day_ok:\n            current = current + timedelta(days=1)\n            current = current.replace(hour=0, minute=0, second=0, microsecond=0)\n            continue\n\n        for h in hour_list:\n            if h < current.hour:\n                continue\n            for m in minute_list:\n                if h == current.hour and m < current.minute:\n                    continue\n                candidate = datetime(current.year, current.month, current.day, h, m)\n                if candidate > after and candidate <= limit:\n                    return candidate\n\n        current = current + timedelta(days=1)\n        current = current.replace(hour=0, minute=0, second=0, microsecond=0)\n\n    raise ValueError(\"no matching datetime within 3000 days\")\n"
+   },
+   "final_files_sha256": "47b64fd6b4e23f398a4b5303fd504ba455c9e5a9332025d63c109976829ce4dc",
+   "infra_retries": 0,
+   "latency_ms": 322836.2,
+   "max_context_tokens": 9250,
+   "outcome": "fail",
+   "repeat": 1,
+   "task_id": "H02-cron-next",
+   "terminations": [
+    "stop",
+    "stop",
+    "stop"
+   ],
+   "tokens": 21997,
+   "ttft_ms": 1472.4
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "jsonpatch.py": "class PatchError(ValueError):\n    pass\n\n\ndef apply_patch(doc, ops):\n    \"\"\"Apply a JSON Patch (RFC 6902 subset) to `doc` and return the resulting NEW document.\n\n    `doc` and `ops` must never be modified, and the result must share no mutable object (dict/list) with either.\n    The patch is all-or-nothing: on any error, raise PatchError.\n\n    `ops` is a list of dicts. Each has \"op\" (one of add, remove, replace, move, copy, test) and \"path\";\n    add/replace/test also need \"value\" (which may be None); move/copy also need \"from\". Missing keys are errors.\n\n    Paths are JSON Pointers: \"\" is the whole document; otherwise \"/\" followed by \"/\"-separated tokens in which\n    \"~1\" stands for \"/\" and \"~0\" for \"~\" (\"~01\" is the key \"~1\"). A \"~\" not followed by 0 or 1 is an error.\n    A token addressing a list must be a base-10 index without leading zeros (\"0\" is fine). \"-\" means \"past the\n    end of the list\" and is only allowed as the final token of an add (or of the target of move/copy).\n\n    add:     object -> set the member (replacing any existing value); list -> insert BEFORE the index\n             (index == len appends, index > len is an error). Adding at \"\" replaces the whole document.\n             The parent container must exist.\n    remove:  the target must exist. Removing \"\" is an error.\n    replace: the target must exist. Replacing \"\" replaces the whole document.\n    move:    remove the value at \"from\", then add it at \"path\". It is an error if \"path\" lies strictly inside\n             \"from\" (a proper descendant). from == path is a no-op, but \"from\" must still exist.\n    copy:    add a deep copy of the value at \"from\" at \"path\".\n    test:    the target must exist and equal \"value\". Equality is JSON equality: numbers by value (1 == 1.0),\n             booleans are never equal to numbers, objects by keys and values, lists elementwise.\n    \"\"\"\n    import copy\n\n    OPS = {\"add\", \"remove\", \"replace\", \"move\", \"copy\", \"test\"}\n\n    def parse_pointer(path):\n        if not isinstance(path, str):\n            raise PatchError\n\n        if path == \"\":\n            return []\n\n        if path[0] != \"/\":\n            raise PatchError\n\n        raw_tokens = path[1:].split(\"/\")\n        tokens = []\n\n        for raw in raw_tokens:\n            token = []\n            i = 0\n            while i < len(raw):\n                ch = raw[i]\n                if ch == \"~\":\n                    if i + 1 >= len(raw):\n                        raise PatchError\n                    nxt = raw[i + 1]\n                    if nxt == \"0\":\n                        token.append(\"~\")\n                    elif nxt == \"1\":\n                        token.append(\"/\")\n                    else:\n                        raise PatchError\n                    i += 2\n                else:\n                    token.append(ch)\n                    i += 1\n            tokens.append(\"\".join(token))\n\n        return tokens\n\n    def parse_index(token):\n        if token == \"0\":\n            return 0\n        if not token:\n            raise PatchError\n        if token[0] == \"0\":\n            raise PatchError\n        for ch in token:\n            if ch < \"0\" or ch > \"9\":\n                raise PatchError\n        return int(token)\n\n    def json_equal(a, b):\n        if isinstance(a, bool) or isinstance(b, bool):\n            return isinstance(a, bool) and isinstance(b, bool) and a is b\n\n        if isinstance(a, (int, float)) and isinstance(b, (int, float)):\n            return a == b\n\n        if isinstance(a, str) and isinstance(b, str):\n            return a == b\n\n        if a is None and b is None:\n            return True\n\n        if isinstance(a, dict) and isinstance(b, dict):\n            if len(a) != len(b):\n                return False\n            for k in a:\n                if k not in b or not json_equal(a[k], b[k]):\n                    return False\n            return True\n\n        if isinstance(a, list) and isinstance(b, list):\n            if len(a) != len(b):\n                return False\n            for x, y in zip(a, b):\n                if not json_equal(x, y):\n                    return False\n            return True\n\n        return False\n\n    def get_existing(tokens, root):\n        cur = root\n        for token in tokens:\n            if isinstance(cur, dict):\n                if token not in cur:\n                    raise PatchError\n                cur = cur[token]\n            elif isinstance(cur, list):\n                if token == \"-\":\n                    raise PatchError\n                idx = parse_index(token)\n                if idx < 0 or idx >= len(cur):\n                    raise PatchError\n                cur = cur[idx]\n            else:\n                raise PatchError\n        return cur\n\n    def remove_existing(tokens, root):\n        if not tokens:\n            raise PatchError\n\n        parent = get_existing(tokens[:-1], root)\n        token = tokens[-1]\n\n        if isinstance(parent, dict):\n            if token not in parent:\n                raise PatchError\n            value = parent[token]\n            del parent[token]\n            return value\n\n        if isinstance(parent, list):\n            if token == \"-\":\n                raise PatchError\n            idx = parse_index(token)\n            if idx < 0 or idx >= len(parent):\n                raise PatchError\n            value = parent[idx]\n            del parent[idx]\n            return value\n\n        raise PatchError\n\n    def add_value(tokens, root, value):\n        if not tokens:\n            return value\n\n        parent = get_existing(tokens[:-1], root)\n        token = tokens[-1]\n\n        if isinstance(parent, dict):\n            parent[token] = value\n            return root\n\n        if isinstance(parent, list):\n            if token == \"-\":\n                parent.append(value)\n                return root\n\n            idx = parse_index(token)\n            if idx < 0 or idx > len(parent):\n                raise PatchError\n            parent.insert(idx, value)\n            return root\n\n        raise PatchError\n\n    def replace_existing(tokens, root, value):\n        if not tokens:\n            return value\n\n        parent = get_existing(tokens[:-1], root)\n        token = tokens[-1]\n\n        if isinstance(parent, dict):\n            if token not in parent:\n                raise PatchError\n            parent[token] = value\n            return root\n\n        if isinstance(parent, list):\n            if token == \"-\":\n                raise PatchError\n            idx = parse_index(token)\n            if idx < 0 or idx >= len(parent):\n                raise PatchError\n            parent[idx] = value\n            return root\n\n        raise PatchError\n\n    def is_proper_descendant(ancestor_tokens, descendant_tokens):\n        if len(descendant_tokens) <= len(ancestor_tokens):\n            return False\n        return descendant_tokens[:len(ancestor_tokens)] == ancestor_tokens\n\n    if not isinstance(ops, list):\n        raise PatchError\n\n    result = copy.deepcopy(doc)\n\n    for op in ops:\n        if not isinstance(op, dict):\n            raise PatchError\n\n        op_name = op.get(\"op\")\n        if op_name not in OPS:\n            raise PatchError\n\n        if \"path\" not in op:\n            raise PatchError\n\n        path_tokens = parse_pointer(op[\"path\"])\n\n        if op_name == \"add\":\n            if \"value\" not in op:\n                raise PatchError\n            value = copy.deepcopy(op[\"value\"])\n            result = add_value(path_tokens, result, value)\n\n        elif op_name == \"remove\":\n            remove_existing(path_tokens, result)\n\n        elif op_name == \"replace\":\n            if \"value\" not in op:\n                raise PatchError\n            value = copy.deepcopy(op[\"value\"])\n            result = replace_existing(path_tokens, result, value)\n\n        elif op_name == \"test\":\n            if \"value\" not in op:\n                raise PatchError\n            target = get_existing(path_tokens, result)\n            if not json_equal(target, op[\"value\"]):\n                raise PatchError\n\n        elif op_name == \"move\":\n            if \"from\" not in op:\n                raise PatchError\n            from_tokens = parse_pointer(op[\"from\"])\n\n            if is_proper_descendant(from_tokens, path_tokens):\n                raise PatchError\n\n            if from_tokens == path_tokens:\n                get_existing(from_tokens, result)\n                continue\n\n            moved = remove_existing(from_tokens, result)\n            result = add_value(path_tokens, result, moved)\n\n        elif op_name == \"copy\":\n            if \"from\" not in op:\n                raise PatchError\n            from_tokens = parse_pointer(op[\"from\"])\n            value = get_existing(from_tokens, result)\n            result = add_value(path_tokens, result, copy.deepcopy(value))\n\n    return result\n"
+   },
+   "final_files_sha256": "352b1adf8059aad2acc5f518db724d7c23c9f3e9960affa1549636e149a19db4",
+   "infra_retries": 0,
+   "latency_ms": 141294.8,
+   "max_context_tokens": 7050,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "H03-json-patch",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 7050,
+   "ttft_ms": 1509.8
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "graph.py": "class CycleError(Exception):\n    def __init__(self, cycle):\n        super().__init__(\"dependency cycle: \" + \" -> \".join(cycle))\n        self.cycle = cycle\n\n\ndef build_order(deps):\n    \"\"\"`deps` maps each target (str) to an iterable of targets it depends on (duplicates allowed). Targets that only\n    appear as dependencies are leaves. Return a list of ALL targets in which every target comes after all of its\n    dependencies. Whenever several targets are ready, the lexicographically smallest is placed first, so the\n    order is unique.\n\n    If the graph has a cycle (including a target depending on itself), raise CycleError(cycle) where `cycle`\n    lists the targets on the cycle: it starts with the lexicographically smallest target ON the cycle, each element\n    depends on the next one, and it ends by repeating the first element (e.g. [\"a\", \"b\", \"a\"], or [\"x\", \"x\"]).\n    Targets that merely lead into a cycle are not part of it. Inputs with cycles contain exactly one cycle.\n    `deps` must not be modified.\n    \"\"\"\n    nodes = set(deps.keys())\n\n    def normalize_dependencies(raw):\n        if isinstance(raw, str):\n            return {raw}\n        return set(raw)\n\n    dep_map = {}\n    for target, raw_deps in deps.items():\n        normalized = normalize_dependencies(raw_deps)\n        dep_map[target] = normalized\n        nodes.update(normalized)\n\n    for node in nodes:\n        dep_map.setdefault(node, set())\n\n    color = {node: 0 for node in nodes}\n    stack = []\n    pos = {}\n    iterators = {}\n\n    for start in sorted(nodes):\n        if color[start] != 0:\n            continue\n\n        color[start] = 1\n        stack.append(start)\n        pos[start] = len(stack) - 1\n        iterators[start] = iter(sorted(dep_map[start]))\n\n        while stack:\n            u = stack[-1]\n\n            try:\n                v = next(iterators[u])\n            except StopIteration:\n                color[u] = 2\n                del pos[u]\n                stack.pop()\n                continue\n\n            if color[v] == 0:\n                color[v] = 1\n                pos[v] = len(stack)\n                stack.append(v)\n                iterators[v] = iter(sorted(dep_map[v]))\n            elif color[v] == 1:\n                cycle_nodes = stack[pos[v]:]\n                smallest = min(cycle_nodes)\n                idx = cycle_nodes.index(smallest)\n                cycle = cycle_nodes[idx:] + cycle_nodes[:idx] + [smallest]\n                raise CycleError(cycle)\n\n    indegree = {node: len(dep_map[node]) for node in nodes}\n    dependents = {node: [] for node in nodes}\n\n    for target, dependencies in dep_map.items():\n        for dependency in dependencies:\n            dependents[dependency].append(target)\n\n    import heapq\n\n    heap = [node for node in nodes if indegree[node] == 0]\n    heapq.heapify(heap)\n\n    order = []\n    while heap:\n        node = heapq.heappop(heap)\n        order.append(node)\n\n        for dependent in dependents[node]:\n            indegree[dependent] -= 1\n            if indegree[dependent] == 0:\n                heapq.heappush(heap, dependent)\n\n    return order\n"
+   },
+   "final_files_sha256": "8a711186dfb93fca6bc64ff71f87638030d1e3e71994cae8d65856c38cd0f413",
+   "infra_retries": 0,
+   "latency_ms": 119718.7,
+   "max_context_tokens": 5448,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "H04-build-order",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 5448,
+   "ttft_ms": 1283.3
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "retry.py": "import time\n\n\nclass RetryError(Exception):\n    def __init__(self, attempts, last):\n        super().__init__(\"gave up after %d attempts: %r\" % (attempts, last))\n        self.attempts = attempts\n        self.last = last\n\n\ndef retry(fn, *, attempts=3, base_delay=0.1, max_delay=2.0, retry_on=(Exception,), deadline=None, clock=None, sleep=None):\n    \"\"\"Call fn() until it returns, and return its result.\n\n    - At most `attempts` calls in total; attempts < 1 raises ValueError before fn is called.\n    - Only exceptions that are instances of `retry_on` are retried. Any other exception propagates immediately,\n      unchanged (no RetryError, no sleep).\n    - Before retry number k (k = 1 before the second call, 2 before the third, ...) sleep exactly\n      min(max_delay, base_delay * 2 ** (k - 1)) seconds. Never sleep after the last allowed call.\n    - `deadline` (seconds, optional; 0 is a valid deadline) limits total time, measured with clock() from just before\n      the first call. If the time already elapsed plus the next delay would reach or exceed the deadline, give up\n      instead of sleeping.\n    - Giving up raises RetryError whose `.attempts` is the number of calls actually made and whose `.last` is the\n      last exception; the RetryError is chained to it (`raise ... from last`).\n    - `clock` and `sleep` default to time.monotonic and time.sleep.\n    \"\"\"\n    if attempts < 1:\n        raise ValueError(\"attempts must be at least 1\")\n\n    if clock is None:\n        clock = time.monotonic\n    if sleep is None:\n        sleep = time.sleep\n\n    start = clock()\n    last = None\n    calls = 0\n\n    for attempt in range(attempts):\n        calls += 1\n        try:\n            return fn()\n        except retry_on as exc:\n            last = exc\n\n        if attempt == attempts - 1:\n            break\n\n        delay = min(max_delay, base_delay * 2 ** attempt)\n\n        if deadline is not None and clock() - start + delay >= deadline:\n            break\n\n        sleep(delay)\n\n    raise RetryError(calls, last) from last\n"
+   },
+   "final_files_sha256": "f64296530b4ff63bbe9f1b7990b444208eb7d610826c7302baff8129528d1337",
+   "infra_retries": 0,
+   "latency_ms": 101140.6,
+   "max_context_tokens": 5717,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "H05-retry",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 5717,
+   "ttft_ms": 1614.0
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "money.py": "def allocate(amount, ratios):\n    \"\"\"Split the integer `amount` (cents; may be negative) into len(ratios) integer parts proportional to `ratios`,\n    returned as a list in the same order, whose sum is exactly `amount`.\n\n    Work on the magnitude |amount|: each part first gets its exact proportional share rounded toward zero. The\n    cents left over are then handed out one at a time to the parts with the largest fractional remainder of their\n    exact share; ties go to the lower index. Finally every part takes the sign of `amount`. A part whose ratio\n    is 0 always gets 0. Results must be exact for any size of amount (no floating point error).\n\n    `amount` must be an int (bool is not accepted), else TypeError. `ratios` must be a non-empty list of\n    non-negative ints (bools not accepted) with a positive sum, else ValueError.\n    \"\"\"\n    if isinstance(amount, bool) or not isinstance(amount, int):\n        raise TypeError\n\n    if not isinstance(ratios, list) or not ratios:\n        raise ValueError\n\n    total_ratio = 0\n    for ratio in ratios:\n        if isinstance(ratio, bool) or not isinstance(ratio, int) or ratio < 0:\n            raise ValueError\n        total_ratio += ratio\n\n    if total_ratio <= 0:\n        raise ValueError\n\n    magnitude = abs(amount)\n    parts = []\n    remainders = []\n\n    for ratio in ratios:\n        if ratio == 0:\n            parts.append(0)\n            remainders.append(0)\n        else:\n            base, remainder = divmod(magnitude * ratio, total_ratio)\n            parts.append(base)\n            remainders.append(remainder)\n\n    leftover = magnitude - sum(parts)\n\n    if leftover:\n        candidates = [i for i, ratio in enumerate(ratios) if ratio > 0]\n        candidates.sort(key=lambda i: (-remainders[i], i))\n        for i in candidates[:leftover]:\n            parts[i] += 1\n\n    if amount < 0:\n        parts = [-part for part in parts]\n\n    return parts\n"
+   },
+   "final_files_sha256": "b1a088cc1116a5bdaafef343db0ce09a2833c6e75d39108d6cccf097392719f1",
+   "infra_retries": 0,
+   "latency_ms": 122031.1,
+   "max_context_tokens": 5155,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "H06-allocate",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 5155,
+   "ttft_ms": 4374.9
+  },
+  {
+   "attempts": 3,
+   "final_files": {
+    "shop.py": "import sqlite3\nfrom decimal import Decimal, ROUND_HALF_UP\n\n\ndef init_v1(conn):\n    conn.executescript(\"\"\"\n        CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL);\n        CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER REFERENCES customers(id),\n                             amount REAL NOT NULL, legacy_flag INTEGER);\n        CREATE INDEX idx_orders_customer ON orders(customer_id);\n        CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,\n                                  sku TEXT NOT NULL);\n        CREATE TABLE schema_version (version INTEGER);\n        INSERT INTO schema_version VALUES (1);\n    \"\"\")\n\n\ndef version(conn):\n    return conn.execute(\"SELECT version FROM schema_version\").fetchone()[0]\n\n\ndef migrate(conn):\n    if version(conn) == 2:\n        return\n\n    original_foreign_keys = getattr(conn, \"foreign_keys\", None)\n\n    try:\n        customers = conn.execute(\"SELECT id, name FROM customers\").fetchall()\n        orders = conn.execute(\"SELECT id, customer_id, amount, legacy_flag FROM orders\").fetchall()\n        order_items = conn.execute(\"SELECT id, order_id, sku FROM order_items\").fetchall()\n\n        conn.execute(\"DROP TABLE order_items\")\n        conn.execute(\"DROP TABLE orders\")\n\n        conn.execute(\n            \"CREATE TABLE orders (\"\n            \"id INTEGER PRIMARY KEY, \"\n            \"customer_id INTEGER REFERENCES customers(id), \"\n            \"amount_cents INTEGER NOT NULL\"\n            \")\"\n        )\n        conn.execute(\"CREATE INDEX idx_orders_customer ON orders(customer_id)\")\n        conn.execute(\n            \"CREATE TABLE order_items (\"\n            \"id INTEGER PRIMARY KEY, \"\n            \"order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE, \"\n            \"sku TEXT NOT NULL\"\n            \")\"\n        )\n\n        for order_id, customer_id, amount, _legacy_flag in orders:\n            amount_cents = int(\n                (Decimal(repr(float(amount))) * 100).quantize(\n                    Decimal(\"1\"),\n                    rounding=ROUND_HALF_UP,\n                )\n            )\n            conn.execute(\n                \"INSERT INTO orders VALUES (?, ?, ?)\",\n                (order_id, customer_id, amount_cents),\n            )\n\n        for item_id, order_id, sku in order_items:\n            conn.execute(\n                \"INSERT INTO order_items VALUES (?, ?, ?)\",\n                (item_id, order_id, sku),\n            )\n\n        conn.execute(\"UPDATE schema_version SET version = 2\")\n    finally:\n        if original_foreign_keys is not None:\n            conn.foreign_keys = original_foreign_keys\n"
+   },
+   "final_files_sha256": "9de2e60295073a6042a8fdb01f0dabd1edd5d4e463e8c1e939453d430ca9f33b",
+   "infra_retries": 0,
+   "latency_ms": 264829.1,
+   "max_context_tokens": 6821,
+   "outcome": "fail",
+   "repeat": 1,
+   "task_id": "H07-sqlite-rebuild",
+   "terminations": [
+    "stop",
+    "stop",
+    "stop"
+   ],
+   "tokens": 18421,
+   "ttft_ms": 4555.2
+  },
+  {
+   "attempts": 3,
+   "final_files": {
+    "globber.py": "def glob_match(pattern, path):\n    r\"\"\"Return True if the \"/\"-separated relative `path` matches `pattern` (case-sensitive, whole path).\n\n    Pattern syntax:\n    - `?` matches exactly one character other than \"/\".\n    - `*` matches zero or more characters other than \"/\".\n    - `[...]` matches one character other than \"/\" that is in the set; `[!...]` one that is NOT in the set.\n      The set holds literal characters and ranges `a-z`. A `]` right after `[` or `[!` is a literal member, and a\n      `-` first or last in the set is literal. Backslash has no special meaning inside a set.\n      An unterminated `[` raises ValueError.\n    - `\\x` (backslash then any character) matches x literally. A trailing lone backslash raises ValueError.\n    - A pattern segment (text between unescaped \"/\" outside sets) that is exactly `**` matches zero or more whole\n      path segments. Elsewhere `**` is just two `*`.\n    - Any other character matches itself.\n    Matching must stay fast for patterns with many `*` or `**` (no exponential backtracking).\n    \"\"\"\n\n    def parse_char_class(p, start):\n        i = start + 1\n        n = len(p)\n        negated = False\n\n        if i < n and p[i] == \"!\":\n            negated = True\n            i += 1\n\n        members = []\n\n        if i < n and p[i] == \"]\":\n            members.append((p[i], p[i]))\n            i += 1\n\n        while i < n:\n            if p[i] == \"]\":\n                i += 1\n                return ((\"class\", members, negated), i)\n\n            first = p[i]\n            i += 1\n\n            if i < n and p[i] == \"-\" and i + 1 < n and p[i + 1] != \"]\":\n                last = p[i + 1]\n                i += 2\n                members.append((first, last))\n            else:\n                members.append((first, first))\n\n        raise ValueError(\"unterminated [\")\n\n    def parse_pattern(p):\n        if p == \"\":\n            return []\n\n        segments = []\n        current = []\n        i = 0\n        n = len(p)\n\n        while i < n:\n            c = p[i]\n\n            if c == \"/\":\n                segments.append(current)\n                current = []\n                i += 1\n                continue\n\n            if c == \"\\\\\":\n                if i + 1 >= n:\n                    raise ValueError(\"trailing lone backslash\")\n                current.append((\"literal\", p[i + 1]))\n                i += 2\n                continue\n\n            if c == \"?\":\n                current.append((\"?\", None))\n                i += 1\n                continue\n\n            if c == \"*\":\n                current.append((\"*\", None))\n                i += 1\n                continue\n\n            if c == \"[\":\n                token, i = parse_char_class(p, i)\n                current.append(token)\n                continue\n\n            current.append((\"literal\", c))\n            i += 1\n\n        segments.append(current)\n        return segments\n\n    def match_segment(tokens, segment):\n        i = 0\n        j = 0\n        star = -1\n        prev = 0\n        m = len(tokens)\n        n = len(segment)\n\n        while j < n:\n            if i < m:\n                kind = tokens[i][0]\n                matched = False\n\n                if kind == \"literal\":\n                    matched = segment[j] == tokens[i][1]\n                elif kind == \"?\":\n                    matched = segment[j] != \"/\"\n                elif kind == \"class\":\n                    _, members, negated = tokens[i]\n                    ch = segment[j]\n                    if ch != \"/\":\n                        in_set = False\n                        for lo, hi in members:\n                            if lo <= ch <= hi:\n                                in_set = True\n                                break\n                        matched = (in_set and not negated) or (not in_set and negated)\n\n                if matched:\n                    i += 1\n                    j += 1\n                    continue\n\n            if i < m and tokens[i][0] == \"*\":\n                star = i\n                prev = j\n                i += 1\n                continue\n\n            if star != -1:\n                i = star + 1\n                j = prev + 1\n                prev = j\n                continue\n\n            return False\n\n        while i < m and tokens[i][0] == \"*\":\n            i += 1\n\n        return i == m\n\n    def normalize_pattern_segments(segs):\n        out = []\n        for seg in segs:\n            if len(seg) == 2 and seg[0][0] == \"*\" and seg[1][0] == \"*\":\n                out.append(\"**\")\n            else:\n                out.append(seg)\n        return out\n\n    def normalize_path_segments(p):\n        if p == \"\":\n            return []\n        return p.split(\"/\")\n\n    pattern_segments = normalize_pattern_segments(parse_pattern(pattern))\n    path_segments = normalize_path_segments(path)\n\n    dp = [False] * (len(path_segments) + 1)\n    dp[0] = True\n\n    for seg in pattern_segments:\n        ndp = [False] * (len(path_segments) + 1)\n\n        if seg == \"**\":\n            reachable = False\n            for j in range(len(path_segments) + 1):\n                if dp[j]:\n                    reachable = True\n                if reachable:\n                    ndp[j] = True\n        else:\n            for j in range(len(path_segments)):\n                if dp[j] and match_segment(seg, path_segments[j]):\n                    ndp[j + 1] = True\n\n        dp = ndp\n\n    return dp[len(path_segments)]\n"
+   },
+   "final_files_sha256": "9f0083d06437f1b479c161cb1c36fba62092254e001aa2c7d335501b43e0898c",
+   "infra_retries": 0,
+   "latency_ms": 357679.2,
+   "max_context_tokens": 9318,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "H08-glob",
+   "terminations": [
+    "stop",
+    "stop",
+    "stop"
+   ],
+   "tokens": 22101,
+   "ttft_ms": 1498.3
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "events.py": "from collections import namedtuple\nfrom decimal import Decimal\nimport re\n\nEvent = namedtuple(\"Event\", \"id kind account target amount\")\n\n_AMOUNT_RE = re.compile(r\"\\A\\d+(?:\\.\\d{1,2})?\\Z\")\n\n\ndef parse_event(raw):\n    \"\"\"Validate a raw event dict and return an Event.\n\n    Required keys: \"id\" (non-empty str), \"kind\" (\"deposit\", \"withdraw\" or \"transfer\"), \"account\" (non-empty str) and\n    \"amount\" (a str of digits, optionally followed by \".\" and one or two digits, e.g. \"5\", \"0.1\", \"12.34\"; its value\n    must be > 0). A transfer also needs \"target\" (non-empty str, different from \"account\"); other kinds ignore it.\n    Anything else (missing keys, wrong types, \"1e2\", \"1.234\", \"-5\", \"0.00\", ...) raises ValueError.\n    \"\"\"\n    try:\n        if not isinstance(raw, dict):\n            raise ValueError(\"bad event\")\n        event_id = raw[\"id\"]\n        kind = raw[\"kind\"]\n        account = raw[\"account\"]\n        amount_str = raw[\"amount\"]\n    except (KeyError, TypeError):\n        raise ValueError(\"bad event\")\n\n    if not isinstance(event_id, str) or event_id == \"\":\n        raise ValueError(\"bad id\")\n\n    if not isinstance(kind, str) or kind not in (\"deposit\", \"withdraw\", \"transfer\"):\n        raise ValueError(\"bad kind\")\n\n    if not isinstance(account, str) or account == \"\":\n        raise ValueError(\"bad account\")\n\n    if not isinstance(amount_str, str) or not _AMOUNT_RE.match(amount_str):\n        raise ValueError(\"bad amount\")\n\n    amount = Decimal(amount_str)\n    if amount <= 0:\n        raise ValueError(\"amount must be positive\")\n\n    amount = amount.quantize(Decimal(\"0.01\"))\n\n    target = None\n    if kind == \"transfer\":\n        try:\n            target = raw[\"target\"]\n        except KeyError:\n            raise ValueError(\"transfer requires target\")\n\n        if not isinstance(target, str) or target == \"\" or target == account:\n            raise ValueError(\"bad target\")\n\n    return Event(event_id, kind, account, target, amount)\n",
+    "ledger.py": "from decimal import Decimal\nfrom events import parse_event\n\n\nclass Ledger:\n    \"\"\"In-memory account ledger.\n\n    - balance(acct) returns a decimal.Decimal with exactly two decimal places; unknown accounts have Decimal(\"0.00\").\n    - apply(raw) returns True when the event is applied, or False when an event with the same id was already APPLIED\n      (it is then ignored).\n    - Invalid events (see events.parse_event) and events that would make any balance negative raise ValueError,\n      change nothing, and are not remembered: a later event with the same id is processed normally.\n    - withdraw and transfer may bring a balance down to exactly zero.\n    - A transfer moves the amount from `account` to `target` atomically.\n    \"\"\"\n\n    def __init__(self):\n        self._bal = {}\n        self._seen = set()\n\n    def balance(self, acct):\n        return self._bal.get(acct, Decimal(\"0.00\"))\n\n    def apply(self, raw):\n        try:\n            raw_id = raw.get(\"id\")\n        except AttributeError:\n            raise ValueError(\"bad event\")\n\n        if isinstance(raw_id, str) and raw_id in self._seen:\n            return False\n\n        ev = parse_event(raw)\n\n        if ev.kind == \"deposit\":\n            self._credit(ev.account, ev.amount)\n        elif ev.kind == \"withdraw\":\n            self._debit(ev.account, ev.amount)\n        else:\n            self._debit(ev.account, ev.amount)\n            self._credit(ev.target, ev.amount)\n\n        self._seen.add(ev.id)\n        return True\n\n    def _credit(self, acct, amount):\n        self._bal[acct] = (self._bal.get(acct, Decimal(\"0.00\")) + amount).quantize(Decimal(\"0.01\"))\n\n    def _debit(self, acct, amount):\n        bal = self._bal.get(acct, Decimal(\"0.00\"))\n        new_bal = bal - amount\n        if new_bal < 0:\n            raise ValueError(\"insufficient funds\")\n        self._bal[acct] = new_bal.quantize(Decimal(\"0.01\"))\n"
+   },
+   "final_files_sha256": "becd90638732a1b582e18dd33fbe6f771aa48c01b0a82243a1e5787abf7fe3be",
+   "infra_retries": 0,
+   "latency_ms": 129639.1,
+   "max_context_tokens": 6342,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "H09-ledger-root-cause",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 6342,
+   "ttft_ms": 1667.5
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "report.py": "def top_k(scores, k):\n    \"\"\"Return the k (user, total) pairs with the highest totals, highest first; ties are broken by user ascending.\n    `scores` is a list of (user, points) pairs; a user may appear many times and their points are summed.\n    k <= 0 returns []. If fewer than k users exist, all are returned.\"\"\"\n    totals = {}\n    for user, points in scores:\n        if user in totals:\n            totals[user] = totals[user] + points\n        else:\n            totals[user] = points\n\n    if k <= 0:\n        return []\n\n    items = list(totals.items())\n\n    # Sort by user first, then by total descending. The second sort is stable,\n    # so equal totals keep the user-ascending order from the first sort.\n    items.sort(key=lambda item: item[0])\n    items.sort(key=lambda item: item[1], reverse=True)\n\n    return items[:k]\n\n\ndef merge_ranges(ranges):\n    \"\"\"Merge closed integer ranges (a, b) with a <= b. Ranges that overlap or touch (e.g. (1, 2) and (3, 4)) are merged.\n    Returns a sorted list of (start, end) tuples. A range with a > b raises ValueError.\"\"\"\n    items = []\n    for a, b in ranges:\n        if a > b:\n            raise ValueError(\"bad range\")\n        items.append((a, b))\n\n    items.sort()\n\n    out = []\n    for a, b in items:\n        if out and a <= out[-1][1] + 1:\n            out[-1] = (out[-1][0], max(out[-1][1], b))\n        else:\n            out.append((a, b))\n\n    return out\n"
+   },
+   "final_files_sha256": "7ec928b806ee0372dd58acfb9dfd200ff2504d9c60eeba5774dd18e972f60a42",
+   "infra_retries": 0,
+   "latency_ms": 122478.5,
+   "max_context_tokens": 5604,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "H10-perf-report",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 5604,
+   "ttft_ms": 1624.1
+  }
+ ]
+}

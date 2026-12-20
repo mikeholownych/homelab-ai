@@ -2,8 +2,11 @@
 # Detached, sequential CAIS requalification batch for active workers whose inventory evidence expires 2026-12-31.
 #
 # Usage:
-#   scripts/run-cais-requalification-batch.sh --dry-run [--worker WORKER_ID ...] [--skip-pair WORKER:capability ...]
-#   scripts/run-cais-requalification-batch.sh [--worker WORKER_ID ...] [--skip-pair WORKER:capability ...] [--force-foreground]
+#   scripts/run-cais-requalification-batch.sh --dry-run [--worker WORKER_ID ...] [--pair WORKER_KEY:CAPABILITY ...] [--skip-pair WORKER:capability ...]
+#   scripts/run-cais-requalification-batch.sh [--worker WORKER_ID ...] [--pair WORKER_KEY:CAPABILITY ...] [--skip-pair WORKER:capability ...] [--force-foreground]
+#
+# --worker selects active workers whose inventory evidence expires on or before 2026-12-31.
+# --pair explicitly selects worker/capability pairs even if their evidence expiry was already refreshed.
 #
 # The live path must run inside tmux or screen so multi-hour engx corpora survive SSH disconnects. It acquires
 # deployment leases on both inference hosts for the whole batch and releases them in an EXIT trap. Qualification
@@ -25,6 +28,7 @@ ORIGINAL_ARGS=("$@")
 DRY_RUN=0
 FORCE_FOREGROUND=0
 WORKER_FILTERS=()
+PAIR_FILTERS=()
 SKIP_PAIRS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -48,6 +52,18 @@ while [[ $# -gt 0 ]]; do
       WORKER_FILTERS+=("${1#--worker=}")
       shift
       ;;
+    --pair)
+      if [[ $# -lt 2 || -z "${2:-}" ]]; then
+        echo "error: --pair requires WORKER_KEY:CAPABILITY" >&2
+        exit 2
+      fi
+      PAIR_FILTERS+=("$2")
+      shift 2
+      ;;
+    --pair=*)
+      PAIR_FILTERS+=("${1#--pair=}")
+      shift
+      ;;
     --skip-pair)
       if [[ $# -lt 2 || -z "${2:-}" ]]; then
         echo "error: --skip-pair requires WORKER_KEY:CAPABILITY" >&2
@@ -61,7 +77,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     -h|--help)
-      sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
@@ -142,6 +158,7 @@ trap 'exit 143' TERM HUP
 
 # Build deterministic run plan and per-worker profiles from the committed spec/catalog/host_vars.
 SKIP_PAIRS_ENV="$(printf '%s\n' "${SKIP_PAIRS[@]}")" \
+PAIR_FILTERS_ENV="$(printf '%s\n' "${PAIR_FILTERS[@]}")" \
 "$PY" - "$PLAN_FILE" "$PROFILE_DIR" "${WORKER_FILTERS[@]}" <<'PY'
 from __future__ import annotations
 
@@ -159,6 +176,7 @@ plan_path = Path(sys.argv[1])
 profile_dir = Path(sys.argv[2])
 filters = list(sys.argv[3:])
 skip_pairs = {value.strip() for value in os.environ.get("SKIP_PAIRS_ENV", "").splitlines() if value.strip()}
+pair_filters = {value.strip() for value in os.environ.get("PAIR_FILTERS_ENV", "").splitlines() if value.strip()}
 expiry = datetime.fromisoformat("2026-12-31T00:00:00+00:00")
 root_ca = root / "evidence"
 
@@ -168,6 +186,11 @@ workers = spec.get("workers") if isinstance(spec, dict) else None
 if not isinstance(workers, dict):
     raise SystemExit("spec/aihost-system.spec.yml has no workers mapping")
 
+capabilities = catalog.get("capabilities") if isinstance(catalog, dict) else None
+if not isinstance(capabilities, dict) or not capabilities:
+    raise SystemExit("inventory/production/cais/capabilities.json defines no capabilities")
+
+all_active: dict[str, dict] = {}
 active: dict[str, dict] = {}
 for key, worker in workers.items():
     if not isinstance(worker, dict) or not isinstance(key, str) or "/" not in key:
@@ -183,26 +206,39 @@ for key, worker in workers.items():
         continue
     if valid_until.tzinfo is None:
         valid_until = valid_until.replace(tzinfo=timezone.utc)
+    all_active[key] = worker
     if valid_until <= expiry:
         active[key] = worker
 
-if filters:
+if pair_filters:
     selected: dict[str, dict] = {}
-    for key, worker in active.items():
-        worker_id = str(worker.get("worker_id") or key.split("/", 1)[1])
-        if key in filters or worker_id in filters:
-            selected[key] = worker
-    known = {key for key in active} | {str(w.get("worker_id") or key.split("/", 1)[1]) for key, w in active.items()}
-    unknown = [value for value in filters if value not in known]
-    if unknown:
-        raise SystemExit(f"unknown or non-active worker filter(s): {', '.join(unknown)}")
+    for pair in pair_filters:
+        key, sep, capability = pair.partition(":")
+        if not sep or key not in all_active or capability not in capabilities:
+            raise SystemExit(f"unknown or non-active --pair value: {pair}")
+        selected[key] = all_active[key]
+    if filters:
+        selected = {
+            key: worker for key, worker in selected.items()
+            if key in filters or str(worker.get("worker_id") or key.split("/", 1)[1]) in filters
+        }
     active = selected
-if not active:
-    raise SystemExit("no active workers found expiring on or before 2026-12-31")
-
-capabilities = catalog.get("capabilities") if isinstance(catalog, dict) else None
-if not isinstance(capabilities, dict) or not capabilities:
-    raise SystemExit("inventory/production/cais/capabilities.json defines no capabilities")
+    if not active:
+        raise SystemExit("no active workers matched --pair/--worker filters")
+else:
+    if filters:
+        selected = {}
+        for key, worker in active.items():
+            worker_id = str(worker.get("worker_id") or key.split("/", 1)[1])
+            if key in filters or worker_id in filters:
+                selected[key] = worker
+        known = {key for key in active} | {str(w.get("worker_id") or key.split("/", 1)[1]) for key, w in active.items()}
+        unknown = [value for value in filters if value not in known]
+        if unknown:
+            raise SystemExit(f"unknown or non-active worker filter(s): {', '.join(unknown)}")
+        active = selected
+    if not active:
+        raise SystemExit("no active workers found expiring on or before 2026-12-31")
 
 corpus_map = {"engx-base": "base", "engx-hard": "hard"}
 profile_fields = (
@@ -273,6 +309,8 @@ for key, worker in active.items():
         artifact_digest = str(worker.get("artifact_digest") or "")
         pair = f"{key}:{capability}"
         valid_pairs.add(pair)
+        if pair_filters and pair not in pair_filters:
+            continue
         rows.append([
             key, worker_id, host, addr, base, str(ca.relative_to(root)),
             str(profile_path), alias, capability, corpus, "2", max_attempts, max_tokens, artifact_digest,

@@ -1,0 +1,194 @@
+{
+  "baseline_release_manifest_digest": "a4f63d3ebb9ddc4643fd79c71d22c036094ca7e60326f79caa3c9c86d90e8754",
+  "baseline_spec_digest": "cc6a7eb7749c581a016b5e01a64032e59f6a71a664c25c126c5df04907c55d1b",
+  "candidates": [],
+  "corpus": {
+    "baseline_by_pool": {
+      "deep": {
+        "accept_rate": 0.99115,
+        "accepted_count": 112,
+        "accepted_task_efficiency": 0.056408,
+        "first_pass_accept_rate": 0.99115,
+        "request_count": 113,
+        "retry_event_count": 0,
+        "retry_penalty": 0.0,
+        "wall_clock_p50_ms": 6133.79,
+        "wall_clock_p95_ms": 88164.603
+      },
+      "lead": {
+        "accept_rate": 0.964912,
+        "accepted_count": 55,
+        "accepted_task_efficiency": 0.052725,
+        "first_pass_accept_rate": 0.964912,
+        "request_count": 57,
+        "retry_event_count": 2,
+        "retry_penalty": 0.035088,
+        "wall_clock_p50_ms": 10327.293,
+        "wall_clock_p95_ms": 49653.912
+      },
+      "loom": {
+        "accept_rate": 0.890909,
+        "accepted_count": 147,
+        "accepted_task_efficiency": 0.104634,
+        "first_pass_accept_rate": 0.890909,
+        "request_count": 165,
+        "retry_event_count": 0,
+        "retry_penalty": 0.0,
+        "wall_clock_p50_ms": 2252.444,
+        "wall_clock_p95_ms": 32945.688
+      },
+      "minicpm5": {
+        "accept_rate": 0.884298,
+        "accepted_count": 107,
+        "accepted_task_efficiency": 0.095635,
+        "first_pass_accept_rate": 0.884298,
+        "request_count": 121,
+        "retry_event_count": 14,
+        "retry_penalty": 0.115702,
+        "wall_clock_p50_ms": 94.545,
+        "wall_clock_p95_ms": 43784.022
+      },
+      "rocm": {
+        "accept_rate": 0.9,
+        "accepted_count": 9,
+        "accepted_task_efficiency": 0.47476,
+        "first_pass_accept_rate": 0.9,
+        "request_count": 10,
+        "retry_event_count": 1,
+        "retry_penalty": 0.2,
+        "wall_clock_p50_ms": 109.828,
+        "wall_clock_p95_ms": 7382.284
+      },
+      "unknown": {
+        "accept_rate": 0.0,
+        "accepted_count": 0,
+        "accepted_task_efficiency": 0.0,
+        "first_pass_accept_rate": 0.0,
+        "request_count": 34,
+        "retry_event_count": 0,
+        "retry_penalty": 0.0,
+        "wall_clock_p50_ms": 0.0,
+        "wall_clock_p95_ms": 0.0
+      }
+    },
+    "baseline_by_workload": {
+      "deep_reasoning": {
+        "accept_rate": 0.919048,
+        "accepted_count": 193,
+        "accepted_task_efficiency": 0.056286,
+        "first_pass_accept_rate": 0.919048,
+        "request_count": 210,
+        "retry_event_count": 1,
+        "retry_penalty": 0.004762,
+        "wall_clock_p50_ms": 6198.094,
+        "wall_clock_p95_ms": 70637.972
+      },
+      "long_context": {
+        "accept_rate": 0.974026,
+        "accepted_count": 75,
+        "accepted_task_efficiency": 0.050245,
+        "first_pass_accept_rate": 0.974026,
+        "request_count": 77,
+        "retry_event_count": 0,
+        "retry_penalty": 0.0,
+        "wall_clock_p50_ms": 17991.678,
+        "wall_clock_p95_ms": 48510.985
+      },
+      "medium_edit": {
+        "accept_rate": 0.416667,
+        "accepted_count": 10,
+        "accepted_task_efficiency": 0.024326,
+        "first_pass_accept_rate": 0.416667,
+        "request_count": 24,
+        "retry_event_count": 14,
+        "retry_penalty": 0.583333,
+        "wall_clock_p50_ms": 0.0,
+        "wall_clock_p95_ms": 36546.683
+      },
+      "short_nav": {
+        "accept_rate": 0.804233,
+        "accepted_count": 152,
+        "accepted_task_efficiency": 0.636802,
+        "first_pass_accept_rate": 0.804233,
+        "request_count": 189,
+        "retry_event_count": 2,
+        "retry_penalty": 0.015873,
+        "wall_clock_p50_ms": 95.197,
+        "wall_clock_p95_ms": 4092.955
+      }
+    },
+    "baseline_overall": {
+      "accept_rate": 0.86,
+      "accepted_count": 430,
+      "accepted_task_efficiency": 0.07718,
+      "first_pass_accept_rate": 0.86,
+      "request_count": 500,
+      "retry_event_count": 17,
+      "retry_penalty": 0.036,
+      "wall_clock_p50_ms": 1332.964,
+      "wall_clock_p95_ms": 48243.394
+    },
+    "path": "evaluations/ioq/results/corpus-live-20261220T054659Z.json",
+    "record_count": 500
+  },
+  "generated_at": "2026-12-20T05:47:21Z",
+  "metrics": {
+    "energy_ratio": 0.697553,
+    "power_watts_max": 45.34091675,
+    "sample_count": 50,
+    "source": {
+      "kind": "url",
+      "url": "http://127.0.0.1:18428/api/v1/query?query=%7B__name__%3D~%22aihost_admission_surface_rejections_total%7Caihost_admission_rejections_total%7Caihost_worker_inflight%7Caihost_worker_running%7Caihost_gpu_power_watts%7Caihost_gpu_power_watts_total%7Caihost%3Agpu_power_watts%3Arate5m%7Caihost_gpu_temperature_celsius%7Caihost%3Agpu_temperature_celsius%3Apeak%22%7D"
+    },
+    "temperature_c_max": 48.0,
+    "thermal_delta_c": -17.0
+  },
+  "observed": {
+    "rule_a": {
+      "admission_rejections": 0.0,
+      "corpus_loom_429_503_le_65536": 0,
+      "minicpm5_idle": true,
+      "minicpm5_inflight": null,
+      "surface_rejections": 0.0,
+      "threshold": 0
+    },
+    "rule_b": {
+      "mean_completion_tokens": 0.0,
+      "mean_ttft_ms": 0.0,
+      "repeated_records": 0,
+      "repeated_sessions": 0,
+      "ttft_per_output_token": 0.0,
+      "ttft_per_output_token_threshold": 2.0,
+      "ttft_threshold_ms": 1000.0
+    },
+    "rule_c": {
+      "ceiling_tokens": 4096,
+      "deep_reasoning_records": 210,
+      "reasoning_ceiling_records": 0,
+      "retry_or_compaction_rate": 0.0,
+      "retry_or_compaction_records": 0,
+      "retry_rate_threshold": 0.2
+    }
+  },
+  "rules": [
+    {
+      "name": "admission_surface_saturation_overflow_routing",
+      "reason": "no qualifying loom overflow with idle minicpm5",
+      "rule_id": "A",
+      "triggered": false
+    },
+    {
+      "name": "prefill_prefix_cache_thrashing",
+      "reason": "no high-TTFT repeated llama.cpp-sycl sessions detected",
+      "rule_id": "B",
+      "triggered": false
+    },
+    {
+      "name": "reasoning_budget_truncation",
+      "reason": "no elevated reasoning-budget truncation detected",
+      "rule_id": "C",
+      "triggered": false
+    }
+  ],
+  "schema_version": "1.0.0"
+}

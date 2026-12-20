@@ -1,0 +1,95 @@
+=== CAIS requalification batch 20261220T054814Z ===
+batch_dir=evaluations/cais/results/batch-20261220T054814Z
+lease acquired for ai-5820-01 (owner redacted, ttl=7200s)
+lease acquired for ai-ms-s1-max-01 (owner redacted, ttl=7200s)
+=== [2026-12-20T05:48:16Z] worker=ai-5820-01/b0-live-strata-deep-worker alias=engineering/deep capability=coding.complex ===
+lease renewed for ai-5820-01 (owner redacted, ttl=7200s)
+lease renewed for ai-ms-s1-max-01 (owner redacted, ttl=7200s)
+rep0 H01-semver-range         pass
+rep0 H02-cron-next            pass
+rep0 H03-json-patch           pass
+rep0 H04-build-order          pass
+rep0 H05-retry                pass
+rep0 H06-allocate             pass
+rep0 H07-sqlite-rebuild       fail
+rep0 H08-glob                 pass
+rep0 H09-ledger-root-cause    pass
+rep0 H10-perf-report          pass
+rep1 H01-semver-range         pass
+rep1 H02-cron-next            fail
+rep1 H03-json-patch           pass
+rep1 H04-build-order          pass
+rep1 H05-retry                pass
+rep1 H06-allocate             pass
+rep1 H07-sqlite-rebuild       fail
+rep1 H08-glob                 pass
+rep1 H09-ledger-root-cause    pass
+rep1 H10-perf-report          pass
+BUNDLE evaluations/cais/results/batch-20261220T054814Z/coding.complex-935587187e4b-20261220T054818Z.json
+{"bundle": "coding.complex-935587187e4b-20261220T054818Z", "trials": 20, "mismatches": []}
+RESULT worker=ai-5820-01/b0-live-strata-deep-worker capability=coding.complex status=PASS bundle=evaluations/cais/results/batch-20261220T054814Z/coding.complex-935587187e4b-20261220T054818Z.json
+=== [2026-12-20T06:46:20Z] worker=ai-ms-s1-max-01/ms-s1-hrx-loom-qwen4 alias=engineering/qwen4-loom capability=coding.routine ===
+lease renewed for ai-5820-01 (owner redacted, ttl=7200s)
+lease renewed for ai-ms-s1-max-01 (owner redacted, ttl=7200s)
+rep0 T01-pagination           pass
+rep0 T02-money                pass
+rep0 T03-cache-collision      pass
+rep0 T04-dry-run              pass
+rep0 T05-iterative-tree       pass
+rep0 T06-api-rename           pass
+rep0 T07-parse-duration       pass
+rep0 T08-safe-join            pass
+rep0 T09-token-bucket         pass
+rep0 T10-sqlite-migration     fail
+rep0 T11-test-generation      pass
+rep0 T12-nested-config        pass
+rep1 T01-pagination           pass
+rep1 T02-money                pass
+rep1 T03-cache-collision      pass
+rep1 T04-dry-run              pass
+rep1 T05-iterative-tree       pass
+rep1 T06-api-rename           pass
+rep1 T07-parse-duration       fail
+rep1 T08-safe-join            pass
+rep1 T09-token-bucket         pass
+rep1 T10-sqlite-migration     pass
+rep1 T11-test-generation      pass
+rep1 T12-nested-config        pass
+BUNDLE evaluations/cais/results/batch-20261220T054814Z/coding.routine-ed973b193da4-20261220T064622Z.json
+{"bundle": "coding.routine-ed973b193da4-20261220T064622Z", "trials": 24, "mismatches": []}
+RESULT worker=ai-ms-s1-max-01/ms-s1-hrx-loom-qwen4 capability=coding.routine status=PASS bundle=evaluations/cais/results/batch-20261220T054814Z/coding.routine-ed973b193da4-20261220T064622Z.json
+=== [2026-12-20T07:01:30Z] worker=ai-ms-s1-max-01/ms-s1-hrx-loom-qwen4 alias=engineering/qwen4-loom capability=coding.complex ===
+lease renewed for ai-5820-01 (owner redacted, ttl=7200s)
+lease renewed for ai-ms-s1-max-01 (owner redacted, ttl=7200s)
+rep0 H01-semver-range         pass
+rep0 H02-cron-next            pass
+rep0 H03-json-patch           fail
+rep0 H04-build-order          pass
+rep0 H05-retry                pass
+rep0 H06-allocate             pass
+rep0 H07-sqlite-rebuild       pass
+rep0 H08-glob                 fail
+rep0 H09-ledger-root-cause    pass
+rep0 H10-perf-report          pass
+rep1 H01-semver-range         pass
+rep1 H02-cron-next            pass
+rep1 H03-json-patch           fail
+rep1 H04-build-order          pass
+rep1 H05-retry                pass
+rep1 H06-allocate             pass
+rep1 H07-sqlite-rebuild       pass
+rep1 H08-glob                 fail
+rep1 H09-ledger-root-cause    pass
+rep1 H10-perf-report          pass
+BUNDLE evaluations/cais/results/batch-20261220T054814Z/coding.complex-ed973b193da4-20261220T070131Z.json
+{"bundle": "coding.complex-ed973b193da4-20261220T070131Z", "trials": 20, "mismatches": []}
+RESULT worker=ai-ms-s1-max-01/ms-s1-hrx-loom-qwen4 capability=coding.complex status=PASS bundle=evaluations/cais/results/batch-20261220T054814Z/coding.complex-ed973b193da4-20261220T070131Z.json
+=== Batch summary ===
+successful=3 failed=0 batch_dir=evaluations/cais/results/batch-20261220T054814Z
+=== Human review commands (cais_cli assess/grant are NOT executed automatically) ===
+.venv/bin/python -m orchestrator_runtime.cais_cli assess inventory/production/cais --bundle evaluations/cais/results/batch-20261220T054814Z/coding.complex-935587187e4b-20261220T054818Z.json
+.venv/bin/python -m orchestrator_runtime.cais_cli grant inventory/production/cais --bundle evaluations/cais/results/batch-20261220T054814Z/coding.complex-935587187e4b-20261220T054818Z.json --authority mike
+.venv/bin/python -m orchestrator_runtime.cais_cli assess inventory/production/cais --bundle evaluations/cais/results/batch-20261220T054814Z/coding.routine-ed973b193da4-20261220T064622Z.json
+.venv/bin/python -m orchestrator_runtime.cais_cli grant inventory/production/cais --bundle evaluations/cais/results/batch-20261220T054814Z/coding.routine-ed973b193da4-20261220T064622Z.json --authority mike
+.venv/bin/python -m orchestrator_runtime.cais_cli assess inventory/production/cais --bundle evaluations/cais/results/batch-20261220T054814Z/coding.complex-ed973b193da4-20261220T070131Z.json
+.venv/bin/python -m orchestrator_runtime.cais_cli grant inventory/production/cais --bundle evaluations/cais/results/batch-20261220T054814Z/coding.complex-ed973b193da4-20261220T070131Z.json --authority mike

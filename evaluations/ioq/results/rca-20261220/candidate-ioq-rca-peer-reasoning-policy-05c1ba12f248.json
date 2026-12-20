@@ -1,0 +1,47 @@
+{
+  "authorization": {
+    "mode": "recommendation_only",
+    "requires_cais_grant": true,
+    "requires_offline_signature": true
+  },
+  "baseline_release_manifest_digest": "a4f63d3ebb9ddc4643fd79c71d22c036094ca7e60326f79caa3c9c86d90e8754",
+  "baseline_spec_digest": "cc6a7eb7749c581a016b5e01a64032e59f6a71a664c25c126c5df04907c55d1b",
+  "candidate_id": "ioq-rca-peer-reasoning-policy-05c1ba12f248",
+  "created_at": "2026-12-20T05:49:37Z",
+  "hypothesis": "The ai-5820-01 alias engineering/qwen4-loom has reasoning mode off while the direct ms-s1 alias is mode on budget 4096. OpenAIProviderAdapter translates the effective toggle to reasoning_effort=none across the peer boundary, suppressing the child gateway's reasoning policy; peer CAIS trials therefore ran with reasoning_budget null and lower quality. Recommend aligning the outer alias with the child policy.",
+  "mutation": {
+    "alias": "engineering/qwen4-loom",
+    "profile_reasoning_budget_after": 4096,
+    "reasoning_after": {
+      "answer_allowance": 8192,
+      "budget": 4096,
+      "mode": "on"
+    },
+    "reasoning_before": {
+      "answer_allowance": 8192,
+      "mode": "off"
+    },
+    "requires_operator_review": true
+  },
+  "objective_metrics": {
+    "accepted_task_efficiency": 0.104634,
+    "cais_pass_rate": 0.890909,
+    "energy_ratio": 0.697553,
+    "retry_penalty": 0.0,
+    "thermal_delta_c": -17.0,
+    "wall_clock_p95_ms": 32945.688
+  },
+  "rollback_mutation": {
+    "action": "restore_alias_reasoning_policy",
+    "alias": "engineering/qwen4-loom",
+    "reasoning": {
+      "answer_allowance": 8192,
+      "mode": "off"
+    }
+  },
+  "schema_version": "1.0.0",
+  "subsystem": "routing_policy",
+  "target_host": "ai-5820-01",
+  "target_pool": "loom",
+  "target_worker_id": "ms-s1-hrx-loom-qwen4-peer"
+}

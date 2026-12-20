@@ -1,0 +1,40 @@
+{
+  "authorization": {
+    "mode": "recommendation_only",
+    "requires_cais_grant": true,
+    "requires_offline_signature": true
+  },
+  "baseline_release_manifest_digest": "a4f63d3ebb9ddc4643fd79c71d22c036094ca7e60326f79caa3c9c86d90e8754",
+  "baseline_spec_digest": "cc6a7eb7749c581a016b5e01a64032e59f6a71a664c25c126c5df04907c55d1b",
+  "candidate_id": "ioq-rca-minicpm5-sycl-flash-attn-ea03dca3a1fc",
+  "created_at": "2026-12-20T05:49:37Z",
+  "hypothesis": "The 2026-12-20T01:57:17Z MiniCPM5 provider failure was followed by repeated SYCL JIT compile aborts in FLASH_ATTN_EXT (IGC Internal Compiler Error; ggml-sycl.cpp) while the worker ran with -fa on at 131072 context and two parallel slots. Recommend an operator-gated paired evaluation of -fa off with rollback to -fa on before requalification.",
+  "mutation": {
+    "current": "on",
+    "flag": "-fa",
+    "preserve_context_limit": 131072,
+    "preserve_parallel": 2,
+    "proposed": "off",
+    "requires_operator_review": true,
+    "worker_unit": "aihost-llama-gpu0.service"
+  },
+  "objective_metrics": {
+    "accepted_task_efficiency": 0.095635,
+    "cais_pass_rate": 0.884298,
+    "energy_ratio": 0.697553,
+    "retry_penalty": 0.115702,
+    "thermal_delta_c": -17.0,
+    "wall_clock_p95_ms": 43784.022
+  },
+  "rollback_mutation": {
+    "action": "restore_engine_flags",
+    "flag": "-fa",
+    "restore": "on",
+    "worker_unit": "aihost-llama-gpu0.service"
+  },
+  "schema_version": "1.0.0",
+  "subsystem": "engine_flags",
+  "target_host": "ai-5820-01",
+  "target_pool": "minicpm5",
+  "target_worker_id": "b0-live-minicpm5-gpu0"
+}
