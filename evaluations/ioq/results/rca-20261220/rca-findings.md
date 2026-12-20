@@ -20,10 +20,10 @@ CAIS grant, and offline release signature before any promotion.
   - `/tmp/opencode/ioq-live/evidence-ai-ms-s1-max-01.jsonl` (53,387 records)
   - combined snapshot `/tmp/opencode/ioq-live/combined-evidence.jsonl` (81,579 lines) used for `scripts/ioq-extract-corpus`
 - Live IOQ artifacts:
-  - corpus `evaluations/ioq/results/corpus-live-20261220T054659Z.json` (500 records, sanitized)
-  - diagnosis `evaluations/ioq/results/diagnosis-20261220T054717Z/diagnosis-report.json`
-  - metrics query through tunnel to VictoriaMetrics: max power 45.34 W, max temperature 48 C, energy ratio 0.697553,
-    thermal delta -17.0 C; automatic IOQ rules A/B/C did not trigger, so the three RCA candidates below are explicit
+  - corpus `evaluations/ioq/results/corpus-live-20261220T073400Z.json` (500 records, sanitized)
+  - diagnosis `evaluations/ioq/results/diagnosis-20261220T073407Z/diagnosis-report.json`
+  - metrics query through tunnel to VictoriaMetrics: max power 111.985 W, max temperature 72 C, energy ratio 1.722846,
+    thermal delta 7.0 C; automatic IOQ rules A/B/C did not trigger, so the three RCA candidates below are explicit
     operator-review recommendations bound to the same spec/release baseline.
 
 ## RCA-1: MiniCPM5 SYCL worker crash and SYCL JIT flash-attention failure
@@ -120,7 +120,7 @@ Not applied.
 
 ## IOQ corpus summary
 
-From `evaluations/ioq/results/corpus-live-20261220T054659Z.json` (500 sanitized records; no prompt/response text):
+From `evaluations/ioq/results/corpus-live-20261220T073400Z.json` (500 sanitized records; no prompt/response text):
 overall accept rate 0.86, accepted task efficiency 0.07718, first-pass accept rate 0.86, retry penalty 0.036.
 By pool: deep accept 0.99115/efficiency 0.056408; lead 0.964912/0.052725; loom 0.890909/0.104634; minicpm5
 0.884298/0.095635; rocm 0.9/0.47476. The automatic rule thresholds produced no IOQ candidates, so the three

@@ -4,10 +4,10 @@
     "requires_cais_grant": true,
     "requires_offline_signature": true
   },
-  "baseline_release_manifest_digest": "a4f63d3ebb9ddc4643fd79c71d22c036094ca7e60326f79caa3c9c86d90e8754",
-  "baseline_spec_digest": "cc6a7eb7749c581a016b5e01a64032e59f6a71a664c25c126c5df04907c55d1b",
+  "baseline_release_manifest_digest": "4234bb03f8b6de831744ac1c82473905f88e223fade0b2ceddd25577c75f1dd7",
+  "baseline_spec_digest": "f6756216eeb8ebc31095e465c9168af2de105542223e82f43bc8e5aa69fb2167",
   "candidate_id": "ioq-rca-deep-output-limit-fc13e07d6482",
-  "created_at": "2026-12-20T05:49:37Z",
+  "created_at": "2026-12-20T07:34:17Z",
   "hypothesis": "Deep routine failures T11-test-generation (all attempts output_limit) and rep0 T07-parse-duration (two output_limit attempts) terminate at the 8192-token request completion cap with reasoning_budget_exhausted=false; T02-money is a separate genuine logic failure (stop). Because reasoning and the final file share the 8192-token cap, recommend evaluating a lower engineering/deep reasoning budget (4096 -> 2048) to reserve more completion room for the answer, followed by CAIS revalidation.",
   "mutation": {
     "reasoning_budget_after": 2048,
@@ -19,9 +19,9 @@
   "objective_metrics": {
     "accepted_task_efficiency": 0.056408,
     "cais_pass_rate": 0.99115,
-    "energy_ratio": 0.697553,
+    "energy_ratio": 1.722846,
     "retry_penalty": 0.0,
-    "thermal_delta_c": -17.0,
+    "thermal_delta_c": 7.0,
     "wall_clock_p95_ms": 88164.603
   },
   "rollback_mutation": {

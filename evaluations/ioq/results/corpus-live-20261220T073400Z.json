@@ -8133,7 +8133,7 @@
       "workload_bucket": "deep_reasoning"
     }
   ],
-  "release_manifest_digest": "a4f63d3ebb9ddc4643fd79c71d22c036094ca7e60326f79caa3c9c86d90e8754",
+  "release_manifest_digest": "4234bb03f8b6de831744ac1c82473905f88e223fade0b2ceddd25577c75f1dd7",
   "schema_version": "1.0.0",
   "source": {
     "evidence_jsonl_sha256": "67cecf4ea24ce2566d7b3956bf1f475457e70547f4ee101e9af162f957f3c5f1",
@@ -8141,7 +8141,7 @@
     "flightlog_sha256": null,
     "max_records": 500
   },
-  "spec_digest": "cc6a7eb7749c581a016b5e01a64032e59f6a71a664c25c126c5df04907c55d1b",
+  "spec_digest": "f6756216eeb8ebc31095e465c9168af2de105542223e82f43bc8e5aa69fb2167",
   "summary": {
     "accepted_count": 430,
     "first_pass_accepted_count": 430,
