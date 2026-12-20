@@ -1,0 +1,293 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aihost.local/schemas/ioq-corpus.schema.json",
+  "title": "IOQ-1.0 Sanitized Replay and Evaluation Corpus",
+  "description": "Deterministic, privacy-safe corpus of structural inference metadata extracted from gateway evidence and/or Nexus Code session traces. It never contains prompt or response text.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "spec_digest",
+    "release_manifest_digest",
+    "source",
+    "records",
+    "baseline_e_task",
+    "summary"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "spec_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "release_manifest_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "evidence_jsonl_sha256",
+        "flightlog_file_count",
+        "flightlog_sha256",
+        "max_records"
+      ],
+      "properties": {
+        "evidence_jsonl_sha256": {
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "flightlog_file_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "flightlog_sha256": {
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "max_records": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    },
+    "baseline_e_task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "objective_parameters",
+        "overall",
+        "by_pool",
+        "by_workload"
+      ],
+      "properties": {
+        "objective_parameters": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "lambda_retry_seconds",
+            "lambda_energy",
+            "lambda_thermal"
+          ],
+          "properties": {
+            "lambda_retry_seconds": {
+              "type": "number",
+              "minimum": 0
+            },
+            "lambda_energy": {
+              "type": "number",
+              "minimum": 0
+            },
+            "lambda_thermal": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "overall": {
+          "$ref": "#/$defs/group_stats"
+        },
+        "by_pool": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/group_stats"
+          }
+        },
+        "by_workload": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/group_stats"
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_count",
+        "accepted_count",
+        "first_pass_accepted_count",
+        "pools",
+        "workload_buckets"
+      ],
+      "properties": {
+        "record_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "accepted_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "first_pass_accepted_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pools": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "workload_buckets": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^(sha256:)?[0-9a-f]{64}$"
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "session_id",
+        "model_alias",
+        "selected_pool",
+        "selected_worker",
+        "prompt_tokens",
+        "completion_tokens",
+        "reasoning_tokens",
+        "ttft_ms",
+        "wall_clock_ms",
+        "http_status",
+        "tool_call_valid",
+        "retry_or_compaction",
+        "workload_bucket"
+      ],
+      "properties": {
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "session_id": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "model_alias": {
+          "type": "string",
+          "minLength": 1
+        },
+        "selected_pool": {
+          "type": "string",
+          "minLength": 1
+        },
+        "selected_worker": {
+          "type": "string",
+          "minLength": 1
+        },
+        "prompt_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "completion_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reasoning_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ttft_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "wall_clock_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "http_status": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 599
+        },
+        "tool_call_valid": {
+          "type": "boolean"
+        },
+        "retry_or_compaction": {
+          "type": "boolean"
+        },
+        "workload_bucket": {
+          "enum": [
+            "short_nav",
+            "medium_edit",
+            "long_context",
+            "deep_reasoning"
+          ]
+        }
+      }
+    },
+    "group_stats": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_count",
+        "accepted_count",
+        "accept_rate",
+        "first_pass_accept_rate",
+        "wall_clock_p50_ms",
+        "wall_clock_p95_ms",
+        "retry_penalty",
+        "retry_event_count",
+        "accepted_task_efficiency"
+      ],
+      "properties": {
+        "request_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "accepted_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "accept_rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "first_pass_accept_rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "wall_clock_p50_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "wall_clock_p95_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "retry_penalty": {
+          "type": "number",
+          "minimum": 0
+        },
+        "retry_event_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "accepted_task_efficiency": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

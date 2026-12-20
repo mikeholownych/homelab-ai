@@ -1,0 +1,626 @@
+#!/usr/bin/env python3
+"""IOQ-09 / IOQ-10: diagnose bottlenecks from a sanitized IOQ corpus and emit recommendation-only candidates.
+
+The tool never mutates inventory, CAIS ledgers, profiles, or release manifests. Every candidate is validated against
+schemas/ioq-candidate.schema.json and carries authorization.mode = "recommendation_only".
+
+  scripts/ioq-diagnose --corpus ioq-corpus.json \
+      [--metrics-fixture metrics.prom | --metrics-url 'http://10.0.8.2:8428/api/v1/query?...'] \
+      --spec spec/aihost-system.spec.yml --out-dir ioq-diagnosis
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import hashlib
+import json
+import math
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import jsonschema
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+CORPUS_SCHEMA = ROOT / "schemas/ioq-corpus.schema.json"
+CANDIDATE_SCHEMA = ROOT / "schemas/ioq-candidate.schema.json"
+DEFAULT_SPEC = ROOT / "spec/aihost-system.spec.yml"
+
+ADMISSION_REJECTION_THRESHOLD = 0
+PREFILL_TTFT_MS_THRESHOLD = 1000.0
+PREFILL_TTFT_PER_OUTPUT_TOKEN = 2.0
+REASONING_CEILING_TOKENS = 4096
+REASONING_RETRY_RATE_THRESHOLD = 0.2
+
+METRIC_SAMPLE = re.compile(
+    r"^([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{([^}]*)\})?\s+"
+    r"([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)"
+)
+METRIC_LABEL = re.compile(r'([a-zA-Z_][a-zA-Z0-9_]*)="((?:[^"\\]|\\.)*)"')
+
+
+def canonical_json(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def normalized_spec_bytes(spec: dict[str, Any]) -> bytes:
+    value = copy.deepcopy(spec)
+    binding = value.get("release_binding")
+    if isinstance(binding, dict):
+        binding["release_manifest_digest"] = None
+    return yaml.safe_dump(value, sort_keys=True, allow_unicode=True, width=4096).encode("utf-8")
+
+
+def load_spec(path: Path) -> tuple[dict[str, Any], str, str]:
+    try:
+        spec = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        raise SystemExit(f"cannot read spec {path}: {exc}") from exc
+    if not isinstance(spec, dict):
+        raise SystemExit("system spec must be a mapping")
+    spec_digest = sha256_bytes(normalized_spec_bytes(spec))
+    binding = spec.get("release_binding") if isinstance(spec.get("release_binding"), dict) else {}
+    release_digest = binding.get("release_manifest_digest")
+    if not isinstance(release_digest, str) or not re.fullmatch(r"(?:sha256:)?[0-9a-f]{64}", release_digest):
+        release_digest = "0" * 64
+    return spec, spec_digest, release_digest
+
+
+def _add_sample(samples: list[dict[str, Any]], name: str, labels: dict[str, str], value: Any) -> None:
+    if not name:
+        return
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return
+    if math.isfinite(number):
+        samples.append({"name": name, "labels": {str(k): str(v) for k, v in labels.items()}, "value": number})
+
+
+def parse_metrics_text(text: str) -> list[dict[str, Any]]:
+    samples: list[dict[str, Any]] = []
+    stripped = text.strip()
+    if not stripped:
+        return samples
+    if stripped[0] in "[{":
+        try:
+            document = json.loads(stripped)
+        except ValueError:
+            document = None
+        if document is not None:
+            return _metric_samples_from_json(document)
+    # VictoriaMetrics export-style JSON lines are also supported.
+    json_lines_parsed = False
+    for raw_line in stripped.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if line.startswith("{"):
+            try:
+                item = json.loads(line)
+            except ValueError:
+                item = None
+            if isinstance(item, dict) and ("metric" in item or "values" in item):
+                json_lines_parsed = True
+                _collect_export_item(item, samples)
+                continue
+        match = METRIC_SAMPLE.match(line)
+        if not match:
+            continue
+        name = match.group(1)
+        labels = {key: value for key, value in METRIC_LABEL.findall(match.group(2) or "")}
+        _add_sample(samples, name, labels, match.group(3))
+    _ = json_lines_parsed
+    return samples
+
+
+def _collect_export_item(item: dict[str, Any], samples: list[dict[str, Any]]) -> None:
+    metric = item.get("metric") if isinstance(item.get("metric"), dict) else {}
+    labels = {str(k): str(v) for k, v in metric.items() if k != "__name__"}
+    name = str(metric.get("__name__") or item.get("name") or "")
+    values = item.get("values")
+    if isinstance(values, list) and values:
+        values = [values[-1]]
+    elif "value" in item:
+        values = [item["value"]]
+    else:
+        values = []
+    for pair in values:
+        if isinstance(pair, list) and len(pair) >= 2:
+            _add_sample(samples, name, labels, pair[-1])
+        else:
+            _add_sample(samples, name, labels, pair)
+
+
+def _metric_samples_from_json(document: Any) -> list[dict[str, Any]]:
+    samples: list[dict[str, Any]] = []
+    if isinstance(document, dict):
+        data = document.get("data") if isinstance(document.get("data"), dict) else document
+        result = data.get("result") if isinstance(data, dict) else None
+        if isinstance(result, list):
+            for item in result:
+                if not isinstance(item, dict):
+                    continue
+                metric = item.get("metric") if isinstance(item.get("metric"), dict) else {}
+                labels = {str(k): str(v) for k, v in metric.items() if k != "__name__"}
+                name = str(metric.get("__name__") or item.get("name") or "")
+                value = item.get("value")
+                if isinstance(value, list) and len(value) >= 2:
+                    _add_sample(samples, name, labels, value[-1])
+                elif value is not None:
+                    _add_sample(samples, name, labels, value)
+                values = item.get("values")
+                if isinstance(values, list) and values:
+                    _add_sample(samples, name, labels, values[-1][-1] if isinstance(values[-1], list) else values[-1])
+            return samples
+        if "metric" in document or "values" in document:
+            _collect_export_item(document, samples)
+            return samples
+    if isinstance(document, list):
+        for item in document:
+            if isinstance(item, dict):
+                if "metric" in item or "values" in item:
+                    _collect_export_item(item, samples)
+                else:
+                    samples.extend(_metric_samples_from_json(item))
+    return samples
+
+
+def load_metrics(*, url: str | None, fixture: Path | None) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    if fixture is not None:
+        try:
+            text = fixture.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise SystemExit(f"cannot read metrics fixture {fixture}: {exc}") from exc
+        return parse_metrics_text(text), {"kind": "fixture", "path": str(fixture)}
+    if url:
+        headers = {"Accept": "application/json, text/plain; q=0.9"}
+        token = os.environ.get("IOQ_METRICS_TOKEN")
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as response:
+                text = response.read().decode("utf-8", "replace")
+        except (OSError, urllib.error.URLError) as exc:
+            raise SystemExit(f"cannot fetch metrics URL {url}: {exc}") from exc
+        return parse_metrics_text(text), {"kind": "url", "url": url}
+    return [], {"kind": "none"}
+
+
+def metric_sum(samples: list[dict[str, Any]], name: str, *, worker_ids: set[str] | None = None,
+               pools: set[str] | None = None, reasons: set[str] | None = None) -> float:
+    total = 0.0
+    for sample in samples:
+        if sample["name"] != name:
+            continue
+        labels = sample["labels"]
+        if worker_ids is not None and labels.get("worker_id") and labels.get("worker_id") not in worker_ids:
+            continue
+        if pools is not None and labels.get("pool") and labels.get("pool") not in pools:
+            continue
+        if reasons is not None and labels.get("reason") and labels.get("reason") not in reasons:
+            continue
+        total += float(sample["value"])
+    return total
+
+
+def metric_max(samples: list[dict[str, Any]], names: set[str]) -> float | None:
+    values = [float(sample["value"]) for sample in samples if sample["name"] in names]
+    return max(values) if values else None
+
+
+def spec_workers(spec: dict[str, Any]) -> list[dict[str, Any]]:
+    result = []
+    for full_key, worker in (spec.get("workers") or {}).items():
+        if not isinstance(worker, dict):
+            continue
+        entry = dict(worker)
+        entry["full_key"] = str(full_key)
+        entry["short_id"] = str(full_key).split("/", 1)[-1]
+        entry["host"] = str(worker.get("host") or str(full_key).split("/", 1)[0])
+        result.append(entry)
+    return result
+
+
+def find_worker(workers: list[dict[str, Any]], *, host: str | None = None, pool: str | None = None,
+                engine: str | None = None) -> dict[str, Any]:
+    for worker in workers:
+        if worker.get("lifecycle") != "active" or worker.get("state") != "running":
+            continue
+        if host and worker["host"] != host:
+            continue
+        if pool and worker.get("pool") != pool:
+            continue
+        if engine and worker.get("engine") != engine:
+            continue
+        return worker
+    raise SystemExit(f"no active worker matches host={host!r} pool={pool!r} engine={engine!r}")
+
+
+def pool_matches(value: Any, pool: str) -> bool:
+    text = str(value or "")
+    return text == pool or text.endswith("/" + pool)
+
+
+def baseline_stats(corpus: dict[str, Any], *, pool: str | None = None, workload: str | None = None) -> dict[str, Any]:
+    baseline = corpus["baseline_e_task"]
+    stats = baseline["overall"]
+    if pool and pool in baseline["by_pool"]:
+        stats = baseline["by_pool"][pool]
+    elif pool:
+        match = next((key for key in baseline["by_pool"] if pool_matches(key, pool)), None)
+        if match is not None:
+            stats = baseline["by_pool"][match]
+    elif workload and workload in baseline["by_workload"]:
+        stats = baseline["by_workload"][workload]
+    return stats
+
+
+def clamp(value: float, low: float, high: float) -> float:
+    return max(low, min(high, float(value)))
+
+
+def make_candidate(
+    *,
+    slug: str,
+    created_at: str,
+    spec_digest: str,
+    release_digest: str,
+    target_host: str,
+    target_pool: str,
+    target_worker_id: str,
+    subsystem: str,
+    hypothesis: str,
+    mutation: dict[str, Any],
+    rollback_mutation: dict[str, Any],
+    stats: dict[str, Any],
+    metrics_summary: dict[str, Any],
+    evidence_tokens: dict[str, Any],
+) -> dict[str, Any]:
+    fingerprint = sha256_bytes(canonical_json({
+        "slug": slug, "target_worker_id": target_worker_id, "mutation": mutation, "evidence": evidence_tokens,
+    }).encode("utf-8"))[:12]
+    energy_ratio = float(metrics_summary.get("energy_ratio") or 1.0)
+    thermal_delta = float(metrics_summary.get("thermal_delta_c") or 0.0)
+    candidate = {
+        "schema_version": "1.0.0",
+        "candidate_id": f"ioq-{slug}-{fingerprint}",
+        "created_at": created_at,
+        "baseline_spec_digest": spec_digest,
+        "baseline_release_manifest_digest": release_digest,
+        "target_host": target_host,
+        "target_pool": target_pool,
+        "target_worker_id": target_worker_id,
+        "subsystem": subsystem,
+        "hypothesis": hypothesis,
+        "mutation": mutation,
+        "rollback_mutation": rollback_mutation,
+        "objective_metrics": {
+            "accepted_task_efficiency": round(max(0.0, float(stats.get("accepted_task_efficiency") or 0.0)), 6),
+            "cais_pass_rate": round(clamp(float(stats.get("accept_rate") or 0.0), 0.0, 1.0), 6),
+            "wall_clock_p95_ms": round(max(0.0, float(stats.get("wall_clock_p95_ms") or 0.0)), 3),
+            "retry_penalty": round(max(0.0, float(stats.get("retry_penalty") or 0.0)), 6),
+            "energy_ratio": round(max(1e-6, energy_ratio), 6),
+            "thermal_delta_c": round(thermal_delta, 3),
+        },
+        "authorization": {
+            "mode": "recommendation_only",
+            "requires_cais_grant": True,
+            "requires_offline_signature": True,
+        },
+    }
+    return candidate
+
+
+def validate_candidate(candidate: dict[str, Any], schema: dict[str, Any]) -> None:
+    errors = sorted(jsonschema.Draft202012Validator(schema).iter_errors(candidate), key=lambda e: list(e.path))
+    if errors:
+        raise SystemExit("candidate failed schema validation: " + "; ".join(error.message for error in errors))
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--corpus", type=Path, required=True)
+    metrics_group = parser.add_mutually_exclusive_group()
+    metrics_group.add_argument("--metrics-url", default=None)
+    metrics_group.add_argument("--metrics-fixture", type=Path, default=None)
+    parser.add_argument("--spec", type=Path, default=DEFAULT_SPEC)
+    parser.add_argument("--out-dir", type=Path, required=True)
+    args = parser.parse_args(argv)
+
+    try:
+        corpus = json.loads(args.corpus.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"cannot read corpus {args.corpus}: {exc}") from exc
+    corpus_schema = json.loads(CORPUS_SCHEMA.read_text(encoding="utf-8"))
+    corpus_errors = sorted(jsonschema.Draft202012Validator(corpus_schema).iter_errors(corpus), key=lambda e: list(e.path))
+    if corpus_errors:
+        raise SystemExit("corpus failed schema validation: " + "; ".join(error.message for error in corpus_errors))
+    candidate_schema = json.loads(CANDIDATE_SCHEMA.read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator.check_schema(candidate_schema)
+
+    spec, spec_digest, release_digest = load_spec(args.spec)
+    if corpus.get("spec_digest") != spec_digest or corpus.get("release_manifest_digest") != release_digest:
+        raise SystemExit("corpus baseline spec/release digest does not match the current spec; re-extract first")
+    workers = spec_workers(spec)
+    samples, metrics_source = load_metrics(url=args.metrics_url, fixture=args.metrics_fixture)
+    records = corpus["records"]
+
+    loom_worker = find_worker(workers, host="ai-ms-s1-max-01", pool="loom")
+    mini_worker = find_worker(workers, host="ai-5820-01", pool="minicpm5")
+    deep_worker = find_worker(workers, host="ai-5820-01", pool="deep")
+    loom_ids = {loom_worker["full_key"], loom_worker["short_id"]}
+    mini_ids = {mini_worker["full_key"], mini_worker["short_id"]}
+    deep_ids = {deep_worker["full_key"], deep_worker["short_id"]}
+
+    max_power = metric_max(samples, {"aihost_gpu_power_watts", "aihost:gpu_power_watts:rate5m",
+                                      "aihost_gpu_power_watts_total"})
+    max_temp = metric_max(samples, {"aihost_gpu_temperature_celsius", "aihost:gpu_temperature_celsius:peak"})
+    energy_ratio = (max_power / 65.0) if max_power and max_power > 0 else 1.0
+    thermal_delta = (max_temp - 65.0) if max_temp is not None else 0.0
+    metrics_summary = {
+        "sample_count": len(samples),
+        "power_watts_max": max_power,
+        "temperature_c_max": max_temp,
+        "energy_ratio": round(max(0.0, energy_ratio), 6),
+        "thermal_delta_c": round(thermal_delta, 3),
+    }
+
+    created_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    observed: dict[str, Any] = {}
+    rules: list[dict[str, Any]] = []
+    candidates: list[dict[str, Any]] = []
+
+    # Rule A: admission surface saturation / overflow routing.
+    surface_metric = metric_sum(samples, "aihost_admission_surface_rejections_total", worker_ids=loom_ids)
+    admission_metric = metric_sum(samples, "aihost_admission_rejections_total", pools={"loom"} | loom_ids,
+                                  reasons={"capacity_exhausted", "context_bucket_full"})
+    loom_rejections_corpus = sum(
+        1 for record in records
+        if pool_matches(record["selected_pool"], "loom") and int(record["prompt_tokens"]) <= 65536
+        and int(record["http_status"]) in (429, 503)
+    )
+    loom_rejection_signal = max(surface_metric, admission_metric, float(loom_rejections_corpus))
+    mini_inflight_samples = [
+        float(sample["value"]) for sample in samples
+        if sample["name"] in {"aihost_worker_inflight", "aihost_worker_running"}
+        and sample["labels"].get("worker_id") in mini_ids
+    ]
+    mini_idle = (max(mini_inflight_samples) <= 0.0) if mini_inflight_samples else True
+    rule_a_triggered = bool(loom_rejection_signal > ADMISSION_REJECTION_THRESHOLD and mini_idle)
+    observed["rule_a"] = {
+        "surface_rejections": surface_metric,
+        "admission_rejections": admission_metric,
+        "corpus_loom_429_503_le_65536": loom_rejections_corpus,
+        "minicpm5_inflight": max(mini_inflight_samples) if mini_inflight_samples else None,
+        "minicpm5_idle": mini_idle,
+        "threshold": ADMISSION_REJECTION_THRESHOLD,
+    }
+    rules.append({
+        "rule_id": "A", "name": "admission_surface_saturation_overflow_routing",
+        "triggered": rule_a_triggered,
+        "reason": "loom <=65536-token rejection signal exceeds threshold and minicpm5 is idle"
+        if rule_a_triggered else "no qualifying loom overflow with idle minicpm5",
+    })
+    if rule_a_triggered:
+        candidates.append(make_candidate(
+            slug="rule-a-loom-spillover",
+            created_at=created_at,
+            spec_digest=spec_digest,
+            release_digest=release_digest,
+            target_host="ai-ms-s1-max-01",
+            target_pool="loom",
+            target_worker_id=loom_worker["short_id"],
+            subsystem="routing_policy",
+            hypothesis=(
+                "Admission surface rejections on ai-ms-s1-max-01/loom for <=65536-token bursts occur while "
+                "ai-5820-01/minicpm5 has idle capacity; recommend an operator-reviewed spillover routing policy."
+            ),
+            mutation={
+                "policy": "spillover_routing",
+                "route_rule": "engineering-auto-prefill",
+                "primary": {"host": "ai-ms-s1-max-01", "pool": "loom"},
+                "spillover": {"host": mini_worker["host"], "pool": mini_worker["pool"],
+                               "worker_id": mini_worker["short_id"]},
+                "max_prompt_tokens": 65536,
+                "preserve_pinned_aliases": True,
+                "requires_operator_review": True,
+            },
+            rollback_mutation={
+                "action": "remove_spillover_route",
+                "route_rule": "engineering-auto-prefill",
+                "remove_fallback_pool": mini_worker["pool"],
+                "restore_pinned_aliases": True,
+            },
+            stats=baseline_stats(corpus, pool="loom"),
+            metrics_summary=metrics_summary,
+            evidence_tokens=observed["rule_a"],
+        ))
+
+    # Rule B: prefill / prefix-cache thrashing on llama.cpp-sycl.
+    llama_ids = {worker["full_key"] for worker in workers
+                 if worker["host"] == "ai-5820-01" and worker.get("engine") in {"llama.cpp-sycl", "llama.cpp"}}
+    llama_ids |= {mini_worker["short_id"], mini_worker["full_key"]}
+    llama_records = [
+        record for record in records
+        if record["selected_worker"] in llama_ids or pool_matches(record["selected_pool"], mini_worker["pool"])
+    ]
+    sessions: dict[str, list[dict[str, Any]]] = {}
+    for record in llama_records:
+        sessions.setdefault(record["session_id"], []).append(record)
+    repeated_sessions = [items for items in sessions.values() if len(items) >= 2]
+    repeated_records = [item for items in repeated_sessions for item in items]
+    mean_ttft = (sum(float(r["ttft_ms"]) for r in repeated_records) / len(repeated_records)
+                 if repeated_records else 0.0)
+    mean_completion = (sum(int(r["completion_tokens"]) for r in repeated_records) / len(repeated_records)
+                       if repeated_records else 0.0)
+    ttft_ratio = mean_ttft / max(mean_completion, 1.0)
+    rule_b_triggered = bool(
+        repeated_sessions and mean_ttft >= PREFILL_TTFT_MS_THRESHOLD
+        and (mean_completion <= 0 or ttft_ratio >= PREFILL_TTFT_PER_OUTPUT_TOKEN)
+    )
+    observed["rule_b"] = {
+        "repeated_sessions": len(repeated_sessions),
+        "repeated_records": len(repeated_records),
+        "mean_ttft_ms": round(mean_ttft, 3),
+        "mean_completion_tokens": round(mean_completion, 3),
+        "ttft_per_output_token": round(ttft_ratio, 3),
+        "ttft_threshold_ms": PREFILL_TTFT_MS_THRESHOLD,
+        "ttft_per_output_token_threshold": PREFILL_TTFT_PER_OUTPUT_TOKEN,
+    }
+    rules.append({
+        "rule_id": "B", "name": "prefill_prefix_cache_thrashing",
+        "triggered": rule_b_triggered,
+        "reason": "repeated llama.cpp-sycl sessions show high TTFT per completion token"
+        if rule_b_triggered else "no high-TTFT repeated llama.cpp-sycl sessions detected",
+    })
+    if rule_b_triggered:
+        candidates.append(make_candidate(
+            slug="rule-b-prefix-cache-affinity",
+            created_at=created_at,
+            spec_digest=spec_digest,
+            release_digest=release_digest,
+            target_host=mini_worker["host"],
+            target_pool=mini_worker["pool"],
+            target_worker_id=mini_worker["short_id"],
+            subsystem="kv_cache_affinity",
+            hypothesis=(
+                "Repeated multi-turn sessions on ai-5820-01 llama.cpp-sycl show elevated TTFT relative to "
+                "completion tokens; recommend evaluating sticky session prefix-cache affinity and cache-reuse flags."
+            ),
+            mutation={
+                "policy": "sticky_session_prefix_cache",
+                "worker_id": mini_worker["short_id"],
+                "sticky_session_ttl_seconds": 900,
+                "prefix_cache_reuse": True,
+                "candidate_engine_flag": "--cache-reuse 256",
+                "requires_operator_review": True,
+            },
+            rollback_mutation={
+                "action": "restore_baseline_cache_policy",
+                "worker_id": mini_worker["short_id"],
+                "sticky_session_ttl_seconds": 0,
+                "prefix_cache_reuse": False,
+                "remove_engine_flag": "--cache-reuse 256",
+            },
+            stats=baseline_stats(corpus, pool=mini_worker["pool"]),
+            metrics_summary=metrics_summary,
+            evidence_tokens=observed["rule_b"],
+        ))
+
+    # Rule C: reasoning budget truncation.
+    deep_records = [record for record in records if record["workload_bucket"] == "deep_reasoning"]
+    truncating = [record for record in deep_records
+                  if int(record["reasoning_tokens"]) >= REASONING_CEILING_TOKENS]
+    retried = [record for record in truncating if record["retry_or_compaction"]]
+    retry_rate = (len(retried) / len(truncating)) if truncating else 0.0
+    rule_c_triggered = bool(truncating and retry_rate >= REASONING_RETRY_RATE_THRESHOLD)
+    observed["rule_c"] = {
+        "deep_reasoning_records": len(deep_records),
+        "reasoning_ceiling_records": len(truncating),
+        "retry_or_compaction_records": len(retried),
+        "retry_or_compaction_rate": round(retry_rate, 6),
+        "ceiling_tokens": REASONING_CEILING_TOKENS,
+        "retry_rate_threshold": REASONING_RETRY_RATE_THRESHOLD,
+    }
+    rules.append({
+        "rule_id": "C", "name": "reasoning_budget_truncation",
+        "triggered": rule_c_triggered,
+        "reason": "deep reasoning records hit the 4096 ceiling with elevated retry/compaction"
+        if rule_c_triggered else "no elevated reasoning-budget truncation detected",
+    })
+    if rule_c_triggered:
+        current_budget = int(deep_worker.get("reasoning_budget") or 4096)
+        proposed_budget = max(6144, current_budget + 2048)
+        candidates.append(make_candidate(
+            slug="rule-c-reasoning-budget",
+            created_at=created_at,
+            spec_digest=spec_digest,
+            release_digest=release_digest,
+            target_host=deep_worker["host"],
+            target_pool=deep_worker["pool"],
+            target_worker_id=deep_worker["short_id"],
+            subsystem="reasoning_budget",
+            hypothesis=(
+                "Deep reasoning workloads reach the 4096 reasoning-token ceiling with elevated retry/compaction; "
+                "recommend evaluating a bounded 4096 -> 6144 budget for engineering-auto-deep with CAIS re-review."
+            ),
+            mutation={
+                "route_rule": "engineering-auto-deep",
+                "worker_id": deep_worker["short_id"],
+                "reasoning_budget": proposed_budget,
+                "previous_reasoning_budget": current_budget,
+                "requires_operator_review": True,
+            },
+            rollback_mutation={
+                "action": "restore_reasoning_budget",
+                "route_rule": "engineering-auto-deep",
+                "worker_id": deep_worker["short_id"],
+                "reasoning_budget": current_budget,
+            },
+            stats=baseline_stats(corpus, pool=deep_worker["pool"], workload="deep_reasoning"),
+            metrics_summary=metrics_summary,
+            evidence_tokens=observed["rule_c"],
+        ))
+
+    for candidate in candidates:
+        validate_candidate(candidate, candidate_schema)
+
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    for stale in args.out_dir.glob("candidate-*.json"):
+        if stale.is_file():
+            stale.unlink()
+
+    written: list[dict[str, Any]] = []
+    for candidate in sorted(candidates, key=lambda item: item["candidate_id"]):
+        filename = f"candidate-{candidate['candidate_id']}.json"
+        target = args.out_dir / filename
+        target.write_text(json.dumps(candidate, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        written.append({
+            "candidate_id": candidate["candidate_id"],
+            "file": filename,
+            "subsystem": candidate["subsystem"],
+            "target_host": candidate["target_host"],
+            "target_pool": candidate["target_pool"],
+            "target_worker_id": candidate["target_worker_id"],
+            "authorization": candidate["authorization"],
+        })
+    report = {
+        "schema_version": "1.0.0",
+        "generated_at": created_at,
+        "baseline_spec_digest": spec_digest,
+        "baseline_release_manifest_digest": release_digest,
+        "corpus": {
+            "path": str(args.corpus),
+            "record_count": len(records),
+            "baseline_overall": corpus["baseline_e_task"]["overall"],
+            "baseline_by_pool": corpus["baseline_e_task"]["by_pool"],
+            "baseline_by_workload": corpus["baseline_e_task"]["by_workload"],
+        },
+        "metrics": {"source": metrics_source, **metrics_summary},
+        "observed": observed,
+        "rules": rules,
+        "candidates": written,
+    }
+    (args.out_dir / "diagnosis-report.json").write_text(
+        json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "report": str(args.out_dir / "diagnosis-report.json"),
+        "candidates": len(written),
+        "triggered_rules": [rule["rule_id"] for rule in rules if rule["triggered"]],
+    }, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

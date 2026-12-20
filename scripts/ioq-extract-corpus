@@ -1,0 +1,676 @@
+#!/usr/bin/env python3
+"""IOQ-02: extract a deterministic, privacy-safe replay/evaluation corpus from gateway evidence and Nexus traces.
+
+Only structural metadata is emitted. Prompt/response text, tool arguments, file contents, titles, workspace paths,
+and secrets are never copied into the corpus object or written to disk by this tool.
+
+  scripts/ioq-extract-corpus --evidence-jsonl /var/lib/aihost-gateway/evidence-chain.jsonl \
+      [--flightlog-dir ~/.nexus/sessions] --out ioq-corpus.json [--max-records 500]
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import hashlib
+import json
+import math
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+import jsonschema
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_SPEC = ROOT / "spec/aihost-system.spec.yml"
+CORPUS_SCHEMA = ROOT / "schemas/ioq-corpus.schema.json"
+
+LAMBDA_RETRY_SECONDS = 5.0
+LAMBDA_ENERGY = 0.0
+LAMBDA_THERMAL = 0.0
+
+WORKLOAD_BUCKETS = ("short_nav", "medium_edit", "long_context", "deep_reasoning")
+SAFE_ID = re.compile(r"^[A-Za-z0-9_.:/@+\-]{1,160}$")
+DEEP_MARKERS = {"coding.complex", "deep", "deep_reasoning", "review", "escalate", "architecture", "debug-hard"}
+
+
+def canonical_json(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def normalized_spec_bytes(spec: dict[str, Any]) -> bytes:
+    value = copy.deepcopy(spec)
+    binding = value.get("release_binding")
+    if isinstance(binding, dict):
+        binding["release_manifest_digest"] = None
+    return yaml.safe_dump(value, sort_keys=True, allow_unicode=True, width=4096).encode("utf-8")
+
+
+def load_spec(path: Path) -> tuple[dict[str, Any], str, str, dict[str, dict[str, Any]]]:
+    try:
+        spec = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        raise SystemExit(f"cannot read spec {path}: {exc}") from exc
+    if not isinstance(spec, dict):
+        raise SystemExit("system spec must be a mapping")
+    spec_digest = sha256_bytes(normalized_spec_bytes(spec))
+    binding = spec.get("release_binding") if isinstance(spec.get("release_binding"), dict) else {}
+    release_digest = binding.get("release_manifest_digest")
+    if not isinstance(release_digest, str) or not re.fullmatch(r"(?:sha256:)?[0-9a-f]{64}", release_digest):
+        release_digest = "0" * 64
+    worker_map: dict[str, dict[str, Any]] = {}
+    for full_key, worker in (spec.get("workers") or {}).items():
+        if not isinstance(worker, dict):
+            continue
+        short = str(full_key).split("/", 1)[-1]
+        host = str(worker.get("host") or str(full_key).split("/", 1)[0])
+        entry = {
+            "host": host,
+            "pool": str(worker.get("pool") or "unknown"),
+            "public_model_id": worker.get("public_model_id"),
+            "engine": worker.get("engine"),
+            "reasoning_budget": worker.get("reasoning_budget"),
+        }
+        worker_map[str(full_key)] = entry
+        worker_map[short] = entry
+    return spec, spec_digest, release_digest, worker_map
+
+
+def safe_text(value: Any, default: str = "unknown") -> str:
+    if isinstance(value, str):
+        text = value.strip()
+        if text and SAFE_ID.fullmatch(text):
+            return text
+    return default
+
+
+def pick(record: dict[str, Any], keys: tuple[str, ...]) -> Any:
+    for key in keys:
+        if key in record and record[key] is not None:
+            return record[key]
+    return None
+
+
+def as_number(value: Any, *, default: float = 0.0) -> float:
+    if isinstance(value, bool) or value is None:
+        return default
+    if isinstance(value, (int, float)):
+        result = float(value)
+    elif isinstance(value, str):
+        try:
+            result = float(value.strip())
+        except ValueError:
+            return default
+    else:
+        return default
+    if not math.isfinite(result) or result < 0:
+        return default
+    return result
+
+
+def as_int(value: Any, *, default: int = 0) -> int:
+    return int(round(as_number(value, default=float(default))))
+
+
+def as_bool(value: Any) -> bool | None:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(value)
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in {"true", "yes", "1"}:
+            return True
+        if lowered in {"false", "no", "0"}:
+            return False
+    return None
+
+
+def hashed_session(raw_session: Any, fallback: str) -> str:
+    source = raw_session.strip() if isinstance(raw_session, str) and raw_session.strip() else fallback
+    return "sha256:" + hashlib.sha256(source.encode("utf-8")).hexdigest()
+
+
+def status_from_failure(failure: Any, event: str) -> int | None:
+    text = str(failure or "").lower()
+    if text in {"capacity_exhausted", "pool_quota_exceeded", "quota_exceeded", "context_bucket_full"}:
+        return 429
+    if text in {"unavailable", "gateway_restarting", "worker"}:
+        return 503
+    if text == "deadline_exceeded":
+        return 504
+    if text in {"context_window_exceeded", "context_unsupported"}:
+        return 413
+    if text in {"context_length_exceeded", "invalid_request", "invalid_reasoning_profile"}:
+        return 400
+    if text in {"capability", "scope", "unsupported_feature"}:
+        return 422
+    if text == "client_disconnect":
+        return 499
+    if event == "admission_rejected":
+        return 429
+    if event == "response_rejected":
+        return 502
+    return None
+
+
+def extract_fields(record: dict[str, Any]) -> dict[str, Any]:
+    """Whitelist-only field extraction from one evidence/session/turn object."""
+    event = safe_text(record.get("event"), default="") if isinstance(record.get("event"), str) else ""
+    usage = record.get("usage") if isinstance(record.get("usage"), dict) else {}
+    details = record.get("details") if isinstance(record.get("details"), dict) else {}
+
+    fields: dict[str, Any] = {}
+    request_id = safe_text(pick(record, ("request_id", "requestId", "turn_id", "turnId", "id")))
+    if request_id != "unknown":
+        fields["request_id"] = request_id
+
+    raw_session = pick(record, ("session_id", "sessionId", "conversation_id", "conversationId",
+                                "taskId", "task_id", "trace_id"))
+    if isinstance(raw_session, str) and raw_session.strip():
+        fields["_session_raw"] = raw_session.strip()[:512]
+
+    model = pick(record, ("model_alias", "modelAlias", "model", "public_model_id", "model_id"))
+    if isinstance(model, str) and model.strip():
+        fields["model_alias"] = safe_text(model)
+    for key in ("selected_pool", "pool", "route_pool"):
+        value = record.get(key)
+        if isinstance(value, str) and value.strip():
+            fields["selected_pool"] = safe_text(value)
+            break
+    for key in ("selected_worker", "worker_id", "worker"):
+        value = record.get(key)
+        if isinstance(value, str) and value.strip():
+            fields["selected_worker"] = safe_text(value)
+            break
+
+    prompt = pick(record, ("prompt_tokens", "input_tokens", "estimated_input_tokens", "prompt_tokens_est"))
+    if prompt is None:
+        prompt = usage.get("prompt_tokens", usage.get("input_tokens"))
+    if prompt is not None:
+        fields["prompt_tokens"] = as_int(prompt)
+    completion = pick(record, ("completion_tokens", "output_tokens", "predicted_tokens"))
+    if completion is None:
+        completion = usage.get("completion_tokens", usage.get("output_tokens"))
+    if completion is not None:
+        fields["completion_tokens"] = as_int(completion)
+    reasoning = pick(record, ("reasoning_tokens", "thinking_tokens", "reasoning_tokens_used"))
+    if reasoning is None:
+        reasoning = usage.get("reasoning_tokens")
+    if reasoning is None and isinstance(usage.get("completion_tokens_details"), dict):
+        reasoning = usage["completion_tokens_details"].get("reasoning_tokens")
+    if reasoning is None and isinstance(record.get("reasoning"), dict):
+        reasoning = record["reasoning"].get("tokens")
+    if reasoning is not None:
+        fields["reasoning_tokens"] = as_int(reasoning)
+
+    ttft = pick(record, ("ttft_ms", "time_to_first_token_ms", "prompt_ms"))
+    if ttft is not None:
+        fields["ttft_ms"] = as_number(ttft)
+    else:
+        ttft_seconds = pick(record, ("ttft_seconds", "ttft"))
+        if ttft_seconds is not None:
+            fields["ttft_ms"] = round(as_number(ttft_seconds) * 1000.0, 3)
+    wall = pick(record, ("wall_clock_ms", "elapsed_ms", "duration_ms", "latency_ms"))
+    if wall is not None:
+        fields["wall_clock_ms"] = as_number(wall)
+    else:
+        wall_seconds = pick(record, ("wall_clock_seconds", "elapsed_seconds", "duration_seconds", "latency_seconds"))
+        if wall_seconds is not None:
+            fields["wall_clock_ms"] = round(as_number(wall_seconds) * 1000.0, 3)
+
+    status_value = pick(record, ("http_status", "status_code"))
+    if status_value is not None and not isinstance(status_value, bool):
+        if isinstance(status_value, int) or (isinstance(status_value, str) and status_value.strip().isdigit()):
+            fields["http_status"] = max(0, min(599, int(status_value)))
+    elif isinstance(record.get("status"), int) and not isinstance(record.get("status"), bool):
+        fields["http_status"] = max(0, min(599, int(record["status"])))
+
+    for key in ("tool_call_valid", "tool_valid", "schema_valid"):
+        if key in record:
+            parsed = as_bool(record[key])
+            if parsed is not None:
+                fields["tool_call_valid"] = parsed
+                break
+    reason_text = " ".join(str(value or "").lower() for value in (
+        record.get("reason"), record.get("failure_class"), record.get("termination")))
+    if any(token in reason_text for token in ("malformed_tool", "invalid_tool", "tool_argument")):
+        fields["tool_call_valid"] = False
+
+    retry = as_bool(pick(record, ("retry_or_compaction", "retried", "compaction", "compacted")))
+    retry_count = as_int(pick(record, ("retry_count", "retries", "compaction_count")), default=0)
+    attempt = as_int(record.get("attempt"), default=0)
+    reasoning_exhausted = as_bool(record.get("reasoning_budget_exhausted"))
+    termination = str(record.get("termination") or record.get("finish_reason") or "").lower()
+    event_lower = event.lower()
+    computed_retry = bool(
+        (retry is True) or retry_count > 0 or attempt > 1
+        or reasoning_exhausted is True
+        or "reasoning_budget" in termination
+        or "length" in termination
+        or "compact" in event_lower
+    )
+    if retry is not None or retry_count or attempt or reasoning_exhausted is not None or termination or event:
+        fields["retry_or_compaction"] = computed_retry
+
+    bucket = record.get("workload_bucket")
+    if isinstance(bucket, str) and bucket in WORKLOAD_BUCKETS:
+        fields["workload_bucket"] = bucket
+    explicit_category = pick(record, ("task_category", "task_class", "capability"))
+    if isinstance(explicit_category, str):
+        lowered = explicit_category.strip().lower()
+        if any(marker == lowered or lowered.startswith(marker + ".") for marker in DEEP_MARKERS):
+            fields["_deep_marker"] = True
+
+    if event == "worker_selected":
+        if as_bool(record.get("thinking")) is True:
+            fields["_deep_marker"] = True
+    if event == "admission_rejected":
+        fields["http_status"] = status_from_failure(record.get("failure_class"), event) or 429
+        fields["retry_or_compaction"] = True
+    elif event == "response_rejected":
+        fields["http_status"] = status_from_failure(record.get("failure_class"), event) or 502
+        if "malformed" in reason_text or "invalid_tool" in reason_text:
+            fields["tool_call_valid"] = False
+            fields["retry_or_compaction"] = True
+    elif event == "routing_rejected":
+        fields["http_status"] = status_from_failure(record.get("failure_class"), event) or 400
+    elif event == "request_cancelled":
+        fields["http_status"] = 499
+        fields["retry_or_compaction"] = True
+    elif event == "saturation_fallback":
+        fields["retry_or_compaction"] = True
+    elif event == "response_validated":
+        fields.setdefault("http_status", 200)
+    _ = details  # never copy arbitrary detail payloads (may contain provider bodies)
+    return fields
+
+
+def infer_bucket(record: dict[str, Any]) -> str:
+    if record.get("workload_bucket") in WORKLOAD_BUCKETS:
+        return str(record["workload_bucket"])
+    if record.get("_deep_marker") or as_int(record.get("reasoning_tokens")) > 0:
+        return "deep_reasoning"
+    if record.get("selected_pool") == "deep":
+        return "deep_reasoning"
+    prompt = as_int(record.get("prompt_tokens"))
+    if prompt > 32768:
+        return "long_context"
+    if prompt > 4096:
+        return "medium_edit"
+    return "short_nav"
+
+
+def finalize_record(raw: dict[str, Any], *, spec_worker: dict[str, Any] | None) -> dict[str, Any]:
+    request_id = safe_text(raw.get("request_id"))
+    worker = safe_text(raw.get("selected_worker"))
+    pool = safe_text(raw.get("selected_pool"))
+    model_alias = safe_text(raw.get("model_alias"))
+    if spec_worker is not None:
+        if model_alias == "unknown" and isinstance(spec_worker.get("public_model_id"), str):
+            model_alias = safe_text(spec_worker["public_model_id"])
+        if pool == "unknown" and isinstance(spec_worker.get("pool"), str):
+            pool = safe_text(spec_worker["pool"])
+    record = {
+        "request_id": request_id,
+        "session_id": hashed_session(raw.get("_session_raw"), request_id),
+        "model_alias": model_alias,
+        "selected_pool": pool,
+        "selected_worker": worker,
+        "prompt_tokens": as_int(raw.get("prompt_tokens")),
+        "completion_tokens": as_int(raw.get("completion_tokens")),
+        "reasoning_tokens": as_int(raw.get("reasoning_tokens")),
+        "ttft_ms": round(as_number(raw.get("ttft_ms")), 3),
+        "wall_clock_ms": round(as_number(raw.get("wall_clock_ms")), 3),
+        "http_status": max(0, min(599, as_int(raw.get("http_status")))),
+        "tool_call_valid": True if raw.get("tool_call_valid") is None else bool(raw.get("tool_call_valid")),
+        "retry_or_compaction": bool(raw.get("retry_or_compaction", False)),
+        "workload_bucket": infer_bucket(raw),
+    }
+    return record
+
+
+def merge_evidence_line(states: dict[str, dict[str, Any]], record: dict[str, Any]) -> None:
+    fields = extract_fields(record)
+    request_id = fields.get("request_id")
+    if not request_id:
+        return
+    state = states.setdefault(request_id, {"request_id": request_id})
+    for key, value in fields.items():
+        if key == "request_id":
+            continue
+        if key in ("_deep_marker", "_session_raw"):
+            if value:
+                state[key] = value
+        elif value not in (None, "", "unknown"):
+            state[key] = value
+        elif key not in state:
+            state[key] = value
+
+
+def parse_evidence(path: Path | None) -> tuple[dict[str, dict[str, Any]], str | None]:
+    states: dict[str, dict[str, Any]] = {}
+    if path is None:
+        return states, None
+    if not path.is_file():
+        raise SystemExit(f"evidence jsonl not found: {path}")
+    data = path.read_bytes()
+    digest = sha256_bytes(data)
+    for raw_line in data.decode("utf-8", "replace").splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(record, dict):
+            merge_evidence_line(states, record)
+    return states, digest
+
+
+def _nexus_session_records(doc: dict[str, Any], rel_path: str) -> list[dict[str, Any]]:
+    """Extract structural metadata from a Nexus Code session document without retaining message content."""
+    session_raw = pick(doc, ("sessionId", "session_id", "taskId", "task_id", "id"))
+    session_key = str(session_raw) if session_raw else rel_path
+    token_stats = doc.get("tokenStats") if isinstance(doc.get("tokenStats"), dict) else {}
+    messages = doc.get("messages") if isinstance(doc.get("messages"), list) else []
+    tool_valid = True
+    assistant_turns = 0
+    for message in messages:
+        if not isinstance(message, dict) or message.get("role") != "assistant":
+            continue
+        assistant_turns += 1
+        calls = message.get("tool_calls")
+        if isinstance(calls, str):
+            try:
+                calls = json.loads(calls)
+            except ValueError:
+                tool_valid = False
+                continue
+        if isinstance(calls, list):
+            for call in calls:
+                if not isinstance(call, dict):
+                    tool_valid = False
+                    continue
+                function = call.get("function") if isinstance(call.get("function"), dict) else call
+                arguments = function.get("arguments") if isinstance(function, dict) else None
+                if isinstance(arguments, str):
+                    try:
+                        parsed = json.loads(arguments)
+                    except ValueError:
+                        tool_valid = False
+                        continue
+                    if not isinstance(parsed, dict):
+                        tool_valid = False
+                elif arguments is not None and not isinstance(arguments, dict):
+                    tool_valid = False
+    last_turn = doc.get("lastTurn") if isinstance(doc.get("lastTurn"), dict) else {}
+    outcome = str(last_turn.get("outcome") or doc.get("status") or "").lower()
+    reason = str(last_turn.get("reason") or "")
+    retry = any(token in reason.lower() for token in ("retry", "compact", "truncat", "length"))
+    status = 200 if outcome in {"success", "completed", "complete", "pass", "passed", "ok", "done"} else 503
+    request_id = safe_text(pick(doc, ("taskId", "task_id", "sessionId", "session_id", "id")), default="unknown")
+    if request_id == "unknown":
+        request_id = "flight-" + sha256_bytes(rel_path.encode("utf-8"))[:16]
+    wall_ms = 0.0
+    try:
+        from datetime import datetime
+        created = doc.get("createdAt")
+        updated = doc.get("updatedAt")
+        if isinstance(created, str) and isinstance(updated, str):
+            delta = (datetime.fromisoformat(updated.replace("Z", "+00:00"))
+                     - datetime.fromisoformat(created.replace("Z", "+00:00"))).total_seconds()
+            if delta > 0:
+                wall_ms = delta * 1000.0
+    except Exception:
+        wall_ms = 0.0
+    record: dict[str, Any] = {
+        "request_id": request_id,
+        "_session_raw": session_key,
+        "model_alias": safe_text(doc.get("model")),
+        "selected_pool": "unknown",
+        "selected_worker": "unknown",
+        "prompt_tokens": as_int(token_stats.get("prompt")),
+        "completion_tokens": as_int(token_stats.get("completion")),
+        "reasoning_tokens": as_int(token_stats.get("reasoning")),
+        "ttft_ms": 0.0,
+        "wall_clock_ms": wall_ms,
+        "http_status": status,
+        "tool_call_valid": tool_valid,
+        "retry_or_compaction": retry or assistant_turns > 2 and outcome not in {"success", "completed", "ok"},
+    }
+    return [record]
+
+
+def _flatten_document(doc: Any, rel_path: str) -> list[dict[str, Any]]:
+    if isinstance(doc, list):
+        out: list[dict[str, Any]] = []
+        for index, item in enumerate(doc):
+            if isinstance(item, dict):
+                if "request_id" not in item and not any(k in item for k in ("messages", "events", "turns", "records")):
+                    item = {**item, "request_id": f"flight-{sha256_bytes((rel_path + ':' + str(index)).encode())[:16]}"}
+                out.extend(_flatten_document(item, f"{rel_path}#{index}"))
+        return out
+    if not isinstance(doc, dict):
+        return []
+    if "tokenStats" in doc or ("messages" in doc and "sessionId" in doc):
+        return _nexus_session_records(doc, rel_path)
+    for key in ("events", "records", "turns", "sessions"):
+        if isinstance(doc.get(key), list):
+            out = []
+            base_keys = {k: v for k, v in doc.items() if k not in {"events", "records", "turns", "sessions"}}
+            for index, item in enumerate(doc[key]):
+                if isinstance(item, dict):
+                    merged = {**base_keys, **item}
+                    merged.setdefault("request_id", f"flight-{sha256_bytes((rel_path + ':' + str(index)).encode())[:16]}")
+                    out.extend(_flatten_document(merged, f"{rel_path}#{index}"))
+            return out
+    fields = extract_fields(doc)
+    if fields.get("request_id"):
+        return [fields]
+    # Generic turn/session records without an explicit id get a deterministic, content-free id.
+    fields["request_id"] = "flight-" + sha256_bytes(rel_path.encode("utf-8"))[:16]
+    return [fields]
+
+
+def parse_flightlogs(directory: Path | None) -> tuple[list[dict[str, Any]], int, str | None]:
+    records: list[dict[str, Any]] = []
+    if directory is None:
+        return records, 0, None
+    if not directory.exists() or not directory.is_dir():
+        print(f"warning: flightlog directory not found or not a directory: {directory}", file=sys.stderr)
+        return records, 0, None
+    files = sorted(path for path in directory.rglob("*")
+                   if path.is_file() and not path.is_symlink()
+                   and path.suffix.lower() in {".json", ".jsonl", ".ndjson"})
+    digest = hashlib.sha256()
+    for path in files:
+        rel = path.relative_to(directory).as_posix()
+        try:
+            data = path.read_bytes()
+        except OSError:
+            continue
+        digest.update(rel.encode("utf-8") + b"\0" + data + b"\0")
+        documents: list[Any] = []
+        if path.suffix.lower() in {".jsonl", ".ndjson"}:
+            for line in data.decode("utf-8", "replace").splitlines():
+                if line.strip():
+                    try:
+                        documents.append(json.loads(line))
+                    except ValueError:
+                        continue
+        else:
+            try:
+                documents.append(json.loads(data.decode("utf-8", "replace")))
+            except ValueError:
+                documents = []
+        for doc in documents:
+            for item in _flatten_document(doc, rel):
+                if "request_id" not in item:
+                    item["request_id"] = "flight-" + sha256_bytes((rel + ":" + str(len(records))).encode())[:16]
+                records.append(item)
+    return records, len(files), digest.hexdigest() if files else None
+
+
+def percentile(values: list[float], quantile: float) -> float:
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    index = min(len(ordered) - 1, max(0, int(math.ceil(quantile * len(ordered))) - 1))
+    return float(ordered[index])
+
+
+def record_accepted(record: dict[str, Any]) -> bool:
+    return int(record["http_status"]) == 200 and bool(record["tool_call_valid"])
+
+
+def retry_units(record: dict[str, Any]) -> int:
+    """Penalty units: retry/compaction, 429/503 admission rejection, or malformed tool call."""
+    units = 0
+    if record["retry_or_compaction"]:
+        units += 1
+    if int(record["http_status"]) in (429, 503):
+        units += 1
+    if not record["tool_call_valid"]:
+        units += 1
+    return units
+
+
+def group_stats(records: list[dict[str, Any]]) -> dict[str, Any]:
+    count = len(records)
+    accepted = sum(1 for record in records if record_accepted(record))
+    first_pass = sum(1 for record in records if record_accepted(record) and not record["retry_or_compaction"])
+    walls = [float(record["wall_clock_ms"]) for record in records]
+    penalty_units = sum(retry_units(record) for record in records)
+    retry_event_count = sum(1 for record in records if retry_units(record) > 0)
+    numerator = sum(1.0 for record in records if record_accepted(record) and record["tool_call_valid"])
+    denominator = sum(
+        float(record["wall_clock_ms"]) / 1000.0
+        + LAMBDA_RETRY_SECONDS * retry_units(record)
+        + LAMBDA_ENERGY * 0.0
+        + LAMBDA_THERMAL * 0.0
+        for record in records
+    )
+    return {
+        "request_count": count,
+        "accepted_count": accepted,
+        "accept_rate": round(accepted / count, 6) if count else 0.0,
+        "first_pass_accept_rate": round(first_pass / count, 6) if count else 0.0,
+        "wall_clock_p50_ms": round(percentile(walls, 0.50), 3),
+        "wall_clock_p95_ms": round(percentile(walls, 0.95), 3),
+        "retry_penalty": round(penalty_units / count, 6) if count else 0.0,
+        "retry_event_count": retry_event_count,
+        "accepted_task_efficiency": round(numerator / denominator, 6) if denominator > 0 else 0.0,
+    }
+
+
+def build_baseline(records: list[dict[str, Any]]) -> dict[str, Any]:
+    pools: dict[str, list[dict[str, Any]]] = {}
+    workloads: dict[str, list[dict[str, Any]]] = {}
+    for record in records:
+        pools.setdefault(str(record["selected_pool"]), []).append(record)
+        workloads.setdefault(str(record["workload_bucket"]), []).append(record)
+    return {
+        "objective_parameters": {
+            "lambda_retry_seconds": LAMBDA_RETRY_SECONDS,
+            "lambda_energy": LAMBDA_ENERGY,
+            "lambda_thermal": LAMBDA_THERMAL,
+        },
+        "overall": group_stats(records),
+        "by_pool": {pool: group_stats(items) for pool, items in sorted(pools.items())},
+        "by_workload": {bucket: group_stats(items) for bucket, items in sorted(workloads.items())},
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--evidence-jsonl", type=Path, default=None)
+    parser.add_argument("--flightlog-dir", type=Path, default=None)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--max-records", type=int, default=500)
+    parser.add_argument("--spec", type=Path, default=DEFAULT_SPEC, help=argparse.SUPPRESS)
+    args = parser.parse_args(argv)
+    if args.max_records < 1:
+        parser.error("--max-records must be >= 1")
+    if args.evidence_jsonl is None and args.flightlog_dir is None:
+        parser.error("at least one of --evidence-jsonl or --flightlog-dir is required")
+
+    _spec, spec_digest, release_digest, worker_map = load_spec(args.spec)
+    evidence_states, evidence_digest = parse_evidence(args.evidence_jsonl)
+    flight_records, flight_file_count, flight_digest = parse_flightlogs(args.flightlog_dir)
+
+    combined_states: dict[str, dict[str, Any]] = dict(evidence_states)
+    for index, item in enumerate(flight_records):
+        request_id = safe_text(item.get("request_id"))
+        if request_id == "unknown":
+            request_id = "flight-" + sha256_bytes(f"{index}:{canonical_json(item)}".encode())[:16]
+        item = {**item, "request_id": request_id}
+        existing = combined_states.get(request_id)
+        if existing is None:
+            combined_states[request_id] = item
+        else:
+            for key, value in item.items():
+                if key in ("_deep_marker", "_session_raw"):
+                    if value:
+                        existing[key] = value
+                elif existing.get(key) in (None, "", "unknown", 0, False) and value not in (None, "", "unknown"):
+                    existing[key] = value
+
+    records = []
+    for state in combined_states.values():
+        worker_spec = worker_map.get(str(state.get("selected_worker", "")))
+        records.append(finalize_record(state, spec_worker=worker_spec))
+    records.sort(key=lambda item: (
+        item["request_id"], item["session_id"], item["selected_pool"], item["selected_worker"],
+        item["workload_bucket"], item["http_status"], item["prompt_tokens"], item["wall_clock_ms"],
+    ))
+    records = records[: args.max_records]
+
+    corpus = {
+        "schema_version": "1.0.0",
+        "spec_digest": spec_digest,
+        "release_manifest_digest": release_digest,
+        "source": {
+            "evidence_jsonl_sha256": evidence_digest,
+            "flightlog_file_count": flight_file_count,
+            "flightlog_sha256": flight_digest,
+            "max_records": args.max_records,
+        },
+        "records": records,
+        "baseline_e_task": build_baseline(records),
+        "summary": {
+            "record_count": len(records),
+            "accepted_count": sum(1 for record in records if record_accepted(record)),
+            "first_pass_accepted_count": sum(
+                1 for record in records if record_accepted(record) and not record["retry_or_compaction"]),
+            "pools": sorted({record["selected_pool"] for record in records}),
+            "workload_buckets": {
+                bucket: sum(1 for record in records if record["workload_bucket"] == bucket)
+                for bucket in sorted({record["workload_bucket"] for record in records})
+            },
+        },
+    }
+    schema = json.loads(CORPUS_SCHEMA.read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator.check_schema(schema)
+    errors = sorted(jsonschema.Draft202012Validator(schema).iter_errors(corpus), key=lambda e: list(e.path))
+    if errors:
+        print("corpus failed schema validation: " + "; ".join(error.message for error in errors), file=sys.stderr)
+        return 1
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(corpus, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "out": str(args.out),
+        "records": len(records),
+        "accepted_task_efficiency": corpus["baseline_e_task"]["overall"]["accepted_task_efficiency"],
+    }, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
