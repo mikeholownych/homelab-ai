@@ -97,7 +97,8 @@ def test_t5820_minicpm5_is_gpu0_only_and_routed_explicitly():
     assert worker["context"] == 131072
     assert "--device" in worker["args"] and "--parallel" in worker["args"]
     assert worker["args"][worker["args"].index("--parallel") + 1] == "2"
-    assert worker["args"][worker["args"].index("-fa") + 1] == "off"
+    # -fa must remain on: non-flash attention at -c 131072 --parallel 2 exceeds the 32 GB B65 VRAM.
+    assert worker["args"][worker["args"].index("-fa") + 1] == "on"
     assert host["llama_cpp_container_image"] == "ghcr.io/ggml-org/llama.cpp"
     assert host["llama_cpp_container_digest"] == "sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68"
     assert worker["image_ref"] == (
