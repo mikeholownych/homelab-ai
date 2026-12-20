@@ -1,0 +1,39 @@
+=== CAIS requalification batch 20261219T211746Z ===
+batch_dir=evaluations/cais/results/batch-20261219T211746Z
+lease acquired for ai-5820-01 (owner redacted, ttl=7200s)
+lease acquired for ai-ms-s1-max-01 (owner redacted, ttl=7200s)
+=== [2026-12-19T21:17:49Z] worker=ai-5820-01/b0-live-strata-deep-worker alias=engineering/deep capability=coding.routine ===
+lease renewed for ai-5820-01 (owner redacted, ttl=7200s)
+lease renewed for ai-ms-s1-max-01 (owner redacted, ttl=7200s)
+rep0 T01-pagination           pass
+rep0 T02-money                fail
+rep0 T03-cache-collision      pass
+rep0 T04-dry-run              pass
+rep0 T05-iterative-tree       pass
+rep0 T06-api-rename           pass
+rep0 T07-parse-duration       fail
+rep0 T08-safe-join            pass
+rep0 T09-token-bucket         pass
+rep0 T10-sqlite-migration     pass
+rep0 T11-test-generation      fail
+rep0 T12-nested-config        pass
+rep1 T01-pagination           pass
+rep1 T02-money                fail
+rep1 T03-cache-collision      pass
+rep1 T04-dry-run              pass
+rep1 T05-iterative-tree       pass
+rep1 T06-api-rename           pass
+rep1 T07-parse-duration       pass
+rep1 T08-safe-join            pass
+rep1 T09-token-bucket         pass
+rep1 T10-sqlite-migration     pass
+rep1 T11-test-generation      fail
+rep1 T12-nested-config        pass
+BUNDLE evaluations/cais/results/batch-20261219T211746Z/coding.routine-935587187e4b-20261219T211750Z.json
+{"bundle": "coding.routine-935587187e4b-20261219T211750Z", "trials": 24, "mismatches": []}
+RESULT worker=ai-5820-01/b0-live-strata-deep-worker capability=coding.routine status=PASS bundle=evaluations/cais/results/batch-20261219T211746Z/coding.routine-935587187e4b-20261219T211750Z.json
+=== Batch summary ===
+successful=1 failed=0 batch_dir=evaluations/cais/results/batch-20261219T211746Z
+=== Human review commands (cais_cli assess/grant are NOT executed automatically) ===
+.venv/bin/python -m orchestrator_runtime.cais_cli assess inventory/production/cais --bundle evaluations/cais/results/batch-20261219T211746Z/coding.routine-935587187e4b-20261219T211750Z.json
+.venv/bin/python -m orchestrator_runtime.cais_cli grant inventory/production/cais --bundle evaluations/cais/results/batch-20261219T211746Z/coding.routine-935587187e4b-20261219T211750Z.json --authority mike

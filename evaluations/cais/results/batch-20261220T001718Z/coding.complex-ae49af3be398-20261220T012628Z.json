@@ -1,0 +1,442 @@
+{
+ "capability": "coding.complex",
+ "capability_version": 1,
+ "context_envelope": 26210,
+ "executor": {
+  "git_commit": "c95640bf2108b702c9de1efab99c81e9f7c5fc0c",
+  "host": "mike-dev",
+  "id": "evaluations/cais/run_qualification.py",
+  "sha256": "9d3121af0e35c70940a145f369b452e7155f42a36119fe28530c258e032b7105"
+ },
+ "finished_at": "2026-12-20T02:24:29.108337+00:00",
+ "independence": "internal",
+ "independence_basis": "in-repo engx corpus with hidden pytest oracles; graded under bubblewrap; re-scorable",
+ "observed_serving": {
+  "after": {
+   "artifact_digest": "sha256:ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
+   "capacity_source": "observed",
+   "engine": "llama.cpp",
+   "engine_version": "b13209-a48159cd9",
+   "model_id": "MiniCPM5-15B-A2.5B-Q8_0",
+   "pool": "minicpm5",
+   "quantization": "Q8_0",
+   "role": "production",
+   "worker_id": "b0-live-minicpm5-gpu0"
+  },
+  "alias": "engineering/minicpm5",
+  "alias_reasoning": {
+   "budget": 4096,
+   "mode": "on"
+  },
+  "before": {
+   "artifact_digest": "sha256:ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
+   "capacity_source": "observed",
+   "engine": "llama.cpp",
+   "engine_version": "b13209-a48159cd9",
+   "model_id": "MiniCPM5-15B-A2.5B-Q8_0",
+   "pool": "minicpm5",
+   "quantization": "Q8_0",
+   "role": "production",
+   "worker_id": "b0-live-minicpm5-gpu0"
+  },
+  "gateway": "https://10.0.8.5:8443"
+ },
+ "profile": {
+  "artifact_digest": "sha256:ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
+  "engine": "llama.cpp-sycl",
+  "hardware_class": null,
+  "model_id": "MiniCPM5-15B-A2.5B-Q8_0",
+  "reasoning_budget": 4096,
+  "runtime_image_digest": "sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
+  "topology": null
+ },
+ "profile_digest": "sha256:d6b97d0b511e7f47cf4398f5203e9516dab758dec00fd699c72380002de3b336",
+ "reasoning": {
+  "answer_allowance": 8192,
+  "budget": 4096,
+  "mode": "on"
+ },
+ "run_id": "coding.complex-ae49af3be398-20261220T012628Z",
+ "sampling": {
+  "infra_retry_policy": {
+   "pause_seconds": 65,
+   "retries": 2
+  },
+  "note": "temperature 0; repeats are correlated, the task is the unit",
+  "response_cache": "bypass",
+  "seed": null,
+  "temperature": 0
+ },
+ "schema": "cais-evidence-bundle/v1",
+ "started_at": "2026-12-20T01:26:28.345738+00:00",
+ "suite": {
+  "corpus_digest": "04099f85c9e5c725",
+  "id": "engx-hard",
+  "max_attempts": 3,
+  "max_tokens": 8192,
+  "tasks": [
+   "H01-semver-range",
+   "H02-cron-next",
+   "H03-json-patch",
+   "H04-build-order",
+   "H05-retry",
+   "H06-allocate",
+   "H07-sqlite-rebuild",
+   "H08-glob",
+   "H09-ledger-root-cause",
+   "H10-perf-report"
+  ],
+  "temperature": 0,
+  "version": "04099f85c9e5c725-a3-t8192"
+ },
+ "trials": [
+  {
+   "attempts": 3,
+   "final_files": {
+    "semver.py": "import re\n\n_VERSION_RE = re.compile(\n    r\"^(?P<major>0|[1-9]\\d*)\\.(?P<minor>0|[1-9]\\d*)\\.(?P<patch>0|[1-9]\\d*)\"\n    r\"(?:-(?P<prerelease>(?:0|[1-9]\\d*|\\d*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[A-Za-z-][0-9A-Za-z-]*))*))?$\"\n)\n\n_CMP_RE = re.compile(\n    r\"^(?P<op>==|>=|<=|>|<|\\^|~)?(?P<version>(?P<major>0|[1-9]\\d*)\\.(?P<minor>0|[1-9]\\d*)\\.(?P<patch>0|[1-9]\\d*)\"\n    r\"(?:-(?P<prerelease>(?:0|[1-9]\\d*|\\d*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[A-Za-z-][0-9A-Za-z-]*))*))?)$\"\n)\n\n\ndef _parse_version(s):\n    m = _VERSION_RE.match(s)\n    if not m:\n        raise ValueError(f\"invalid version: {s!r}\")\n    major = int(m.group(\"major\"))\n    minor = int(m.group(\"minor\"))\n    patch = int(m.group(\"patch\"))\n    prerelease = m.group(\"prerelease\")\n    prerelease_ids = None\n    if prerelease is not None:\n        prerelease_ids = tuple(prerelease.split(\".\"))\n    return major, minor, patch, prerelease_ids\n\n\ndef _cmp_ident(a, b):\n    a_num = a.isdigit()\n    b_num = b.isdigit()\n    if a_num and b_num:\n        ai, bi = int(a), int(b)\n        return (ai > bi) - (ai < bi)\n    if a_num:\n        return -1\n    if b_num:\n        return 1\n    return (a > b) - (a < b)\n\n\ndef _cmp_version(a, b):\n    am, an, ap, apre = a\n    bm, bn, bp, bpre = b\n    if am != bm:\n        return (am > bm) - (am < bm)\n    if an != bn:\n        return (an > bn) - (an < bn)\n    if ap != bp:\n        return (ap > bp) - (ap < bp)\n    if (apre is None) != (bpre is None):\n        return -1 if apre is None else 1\n    if apre is None and bpre is None:\n        return 0\n    if apre is None:\n        return 1\n    if bpre is None:\n        return -1\n    if len(apre) != len(bpre):\n        return -1 if len(apre) < len(bpre) else 1\n    for x, y in zip(apre, bpre):\n        c = _cmp_ident(x, y)\n        if c:\n            return c\n    return 0\n\n\ndef _parse_range(rng):\n    sets = []\n    for raw_set in rng.split(\"||\"):\n        raw_set = raw_set.strip()\n        if not raw_set:\n            raise ValueError(\"empty range set\")\n        set_comparators = []\n        for raw_cmp in raw_set.split():\n            m = _CMP_RE.match(raw_cmp)\n            if not m:\n                raise ValueError(f\"invalid comparator: {raw_cmp!r}\")\n            op = m.group(\"op\") or \"=\"\n            version = m.group(\"version\")\n            set_comparators.append((op, version))\n        sets.append(set_comparators)\n    return sets\n\n\ndef _less_than_next_major(version, cmp):\n    vmaj = version[0]\n    cmaj = cmp[0]\n    return vmaj < cmaj + 1\n\n\ndef _less_than_next_minor(version, cmp):\n    vmaj, vmin = version[0], version[1]\n    cmaj, cmin = cmp[0], cmp[1]\n    if vmaj != cmaj:\n        return vmaj < cmaj\n    return vmin < cmin + 1\n\n\ndef _satisfies_set(version, set_comparators):\n    for op, cmp_version in set_comparators:\n        cmp = _parse_version(cmp_version)\n        c = _cmp_version(version, cmp)\n        if op == \"=\":\n            ok = c == 0\n        elif op == \">\":\n            ok = c > 0\n        elif op == \">=\":\n            ok = c >= 0\n        elif op == \"<\":\n            ok = c < 0\n        elif op == \"<=\":\n            ok = c <= 0\n        elif op == \"^\":\n            ok = c >= 0 and _less_than_next_major(version, cmp)\n        elif op == \"~\":\n            ok = c >= 0 and _less_than_next_minor(version, cmp)\n        else:\n            raise ValueError(f\"unknown operator: {op!r}\")\n        if not ok:\n            return False\n    return True\n\n\ndef satisfies(version, rng):\n    \"\"\"Return True if `version` satisfies the range `rng`, else False.\n\n    Versions are \"MAJOR.MINOR.PATCH\" optionally followed by \"-PRERELEASE\", where PRERELEASE is one or more\n    dot-separated identifiers made of [0-9A-Za-z-]. MAJOR, MINOR, PATCH and purely numeric prerelease identifiers\n    are non-negative integers without leading zeros (\"0\" is fine). Build metadata (\"+...\") is not allowed.\n    An invalid version or range raises ValueError; the WHOLE range is validated even if an earlier part matches.\n\n    Precedence (SemVer 2.0.0): compare MAJOR, MINOR, PATCH numerically. A version with a prerelease is lower than\n    the same version without one. Prerelease identifiers are compared left to right: numeric ones numerically,\n    alphanumeric ones in ASCII order, numeric always lower than alphanumeric, and if all shared identifiers are\n    equal the version with fewer identifiers is lower.\n\n    Range grammar: one or more comparator sets separated by \"||\" (whitespace around \"||\" is ignored). The range\n    is satisfied if ANY set is satisfied. A set is one or more comparators separated by whitespace; it is\n    satisfied if ALL its comparators are. An empty set (e.g. \"1.0.0 ||\") is invalid. Comparators, with no\n    whitespace between operator and version:\n        \"V\" or \"=V\"   equal to V\n        \">V\" \">=V\" \"<V\" \"<=V\"\n        \"^V\"          >=V and below the next \"significant\" version: < (MAJOR+1).0.0 if MAJOR > 0,\n                      else < 0.(MINOR+1).0 if MINOR > 0, else < 0.0.(PATCH+1)\n        \"~V\"          >=V and < MAJOR.(MINOR+1).0\n\n    Prerelease rule: a version that HAS a prerelease satisfies a set only if, in addition, some comparator in that\n    set names a version with the same MAJOR.MINOR.PATCH that also has a prerelease (for ^V and ~V the named\n    version is V). Versions without a prerelease are not affected by this rule.\n    \"\"\"\n    version = _parse_version(version)\n    sets = _parse_range(rng)\n    for set_comparators in sets:\n        if not _satisfies_set(version, set_comparators):\n            continue\n        if version[3] is not None:\n            if not any(\n                version[0] == _parse_version(cmp_version)[0]\n                and version[1] == _parse_version(cmp_version)[1]\n                and version[2] == _parse_version(cmp_version)[2]\n                and _parse_version(cmp_version)[3] is not None\n                for _, cmp_version in set_comparators\n            ):\n                continue\n        return True\n    return False\n"
+   },
+   "final_files_sha256": "e3f6af841ded18b4cf346ea181205ab48d3c5b70d0361aeca4901d056c13c119",
+   "infra_retries": 0,
+   "latency_ms": 314101.1,
+   "max_context_tokens": 22838,
+   "outcome": "fail",
+   "repeat": 0,
+   "task_id": "H01-semver-range",
+   "terminations": [
+    "output_limit",
+    "stop",
+    "stop"
+   ],
+   "tokens": 47929,
+   "ttft_ms": 790.7
+  },
+  {
+   "attempts": 3,
+   "final_files": {
+    "cron.py": "from datetime import datetime, timedelta\n\n\ndef next_fire(expr, after):\n    \"\"\"Return the first naive datetime STRICTLY after `after` (a naive datetime) that matches cron expression `expr`.\n    Results always have second == 0 and microsecond == 0.\n\n    `expr` has exactly 5 whitespace-separated fields: minute (0-59), hour (0-23), day-of-month (1-31),\n    month (1-12), day-of-week (0-7, where both 0 and 7 mean Sunday, 1 = Monday ... 6 = Saturday).\n    Each field is a comma-separated list of items. An item is \"*\" (the whole field range), \"N\", or \"A-B\" (A <= B),\n    optionally followed by \"/S\" (S >= 1): take every S-th value of the item starting at its first value.\n    \"*/S\" starts at the field minimum and \"N/S\" means N through the field maximum in steps of S.\n\n    Day matching: a field is \"unrestricted\" only if it is exactly \"*\". If both day-of-month and day-of-week are\n    restricted, a day matches when EITHER matches; otherwise both must match.\n\n    Empty items, out-of-range values, A > B, S < 1, non-digit characters, or a wrong number of fields raise\n    ValueError. If the expression has no match within 3000 days after `after` (e.g. \"0 0 30 2 *\"), raise ValueError.\n    \"\"\"\n    fields = expr.split()\n    if len(fields) != 5:\n        raise ValueError(\"cron expression must have exactly 5 fields\")\n\n    ranges = [\n        (0, 59),   # minute\n        (0, 23),   # hour\n        (1, 31),   # day of month\n        (1, 12),   # month\n        (0, 7),    # day of week\n    ]\n\n    def parse_field(field, lo, hi):\n        items = field.split(\",\")\n        result = []\n        for item in items:\n            if item == \"*\":\n                result.append((\"*\", None, None))\n                continue\n            step = None\n            if \"/\" in item:\n                base, step_str = item.split(\"/\", 1)\n                if not step_str.isdigit() or int(step_str) < 1:\n                    raise ValueError(\"invalid step\")\n                step = int(step_str)\n                item = base\n            if item == \"*\":\n                result.append((\"*\", None, None))\n                continue\n            if \"-\" in item:\n                parts = item.split(\"-\", 1)\n                if len(parts) != 2 or not parts[0].isdigit() or not parts[1].isdigit():\n                    raise ValueError(\"invalid range\")\n                start, end = int(parts[0]), int(parts[1])\n                if start > end:\n                    raise ValueError(\"invalid range\")\n                result.append((\"range\", start, end, step))\n            else:\n                if not item.isdigit():\n                    raise ValueError(\"invalid value\")\n                value = int(item)\n                if value < lo or value > hi:\n                    raise ValueError(\"value out of range\")\n                result.append((\"value\", value, value, step))\n        return result\n\n    parsed = []\n    for idx, field in enumerate(fields):\n        lo, hi = ranges[idx]\n        parsed.append((lo, hi, parse_field(field, lo, hi)))\n\n    def matches(value, spec):\n        kind = spec[0]\n        if kind == \"*\":\n            return True\n        if kind == \"value\":\n            _, v, _, step = spec\n            return value == v\n        if kind == \"range\":\n            _, start, end, step = spec\n            if step is None:\n                return start <= value <= end\n            return value in range(start, end + 1, step)\n        return False\n\n    def day_matches(dt, dom_spec, dow_spec):\n        dom_ok = matches(dt.day, dom_spec)\n        dow_ok = matches(dt.isoweekday() % 7, dow_spec)\n        dom_unrestricted = dom_spec[0] == \"*\"\n        dow_unrestricted = dow_spec[0] == \"*\"\n        if dom_unrestricted and dow_unrestricted:\n            return True\n        if dom_unrestricted:\n            return dow_ok\n        if dow_unrestricted:\n            return dom_ok\n        return dom_ok and dow_ok\n\n    dom_lo, dom_hi, dom_spec = parsed[2]\n    dow_lo, dow_hi, dow_spec = parsed[4]\n\n    # Start at the first minute boundary strictly after `after`.\n    current = after.replace(second=0, microsecond=0) + timedelta(seconds=1)\n\n    max_days = 3000\n    limit = after + timedelta(days=max_days)\n\n    while current <= limit:\n        minute_ok = matches(current.minute, parsed[0][2])\n        hour_ok = matches(current.hour, parsed[1][2])\n        month_ok = matches(current.month, parsed[3][2])\n        if minute_ok and hour_ok and month_ok and day_matches(current, dom_spec, dow_spec):\n            return current.replace(second=0, microsecond=0)\n        current += timedelta(minutes=1)\n\n    raise ValueError(\"no match within 3000 days\")\n"
+   },
+   "final_files_sha256": "c03f06290f836c57fd04c4bf65479b88e58dd95ab4c8a0de4660341d9421d773",
+   "infra_retries": 0,
+   "latency_ms": 71408.7,
+   "max_context_tokens": 5521,
+   "outcome": "fail",
+   "repeat": 0,
+   "task_id": "H02-cron-next",
+   "terminations": [
+    "stop",
+    "stop",
+    "stop"
+   ],
+   "tokens": 12188,
+   "ttft_ms": 808.2
+  },
+  {
+   "attempts": 3,
+   "final_files": {
+    "jsonpatch.py": "```python\nclass PatchError(ValueError):\n    pass\n\n\ndef apply_patch(doc, ops):\n    \"\"\"Apply a JSON Patch (RFC 6902 subset) to `doc` and return the resulting NEW document.\n\n    `doc` and `ops` must never be modified, and the result must share no mutable object (dict/list) with either.\n    The patch is all-or-nothing: on any error, raise PatchError.\n\n    `ops` is a list of dicts. Each has \"op\" (one of add, remove, replace, move, copy, test) and \"path\";\n    add/replace/test also need \"value\" (which may be None); move/copy also need \"from\". Missing keys are errors.\n\n    Paths are JSON Pointers: \"\" is the whole document; otherwise \"/\" followed by \"/\"-separated tokens in which\n    \"~1\" stands for \"/\" and \"~0\" for \"~\" (\"~01\" is the key \"~1\"). A \"~\" not followed by 0 or 1 is an error.\n    A token addressing a list must be a base-10 index without leading zeros (\"0\" is fine). \"-\" means \"past the\n    end of the list\" and is only allowed as the final token of an add (or of the target of move/copy).\n\n    add:     object -> set the member (replacing any existing value); list -> insert BEFORE the index\n             (index == len appends, index > len is an error). Adding at \"\" replaces the whole document.\n             The parent container must exist.\n    remove:  the target must exist. Removing \"\" is an error.\n    replace: the target must exist. Replacing \"\" replaces the whole document.\n    move:    remove the value at \"from\", then add it at \"path\". It is an error if \"path\" lies strictly inside\n             \"from\" (a proper descendant). from == path is a no-op, but \"from\" must still exist.\n    copy:    add a deep copy of the value at \"from\" at \"path\".\n    test:    the target must exist and equal \"value\". Equality is JSON equality: numbers by value (1 == 1.0),\n             booleans are never equal to numbers, objects by keys and values, lists elementwise.\n    \"\"\"\n    import copy\n\n    def parse_pointer(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def get_target(doc, tokens):\n        cur = doc\n        for token in tokens:\n            if isinstance(cur, dict):\n                if token not in cur:\n                    return None\n                cur = cur[token]\n            elif isinstance(cur, list):\n                idx = parse_index(token)\n                if idx is None or idx < 0 or idx >= len(cur):\n                    return None\n                cur = cur[idx]\n            else:\n                return None\n        return cur\n\n    def set_target(doc, tokens, value):\n        cur = doc\n        for token in tokens[:-1]:\n            if isinstance(cur, dict):\n                if token not in cur:\n                    raise PatchError(\"parent container does not exist\")\n                cur = cur[token]\n            elif isinstance(cur, list):\n                idx = parse_index(token)\n                if idx is None or idx < 0 or idx >= len(cur):\n                    raise PatchError(\"parent container does not exist\")\n                cur = cur[idx]\n            else:\n                raise PatchError(\"parent container does not exist\")\n        parent = cur\n        last = tokens[-1]\n        if isinstance(parent, dict):\n            parent[last] = value\n        elif isinstance(parent, list):\n            idx = parse_index(last)\n            if idx is None or idx < 0 or idx > len(parent):\n                raise PatchError(\"index out of range\")\n            parent.insert(idx, value)\n        else:\n            raise PatchError(\"parent container does not exist\")\n\n    def json_equal(a, b):\n        if type(a) is not type(b):\n            if isinstance(a, bool) or isinstance(b, bool):\n                return False\n            if isinstance(a, (int, float)) and isinstance(b, (int, float)):\n                return a == b\n            return False\n        if isinstance(a, dict):\n            if set(a.keys()) != set(b.keys()):\n                return False\n            return all(json_equal(a[k], b[k]) for k in a)\n        if isinstance(a, list):\n            if len(a) != len(b):\n                return False\n            return all(json_equal(x, y) for x, y in zip(a, b))\n        return a == b\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n        tokens = path[1:].split(\"/\")\n        result = []\n        for token in tokens:\n            decoded = []\n            i = 0\n            while i < len(token):\n                if token[i] == \"~\":\n                    if i + 1 >= len(token):\n                        raise PatchError(\"invalid escape in pointer\")\n                    nxt = token[i + 1]\n                    if nxt == \"0\":\n                        decoded.append(\"~\")\n                        i += 2\n                    elif nxt == \"1\":\n                        decoded.append(\"/\")\n                        i += 2\n                    else:\n                        raise PatchError(\"invalid escape in pointer\")\n                else:\n                    decoded.append(token[i])\n                    i += 1\n            result.append(\"\".join(decoded))\n        return result\n\n    def parse_index_for_add(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def parse_index_for_move_copy(token):\n        if token == \"-\":\n            return None\n        if not token.isdigit():\n            raise PatchError(\"invalid index\")\n        if len(token) > 1 and token[0] == \"0\":\n            raise PatchError(\"invalid index\")\n        return int(token)\n\n    def path_to_tokens(path):\n        if path == \"\":\n            return []\n"
+   },
+   "final_files_sha256": "7218a33325977bd232589d1f793729bfd38ae1d00ae03b220e36198fa5e0bbce",
+   "infra_retries": 0,
+   "latency_ms": 367981.5,
+   "max_context_tokens": 26210,
+   "outcome": "fail",
+   "repeat": 0,
+   "task_id": "H03-json-patch",
+   "terminations": [
+    "output_limit",
+    "output_limit",
+    "output_limit"
+   ],
+   "tokens": 52911,
+   "ttft_ms": 821.6
+  },
+  {
+   "attempts": 2,
+   "final_files": {
+    "graph.py": "class CycleError(Exception):\n    def __init__(self, cycle):\n        super().__init__(\"dependency cycle: \" + \" -> \".join(cycle))\n        self.cycle = cycle\n\n\ndef build_order(deps):\n    \"\"\"`deps` maps each target (str) to an iterable of targets it depends on (duplicates allowed). Targets that only\n    appear as dependencies are leaves. Return a list of ALL targets in which every target comes after all of its\n    dependencies. Whenever several targets are ready, the lexicographically smallest is placed first, so the\n    order is unique.\n\n    If the graph has a cycle (including a target depending on itself), raise CycleError(cycle) where `cycle`\n    lists the targets on the cycle: it starts with the lexicographically smallest target ON the cycle, each element\n    depends on the next one, and it ends by repeating the first element (e.g. [\"a\", \"b\", \"a\"], or [\"x\", \"x\"]).\n    Targets that merely lead into a cycle are not part of it. Inputs with cycles contain exactly one cycle.\n    `deps` must not be modified.\n    \"\"\"\n    deps = {target: list(dependencies) for target, dependencies in deps.items()}\n\n    all_targets = set(deps.keys())\n    for dependencies in deps.values():\n        all_targets.update(dependencies)\n\n    for target in all_targets:\n        if target not in deps:\n            deps[target] = []\n\n    indegree = {target: 0 for target in all_targets}\n    dependents = {target: [] for target in all_targets}\n\n    for target, dependencies in deps.items():\n        for dependency in dependencies:\n            indegree[target] += 1\n            dependents[dependency].append(target)\n\n    ready = sorted(target for target in all_targets if indegree[target] == 0)\n    order = []\n\n    while ready:\n        target = ready.pop(0)\n        order.append(target)\n        for dependent in sorted(dependents[target]):\n            indegree[dependent] -= 1\n            if indegree[dependent] == 0:\n                ready.append(dependent)\n        ready.sort()\n\n    if len(order) != len(all_targets):\n        remaining = sorted(target for target in all_targets if target not in order)\n        cycle = []\n        for start in remaining:\n            path = [start]\n            visited = set(path)\n            current = start\n            while True:\n                next_target = None\n                for dependency in deps[current]:\n                    if dependency not in order:\n                        next_target = dependency\n                        break\n                if next_target is None:\n                    break\n                if next_target in visited:\n                    cycle = path[path.index(next_target):] + [next_target]\n                    break\n                path.append(next_target)\n                visited.add(next_target)\n                current = next_target\n            if cycle:\n                break\n        raise CycleError(cycle)\n\n    return order\n"
+   },
+   "final_files_sha256": "cb4bdb1ab4a1fa04cd822d0dc9f5ca04c7469a6d4cf5dd153e55a735487ef623",
+   "infra_retries": 0,
+   "latency_ms": 18884.1,
+   "max_context_tokens": 2068,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "H04-build-order",
+   "terminations": [
+    "stop",
+    "stop"
+   ],
+   "tokens": 3360,
+   "ttft_ms": 206.3
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "client.py": "from retry import retry\n\n\ndef fetch_config(transport, *, clock=None, sleep=None):\n    \"\"\"Fetch the config, retrying only connection problems, for at most 5 calls and 10 seconds.\"\"\"\n    return retry(transport.get, attempts=5, base_delay=0.5, max_delay=4.0, retry_on=(ConnectionError,), deadline=10,\n                 clock=clock, sleep=sleep)\n",
+    "retry.py": "import time\n\n\nclass RetryError(Exception):\n    def __init__(self, attempts, last):\n        super().__init__(\"gave up after %d attempts: %r\" % (attempts, last))\n        self.attempts = attempts\n        self.last = last\n\n\ndef retry(fn, *, attempts=3, base_delay=0.1, max_delay=2.0, retry_on=(Exception,), deadline=None, clock=None, sleep=None):\n    \"\"\"Call fn() until it returns, and return its result.\n\n    - At most `attempts` calls in total; attempts < 1 raises ValueError before fn is called.\n    - Only exceptions that are instances of `retry_on` are retried. Any other exception propagates immediately,\n      unchanged (no RetryError, no sleep).\n    - Before retry number k (k = 1 before the second call, 2 before the third, ...) sleep exactly\n      min(max_delay, base_delay * 2 ** (k - 1)) seconds. Never sleep after the last allowed call.\n    - `deadline` (seconds, optional; 0 is a valid deadline) limits total time, measured with clock() from just before\n      the first call. If the time already elapsed plus the next delay would reach or exceed the deadline, give up\n      instead of sleeping.\n    - Giving up raises RetryError whose `.attempts` is the number of calls actually made and whose `.last` is the\n      last exception; the RetryError is chained to it (`raise ... from last`).\n    - `clock` and `sleep` default to time.monotonic and time.sleep.\n    \"\"\"\n    if attempts < 1:\n        raise ValueError(\"attempts must be >= 1\")\n\n    clock = clock or time.monotonic\n    sleep = sleep or time.sleep\n    start = clock()\n    last = None\n    made = 0\n\n    for k in range(attempts):\n        made += 1\n        try:\n            return fn()\n        except retry_on as e:\n            last = e\n\n        if made == attempts:\n            break\n\n        delay = min(max_delay, base_delay * 2 ** (made - 1))\n\n        if deadline is not None and clock() - start + delay >= deadline:\n            break\n\n        sleep(delay)\n\n    raise RetryError(made, last) from last\n"
+   },
+   "final_files_sha256": "77460f87ff86c38cc38d57e79ba81695475bae806a99a8167280536451e76408",
+   "infra_retries": 0,
+   "latency_ms": 9187.5,
+   "max_context_tokens": 1677,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "H05-retry",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 1677,
+   "ttft_ms": 838.7
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "money.py": "def allocate(amount, ratios):\n    \"\"\"Split the integer `amount` (cents; may be negative) into len(ratios) integer parts proportional to `ratios`,\n    returned as a list in the same order, whose sum is exactly `amount`.\n\n    Work on the magnitude |amount|: each part first gets its exact proportional share rounded toward zero. The\n    cents left over are then handed out one at a time to the parts with the largest fractional remainder of their\n    exact share; ties go to the lower index. Finally every part takes the sign of `amount`. A part whose ratio\n    is 0 always gets 0. Results must be exact for any size of amount (no floating point error).\n\n    `amount` must be an int (bool is not accepted), else TypeError. `ratios` must be a non-empty list of\n    non-negative ints (bools not accepted) with a positive sum, else ValueError.\n    \"\"\"\n    if isinstance(amount, bool) or not isinstance(amount, int):\n        raise TypeError(\"amount must be an int\")\n    if not isinstance(ratios, list) or len(ratios) == 0:\n        raise ValueError(\"ratios must be a non-empty list\")\n    for r in ratios:\n        if isinstance(r, bool) or not isinstance(r, int) or r < 0:\n            raise ValueError(\"ratios must be non-negative ints\")\n    total = sum(ratios)\n    if total <= 0:\n        raise ValueError(\"ratios must have a positive sum\")\n\n    n = len(ratios)\n    magnitude = abs(amount)\n    parts = [0] * n\n    remainders = [0] * n\n    for i, r in enumerate(ratios):\n        if r == 0:\n            continue\n        # exact share = magnitude * r / total\n        # rounded toward zero (magnitude is non-negative, so floor division)\n        share = (magnitude * r) // total\n        parts[i] = share\n        remainders[i] = (magnitude * r) % total\n\n    leftover = magnitude - sum(parts)\n    # Hand out leftover one at a time to parts with largest remainder; ties to lower index.\n    # Sort indices by (-remainder, index) and give one extra to the first `leftover` of them.\n    order = sorted(range(n), key=lambda i: (-remainders[i], i))\n    for k in range(leftover):\n        parts[order[k]] += 1\n\n    if amount < 0:\n        parts = [-p for p in parts]\n\n    return parts\n"
+   },
+   "final_files_sha256": "0f78e90c05031cca5140031ad2facafd4c89df3d499ce8f4fb6c54d51d0d8ba5",
+   "infra_retries": 0,
+   "latency_ms": 8379.4,
+   "max_context_tokens": 1154,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "H06-allocate",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 1154,
+   "ttft_ms": 175.3
+  },
+  {
+   "attempts": 3,
+   "final_files": {
+    "shop.py": "import sqlite3\nfrom decimal import Decimal, ROUND_HALF_UP\n\n\ndef init_v1(conn):\n    conn.executescript(\"\"\"\n        CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL);\n        CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER REFERENCES customers(id),\n                             amount REAL NOT NULL, legacy_flag INTEGER);\n        CREATE INDEX idx_orders_customer ON orders(customer_id);\n        CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,\n                                  sku TEXT NOT NULL);\n        CREATE TABLE schema_version (version INTEGER);\n        INSERT INTO schema_version VALUES (1);\n    \"\"\")\n\n\ndef version(conn):\n    return conn.execute(\"SELECT version FROM schema_version\").fetchone()[0]\n\n\ndef _to_cents(amount):\n    d = Decimal(repr(amount)) * 100\n    return int(d.quantize(Decimal('1'), rounding=ROUND_HALF_UP))\n\n\ndef migrate(conn):\n    if version(conn) == 2:\n        return\n\n    foreign_keys = conn.execute(\"PRAGMA foreign_keys\").fetchone()[0]\n\n    rows = conn.execute(\"SELECT id, customer_id, amount FROM orders\").fetchall()\n\n    conn.execute(\"\"\"\n        CREATE TABLE orders_new (\n            id INTEGER PRIMARY KEY,\n            customer_id INTEGER REFERENCES customers(id),\n            amount_cents INTEGER NOT NULL\n        )\n    \"\"\")\n\n    for row in rows:\n        conn.execute(\n            \"INSERT INTO orders_new (id, customer_id, amount_cents) VALUES (?, ?, ?)\",\n            (row[0], row[1], _to_cents(row[2])),\n        )\n\n    conn.execute(\"DROP TABLE orders\")\n    conn.execute(\"ALTER TABLE orders_new RENAME TO orders\")\n    conn.execute(\"CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id)\")\n    conn.execute(\"UPDATE schema_version SET version = 2\")\n    conn.commit()\n    conn.execute(\"PRAGMA foreign_keys = %d\" % foreign_keys)\n"
+   },
+   "final_files_sha256": "a7c4b3bdcd72b25f33a9a48f48e610730894d68a40f886bcac6e699f4579bdf8",
+   "infra_retries": 0,
+   "latency_ms": 328547.5,
+   "max_context_tokens": 23260,
+   "outcome": "fail",
+   "repeat": 0,
+   "task_id": "H07-sqlite-rebuild",
+   "terminations": [
+    "stop",
+    "output_limit",
+    "output_limit"
+   ],
+   "tokens": 45078,
+   "ttft_ms": 224.2
+  },
+  {
+   "attempts": 3,
+   "final_files": {
+    "globber.py": "def glob_match(pattern, path):\n    r\"\"\"Return True if the \"/\"-separated relative `path` matches `pattern` (case-sensitive, whole path).\n\n    Pattern syntax:\n    - `?` matches exactly one character other than \"/\".\n    - `*` matches zero or more characters other than \"/\".\n    - `[...]` matches one character other than \"/\" that is in the set; `[!...]` one that is NOT in the set.\n      The set holds literal characters and ranges `a-z`. A `]` right after `[` or `[!` is a literal member, and a\n      `-` first or last in the set is literal. Backslash has no special meaning inside a set.\n      An unterminated `[` raises ValueError.\n    - `\\x` (backslash then any character) matches x literally. A trailing lone backslash raises ValueError.\n    - A pattern segment (text between unescaped \"/\" outside sets) that is exactly `**` matches zero or more whole\n      path segments. Elsewhere `**` is just two `*`.\n    - Any other character matches itself.\n    Matching must stay fast for patterns with many `*` or `**` (no exponential backtracking).\n    \"\"\"\n    from collections import deque\n\n    # Tokenize pattern into segments split by unescaped '/'.\n    # Tokens: ('lit', ch), ('any',), ('star',), ('dstar',), ('set', neg, members), ('bs', ch)\n    def tokenize(pat):\n        segments = []\n        cur = []\n        i = 0\n        n = len(pat)\n        while i < n:\n            c = pat[i]\n            if c == '\\\\':\n                if i + 1 >= n:\n                    raise ValueError(\"trailing backslash in pattern\")\n                cur.append(('bs', pat[i + 1]))\n                i += 2\n            elif c == '/':\n                segments.append(cur)\n                cur = []\n                i += 1\n            elif c == '*':\n                if i + 1 < n and pat[i + 1] == '*':\n                    cur.append(('dstar',))\n                    i += 2\n                else:\n                    cur.append(('star',))\n                    i += 1\n            elif c == '?':\n                cur.append(('any',))\n                i += 1\n            elif c == '[':\n                i += 1\n                neg = False\n                if i < n and pat[i] in ('!', '^'):\n                    neg = True\n                    i += 1\n                content_start = i\n                raw = []\n                while i < n:\n                    ch = pat[i]\n                    if ch == ']':\n                        if i == content_start:\n                            raw.append(('lit', ']'))\n                            i += 1\n                            continue\n                        else:\n                            break\n                    raw.append(('lit', ch))\n                    i += 1\n                else:\n                    raise ValueError(\"unterminated set in pattern\")\n                members = set()\n                j = 0\n                while j < len(raw):\n                    item = raw[j]\n                    if item[0] == 'lit':\n                        if (j + 2 < len(raw)\n                                and raw[j + 1] == ('lit', '-')\n                                and raw[j + 2][0] == 'lit'):\n                            a = item[1]\n                            b = raw[j + 2][1]\n                            lo, hi = (ord(a), ord(b)) if ord(a) <= ord(b) else (ord(b), ord(a))\n                            for o in range(lo, hi + 1):\n                                members.add(chr(o))\n                            j += 3\n                        else:\n                            members.add(item[1])\n                            j += 1\n                    else:\n                        j += 1\n                cur.append(('set', neg, members))\n            else:\n                cur.append(('lit', c))\n                i += 1\n        segments.append(cur)\n        return segments\n\n    tokens = tokenize(pattern)\n    path_segs = path.split('/') if path != '' else ['']\n\n    def match_single(toks, s):\n        # BFS over (t, p): token index, char position in s.\n        # Returns set of end positions reachable.\n        start = (0, 0)\n        visited = {start}\n        queue = deque([start])\n        ends = set()\n        while queue:\n            t, p = queue.popleft()\n            if t == len(toks):\n                ends.add(p)\n                continue\n            tok = toks[t]\n            if tok[0] == 'lit':\n                ch = tok[1]\n                if p < len(s) and s[p] == ch:\n                    ns = (t + 1, p + 1)\n                    if ns not in visited:\n                        visited.add(ns)\n                        queue.append(ns)\n            elif tok[0] == 'bs':\n                ch = tok[1]\n                if p < len(s) and s[p] == ch:\n                    ns = (t + 1, p + 1)\n                    if ns not in visited:\n                        visited.add(ns)\n                        queue.append(ns)\n            elif tok[0] == 'any':\n                if p < len(s):\n                    ns = (t + 1, p + 1)\n                    if ns not in visited:\n                        visited.add(ns)\n                        queue.append(ns)\n            elif tok[0] == 'set':\n                neg = tok[1]\n                members = tok[2]\n                if p < len(s):\n                    c = s[p]\n                    in_set = c in members\n                    if (neg and not in_set) or (not neg and in_set):\n                        ns = (t + 1, p + 1)\n                        if ns not in visited:\n                            visited.add(ns)\n                            queue.append(ns)\n            elif tok[0] == 'star':\n                if p < len(s):\n                    ns = (t + 1, p)\n                    if ns not in visited:\n                        visited.add(ns)\n                        queue.append(ns)\n                    for p2 in range(p + 1, len(s) + 1):\n                        ns = (t + 1, p2)\n                        if ns not in visited:\n                            visited.add(ns)\n                            queue.append(ns)\n                else:\n                    ns = (t + 1, p)\n                    if ns not in visited:\n                        visited.add(ns)\n                        queue.append(ns)\n        return ends\n\n    n_segs = len(path_segs)\n    n_pat = len(tokens)\n    dp = [[False] * (n_segs + 1) for _ in range(n_pat + 1)]\n    dp[n_pat][n_segs] = True\n    for i in range(n_pat - 1, -1, -1):\n        toks = tokens[i]\n        is_dstar = (len(toks) == 1 and toks[0][0] == 'dstar')\n        for j in range(n_segs, -1, -1):\n            for k in range(j, n_segs + 1):\n                if not dp[i + 1][k]:\n                    continue\n                if is_dstar:\n                    dp[i][j] = True\n                    break\n                else:\n                    seg_str = '/'.join(path_segs[j:k])\n                    ends = match_single(toks, seg_str)\n                    if any(e == len(seg_str) for e in ends):\n                        dp[i][j] = True\n                        break\n    return dp[0][0]\n```\n\nThis implementation:\n- Uses a raw docstring (`r\"\"\"...\"\"\"`) to avoid the `\\x` unicode escape error.\n- Tokenizes the pattern into segments, handling `**` as a standalone dstar token only when a segment is exactly `**`.\n- Uses BFS with a visited set for `match_single` to avoid exponential backtracking (polynomial time).\n- Uses DP over pattern segments and path segments to handle `**` matching zero or more whole segments.\n- Raises `ValueError` for trailing backslashes and unterminated sets.\n"
+   },
+   "final_files_sha256": "9c4a1722c7527919d8ee0f262f81e4c4c8c663af16eaab3016188be85224afe8",
+   "infra_retries": 0,
+   "latency_ms": 368477.5,
+   "max_context_tokens": 25580,
+   "outcome": "fail",
+   "repeat": 0,
+   "task_id": "H08-glob",
+   "terminations": [
+    "output_limit",
+    "output_limit",
+    "stop"
+   ],
+   "tokens": 52261,
+   "ttft_ms": 917.7
+  },
+  {
+   "attempts": 1,
+   "final_files": {},
+   "final_files_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+   "infra_retries": 2,
+   "latency_ms": 510.1,
+   "max_context_tokens": 0,
+   "outcome": "infra_error",
+   "repeat": 0,
+   "task_id": "H09-ledger-root-cause",
+   "terminations": [
+    "error"
+   ],
+   "tokens": 0,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {},
+   "final_files_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+   "infra_retries": 2,
+   "latency_ms": 8471.8,
+   "max_context_tokens": 0,
+   "outcome": "infra_error",
+   "repeat": 0,
+   "task_id": "H10-perf-report",
+   "terminations": [
+    "error"
+   ],
+   "tokens": 0,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {},
+   "final_files_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+   "infra_retries": 2,
+   "latency_ms": 573.5,
+   "max_context_tokens": 0,
+   "outcome": "infra_error",
+   "repeat": 1,
+   "task_id": "H01-semver-range",
+   "terminations": [
+    "error"
+   ],
+   "tokens": 0,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {},
+   "final_files_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+   "infra_retries": 2,
+   "latency_ms": 802.8,
+   "max_context_tokens": 0,
+   "outcome": "infra_error",
+   "repeat": 1,
+   "task_id": "H02-cron-next",
+   "terminations": [
+    "error"
+   ],
+   "tokens": 0,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {},
+   "final_files_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+   "infra_retries": 2,
+   "latency_ms": 1120.3,
+   "max_context_tokens": 0,
+   "outcome": "infra_error",
+   "repeat": 1,
+   "task_id": "H03-json-patch",
+   "terminations": [
+    "error"
+   ],
+   "tokens": 0,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {},
+   "final_files_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+   "infra_retries": 2,
+   "latency_ms": 1037.8,
+   "max_context_tokens": 0,
+   "outcome": "infra_error",
+   "repeat": 1,
+   "task_id": "H04-build-order",
+   "terminations": [
+    "error"
+   ],
+   "tokens": 0,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {},
+   "final_files_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+   "infra_retries": 2,
+   "latency_ms": 509.5,
+   "max_context_tokens": 0,
+   "outcome": "infra_error",
+   "repeat": 1,
+   "task_id": "H05-retry",
+   "terminations": [
+    "error"
+   ],
+   "tokens": 0,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {},
+   "final_files_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+   "infra_retries": 2,
+   "latency_ms": 455.2,
+   "max_context_tokens": 0,
+   "outcome": "infra_error",
+   "repeat": 1,
+   "task_id": "H06-allocate",
+   "terminations": [
+    "error"
+   ],
+   "tokens": 0,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {},
+   "final_files_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+   "infra_retries": 2,
+   "latency_ms": 454.1,
+   "max_context_tokens": 0,
+   "outcome": "infra_error",
+   "repeat": 1,
+   "task_id": "H07-sqlite-rebuild",
+   "terminations": [
+    "error"
+   ],
+   "tokens": 0,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {},
+   "final_files_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+   "infra_retries": 2,
+   "latency_ms": 912.7,
+   "max_context_tokens": 0,
+   "outcome": "infra_error",
+   "repeat": 1,
+   "task_id": "H08-glob",
+   "terminations": [
+    "error"
+   ],
+   "tokens": 0,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {},
+   "final_files_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+   "infra_retries": 2,
+   "latency_ms": 549.1,
+   "max_context_tokens": 0,
+   "outcome": "infra_error",
+   "repeat": 1,
+   "task_id": "H09-ledger-root-cause",
+   "terminations": [
+    "error"
+   ],
+   "tokens": 0,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {},
+   "final_files_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+   "infra_retries": 2,
+   "latency_ms": 9597.3,
+   "max_context_tokens": 0,
+   "outcome": "infra_error",
+   "repeat": 1,
+   "task_id": "H10-perf-report",
+   "terminations": [
+    "error"
+   ],
+   "tokens": 0,
+   "ttft_ms": null
+  }
+ ]
+}

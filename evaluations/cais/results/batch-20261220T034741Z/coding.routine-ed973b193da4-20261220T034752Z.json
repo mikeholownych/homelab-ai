@@ -1,0 +1,549 @@
+{
+ "capability": "coding.routine",
+ "capability_version": 1,
+ "context_envelope": 8506,
+ "executor": {
+  "git_commit": "c95640bf2108b702c9de1efab99c81e9f7c5fc0c",
+  "host": "mike-dev",
+  "id": "evaluations/cais/run_qualification.py",
+  "sha256": "9d3121af0e35c70940a145f369b452e7155f42a36119fe28530c258e032b7105"
+ },
+ "finished_at": "2026-12-20T03:53:22.851688+00:00",
+ "independence": "internal",
+ "independence_basis": "in-repo engx corpus with hidden pytest oracles; graded under bubblewrap; re-scorable",
+ "observed_serving": {
+  "after": {
+   "artifact_digest": "sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
+   "capacity_source": "observed",
+   "engine": "hrx_loom",
+   "engine_version": null,
+   "model_id": "engineering/qwen4-loom",
+   "pool": "loom",
+   "quantization": null,
+   "role": "production",
+   "worker_id": "ms-s1-hrx-loom-qwen4-peer"
+  },
+  "alias": "engineering/qwen4-loom",
+  "alias_reasoning": {
+   "budget": 0,
+   "mode": "off"
+  },
+  "before": {
+   "artifact_digest": "sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
+   "capacity_source": "observed",
+   "engine": "hrx_loom",
+   "engine_version": null,
+   "model_id": "engineering/qwen4-loom",
+   "pool": "loom",
+   "quantization": null,
+   "role": "production",
+   "worker_id": "ms-s1-hrx-loom-qwen4-peer"
+  },
+  "gateway": "https://10.0.8.5:8443"
+ },
+ "profile": {
+  "artifact_digest": "sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
+  "engine": "hrx_loom",
+  "hardware_class": "amd-ryzen-ai-max-plus-395-radeon-8060s",
+  "model_id": "engineering/qwen4-loom",
+  "reasoning_budget": null,
+  "runtime_image_digest": "sha256:d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
+  "topology": "hrx-loom-gateway-peer"
+ },
+ "profile_digest": "sha256:173e2825c382c61528dae4bd6b0cbdbae2baf1fdb97006fa9bcef45c5a2526f8",
+ "reasoning": {
+  "answer_allowance": 8192,
+  "mode": "off"
+ },
+ "run_id": "coding.routine-ed973b193da4-20261220T034752Z",
+ "sampling": {
+  "infra_retry_policy": {
+   "pause_seconds": 65,
+   "retries": 2
+  },
+  "note": "temperature 0; repeats are correlated, the task is the unit",
+  "response_cache": "bypass",
+  "seed": null,
+  "temperature": 0
+ },
+ "schema": "cais-evidence-bundle/v1",
+ "started_at": "2026-12-20T03:47:52.929215+00:00",
+ "suite": {
+  "corpus_digest": "4404de1b6d2d7f2d",
+  "id": "engx-base",
+  "max_attempts": 3,
+  "max_tokens": 8192,
+  "tasks": [
+   "T01-pagination",
+   "T02-money",
+   "T03-cache-collision",
+   "T04-dry-run",
+   "T05-iterative-tree",
+   "T06-api-rename",
+   "T07-parse-duration",
+   "T08-safe-join",
+   "T09-token-bucket",
+   "T10-sqlite-migration",
+   "T11-test-generation",
+   "T12-nested-config"
+  ],
+  "temperature": 0,
+  "version": "4404de1b6d2d7f2d-a3-t8192"
+ },
+ "trials": [
+  {
+   "attempts": 1,
+   "final_files": {
+    "api.py": "from paginator import paginate, page_count\n\n\ndef list_users(users, page=1, per_page=10):\n    if page < 1:\n        raise ValueError(\"page must be >= 1\")\n    if per_page < 1:\n        raise ValueError(\"per_page must be >= 1\")\n    return {\n        \"items\": paginate(users, page, per_page),\n        \"pages\": page_count(len(users), per_page),\n        \"page\": page,\n    }\n",
+    "paginator.py": "def paginate(items, page, per_page):\n    \"\"\"Return the items on 1-based `page`. Pages past the end return [].\"\"\"\n    if page < 1:\n        raise ValueError(\"page must be >= 1\")\n    if per_page < 1:\n        raise ValueError(\"per_page must be >= 1\")\n    start = (page - 1) * per_page\n    return items[start:start + per_page]\n\n\ndef page_count(total, per_page):\n    if per_page < 1:\n        raise ValueError(\"per_page must be >= 1\")\n    if total < 0:\n        return 0\n    return -(-total // per_page)\n"
+   },
+   "final_files_sha256": "f6cdfdcc1e3a2f2c234c9cc12a87bc206b09b4cea85b316c27164b8065b4e94c",
+   "infra_retries": 0,
+   "latency_ms": 8593.6,
+   "max_context_tokens": 796,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "T01-pagination",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 796,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "invoice.py": "from decimal import Decimal, ROUND_HALF_UP\n\nfrom money import Money\n\n\ndef invoice_total(lines):\n    \"\"\"lines: list of (unit_price_str, quantity).\n\n    Every step is exact Decimal arithmetic, so no cent is lost to binary\n    floating point.\n    \"\"\"\n    total = Money(\"0\")\n    for price, qty in lines:\n        total = total + Money(price) * Money(qty)\n    return total\n\n\ndef apply_tax(total, rate):\n    \"\"\"rate is a string like \"0.0825\"; the tax is rounded half up to the cent.\"\"\"\n    if not isinstance(total, Money):\n        total = Money(total)\n    rate = Decimal(str(rate).strip()) if not isinstance(rate, Decimal) else rate\n    return Money(total.amount * (1 + rate)).round_cent()\n\n\ndef tax_amount(total, rate):\n    \"\"\"The tax portion alone, rounded half up to the cent.\"\"\"\n    if not isinstance(total, Money):\n        total = Money(total)\n    rate = Decimal(str(rate).strip()) if not isinstance(rate, Decimal) else rate\n    return (total.amount * rate).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n\n\ndef invoice_total_with_tax(lines, rate):\n    \"\"\"Total including tax, with the tax rounded half up to the cent.\"\"\"\n    total = invoice_total(lines)\n    return total + tax_amount(total, rate)\n",
+    "money.py": "from decimal import Decimal, ROUND_HALF_UP, InvalidOperation\n\n_CENT = Decimal(\"0.01\")\n\n\ndef _to_decimal(amount):\n    \"\"\"Convert a str/int/float/Decimal/Money into an exact Decimal.\n\n    Floats are routed through ``repr`` so that ``1.15`` becomes\n    ``Decimal(\"1.15\")`` instead of the binary approximation.\n    \"\"\"\n    if isinstance(amount, Money):\n        amount = amount.amount\n    if isinstance(amount, Decimal):\n        return amount\n    if isinstance(amount, float):\n        return Decimal(repr(amount))\n    if isinstance(amount, int):\n        return Decimal(amount)\n    if isinstance(amount, str):\n        return Decimal(amount.strip())\n    raise TypeError(f\"Cannot interpret {amount!r} as a monetary amount\")\n\n\nclass Money:\n    \"\"\"Exact monetary value stored as a Decimal (dollars, <= 2 decimals).\"\"\"\n\n    __slots__ = (\"amount\",)\n\n    def __init__(self, amount):\n        self.amount = _to_decimal(amount)\n\n    @classmethod\n    def from_cents(cls, cents):\n        return cls(Decimal(cents).scaleb(-2))\n\n    def _check(self, other):\n        if not isinstance(other, Money):\n            return NotImplemented\n        return other\n\n    def __add__(self, other):\n        if (o := self._check(other)) is NotImplemented:\n            return NotImplemented\n        return Money(self.amount + o.amount)\n\n    def __sub__(self, other):\n        if (o := self._check(other)) is NotImplemented:\n            return NotImplemented\n        return Money(self.amount - o.amount)\n\n    def __neg__(self):\n        return Money(-self.amount)\n\n    def __mul__(self, qty):\n        return Money(self.amount * _to_decimal(qty))\n\n    def __rmul__(self, qty):\n        return Money(_to_decimal(qty) * self.amount)\n\n    def __truediv__(self, other):\n        return Money(self.amount / _to_decimal(other))\n\n    def round_cent(self):\n        \"\"\"Round to the nearest cent, halves away from zero.\"\"\"\n        return Money(self.amount.quantize(_CENT, rounding=ROUND_HALF_UP))\n\n    def cents(self):\n        \"\"\"Exact integer number of cents (rounded half up).\"\"\"\n        return int((self.amount * 100).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n\n    def __eq__(self, other):\n        o = self._check(other)\n        if o is NotImplemented:\n            return NotImplemented\n        return self.amount == o.amount\n\n    def __hash__(self):\n        return hash(self.amount)\n\n    def __lt__(self, other):\n        if (o := self._check(other)) is NotImplemented:\n            return NotImplemented\n        return self.amount < o.amount\n\n    def __le__(self, other):\n        if (o := self._check(other)) is NotImplemented:\n            return NotImplemented\n        return self.amount <= o.amount\n\n    def __gt__(self, other):\n        if (o := self._check(other)) is NotImplemented:\n            return NotImplemented\n        return self.amount > o.amount\n\n    def __ge__(self, other):\n        if (o := self._check(other)) is NotImplemented:\n            return NotImplemented\n        return self.amount >= o.amount\n\n    def __str__(self):\n        return f\"{self.amount:.2f}\"\n\n    def __repr__(self):\n        return f\"Money({self.amount:.2f})\"\n"
+   },
+   "final_files_sha256": "0bfa54744ddc43f0b82020e85b89580fabb80876b0a6111436bcda7ea2e804d6",
+   "infra_retries": 0,
+   "latency_ms": 15373.5,
+   "max_context_tokens": 1683,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "T02-money",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 1683,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "cache.py": "class Cache:\n    def __init__(self):\n        self._d = {}\n\n    def key(self, *parts):\n        # Join with a separator so that distinct tuples of parts cannot\n        # collide (e.g. (1, 23) vs (12, 3) both produced \"123\").\n        return \"\\x1f\".join(str(p) for p in parts)\n\n    def get_or_compute(self, parts, fn):\n        k = self.key(*parts)\n        if k not in self._d:\n            self._d[k] = fn()\n        return self._d[k]\n"
+   },
+   "final_files_sha256": "95b81f62abe37adef4a9e1e18d08e357dc15fbc17ab5fd2572c4f1a88f4538f4",
+   "infra_retries": 0,
+   "latency_ms": 7515.7,
+   "max_context_tokens": 943,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "T03-cache-collision",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 943,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "deploy.py": "def plan(services, current, prune=True):\n    \"\"\"Return the actions that bring `current` (name -> version) to `services` (name -> version).\"\"\"\n    actions = []\n    for name, version in sorted(services.items()):\n        if name not in current:\n            actions.append((\"create\", name, version))\n        elif current[name] != version:\n            actions.append((\"update\", name, version))\n    if prune:\n        for name in sorted(current):\n            if name not in services:\n                actions.append((\"delete\", name, current[name]))\n    return actions\n\n\ndef apply(actions, state, log, dry_run=False):\n    for kind, name, version in actions:\n        if not dry_run:\n            if kind == \"delete\":\n                state.pop(name, None)\n            else:\n                state[name] = version\n        line = f\"{kind} {name} {version}\"\n        if dry_run:\n            line = f\"[dry-run] {line}\"\n        log.append(line)\n    return state\n"
+   },
+   "final_files_sha256": "ea9af5d1a91c89a925e16e678171bffef4f5293bc3babd699eccb3c4305f6b5d",
+   "infra_retries": 0,
+   "latency_ms": 7615.2,
+   "max_context_tokens": 894,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "T04-dry-run",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 894,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "tree.py": "class Node:\n    def __init__(self, value, children=None):\n        self.value = value\n        self.children = children or []\n\n\ndef flatten(node):\n    out = []\n    stack = [node]\n    while stack:\n        current = stack.pop()\n        out.append(current.value)\n        stack.extend(reversed(current.children))\n    return out\n\n\ndef depth(node):\n    best = 0\n    stack = [(node, 1)]\n    while stack:\n        current, level = stack.pop()\n        if level > best:\n            best = level\n        for child in current.children:\n            stack.append((child, level + 1))\n    return best\n"
+   },
+   "final_files_sha256": "6a5a36a1fac9d9a789f388a89a75a01459e1fe92496ff4731a6430399d945691",
+   "infra_retries": 0,
+   "latency_ms": 8320.0,
+   "max_context_tokens": 941,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "T05-iterative-tree",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 941,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "health.py": "from http_client import fetch\n\n\ndef ping():\n    return fetch(\"/health\")\n",
+    "http_client.py": "def fetch(url, *, timeout_s=5):\n    return {\"url\": url, \"timeout\": timeout_s, \"status\": 200}\n",
+    "orders.py": "from http_client import fetch\n\n\ndef load_order(oid):\n    return fetch(f\"/orders/{oid}\", timeout_s=10)\n",
+    "users.py": "from http_client import fetch\n\n\ndef load_user(uid):\n    return fetch(f\"/users/{uid}\", timeout_s=3)\n"
+   },
+   "final_files_sha256": "af334e4547aadc7b76fdeca0e2250a93cd0d8a01ea09b5e541975f725796344d",
+   "infra_retries": 0,
+   "latency_ms": 6152.2,
+   "max_context_tokens": 628,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "T06-api-rename",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 628,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 2,
+   "final_files": {
+    "durations.py": "import re\n\n_UNIT_SECONDS = {\"d\": 86400, \"h\": 3600, \"m\": 60, \"s\": 1}\n_UNIT_ORDER = {\"d\": 0, \"h\": 1, \"m\": 2, \"s\": 3}\n_GROUP_RE = re.compile(r\"([0-9]+)([a-zA-Z]+)\")\n\n\ndef parse_duration(text):\n    \"\"\"Parse a human-readable duration into whole seconds (int).\n\n    Grammar: one or more `<integer><unit>` groups, units d, h, m, s (case-insensitive), groups optionally\n    separated by exactly one space. Examples: \"1h30m\" -> 5400, \"2d\" -> 172800, \"45s\" -> 45, \"1H 30M\" -> 5400.\n    Leading and trailing whitespace is ignored. Leading zeros are fine (\"01h\" -> 3600) and \"0s\" -> 0.\n    Units must appear at most once and in descending order (d, h, m, s).\n    A bare integer with no unit, an empty or whitespace-only string, an unknown unit, a negative or decimal\n    number, two or more spaces between groups, or a space between a number and its unit all raise ValueError.\n    \"\"\"\n    if not isinstance(text, str):\n        raise ValueError(\"duration must be a string, got %r\" % (text,))\n\n    stripped = text.strip()\n    if not stripped:\n        raise ValueError(\"empty duration string\")\n\n    # Split into space-separated chunks; two or more spaces in a row is invalid.\n    chunks = stripped.split(\" \")\n    if any(chunk == \"\" for chunk in chunks):\n        raise ValueError(\"groups must be separated by exactly one space: %r\" % (text,))\n\n    total = 0\n    last_order = None\n    seen_units = set()\n\n    for chunk in chunks:\n        # A chunk may hold several adjacent groups, e.g. \"1h30m\".\n        pos = 0\n        while pos < len(chunk):\n            match = _GROUP_RE.match(chunk, pos)\n            if match is None:\n                # Catches bare integers, negative/decimal numbers, spaces between\n                # a number and its unit, and anything else malformed.\n                raise ValueError(\"invalid duration %r\" % (text,))\n\n            number, unit = match.group(1), match.group(2)\n            unit_key = unit.lower()\n            if unit_key not in _UNIT_SECONDS:\n                raise ValueError(\"unknown unit %r in %r\" % (unit, text))\n            if unit_key in seen_units:\n                raise ValueError(\"unit %r appears more than once in %r\" % (unit, text))\n\n            order = _UNIT_ORDER[unit_key]\n            if last_order is not None and order <= last_order:\n                raise ValueError(\n                    \"units must be in descending order (d, h, m, s) in %r\" % (text,)\n                )\n            last_order = order\n            seen_units.add(unit_key)\n\n            total += int(number) * _UNIT_SECONDS[unit_key]\n            pos = match.end()\n\n    return total\n"
+   },
+   "final_files_sha256": "f2776be3c1b291bfaf2a6a0ceb1eb48353f720cc5dab0c2310b5021a1c608c51",
+   "infra_retries": 0,
+   "latency_ms": 20663.0,
+   "max_context_tokens": 2125,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "T07-parse-duration",
+   "terminations": [
+    "stop",
+    "stop"
+   ],
+   "tokens": 3350,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 3,
+   "final_files": {
+    "storage.py": "import os\nfrom urllib.parse import unquote\n\n\ndef safe_join(base, user_path):\n    \"\"\"Resolve ``user_path`` under ``base`` and return the absolute path.\n\n    Raises ``ValueError`` if the supplied path is absolute, contains NUL\n    bytes, or resolves (after percent-decoding and symlink resolution) to\n    somewhere outside ``base``.\n    \"\"\"\n    if user_path is None:\n        raise ValueError(\"path must not be None\")\n    if not isinstance(user_path, str):\n        raise ValueError(\"path must be a string\")\n\n    # Percent-decode exactly once so that \"%2e%2e%2f\" cannot smuggle a\n    # traversal past the checks below.\n    decoded = unquote(user_path)\n\n    if \"\\x00\" in decoded:\n        raise ValueError(\"path contains a NUL byte\")\n\n    # Treat both \"/\" and \"\\\\\" as separators, then drop empty components.\n    normalized = decoded.replace(\"\\\\\", \"/\")\n    parts = [part for part in normalized.split(\"/\") if part not in (\"\", \".\")]\n\n    if any(part == \"..\" for part in parts):\n        # An absolute path (leading \"/\" or a Windows drive) or any \"..\"\n        # component is rejected outright; \"..\" that stays inside base is\n        # handled by the containment check below.\n        if normalized.startswith(\"/\") or _has_drive(normalized):\n            raise ValueError(\"absolute path is not allowed\")\n        raise ValueError(\"path traversal is not allowed\")\n\n    base_abs = os.path.realpath(os.path.abspath(base))\n    candidate = os.path.realpath(os.path.join(base_abs, *parts)) if parts else base_abs\n\n    if candidate != base_abs and not candidate.startswith(base_abs + os.sep):\n        raise ValueError(\"path escapes base directory\")\n\n    return candidate\n\n\ndef _has_drive(path):\n    \"\"\"Return True for Windows-style drive-absolute paths such as C:/foo.\"\"\"\n    if len(path) >= 2 and path[1] == \":\" and path[0].isalpha():\n        return True\n    return False\n"
+   },
+   "final_files_sha256": "079a8927369c0367489aced74775a1eaaca25f51fdf3ba8b81d3625c86cf32d2",
+   "infra_retries": 0,
+   "latency_ms": 27292.2,
+   "max_context_tokens": 2221,
+   "outcome": "fail",
+   "repeat": 0,
+   "task_id": "T08-safe-join",
+   "terminations": [
+    "stop",
+    "stop",
+    "stop"
+   ],
+   "tokens": 4834,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "ratelimit.py": "class TokenBucket:\n    def __init__(self, rate, capacity, clock):\n        self.rate = rate\n        self.capacity = capacity\n        self.clock = clock\n        self.tokens = capacity\n        self.last = clock()\n\n    def _refill(self):\n        now = self.clock()\n        elapsed = now - self.last\n        if elapsed > 0:\n            self.tokens = min(self.capacity, self.tokens + elapsed * self.rate)\n            self.last = now\n\n    def allow(self, cost=1):\n        if cost > self.capacity:\n            return False\n        self._refill()\n        if self.tokens >= cost:\n            self.tokens -= cost\n            return True\n        return False\n"
+   },
+   "final_files_sha256": "4d9cc21631c3cbd8d41818077679544516b444c63ee0b56729802dd6f4ecbb47",
+   "infra_retries": 0,
+   "latency_ms": 4904.2,
+   "max_context_tokens": 713,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "T09-token-bucket",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 713,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 3,
+   "final_files": {
+    "db.py": "import sqlite3\n\n\ndef init_v1(conn):\n    conn.execute(\"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT)\")\n    conn.execute(\"CREATE TABLE schema_version (version INTEGER)\")\n    conn.execute(\"INSERT INTO schema_version VALUES (1)\")\n    conn.commit()\n\n\ndef version(conn):\n    return conn.execute(\"SELECT version FROM schema_version\").fetchone()[0]\n\n\ndef _has_column(conn, table, column):\n    rows = conn.execute(\"PRAGMA table_info(%s)\" % table).fetchall()\n    return any(row[1] == column for row in rows)\n\n\ndef migrate(conn):\n    # Add the new column only if it is missing, so re-running is a no-op.\n    if not _has_column(conn, \"users\", \"email_domain\"):\n        conn.execute(\"ALTER TABLE users ADD COLUMN email_domain TEXT\")\n\n    # Backfill only rows that do not already have a value. Emails that are\n    # NULL or contain no '@' keep NULL; otherwise store the lower-cased part\n    # after the last '@'.\n    conn.execute(\n        \"UPDATE users SET email_domain = LOWER(SUBSTR(email, INSTR(email, '@', -1) + 1)) \"\n        \"WHERE email_domain IS NULL AND email IS NOT NULL AND INSTR(email, '@') > 0\"\n    )\n\n    # Collapse schema_version to exactly one row holding the new version.\n    conn.execute(\"DELETE FROM schema_version WHERE rowid NOT IN (SELECT MIN(rowid) FROM schema_version)\")\n    conn.execute(\"UPDATE schema_version SET version = 2\")\n\n    conn.commit()\n"
+   },
+   "final_files_sha256": "cac74d889b8a9a0a5158880ea09ce7a6670e50a5cd2b548647df91eee5d09b97",
+   "infra_retries": 0,
+   "latency_ms": 14834.8,
+   "max_context_tokens": 1873,
+   "outcome": "fail",
+   "repeat": 0,
+   "task_id": "T10-sqlite-migration",
+   "terminations": [
+    "stop",
+    "stop",
+    "stop"
+   ],
+   "tokens": 4106,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 3,
+   "final_files": {
+    "tests/test_lru.py": "from lru import LRUCache\n\n\ndef test_len_starts_at_zero():\n    cache = LRUCache(3)\n    assert len(cache) == 0\n\n\ndef test_get_missing_key_returns_none():\n    cache = LRUCache(2)\n    assert cache.get(\"nope\") is None\n\n\ndef test_put_then_get_returns_value():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    assert cache.get(\"a\") == 1\n\n\ndef test_put_increases_len_and_get_does_not():\n    cache = LRUCache(3)\n    cache.put(\"a\", 1)\n    assert len(cache) == 1\n    cache.get(\"a\")\n    assert len(cache) == 1\n\n\ndef test_get_missing_does_not_change_len():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.get(\"zzz\")\n    assert len(cache) == 1\n\n\ndef test_put_updates_existing_key_value():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.put(\"a\", 2)\n    assert cache.get(\"a\") == 2\n\n\ndef test_put_update_does_not_grow_len():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.put(\"a\", 2)\n    cache.put(\"a\", 3)\n    assert len(cache) == 1\n\n\ndef test_put_update_does_not_evict_others():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    cache.put(\"a\", 99)\n    assert cache.get(\"b\") == 2\n    assert len(cache) == 2\n\n\ndef test_falsy_values_are_stored_and_retrieved():\n    cache = LRUCache(3)\n    cache.put(\"zero\", 0)\n    cache.put(\"empty\", \"\")\n    cache.put(\"none\", None)\n    assert cache.get(\"zero\") == 0\n    assert cache.get(\"empty\") == \"\"\n    assert cache.get(\"none\") is None\n    assert len(cache) == 3\n\n\ndef test_get_none_value_is_a_hit_and_updates_recency():\n    cache = LRUCache(2)\n    cache.put(\"a\", None)\n    cache.put(\"b\", 2)\n    # \"a\" is least recently used; a hit on it must protect it.\n    assert cache.get(\"a\") is None\n    cache.put(\"c\", 3)\n    assert cache.get(\"a\") is None\n    assert cache.get(\"b\") is None\n\n\ndef test_capacity_one_evicts_previous_key():\n    cache = LRUCache(1)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    assert cache.get(\"a\") is None\n    assert cache.get(\"b\") == 2\n    assert len(cache) == 1\n\n\ndef test_capacity_one_update_keeps_key():\n    cache = LRUCache(1)\n    cache.put(\"a\", 1)\n    cache.put(\"a\", 2)\n    assert cache.get(\"a\") == 2\n    assert len(cache) == 1\n\n\ndef test_eviction_removes_exactly_one_key():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    cache.put(\"c\", 3)\n    assert len(cache) == 2\n    assert cache.get(\"a\") is None\n    assert cache.get(\"b\") == 2\n    assert cache.get(\"c\") == 3\n\n\ndef test_evicts_least_recently_used_not_first_inserted():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    cache.get(\"a\")  # \"a\" is now most recently used\n    cache.put(\"c\", 3)\n    assert cache.get(\"b\") is None\n    assert cache.get(\"a\") == 1\n    assert cache.get(\"c\") == 3\n\n\ndef test_put_marks_key_most_recently_used():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    cache.put(\"a\", 1)  # update makes \"a\" most recent\n    cache.put(\"c\", 3)\n    assert cache.get(\"b\") is None\n    assert cache.get(\"a\") == 1\n    assert cache.get(\"c\") == 3\n\n\ndef test_repeated_gets_keep_key_alive():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    for _ in range(5):\n        assert cache.get(\"a\") == 1\n    cache.put(\"c\", 3)\n    assert cache.get(\"a\") == 1\n    assert cache.get(\"b\") is None\n\n\ndef test_eviction_order_over_many_inserts():\n    cache = LRUCache(3)\n    for i in range(3):\n        cache.put(i, i * 10)\n    assert cache.get(0) == 0\n    cache.put(3, 30)\n    assert cache.get(1) is None\n    assert cache.get(2) == 20\n    assert cache.get(3) == 30\n    assert len(cache) == 3\n\n\ndef test_cache_never_exceeds_capacity():\n    cache = LRUCache(3)\n    for i in range(50):\n        cache.put(i, i)\n        assert len(cache) <= 3\n    assert len(cache) == 3\n\n\ndef test_only_recently_used_keys_survive_long_run():\n    cache = LRUCache(3)\n    for i in range(10):\n        cache.put(\"k0\", i)\n        cache.put(\"k1\", i)\n        cache.put(\"k2\", i)\n        cache.get(\"k0\")\n    assert cache.get(\"k0\") == 9\n    assert cache.get(\"k2\") == 9\n    assert cache.get(\"k1\") == 9\n    assert len(cache) == 3\n\n\ndef test_zero_capacity_raises_value_error():\n    try:\n        LRUCache(0)\n    except ValueError:\n        pass\n    else:\n        raise AssertionError(\"expected ValueError for capacity 0\")\n\n\ndef test_negative_capacity_raises_value_error():\n    for bad in (-1, -5, -100):\n        try:\n            LRUCache(bad)\n        except ValueError:\n            pass\n        else:\n            raise AssertionError(\"expected ValueError for capacity %r\" % (bad,))\n\n\ndef test_capacity_one_is_valid():\n    cache = LRUCache(1)\n    assert cache.capacity == 1\n\n\ndef test_large_capacity_is_valid():\n    cache = LRUCache(10000)\n    cache.put(\"a\", 1)\n    assert cache.get(\"a\") == 1\n\n\ndef test_capacity_attribute_is_exposed():\n    cache = LRUCache(4)\n    assert cache.capacity == 4\n\n\ndef test_integer_and_string_keys_are_distinct():\n    cache = LRUCache(3)\n    cache.put(1, \"int\")\n    cache.put(\"1\", \"str\")\n    assert cache.get(1) == \"int\"\n    assert cache.get(\"1\") == \"str\"\n    assert len(cache) == 2\n\n\ndef test_none_key_is_supported():\n    cache = LRUCache(2)\n    cache.put(None, \"value\")\n    assert cache.get(None) == \"value\"\n    cache.put(\"a\", 1)\n    assert cache.get(None) == \"value\"\n\n\ndef test_tuple_keys_are_supported():\n    cache = LRUCache(2)\n    cache.put((\"a\", 1), 10)\n    cache.put((\"b\", 2), 20)\n    assert cache.get((\"a\", 1)) == 10\n    assert cache.get((\"b\", 2)) == 20\n\n\ndef test_stores_arbitrary_objects():\n    cache = LRUCache(2)\n    obj = {\"nested\": [1, 2, 3]}\n    cache.put(\"a\", obj)\n    assert cache.get(\"a\") is obj\n\n\ndef test_eviction_after_full_cycle_of_access():\n    cache = LRUCache(3)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    cache.put(\"c\", 3)\n    cache.get(\"a\")\n    cache.get(\"b\")\n    cache.get(\"c\")\n    cache.put(\"d\", 4)\n    assert cache.get(\"a\") == 1\n    assert cache.get(\"b\") == 2\n    assert cache.get(\"c\") == 3\n    assert cache.get(\"d\") == 4\n\n\ndef test_update_then_evict_others_in_order():\n    cache = LRUCache(3)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    cache.put(\"c\", 3)\n    cache.put(\"a\", 11)\n    cache.put(\"b\", 22)\n    cache.put(\"d\", 4)\n    assert cache.get(\"c\") is None\n    assert cache.get(\"a\") == 11\n    assert cache.get(\"b\") == 22\n    assert cache.get(\"d\") == 4\n\n\ndef test_repeated_evictions_are_stable():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    for i in range(5):\n        cache.put(\"b\", i)\n        assert cache.get(\"a\") is None\n        assert cache.get(\"b\") == i\n        assert len(cache) == 1\n\n\ndef test_get_after_eviction_returns_none_repeatedly():\n    cache = LRUCache(1)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    assert cache.get(\"a\") is None\n    assert cache.get(\"a\") is None\n    assert len(cache) == 1\n\n\ndef test_len_reflects_capacity_bound():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    assert len(cache) == 2\n    cache.put(\"c\", 3)\n    assert len(cache) == 2\n    cache.put(\"c\", 4)\n    assert len(cache) == 2\n    cache.get(\"c\")\n    assert len(cache) == 2\n\n\ndef test_get_does_not_evict_anything():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    cache.get(\"a\")\n    cache.get(\"b\")\n    cache.get(\"a\")\n    assert len(cache) == 2\n    assert cache.get(\"a\") == 1\n    assert cache.get(\"b\") == 2\n\n\ndef test_put_existing_key_at_capacity_does_not_evict():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    cache.put(\"a\", 3)\n    cache.put(\"b\", 4)\n    assert len(cache) == 2\n    assert cache.get(\"a\") == 3\n    assert cache.get(\"b\") == 4\n\n\ndef test_evicted_key_can_be_reinserted():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    cache.put(\"c\", 3)\n    assert cache.get(\"a\") is None\n    cache.put(\"a\", 100)\n    assert cache.get(\"a\") == 100\n    assert len(cache) == 2\n    assert cache.get(\"b\") == 2\n    assert cache.get(\"c\") == 3\n\n\ndef test_recency_chain_of_gets():\n    cache = LRUCache(3)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    cache.put(\"c\", 3)\n    cache.get(\"a\")\n    cache.get(\"b\")\n    cache.get(\"c\")\n    cache.get(\"a\")\n    cache.put(\"d\", 4)\n    assert cache.get(\"b\") is None\n    assert cache.get(\"a\") == 1\n    assert cache.get(\"c\") == 3\n    assert cache.get(\"d\") == 4\n\n\ndef test_capacity_two_alternating_access():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    for i in range(5):\n        cache.get(\"a\")\n        cache.get(\"b\")\n    cache.put(\"c\", 3)\n    assert cache.get(\"a\") == 1\n    assert cache.get(\"b\") == 2\n    assert cache.get(\"c\") == 3\n    assert len(cache) == 2\n\n\ndef test_all_keys_evicted_in_lru_order():\n    cache = LRUCache(4)\n    for i in range(4):\n        cache.put(i, i)\n    cache.get(0)\n    cache.get(1)\n    cache.get(2)\n    cache.get(3)\n    cache.put(4, 4)\n    assert cache.get(0) == 0\n    cache.put(5, 5)\n    assert cache.get(1) == 1\n    cache.put(6, 6)\n    assert cache.get(2) == 2\n    cache.put(7, 7)\n    assert cache.get(3) is None\n    assert len(cache) == 4\n"
+   },
+   "final_files_sha256": "65b602bf30875173b09d874cc9e8f79b43587f15548df3041195adf5acb16b60",
+   "infra_retries": 0,
+   "latency_ms": 75774.8,
+   "max_context_tokens": 8506,
+   "outcome": "fail",
+   "repeat": 0,
+   "task_id": "T11-test-generation",
+   "terminations": [
+    "stop",
+    "stop",
+    "stop"
+   ],
+   "tokens": 16673,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "config.py": "def get_path(cfg, path, default=None):\n    \"\"\"Fetch a nested value by dotted path, e.g. get_path(cfg, \"db.pool.size\").\n\n    Numeric parts index into lists (\"servers.0.host\"). Return `default` when any part is missing, a list index\n    is out of range, or an intermediate value is not a dict/list. A value that exists and is None is returned\n    as None (not `default`). An empty path returns `cfg` itself. Never raises for missing data.\n    \"\"\"\n    if path == \"\":\n        return cfg\n\n    cur = cfg\n    for part in path.split(\".\"):\n        if isinstance(cur, dict):\n            if part not in cur:\n                return default\n            cur = cur[part]\n        elif isinstance(cur, list):\n            try:\n                index = int(part)\n            except ValueError:\n                return default\n            if index < 0 or index >= len(cur):\n                return default\n            cur = cur[index]\n        else:\n            return default\n    return cur\n"
+   },
+   "final_files_sha256": "3eb7d5ad84b0be2fba7e590236c553aa967220c8f1c31a8b23a11c2b93c6e64d",
+   "infra_retries": 0,
+   "latency_ms": 4811.9,
+   "max_context_tokens": 842,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "T12-nested-config",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 842,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "api.py": "from paginator import paginate, page_count\n\n\ndef list_users(users, page=1, per_page=10):\n    if page < 1:\n        raise ValueError(\"page must be >= 1\")\n    if per_page < 1:\n        raise ValueError(\"per_page must be >= 1\")\n    return {\n        \"items\": paginate(users, page, per_page),\n        \"pages\": page_count(len(users), per_page),\n        \"page\": page,\n    }\n",
+    "paginator.py": "def paginate(items, page, per_page):\n    \"\"\"Return the items on 1-based `page`. Pages past the end return [].\"\"\"\n    if page < 1:\n        raise ValueError(\"page must be >= 1\")\n    if per_page < 1:\n        raise ValueError(\"per_page must be >= 1\")\n    start = (page - 1) * per_page\n    return items[start:start + per_page]\n\n\ndef page_count(total, per_page):\n    if per_page < 1:\n        raise ValueError(\"per_page must be >= 1\")\n    return -(-total // per_page)\n"
+   },
+   "final_files_sha256": "6d66f19643cb9cea29b4a70eae2ffd03ac8c72ad13262192cb89f45db873a767",
+   "infra_retries": 0,
+   "latency_ms": 5721.8,
+   "max_context_tokens": 783,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "T01-pagination",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 783,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "invoice.py": "from decimal import Decimal, ROUND_HALF_UP\n\nfrom money import Money\n\n\ndef invoice_total(lines):\n    \"\"\"lines: list of (unit_price_str, quantity).\n\n    Every step is exact Decimal arithmetic, so no cent is lost to binary\n    floating point.\n    \"\"\"\n    total = Money(\"0\")\n    for price, qty in lines:\n        total = total + Money(price) * Money(qty)\n    return total\n\n\ndef apply_tax(total, rate):\n    \"\"\"rate is a string like \"0.0825\"; the tax is rounded half up to the cent.\"\"\"\n    if not isinstance(total, Money):\n        total = Money(total)\n    rate = Decimal(str(rate).strip()) if not isinstance(rate, Decimal) else rate\n    return Money(total.amount * (1 + rate)).round_cent()\n\n\ndef tax_amount(total, rate):\n    \"\"\"The tax portion alone, rounded half up to the cent.\"\"\"\n    if not isinstance(total, Money):\n        total = Money(total)\n    rate = Decimal(str(rate).strip()) if not isinstance(rate, Decimal) else rate\n    return (total.amount * rate).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n\n\ndef invoice_total_with_tax(lines, rate):\n    \"\"\"Total including tax, with the tax rounded half up to the cent.\"\"\"\n    total = invoice_total(lines)\n    return total + tax_amount(total, rate)\n",
+    "money.py": "from decimal import Decimal, ROUND_HALF_UP, InvalidOperation\n\n_CENT = Decimal(\"0.01\")\n\n\ndef _to_decimal(amount):\n    \"\"\"Convert a str/int/float/Decimal/Money into an exact Decimal.\n\n    Floats are routed through ``repr`` so that ``1.15`` becomes\n    ``Decimal(\"1.15\")`` instead of the binary approximation.\n    \"\"\"\n    if isinstance(amount, Money):\n        amount = amount.amount\n    if isinstance(amount, Decimal):\n        return amount\n    if isinstance(amount, float):\n        return Decimal(repr(amount))\n    if isinstance(amount, int):\n        return Decimal(amount)\n    if isinstance(amount, str):\n        return Decimal(amount.strip())\n    raise TypeError(f\"Cannot interpret {amount!r} as a monetary amount\")\n\n\nclass Money:\n    \"\"\"Exact monetary value stored as a Decimal (dollars, <= 2 decimals).\"\"\"\n\n    __slots__ = (\"amount\",)\n\n    def __init__(self, amount):\n        self.amount = _to_decimal(amount)\n\n    @classmethod\n    def from_cents(cls, cents):\n        return cls(Decimal(cents).scaleb(-2))\n\n    def _check(self, other):\n        if not isinstance(other, Money):\n            return NotImplemented\n        return other\n\n    def __add__(self, other):\n        if (o := self._check(other)) is NotImplemented:\n            return NotImplemented\n        return Money(self.amount + o.amount)\n\n    def __sub__(self, other):\n        if (o := self._check(other)) is NotImplemented:\n            return NotImplemented\n        return Money(self.amount - o.amount)\n\n    def __neg__(self):\n        return Money(-self.amount)\n\n    def __mul__(self, qty):\n        return Money(self.amount * _to_decimal(qty))\n\n    def __rmul__(self, qty):\n        return Money(_to_decimal(qty) * self.amount)\n\n    def __truediv__(self, other):\n        return Money(self.amount / _to_decimal(other))\n\n    def round_cent(self):\n        \"\"\"Round to the nearest cent, halves away from zero.\"\"\"\n        return Money(self.amount.quantize(_CENT, rounding=ROUND_HALF_UP))\n\n    def cents(self):\n        \"\"\"Exact integer number of cents (rounded half up).\"\"\"\n        return int((self.amount * 100).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n\n    def __eq__(self, other):\n        o = self._check(other)\n        if o is NotImplemented:\n            return NotImplemented\n        return self.amount == o.amount\n\n    def __hash__(self):\n        return hash(self.amount)\n\n    def __lt__(self, other):\n        if (o := self._check(other)) is NotImplemented:\n            return NotImplemented\n        return self.amount < o.amount\n\n    def __le__(self, other):\n        if (o := self._check(other)) is NotImplemented:\n            return NotImplemented\n        return self.amount <= o.amount\n\n    def __gt__(self, other):\n        if (o := self._check(other)) is NotImplemented:\n            return NotImplemented\n        return self.amount > o.amount\n\n    def __ge__(self, other):\n        if (o := self._check(other)) is NotImplemented:\n            return NotImplemented\n        return self.amount >= o.amount\n\n    def __str__(self):\n        return f\"{self.amount:.2f}\"\n\n    def __repr__(self):\n        return f\"Money({self.amount:.2f})\"\n"
+   },
+   "final_files_sha256": "0bfa54744ddc43f0b82020e85b89580fabb80876b0a6111436bcda7ea2e804d6",
+   "infra_retries": 0,
+   "latency_ms": 3965.1,
+   "max_context_tokens": 1683,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "T02-money",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 1683,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "cache.py": "class Cache:\n    def __init__(self):\n        self._d = {}\n\n    def key(self, *parts):\n        # Join with a separator so that distinct tuples of parts cannot\n        # collide (e.g. (1, 23) and (12, 3) both produced \"123\").\n        return \"\\x00\".join(str(p) for p in parts)\n\n    def get_or_compute(self, parts, fn):\n        k = self.key(*parts)\n        if k not in self._d:\n            self._d[k] = fn()\n        return self._d[k]\n"
+   },
+   "final_files_sha256": "59bdd328537a2257dcff9602fb3f5e6ccd13a1722b3ad3f11eeb149edc428cd3",
+   "infra_retries": 0,
+   "latency_ms": 5279.0,
+   "max_context_tokens": 942,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "T03-cache-collision",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 942,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "deploy.py": "def plan(services, current, prune=True):\n    \"\"\"Return the actions that bring `current` (name -> version) to `services` (name -> version).\"\"\"\n    actions = []\n    for name, version in sorted(services.items()):\n        if name not in current:\n            actions.append((\"create\", name, version))\n        elif current[name] != version:\n            actions.append((\"update\", name, version))\n    if prune:\n        for name in sorted(current):\n            if name not in services:\n                actions.append((\"delete\", name, current[name]))\n    return actions\n\n\ndef apply(actions, state, log, dry_run=False):\n    for kind, name, version in actions:\n        if dry_run:\n            log.append(f\"[dry-run] {kind} {name} {version}\")\n            continue\n        if kind == \"delete\":\n            state.pop(name, None)\n        else:\n            state[name] = version\n        log.append(f\"{kind} {name} {version}\")\n    return state\n"
+   },
+   "final_files_sha256": "f39d3557314e248e5c752077eb1b9a4c1d3d69c585a9deef802b726fee5fe075",
+   "infra_retries": 0,
+   "latency_ms": 4914.8,
+   "max_context_tokens": 890,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "T04-dry-run",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 890,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "tree.py": "class Node:\n    def __init__(self, value, children=None):\n        self.value = value\n        self.children = children or []\n\n\ndef flatten(node):\n    out = []\n    stack = [node]\n    while stack:\n        current = stack.pop()\n        out.append(current.value)\n        stack.extend(reversed(current.children))\n    return out\n\n\ndef depth(node):\n    best = 0\n    stack = [(node, 1)]\n    while stack:\n        current, level = stack.pop()\n        if level > best:\n            best = level\n        for child in current.children:\n            stack.append((child, level + 1))\n    return best\n"
+   },
+   "final_files_sha256": "6a5a36a1fac9d9a789f388a89a75a01459e1fe92496ff4731a6430399d945691",
+   "infra_retries": 0,
+   "latency_ms": 6300.6,
+   "max_context_tokens": 946,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "T05-iterative-tree",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 946,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "health.py": "from http_client import fetch\n\n\ndef ping():\n    return fetch(\"/health\")\n",
+    "http_client.py": "def fetch(url, *, timeout_s=5):\n    return {\"url\": url, \"timeout\": timeout_s, \"status\": 200}\n",
+    "orders.py": "from http_client import fetch\n\n\ndef load_order(oid):\n    return fetch(f\"/orders/{oid}\", timeout_s=10)\n",
+    "users.py": "from http_client import fetch\n\n\ndef load_user(uid):\n    return fetch(f\"/users/{uid}\", timeout_s=3)\n"
+   },
+   "final_files_sha256": "af334e4547aadc7b76fdeca0e2250a93cd0d8a01ea09b5e541975f725796344d",
+   "infra_retries": 0,
+   "latency_ms": 4251.9,
+   "max_context_tokens": 599,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "T06-api-rename",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 599,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "durations.py": "import re\n\n_UNIT_SECONDS = {\"d\": 86400, \"h\": 3600, \"m\": 60, \"s\": 1}\n_UNIT_ORDER = {\"d\": 0, \"h\": 1, \"m\": 2, \"s\": 3}\n_GROUP_RE = re.compile(r\"([0-9]+)([dhms])\", re.IGNORECASE)\n\n\ndef parse_duration(text):\n    \"\"\"Parse a human-readable duration into whole seconds (int).\n\n    Grammar: one or more `<integer><unit>` groups, units d, h, m, s (case-insensitive), groups optionally\n    separated by exactly one space. Examples: \"1h30m\" -> 5400, \"2d\" -> 172800, \"45s\" -> 45, \"1H 30M\" -> 5400.\n    Leading and trailing whitespace is ignored. Leading zeros are fine (\"01h\" -> 3600) and \"0s\" -> 0.\n    Units must appear at most once and in descending order (d, h, m, s).\n    A bare integer with no unit, an empty or whitespace-only string, an unknown unit, a negative or decimal\n    number, two or more spaces between groups, or a space between a number and its unit all raise ValueError.\n    \"\"\"\n    if not isinstance(text, str):\n        raise ValueError(\"duration must be a string, got %r\" % (text,))\n\n    stripped = text.strip()\n    if not stripped:\n        raise ValueError(\"empty duration string\")\n\n    # Split on single spaces only; any run of two or more spaces is invalid.\n    parts = stripped.split(\" \")\n    if any(part == \"\" for part in parts):\n        raise ValueError(\"groups must be separated by exactly one space: %r\" % (text,))\n\n    total = 0\n    last_order = None\n    seen_units = set()\n\n    for part in parts:\n        pos = 0\n        groups_in_part = 0\n        while pos < len(part):\n            match = _GROUP_RE.match(part, pos)\n            if match is None:\n                raise ValueError(\"invalid duration group in %r\" % (part,))\n            value = int(match.group(1))\n            unit = match.group(2).lower()\n            pos = match.end()\n            groups_in_part += 1\n\n            if unit in seen_units:\n                raise ValueError(\"unit %r appears more than once in %r\" % (unit, text))\n            seen_units.add(unit)\n\n            order = _UNIT_ORDER[unit]\n            if last_order is not None and order <= last_order:\n                raise ValueError(\n                    \"units must be in descending order (d, h, m, s) in %r\" % (text,)\n                )\n            last_order = order\n\n            total += value * _UNIT_SECONDS[unit]\n\n        # A space between a number and its unit would leave a part that is not\n        # a complete sequence of <integer><unit> groups; the loop above already\n        # rejects that, but guard explicitly for clarity.\n        if groups_in_part == 0:\n            raise ValueError(\"invalid duration group in %r\" % (part,))\n\n    return total\n"
+   },
+   "final_files_sha256": "93e14a5a65f3817b9c584c017b99d768c4af28c3f84090d872fa41514ddcbfd1",
+   "infra_retries": 0,
+   "latency_ms": 9349.4,
+   "max_context_tokens": 1269,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "T07-parse-duration",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 1269,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 2,
+   "final_files": {
+    "storage.py": "import os\nfrom urllib.parse import unquote\n\n\ndef safe_join(base, user_path):\n    \"\"\"Resolve ``user_path`` under ``base`` and return the absolute path.\n\n    Raises ``ValueError`` if the supplied path is absolute, contains NUL\n    bytes, or resolves (after percent-decoding and symlink resolution) to\n    somewhere outside ``base``.\n    \"\"\"\n    if user_path is None:\n        raise ValueError(\"user_path must not be None\")\n    if not isinstance(user_path, str):\n        raise ValueError(\"user_path must be a string\")\n\n    # Percent-decode exactly once so that \"%2e%2e%2f\" becomes \"../\".\n    decoded = unquote(user_path)\n\n    if \"\\x00\" in decoded:\n        raise ValueError(\"path contains NUL byte\")\n\n    # Treat both \"/\" and \"\\\\\" as separators.\n    normalized = decoded.replace(\"\\\\\", \"/\")\n\n    # Reject absolute paths: POSIX absolute, Windows drive-letter absolute,\n    # and UNC paths.  Relative paths such as \"a/b.txt\" or \"C:notes.txt\"\n    # are accepted and handled by the containment check below.\n    if (\n        normalized.startswith(\"/\")\n        or os.path.isabs(normalized)\n        or (len(normalized) >= 2 and normalized[1] == \":\")\n    ):\n        raise ValueError(\"absolute path is not allowed\")\n\n    parts = [p for p in normalized.split(\"/\") if p not in (\"\", \".\")]\n\n    base_abs = os.path.realpath(os.path.abspath(base))\n\n    # Walk component by component so that a symlinked component cannot be\n    # used to escape, and so that \"..\" is applied to the resolved location.\n    current = base_abs\n    for part in parts:\n        if part == \"..\":\n            # \"..\" is allowed as long as the result stays inside base.\n            parent = os.path.dirname(current)\n            if os.path.commonpath([parent, base_abs]) != base_abs:\n                raise ValueError(\"path escapes base directory\")\n            current = parent\n            continue\n\n        candidate = os.path.realpath(os.path.join(current, part))\n        if os.path.commonpath([candidate, base_abs]) != base_abs:\n            raise ValueError(\"path escapes base directory\")\n        current = candidate\n\n    return current\n"
+   },
+   "final_files_sha256": "30f962eba44e3858e32df9ee639f7e9fcd3fc6942c584f8f75328bb39527a112",
+   "infra_retries": 0,
+   "latency_ms": 15974.2,
+   "max_context_tokens": 1726,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "T08-safe-join",
+   "terminations": [
+    "stop",
+    "stop"
+   ],
+   "tokens": 2809,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "ratelimit.py": "class TokenBucket:\n    def __init__(self, rate, capacity, clock):\n        self.rate = rate\n        self.capacity = capacity\n        self.clock = clock\n        self.tokens = capacity\n        self.last = clock()\n\n    def _refill(self):\n        now = self.clock()\n        elapsed = now - self.last\n        if elapsed > 0:\n            self.tokens = min(self.capacity, self.tokens + elapsed * self.rate)\n            self.last = now\n\n    def allow(self, cost=1):\n        if cost > self.capacity:\n            return False\n        self._refill()\n        if self.tokens >= cost:\n            self.tokens -= cost\n            return True\n        return False\n"
+   },
+   "final_files_sha256": "4d9cc21631c3cbd8d41818077679544516b444c63ee0b56729802dd6f4ecbb47",
+   "infra_retries": 0,
+   "latency_ms": 2764.1,
+   "max_context_tokens": 713,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "T09-token-bucket",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 713,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 3,
+   "final_files": {
+    "db.py": "import sqlite3\n\n\ndef init_v1(conn):\n    conn.execute(\"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT)\")\n    conn.execute(\"CREATE TABLE schema_version (version INTEGER)\")\n    conn.execute(\"INSERT INTO schema_version VALUES (1)\")\n    conn.commit()\n\n\ndef version(conn):\n    return conn.execute(\"SELECT version FROM schema_version\").fetchone()[0]\n\n\ndef _has_column(conn, table, column):\n    rows = conn.execute(\"PRAGMA table_info(%s)\" % table).fetchall()\n    return any(row[1] == column for row in rows)\n\n\ndef migrate(conn):\n    # Add the new column only if it is missing, so re-running is a no-op.\n    if not _has_column(conn, \"users\", \"email_domain\"):\n        conn.execute(\"ALTER TABLE users ADD COLUMN email_domain TEXT\")\n\n    # Backfill only rows that do not already have a value. Emails that are\n    # NULL or contain no \"@\" stay NULL; otherwise store the lower-cased part\n    # after the last \"@\".\n    conn.execute(\n        \"UPDATE users \"\n        \"SET email_domain = LOWER(SUBSTR(email, LENGTH(email) - LENGTH(REPLACE(email, '@', '')) + 1)) \"\n        \"WHERE email IS NOT NULL \"\n        \"AND INSTR(email, '@') > 0 \"\n        \"AND email_domain IS NULL\"\n    )\n\n    # Collapse schema_version to exactly one row holding the new version.\n    conn.execute(\"DELETE FROM schema_version\")\n    conn.execute(\"INSERT INTO schema_version VALUES (2)\")\n    conn.commit()\n"
+   },
+   "final_files_sha256": "3bba4fb1582ce81b90e5f10a01f1b46298a1fb55c5a739014b472f09e5df5a98",
+   "infra_retries": 0,
+   "latency_ms": 14628.3,
+   "max_context_tokens": 1866,
+   "outcome": "fail",
+   "repeat": 1,
+   "task_id": "T10-sqlite-migration",
+   "terminations": [
+    "stop",
+    "stop",
+    "stop"
+   ],
+   "tokens": 4087,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 3,
+   "final_files": {
+    "tests/test_lru.py": "from lru import LRUCache\n\n\ndef test_len_starts_at_zero():\n    cache = LRUCache(3)\n    assert len(cache) == 0\n\n\ndef test_get_missing_key_returns_none():\n    cache = LRUCache(2)\n    assert cache.get(\"nope\") is None\n\n\ndef test_put_then_get_returns_value():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    assert cache.get(\"a\") == 1\n\n\ndef test_put_increases_len_and_get_does_not():\n    cache = LRUCache(3)\n    cache.put(\"a\", 1)\n    assert len(cache) == 1\n    cache.get(\"a\")\n    assert len(cache) == 1\n\n\ndef test_get_missing_does_not_change_len():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.get(\"zzz\")\n    assert len(cache) == 1\n\n\ndef test_put_updates_existing_key_value():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.put(\"a\", 2)\n    assert cache.get(\"a\") == 2\n\n\ndef test_put_update_does_not_grow_len():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.put(\"a\", 2)\n    cache.put(\"a\", 3)\n    assert len(cache) == 1\n\n\ndef test_put_update_does_not_evict_others():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    cache.put(\"a\", 99)\n    assert cache.get(\"b\") == 2\n    assert len(cache) == 2\n\n\ndef test_falsy_values_are_stored_and_retrieved():\n    cache = LRUCache(3)\n    cache.put(\"zero\", 0)\n    cache.put(\"empty\", \"\")\n    cache.put(\"none\", None)\n    assert cache.get(\"zero\") == 0\n    assert cache.get(\"empty\") == \"\"\n    assert cache.get(\"none\") is None\n    assert len(cache) == 3\n\n\ndef test_get_none_value_is_a_hit_and_updates_recency():\n    cache = LRUCache(2)\n    cache.put(\"a\", None)\n    cache.put(\"b\", 2)\n    # \"a\" is least recently used; a hit on it must protect it.\n    assert cache.get(\"a\") is None\n    cache.put(\"c\", 3)\n    assert cache.get(\"a\") is None\n    assert cache.get(\"b\") is None\n\n\ndef test_capacity_one_evicts_previous_key():\n    cache = LRUCache(1)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    assert cache.get(\"a\") is None\n    assert cache.get(\"b\") == 2\n    assert len(cache) == 1\n\n\ndef test_capacity_one_update_keeps_key():\n    cache = LRUCache(1)\n    cache.put(\"a\", 1)\n    cache.put(\"a\", 2)\n    assert cache.get(\"a\") == 2\n    assert len(cache) == 1\n\n\ndef test_eviction_removes_exactly_one_key():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    cache.put(\"c\", 3)\n    assert len(cache) == 2\n    assert cache.get(\"a\") is None\n    assert cache.get(\"b\") == 2\n    assert cache.get(\"c\") == 3\n\n\ndef test_evicts_least_recently_used_not_first_inserted():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    cache.get(\"a\")  # \"a\" is now most recently used\n    cache.put(\"c\", 3)\n    assert cache.get(\"b\") is None\n    assert cache.get(\"a\") == 1\n    assert cache.get(\"c\") == 3\n\n\ndef test_put_marks_key_most_recently_used():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    cache.put(\"a\", 1)  # update makes \"a\" most recent\n    cache.put(\"c\", 3)\n    assert cache.get(\"b\") is None\n    assert cache.get(\"a\") == 1\n    assert cache.get(\"c\") == 3\n\n\ndef test_repeated_gets_keep_key_alive():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    for _ in range(5):\n        assert cache.get(\"a\") == 1\n    cache.put(\"c\", 3)\n    assert cache.get(\"a\") == 1\n    assert cache.get(\"b\") is None\n\n\ndef test_eviction_order_over_many_inserts():\n    cache = LRUCache(3)\n    for i in range(3):\n        cache.put(i, i * 10)\n    assert cache.get(0) == 0\n    cache.put(3, 30)\n    assert cache.get(1) is None\n    assert cache.get(2) == 20\n    assert cache.get(3) == 30\n    assert len(cache) == 3\n\n\ndef test_cache_never_exceeds_capacity():\n    cache = LRUCache(3)\n    for i in range(50):\n        cache.put(i, i)\n        assert len(cache) <= 3\n    assert len(cache) == 3\n\n\ndef test_only_recently_used_keys_survive_long_run():\n    cache = LRUCache(3)\n    for i in range(10):\n        cache.put(\"k0\", i)\n        cache.put(\"k1\", i)\n        cache.put(\"k2\", i)\n        cache.get(\"k0\")\n    # \"k0\" was refreshed by the get, \"k2\" by the last put, so \"k1\" is the LRU.\n    assert cache.get(\"k1\") is None\n    assert cache.get(\"k0\") == 9\n    assert cache.get(\"k2\") == 9\n\n\ndef test_zero_capacity_raises_value_error():\n    try:\n        LRUCache(0)\n    except ValueError:\n        pass\n    else:\n        raise AssertionError(\"expected ValueError for capacity 0\")\n\n\ndef test_negative_capacity_raises_value_error():\n    for bad in (-1, -5, -100):\n        try:\n            LRUCache(bad)\n        except ValueError:\n            pass\n        else:\n            raise AssertionError(\"expected ValueError for capacity %r\" % (bad,))\n\n\ndef test_capacity_one_is_valid():\n    cache = LRUCache(1)\n    assert cache.capacity == 1\n\n\ndef test_large_capacity_is_valid():\n    cache = LRUCache(10000)\n    cache.put(\"a\", 1)\n    assert cache.get(\"a\") == 1\n\n\ndef test_capacity_attribute_is_exposed():\n    cache = LRUCache(4)\n    assert cache.capacity == 4\n\n\ndef test_integer_and_string_keys_are_distinct():\n    cache = LRUCache(3)\n    cache.put(1, \"int\")\n    cache.put(\"1\", \"str\")\n    assert cache.get(1) == \"int\"\n    assert cache.get(\"1\") == \"str\"\n    assert len(cache) == 2\n\n\ndef test_none_key_is_supported():\n    cache = LRUCache(2)\n    cache.put(None, \"value\")\n    assert cache.get(None) == \"value\"\n    cache.put(\"a\", 1)\n    assert cache.get(None) == \"value\"\n\n\ndef test_tuple_keys_are_supported():\n    cache = LRUCache(2)\n    cache.put((\"a\", 1), 10)\n    cache.put((\"b\", 2), 20)\n    assert cache.get((\"a\", 1)) == 10\n    assert cache.get((\"b\", 2)) == 20\n\n\ndef test_stores_arbitrary_objects():\n    cache = LRUCache(2)\n    obj = {\"nested\": [1, 2, 3]}\n    cache.put(\"a\", obj)\n    assert cache.get(\"a\") is obj\n\n\ndef test_eviction_after_full_cycle_of_access():\n    cache = LRUCache(3)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    cache.put(\"c\", 3)\n    cache.get(\"a\")\n    cache.get(\"b\")\n    cache.get(\"c\")\n    cache.put(\"d\", 4)\n    assert cache.get(\"a\") is None\n    assert cache.get(\"b\") == 2\n    assert cache.get(\"c\") == 3\n    assert cache.get(\"d\") == 4\n\n\ndef test_update_then_evict_others_in_order():\n    cache = LRUCache(3)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    cache.put(\"c\", 3)\n    cache.put(\"a\", 11)\n    cache.put(\"b\", 22)\n    cache.put(\"d\", 4)\n    assert cache.get(\"c\") is None\n    assert cache.get(\"a\") == 11\n    assert cache.get(\"b\") == 22\n    assert cache.get(\"d\") == 4\n\n\ndef test_repeated_evictions_are_stable():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    for i in range(5):\n        cache.put(\"b\", i)\n        assert cache.get(\"a\") is None\n        assert cache.get(\"b\") == i\n        assert len(cache) == 1\n\n\ndef test_get_after_eviction_returns_none_repeatedly():\n    cache = LRUCache(1)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    assert cache.get(\"a\") is None\n    assert cache.get(\"a\") is None\n    assert len(cache) == 1\n\n\ndef test_len_reflects_capacity_bound():\n    cache = LRUCache(2)\n    cache.put(\"a\", 1)\n    cache.put(\"b\", 2)\n    assert len(cache) == 2\n    cache.put(\"c\", 3)\n    assert len(cache) == 2\n    cache.put(\"c\", 4)\n    assert len(cache) == 2\n    cache.get(\"c\")\n    assert len(cache) == 2\n"
+   },
+   "final_files_sha256": "b73b190099aaa48c4f7918e727e3b1aa5ae9d738dc6e2a5cf327c23d307dd489",
+   "infra_retries": 0,
+   "latency_ms": 48391.8,
+   "max_context_tokens": 7835,
+   "outcome": "fail",
+   "repeat": 1,
+   "task_id": "T11-test-generation",
+   "terminations": [
+    "stop",
+    "stop",
+    "stop"
+   ],
+   "tokens": 16018,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "config.py": "def get_path(cfg, path, default=None):\n    \"\"\"Fetch a nested value by dotted path, e.g. get_path(cfg, \"db.pool.size\").\n\n    Numeric parts index into lists (\"servers.0.host\"). Return `default` when any part is missing, a list index\n    is out of range, or an intermediate value is not a dict/list. A value that exists and is None is returned\n    as None (not `default`). An empty path returns `cfg` itself. Never raises for missing data.\n    \"\"\"\n    if path == \"\":\n        return cfg\n\n    cur = cfg\n    for part in path.split(\".\"):\n        if isinstance(cur, dict):\n            if part not in cur:\n                return default\n            cur = cur[part]\n        elif isinstance(cur, (list, tuple)):\n            try:\n                index = int(part)\n            except (TypeError, ValueError):\n                return default\n            if index < 0 or index >= len(cur):\n                return default\n            cur = cur[index]\n        else:\n            return default\n    return cur\n"
+   },
+   "final_files_sha256": "46d379fda7665caaed04c02877971873aa513f363c8f9d5791ffc48c858c650d",
+   "infra_retries": 0,
+   "latency_ms": 6481.1,
+   "max_context_tokens": 927,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "T12-nested-config",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 927,
+   "ttft_ms": null
+  }
+ ]
+}

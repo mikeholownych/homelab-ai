@@ -2,8 +2,8 @@
 # Detached, sequential CAIS requalification batch for active workers whose inventory evidence expires 2026-12-31.
 #
 # Usage:
-#   scripts/run-cais-requalification-batch.sh --dry-run [--worker WORKER_ID ...]
-#   scripts/run-cais-requalification-batch.sh [--worker WORKER_ID ...] [--force-foreground]
+#   scripts/run-cais-requalification-batch.sh --dry-run [--worker WORKER_ID ...] [--skip-pair WORKER:capability ...]
+#   scripts/run-cais-requalification-batch.sh [--worker WORKER_ID ...] [--skip-pair WORKER:capability ...] [--force-foreground]
 #
 # The live path must run inside tmux or screen so multi-hour engx corpora survive SSH disconnects. It acquires
 # deployment leases on both inference hosts for the whole batch and releases them in an EXIT trap. Qualification
@@ -25,6 +25,7 @@ ORIGINAL_ARGS=("$@")
 DRY_RUN=0
 FORCE_FOREGROUND=0
 WORKER_FILTERS=()
+SKIP_PAIRS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dry-run)
@@ -47,6 +48,18 @@ while [[ $# -gt 0 ]]; do
       WORKER_FILTERS+=("${1#--worker=}")
       shift
       ;;
+    --skip-pair)
+      if [[ $# -lt 2 || -z "${2:-}" ]]; then
+        echo "error: --skip-pair requires WORKER_KEY:CAPABILITY" >&2
+        exit 2
+      fi
+      SKIP_PAIRS+=("$2")
+      shift 2
+      ;;
+    --skip-pair=*)
+      SKIP_PAIRS+=("${1#--skip-pair=}")
+      shift
+      ;;
     -h|--help)
       sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0
@@ -59,11 +72,17 @@ while [[ $# -gt 0 ]]; do
 done
 
 if (( ! DRY_RUN && ! FORCE_FOREGROUND )) && [[ -z "${TMUX:-}" && -z "${STY:-}" ]]; then
-  quoted_args="$(printf '%q ' "$ROOT/scripts/run-cais-requalification-batch.sh" "${ORIGINAL_ARGS[@]}")"
-  inner="cd $(printf '%q' "$ROOT") && $quoted_args"
+  arg_string=""
+  for arg in "${ORIGINAL_ARGS[@]}"; do
+    arg_string+=" $(printf '%q' "$arg")"
+  done
+  inner="scripts/run-cais-requalification-batch.sh${arg_string} 2>&1 | tee /tmp/cais-requal.log"
+  inner_quoted="'${inner//\'/\'\\\'\'}'"
   echo "This CAIS batch can run for hours and must survive SSH disconnect. Launch it inside tmux:" >&2
-  printf '  tmux new-session -d -s cais-requal %q\n' "$inner" >&2
+  printf '  tmux new-session -d -s cais-requal -c %q "tmux set-option -t cais-requal remain-on-exit on; bash -o pipefail -c %s; echo EXIT=\\$?; exec bash"\n' \
+    "$ROOT" "$inner_quoted" >&2
   echo "  tmux attach -t cais-requal" >&2
+  echo "  tail -f /tmp/cais-requal.log" >&2
   echo "Or pass --force-foreground to override this guard." >&2
   exit 2
 fi
@@ -122,10 +141,12 @@ trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 
 # Build deterministic run plan and per-worker profiles from the committed spec/catalog/host_vars.
+SKIP_PAIRS_ENV="$(printf '%s\n' "${SKIP_PAIRS[@]}")" \
 "$PY" - "$PLAN_FILE" "$PROFILE_DIR" "${WORKER_FILTERS[@]}" <<'PY'
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from datetime import datetime, timezone
@@ -137,6 +158,7 @@ root = Path.cwd()
 plan_path = Path(sys.argv[1])
 profile_dir = Path(sys.argv[2])
 filters = list(sys.argv[3:])
+skip_pairs = {value.strip() for value in os.environ.get("SKIP_PAIRS_ENV", "").splitlines() if value.strip()}
 expiry = datetime.fromisoformat("2026-12-31T00:00:00+00:00")
 root_ca = root / "evidence"
 
@@ -189,7 +211,8 @@ profile_fields = (
 )
 host_addrs = {"ai-5820-01": "10.0.8.5", "ai-ms-s1-max-01": "10.0.8.6"}
 host_vars_cache: dict[str, dict] = {}
-rows: list[str] = []
+rows: list[list[str]] = []
+valid_pairs: set[str] = set()
 
 for key, worker in active.items():
     host, default_id = key.split("/", 1)
@@ -209,7 +232,23 @@ for key, worker in active.items():
     reasoning = alias_spec.get("reasoning") if isinstance(alias_spec, dict) else None
     if not isinstance(reasoning, dict):
         reasoning = {"mode": "off", "answer_allowance": 8192}
-    profile = {field: worker.get(field) for field in profile_fields}
+    # The gateway WorkerRecord is built from host_vars orchestrator_gateway_workers, not the summary spec.
+    # Use that exact inventory identity (model_id/engine/topology/hardware_class, including the peer alias
+    # model_id) so the CAIS profile digest and run_qualification /v1/models identity check both bind to
+    # what production actually serves.
+    inventory_workers = {
+        str(item.get("worker_id")): item
+        for item in (host_vars.get("orchestrator_gateway_workers") or [])
+        if isinstance(item, dict) and item.get("worker_id")
+    }
+    inventory_worker = inventory_workers.get(worker_id)
+    if inventory_worker is None or inventory_worker.get("state") == "stopped":
+        raise SystemExit(f"active worker {key} is missing from host_vars orchestrator_gateway_workers")
+    profile = {field: inventory_worker.get(field) for field in profile_fields}
+    missing = [field for field in ("model_id", "artifact_digest", "runtime_image_digest", "engine",
+                                   "topology", "hardware_class") if not profile.get(field)]
+    if missing:
+        raise SystemExit(f"worker {key} inventory profile is missing required field(s): {', '.join(missing)}")
     profile["reasoning"] = dict(reasoning)
     profile_path = profile_dir / f"{host}__{worker_id}.json"
     profile_path.write_text(json.dumps(profile, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -232,13 +271,20 @@ for key, worker in active.items():
             raise SystemExit(f"capability {capability} suite_version is not aN-tN encoded: {criteria.get('suite_version')!r}")
         max_attempts, max_tokens = match.group(1), match.group(2)
         artifact_digest = str(worker.get("artifact_digest") or "")
-        rows.append("\t".join([
+        pair = f"{key}:{capability}"
+        valid_pairs.add(pair)
+        rows.append([
             key, worker_id, host, addr, base, str(ca.relative_to(root)),
             str(profile_path), alias, capability, corpus, "2", max_attempts, max_tokens, artifact_digest,
-        ]))
+            "1" if pair in skip_pairs else "0",
+        ])
 
-plan_path.write_text("\n".join(rows) + "\n", encoding="utf-8")
-print(f"# planned runs: {len(rows)} across {len(active)} active worker(s)", file=sys.stderr)
+unknown_skips = sorted(pair for pair in skip_pairs if pair not in valid_pairs)
+if unknown_skips:
+    raise SystemExit(f"unknown --skip-pair value(s): {', '.join(unknown_skips)}")
+plan_path.write_text("\n".join("\t".join(row) for row in rows) + "\n", encoding="utf-8")
+skipped_count = sum(1 for row in rows if row[-1] == "1")
+print(f"# planned runs: {len(rows) - skipped_count} across {len(active)} active worker(s); skipped: {skipped_count}", file=sys.stderr)
 PY
 
 acquire_leases() {
@@ -304,17 +350,22 @@ if (( DRY_RUN )); then
   echo "# CAIS requalification batch dry-run (no SSH, leases, or mutations)"
   echo "# planned output log: $BATCH_DIR/summary.log"
   echo "# generated profiles (kept for dry-run inspection): $PROFILE_DIR"
-  while IFS=$'\t' read -r worker_key worker_id host ssh_host base ca profile alias capability corpus reps max_attempts max_tokens artifact_digest; do
+  while IFS=$'\t' read -r worker_key worker_id host ssh_host base ca profile alias capability corpus reps max_attempts max_tokens artifact_digest skip_pair; do
     [[ -z "$worker_key" ]] && continue
+    if [[ "$skip_pair" == "1" ]]; then
+      echo "# SKIPPED (already completed): ${worker_key}:${capability}"
+      continue
+    fi
     digest12="${artifact_digest#sha256:}"
     digest12="${digest12:0:12}"
     echo "# worker=$worker_key alias=$alias capability=$capability corpus=$corpus"
-    echo "ssh -o BatchMode=yes -o ConnectTimeout=10 mike@${ssh_host} \"sudo cat /etc/local-ai/orchestrator/clients/qualification.token\" | env SSL_CERT_FILE=${ca} ${PY} evaluations/cais/run_qualification.py run --base ${base} --token-file - --model ${alias} --profile ${profile} --capability ${capability} --corpus ${corpus} --reps ${reps} --max-attempts ${max_attempts} --max-tokens ${max_tokens} --out ${BATCH_DIR}"
+    echo "ssh -n -o BatchMode=yes -o ConnectTimeout=10 mike@${ssh_host} \"sudo cat /etc/local-ai/orchestrator/clients/qualification.token\" | env SSL_CERT_FILE=${ca} ${PY} evaluations/cais/run_qualification.py run --base ${base} --token-file - --model ${alias} --profile ${profile} --capability ${capability} --corpus ${corpus} --reps ${reps} --max-attempts ${max_attempts} --max-tokens ${max_tokens} --out ${BATCH_DIR}"
     echo "${PY} evaluations/cais/run_qualification.py rescore ${BATCH_DIR}/${capability}-${digest12}-<timestamp>.json"
   done < "$PLAN_FILE"
   echo "# Planned human-review commands after a successful batch (never auto-applied):"
-  while IFS=$'\t' read -r worker_key worker_id host ssh_host base ca profile alias capability corpus reps max_attempts max_tokens artifact_digest; do
+  while IFS=$'\t' read -r worker_key worker_id host ssh_host base ca profile alias capability corpus reps max_attempts max_tokens artifact_digest skip_pair; do
     [[ -z "$worker_key" ]] && continue
+    [[ "$skip_pair" == "1" ]] && continue
     digest12="${artifact_digest#sha256:}"
     digest12="${digest12:0:12}"
     bundle_glob="${BATCH_DIR}/${capability}-${digest12}-<timestamp>.json"
@@ -338,8 +389,12 @@ fi
 
 successful_bundles=()
 failed_runs=0
-while IFS=$'\t' read -r worker_key worker_id host ssh_host base ca profile alias capability corpus reps max_attempts max_tokens artifact_digest; do
+while IFS=$'\t' read -r worker_key worker_id host ssh_host base ca profile alias capability corpus reps max_attempts max_tokens artifact_digest skip_pair; do
   [[ -z "$worker_key" ]] && continue
+  if [[ "$skip_pair" == "1" ]]; then
+    echo "SKIPPED (already completed): ${worker_key}:${capability}"
+    continue
+  fi
   echo "=== [$(date -u +%Y-%m-%dT%H:%M:%SZ)] worker=$worker_key alias=$alias capability=$capability ==="
   if ! renew_leases; then
     echo "RESULT worker=$worker_key capability=$capability status=FAIL stage=lease_renew"
@@ -347,7 +402,7 @@ while IFS=$'\t' read -r worker_key worker_id host ssh_host base ca profile alias
   fi
   set +e
   run_output="$(
-    ssh -o BatchMode=yes -o ConnectTimeout=10 "mike@${ssh_host}" \
+    ssh -n -o BatchMode=yes -o ConnectTimeout=10 "mike@${ssh_host}" \
       "sudo cat /etc/local-ai/orchestrator/clients/qualification.token" | \
       env SSL_CERT_FILE="$ca" "$PY" evaluations/cais/run_qualification.py run \
         --base "$base" --token-file - --model "$alias" --profile "$profile" \

@@ -8,7 +8,7 @@
    "description": "Small, well-scoped repository changes (defect repair, refactor, spec implementation, security fix, migration, test generation) accepted only when hidden tests pass; engx base corpus, up to 3 attempts with test feedback.",
    "criteria": {
     "suite_id": "engx-base",
-    "suite_version": "c7e0a4a73e55612b-a3-t8192",
+    "suite_version": "4404de1b6d2d7f2d-a3-t8192",
     "min_tasks": 12,
     "min_pass_lower_bound": 0.6,
     "confidence": 0.9,
@@ -23,7 +23,7 @@
    "description": "Harder specification implementations, root-cause investigation, data migration and performance work accepted only when hidden tests pass; engx hard corpus, up to 3 attempts with test feedback.",
    "criteria": {
     "suite_id": "engx-hard",
-    "suite_version": "a2e49329628243ed-a3-t8192",
+    "suite_version": "04099f85c9e5c725-a3-t8192",
     "min_tasks": 10,
     "min_pass_lower_bound": 0.45,
     "confidence": 0.9,

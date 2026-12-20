@@ -1,0 +1,11 @@
+{
+  "worker_id": "b0-live-minicpm5-gpu0",
+  "model_id": "MiniCPM5-15B-A2.5B-Q8_0",
+  "artifact_digest": "sha256:ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
+  "runtime_image_digest": "sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
+  "engine": "llama.cpp",
+  "topology": "llama-cpp-sycl",
+  "hardware_class": "intel-arc-pro-b65-32g",
+  "reasoning_budget": 4096,
+  "reasoning": {"mode": "on", "budget": 4096, "answer_allowance": 8192}
+}
