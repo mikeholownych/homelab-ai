@@ -566,4 +566,4 @@ def test_loom_attention_program_pin_and_restart_identity():
         workers = yaml.safe_load(inventory.read_text())["orchestrator_gateway_workers"]
         loom = next(w for w in workers if w.get("remote_gateway_worker_id", w["worker_id"]) == "ms-s1-hrx-loom-qwen4")
         assert loom["revision"].startswith(f"card-{config['hrx_loom_card_revision']}-")
-        assert loom["max_concurrency"] == 64
+        assert loom["max_concurrency"] == 8

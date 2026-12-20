@@ -38,21 +38,21 @@ def test_promoted_loom_profile_conforms_to_schema_and_preserves_measured_envelop
         context: entry["max_qualified_concurrency"]
         for context, entry in profile["qualified_envelope"].items()
     }
-    assert envelope == {"4096": 4, "16384": 2, "32768": 4, "65536": 4, "131072": 2}
+    assert envelope == {"4096": 8, "16384": 8, "32768": 4, "65536": 2, "131072": 1}
 
 
 def test_exact_bucket_lookup_and_conservative_monotonic_option():
     profile = load_profile()
     exact = CapacitySurface.from_mapping(profile)
     assert exact.mode == "exact"
-    assert [exact.cap_for(tokens) for tokens in (4096, 16384, 32768, 65536, 131072)] == [4, 2, 4, 4, 2]
-    assert exact.cap_for(4000) == 4
-    assert exact.cap_for(100_000) == 2
+    assert [exact.cap_for(tokens) for tokens in (4096, 16384, 32768, 65536, 131072)] == [8, 8, 4, 2, 1]
+    assert exact.cap_for(4000) == 8
+    assert exact.cap_for(100_000) == 1
     with pytest.raises(Exception, match="exceeds capacity surface maximum"):
         exact.cap_for(131_073)
 
     monotonic = CapacitySurface.from_mapping(profile, mode="conservative_monotonic")
-    assert [monotonic.cap_for(tokens) for tokens in (4096, 16384, 32768, 65536, 131072)] == [4, 2, 2, 2, 2]
+    assert [monotonic.cap_for(tokens) for tokens in (4096, 16384, 32768, 65536, 131072)] == [8, 8, 4, 2, 1]
 
 
 def make_controller(*, worker_id: str = "loom", slots: int = 64, surface: dict | None = None):
@@ -69,19 +69,19 @@ def acquire(controller: AdmissionController, worker_id: str, context_tokens: int
     return controller.acquire(ticket, lambda: [worker_id], wait=wait)
 
 
-def test_4k_requests_are_capped_at_four_and_fifth_is_backpressured():
+def test_4k_requests_are_capped_at_eight_and_ninth_is_backpressured():
     controller, metrics = make_controller(surface=load_profile())
     granted: list[int] = []
     try:
-        for _ in range(4):
+        for _ in range(8):
             assert acquire(controller, "loom", 4000) == "loom"
             granted.append(4000)
         with pytest.raises(AdmissionRejected) as excinfo:
             acquire(controller, "loom", 4000)
         assert excinfo.value.code == "capacity_exhausted"
         assert excinfo.value.status == 429
-        assert metrics.admission_context_bucket_cap.get(worker_id="loom", context_bucket="4096") == 4
-        assert metrics.admission_context_bucket_cap.get(worker_id="loom", context_bucket="16384") == 2
+        assert metrics.admission_context_bucket_cap.get(worker_id="loom", context_bucket="4096") == 8
+        assert metrics.admission_context_bucket_cap.get(worker_id="loom", context_bucket="16384") == 8
         assert metrics.admission_surface_rejections_total.get(
             worker_id="loom", reason="context_bucket_full") == 1
     finally:
@@ -89,13 +89,12 @@ def test_4k_requests_are_capped_at_four_and_fifth_is_backpressured():
             controller.release("loom", ok=True, context_tokens=context)
 
 
-def test_128k_requests_are_capped_at_two_and_third_is_backpressured():
+def test_128k_requests_are_capped_at_one_and_second_is_backpressured():
     controller, _metrics = make_controller(surface=load_profile())
     granted: list[int] = []
     try:
-        for _ in range(2):
-            assert acquire(controller, "loom", 100_000) == "loom"
-            granted.append(100_000)
+        assert acquire(controller, "loom", 100_000) == "loom"
+        granted.append(100_000)
         with pytest.raises(AdmissionRejected) as excinfo:
             acquire(controller, "loom", 100_000)
         assert excinfo.value.code == "capacity_exhausted"
@@ -105,13 +104,12 @@ def test_128k_requests_are_capped_at_two_and_third_is_backpressured():
             controller.release("loom", ok=True, context_tokens=context)
 
 
-def test_mixed_workload_two_active_long_requests_block_a_third_request_for_the_long_envelope():
+def test_mixed_workload_one_active_long_request_blocks_the_long_envelope():
     controller, _metrics = make_controller(surface=load_profile())
     granted: list[int] = []
     try:
-        for _ in range(2):
-            assert acquire(controller, "loom", 100_000) == "loom"
-            granted.append(100_000)
+        assert acquire(controller, "loom", 100_000) == "loom"
+        granted.append(100_000)
         with pytest.raises(AdmissionRejected) as excinfo:
             acquire(controller, "loom", 4000)
         assert excinfo.value.code == "capacity_exhausted"
@@ -176,7 +174,7 @@ def test_runtime_passes_estimated_prompt_tokens_into_admission_surface(tmp_path,
         {"loom": adapter},
         EvidenceStore(tmp_path / "evidence.jsonl"),
     )
-    monkeypatch.setattr(runtime_module, "_conservative_prompt_estimate", lambda _request: 100_000)
+    monkeypatch.setattr(runtime_module, "_conservative_prompt_estimate", lambda _request: 60_000)
     runtime.admission.max_wait_seconds = 0.05
     request = {"model": "engineering/loom", "messages": [{"role": "user", "content": "hello"}]}
     results: list[dict] = []
@@ -188,12 +186,12 @@ def test_runtime_passes_estimated_prompt_tokens_into_admission_surface(tmp_path,
     for thread in threads:
         thread.start()
     try:
-        assert adapter.ready.wait(5), "two long-context requests must occupy the measured 128k ceiling"
+        assert adapter.ready.wait(5), "two 60k requests must occupy the measured 64k ceiling"
         limited = runtime.complete(dict(request))
         assert limited["http_status"] == 429
         assert limited["failure_class"] == "capacity_exhausted"
         assert runtime.metrics.admission_context_bucket_cap.get(
-            worker_id="loom", context_bucket="131072") == 2
+            worker_id="loom", context_bucket="65536") == 2
     finally:
         adapter.release.set()
         for thread in threads:

@@ -8,7 +8,7 @@ Two commissioned production nodes share the same software stack but are physical
 | `ai-ms-s1-max-01` | active production | MS-S1 MAX, Ryzen AI Max+ 395 / Radeon 8060S, 122 GiB unified memory class / 61 GiB GPU pool | integrated GPU (PCIe not applicable) | Ubuntu 26.04 LTS (`resolute`), kernel 7.0+ | local `127.0.0.1:8010`, remote `10.0.8.6:8443` |
 | `ai-p620-01` | uncommissioned future profile | Lenovo ThinkStation P620, Threadripper PRO 3945WX, 48 GiB | 2 × Intel Arc Pro B65 32 GiB, PCIe Gen4 | not deployed | none |
 
-Active serving topology: `ai-5820-01` GPU 0 runs `aihost-llama-gpu0.service` (`b0-live-minicpm5-gpu0`, llama.cpp SYCL, `MiniCPM5-15B-A2.5B-Q8_0`, port `8002`, 65536 total context across 2 slots (32768/slot) / 32768 gateway envelope, concurrency 2); GPU 1 runs `aihost-strata-worker.service` (`b0-live-strata-deep-worker`, Strata, `qwen3.8-flash-next-coder-iq1_m`, port `8001`, 65536 context, concurrency 1). `ai-ms-s1-max-01` runs exclusive `aihost-hrx-loom.service` (`ms-s1-hrx-loom-qwen4`, HRX Loom, `Qwen/Qwen4-35B-A3B`, loopback `127.0.0.1:18080`, 131072 release-bound context / 1048576 advertised, concurrency 64). vLLM XPU, Gufo, llama.cpp HIP, and llama.cpp Vulkan are retired rollback records and must remain stopped.
+Active serving topology: `ai-5820-01` GPU 0 runs `aihost-llama-gpu0.service` (`b0-live-minicpm5-gpu0`, llama.cpp SYCL, `MiniCPM5-15B-A2.5B-Q8_0`, port `8002`, 65536 total context across 2 slots (32768/slot) / 32768 gateway envelope, concurrency 2); GPU 1 runs `aihost-strata-worker.service` (`b0-live-strata-deep-worker`, Strata, `qwen3.8-flash-next-coder-iq1_m`, port `8001`, 65536 context, concurrency 1). `ai-ms-s1-max-01` runs exclusive `aihost-hrx-loom.service` (`ms-s1-hrx-loom-qwen4`, HRX Loom, `Qwen/Qwen4-35B-A3B`, loopback `127.0.0.1:18080`, 131072 release-bound context / 1048576 advertised, max_concurrency 8). vLLM XPU, Gufo, llama.cpp HIP, and llama.cpp Vulkan are retired rollback records and must remain stopped.
 
 ---
 
@@ -199,7 +199,7 @@ This historical lab phase (now superseded) selected a llama.cpp HIP lab worker (
 
 ### MS-S1 Max Phase 3 — current production topology (HRX Loom)
 
-- **Active worker:** `ms-s1-hrx-loom-qwen4` (`aihost-hrx-loom.service`), engine `hrx-loom`, model `Qwen/Qwen4-35B-A3B`, loopback `http://127.0.0.1:18080`, advertised context 1048576, release-bound served context envelope **131072**, concurrency **64**, reasoning budget 4096.
+- **Active worker:** `ms-s1-hrx-loom-qwen4` (`aihost-hrx-loom.service`), engine `hrx-loom`, model `Qwen/Qwen4-35B-A3B`, loopback `http://127.0.0.1:18080`, advertised context 1048576, release-bound served context envelope **131072**, max concurrency **8** (measured 2D surface peak), reasoning budget 4096.
 - **Gateway:** ASGI + TLS on `10.0.8.6:8443` (SANs `IP:10.0.8.6`, `DNS:ai-ms-s1-max-01`), local management `127.0.0.1:8010`. Pools: `loom` only, default and `engineering/qwen4-loom`. No Intel model is served on MS-S1.
 - **TLS/CA:** `evidence/ai-ms-s1-max-01/gateway-ca.crt`; client tokens are root-only files in `/etc/local-ai/orchestrator/clients/`.
 - **5820 peer:** the `ai-5820-01` gateway exposes `ms-s1-hrx-loom-qwen4-peer` (`https://10.0.8.6:8443`) in pool `loom`; `engineering/lead`, `engineering/long`, and `engineering/lead-reasoning` map to this Loom pool, while `engineering/minicpm5`/`engineering/fast` map to GPU 0 and `engineering/deep`/`engineering/reason` to GPU 1.
@@ -209,7 +209,7 @@ This historical lab phase (now superseded) selected a llama.cpp HIP lab worker (
   ansible-playbook -i inventory/production playbooks/inference.yml --limit ai-ms-s1-max-01 --tags orchestrator
   ansible-playbook -i inventory/production playbooks/validate.yml --limit ai-ms-s1-max-01
   ```
-  Strict health/gateway checks must report the content-addressed release from `inventory/production/host_vars/ai-ms-s1-max-01.yml` and a healthy `ms-s1-hrx-loom-qwen4` worker at 131072 context / 64 concurrency.
+  Strict health/gateway checks must report the content-addressed release from `inventory/production/host_vars/ai-ms-s1-max-01.yml` and a healthy `ms-s1-hrx-loom-qwen4` worker at 131072 context / 8 max concurrency.
 
 ---
 

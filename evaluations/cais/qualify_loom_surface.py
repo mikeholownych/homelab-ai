@@ -26,6 +26,7 @@ import os
 import re
 import ssl
 import statistics
+import subprocess
 import sys
 import threading
 import time
@@ -33,6 +34,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 import jsonschema
@@ -45,10 +47,14 @@ DEFAULT_BASE = "https://10.0.8.6:8443"
 DEFAULT_MODEL = "engineering/qwen4-loom"
 DEFAULT_MAX_TOKENS = 256
 DEFAULT_TTFT_P95_MS = 60000.0
-DEFAULT_MAX_GTT_BYTES = 59055800320  # 55 GiB: matches the MS-S1 Loom memory envelope.
+# MS-S1 sysfs mem_info_gtt_used includes the 55 GiB Loom envelope plus other GPU
+# clients (~0.3 GiB baseline on the 61.34 GiB GTT pool); compare against total GTT.
+DEFAULT_MAX_GTT_BYTES = 65868951552
 DEFAULT_MAX_THERMAL_C = 95.0
 DEFAULT_KV_BYTES_PER_TOKEN = 0
 DEFAULT_REQUEST_TIMEOUT = 300.0
+DEFAULT_COOLDOWN_MAX_C = 60.0
+DEFAULT_COOLDOWN_TIMEOUT_SECONDS = 180.0
 VALIDITY_DAYS = 60
 SCHEMA_VERSION = "1.0.0"
 
@@ -381,6 +387,34 @@ def assert_identity_stable(before: dict[str, Any], after: dict[str, Any]) -> Non
 
 
 # ---------------------------------------------------------------------------- metrics
+PROMETHEUS_GTT_TOKENS = (
+    "gpu_memory_used_bytes",
+    "mem_info_gtt_used",
+    "gtt_used_bytes",
+    "vram_used_bytes",
+)
+PROMETHEUS_TEMP_TOKENS = (
+    "node_hwmon_temp_celsius",
+    "gpu_temperature",
+    "temperature_c",
+    "temp_celsius",
+    "thermal_sensor",
+)
+SYSFS_SAMPLE_SCRIPT = """
+set -eu
+for f in /sys/class/drm/card*/device/mem_info_gtt_used; do
+  [ -r "$f" ] || continue
+  v=$(cat "$f" 2>/dev/null || true)
+  [ -n "$v" ] && printf 'gtt %s\\n' "$v"
+done
+for f in /sys/class/hwmon/hwmon*/temp*_input; do
+  [ -r "$f" ] || continue
+  v=$(cat "$f" 2>/dev/null || true)
+  [ -n "$v" ] && printf 'temp %s\\n' "$v"
+done
+"""
+
+
 def parse_prometheus_metrics(text: str) -> dict[str, Any]:
     gtt_values: list[float] = []
     thermal_values: list[float] = []
@@ -395,27 +429,16 @@ def parse_prometheus_metrics(text: str) -> dict[str, Any]:
             value = float(match.group(2))
         except ValueError:
             continue
-        if math.isnan(value):
+        if not math.isfinite(value):
             continue
-        if any(
-            token in name
-            for token in (
-                "gpu_memory_used_bytes",
-                "mem_info_gtt_used",
-                "gtt_used_bytes",
-                "vram_used_bytes",
-            )
-        ):
+        if any(token in name for token in PROMETHEUS_GTT_TOKENS):
             gtt_values.append(value)
         if (
-            "severity" not in name
+            any(token in name for token in PROMETHEUS_TEMP_TOKENS)
+            and "severity" not in name
             and "throttle" not in name
-            and (
-                "gpu_temperature" in name
-                or "temperature_c" in name
-                or "temp_celsius" in name
-                or "thermal_sensor" in name
-            )
+            and "limit" not in name
+            and "available" not in name
         ):
             thermal_values.append(value)
     return {
@@ -424,32 +447,127 @@ def parse_prometheus_metrics(text: str) -> dict[str, Any]:
     }
 
 
-def fetch_metrics_snapshot(
-    client: httpx.Client, headers: dict[str, str], metrics_url: str | None
-) -> dict[str, Any]:
-    if not metrics_url:
-        return {"gtt_bytes": None, "thermal_c": None}
+def parse_sysfs_sampler_output(text: str) -> dict[str, Any]:
+    gtt_values: list[int] = []
+    thermal_values: list[float] = []
+    for line in text.splitlines():
+        kind, _, raw_value = line.strip().partition(" ")
+        try:
+            value = float(raw_value)
+        except ValueError:
+            continue
+        if not math.isfinite(value):
+            continue
+        if kind == "gtt" and value >= 0:
+            gtt_values.append(int(value))
+        elif kind == "temp":
+            # hwmon temp*_input is millidegrees Celsius.
+            thermal_values.append(value / 1000.0)
+    return {
+        "gtt_bytes": max(gtt_values) if gtt_values else None,
+        "thermal_c": max(thermal_values) if thermal_values else None,
+    }
+
+
+def sample_sysfs_snapshot(ssh_target: str, timeout: float = 15.0) -> dict[str, Any]:
     try:
-        if metrics_url.startswith(("http://", "https://")):
-            with httpx.Client(verify=_ssl_context(), timeout=10.0, follow_redirects=False) as mclient:
-                response = mclient.get(metrics_url, headers={"Authorization": headers["Authorization"]})
-        else:
-            response = client.get(metrics_url, headers=headers)
-        if response.status_code != 200:
-            return {"gtt_bytes": None, "thermal_c": None}
-        return parse_prometheus_metrics(response.text)
-    except Exception:
+        result = subprocess.run(
+            [
+                "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", ssh_target,
+                "/bin/sh -s",
+            ],
+            input=SYSFS_SAMPLE_SCRIPT,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
         return {"gtt_bytes": None, "thermal_c": None}
+    if result.returncode != 0:
+        return {"gtt_bytes": None, "thermal_c": None}
+    return parse_sysfs_sampler_output(result.stdout)
+
+
+def make_sysfs_sampler(ssh_target: str | None, base: str):
+    if ssh_target == "off":
+        return None
+    target = ssh_target
+    if not target:
+        hostname = urlsplit(base).hostname or ""
+        if not hostname or hostname.endswith(".invalid") or hostname in {"localhost", "127.0.0.1"}:
+            return None
+        target = f"{os.environ.get('USER') or 'mike'}@{hostname}"
+
+    def sample() -> dict[str, Any]:
+        return sample_sysfs_snapshot(target)
+
+    return sample
+
+
+def wait_for_thermal_headroom(
+    client: httpx.Client,
+    headers: dict[str, str],
+    metrics_url: str | None,
+    sysfs_sampler=None,
+    *,
+    max_c: float | None,
+    timeout_seconds: float,
+) -> dict[str, Any]:
+    """Wait until the sampled GPU temperature is below max_c before starting a cell."""
+    if max_c is None or max_c <= 0:
+        return {"gtt_bytes": None, "thermal_c": None}
+    deadline = time.monotonic() + max(0.0, timeout_seconds)
+    while True:
+        snapshot = fetch_metrics_snapshot(client, headers, metrics_url, sysfs_sampler)
+        temperature = snapshot.get("thermal_c")
+        if temperature is None or float(temperature) <= max_c or time.monotonic() >= deadline:
+            return snapshot
+        time.sleep(min(5.0, max(0.1, deadline - time.monotonic())))
+
+
+def fetch_metrics_snapshot(
+    client: httpx.Client,
+    headers: dict[str, str],
+    metrics_url: str | None,
+    sysfs_sampler=None,
+) -> dict[str, Any]:
+    result: dict[str, Any] = {"gtt_bytes": None, "thermal_c": None}
+    if metrics_url:
+        try:
+            if metrics_url.startswith(("http://", "https://")):
+                with httpx.Client(verify=_ssl_context(), timeout=10.0, follow_redirects=False) as mclient:
+                    response = mclient.get(metrics_url, headers={"Authorization": headers["Authorization"]})
+            else:
+                response = client.get(metrics_url, headers=headers)
+            if response.status_code == 200:
+                parsed = parse_prometheus_metrics(response.text)
+                result.update({k: v for k, v in parsed.items() if v is not None})
+        except Exception:
+            pass
+    if sysfs_sampler is not None and (result["gtt_bytes"] is None or result["thermal_c"] is None):
+        try:
+            sampled = sysfs_sampler()
+            if isinstance(sampled, dict):
+                for key in ("gtt_bytes", "thermal_c"):
+                    if result.get(key) is None and sampled.get(key) is not None:
+                        result[key] = sampled[key]
+        except Exception:
+            pass
+    return result
 
 
 # ---------------------------------------------------------------------------- streaming inference
 def build_prompt(context_tokens: int, concurrency: int, variant: int = 0) -> str:
     unit = "Synthetic coding context padding for capacity qualification. "
-    target_chars = max(256, int(round(context_tokens * 4)))
+    # Gateway non-auto prompt estimate is conservative (canonical JSON / 3).
+    # Reserve ~2 KiB for message/schema framing so the 131072-token cell fits.
+    target_chars = max(256, int(round(context_tokens * 3)) - 2048)
     tail = (
         f"\nCapacity surface cell context_tokens={context_tokens} concurrency={concurrency} "
-        f"request={variant}. Return only JSON matching "
-        '{"status":"ok","summary":"..."} with no prose or code fences.'
+        f"request={variant}. Summarize the preceding text in one short sentence. "
+        'Reply only with a JSON object matching {"status":"ok","summary":"<sentence>"} '
+        "and no prose or code fences."
     )
     body_chars = max(64, target_chars - len(tail))
     repeats = (body_chars // len(unit)) + 1
@@ -493,6 +611,9 @@ def stream_completion(
         "messages": [{"role": "user", "content": prompt}],
         "temperature": 0,
         "max_tokens": max_tokens,
+        # The synthetic structured-output probe measures JSON/grammar integrity,
+        # not thinking-token consumption against the 256-token cap.
+        "reasoning_effort": "none",
         "stream": True,
         "stream_options": {"include_usage": True},
         "cache": False,
@@ -740,6 +861,7 @@ def run_cell(
     headers: dict[str, str],
     *,
     base_metrics_url: str | None,
+    sysfs_sampler=None,
     model: str,
     context_tokens: int,
     concurrency: int,
@@ -757,13 +879,29 @@ def run_cell(
         prompt = build_prompt(context_tokens, concurrency, variant)
         return stream_completion(client, headers, model, prompt, max_tokens)
 
-    metrics_before = fetch_metrics_snapshot(client, headers, base_metrics_url)
+    metrics_before = fetch_metrics_snapshot(client, headers, base_metrics_url, sysfs_sampler)
+    samples: list[dict[str, Any]] = [metrics_before]
+    monitor_stop = threading.Event()
+
+    def monitor() -> None:
+        while not monitor_stop.wait(2.0):
+            snapshot = fetch_metrics_snapshot(client, headers, base_metrics_url, sysfs_sampler)
+            if snapshot.get("gtt_bytes") is not None or snapshot.get("thermal_c") is not None:
+                samples.append(snapshot)
+
+    monitor_thread = threading.Thread(target=monitor, daemon=True, name="metric-monitor")
+    monitor_thread.start()
     started = time.monotonic()
-    with concurrent.futures.ThreadPoolExecutor(max_workers=concurrency) as pool:
-        futures = [pool.submit(one, index) for index in range(concurrency)]
-        results = [future.result() for future in futures]
-    wall_seconds = max(0.0, time.monotonic() - started)
-    metrics_after = fetch_metrics_snapshot(client, headers, base_metrics_url)
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=concurrency) as pool:
+            futures = [pool.submit(one, index) for index in range(concurrency)]
+            results = [future.result() for future in futures]
+        wall_seconds = max(0.0, time.monotonic() - started)
+        metrics_after = fetch_metrics_snapshot(client, headers, base_metrics_url, sysfs_sampler)
+        samples.append(metrics_after)
+    finally:
+        monitor_stop.set()
+        monitor_thread.join(timeout=5.0)
 
     statuses = Counter(
         str(result.get("status")) if isinstance(result.get("status"), int) else "error"
@@ -779,14 +917,12 @@ def run_cell(
     stream_errors = sum(1 for r in results if r.get("error"))
 
     gtt_samples = [
-        int(value) for value in (
-            metrics_before.get("gtt_bytes"), metrics_after.get("gtt_bytes")
-        ) if value is not None
+        int(sample["gtt_bytes"]) for sample in samples
+        if sample.get("gtt_bytes") is not None
     ]
     thermal_samples = [
-        float(value) for value in (
-            metrics_before.get("thermal_c"), metrics_after.get("thermal_c")
-        ) if value is not None
+        float(sample["thermal_c"]) for sample in samples
+        if sample.get("thermal_c") is not None
     ]
     cell = _default_cell(context_tokens, concurrency)
     cell.update({
@@ -894,6 +1030,7 @@ def run(args: argparse.Namespace) -> int:
     thresholds = _thresholds_from_args(args)
     kv_fallback = int(args.kv_bytes_per_token)
     measured_at = _format_iso(_utcnow())
+    sysfs_sampler = make_sysfs_sampler(getattr(args, "sysfs_ssh", None), args.base)
 
     client = _build_client(args.base, args.request_timeout)
     try:
@@ -914,7 +1051,7 @@ def run(args: argparse.Namespace) -> int:
             "recommended_valid_until": _recommended_valid_until(measured_at),
             "validity_days": VALIDITY_DAYS,
             "dry_run": bool(args.dry_run),
-            "metrics_enabled": bool(args.metrics_url),
+            "metrics_enabled": bool(args.metrics_url or sysfs_sampler is not None),
             "thresholds": thresholds,
             "grid": {str(context): list(concurrencies) for context, concurrencies in grid.items()},
             "cells": [],
@@ -940,10 +1077,19 @@ def run(args: argparse.Namespace) -> int:
                             _pruned_cell(context_tokens, concurrency, failed_concurrency, skipped=True)
                         )
                         continue
+                    wait_for_thermal_headroom(
+                        client,
+                        headers,
+                        args.metrics_url,
+                        sysfs_sampler,
+                        max_c=getattr(args, "cooldown_max_c", DEFAULT_COOLDOWN_MAX_C),
+                        timeout_seconds=getattr(args, "cooldown_timeout_seconds", DEFAULT_COOLDOWN_TIMEOUT_SECONDS),
+                    )
                     cell = run_cell(
                         client,
                         headers,
                         base_metrics_url=args.metrics_url,
+                        sysfs_sampler=sysfs_sampler,
                         model=args.model,
                         context_tokens=context_tokens,
                         concurrency=concurrency,
@@ -1111,7 +1257,23 @@ def _add_run_args(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--max-gtt-bytes", type=int, default=None)
     parser.add_argument("--max-thermal-c", type=float, default=None)
+    parser.add_argument(
+        "--sysfs-ssh",
+        default=None,
+        help=(
+            "Optional SSH target (user@host) for lightweight sysfs GTT/thermal sampling "
+            "from /sys/class/drm/card*/device/mem_info_gtt_used and hwmon temp*_input. "
+            "Defaults to USER@<gateway host> for real gateway bases; pass 'off' to disable."
+        ),
+    )
     parser.add_argument("--kv-bytes-per-token", type=int, default=DEFAULT_KV_BYTES_PER_TOKEN)
+    parser.add_argument(
+        "--cooldown-max-c", type=float, default=DEFAULT_COOLDOWN_MAX_C,
+        help="Wait for sampled GPU temperature to fall to this ceiling before each cell (0 disables).",
+    )
+    parser.add_argument(
+        "--cooldown-timeout-seconds", type=float, default=DEFAULT_COOLDOWN_TIMEOUT_SECONDS,
+    )
     parser.add_argument("--request-timeout", type=float, default=DEFAULT_REQUEST_TIMEOUT)
 
 

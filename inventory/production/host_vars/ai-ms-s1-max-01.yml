@@ -378,8 +378,9 @@ orchestrator_gateway_workers:
     # The running Loom model card advertises context_length=1,048,576, but the release-bound served envelope
     # (and gateway AUTO_CONTEXT_LIMIT) is 131072 tokens (128k); its elastic pool enforces physical memory.
     context_limit: 131072
-    # The chat preset has 32 active sessions and 64 pending requests. Keep 64 HTTP admissions.
-    max_concurrency: 64
+    # Measured 2D capacity surface peak qualified concurrency (2026-12-20): 8 at 4k/16k tiers;
+    # keep the 64-connection HTTP listener envelope separately.
+    max_concurrency: 8
     resource_envelope:
       source: loom-card-and-live-status
       initial_rows: 4

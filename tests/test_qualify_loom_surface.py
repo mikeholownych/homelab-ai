@@ -119,6 +119,8 @@ def install_transport(monkeypatch, *, serving_artifact=ARTIFACT_DIGEST, fail_cel
                 "path": path,
                 "context_tokens": context,
                 "concurrency": concurrency,
+                "reasoning_effort": body.get("reasoning_effort"),
+                "max_tokens": body.get("max_tokens"),
             })
             if fail_cell and (context, concurrency) == fail_cell:
                 return httpx.Response(503, json={"error": {"message": "capacity exhausted"}})
@@ -149,6 +151,56 @@ def validate_surface(path: Path) -> dict:
     artifact = json.loads(path.read_text(encoding="utf-8"))
     jsonschema.Draft202012Validator(schema).validate(artifact)
     return artifact
+
+
+def test_synthetic_probe_disables_reasoning_budget_truncation(tmp_path, monkeypatch):
+    calls = install_transport(monkeypatch)
+    profile, token = write_inputs(tmp_path)
+    out = tmp_path / "surface.json"
+    assert runner.main([
+        "run",
+        "--base", "https://test.invalid",
+        "--token-file", str(token),
+        "--profile", str(profile),
+        "--out", str(out),
+        "--grid-json", '{"4096":[1]}',
+    ]) == 0
+    chat = [call for call in calls if call["path"] == "/v1/chat/completions"]
+    assert len(chat) == 1
+    assert chat[0]["reasoning_effort"] == "none"
+    assert chat[0]["max_tokens"] == runner.DEFAULT_MAX_TOKENS
+
+
+def test_metrics_parser_supports_node_exporter_drm_and_hwmon_gauges():
+    text = "\n".join([
+        'node_drm_memory_gtt_used_bytes{card="card0"} 20311793664',
+        'node_hwmon_temp_celsius{chip="amdgpu",sensor="edge"} 48.5',
+        'node_hwmon_temp_celsius{chip="k10temp",sensor="Tctl"} 41.0',
+        'aihost_gpu_temperature_limit_celsius{gpu="0",sensor="edge"} 100',
+        'aihost_gpu_vram_used_bytes{gpu="0",bdf="0000:bd:00.0"} 20311793664',
+    ])
+    parsed = runner.parse_prometheus_metrics(text)
+    assert parsed["gtt_bytes"] == 20311793664
+    assert parsed["thermal_c"] == 48.5
+
+
+def test_sysfs_sampler_parser_reads_gtt_bytes_and_millidegree_temps():
+    parsed = runner.parse_sysfs_sampler_output(
+        "gtt 20311793664\ntemp 48500\ntemp 41000\n"
+    )
+    assert parsed == {"gtt_bytes": 20311793664, "thermal_c": 48.5}
+
+
+def test_fetch_metrics_snapshot_falls_back_to_sysfs_sampler(monkeypatch):
+    client = httpx.Client(base_url="https://test.invalid", transport=httpx.MockTransport(
+        lambda request: httpx.Response(404)))
+    snapshot = runner.fetch_metrics_snapshot(
+        client,
+        {"Authorization": "Bearer test"},
+        None,
+        sysfs_sampler=lambda: {"gtt_bytes": 12345, "thermal_c": 44.5},
+    )
+    assert snapshot == {"gtt_bytes": 12345, "thermal_c": 44.5}
 
 
 def test_fail_closed_on_artifact_digest_mismatch(tmp_path, monkeypatch):

@@ -50,7 +50,7 @@
 | Model | Lifecycle | Served name | Quant | Context | Max concurrency | Reasoning / answer | Artifact SHA-256 |
 |---|---|---|---|---|---|---|---|
 | `MiniCPM5-15B-A2.5B-Q8_0` | `active` | `MiniCPM5-15B-A2.5B-Q8_0` | `Q8_0` | 65536 | 2 | 4096 / 8192 | `ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03` |
-| `Qwen/Qwen4-35B-A3B` | `active` | `Qwen/Qwen4-35B-A3B` | `Q4_K_M / BF16 mmproj / Q8_0 MTP` | 131072 | 64 | 4096 / 8192 | `ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928` |
+| `Qwen/Qwen4-35B-A3B` | `active` | `Qwen/Qwen4-35B-A3B` | `Q4_K_M / BF16 mmproj / Q8_0 MTP` | 131072 | 8 | 4096 / 8192 | `ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928` |
 | `Qwen3.6-35B-A3B-MTP-UD-Q4_K_M` | `retired` | `Qwen3.6-35B-A3B-MTP-UD-Q4_K_M` | `UD-Q4_K_M` | 32768 | 1 | — / 8192 | `0b21525e972670ed59e1812e170b27c26355381f0656ecc4e25617ece7dac58b` |
 | `Qwen3.8-27B-INT4` | `retired` | `Qwen3.8-27B-INT4` | `INT4` | 65536 | 4 | 4096 / 8192 | `fd5c287e3a03f30b0e53fd5fe66ec90ab5fdd94807f7f8df699cca3ae9534910` |
 | `Qwen3.8-27B-UD-Q4_K_M` | `retired` | `Qwen3.8-27B-UD-Q4_K_M` | `Q4_K_M` | 65536 | 1 | 4096 / 8192 | `322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482` |
@@ -64,9 +64,9 @@
 | `ai-5820-01/b0-live-strata-deep-worker` | `ai-5820-01` | `active` | `deep` | `strata` | `qwen3.8-flash-next-coder-iq1_m` | `running` | `1` | 65536 | 1 | `http://127.0.0.1:8001` |
 | `ai-5820-01/b0-live-vllm-worker1` | `ai-5820-01` | `retired` | `lead` | `vllm-xpu` | `Qwen3.8-27B-INT4` | `stopped` | `0` | 65536 | 4 | `http://127.0.0.1:8000` |
 | `ai-5820-01/ms-s1-hip-qwen38-27b` | `ai-5820-01` | `retired` | `rocm` | `gufo` | `Qwen3.8-27B-UD-Q4_K_M` | `stopped` | `0` | 65536 | 1 | `http://10.0.8.6:8101` |
-| `ai-5820-01/ms-s1-hrx-loom-qwen4-peer` | `ai-5820-01` | `active` | `loom` | `hrx-loom` | `Qwen/Qwen4-35B-A3B` | `running` | `ai-ms-s1-max-01/integrated-gpu-0` | 131072 | 64 | `https://10.0.8.6:8443` |
+| `ai-5820-01/ms-s1-hrx-loom-qwen4-peer` | `ai-5820-01` | `active` | `loom` | `hrx-loom` | `Qwen/Qwen4-35B-A3B` | `running` | `ai-ms-s1-max-01/integrated-gpu-0` | 131072 | 8 | `https://10.0.8.6:8443` |
 | `ai-ms-s1-max-01/ms-s1-hip-qwen38-27b` | `ai-ms-s1-max-01` | `retired` | `rocm` | `gufo` | `Qwen3.8-27B-UD-Q4_K_M` | `stopped` | `0` | 65536 | 1 | `http://10.0.8.6:8101` |
-| `ai-ms-s1-max-01/ms-s1-hrx-loom-qwen4` | `ai-ms-s1-max-01` | `active` | `loom` | `hrx-loom` | `Qwen/Qwen4-35B-A3B` | `running` | `integrated-gpu-0` | 131072 | 64 | `http://127.0.0.1:18080` |
+| `ai-ms-s1-max-01/ms-s1-hrx-loom-qwen4` | `ai-ms-s1-max-01` | `active` | `loom` | `hrx-loom` | `Qwen/Qwen4-35B-A3B` | `running` | `integrated-gpu-0` | 131072 | 8 | `http://127.0.0.1:18080` |
 | `ai-ms-s1-max-01/ms-s1-vulkan-qwen36-mtp` | `ai-ms-s1-max-01` | `retired` | `moe` | `llama.cpp-vulkan` | `Qwen3.6-35B-A3B-MTP-UD-Q4_K_M` | `stopped` | `0` | 32768 | 1 | `http://127.0.0.1:8112` |
 
 ## Pools
@@ -74,9 +74,9 @@
 | Pool key | Host | Workers | Context limit | Max concurrency |
 |---|---|---|---|---|
 | `ai-5820-01/deep` | `ai-5820-01` | ai-5820-01/b0-live-strata-deep-worker | 65536 | 1 |
-| `ai-5820-01/loom` | `ai-5820-01` | ai-5820-01/ms-s1-hrx-loom-qwen4-peer | 131072 | 64 |
+| `ai-5820-01/loom` | `ai-5820-01` | ai-5820-01/ms-s1-hrx-loom-qwen4-peer | 131072 | 8 |
 | `ai-5820-01/minicpm5` | `ai-5820-01` | ai-5820-01/b0-live-minicpm5-gpu0 | 32768 | 2 |
-| `ai-ms-s1-max-01/loom` | `ai-ms-s1-max-01` | ai-ms-s1-max-01/ms-s1-hrx-loom-qwen4 | 131072 | 64 |
+| `ai-ms-s1-max-01/loom` | `ai-ms-s1-max-01` | ai-ms-s1-max-01/ms-s1-hrx-loom-qwen4 | 131072 | 8 |
 
 ## Routes and aliases
 

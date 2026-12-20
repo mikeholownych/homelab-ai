@@ -755,7 +755,7 @@ orchestrator_gateway_workers:
     runtime_image_digest: sha256:d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0
     capabilities: [navigation, reasoning]
     context_limit: 131072
-    max_concurrency: 64
+    max_concurrency: 8
     resource_envelope: {source: ms1-model-card, text_rows: 4, memory_limit_bytes: 59055800320}
     evidence_ids: [qwen4-loom-ms1-model-card-20261208, hrx-loom-qwen4-ms1-direct-smoke-20261208,
                    qwen4-loom-ms1-direct-probe-20261209T073926Z, qwen4-loom-ms1-direct-revalidation-20261210T094837Z,

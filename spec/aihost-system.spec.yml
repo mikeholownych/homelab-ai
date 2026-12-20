@@ -596,7 +596,7 @@ models:
       - /var/lib/local-ai/models/loom/Qwen4-35B-A3B-b3db17de10560f6b5001dbe9f8297e15a4773de3/parameter/mmproj-Qwen4-35B-A3B-BF16.gguf  # yamllint disable-line rule:line-length
       - /var/lib/local-ai/models/loom/Qwen4-35B-A3B-b3db17de10560f6b5001dbe9f8297e15a4773de3/parameter/mtp-Qwen4-35B-A3B-Q8_0.gguf  # yamllint disable-line rule:line-length
     context_length: 131072
-    max_concurrency: 64
+    max_concurrency: 8
     reasoning_budget: 4096
     answer_allowance: 8192
     capabilities:
@@ -797,7 +797,7 @@ workers:
     gpu_assignment:
       - ai-ms-s1-max-01/integrated-gpu-0
     context_limit: 131072
-    max_concurrency: 64
+    max_concurrency: 8
     artifact_digest: sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928
     runtime_image_digest: sha256:d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0
     revision: card-b3db17de10560f6b5001dbe9f8297e15a4773de3-checkpoint-900d704785a9c33062361bf7d773655f99d30fe6-model-06c1bf24df22f0045948928730f4ac8169a81f30  # yamllint disable-line rule:line-length
@@ -912,7 +912,7 @@ workers:
     gpu_assignment:
       - integrated-gpu-0
     context_limit: 131072
-    max_concurrency: 64
+    max_concurrency: 8
     artifact_digest: sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928
     runtime_image_digest: sha256:d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0
     revision: card-b3db17de10560f6b5001dbe9f8297e15a4773de3-checkpoint-900d704785a9c33062361bf7d773655f99d30fe6-model-06c1bf24df22f0045948928730f4ac8169a81f30  # yamllint disable-line rule:line-length
@@ -951,7 +951,7 @@ pools:
     workers:
       - ai-5820-01/ms-s1-hrx-loom-qwen4-peer
     context_limit: 131072
-    max_concurrency: 64
+    max_concurrency: 8
     fallback: []
   ai-5820-01/minicpm5:
     host: ai-5820-01
@@ -965,7 +965,7 @@ pools:
     workers:
       - ai-ms-s1-max-01/ms-s1-hrx-loom-qwen4
     context_limit: 131072
-    max_concurrency: 64
+    max_concurrency: 8
     fallback: []
 routes:
   ai-5820-01:
@@ -1343,7 +1343,7 @@ performance_envelopes:
       pool: loom
       worker_id: ms-s1-hrx-loom-qwen4
       context_length: 131072
-      max_concurrency: 64
+      max_concurrency: 8
       probe_concurrency: 2
       max_ttft_seconds: 60
       min_decode_tokens_per_second: 1.0
