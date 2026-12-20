@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Model and engine lifecycle uses exact revision/hash pinning, provenance and requalification triggers on the enforced deployment path.",
   "claim_id": "EPQ-07",
-  "config_digest": "c0beaefcf5cfcbdd745de640d9d4ce742608d8cd2b75a5a2e0d8363880cb68b8",
+  "config_digest": "671856e84d7a2cf4876f583d5934d7558d46d3df821738d363938718c6ee6891",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -73,15 +73,15 @@
       "evidence_id": "EPQ-07-E08",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "4915fe04376d29841795f9d12e8c11882613432a32e8e3b596805b9efefce554"
+      "sha256": "1ccec737d8063964c71e5c9fbf59e66738d27e855200c8c0c25792612fd758d1"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-07-E09",
-      "path": "evidence/releases/aihost-wave18-epq-reseal-sha256-0fc45b19df45c7230c93b5eacd60149549d53157141a15bb7e918a30f592cb5c/release-manifest.json",
+      "path": "evidence/releases/aihost-wave19-epq-reseal-sha256-f2419816043976f7a897c5b0bc8476844ffa58a2849f3bb8372bb2f1b6bffcad/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "054c5e3f484b93abea76d4f235e76c389817eaa4acdb681beb6a079ed04a340f"
+      "sha256": "21b02f4c5a9cde696471f009c79ae56a40dc39b4a17201e285db09dc8b93ba8a"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -100,7 +100,7 @@
       "sha256": "867f4b305cbf0873510c350a98f057b8e9a926541fbae1ce59c1425fc6a1e0dc"
     }
   ],
-  "evidence_digest": "fce517da379653d4d3b989ba0d7b592e33d16f18182ae8d19857c3ad767cb6ad",
+  "evidence_digest": "7b41b94486a2f9d4dd8f3647776548e26d6e162729be905f34060162a1d07656",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -108,8 +108,8 @@
   },
   "notes": "Release-bound VERIFIED after 2026-12-19 Loom 55 GiB envelope and vllm-top update; the L3 acceptance gate is satisfied by the listed current evidence. No blockers remain.",
   "release": {
-    "commit": "02770b4b38ab757d9396468a28748e51276d7fef",
-    "release_manifest_digest": "b61fa039c3f3a34c7248f263baffe305b5b7a87f156630f9985f3a0730a40e6f",
+    "commit": "cecb0fe475b778ba330cbd963f4da301161cbd3a",
+    "release_manifest_digest": "643d41a19ee0df6981f0aa9c263ef553fea5411b177ea63ec5361a02bce00d27",
     "system_spec_digest": "8ccbd0a039107ba0cfd493edb838d76d937e8a88eb06189f16a6f996818ef9f3",
     "version": "2026-12-19.1"
   },
@@ -178,7 +178,7 @@
     "executed_at": "2026-12-19T18:59:23Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "efb42671c94fa93b249c3dda6b62e1f760883d7e61697a6000e20fe96999f03c",
+    "verification_digest": "fb72ad79fc36e8690c2b29d5821a80cd8c455dde403b3fad7e103c6766d4c500",
     "verifier": "make epq"
   },
   "work_package": "EPQ-07"
