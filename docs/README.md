@@ -73,4 +73,5 @@ rendered at [`system-spec.md`](system-spec.md). Coverage is contract-tested by
 
 ## Assurance
 - [`assurance/EPQ-1.0-tracker.md`](assurance/EPQ-1.0-tracker.md) — Generated EPQ-1.0 assurance tracker; authoritative `16/16` release-gate state.
+- [`assurance/SIGNOFF-2026-12-20.md`](assurance/SIGNOFF-2026-12-20.md) — Definitive 2026-12-20 live validation, autonomous recovery, IOQ-1.0 loop and release signoff.
 - [`../spec/aihost-system.spec.yml`](../spec/aihost-system.spec.yml) — Authoritative system specification rendered as [`system-spec.md`](system-spec.md).

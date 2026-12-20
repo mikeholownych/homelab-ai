@@ -8,6 +8,9 @@ evidence/*
 # EPQ-02 signed release bundles are immutable repository evidence.
 !evidence/releases/
 !evidence/releases/**
+# Definitive live signoff evidence (e2e probe, recovery drill, signoff record).
+!evidence/signoff/
+!evidence/signoff/**
 .worktrees/
 
 # Custom-kernel build artifacts are never committed; metadata/checksums are.

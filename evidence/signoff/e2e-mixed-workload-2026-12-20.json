@@ -1,0 +1,998 @@
+{
+  "ai5820_logs_after": {
+    "flash_attn_ext_count": 3,
+    "flash_attn_ext_delta": 0,
+    "llama_gpu0_nrestarts": 0
+  },
+  "ai5820_logs_before": {
+    "flash_attn_ext_count": 3
+  },
+  "all_passed": true,
+  "base": "https://10.0.8.5:8443",
+  "baseline_health": {
+    "ai-5820-01": {
+      "cais": null,
+      "can_route": true,
+      "http_status": 200,
+      "ready": true,
+      "release_id": "t5820-gateway-sha256-007d4d7afdba261167f096a44b68ac698c21a00187db1d5e54e82bdb4b68c228",
+      "scheduler": {
+        "active_work": 0,
+        "available_workers": 3,
+        "configured_workers": 3,
+        "queued_work": 0,
+        "ready": true,
+        "scheduling_mode": "CONFIGURATION_B_PLUS",
+        "status": "ready",
+        "stopped_workers": 0,
+        "total_workers": 3
+      },
+      "status": "healthy",
+      "workers": {
+        "b0-live-minicpm5-gpu0": {
+          "context_limit": 32768,
+          "healthy": true,
+          "pool": "minicpm5",
+          "qualification_status": "qualified",
+          "reasoning_budget": 4096,
+          "slots_total": 2,
+          "status": "healthy",
+          "valid_until": "2027-02-18T15:34:57+00:00"
+        },
+        "b0-live-strata-deep-worker": {
+          "context_limit": 65536,
+          "healthy": true,
+          "pool": "deep",
+          "qualification_status": "qualified",
+          "reasoning_budget": 4096,
+          "slots_total": 1,
+          "status": "healthy",
+          "valid_until": "2027-02-18T15:34:57+00:00"
+        },
+        "ms-s1-hrx-loom-qwen4-peer": {
+          "context_limit": 131072,
+          "healthy": true,
+          "pool": "loom",
+          "qualification_status": "qualified",
+          "reasoning_budget": 4096,
+          "slots_total": 8,
+          "status": "healthy",
+          "valid_until": "2027-02-18T15:34:57+00:00"
+        }
+      }
+    },
+    "ai-ms-s1-max-01": {
+      "cais": null,
+      "can_route": true,
+      "http_status": 200,
+      "ready": true,
+      "release_id": "ms-s1-gateway-sha256-007d4d7afdba261167f096a44b68ac698c21a00187db1d5e54e82bdb4b68c228",
+      "scheduler": {
+        "active_work": 0,
+        "available_workers": 1,
+        "configured_workers": 1,
+        "queued_work": 0,
+        "ready": true,
+        "scheduling_mode": "CONFIGURATION_B_PLUS",
+        "status": "ready",
+        "stopped_workers": 0,
+        "total_workers": 1
+      },
+      "status": "healthy",
+      "workers": {
+        "ms-s1-hrx-loom-qwen4": {
+          "context_limit": 131072,
+          "healthy": true,
+          "pool": "loom",
+          "qualification_status": "qualified",
+          "reasoning_budget": 4096,
+          "slots_total": 8,
+          "status": "healthy",
+          "valid_until": "2027-02-18T15:34:57+00:00"
+        }
+      }
+    }
+  },
+  "cais_verify": {
+    "active_expires": [
+      "2027-02-18T07:32:40+00:00",
+      "2027-02-18T07:32:41+00:00",
+      "2027-02-18T15:34:56+00:00",
+      "2027-02-18T15:34:57+00:00"
+    ],
+    "active_grant_profile_incomplete": [],
+    "active_qualification_count": 5,
+    "active_qualifications": {
+      "q-coding.complex-0af40b120d43-45ed2af7": {
+        "capability": "coding.complex",
+        "expires_at": "2027-02-18T07:32:40+00:00",
+        "profile_digest": "sha256:0af40b120d4305c3068ef152286c28cf91f39b3a6bef4fca43bf2753404da2e8"
+      },
+      "q-coding.complex-1ee45b834594-3d2a2646": {
+        "capability": "coding.complex",
+        "expires_at": "2027-02-18T15:34:57+00:00",
+        "profile_digest": "sha256:1ee45b8345947754161786906ac847d7f50b4305e783f7d7486809e751a18c9d"
+      },
+      "q-coding.complex-86a87343cc67-b5e58cf2": {
+        "capability": "coding.complex",
+        "expires_at": "2027-02-18T07:32:41+00:00",
+        "profile_digest": "sha256:86a87343cc6730ffcd51a0f09539edc0a4a0e97961447b517d5df4e4dcb6d22a"
+      },
+      "q-coding.routine-1ee45b834594-8a601fc4": {
+        "capability": "coding.routine",
+        "expires_at": "2027-02-18T15:34:56+00:00",
+        "profile_digest": "sha256:1ee45b8345947754161786906ac847d7f50b4305e783f7d7486809e751a18c9d"
+      },
+      "q-coding.routine-86a87343cc67-6ebdf137": {
+        "capability": "coding.routine",
+        "expires_at": "2027-02-18T07:32:40+00:00",
+        "profile_digest": "sha256:86a87343cc6730ffcd51a0f09539edc0a4a0e97961447b517d5df4e4dcb6d22a"
+      }
+    },
+    "historical_grant_profile_incomplete_count": 3,
+    "historical_invalid_count": 9,
+    "policy_version": "2026-11-05.1",
+    "problems": [],
+    "valid": true
+  },
+  "checks": {
+    "post_health_both_200": true,
+    "tier1_routing_allowed": true,
+    "tier1_ttft_p95_under_2s": true,
+    "tier1_valid_100pct": true,
+    "tier2_valid_100pct": true,
+    "tier2_zero_flash_attn_errors": true,
+    "tier3_reasoning_active": true,
+    "tier3_valid_answers": true,
+    "tier4_no_crash_or_corruption": true,
+    "tier4_one_clean_and_second_queued_cleanly": true
+  },
+  "generated_at": "2026-12-20T17:32:29Z",
+  "metrics_after": {
+    "admission_rejections": 0.0,
+    "bucket_caps": {
+      "131072": 1.0,
+      "16384": 8.0,
+      "32768": 4.0,
+      "4096": 8.0,
+      "65536": 2.0
+    },
+    "queue_depth": 0.0,
+    "surface_rejections": 0.0
+  },
+  "metrics_before": {
+    "admission_rejections": 0.0,
+    "bucket_caps": {
+      "131072": 1.0,
+      "16384": 8.0,
+      "32768": 4.0,
+      "4096": 8.0,
+      "65536": 2.0
+    },
+    "queue_depth": 0.0,
+    "surface_rejections": 0.0
+  },
+  "metrics_delta": {
+    "admission_rejections": 0.0,
+    "surface_rejections": 0.0
+  },
+  "post_test_health": {
+    "ai-5820-01": {
+      "cais": null,
+      "can_route": true,
+      "http_status": 200,
+      "ready": true,
+      "release_id": "t5820-gateway-sha256-007d4d7afdba261167f096a44b68ac698c21a00187db1d5e54e82bdb4b68c228",
+      "scheduler": {
+        "active_work": 0,
+        "available_workers": 3,
+        "configured_workers": 3,
+        "queued_work": 0,
+        "ready": true,
+        "scheduling_mode": "CONFIGURATION_B_PLUS",
+        "status": "ready",
+        "stopped_workers": 0,
+        "total_workers": 3
+      },
+      "status": "healthy",
+      "workers": {
+        "b0-live-minicpm5-gpu0": {
+          "context_limit": 32768,
+          "healthy": true,
+          "pool": "minicpm5",
+          "qualification_status": "qualified",
+          "reasoning_budget": 4096,
+          "slots_total": 2,
+          "status": "healthy",
+          "valid_until": "2027-02-18T15:34:57+00:00"
+        },
+        "b0-live-strata-deep-worker": {
+          "context_limit": 65536,
+          "healthy": true,
+          "pool": "deep",
+          "qualification_status": "qualified",
+          "reasoning_budget": 4096,
+          "slots_total": 1,
+          "status": "healthy",
+          "valid_until": "2027-02-18T15:34:57+00:00"
+        },
+        "ms-s1-hrx-loom-qwen4-peer": {
+          "context_limit": 131072,
+          "healthy": true,
+          "pool": "loom",
+          "qualification_status": "qualified",
+          "reasoning_budget": 4096,
+          "slots_total": 8,
+          "status": "healthy",
+          "valid_until": "2027-02-18T15:34:57+00:00"
+        }
+      }
+    },
+    "ai-ms-s1-max-01": {
+      "cais": null,
+      "can_route": true,
+      "http_status": 200,
+      "ready": true,
+      "release_id": "ms-s1-gateway-sha256-007d4d7afdba261167f096a44b68ac698c21a00187db1d5e54e82bdb4b68c228",
+      "scheduler": {
+        "active_work": 0,
+        "available_workers": 1,
+        "configured_workers": 1,
+        "queued_work": 0,
+        "ready": true,
+        "scheduling_mode": "CONFIGURATION_B_PLUS",
+        "status": "ready",
+        "stopped_workers": 0,
+        "total_workers": 1
+      },
+      "status": "healthy",
+      "workers": {
+        "ms-s1-hrx-loom-qwen4": {
+          "context_limit": 131072,
+          "healthy": true,
+          "pool": "loom",
+          "qualification_status": "qualified",
+          "reasoning_budget": 4096,
+          "slots_total": 8,
+          "status": "healthy",
+          "valid_until": "2027-02-18T15:34:57+00:00"
+        }
+      }
+    }
+  },
+  "tier1_short_nav": {
+    "all_valid": true,
+    "http_200": 4,
+    "requests": 4,
+    "routed_pools": {
+      "loom": 2,
+      "minicpm5": 2
+    },
+    "routed_workers": {
+      "b0-live-minicpm5-gpu0": 2,
+      "ms-s1-hrx-loom-qwen4-peer": 2
+    },
+    "routing_allowed": true,
+    "rows": [
+      {
+        "content_chars": 56,
+        "ended_epoch": 710666.919691718,
+        "error": null,
+        "error_body": null,
+        "finish_reason": "stop",
+        "first_token_epoch": 710666.64983708,
+        "header_epoch": 710666.649242165,
+        "header_ms": 72.595,
+        "http_status": 200,
+        "ok": true,
+        "parsed": {
+          "action": "open",
+          "status": "ok",
+          "target": "src/router.py"
+        },
+        "reasoning_chars": 0,
+        "response_headers": {
+          "x-aihost-cache": "BYPASS",
+          "x-aihost-context-limit": "32768",
+          "x-aihost-context-remaining": "32679",
+          "x-aihost-limits-version": "9e1304b0634fdc9e",
+          "x-aihost-max-completion": "512",
+          "x-aihost-prompt-tokens": "89",
+          "x-aihost-prompt-tokens-source": "exact",
+          "x-aihost-route": "rule=engineering-auto;pool=minicpm5;worker=b0-live-minicpm5-gpu0;fallback=false",
+          "x-aihost-route-reason": "interactive",
+          "x-aihost-routed-model": "engineering/minicpm5",
+          "x-aihost-served-model": "MiniCPM5-15B-A2.5B-Q8_0",
+          "x-request-id": "1398e044-360f-4136-aaba-8661b4ed2242"
+        },
+        "schema_valid": true,
+        "started_epoch": 710666.576646877,
+        "ttft_ms": 73.19,
+        "usage": {
+          "completion_tokens": 17,
+          "prompt_tokens": 89,
+          "prompt_tokens_details": {
+            "cached_tokens": 88
+          },
+          "total_tokens": 106
+        },
+        "wall_ms": 343.045,
+        "x_aihost": {
+          "termination": "stop"
+        }
+      },
+      {
+        "content_chars": 56,
+        "ended_epoch": 710666.918720814,
+        "error": null,
+        "error_body": null,
+        "finish_reason": "stop",
+        "first_token_epoch": 710666.646436535,
+        "header_epoch": 710666.645959943,
+        "header_ms": 68.82,
+        "http_status": 200,
+        "ok": true,
+        "parsed": {
+          "action": "open",
+          "status": "ok",
+          "target": "src/router.py"
+        },
+        "reasoning_chars": 0,
+        "response_headers": {
+          "x-aihost-cache": "BYPASS",
+          "x-aihost-context-limit": "32768",
+          "x-aihost-context-remaining": "32679",
+          "x-aihost-limits-version": "9e1304b0634fdc9e",
+          "x-aihost-max-completion": "512",
+          "x-aihost-prompt-tokens": "89",
+          "x-aihost-prompt-tokens-source": "exact",
+          "x-aihost-route": "rule=engineering-auto;pool=minicpm5;worker=b0-live-minicpm5-gpu0;fallback=false",
+          "x-aihost-route-reason": "interactive",
+          "x-aihost-routed-model": "engineering/minicpm5",
+          "x-aihost-served-model": "MiniCPM5-15B-A2.5B-Q8_0",
+          "x-request-id": "5d4ac0ff-0202-4206-909e-88f65d3ca231"
+        },
+        "schema_valid": true,
+        "started_epoch": 710666.577139794,
+        "ttft_ms": 69.297,
+        "usage": {
+          "completion_tokens": 17,
+          "prompt_tokens": 89,
+          "prompt_tokens_details": {
+            "cached_tokens": 88
+          },
+          "total_tokens": 106
+        },
+        "wall_ms": 341.581,
+        "x_aihost": {
+          "termination": "stop"
+        }
+      },
+      {
+        "content_chars": 56,
+        "ended_epoch": 710667.100954304,
+        "error": null,
+        "error_body": null,
+        "finish_reason": "stop",
+        "first_token_epoch": 710666.83969065,
+        "header_epoch": 710666.838948889,
+        "header_ms": 261.463,
+        "http_status": 200,
+        "ok": true,
+        "parsed": {
+          "action": "open",
+          "status": "ok",
+          "target": "src/router.py"
+        },
+        "reasoning_chars": 0,
+        "response_headers": {
+          "x-aihost-cache": "BYPASS",
+          "x-aihost-context-limit": "131072",
+          "x-aihost-context-remaining": "130896",
+          "x-aihost-limits-version": "4cd53b7c4794f5aa",
+          "x-aihost-max-completion": "512",
+          "x-aihost-prompt-tokens": "~176",
+          "x-aihost-prompt-tokens-source": "estimated_conservative",
+          "x-aihost-route": "rule=engineering-auto;pool=loom;worker=ms-s1-hrx-loom-qwen4-peer;fallback=true",
+          "x-aihost-route-reason": "session_sticky",
+          "x-aihost-routed-model": "engineering/qwen4-loom",
+          "x-aihost-served-model": "engineering/qwen4-loom",
+          "x-request-id": "eb9cd0b2-a4f0-4f6b-80fb-40906379f516"
+        },
+        "schema_valid": true,
+        "started_epoch": 710666.577486385,
+        "ttft_ms": 262.204,
+        "usage": {
+          "completion_tokens": 16,
+          "prompt_tokens": 95,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 111
+        },
+        "wall_ms": 523.468,
+        "x_aihost": {
+          "termination": "stop"
+        }
+      },
+      {
+        "content_chars": 56,
+        "ended_epoch": 710667.078839244,
+        "error": null,
+        "error_body": null,
+        "finish_reason": "stop",
+        "first_token_epoch": 710666.733285566,
+        "header_epoch": 710666.732775058,
+        "header_ms": 156.619,
+        "http_status": 200,
+        "ok": true,
+        "parsed": {
+          "action": "open",
+          "status": "ok",
+          "target": "src/router.py"
+        },
+        "reasoning_chars": 0,
+        "response_headers": {
+          "x-aihost-cache": "BYPASS",
+          "x-aihost-context-limit": "131072",
+          "x-aihost-context-remaining": "130896",
+          "x-aihost-limits-version": "4cd53b7c4794f5aa",
+          "x-aihost-max-completion": "512",
+          "x-aihost-prompt-tokens": "~176",
+          "x-aihost-prompt-tokens-source": "estimated_conservative",
+          "x-aihost-route": "rule=engineering-auto;pool=loom;worker=ms-s1-hrx-loom-qwen4-peer;fallback=true",
+          "x-aihost-route-reason": "session_sticky",
+          "x-aihost-routed-model": "engineering/qwen4-loom",
+          "x-aihost-served-model": "engineering/qwen4-loom",
+          "x-request-id": "ce9dc6dc-570b-4146-a124-ec44ec2e7798"
+        },
+        "schema_valid": true,
+        "started_epoch": 710666.576156466,
+        "ttft_ms": 157.129,
+        "usage": {
+          "completion_tokens": 16,
+          "prompt_tokens": 95,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 111
+        },
+        "wall_ms": 502.683,
+        "x_aihost": {
+          "termination": "stop"
+        }
+      }
+    ],
+    "schema_valid_ratio": 1.0,
+    "ttft_p50_ms": 73.19,
+    "ttft_p95_ms": 262.204,
+    "wall_p50_ms": 343.045,
+    "wall_p95_ms": 523.468
+  },
+  "tier2_medium_edit": {
+    "all_valid": true,
+    "http_200": 4,
+    "requests": 4,
+    "routed_pools": {
+      "minicpm5": 4
+    },
+    "routed_workers": {
+      "b0-live-minicpm5-gpu0": 4
+    },
+    "routing_allowed": true,
+    "rows": [
+      {
+        "content_chars": 120,
+        "ended_epoch": 710668.849697526,
+        "error": null,
+        "error_body": null,
+        "finish_reason": "stop",
+        "first_token_epoch": 710668.175307238,
+        "header_epoch": 710668.153278617,
+        "header_ms": 1048.527,
+        "http_status": 200,
+        "ok": true,
+        "parsed": {
+          "file": "src/app.py",
+          "status": "ok",
+          "summary": "Added a guard clause that returns an empty list when the input is empty."
+        },
+        "reasoning_chars": 0,
+        "response_headers": {
+          "x-aihost-cache": "BYPASS",
+          "x-aihost-context-limit": "32768",
+          "x-aihost-context-remaining": "12700",
+          "x-aihost-limits-version": "9e1304b0634fdc9e",
+          "x-aihost-max-completion": "256",
+          "x-aihost-prompt-tokens": "20068",
+          "x-aihost-prompt-tokens-source": "exact",
+          "x-aihost-route": "rule=alias:engineering/minicpm5;pool=minicpm5;worker=b0-live-minicpm5-gpu0;fallback=false",
+          "x-aihost-served-model": "MiniCPM5-15B-A2.5B-Q8_0",
+          "x-request-id": "23d44df2-4181-4619-928a-f3c5cd021885"
+        },
+        "schema_valid": true,
+        "started_epoch": 710667.104751406,
+        "ttft_ms": 1070.556,
+        "usage": {
+          "completion_tokens": 30,
+          "prompt_tokens": 20068,
+          "prompt_tokens_details": {
+            "cached_tokens": 20067
+          },
+          "total_tokens": 20098
+        },
+        "wall_ms": 1744.946,
+        "x_aihost": {
+          "termination": "stop"
+        }
+      },
+      {
+        "content_chars": 120,
+        "ended_epoch": 710668.850415408,
+        "error": null,
+        "error_body": null,
+        "finish_reason": "stop",
+        "first_token_epoch": 710668.175567093,
+        "header_epoch": 710668.154144274,
+        "header_ms": 1049.93,
+        "http_status": 200,
+        "ok": true,
+        "parsed": {
+          "file": "src/app.py",
+          "status": "ok",
+          "summary": "Added a guard clause that returns an empty list when the input is empty."
+        },
+        "reasoning_chars": 0,
+        "response_headers": {
+          "x-aihost-cache": "BYPASS",
+          "x-aihost-context-limit": "32768",
+          "x-aihost-context-remaining": "12700",
+          "x-aihost-limits-version": "9e1304b0634fdc9e",
+          "x-aihost-max-completion": "256",
+          "x-aihost-prompt-tokens": "20068",
+          "x-aihost-prompt-tokens-source": "exact",
+          "x-aihost-route": "rule=alias:engineering/minicpm5;pool=minicpm5;worker=b0-live-minicpm5-gpu0;fallback=false",
+          "x-aihost-served-model": "MiniCPM5-15B-A2.5B-Q8_0",
+          "x-request-id": "2003d2b5-8fd5-4e99-adca-710803b6a756"
+        },
+        "schema_valid": true,
+        "started_epoch": 710667.104214071,
+        "ttft_ms": 1071.353,
+        "usage": {
+          "completion_tokens": 30,
+          "prompt_tokens": 20068,
+          "prompt_tokens_details": {
+            "cached_tokens": 20067
+          },
+          "total_tokens": 20098
+        },
+        "wall_ms": 1746.201,
+        "x_aihost": {
+          "termination": "stop"
+        }
+      },
+      {
+        "content_chars": 120,
+        "ended_epoch": 710669.637701142,
+        "error": null,
+        "error_body": null,
+        "finish_reason": "stop",
+        "first_token_epoch": 710669.084722149,
+        "header_epoch": 710669.065239721,
+        "header_ms": 1960.026,
+        "http_status": 200,
+        "ok": true,
+        "parsed": {
+          "file": "src/app.py",
+          "status": "ok",
+          "summary": "Added a guard clause that returns an empty list when the input is empty."
+        },
+        "reasoning_chars": 0,
+        "response_headers": {
+          "x-aihost-cache": "BYPASS",
+          "x-aihost-context-limit": "32768",
+          "x-aihost-context-remaining": "12700",
+          "x-aihost-limits-version": "9e1304b0634fdc9e",
+          "x-aihost-max-completion": "256",
+          "x-aihost-prompt-tokens": "20068",
+          "x-aihost-prompt-tokens-source": "exact",
+          "x-aihost-route": "rule=alias:engineering/minicpm5;pool=minicpm5;worker=b0-live-minicpm5-gpu0;fallback=false",
+          "x-aihost-served-model": "MiniCPM5-15B-A2.5B-Q8_0",
+          "x-request-id": "6fe44541-47b4-44f6-ad97-cfe83985a83d"
+        },
+        "schema_valid": true,
+        "started_epoch": 710667.105213981,
+        "ttft_ms": 1979.508,
+        "usage": {
+          "completion_tokens": 30,
+          "prompt_tokens": 20068,
+          "prompt_tokens_details": {
+            "cached_tokens": 20067
+          },
+          "total_tokens": 20098
+        },
+        "wall_ms": 2532.487,
+        "x_aihost": {
+          "termination": "stop"
+        }
+      },
+      {
+        "content_chars": 120,
+        "ended_epoch": 710667.874630371,
+        "error": null,
+        "error_body": null,
+        "finish_reason": "stop",
+        "first_token_epoch": 710667.327724301,
+        "header_epoch": 710667.310557038,
+        "header_ms": 207.019,
+        "http_status": 200,
+        "ok": true,
+        "parsed": {
+          "file": "src/app.py",
+          "status": "ok",
+          "summary": "Added a guard clause that returns an empty list when the input is empty."
+        },
+        "reasoning_chars": 0,
+        "response_headers": {
+          "x-aihost-cache": "BYPASS",
+          "x-aihost-context-limit": "32768",
+          "x-aihost-context-remaining": "12700",
+          "x-aihost-limits-version": "9e1304b0634fdc9e",
+          "x-aihost-max-completion": "256",
+          "x-aihost-prompt-tokens": "20068",
+          "x-aihost-prompt-tokens-source": "exact",
+          "x-aihost-route": "rule=alias:engineering/minicpm5;pool=minicpm5;worker=b0-live-minicpm5-gpu0;fallback=false",
+          "x-aihost-served-model": "MiniCPM5-15B-A2.5B-Q8_0",
+          "x-request-id": "4e6f233e-598c-4051-a5b8-3ab0384369c3"
+        },
+        "schema_valid": true,
+        "started_epoch": 710667.103538171,
+        "ttft_ms": 224.186,
+        "usage": {
+          "completion_tokens": 30,
+          "prompt_tokens": 20068,
+          "prompt_tokens_details": {
+            "cached_tokens": 20067
+          },
+          "total_tokens": 20098
+        },
+        "wall_ms": 771.092,
+        "x_aihost": {
+          "termination": "stop"
+        }
+      }
+    ],
+    "schema_valid_ratio": 1.0,
+    "ttft_p50_ms": 1070.556,
+    "ttft_p95_ms": 1979.508,
+    "wall_p50_ms": 1744.946,
+    "wall_p95_ms": 2532.487
+  },
+  "tier3_deep_reasoning": {
+    "all_valid": true,
+    "answers_valid": true,
+    "evidence_chain": {
+      "2facd92e-62fc-4a49-8ba2-ead5b315b560": {
+        "cais_routing_decision": {
+          "outcome": "ok",
+          "qualification_id": "q-coding.complex-1ee45b834594-3d2a2646",
+          "worker_id": "ms-s1-hrx-loom-qwen4-peer"
+        },
+        "response_validated": {
+          "finish_reason": "stop",
+          "termination": "stop",
+          "worker_id": "ms-s1-hrx-loom-qwen4-peer"
+        },
+        "worker_selected": {
+          "reasoning_budget": 4096,
+          "route_pool": "loom",
+          "route_rule": "cais",
+          "thinking": true,
+          "worker_id": "ms-s1-hrx-loom-qwen4-peer"
+        }
+      },
+      "ec191951-bdec-49e3-80c1-55d1499bcd45": {
+        "cais_routing_decision": {
+          "outcome": "ok",
+          "qualification_id": "q-coding.complex-1ee45b834594-3d2a2646",
+          "worker_id": "ms-s1-hrx-loom-qwen4-peer"
+        },
+        "response_validated": {
+          "finish_reason": "stop",
+          "termination": "stop",
+          "worker_id": "ms-s1-hrx-loom-qwen4-peer"
+        },
+        "worker_selected": {
+          "reasoning_budget": 4096,
+          "route_pool": "loom",
+          "route_rule": "cais",
+          "thinking": true,
+          "worker_id": "ms-s1-hrx-loom-qwen4-peer"
+        }
+      }
+    },
+    "http_200": 2,
+    "reasoning_budget_4096_evidence": true,
+    "requests": 2,
+    "routed_pools": {
+      "loom": 2
+    },
+    "routed_workers": {
+      "ms-s1-hrx-loom-qwen4-peer": 2
+    },
+    "routing_allowed": true,
+    "rows": [
+      {
+        "content_chars": 26,
+        "ended_epoch": 710670.581323411,
+        "error": null,
+        "error_body": null,
+        "finish_reason": "stop",
+        "first_token_epoch": 710669.793474577,
+        "header_epoch": 710669.694046125,
+        "header_ms": 53.985,
+        "http_status": 200,
+        "ok": true,
+        "parsed": {
+          "answer": 4,
+          "status": "ok"
+        },
+        "reasoning_chars": 143,
+        "response_headers": {
+          "x-aihost-cache": "BYPASS",
+          "x-aihost-capability": "coding.complex",
+          "x-aihost-context-limit": "131072",
+          "x-aihost-context-remaining": "130930",
+          "x-aihost-execution-profile": "sha256:1ee45b8345947754161786906ac847d7f50b4305e783f7d7486809e751a18c9d",
+          "x-aihost-limits-version": "4cd53b7c4794f5aa",
+          "x-aihost-max-completion": "2048",
+          "x-aihost-prompt-tokens": "~142",
+          "x-aihost-prompt-tokens-source": "estimated_conservative",
+          "x-aihost-qualification-evidence": "internal",
+          "x-aihost-qualification-id": "q-coding.complex-1ee45b834594-3d2a2646",
+          "x-aihost-route": "rule=cais;pool=loom;worker=ms-s1-hrx-loom-qwen4-peer;fallback=false",
+          "x-aihost-route-reason": "not_dispatched",
+          "x-aihost-routed-model": "none",
+          "x-aihost-routing-decision": "0a5a04c7-7d82-431c-9eee-979ba96073ff",
+          "x-aihost-served-model": "engineering/qwen4-loom",
+          "x-request-id": "2facd92e-62fc-4a49-8ba2-ead5b315b560"
+        },
+        "schema_valid": true,
+        "started_epoch": 710669.640061271,
+        "ttft_ms": 153.413,
+        "usage": {
+          "completion_tokens": 62,
+          "prompt_tokens": 83,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 145
+        },
+        "wall_ms": 941.262,
+        "x_aihost": {
+          "termination": "stop"
+        }
+      },
+      {
+        "content_chars": 26,
+        "ended_epoch": 710670.602333796,
+        "error": null,
+        "error_body": null,
+        "finish_reason": "stop",
+        "first_token_epoch": 710669.793075923,
+        "header_epoch": 710669.692448502,
+        "header_ms": 52.871,
+        "http_status": 200,
+        "ok": true,
+        "parsed": {
+          "answer": 4,
+          "status": "ok"
+        },
+        "reasoning_chars": 144,
+        "response_headers": {
+          "x-aihost-cache": "BYPASS",
+          "x-aihost-capability": "coding.complex",
+          "x-aihost-context-limit": "131072",
+          "x-aihost-context-remaining": "130930",
+          "x-aihost-execution-profile": "sha256:1ee45b8345947754161786906ac847d7f50b4305e783f7d7486809e751a18c9d",
+          "x-aihost-limits-version": "4cd53b7c4794f5aa",
+          "x-aihost-max-completion": "2048",
+          "x-aihost-prompt-tokens": "~142",
+          "x-aihost-prompt-tokens-source": "estimated_conservative",
+          "x-aihost-qualification-evidence": "internal",
+          "x-aihost-qualification-id": "q-coding.complex-1ee45b834594-3d2a2646",
+          "x-aihost-route": "rule=cais;pool=loom;worker=ms-s1-hrx-loom-qwen4-peer;fallback=false",
+          "x-aihost-route-reason": "not_dispatched",
+          "x-aihost-routed-model": "none",
+          "x-aihost-routing-decision": "fbe7c588-ca5c-4f3e-9283-61cccca1397a",
+          "x-aihost-served-model": "engineering/qwen4-loom",
+          "x-request-id": "ec191951-bdec-49e3-80c1-55d1499bcd45"
+        },
+        "schema_valid": true,
+        "started_epoch": 710669.639577625,
+        "ttft_ms": 153.498,
+        "usage": {
+          "completion_tokens": 63,
+          "prompt_tokens": 83,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 146
+        },
+        "wall_ms": 962.756,
+        "x_aihost": {
+          "termination": "stop"
+        }
+      }
+    ],
+    "schema_valid_ratio": 1.0,
+    "ttft_p50_ms": 153.413,
+    "ttft_p95_ms": 153.498,
+    "wall_p50_ms": 941.262,
+    "wall_p95_ms": 962.756
+  },
+  "tier4_long_context_admission": {
+    "admission_cap": {
+      "bucket_cap_131072": 1.0,
+      "first_completed_before_second_headers": true,
+      "max_observed_queue_depth": 2.0,
+      "prompt_tokens_usage": [
+        70063,
+        70063
+      ],
+      "queue_nonzero_samples": 84,
+      "queue_samples": 171,
+      "reported_prompt_estimates": [
+        "~93423",
+        "~93423"
+      ],
+      "second_queued_cleanly": true,
+      "stream_overlap_seconds": 0.0
+    },
+    "all_valid": true,
+    "http_200": 2,
+    "requests": 2,
+    "routed_pools": {
+      "loom": 2
+    },
+    "routed_workers": {
+      "ms-s1-hrx-loom-qwen4-peer": 2
+    },
+    "routing_allowed": true,
+    "rows": [
+      {
+        "content_chars": 182,
+        "ended_epoch": 710716.310189917,
+        "error": null,
+        "error_body": null,
+        "finish_reason": "stop",
+        "first_token_epoch": 710715.577047065,
+        "header_epoch": 710693.667373548,
+        "header_ms": 22420.301,
+        "http_status": 200,
+        "ok": true,
+        "parsed": {
+          "status": "ok",
+          "summary": "The message consisted of the phrase \"Request long-0\" followed by a long run of filler text (repeated \"the\"), with no substantive content to summarize."
+        },
+        "reasoning_chars": 0,
+        "response_headers": {
+          "x-aihost-cache": "BYPASS",
+          "x-aihost-context-limit": "131072",
+          "x-aihost-context-remaining": "37649",
+          "x-aihost-limits-version": "4cd53b7c4794f5aa",
+          "x-aihost-max-completion": "128",
+          "x-aihost-prompt-tokens": "~93423",
+          "x-aihost-prompt-tokens-source": "estimated_conservative",
+          "x-aihost-route": "rule=alias:engineering/qwen4-loom;pool=loom;worker=ms-s1-hrx-loom-qwen4-peer;fallback=false",
+          "x-aihost-served-model": "engineering/qwen4-loom",
+          "x-request-id": "375568b5-69f2-4158-8568-e56089b82ee2"
+        },
+        "schema_valid": true,
+        "started_epoch": 710671.247072303,
+        "ttft_ms": 44329.975,
+        "usage": {
+          "completion_tokens": 43,
+          "prompt_tokens": 70063,
+          "prompt_tokens_details": {
+            "cached_tokens": 4096
+          },
+          "total_tokens": 70106
+        },
+        "wall_ms": 45063.118,
+        "x_aihost": {
+          "termination": "stop"
+        }
+      },
+      {
+        "content_chars": 149,
+        "ended_epoch": 710693.638418052,
+        "error": null,
+        "error_body": null,
+        "finish_reason": "stop",
+        "first_token_epoch": 710693.040162978,
+        "header_epoch": 710671.432868808,
+        "header_ms": 186.509,
+        "http_status": 200,
+        "ok": true,
+        "parsed": {
+          "status": "ok",
+          "summary": "The message consisted almost entirely of repeated filler text (the word \"the\") with no meaningful content to summarize."
+        },
+        "reasoning_chars": 0,
+        "response_headers": {
+          "x-aihost-cache": "BYPASS",
+          "x-aihost-context-limit": "131072",
+          "x-aihost-context-remaining": "37649",
+          "x-aihost-limits-version": "4cd53b7c4794f5aa",
+          "x-aihost-max-completion": "128",
+          "x-aihost-prompt-tokens": "~93423",
+          "x-aihost-prompt-tokens-source": "estimated_conservative",
+          "x-aihost-route": "rule=alias:engineering/qwen4-loom;pool=loom;worker=ms-s1-hrx-loom-qwen4-peer;fallback=false",
+          "x-aihost-served-model": "engineering/qwen4-loom",
+          "x-request-id": "e50f00ba-b82b-465b-9c4f-c594c7be48d6"
+        },
+        "schema_valid": true,
+        "started_epoch": 710671.246359841,
+        "ttft_ms": 21793.803,
+        "usage": {
+          "completion_tokens": 31,
+          "prompt_tokens": 70063,
+          "prompt_tokens_details": {
+            "cached_tokens": 4096
+          },
+          "total_tokens": 70094
+        },
+        "wall_ms": 22392.058,
+        "x_aihost": {
+          "termination": "stop"
+        }
+      }
+    ],
+    "schema_valid_ratio": 1.0,
+    "ttft_p50_ms": 21793.803,
+    "ttft_p95_ms": 44329.975,
+    "wall_p50_ms": 22392.058,
+    "wall_p95_ms": 45063.118
+  },
+  "warmup": {
+    "content_chars": 56,
+    "ended_epoch": 710666.049345363,
+    "error": null,
+    "error_body": null,
+    "finish_reason": "stop",
+    "first_token_epoch": 710665.832863678,
+    "header_epoch": 710665.826061297,
+    "header_ms": 327.596,
+    "http_status": 200,
+    "ok": true,
+    "reasoning_chars": 0,
+    "response_headers": {
+      "x-aihost-cache": "BYPASS",
+      "x-aihost-context-limit": "32768",
+      "x-aihost-context-remaining": "32713",
+      "x-aihost-limits-version": "9e1304b0634fdc9e",
+      "x-aihost-max-completion": "128",
+      "x-aihost-prompt-tokens": "55",
+      "x-aihost-prompt-tokens-source": "exact",
+      "x-aihost-route": "rule=alias:engineering/minicpm5;pool=minicpm5;worker=b0-live-minicpm5-gpu0;fallback=false",
+      "x-aihost-served-model": "MiniCPM5-15B-A2.5B-Q8_0",
+      "x-request-id": "cd0728f0-1a44-4ad6-8987-06c059e5b994"
+    },
+    "schema_valid": true,
+    "started_epoch": 710665.498465351,
+    "ttft_ms": 334.398,
+    "usage": {
+      "completion_tokens": 17,
+      "prompt_tokens": 55,
+      "prompt_tokens_details": {
+        "cached_tokens": 54
+      },
+      "total_tokens": 72
+    },
+    "wall_ms": 550.88,
+    "x_aihost": {
+      "termination": "stop"
+    }
+  }
+}

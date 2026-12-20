@@ -1,0 +1,1335 @@
+{
+  "aiops_metrics_after": {
+    "aihost_aiops_active_actions": 0.0,
+    "aihost_aiops_budget_suppressed_total": 0.0,
+    "aihost_aiops_cluster_actions_last_hour": 0.0
+  },
+  "aiops_metrics_before": {
+    "aihost_aiops_active_actions": 0.0,
+    "aihost_aiops_budget_suppressed_total": 0.0,
+    "aihost_aiops_cluster_actions_last_hour": 0.0
+  },
+  "all_passed": true,
+  "budget_status": {
+    "active_actions": 0,
+    "cluster_actions_last_hour": 0,
+    "host_actions_last_hour": {},
+    "limits": {
+      "active": 1,
+      "cluster_actions_per_hour": 3,
+      "host_restarts_per_hour": 2
+    },
+    "suppressed": {},
+    "suppressed_total": 0
+  },
+  "checks": {
+    "aiops_budget_bounded": true,
+    "autonomous_recovery_within_360s": true,
+    "degraded_detected_fail_closed": true,
+    "exactly_one_automatic_restart": true,
+    "health_200_after": true,
+    "leases_cleared_before_recovery_poll": true,
+    "post_recovery_live_inference_ok": true,
+    "three_workers_healthy_after": true,
+    "timers_active": true
+  },
+  "fault_injection": {
+    "command": "sudo systemctl kill -s SIGKILL aihost-llama-gpu0.service",
+    "executed_at": "2026-12-20T17:57:11Z",
+    "returncode": 0
+  },
+  "first_degraded_detection": {
+    "elapsed_seconds": 3.375,
+    "exec_main_start": "Sun 2026-12-20 17:52:30 UTC",
+    "health_http": 200,
+    "health_ready": true,
+    "minicpm": {
+      "consecutive_failures": 0,
+      "drain": "active",
+      "healthy": true,
+      "last_check_timestamp": "2026-12-20T17:57:06.726958+00:00",
+      "last_observed_seconds_ago": 8.588,
+      "status": "healthy"
+    },
+    "nrestarts": "1",
+    "service_active": "activating",
+    "service_substate": "auto-restart"
+  },
+  "first_health_degraded_detection": {
+    "elapsed_seconds": 17.48,
+    "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+    "health_http": 503,
+    "health_ready": true,
+    "minicpm": {
+      "consecutive_failures": 1,
+      "drain": "active",
+      "healthy": false,
+      "last_check_timestamp": "2026-12-20T17:57:27.597457+00:00",
+      "last_observed_seconds_ago": 1.822,
+      "status": "unhealthy"
+    },
+    "nrestarts": "2",
+    "service_active": "active",
+    "service_substate": "running"
+  },
+  "generated_at": "2026-12-20T17:57:05Z",
+  "health_after": {
+    "ai-5820-01": {
+      "can_route": true,
+      "http_status": 200,
+      "minicpm": {
+        "consecutive_failures": 0,
+        "drain": "active",
+        "healthy": true,
+        "last_check_timestamp": "2026-12-20T18:01:34.343911+00:00",
+        "last_observed_seconds_ago": 0.035,
+        "status": "healthy"
+      },
+      "ready": true,
+      "scheduler": {
+        "active_work": 0,
+        "available_workers": 3,
+        "configured_workers": 3,
+        "queued_work": 0,
+        "ready": true,
+        "scheduling_mode": "CONFIGURATION_B_PLUS",
+        "status": "ready",
+        "stopped_workers": 0,
+        "total_workers": 3
+      },
+      "status": "healthy",
+      "workers": {
+        "b0-live-minicpm5-gpu0": {
+          "healthy": true,
+          "status": "healthy"
+        },
+        "b0-live-strata-deep-worker": {
+          "healthy": true,
+          "status": "healthy"
+        },
+        "ms-s1-hrx-loom-qwen4-peer": {
+          "healthy": true,
+          "status": "healthy"
+        }
+      }
+    },
+    "ai-ms-s1-max-01": {
+      "can_route": true,
+      "http_status": 200,
+      "minicpm": {
+        "consecutive_failures": null,
+        "drain": null,
+        "healthy": null,
+        "last_check_timestamp": null,
+        "last_observed_seconds_ago": null,
+        "status": null
+      },
+      "ready": true,
+      "scheduler": {
+        "active_work": 0,
+        "available_workers": 1,
+        "configured_workers": 1,
+        "queued_work": 0,
+        "ready": true,
+        "scheduling_mode": "CONFIGURATION_B_PLUS",
+        "status": "ready",
+        "stopped_workers": 0,
+        "total_workers": 1
+      },
+      "status": "healthy",
+      "workers": {
+        "ms-s1-hrx-loom-qwen4": {
+          "healthy": true,
+          "status": "healthy"
+        }
+      }
+    }
+  },
+  "health_before": {
+    "ai-5820-01": {
+      "can_route": true,
+      "http_status": 200,
+      "minicpm": {
+        "consecutive_failures": 0,
+        "drain": "active",
+        "healthy": true,
+        "last_check_timestamp": "2026-12-20T17:57:06.726958+00:00",
+        "last_observed_seconds_ago": 1.482,
+        "status": "healthy"
+      },
+      "ready": true,
+      "scheduler": {
+        "active_work": 0,
+        "available_workers": 3,
+        "configured_workers": 3,
+        "queued_work": 0,
+        "ready": true,
+        "scheduling_mode": "CONFIGURATION_B_PLUS",
+        "status": "ready",
+        "stopped_workers": 0,
+        "total_workers": 3
+      },
+      "status": "healthy",
+      "workers": {
+        "b0-live-minicpm5-gpu0": {
+          "healthy": true,
+          "status": "healthy"
+        },
+        "b0-live-strata-deep-worker": {
+          "healthy": true,
+          "status": "healthy"
+        },
+        "ms-s1-hrx-loom-qwen4-peer": {
+          "healthy": true,
+          "status": "healthy"
+        }
+      }
+    },
+    "ai-ms-s1-max-01": {
+      "can_route": true,
+      "http_status": 200,
+      "minicpm": {
+        "consecutive_failures": null,
+        "drain": null,
+        "healthy": null,
+        "last_check_timestamp": null,
+        "last_observed_seconds_ago": null,
+        "status": null
+      },
+      "ready": true,
+      "scheduler": {
+        "active_work": 0,
+        "available_workers": 1,
+        "configured_workers": 1,
+        "queued_work": 0,
+        "ready": true,
+        "scheduling_mode": "CONFIGURATION_B_PLUS",
+        "status": "ready",
+        "stopped_workers": 0,
+        "total_workers": 1
+      },
+      "status": "healthy",
+      "workers": {
+        "ms-s1-hrx-loom-qwen4": {
+          "healthy": true,
+          "status": "healthy"
+        }
+      }
+    }
+  },
+  "host": "ai-5820-01",
+  "lease_release": {
+    "ai-5820-01": 0,
+    "ai-ms-s1-max-01": 0
+  },
+  "lease_released_after_seconds": 3.375,
+  "leases_after_release": {
+    "ai-5820-01": false,
+    "ai-ms-s1-max-01": false
+  },
+  "leases_before": {
+    "ai-5820-01": false,
+    "ai-ms-s1-max-01": false
+  },
+  "leases_held_before_injection": {
+    "ai-5820-01": true,
+    "ai-ms-s1-max-01": true
+  },
+  "post_recovery_request": {
+    "http_status": 200,
+    "ok": true,
+    "parsed": {
+      "action": "open",
+      "status": "ok",
+      "target": "src/router.py"
+    },
+    "request_id": "233a8274-cc62-4bee-8ff0-16811b2c379c",
+    "route": "rule=alias:engineering/minicpm5;pool=minicpm5;worker=b0-live-minicpm5-gpu0;fallback=false",
+    "usage": {
+      "completion_tokens": 17,
+      "prompt_tokens": 55,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 72
+    },
+    "wall_ms": 1984.147
+  },
+  "recent_watchdog_journal": [
+    "2026-12-20T17:58:09+00:00 ai-5820-01 systemd[1]: aihost-dual-gpu-watchdog.service: Deactivated successfully.",
+    "2026-12-20T17:58:09+00:00 ai-5820-01 systemd[1]: Finished aihost-dual-gpu-watchdog.service - Recover faulted T5820 GPU workers.",
+    "2026-12-20T17:58:39+00:00 ai-5820-01 systemd[1]: Starting aihost-dual-gpu-watchdog.service - Recover faulted T5820 GPU workers...",
+    "2026-12-20T17:58:39+00:00 ai-5820-01 systemd[1]: aihost-dual-gpu-watchdog.service: Deactivated successfully.",
+    "2026-12-20T17:58:39+00:00 ai-5820-01 systemd[1]: Finished aihost-dual-gpu-watchdog.service - Recover faulted T5820 GPU workers.",
+    "2026-12-20T17:59:10+00:00 ai-5820-01 systemd[1]: Starting aihost-dual-gpu-watchdog.service - Recover faulted T5820 GPU workers...",
+    "2026-12-20T17:59:10+00:00 ai-5820-01 systemd[1]: aihost-dual-gpu-watchdog.service: Deactivated successfully.",
+    "2026-12-20T17:59:10+00:00 ai-5820-01 systemd[1]: Finished aihost-dual-gpu-watchdog.service - Recover faulted T5820 GPU workers.",
+    "2026-12-20T17:59:41+00:00 ai-5820-01 systemd[1]: Starting aihost-dual-gpu-watchdog.service - Recover faulted T5820 GPU workers...",
+    "2026-12-20T17:59:41+00:00 ai-5820-01 systemd[1]: aihost-dual-gpu-watchdog.service: Deactivated successfully.",
+    "2026-12-20T17:59:41+00:00 ai-5820-01 systemd[1]: Finished aihost-dual-gpu-watchdog.service - Recover faulted T5820 GPU workers.",
+    "2026-12-20T18:00:12+00:00 ai-5820-01 systemd[1]: Starting aihost-dual-gpu-watchdog.service - Recover faulted T5820 GPU workers...",
+    "2026-12-20T18:00:12+00:00 ai-5820-01 systemd[1]: aihost-dual-gpu-watchdog.service: Deactivated successfully.",
+    "2026-12-20T18:00:12+00:00 ai-5820-01 systemd[1]: Finished aihost-dual-gpu-watchdog.service - Recover faulted T5820 GPU workers.",
+    "2026-12-20T18:00:42+00:00 ai-5820-01 systemd[1]: Starting aihost-dual-gpu-watchdog.service - Recover faulted T5820 GPU workers...",
+    "2026-12-20T18:00:42+00:00 ai-5820-01 systemd[1]: aihost-dual-gpu-watchdog.service: Deactivated successfully.",
+    "2026-12-20T18:00:42+00:00 ai-5820-01 systemd[1]: Finished aihost-dual-gpu-watchdog.service - Recover faulted T5820 GPU workers.",
+    "2026-12-20T18:01:13+00:00 ai-5820-01 systemd[1]: Starting aihost-dual-gpu-watchdog.service - Recover faulted T5820 GPU workers...",
+    "2026-12-20T18:01:13+00:00 ai-5820-01 systemd[1]: aihost-dual-gpu-watchdog.service: Deactivated successfully.",
+    "2026-12-20T18:01:13+00:00 ai-5820-01 systemd[1]: Finished aihost-dual-gpu-watchdog.service - Recover faulted T5820 GPU workers."
+  ],
+  "recent_worker_journal": [
+    "2026-12-20T17:57:23+00:00 ai-5820-01 podman[3534993]: 2026-12-20 17:57:23.791518278 +0000 UTC m=+0.076115366 container init 42487d5788710aa618b4f3cf047edf6e59eef6509a187db3606e442e69d2c14f (image=ghcr.io/ggml-org/llama.cpp@sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68, name=llama-minicpm5-gpu0, org.opencontainers.image.title=llama.cpp, org.opencontainers.image.url=https://github.com/ggml-org/llama.cpp, org.opencontainers.image.version=b13209, org.opencontainers.image.created=2026-12-12T04:22:47Z, org.opencontainers.image.description=LLM inference in C/C++, org.opencontainers.image.revision=a48159cd9903ccaaa585f393ec086a0a921d89b5, org.opencontainers.image.source=https://github.com/ggml-org/llama.cpp)",
+    "2026-12-20T17:57:23+00:00 ai-5820-01 podman[3534993]: 2026-12-20 17:57:23.794379418 +0000 UTC m=+0.078976512 container start 42487d5788710aa618b4f3cf047edf6e59eef6509a187db3606e442e69d2c14f (image=ghcr.io/ggml-org/llama.cpp@sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68, name=llama-minicpm5-gpu0, org.opencontainers.image.source=https://github.com/ggml-org/llama.cpp, org.opencontainers.image.title=llama.cpp, org.opencontainers.image.url=https://github.com/ggml-org/llama.cpp, org.opencontainers.image.version=b13209, org.opencontainers.image.created=2026-12-12T04:22:47Z, org.opencontainers.image.description=LLM inference in C/C++, org.opencontainers.image.revision=a48159cd9903ccaaa585f393ec086a0a921d89b5)",
+    "2026-12-20T17:57:23+00:00 ai-5820-01 podman[3534993]: 2026-12-20 17:57:23.797328632 +0000 UTC m=+0.081925721 container attach 42487d5788710aa618b4f3cf047edf6e59eef6509a187db3606e442e69d2c14f (image=ghcr.io/ggml-org/llama.cpp@sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68, name=llama-minicpm5-gpu0, org.opencontainers.image.revision=a48159cd9903ccaaa585f393ec086a0a921d89b5, org.opencontainers.image.source=https://github.com/ggml-org/llama.cpp, org.opencontainers.image.title=llama.cpp, org.opencontainers.image.url=https://github.com/ggml-org/llama.cpp, org.opencontainers.image.version=b13209, org.opencontainers.image.created=2026-12-12T04:22:47Z, org.opencontainers.image.description=LLM inference in C/C++)",
+    "2026-12-20T17:57:23+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: warn: LLAMA_ARG_HOST environment variable is set, but will be overwritten by command line argument --host",
+    "2026-12-20T17:57:23+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: warn: LLAMA_ARG_PORT environment variable is set, but will be overwritten by command line argument --port",
+    "2026-12-20T17:57:23+00:00 ai-5820-01 podman[3534993]: 2026-12-20 17:57:23.73644661 +0000 UTC m=+0.021043697 image pull 06995b06f0ee8caf5a788dda728c6ab8606f08e9ed29cf373659e2b0cfc9aee7 ghcr.io/ggml-org/llama.cpp@sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
+    "2026-12-20T17:57:24+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 0.00.247.492 I srv  llama_server: initializing ...",
+    "2026-12-20T17:57:24+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 0.00.247.507 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)",
+    "2026-12-20T17:57:24+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 0.00.285.940 I srv    load_model: loading model '/models/minicpm5-15b-a2.5b-q8_0/MiniCPM5-15B-A2.5B-Q8_0.gguf'",
+    "2026-12-20T17:57:27+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 0.03.230.142 I cmn          init: llama threadpool init, n_threads = 4",
+    "2026-12-20T18:01:22+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 3.58.929.758 I srv    load_model: initializing, n_slots = 2, n_ctx_slot = 32768, kv_unified = 'false'",
+    "2026-12-20T18:01:22+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 3.58.938.238 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)",
+    "2026-12-20T18:01:22+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 3.58.938.933 I srv  server_run_i: model loaded",
+    "2026-12-20T18:01:22+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 3.58.939.319 I srv  server_on_li: listening on http://127.0.0.1:8002",
+    "2026-12-20T18:01:27+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 4.03.843.619 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1",
+    "2026-12-20T18:01:27+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 4.03.844.823 I slot launch_slot_: id  0 | task 8 | processing task, is_child = 0",
+    "2026-12-20T18:01:27+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 4.03.904.761 I slot print_timing: id  0 | task 8 | prompt eval time =      59.88 ms /    12 tokens (    4.99 ms per token,   200.39 tokens per second)",
+    "2026-12-20T18:01:27+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 4.03.904.768 I slot print_timing: id  0 | task 8 |        eval time =       0.00 ms /     1 tokens (    0.00 ms per token,     0.00 tokens per second)",
+    "2026-12-20T18:01:27+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 4.03.904.768 I slot print_timing: id  0 | task 8 |       total time =      59.88 ms /    13 tokens",
+    "2026-12-20T18:01:27+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 4.03.904.770 I slot print_timing: id  0 | task 8 |    graphs reused =          1",
+    "2026-12-20T18:01:27+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 4.03.904.771 I slot print_timing: id  0 | task 8 |   graph reallocs =          0    /     0        (same size) / (changed size)",
+    "2026-12-20T18:01:27+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 4.03.904.810 I slot      release: id  0 | task 8 | stop processing: n_tokens = 12, truncated = 0",
+    "2026-12-20T18:01:32+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 4.08.661.015 I slot       select: id  1 | task -1 | selected slot by id (1)",
+    "2026-12-20T18:01:32+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 4.08.662.845 I slot launch_slot_: id  1 | task 20 | processing task, is_child = 0",
+    "2026-12-20T18:01:34+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 4.10.535.308 I slot print_timing: id  1 | task 20 | prompt eval time =    1683.20 ms /    55 tokens (   30.60 ms per token,    32.68 tokens per second)",
+    "2026-12-20T18:01:34+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 4.10.535.316 I slot print_timing: id  1 | task 20 |        eval time =     187.66 ms /    17 tokens (   11.73 ms per token,    85.26 tokens per second)",
+    "2026-12-20T18:01:34+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 4.10.535.318 I slot print_timing: id  1 | task 20 |       total time =    1870.86 ms /    72 tokens",
+    "2026-12-20T18:01:34+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 4.10.535.319 I slot print_timing: id  1 | task 20 |    graphs reused =         16",
+    "2026-12-20T18:01:34+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 4.10.535.320 I slot print_timing: id  1 | task 20 |   graph reallocs =          0    /     0        (same size) / (changed size)",
+    "2026-12-20T18:01:34+00:00 ai-5820-01 llama-minicpm5-gpu0[3535015]: 4.10.535.357 I slot      release: id  1 | task 20 | stop processing: n_tokens = 71, truncated = 0"
+  ],
+  "recovered": {
+    "elapsed_seconds": 257.327,
+    "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+    "health_http": 200,
+    "health_ready": true,
+    "minicpm": {
+      "consecutive_failures": 0,
+      "drain": "active",
+      "healthy": true,
+      "last_check_timestamp": "2026-12-20T18:01:27.713292+00:00",
+      "last_observed_seconds_ago": 1.568,
+      "status": "healthy"
+    },
+    "nrestarts": "2",
+    "service_active": "active",
+    "service_substate": "running"
+  },
+  "recovery_seconds": 257.327,
+  "recovery_within_120s_target": false,
+  "service_after_recovery": {
+    "ActiveEnterTimestamp": "Sun 2026-12-20 17:57:23 UTC",
+    "ActiveState": "active",
+    "ExecMainStartTimestamp": "Sun 2026-12-20 17:57:23 UTC",
+    "NRestarts": "2",
+    "Result": "success",
+    "SubState": "running"
+  },
+  "service_before": {
+    "ActiveEnterTimestamp": "Sun 2026-12-20 17:52:30 UTC",
+    "ActiveState": "active",
+    "ExecMainStartTimestamp": "Sun 2026-12-20 17:52:30 UTC",
+    "NRestarts": "1",
+    "Result": "success",
+    "SubState": "running"
+  },
+  "service_before_after_nrestarts_delta": 1,
+  "timeline": [
+    {
+      "elapsed_seconds": 3.375,
+      "exec_main_start": "Sun 2026-12-20 17:52:30 UTC",
+      "health_http": 200,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 0,
+        "drain": "active",
+        "healthy": true,
+        "last_check_timestamp": "2026-12-20T17:57:06.726958+00:00",
+        "last_observed_seconds_ago": 8.588,
+        "status": "healthy"
+      },
+      "nrestarts": "1",
+      "service_active": "activating",
+      "service_substate": "auto-restart"
+    },
+    {
+      "elapsed_seconds": 4.504,
+      "exec_main_start": "Sun 2026-12-20 17:52:30 UTC",
+      "health_http": 200,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 0,
+        "drain": "active",
+        "healthy": true,
+        "last_check_timestamp": "2026-12-20T17:57:06.726958+00:00",
+        "last_observed_seconds_ago": 9.723,
+        "status": "healthy"
+      },
+      "nrestarts": "1",
+      "service_active": "activating",
+      "service_substate": "auto-restart"
+    },
+    {
+      "elapsed_seconds": 5.673,
+      "exec_main_start": "Sun 2026-12-20 17:52:30 UTC",
+      "health_http": 200,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 0,
+        "drain": "active",
+        "healthy": true,
+        "last_check_timestamp": "2026-12-20T17:57:17.166036+00:00",
+        "last_observed_seconds_ago": 0.447,
+        "status": "healthy"
+      },
+      "nrestarts": "1",
+      "service_active": "activating",
+      "service_substate": "auto-restart"
+    },
+    {
+      "elapsed_seconds": 6.806,
+      "exec_main_start": "Sun 2026-12-20 17:52:30 UTC",
+      "health_http": 200,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 0,
+        "drain": "active",
+        "healthy": true,
+        "last_check_timestamp": "2026-12-20T17:57:17.166036+00:00",
+        "last_observed_seconds_ago": 1.583,
+        "status": "healthy"
+      },
+      "nrestarts": "1",
+      "service_active": "activating",
+      "service_substate": "auto-restart"
+    },
+    {
+      "elapsed_seconds": 7.902,
+      "exec_main_start": "Sun 2026-12-20 17:52:30 UTC",
+      "health_http": 200,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 0,
+        "drain": "active",
+        "healthy": true,
+        "last_check_timestamp": "2026-12-20T17:57:17.166036+00:00",
+        "last_observed_seconds_ago": 2.68,
+        "status": "healthy"
+      },
+      "nrestarts": "1",
+      "service_active": "activating",
+      "service_substate": "auto-restart"
+    },
+    {
+      "elapsed_seconds": 9.077,
+      "exec_main_start": "Sun 2026-12-20 17:52:30 UTC",
+      "health_http": 200,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 0,
+        "drain": "active",
+        "healthy": true,
+        "last_check_timestamp": "2026-12-20T17:57:17.166036+00:00",
+        "last_observed_seconds_ago": 3.859,
+        "status": "healthy"
+      },
+      "nrestarts": "1",
+      "service_active": "activating",
+      "service_substate": "auto-restart"
+    },
+    {
+      "elapsed_seconds": 10.181,
+      "exec_main_start": "",
+      "health_http": 200,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 0,
+        "drain": "active",
+        "healthy": true,
+        "last_check_timestamp": "2026-12-20T17:57:17.166036+00:00",
+        "last_observed_seconds_ago": 4.959,
+        "status": "healthy"
+      },
+      "nrestarts": "2",
+      "service_active": "activating",
+      "service_substate": "start-pre"
+    },
+    {
+      "elapsed_seconds": 11.242,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 200,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 0,
+        "drain": "active",
+        "healthy": true,
+        "last_check_timestamp": "2026-12-20T17:57:17.166036+00:00",
+        "last_observed_seconds_ago": 6.016,
+        "status": "healthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 12.417,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 200,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 0,
+        "drain": "active",
+        "healthy": true,
+        "last_check_timestamp": "2026-12-20T17:57:17.166036+00:00",
+        "last_observed_seconds_ago": 7.192,
+        "status": "healthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 17.48,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 1,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:57:27.597457+00:00",
+        "last_observed_seconds_ago": 1.822,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 22.639,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 1,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:57:27.597457+00:00",
+        "last_observed_seconds_ago": 6.987,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 27.679,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 2,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:57:38.029479+00:00",
+        "last_observed_seconds_ago": 1.59,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 32.703,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 2,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:57:38.029479+00:00",
+        "last_observed_seconds_ago": 6.613,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 37.817,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 3,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:57:48.469397+00:00",
+        "last_observed_seconds_ago": 1.289,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 42.864,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 3,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:57:48.469397+00:00",
+        "last_observed_seconds_ago": 6.338,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 47.871,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 4,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:57:58.901426+00:00",
+        "last_observed_seconds_ago": 0.909,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 53.014,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 4,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:57:58.901426+00:00",
+        "last_observed_seconds_ago": 6.052,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 58.199,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 5,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:58:09.333425+00:00",
+        "last_observed_seconds_ago": 0.808,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 63.375,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 5,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:58:09.333425+00:00",
+        "last_observed_seconds_ago": 5.981,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 68.531,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 6,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:58:19.773418+00:00",
+        "last_observed_seconds_ago": 0.697,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 73.706,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 6,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:58:19.773418+00:00",
+        "last_observed_seconds_ago": 5.872,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 78.854,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 7,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:58:30.205272+00:00",
+        "last_observed_seconds_ago": 0.587,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 84.018,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 7,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:58:30.205272+00:00",
+        "last_observed_seconds_ago": 5.756,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 89.126,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 8,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:58:40.645731+00:00",
+        "last_observed_seconds_ago": 0.436,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 94.265,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 8,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:58:40.645731+00:00",
+        "last_observed_seconds_ago": 5.58,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 99.443,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 9,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:58:51.077223+00:00",
+        "last_observed_seconds_ago": 0.315,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 104.454,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 9,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:58:51.077223+00:00",
+        "last_observed_seconds_ago": 5.326,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 109.51,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 9,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:58:51.077223+00:00",
+        "last_observed_seconds_ago": 10.376,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 114.568,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 10,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:59:01.517786+00:00",
+        "last_observed_seconds_ago": 4.991,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 119.6,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 10,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:59:01.517786+00:00",
+        "last_observed_seconds_ago": 10.022,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 124.753,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 11,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:59:11.949252+00:00",
+        "last_observed_seconds_ago": 4.742,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 129.889,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 11,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:59:11.949252+00:00",
+        "last_observed_seconds_ago": 9.88,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 135.054,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 12,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:59:22.398896+00:00",
+        "last_observed_seconds_ago": 4.596,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 140.095,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 12,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:59:22.398896+00:00",
+        "last_observed_seconds_ago": 9.637,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 145.21,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 13,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:59:32.829155+00:00",
+        "last_observed_seconds_ago": 4.321,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 150.33,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 13,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:59:32.829155+00:00",
+        "last_observed_seconds_ago": 9.44,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 155.494,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 14,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:59:43.269168+00:00",
+        "last_observed_seconds_ago": 4.164,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 160.498,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 14,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:59:43.269168+00:00",
+        "last_observed_seconds_ago": 9.179,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 165.654,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 15,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:59:53.709107+00:00",
+        "last_observed_seconds_ago": 3.886,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 170.695,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 15,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T17:59:53.709107+00:00",
+        "last_observed_seconds_ago": 8.94,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 175.769,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 16,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T18:00:04.149905+00:00",
+        "last_observed_seconds_ago": 3.564,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 180.841,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 16,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T18:00:04.149905+00:00",
+        "last_observed_seconds_ago": 8.632,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 185.937,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 17,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T18:00:14.598882+00:00",
+        "last_observed_seconds_ago": 3.285,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 191.079,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 17,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T18:00:14.598882+00:00",
+        "last_observed_seconds_ago": 8.431,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 196.182,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 18,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T18:00:25.029265+00:00",
+        "last_observed_seconds_ago": 3.106,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 201.296,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 18,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T18:00:25.029265+00:00",
+        "last_observed_seconds_ago": 8.215,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 206.41,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 19,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T18:00:35.461383+00:00",
+        "last_observed_seconds_ago": 2.894,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 211.494,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 19,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T18:00:35.461383+00:00",
+        "last_observed_seconds_ago": 7.978,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 216.665,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 20,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T18:00:45.893069+00:00",
+        "last_observed_seconds_ago": 2.717,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 221.675,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 20,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T18:00:45.893069+00:00",
+        "last_observed_seconds_ago": 7.73,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 226.806,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 21,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T18:00:56.325038+00:00",
+        "last_observed_seconds_ago": 2.42,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 231.807,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 21,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T18:00:56.325038+00:00",
+        "last_observed_seconds_ago": 7.422,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 236.81,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 22,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T18:01:06.758249+00:00",
+        "last_observed_seconds_ago": 1.995,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 241.843,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 22,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T18:01:06.758249+00:00",
+        "last_observed_seconds_ago": 7.025,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 247.03,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 23,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T18:01:17.206753+00:00",
+        "last_observed_seconds_ago": 1.764,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 252.206,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 503,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 23,
+        "drain": "active",
+        "healthy": false,
+        "last_check_timestamp": "2026-12-20T18:01:17.206753+00:00",
+        "last_observed_seconds_ago": 6.939,
+        "status": "unhealthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    },
+    {
+      "elapsed_seconds": 257.327,
+      "exec_main_start": "Sun 2026-12-20 17:57:23 UTC",
+      "health_http": 200,
+      "health_ready": true,
+      "minicpm": {
+        "consecutive_failures": 0,
+        "drain": "active",
+        "healthy": true,
+        "last_check_timestamp": "2026-12-20T18:01:27.713292+00:00",
+        "last_observed_seconds_ago": 1.568,
+        "status": "healthy"
+      },
+      "nrestarts": "2",
+      "service_active": "active",
+      "service_substate": "running"
+    }
+  ],
+  "timers_after": {
+    "controller_loop_last": [
+      "success",
+      "0"
+    ],
+    "controller_loop_timer": "active",
+    "controller_watchdog_timer": "active",
+    "host_dual_gpu_watchdog": "active"
+  },
+  "timers_before": {
+    "controller_loop_timer": "active",
+    "controller_watchdog_timer": "active",
+    "host_dual_gpu_watchdog": "active"
+  },
+  "unit": "aihost-llama-gpu0.service",
+  "worker_id": "b0-live-minicpm5-gpu0"
+}
