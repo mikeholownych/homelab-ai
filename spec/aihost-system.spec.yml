@@ -725,7 +725,7 @@ workers:
       - coding
       - structured_output
       - tool_call_proposal
-    valid_until: '2027-02-18T07:32:41+00:00'
+    valid_until: '2027-02-18T15:34:57+00:00'
     evidence_ids:
       - engine-bakeoff-20261205
   ai-5820-01/b0-live-strata-deep-worker:
@@ -751,7 +751,7 @@ workers:
       - structured_output
       - tool_call_proposal
       - review
-    valid_until: '2027-02-18T07:32:41+00:00'
+    valid_until: '2027-02-18T15:34:57+00:00'
     evidence_ids:
       - qbudget-flashnext-2026-10-08
       - qualification-flashnext-2026-10-08
@@ -781,7 +781,7 @@ workers:
       - coding
       - structured_output
       - tool_call_proposal
-    valid_until: '2027-02-18T07:32:41+00:00'
+    valid_until: '2027-02-18T15:34:57+00:00'
     evidence_ids:
       - rocm-strix-halo-bakeoff-20261121T073429Z
       - capability-mix-r-text-20261122T212239Z
@@ -806,7 +806,7 @@ workers:
     capabilities:
       - navigation
       - reasoning
-    valid_until: '2027-02-18T07:32:41+00:00'
+    valid_until: '2027-02-18T15:34:57+00:00'
     evidence_ids:
       - qwen4-loom-ms1-model-card-20261208
       - hrx-loom-qwen4-ms1-direct-smoke-20261208
@@ -842,7 +842,7 @@ workers:
       - structured_output
       - tool_call_proposal
       - review
-    valid_until: '2027-02-18T07:32:41+00:00'
+    valid_until: '2027-02-18T15:34:57+00:00'
     evidence_ids:
       - w1211-04-gpu0-config-20261212T151231Z
       - qualification-b0-live-minicpm5-gpu0-20261212T180222Z
@@ -869,7 +869,7 @@ workers:
       - coding
       - structured_output
       - tool_call_proposal
-    valid_until: '2027-02-18T07:32:41+00:00'
+    valid_until: '2027-02-18T15:34:57+00:00'
     evidence_ids:
       - rocm-strix-halo-bakeoff-20261121T073429Z
       - capability-mix-r-text-20261122T212239Z
@@ -896,7 +896,7 @@ workers:
       - coding
       - structured_output
       - tool_call_proposal
-    valid_until: '2027-02-18T07:32:41+00:00'
+    valid_until: '2027-02-18T15:34:57+00:00'
     evidence_ids:
       - engine-bakeoff-20261205
       - moe-throughput-20261205
@@ -924,7 +924,7 @@ workers:
       - structured_output
       - tool_call_proposal
       - vision
-    valid_until: '2027-02-18T07:32:41+00:00'
+    valid_until: '2027-02-18T15:34:57+00:00'
     evidence_ids:
       - qwen4-loom-ms1-model-card-20261208
       - hrx-loom-qwen4-ms1-direct-smoke-20261208
@@ -1232,7 +1232,7 @@ api_capabilities:
         - 503
       bounded: true
       unbounded_queue_forbidden: true
-    valid_until: '2027-02-18T07:32:41+00:00'
+    valid_until: '2027-02-18T15:34:57+00:00'
   unsupported:
     - full OpenAI API parity
     - embeddings

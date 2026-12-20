@@ -659,7 +659,7 @@ orchestrator_gateway_workers:
     evidence_ids: [engine-bakeoff-20261205]
     registry_version: 1
     measured_at: "2026-12-05T05:30:00+00:00"
-    valid_until: "2027-02-18T07:32:41+00:00"
+    valid_until: "2027-02-18T15:34:57+00:00"
     endpoint: http://127.0.0.1:8000
   - worker_id: b0-live-strata-deep-worker
     credential_name: worker-deep-token
@@ -690,7 +690,7 @@ orchestrator_gateway_workers:
                    20261211T-gate4-qwen4, benchmark-20261212-three-models, intent_debug_review-20261214T053256Z]
     registry_version: 1
     measured_at: "2026-12-05T08:40:00+00:00"
-    valid_until: "2027-02-18T07:32:41+00:00"
+    valid_until: "2027-02-18T15:34:57+00:00"
     endpoint: http://127.0.0.1:8001
   # Retained for rollback only: MS-S1's exclusive HRX Loom qualification has stopped the former HIP worker.
   - worker_id: ms-s1-hip-qwen38-27b
@@ -719,7 +719,7 @@ orchestrator_gateway_workers:
                    engine-bakeoff-20261205]
     registry_version: 1
     measured_at: "2026-11-22T21:22:39+00:00"
-    valid_until: "2027-02-18T07:32:41+00:00"
+    valid_until: "2027-02-18T15:34:57+00:00"
     endpoint: http://10.0.8.6:8101
   # MS-S1's single integrated GPU remains exclusively owned by HRX Loom. Requests flow through its TLS gateway,
   # whose health endpoint validates this exact child worker and whose OpenAI API carries generation traffic.
@@ -757,7 +757,7 @@ orchestrator_gateway_workers:
                    20261211T-gate4-qwen4, benchmark-20261212-three-models]
     registry_version: 1
     measured_at: "2026-12-12T18:32:23+00:00"
-    valid_until: "2027-02-18T07:32:41+00:00"
+    valid_until: "2027-02-18T15:34:57+00:00"
     status: qualified
     endpoint: https://10.0.8.6:8443
   - worker_id: b0-live-minicpm5-gpu0
@@ -785,7 +785,7 @@ orchestrator_gateway_workers:
                    benchmark-20261212-three-models]
     registry_version: 1
     measured_at: "2026-12-12T18:32:23+00:00"
-    valid_until: "2027-02-18T07:32:41+00:00"
+    valid_until: "2027-02-18T15:34:57+00:00"
     status: qualified
     endpoint: http://127.0.0.1:8002
 
@@ -840,7 +840,7 @@ llama_cpp_container_candidate_profiles:
       evidence_ids: [qbudget-qwen36-stageb-2026-10-09, qualification-qwen36-2026-10-09]
       registry_version: 1
       measured_at: "2026-10-09T06:07:12+00:00"
-      valid_until: "2027-02-18T07:32:41+00:00"
+      valid_until: "2027-02-18T15:34:57+00:00"
       endpoint: http://127.0.0.1:8002
 
   # SYCL research candidate (research/sycl-optimization): llama.cpp HEAD a956a852 built against the
@@ -889,7 +889,7 @@ llama_cpp_container_candidate_profiles:
       evidence_ids: [sycl-research-window2-stackB-2026-11-16]
       registry_version: 1
       measured_at: "2026-11-16T12:00:00+00:00"
-      valid_until: "2027-02-18T07:32:41+00:00"
+      valid_until: "2027-02-18T15:34:57+00:00"
       endpoint: http://127.0.0.1:8002
 
   # Lead-replacement candidate (2026-11-22 capability-mix research record): same Qwen3.8-27B
@@ -937,7 +937,7 @@ llama_cpp_container_candidate_profiles:
       evidence_ids: [eng-hard-b-q38-27b-q4km]
       registry_version: 1
       measured_at: "2026-10-07T12:21:00+00:00"
-      valid_until: "2027-02-18T07:32:41+00:00"
+      valid_until: "2027-02-18T15:34:57+00:00"
       endpoint: http://127.0.0.1:8002
 
   # Quality-levers bake-off (historical 2026-11-25 local-coding-quality-levers record):

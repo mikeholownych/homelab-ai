@@ -1,0 +1,468 @@
+{
+ "capability": "coding.complex",
+ "capability_version": 1,
+ "context_envelope": 10024,
+ "executor": {
+  "git_commit": "2eaa52562f803c5cc9629145fcce64d3813e9d1c",
+  "host": "mike-dev",
+  "id": "evaluations/cais/run_qualification.py",
+  "sha256": "9d3121af0e35c70940a145f369b452e7155f42a36119fe28530c258e032b7105"
+ },
+ "finished_at": "2026-12-20T15:34:19.027278+00:00",
+ "independence": "internal",
+ "independence_basis": "in-repo engx corpus with hidden pytest oracles; graded under bubblewrap; re-scorable",
+ "observed_serving": {
+  "after": {
+   "artifact_digest": "sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
+   "capacity_source": "observed",
+   "engine": "hrx_loom",
+   "engine_version": null,
+   "model_id": "engineering/qwen4-loom",
+   "pool": "loom",
+   "quantization": null,
+   "role": "production",
+   "worker_id": "ms-s1-hrx-loom-qwen4-peer"
+  },
+  "alias": "engineering/qwen4-loom",
+  "alias_reasoning": {
+   "budget": 4096,
+   "mode": "on"
+  },
+  "before": {
+   "artifact_digest": "sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
+   "capacity_source": "observed",
+   "engine": "hrx_loom",
+   "engine_version": null,
+   "model_id": "engineering/qwen4-loom",
+   "pool": "loom",
+   "quantization": null,
+   "role": "production",
+   "worker_id": "ms-s1-hrx-loom-qwen4-peer"
+  },
+  "gateway": "https://10.0.8.5:8443"
+ },
+ "profile": {
+  "artifact_digest": "sha256:ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
+  "engine": "hrx_loom",
+  "hardware_class": "amd-ryzen-ai-max-plus-395-radeon-8060s",
+  "model_id": "engineering/qwen4-loom",
+  "reasoning_budget": 4096,
+  "runtime_image_digest": "sha256:d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
+  "topology": "hrx-loom-gateway-peer"
+ },
+ "profile_digest": "sha256:1ee45b8345947754161786906ac847d7f50b4305e783f7d7486809e751a18c9d",
+ "reasoning": {
+  "answer_allowance": 8192,
+  "budget": 4096,
+  "mode": "on"
+ },
+ "run_id": "coding.complex-ed973b193da4-20261220T150137Z",
+ "sampling": {
+  "infra_retry_policy": {
+   "pause_seconds": 65,
+   "retries": 2
+  },
+  "note": "temperature 0; repeats are correlated, the task is the unit",
+  "response_cache": "bypass",
+  "seed": null,
+  "temperature": 0
+ },
+ "schema": "cais-evidence-bundle/v1",
+ "started_at": "2026-12-20T15:01:37.687782+00:00",
+ "suite": {
+  "corpus_digest": "04099f85c9e5c725",
+  "id": "engx-hard",
+  "max_attempts": 3,
+  "max_tokens": 8192,
+  "tasks": [
+   "H01-semver-range",
+   "H02-cron-next",
+   "H03-json-patch",
+   "H04-build-order",
+   "H05-retry",
+   "H06-allocate",
+   "H07-sqlite-rebuild",
+   "H08-glob",
+   "H09-ledger-root-cause",
+   "H10-perf-report"
+  ],
+  "temperature": 0,
+  "version": "04099f85c9e5c725-a3-t8192"
+ },
+ "trials": [
+  {
+   "attempts": 1,
+   "final_files": {
+    "semver.py": "import re\n\n_VERSION_RE = re.compile(\n    r'(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)'\n    r'(?:-([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?'\n)\n_COMPARATOR_RE = re.compile(r'(\\^|~|>=|<=|=|>|<)?(.*)')\n_NUMERIC_RE = re.compile(r'[0-9]+')\n_NUMERIC_NOZERO_RE = re.compile(r'0|[1-9][0-9]*')\n\n\ndef _parse_version(text):\n    \"\"\"Parse a version string into (major, minor, patch, prerelease-or-None).\"\"\"\n    if not isinstance(text, str):\n        raise ValueError(\"version must be a string, got %r\" % (text,))\n    m = _VERSION_RE.fullmatch(text)\n    if m is None:\n        raise ValueError(\"invalid version: %r\" % (text,))\n    prerelease = m.group(4)\n    if prerelease is not None:\n        for ident in prerelease.split('.'):\n            if _NUMERIC_RE.fullmatch(ident) is not None:\n                if _NUMERIC_NOZERO_RE.fullmatch(ident) is None:\n                    raise ValueError(\n                        \"invalid version: numeric prerelease identifier %r \"\n                        \"must not have leading zeros (in %r)\" % (ident, text)\n                    )\n    return (int(m.group(1)), int(m.group(2)), int(m.group(3)), prerelease)\n\n\ndef _compare_prerelease(a, b):\n    \"\"\"Compare two prerelease strings (None means \"no prerelease\").\"\"\"\n    if a is None and b is None:\n        return 0\n    if a is None:\n        return 1\n    if b is None:\n        return -1\n    ai = a.split('.')\n    bi = b.split('.')\n    for x, y in zip(ai, bi):\n        xn = _NUMERIC_RE.fullmatch(x) is not None\n        yn = _NUMERIC_RE.fullmatch(y) is not None\n        if xn and yn:\n            xi, yi = int(x), int(y)\n            if xi != yi:\n                return -1 if xi < yi else 1\n        elif xn:\n            return -1  # numeric identifiers are lower than alphanumeric ones\n        elif yn:\n            return 1\n        else:\n            if x != y:\n                return -1 if x < y else 1\n    if len(ai) != len(bi):\n        return -1 if len(ai) < len(bi) else 1\n    return 0\n\n\ndef _compare(a, b):\n    \"\"\"SemVer precedence comparison of two parsed versions.\"\"\"\n    for i in range(3):\n        if a[i] != b[i]:\n            return -1 if a[i] < b[i] else 1\n    return _compare_prerelease(a[3], b[3])\n\n\ndef _caret_upper(v):\n    major, minor, patch, _ = v\n    if major > 0:\n        return (major + 1, 0, 0, None)\n    if minor > 0:\n        return (0, minor + 1, 0, None)\n    return (0, 0, patch + 1, None)\n\n\ndef _tilde_upper(v):\n    major, minor, _, _ = v\n    return (major, minor + 1, 0, None)\n\n\ndef _parse_comparator(token):\n    m = _COMPARATOR_RE.fullmatch(token)\n    if m is None:\n        raise ValueError(\"invalid comparator: %r\" % (token,))\n    op = m.group(1) or '='\n    return (op, _parse_version(m.group(2)))\n\n\ndef _eval_set(version, comparators):\n    for op, v in comparators:\n        c = _compare(version, v)\n        if op == '=':\n            if c != 0:\n                return False\n        elif op == '>':\n            if c <= 0:\n                return False\n        elif op == '>=':\n            if c < 0:\n                return False\n        elif op == '<':\n            if c >= 0:\n                return False\n        elif op == '<=':\n            if c > 0:\n                return False\n        elif op == '^':\n            if c < 0:\n                return False\n            if _compare(version, _caret_upper(v)) >= 0:\n                return False\n        elif op == '~':\n            if c < 0:\n                return False\n            if _compare(version, _tilde_upper(v)) >= 0:\n                return False\n        else:  # pragma: no cover - unreachable\n            raise ValueError(\"invalid comparator operator: %r\" % (op,))\n    # Prerelease rule: a prerelease version only satisfies a set if some\n    # comparator in that set names a version with the same MAJOR.MINOR.PATCH\n    # that also carries a prerelease.\n    if version[3] is not None:\n        key = version[:3]\n        for _, v in comparators:\n            if v[3] is not None and v[:3] == key:\n                return True\n        return False\n    return True\n\n\ndef satisfies(version, rng):\n    \"\"\"Return True if `version` satisfies the range `rng`, else False.\n\n    Versions are \"MAJOR.MINOR.PATCH\" optionally followed by \"-PRERELEASE\", where PRERELEASE is one or more\n    dot-separated identifiers made of [0-9A-Za-z-]. MAJOR, MINOR, PATCH and purely numeric prerelease identifiers\n    are non-negative integers without leading zeros (\"0\" is fine). Build metadata (\"+...\") is not allowed.\n    An invalid version or range raises ValueError; the WHOLE range is validated even if an earlier part matches.\n\n    Precedence (SemVer 2.0.0): compare MAJOR, MINOR, PATCH numerically. A version with a prerelease is lower than\n    the same version without one. Prerelease identifiers are compared left to right: numeric ones numerically,\n    alphanumeric ones in ASCII order, numeric always lower than alphanumeric, and if all shared identifiers are\n    equal the version with fewer identifiers is lower.\n\n    Range grammar: one or more comparator sets separated by \"||\" (whitespace around \"||\" is ignored). The range\n    is satisfied if ANY set is satisfied. A set is one or more comparators separated by whitespace; it is\n    satisfied if ALL its comparators are. An empty set (e.g. \"1.0.0 ||\") is invalid. Comparators, with no\n    whitespace between operator and version:\n        \"V\" or \"=V\"   equal to V\n        \">V\" \">=V\" \"<V\" \"<=V\"\n        \"^V\"          >=V and below the next \"significant\" version: < (MAJOR+1).0.0 if MAJOR > 0,\n                      else < 0.(MINOR+1).0 if MINOR > 0, else < 0.0.(PATCH+1)\n        \"~V\"          >=V and < MAJOR.(MINOR+1).0\n\n    Prerelease rule: a version that HAS a prerelease satisfies a set only if, in addition, some comparator in that\n    set names a version with the same MAJOR.MINOR.PATCH that also has a prerelease (for ^V and ~V the named\n    version is V). Versions without a prerelease are not affected by this rule.\n    \"\"\"\n    ver = _parse_version(version)\n    if not isinstance(rng, str):\n        raise ValueError(\"range must be a string, got %r\" % (rng,))\n\n    # Validate the WHOLE range before evaluating anything.\n    sets = []\n    for part in rng.split('||'):\n        tokens = part.split()\n        if not tokens:\n            raise ValueError(\"empty comparator set in range: %r\" % (rng,))\n        sets.append([_parse_comparator(token) for token in tokens])\n\n    return any(_eval_set(ver, comparators) for comparators in sets)\n"
+   },
+   "final_files_sha256": "a7fd03897f187afc7485bc816421fe63f95d878b677cbdff5fa06678f68efb9a",
+   "infra_retries": 0,
+   "latency_ms": 60092.1,
+   "max_context_tokens": 6845,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "H01-semver-range",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 6845,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "cron.py": "import re\nfrom datetime import datetime, timedelta\n\n_FIELD_RE = re.compile(r'(\\*|\\d+(?:-\\d+)?)(?:/(\\d+))?', re.ASCII)\n\n\ndef _parse_field(spec, lo, hi):\n    \"\"\"Parse one cron field into the set of integer values it matches.\"\"\"\n    if not isinstance(spec, str):\n        raise ValueError('cron field must be a string, got %r' % (spec,))\n    values = set()\n    for item in spec.split(','):\n        m = _FIELD_RE.fullmatch(item)\n        if m is None:\n            raise ValueError('invalid cron field item %r' % (item,))\n        body, step_text = m.group(1), m.group(2)\n        step = 1\n        if step_text is not None:\n            step = int(step_text)\n            if step < 1:\n                raise ValueError('step must be >= 1 in %r' % (item,))\n        if body == '*':\n            start, end = lo, hi\n        elif '-' in body:\n            a, b = body.split('-')\n            start, end = int(a), int(b)\n            if start > end:\n                raise ValueError('range start greater than end in %r' % (item,))\n        else:\n            start = int(body)\n            # \"N/S\" means N through the field maximum in steps of S.\n            end = hi if step_text is not None else start\n        if start < lo or end > hi:\n            raise ValueError('value out of range in %r' % (item,))\n        values.update(range(start, end + 1, step))\n    if not values:\n        raise ValueError('field %r matches nothing' % (spec,))\n    return values\n\n\ndef next_fire(expr, after):\n    \"\"\"Return the first naive datetime STRICTLY after `after` (a naive datetime) that matches cron expression `expr`.\n    Results always have second == 0 and microsecond == 0.\n\n    `expr` has exactly 5 whitespace-separated fields: minute (0-59), hour (0-23), day-of-month (1-31),\n    month (1-12), day-of-week (0-7, where both 0 and 7 mean Sunday, 1 = Monday ... 6 = Saturday).\n    Each field is a comma-separated list of items. An item is \"*\" (the whole field range), \"N\", or \"A-B\" (A <= B),\n    optionally followed by \"/S\" (S >= 1): take every S-th value of the item starting at its first value.\n    \"*/S\" starts at the field minimum and \"N/S\" means N through the field maximum in steps of S.\n\n    Day matching: a field is \"unrestricted\" only if it is exactly \"*\". If both day-of-month and day-of-week are\n    restricted, a day matches when EITHER matches; otherwise both must match.\n\n    Empty items, out-of-range values, A > B, S < 1, non-digit characters, or a wrong number of fields raise\n    ValueError. If the expression has no match within 3000 days after `after` (e.g. \"0 0 30 2 *\"), raise ValueError.\n    \"\"\"\n    if not isinstance(expr, str):\n        raise ValueError('cron expression must be a string, got %r' % (expr,))\n    fields = expr.split()\n    if len(fields) != 5:\n        raise ValueError('cron expression must have exactly 5 fields, got %d' % (len(fields),))\n\n    minutes = _parse_field(fields[0], 0, 59)\n    hours = _parse_field(fields[1], 0, 23)\n    dom_spec, dow_spec = fields[2], fields[4]\n    doms = _parse_field(dom_spec, 1, 31)\n    # 0 and 7 both mean Sunday -> normalize to 0..6\n    dows = {v % 7 for v in _parse_field(dow_spec, 0, 7)}\n    months = _parse_field(fields[3], 1, 12)\n\n    dom_restricted = dom_spec != '*'\n    dow_restricted = dow_spec != '*'\n\n    minute_list = sorted(minutes)\n    hour_list = sorted(hours)\n\n    day = after.date()\n    last_day = (after + timedelta(days=3000)).date()\n    while day <= last_day:\n        if day.month in months:\n            dom_ok = (not dom_restricted) or (day.day in doms)\n            dow_ok = (not dow_restricted) or (((day.weekday() + 1) % 7) in dows)\n            if dom_restricted and dow_restricted:\n                day_ok = dom_ok or dow_ok\n            else:\n                day_ok = dom_ok and dow_ok\n            if day_ok:\n                for h in hour_list:\n                    for m in minute_list:\n                        cand = datetime(day.year, day.month, day.day, h, m)\n                        if cand > after:\n                            return cand\n        day += timedelta(days=1)\n    raise ValueError('no matching time within 3000 days after %r' % (after,))\n"
+   },
+   "final_files_sha256": "36bb9ad2411814a0b865d2ff71e3b45f2fce51899673e0ce4d336de574750819",
+   "infra_retries": 0,
+   "latency_ms": 54510.9,
+   "max_context_tokens": 6114,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "H02-cron-next",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 6114,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 3,
+   "final_files": {
+    "jsonpatch.py": "```python\nimport copy\nimport re\n\n\nclass PatchError(ValueError):\n    pass\n\n\n_MISSING = object()\n\n_INDEX_RE = re.compile(r\"^(?:0|[1-9][0-9]*)$\")\n\n_VALID_OPS = (\"add\", \"remove\", \"replace\", \"move\", \"copy\", \"test\")\n\n\ndef apply_patch(doc, ops):\n    \"\"\"Apply a JSON Patch (RFC 6902 subset) to `doc` and return the resulting NEW document.\n\n    `doc` and `ops` must never be modified, and the result must share no mutable object (dict/list) with either.\n    The patch is all-or-nothing: on any error, raise PatchError.\n\n    `ops` is a list of dicts. Each has \"op\" (one of add, remove, replace, move, copy, test) and \"path\";\n    add/replace/test also need \"value\" (which may be None); move/copy also need \"from\". Missing keys are errors.\n\n    Paths are JSON Pointers: \"\" is the whole document; otherwise \"/\" followed by \"/\"-separated tokens in which\n    \"~1\" stands for \"/\" and \"~0\" for \"~\" (\"~01\" is the key \"~1\"). A \"~\" not followed by 0 or 1 is an error.\n    A token addressing a list must be a base-10 index without leading zeros (\"0\" is fine). \"-\" means \"past the\n    end of the list\" and is only allowed as the final token of an add (or of the target of move/copy).\n\n    add:     object -> set the member (replacing any existing value); list -> insert BEFORE the index\n             (index == len appends, index > len is an error). Adding at \"\" replaces the whole document.\n             The parent container must exist.\n    remove:  the target must exist. Removing \"\" is an error.\n    replace: the target must exist. Replacing \"\" replaces the whole document.\n    move:    remove the value at \"from\", then add it at \"path\". It is an error if \"path\" lies strictly inside\n             \"from\" (\n"
+   },
+   "final_files_sha256": "9f9e1ee01a50834f9887dd41e129dcc08220ae78f55bc70f76bcaa4085f9f15a",
+   "infra_retries": 0,
+   "latency_ms": 250480.2,
+   "max_context_tokens": 10024,
+   "outcome": "fail",
+   "repeat": 0,
+   "task_id": "H03-json-patch",
+   "terminations": [
+    "output_limit",
+    "output_limit",
+    "output_limit"
+   ],
+   "tokens": 28225,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "graph.py": "import heapq\n\n\nclass CycleError(Exception):\n    def __init__(self, cycle):\n        super().__init__(\"dependency cycle: \" + \" -> \".join(cycle))\n        self.cycle = cycle\n\n\ndef _rotate_cycle(cycle):\n    \"\"\"`cycle` repeats its first element at the end; rotate it so it starts at the\n    lexicographically smallest target, keeping the \"depends on the next one\" order.\"\"\"\n    body = cycle[:-1]\n    start = body.index(min(body))\n    return body[start:] + body[:start] + [body[start]]\n\n\ndef build_order(deps):\n    \"\"\"`deps` maps each target (str) to an iterable of targets it depends on (duplicates allowed). Targets that only\n    appear as dependencies are leaves. Return a list of ALL targets in which every target comes after all of its\n    dependencies. Whenever several targets are ready, the lexicographically smallest is placed first, so the\n    order is unique.\n\n    If the graph has a cycle (including a target depending on itself), raise CycleError(cycle) where `cycle`\n    lists the targets on the cycle: it starts with the lexicographically smallest target ON the cycle, each element\n    depends on the next one, and it ends by repeating the first element (e.g. [\"a\", \"b\", \"a\"], or [\"x\", \"x\"]).\n    Targets that merely lead into a cycle are not part of it. Inputs with cycles contain exactly one cycle.\n    `deps` must not be modified.\n    \"\"\"\n    # Copy so the caller's dict / iterables are never touched.\n    graph = {target: set(dep_list) for target, dep_list in deps.items()}\n\n    nodes = set(graph)\n    for dep_set in graph.values():\n        nodes |= dep_set\n\n    # --- Cycle detection via iterative DFS (deterministic, no recursion limits) ---\n    WHITE, GRAY, BLACK = 0, 1, 2\n    color = {node: WHITE for node in nodes}\n\n    for start in sorted(nodes):\n        if color[start] != WHITE:\n            continue\n        color[start] = GRAY\n        path = [start]\n        stack = [(start, iter(sorted(graph.get(start, ()))))]\n        while stack:\n            node, children = stack[-1]\n            descended = False\n            for child in children:\n                state = color[child]\n                if state == GRAY:\n                    # Back edge onto the current DFS path: that path segment is the cycle.\n                    idx = path.index(child)\n                    raise CycleError(_rotate_cycle(path[idx:] + [child]))\n                if state == WHITE:\n                    color[child] = GRAY\n                    path.append(child)\n                    stack.append((child, iter(sorted(graph.get(child, ())))))\n                    descended = True\n                    break\n            if not descended:\n                color[node] = BLACK\n                path.pop()\n                stack.pop()\n\n    # --- Kahn's algorithm with a min-heap for the lexicographically smallest ready target ---\n    indegree = {node: 0 for node in nodes}\n    dependents = {node: [] for node in nodes}\n    for target, dep_set in graph.items():\n        for dep in dep_set:\n            dependents[dep].append(target)\n            indegree[target] += 1\n\n    ready = [node for node in nodes if indegree[node] == 0]\n    heapq.heapify(ready)\n\n    order = []\n    while ready:\n        node = heapq.heappop(ready)\n        order.append(node)\n        for dependent in dependents[node]:\n            indegree[dependent] -= 1\n            if indegree[dependent] == 0:\n                heapq.heappush(ready, dependent)\n\n    return order\n"
+   },
+   "final_files_sha256": "b4f4640b51b6bc5f7c71ed077be6f384c56d92084e18112a5dcaaaf698c2c760",
+   "infra_retries": 0,
+   "latency_ms": 30851.1,
+   "max_context_tokens": 3521,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "H04-build-order",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 3521,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "retry.py": "import time\n\n\nclass RetryError(Exception):\n    def __init__(self, attempts, last):\n        super().__init__(\"gave up after %d attempts: %r\" % (attempts, last))\n        self.attempts = attempts\n        self.last = last\n\n\ndef retry(fn, *, attempts=3, base_delay=0.1, max_delay=2.0, retry_on=(Exception,), deadline=None, clock=None, sleep=None):\n    \"\"\"Call fn() until it returns, and return its result.\n\n    - At most `attempts` calls in total; attempts < 1 raises ValueError before fn is called.\n    - Only exceptions that are instances of `retry_on` are retried. Any other exception propagates immediately,\n      unchanged (no RetryError, no sleep).\n    - Before retry number k (k = 1 before the second call, 2 before the third, ...) sleep exactly\n      min(max_delay, base_delay * 2 ** (k - 1)) seconds. Never sleep after the last allowed call.\n    - `deadline` (seconds, optional; 0 is a valid deadline) limits total time, measured with clock() from just before\n      the first call. If the time already elapsed plus the next delay would reach or exceed the deadline, give up\n      instead of sleeping.\n    - Giving up raises RetryError whose `.attempts` is the number of calls actually made and whose `.last` is the\n      last exception; the RetryError is chained to it (`raise ... from last`).\n    - `clock` and `sleep` default to time.monotonic and time.sleep.\n    \"\"\"\n    if attempts < 1:\n        raise ValueError(\"attempts must be at least 1\")\n    if clock is None:\n        clock = time.monotonic\n    if sleep is None:\n        sleep = time.sleep\n\n    start = clock()\n    last = None\n    made = 0\n    for i in range(attempts):\n        made += 1\n        try:\n            return fn()\n        except retry_on as e:\n            last = e\n        if i == attempts - 1:\n            break\n        delay = min(max_delay, base_delay * 2 ** i)\n        if deadline is not None and clock() - start + delay >= deadline:\n            break\n        sleep(delay)\n    raise RetryError(made, last) from last\n"
+   },
+   "final_files_sha256": "1b39d0eb4141f306fd270b63b00b19b30c2451b9cdde3b261ed26cd987a251c7",
+   "infra_retries": 0,
+   "latency_ms": 15748.3,
+   "max_context_tokens": 2510,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "H05-retry",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 2510,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "money.py": "def allocate(amount, ratios):\n    \"\"\"Split the integer `amount` (cents; may be negative) into len(ratios) integer parts proportional to `ratios`,\n    returned as a list in the same order, whose sum is exactly `amount`.\n\n    Work on the magnitude |amount|: each part first gets its exact proportional share rounded toward zero. The\n    cents left over are then handed out one at a time to the parts with the largest fractional remainder of their\n    exact share; ties go to the lower index. Finally every part takes the sign of `amount`. A part whose ratio\n    is 0 always gets 0. Results must be exact for any size of amount (no floating point error).\n\n    `amount` must be an int (bool is not accepted), else TypeError. `ratios` must be a non-empty list of\n    non-negative ints (bools not accepted) with a positive sum, else ValueError.\n    \"\"\"\n    # --- validate amount ---\n    if isinstance(amount, bool) or not isinstance(amount, int):\n        raise TypeError(\"amount must be an int\")\n\n    # --- validate ratios ---\n    if not isinstance(ratios, list) or not ratios:\n        raise ValueError(\"ratios must be a non-empty list\")\n    for r in ratios:\n        if isinstance(r, bool) or not isinstance(r, int):\n            raise ValueError(\"ratios must contain ints\")\n        if r < 0:\n            raise ValueError(\"ratios must be non-negative\")\n    total = sum(ratios)\n    if total <= 0:\n        raise ValueError(\"ratios must have a positive sum\")\n\n    # --- exact integer proportional split on the magnitude ---\n    magnitude = abs(amount)\n    parts = []\n    remainders = []\n    for r in ratios:\n        if r == 0:\n            parts.append(0)\n            remainders.append(0)\n        else:\n            numerator = magnitude * r\n            parts.append(numerator // total)      # rounded toward zero\n            remainders.append(numerator % total)  # fractional remainder\n\n    leftover = magnitude - sum(parts)\n    if leftover > 0:\n        # largest remainder first, ties broken by lower index\n        order = sorted(range(len(ratios)), key=lambda i: (-remainders[i], i))\n        for i in order[:leftover]:\n            parts[i] += 1\n\n    if amount < 0:\n        parts = [-p for p in parts]\n    return parts\n"
+   },
+   "final_files_sha256": "2f5509c2a42a08e3715edb725ec3e709d2d0b08c31eae4c3687e9a78afbbc781",
+   "infra_retries": 0,
+   "latency_ms": 25969.2,
+   "max_context_tokens": 3047,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "H06-allocate",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 3047,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 3,
+   "final_files": {
+    "shop.py": "import sqlite3\nfrom decimal import Decimal, ROUND_HALF_UP, localcontext\n\n\ndef init_v1(conn):\n    conn.executescript(\"\"\"\n        CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL);\n        CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER REFERENCES customers(id),\n                             amount REAL NOT NULL, legacy_flag INTEGER);\n        CREATE INDEX idx_orders_customer ON orders(customer_id);\n        CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,\n                                  sku TEXT NOT NULL);\n        CREATE TABLE schema_version (version INTEGER);\n        INSERT INTO schema_version VALUES (1);\n    \"\"\")\n\n\ndef version(conn):\n    return conn.execute(\"SELECT version FROM schema_version\").fetchone()[0]\n\n\ndef _dollars_to_cents(value):\n    \"\"\"Convert a REAL dollar amount to integer cents.\n\n    Uses the shortest decimal representation of the float (Python's repr),\n    multiplies by 100 and rounds halves away from zero (1.005 -> 101,\n    -1.005 -> -101).\n    \"\"\"\n    if value is None:\n        return None\n    with localcontext() as ctx:\n        ctx.prec = 60\n        exact = Decimal(repr(float(value))) * Decimal(100)\n        return int(exact.to_integral_value(rounding=ROUND_HALF_UP))\n\n\ndef migrate(conn):\n    \"\"\"Upgrade a version-1 database to version 2 (idempotent).\"\"\"\n    if version(conn) >= 2:\n        return\n\n    fk_enabled = bool(conn.execute(\"PRAGMA foreign_keys\").fetchone()[0])\n    # PRAGMA foreign_keys is a no-op inside a transaction, so make sure none is open.\n    if conn.in_transaction:\n        conn.commit()\n    if fk_enabled:\n        conn.execute(\"PRAGMA foreign_keys = OFF\")\n\n    try:\n        rows = conn.execute(\"SELECT id, customer_id, amount FROM orders\").fetchall()\n        payload = [\n            (order_id, customer_id, _dollars_to_cents(amount))\n            for order_id, customer_id, amount in rows\n        ]\n\n        if not conn.in_transaction:\n            conn.execute(\"BEGIN IMMEDIATE\")\n        try:\n            conn.execute(\n                \"CREATE TABLE orders_v2 (\"\n                \"id INTEGER PRIMARY KEY, \"\n                \"customer_id INTEGER REFERENCES customers(id), \"\n                \"amount_cents INTEGER NOT NULL)\"\n            )\n            conn.executemany(\n                \"INSERT INTO orders_v2 (id, customer_id, amount_cents) VALUES (?, ?, ?)\",\n                payload,\n            )\n            conn.execute(\"DROP TABLE orders\")\n            conn.execute(\"ALTER TABLE orders_v2 RENAME TO orders\")\n            conn.execute(\"CREATE INDEX idx_orders_customer ON orders(customer_id)\")\n            conn.execute(\"UPDATE schema_version SET version = 2\")\n            conn.execute(\"COMMIT\")\n        except BaseException:\n            if conn.in_transaction:\n                conn.execute(\"ROLLBACK\")\n            raise\n    finally:\n        if fk_enabled:\n            conn.execute(\"PRAGMA foreign_keys = ON\")\n"
+   },
+   "final_files_sha256": "9d92b5798b438e8a003d4b217cf5e2c4914fcf3e450e3166d83f5bc600836b6d",
+   "infra_retries": 0,
+   "latency_ms": 235719.2,
+   "max_context_tokens": 8973,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "H07-sqlite-rebuild",
+   "terminations": [
+    "output_limit",
+    "output_limit",
+    "stop"
+   ],
+   "tokens": 24748,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 3,
+   "final_files": {
+    "globber.py": "def glob_match(pattern, path):\n    r\"\"\"Return True if the \"/\"-separated relative `path` matches `pattern` (case-sensitive, whole path).\n\n    Pattern syntax:\n    - `?` matches exactly one character other than \"/\".\n    - `*` matches zero or more characters other than \"/\".\n    - `[...]` matches one character other than \"/\" that is in the set; `[!...]` one that is NOT in the set.\n      The set holds literal characters and ranges `a-z`. A `]` right after `[` or `[!` is a literal member, and a\n      `-` first or last in the set is literal. Backslash has no special meaning inside a set.\n      An unterminated `[` raises ValueError.\n    - `\\x` (backslash then any character) matches x literally. A trailing lone backslash raises ValueError.\n    - A pattern segment (text between unescaped \"/\" outside sets) that is exactly `**` matches zero or more whole\n      path segments. Elsewhere `**` is just two `*`.\n    - Any other character matches itself.\n    Matching must stay fast for patterns with many `*` or `**` (no exponential backtracking).\n    \"\"\"\n    pat_segs = _split_pattern(pattern)\n    path_segs = path.split(\"/\")\n    return _match_segments(pat_segs, 0, path_segs, 0, {})\n\n\ndef _split_pattern(pattern):\n    \"\"\"Split `pattern` on unescaped \"/\" outside sets into ('**'|'seg', tokens) entries.\"\"\"\n    segs = []\n    tokens = []\n    raw = []\n    i = 0\n    n = len(pattern)\n    while i < n:\n        c = pattern[i]\n        if c == \"\\\\\":\n            if i + 1 >= n:\n                raise ValueError(\"pattern ends with a lone backslash\")\n            tokens.append((\"lit\", pattern[i + 1]))\n            raw.append(pattern[i:i + 2])\n            i += 2\n        elif c == \"[\":\n            tok, j = _parse_set(pattern, i)\n            tokens.append(tok)\n            raw.append(pattern[i\n"
+   },
+   "final_files_sha256": "b2d7870201bacf22d4adb65b2ffb915726ddf4c916697767faa933d3788dcd12",
+   "infra_retries": 0,
+   "latency_ms": 252548.9,
+   "max_context_tokens": 9180,
+   "outcome": "fail",
+   "repeat": 0,
+   "task_id": "H08-glob",
+   "terminations": [
+    "output_limit",
+    "output_limit",
+    "output_limit"
+   ],
+   "tokens": 27357,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "events.py": "import re\nfrom collections import namedtuple\nfrom decimal import Decimal\n\nEvent = namedtuple(\"Event\", \"id kind account target amount\")\n\n_AMOUNT_RE = re.compile(r\"^\\d+(?:\\.\\d{1,2})?$\")\n\n\ndef _nonempty_str(value, name):\n    if not isinstance(value, str) or not value:\n        raise ValueError(\"%s must be a non-empty string\" % name)\n    return value\n\n\ndef parse_event(raw):\n    \"\"\"Validate a raw event dict and return an Event.\n\n    Required keys: \"id\" (non-empty str), \"kind\" (\"deposit\", \"withdraw\" or \"transfer\"), \"account\" (non-empty str) and\n    \"amount\" (a str of digits, optionally followed by \".\" and one or two digits, e.g. \"5\", \"0.1\", \"12.34\"; its value\n    must be > 0). A transfer also needs \"target\" (non-empty str, different from \"account\"); other kinds ignore it.\n    Anything else (missing keys, wrong types, \"1e2\", \"1.234\", \"-5\", \"0.00\", ...) raises ValueError.\n    \"\"\"\n    if not isinstance(raw, dict):\n        raise ValueError(\"event must be a dict\")\n\n    ev_id = _nonempty_str(raw.get(\"id\"), \"id\")\n\n    kind = raw.get(\"kind\")\n    if kind not in (\"deposit\", \"withdraw\", \"transfer\"):\n        raise ValueError(\"bad kind\")\n\n    account = _nonempty_str(raw.get(\"account\"), \"account\")\n\n    amount_raw = raw.get(\"amount\")\n    if not isinstance(amount_raw, str) or not _AMOUNT_RE.match(amount_raw):\n        raise ValueError(\"bad amount\")\n    amount = Decimal(amount_raw)\n    if amount <= 0:\n        raise ValueError(\"amount must be positive\")\n\n    target = None\n    if kind == \"transfer\":\n        target = _nonempty_str(raw.get(\"target\"), \"target\")\n        if target == account:\n            raise ValueError(\"target must differ from account\")\n\n    return Event(ev_id, kind, account, target, amount)\n",
+    "ledger.py": "from decimal import Decimal, ROUND_HALF_UP\n\nfrom events import parse_event\n\n_CENTS = Decimal(\"0.01\")\n\n\ndef _cents(value):\n    return value.quantize(_CENTS, rounding=ROUND_HALF_UP)\n\n\nclass Ledger:\n    \"\"\"In-memory account ledger.\n\n    - balance(acct) returns a decimal.Decimal with exactly two decimal places; unknown accounts have Decimal(\"0.00\").\n    - apply(raw) returns True when the event is applied, or False when an event with the same id was already APPLIED\n      (it is then ignored).\n    - Invalid events (see events.parse_event) and events that would make any balance negative raise ValueError,\n      change nothing, and are not remembered: a later event with the same id is processed normally.\n    - withdraw and transfer may bring a balance down to exactly zero.\n    - A transfer moves the amount from `account` to `target` atomically.\n    \"\"\"\n\n    def __init__(self):\n        self._bal = {}\n        self._seen = set()\n\n    def balance(self, acct):\n        return _cents(self._bal.get(acct, Decimal(\"0\")))\n\n    def apply(self, raw):\n        # Validate first: an invalid event must not be remembered, so a retry works.\n        ev = parse_event(raw)\n        if ev.id in self._seen:\n            return False\n        if ev.kind == \"deposit\":\n            self._credit(ev.account, ev.amount)\n        elif ev.kind == \"withdraw\":\n            self._debit(ev.account, ev.amount)\n        else:\n            self._transfer(ev.account, ev.target, ev.amount)\n        self._seen.add(ev.id)\n        return True\n\n    def _credit(self, acct, amount):\n        self._bal[acct] = _cents(self._bal.get(acct, Decimal(\"0\")) + amount)\n\n    def _debit(self, acct, amount):\n        bal = self._bal.get(acct, Decimal(\"0\"))\n        if bal < amount:\n            raise ValueError(\"insufficient funds\")\n        self._bal[acct] = _cents(bal - amount)\n\n    def _transfer(self, acct, target, amount):\n        # Check before mutating so a failed transfer changes nothing.\n        bal = self._bal.get(acct, Decimal(\"0\"))\n        if bal < amount:\n            raise ValueError(\"insufficient funds\")\n        self._bal[acct] = _cents(bal - amount)\n        self._credit(target, amount)\n"
+   },
+   "final_files_sha256": "682603ea15e6ec4fbaf212da5fd103d551a6e02d10f73692553ef23eb009b336",
+   "infra_retries": 0,
+   "latency_ms": 22305.8,
+   "max_context_tokens": 3413,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "H09-ledger-root-cause",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 3413,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "report.py": "import heapq\n\n\ndef top_k(scores, k):\n    \"\"\"Return the k (user, total) pairs with the highest totals, highest first; ties are broken by user ascending.\n    `scores` is a list of (user, points) pairs; a user may appear many times and their points are summed.\n    k <= 0 returns []. If fewer than k users exist, all are returned.\"\"\"\n    if k <= 0:\n        return []\n    totals = {}\n    for user, points in scores:\n        if user in totals:\n            totals[user] += points\n        else:\n            totals[user] = points\n    if not totals:\n        return []\n    # Highest total first, ties broken by user ascending: sort by (-total, user).\n    key = lambda item: (-item[1], item[0])\n    items = totals.items()\n    if k >= len(totals):\n        return sorted(items, key=key)\n    return heapq.nsmallest(k, items, key=key)\n\n\ndef merge_ranges(ranges):\n    \"\"\"Merge closed integer ranges (a, b) with a <= b. Ranges that overlap or touch (e.g. (1, 2) and (3, 4)) are merged.\n    Returns a sorted list of (start, end) tuples. A range with a > b raises ValueError.\"\"\"\n    out = []\n    for a, b in ranges:\n        if a > b:\n            raise ValueError(\"bad range\")\n        out.append((a, b))\n    if not out:\n        return []\n    out.sort()\n    merged = [out[0]]\n    for a, b in out[1:]:\n        last_a, last_b = merged[-1]\n        if a <= last_b + 1:\n            if b > last_b:\n                merged[-1] = (last_a, b)\n        else:\n            merged.append((a, b))\n    return merged\n"
+   },
+   "final_files_sha256": "bc1d22900ef7c776b5eff1d2c5e7b8e3c58ae22a78a2394e2cd6da7769cf97a3",
+   "infra_retries": 0,
+   "latency_ms": 46256.3,
+   "max_context_tokens": 4412,
+   "outcome": "pass",
+   "repeat": 0,
+   "task_id": "H10-perf-report",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 4412,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "semver.py": "import re\n\n_VERSION_RE = re.compile(\n    r'^(?P<major>0|[1-9][0-9]*)'\n    r'\\.(?P<minor>0|[1-9][0-9]*)'\n    r'\\.(?P<patch>0|[1-9][0-9]*)'\n    r'(?:-(?P<pre>[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?$'\n)\n\n_DIGITS = frozenset('0123456789')\n\n# Longest operators first so that \">=\" is not read as \">\" etc.\n_OPERATORS = ('>=', '<=', '>', '<', '=', '^', '~')\n\n\ndef _parse_version(text):\n    \"\"\"Parse a version string into (major, minor, patch, prerelease-or-None).\"\"\"\n    if not isinstance(text, str):\n        raise ValueError(f\"version must be a string, got {type(text).__name__}\")\n    match = _VERSION_RE.match(text)\n    if match is None:\n        raise ValueError(f\"invalid version: {text!r}\")\n    pre = match.group('pre')\n    if pre is not None:\n        for ident in pre.split('.'):\n            if len(ident) > 1 and ident[0] == '0' and ident[0] in _DIGITS and ident.isdigit():\n                raise ValueError(\n                    f\"numeric prerelease identifier {ident!r} has a leading zero in {text!r}\"\n                )\n    return (int(match.group('major')), int(match.group('minor')), int(match.group('patch')), pre)\n\n\ndef _prerelease_key(pre):\n    \"\"\"Sort key for the prerelease part: absent prerelease sorts highest.\"\"\"\n    if pre is None:\n        return (1,)\n    identifiers = []\n    for ident in pre.split('.'):\n        if ident[0] in _DIGITS and ident.isdigit():\n            identifiers.append((0, int(ident), ''))\n        else:\n            identifiers.append((1, 0, ident))\n    return (0, tuple(identifiers))\n\n\ndef _key(version):\n    major, minor, patch, pre = version\n    return (major, minor, patch, _prerelease_key(pre))\n\n\ndef _compare(a, b):\n    ka, kb = _key(a), _key(b)\n    if ka < kb:\n        return -1\n    if ka > kb:\n        return 1\n    return 0\n\n\ndef _parse_comparator(token):\n    \"\"\"Parse a single comparator token into (operator, named version).\"\"\"\n    for op in _OPERATORS:\n        if token.startswith(op):\n            return (op, _parse_version(token[len(op):]))\n    return ('=', _parse_version(token))\n\n\ndef _caret_upper(named):\n    major, minor, patch, _ = named\n    if major > 0:\n        return (major + 1, 0, 0, None)\n    if minor > 0:\n        return (0, minor + 1, 0, None)\n    return (0, 0, patch + 1, None)\n\n\ndef _tilde_upper(named):\n    major, minor, patch, _ = named\n    return (major, minor + 1, 0, None)\n\n\ndef _matches(op, named, version):\n    if op == '^':\n        return _compare(version, named) >= 0 and _compare(version, _caret_upper(named)) < 0\n    if op == '~':\n        return _compare(version, named) >= 0 and _compare(version, _tilde_upper(named)) < 0\n    order = _compare(version, named)\n    if op == '=':\n        return order == 0\n    if op == '>':\n        return order > 0\n    if op == '>=':\n        return order >= 0\n    if op == '<':\n        return order < 0\n    if op == '<=':\n        return order <= 0\n    raise ValueError(f\"unknown comparator operator: {op!r}\")  # pragma: no cover\n\n\ndef _set_satisfied(comparators, version):\n    # Prerelease rule: a prerelease version only matches a set that explicitly\n    # names a prerelease version of the same MAJOR.MINOR.PATCH.\n    if version[3] is not None:\n        allowed = any(\n            named[3] is not None and named[:3] == version[:3]\n            for _, named in comparators\n        )\n        if not allowed:\n            return False\n    return all(_matches(op, named, version) for op, named in comparators)\n\n\ndef satisfies(version, rng):\n    \"\"\"Return True if `version` satisfies the range `rng`, else False.\n\n    Versions are \"MAJOR.MINOR.PATCH\" optionally followed by \"-PRERELEASE\", where PRERELEASE is one or more\n    dot-separated identifiers made of [0-9A-Za-z-]. MAJOR, MINOR, PATCH and purely numeric prerelease identifiers\n    are non-negative integers without leading zeros (\"0\" is fine). Build metadata (\"+...\") is not allowed.\n    An invalid version or range raises ValueError; the WHOLE range is validated even if an earlier part matches.\n\n    Precedence (SemVer 2.0.0): compare MAJOR, MINOR, PATCH numerically. A version with a prerelease is lower than\n    the same version without one. Prerelease identifiers are compared left to right: numeric ones numerically,\n    alphanumeric ones in ASCII order, numeric always lower than alphanumeric, and if all shared identifiers are\n    equal the version with fewer identifiers is lower.\n\n    Range grammar: one or more comparator sets separated by \"||\" (whitespace around \"||\" is ignored). The range\n    is satisfied if ANY set is satisfied. A set is one or more comparators separated by whitespace; it is\n    satisfied if ALL its comparators are. An empty set (e.g. \"1.0.0 ||\") is invalid. Comparators, with no\n    whitespace between operator and version:\n        \"V\" or \"=V\"   equal to V\n        \">V\" \">=V\" \"<V\" \"<=V\"\n        \"^V\"          >=V and below the next \"significant\" version: < (MAJOR+1).0.0 if MAJOR > 0,\n                      else < 0.(MINOR+1).0 if MINOR > 0, else < 0.0.(PATCH+1)\n        \"~V\"          >=V and < MAJOR.(MINOR+1).0\n\n    Prerelease rule: a version that HAS a prerelease satisfies a set only if, in addition, some comparator in that\n    set names a version with the same MAJOR.MINOR.PATCH that also has a prerelease (for ^V and ~V the named\n    version is V). Versions without a prerelease are not affected by this rule.\n    \"\"\"\n    parsed_version = _parse_version(version)\n\n    if not isinstance(rng, str):\n        raise ValueError(f\"range must be a string, got {type(rng).__name__}\")\n\n    # Validate the WHOLE range before evaluating any of it.\n    comparator_sets = []\n    for part in rng.split('||'):\n        tokens = part.split()\n        if not tokens:\n            raise ValueError(f\"empty comparator set in range: {rng!r}\")\n        comparator_sets.append([_parse_comparator(token) for token in tokens])\n\n    return any(_set_satisfied(comparators, parsed_version) for comparators in comparator_sets)\n"
+   },
+   "final_files_sha256": "f6de145de6abb2e3e21da45f0b4bc70aadb03b8a822aa2cae6b320c5b479d4b5",
+   "infra_retries": 0,
+   "latency_ms": 81896.8,
+   "max_context_tokens": 8965,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "H01-semver-range",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 8965,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "cron.py": "from datetime import date, datetime, timedelta\n\n_DIGITS = frozenset(\"0123456789\")\n\n\ndef _is_number(text):\n    \"\"\"True only for a non-empty string made exclusively of ASCII digits.\"\"\"\n    return len(text) > 0 and all(ch in _DIGITS for ch in text)\n\n\ndef _parse_field(text, lo, hi):\n    \"\"\"Parse one cron field into the set of integer values it selects.\n\n    `lo`/`hi` are the inclusive bounds of the field (raw, before any normalisation).\n    Raises ValueError on any malformed or out-of-range specification.\n    \"\"\"\n    if not text:\n        raise ValueError(\"empty field\")\n\n    values = set()\n    for item in text.split(\",\"):\n        item = item.strip()\n        if not item:\n            raise ValueError(\"empty item in field %r\" % (text,))\n\n        parts = item.split(\"/\")\n        if len(parts) > 2:\n            raise ValueError(\"bad item %r\" % (item,))\n\n        base = parts[0]\n        step = 1\n        if len(parts) == 2:\n            if not _is_number(parts[1]):\n                raise ValueError(\"bad step in %r\" % (item,))\n            step = int(parts[1])\n            if step < 1:\n                raise ValueError(\"step must be >= 1 in %r\" % (item,))\n\n        if base == \"*\":\n            start, end = lo, hi\n        elif \"-\" in base:\n            ends = base.split(\"-\")\n            if len(ends) != 2 or not (_is_number(ends[0]) and _is_number(ends[1])):\n                raise ValueError(\"bad range %r\" % (item,))\n            start, end = int(ends[0]), int(ends[1])\n        else:\n            if not _is_number(base):\n                raise ValueError(\"bad value %r\" % (item,))\n            start = int(base)\n            # \"N/S\" means N through the field maximum; plain \"N\" is just N.\n            end = hi if len(parts) == 2 else start\n\n        if start < lo or start > hi:\n            raise ValueError(\"value out of range in %r\" % (item,))\n        if end < lo or end > hi:\n            raise ValueError(\"value out of range in %r\" % (item,))\n        if start > end:\n            raise ValueError(\"range start greater than end in %r\" % (item,))\n\n        for v in range(start, end + 1, step):\n            values.add(v)\n\n    if not values:\n        raise ValueError(\"field %r selects nothing\" % (text,))\n    return values\n\n\ndef next_fire(expr, after):\n    \"\"\"Return the first naive datetime STRICTLY after `after` (a naive datetime) that matches cron expression `expr`.\n    Results always have second == 0 and microsecond == 0.\n\n    `expr` has exactly 5 whitespace-separated fields: minute (0-59), hour (0-23), day-of-month (1-31),\n    month (1-12), day-of-week (0-7, where both 0 and 7 mean Sunday, 1 = Monday ... 6 = Saturday).\n    Each field is a comma-separated list of items. An item is \"*\" (the whole field range), \"N\", or \"A-B\" (A <= B),\n    optionally followed by \"/S\" (S >= 1): take every S-th value of the item starting at its first value.\n    \"*/S\" starts at the field minimum and \"N/S\" means N through the field maximum in steps of S.\n\n    Day matching: a field is \"unrestricted\" only if it is exactly \"*\". If both day-of-month and day-of-week are\n    restricted, a day matches when EITHER matches; otherwise both must match.\n\n    Empty items, out-of-range values, A > B, S < 1, non-digit characters, or a wrong number of fields raise\n    ValueError. If the expression has no match within 3000 days after `after` (e.g. \"0 0 30 2 *\"), raise ValueError.\n    \"\"\"\n    fields = expr.split()\n    if len(fields) != 5:\n        raise ValueError(\n            \"cron expression must have exactly 5 fields, got %d\" % (len(fields),)\n        )\n\n    minutes = _parse_field(fields[0], 0, 59)\n    hours = _parse_field(fields[1], 0, 23)\n    dom = _parse_field(fields[2], 1, 31)\n    months = _parse_field(fields[3], 1, 12)\n    # Day-of-week accepts 0-7; both 0 and 7 mean Sunday, so normalise 7 -> 0.\n    dow = {v % 7 for v in _parse_field(fields[4], 0, 7)}\n\n    # A field is unrestricted only when it is literally \"*\".\n    dom_restricted = fields[2] != \"*\"\n    dow_restricted = fields[4] != \"*\"\n\n    minute_list = sorted(minutes)\n    hour_list = sorted(hours)\n\n    start_ord = after.date().toordinal()\n\n    try:\n        for i in range(3001):\n            d = date.fromordinal(start_ord + i)\n            if d.month not in months:\n                continue\n\n            dom_ok = d.day in dom\n            # isoweekday(): Monday=1 ... Sunday=7 -> cron: Monday=1 ... Sunday=0\n            dow_ok = (d.isoweekday() % 7) in dow\n            if dom_restricted and dow_restricted:\n                if not (dom_ok or dow_ok):\n                    continue\n            elif not (dom_ok and dow_ok):\n                continue\n\n            for h in hour_list:\n                for m in minute_list:\n                    cand = datetime(d.year, d.month, d.day, h, m)\n                    if cand > after:\n                        return cand\n    except OverflowError:\n        pass\n\n    raise ValueError(\"no matching time within 3000 days after %r\" % (after,))\n"
+   },
+   "final_files_sha256": "66725d955ecae948216e92c9367846683c0b78438b28ed3c6d4ddd76fb6fdd13",
+   "infra_retries": 0,
+   "latency_ms": 65614.5,
+   "max_context_tokens": 7219,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "H02-cron-next",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 7219,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 3,
+   "final_files": {
+    "jsonpatch.py": "```python\n\"\"\"Minimal JSON Patch (RFC 6902 subset) application.\"\"\"\n\n\nclass PatchError(ValueError):\n    pass\n\n\n_DIGITS = frozenset(\"0123456789\")\n_VALID_OPS = (\"add\", \"remove\", \"replace\", \"move\", \"copy\", \"test\")\n\n\ndef apply_patch(doc, ops):\n    \"\"\"Apply a JSON Patch (RFC 6902 subset) to `doc` and return the resulting NEW document.\n\n    `doc` and `ops`\n"
+   },
+   "final_files_sha256": "ed992b8306fd67e46961e63e523be3964a840f07d7bdbe9d17af10e5458e65a5",
+   "infra_retries": 0,
+   "latency_ms": 251952.8,
+   "max_context_tokens": 9675,
+   "outcome": "fail",
+   "repeat": 1,
+   "task_id": "H03-json-patch",
+   "terminations": [
+    "output_limit",
+    "output_limit",
+    "output_limit"
+   ],
+   "tokens": 28359,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "graph.py": "import heapq\n\n\nclass CycleError(Exception):\n    def __init__(self, cycle):\n        super().__init__(\"dependency cycle: \" + \" -> \".join(cycle))\n        self.cycle = cycle\n\n\ndef build_order(deps):\n    \"\"\"`deps` maps each target (str) to an iterable of targets it depends on (duplicates allowed). Targets that only\n    appear as dependencies are leaves. Return a list of ALL targets in which every target comes after all of its\n    dependencies. Whenever several targets are ready, the lexicographically smallest is placed first, so the\n    order is unique.\n\n    If the graph has a cycle (including a target depending on itself), raise CycleError(cycle) where `cycle`\n    lists the targets on the cycle: it starts with the lexicographically smallest target ON the cycle, each element\n    depends on the next one, and it ends by repeating the first element (e.g. [\"a\", \"b\", \"a\"], or [\"x\", \"x\"]).\n    Targets that merely lead into a cycle are not part of it. Inputs with cycles contain exactly one cycle.\n    `deps` must not be modified.\n    \"\"\"\n    # Normalize: one list of *distinct* dependencies per target (duplicates would skew indegrees).\n    graph = {}\n    for target, targets in deps.items():\n        unique = []\n        seen = set()\n        for dep in targets:\n            if dep not in seen:\n                seen.add(dep)\n                unique.append(dep)\n        graph[target] = unique\n\n    # Every name mentioned anywhere is a node; pure dependencies are leaves with no dependencies.\n    nodes = set(graph)\n    for targets in graph.values():\n        nodes.update(targets)\n    for node in nodes:\n        graph.setdefault(node, [])\n\n    indegree = {node: len(graph[node]) for node in nodes}\n    dependents = {node: [] for node in nodes}\n    for target, targets in graph.items():\n        for dep in targets:\n            dependents[dep].append(target)\n\n    ready = [node for node in nodes if indegree[node] == 0]\n    heapq.heapify(ready)\n\n    order = []\n    emitted = set()\n    while ready:\n        node = heapq.heappop(ready)\n        order.append(node)\n        emitted.add(node)\n        for dependent in dependents[node]:\n            indegree[dependent] -= 1\n            if indegree[dependent] == 0:\n                heapq.heappush(ready, dependent)\n\n    if len(order) != len(nodes):\n        remaining = sorted(node for node in nodes if node not in emitted)\n        cycle = _find_cycle(remaining, graph)\n        if cycle is None:\n            raise CycleError(remaining)\n        start = min(cycle)\n        index = cycle.index(start)\n        cycle = cycle[index:] + cycle[:index]\n        raise CycleError(cycle + [cycle[0]])\n\n    return order\n\n\ndef _find_cycle(starts, graph):\n    \"\"\"Return one cycle as a list where each element depends on the next, or None.\"\"\"\n    state = {}  # 1 = on the current DFS path, 2 = finished\n    for start in starts:\n        if start in state:\n            continue\n        state[start] = 1\n        path = [start]\n        stack = [(start, iter(sorted(graph[start])))]\n        while stack:\n            node, children = stack[-1]\n            descended = False\n            for child in children:\n                child_state = state.get(child, 0)\n                if child_state == 0:\n                    state[child] = 1\n                    path.append(child)\n                    stack.append((child, iter(sorted(graph[child]))))\n                    descended = True\n                    break\n                if child_state == 1:\n                    # `child` is on the current path: path[index:] is a cycle,\n                    # each element depends on the next one.\n                    return path[path.index(child):]\n            if not descended:\n                state[node] = 2\n                path.pop()\n                stack.pop()\n    return None\n"
+   },
+   "final_files_sha256": "a65dc491f2515af19e3778328834213c71b23324e9966a4f65185d56bc92200f",
+   "infra_retries": 0,
+   "latency_ms": 35535.5,
+   "max_context_tokens": 4035,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "H04-build-order",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 4035,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "retry.py": "import time\n\n\nclass RetryError(Exception):\n    def __init__(self, attempts, last):\n        super().__init__(\"gave up after %d attempts: %r\" % (attempts, last))\n        self.attempts = attempts\n        self.last = last\n\n\ndef retry(fn, *, attempts=3, base_delay=0.1, max_delay=2.0, retry_on=(Exception,), deadline=None, clock=None, sleep=None):\n    \"\"\"Call fn() until it returns, and return its result.\n\n    - At most `attempts` calls in total; attempts < 1 raises ValueError before fn is called.\n    - Only exceptions that are instances of `retry_on` are retried. Any other exception propagates immediately,\n      unchanged (no RetryError, no sleep).\n    - Before retry number k (k = 1 before the second call, 2 before the third, ...) sleep exactly\n      min(max_delay, base_delay * 2 ** (k - 1)) seconds. Never sleep after the last allowed call.\n    - `deadline` (seconds, optional; 0 is a valid deadline) limits total time, measured with clock() from just before\n      the first call. If the time already elapsed plus the next delay would reach or exceed the deadline, give up\n      instead of sleeping.\n    - Giving up raises RetryError whose `.attempts` is the number of calls actually made and whose `.last` is the\n      last exception; the RetryError is chained to it (`raise ... from last`).\n    - `clock` and `sleep` default to time.monotonic and time.sleep.\n    \"\"\"\n    if attempts < 1:\n        raise ValueError(\"attempts must be at least 1\")\n    if clock is None:\n        clock = time.monotonic\n    if sleep is None:\n        sleep = time.sleep\n\n    start = clock()\n    last = None\n    made = 0\n    for i in range(attempts):\n        made += 1\n        try:\n            return fn()\n        except retry_on as e:\n            last = e\n        if i == attempts - 1:\n            break\n        delay = min(max_delay, base_delay * 2 ** i)\n        if deadline is not None and clock() - start + delay >= deadline:\n            break\n        sleep(delay)\n    raise RetryError(made, last) from last\n"
+   },
+   "final_files_sha256": "1b39d0eb4141f306fd270b63b00b19b30c2451b9cdde3b261ed26cd987a251c7",
+   "infra_retries": 0,
+   "latency_ms": 15685.0,
+   "max_context_tokens": 2510,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "H05-retry",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 2510,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "money.py": "def allocate(amount, ratios):\n    \"\"\"Split the integer `amount` (cents; may be negative) into len(ratios) integer parts proportional to `ratios`,\n    returned as a list in the same order, whose sum is exactly `amount`.\n\n    Work on the magnitude |amount|: each part first gets its exact proportional share rounded toward zero. The\n    cents left over are then handed out one at a time to the parts with the largest fractional remainder of their\n    exact share; ties go to the lower index. Finally every part takes the sign of `amount`. A part whose ratio\n    is 0 always gets 0. Results must be exact for any size of amount (no floating point error).\n\n    `amount` must be an int (bool is not accepted), else TypeError. `ratios` must be a non-empty list of\n    non-negative ints (bools not accepted) with a positive sum, else ValueError.\n    \"\"\"\n    if isinstance(amount, bool) or not isinstance(amount, int):\n        raise TypeError(\"amount must be an int\")\n\n    if not isinstance(ratios, list) or len(ratios) == 0:\n        raise ValueError(\"ratios must be a non-empty list\")\n    for ratio in ratios:\n        if isinstance(ratio, bool) or not isinstance(ratio, int) or ratio < 0:\n            raise ValueError(\"ratios must contain non-negative ints\")\n\n    total = sum(ratios)\n    if total <= 0:\n        raise ValueError(\"ratios must have a positive sum\")\n\n    magnitude = abs(amount)\n\n    # Exact proportional shares rounded toward zero (integer arithmetic only).\n    parts = [(magnitude * ratio) // total for ratio in ratios]\n    remainders = [(magnitude * ratio) % total for ratio in ratios]\n\n    leftover = magnitude - sum(parts)\n    if leftover:\n        # Largest fractional remainder first; ties broken by lower index.\n        order = sorted(range(len(ratios)), key=lambda i: (-remainders[i], i))\n        for i in order[:leftover]:\n            parts[i] += 1\n\n    sign = -1 if amount < 0 else 1\n    return [sign * part for part in parts]\n"
+   },
+   "final_files_sha256": "6f56d660edbfd15e066b6817d08f1e30fd9f4571fa01879f650ab40f56e7761f",
+   "infra_retries": 0,
+   "latency_ms": 17842.7,
+   "max_context_tokens": 2251,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "H06-allocate",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 2251,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 3,
+   "final_files": {
+    "shop.py": "import sqlite3\nfrom decimal import Decimal, ROUND_HALF_UP, localcontext\n\n\ndef init_v1(conn):\n    conn.executescript(\"\"\"\n        CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL);\n        CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER REFERENCES customers(id),\n                             amount REAL NOT NULL, legacy_flag INTEGER);\n        CREATE INDEX idx_orders_customer ON orders(customer_id);\n        CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,\n                                  sku TEXT NOT NULL);\n        CREATE TABLE schema_version (version INTEGER);\n        INSERT INTO schema_version VALUES (1);\n    \"\"\")\n\n\ndef version(conn):\n    return conn.execute(\"SELECT version FROM schema_version\").fetchone()[0]\n\n\ndef _dollars_to_cents(value):\n    \"\"\"Convert a REAL dollar amount to integer cents.\n\n    Uses the shortest decimal representation of the float (Python's repr),\n    multiplies by 100 and rounds halves away from zero (1.005 -> 101,\n    -1.005 -> -101).\n    \"\"\"\n    if value is None:\n        return None\n    with localcontext() as ctx:\n        ctx.prec = 60\n        exact = Decimal(repr(float(value))) * Decimal(100)\n        return int(exact.to_integral_value(rounding=ROUND_HALF_UP))\n\n\ndef migrate(conn):\n    \"\"\"Upgrade a version-1 database to version 2 (idempotent).\"\"\"\n    if version(conn) >= 2:\n        return\n\n    fk_enabled = bool(conn.execute(\"PRAGMA foreign_keys\").fetchone()[0])\n    # PRAGMA foreign_keys is a no-op inside a transaction, so make sure none is open.\n    if conn.in_transaction:\n        conn.commit()\n    if fk_enabled:\n        conn.execute(\"PRAGMA foreign_keys = OFF\")\n\n    try:\n        rows = conn.execute(\"SELECT id, customer_id, amount FROM orders\").fetchall()\n        payload = [\n            (order_id, customer_id, _dollars_to_cents(amount))\n            for order_id, customer_id, amount in rows\n        ]\n\n        if not conn.in_transaction:\n            conn.execute(\"BEGIN IMMEDIATE\")\n        try:\n            conn.execute(\n                \"CREATE TABLE orders_v2 (\"\n                \"id INTEGER PRIMARY KEY, \"\n                \"customer_id INTEGER REFERENCES customers(id), \"\n                \"amount_cents INTEGER NOT NULL)\"\n            )\n            conn.executemany(\n                \"INSERT INTO orders_v2 (id, customer_id, amount_cents) VALUES (?, ?, ?)\",\n                payload,\n            )\n            conn.execute(\"DROP TABLE orders\")\n            conn.execute(\"ALTER TABLE orders_v2 RENAME TO orders\")\n            conn.execute(\"CREATE INDEX idx_orders_customer ON orders(customer_id)\")\n            conn.execute(\"UPDATE schema_version SET version = 2\")\n            conn.execute(\"COMMIT\")\n        except BaseException:\n            if conn.in_transaction:\n                conn.execute(\"ROLLBACK\")\n            raise\n    finally:\n        if fk_enabled:\n            conn.execute(\"PRAGMA foreign_keys = ON\")\n"
+   },
+   "final_files_sha256": "9d92b5798b438e8a003d4b217cf5e2c4914fcf3e450e3166d83f5bc600836b6d",
+   "infra_retries": 0,
+   "latency_ms": 234407.3,
+   "max_context_tokens": 8973,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "H07-sqlite-rebuild",
+   "terminations": [
+    "output_limit",
+    "output_limit",
+    "stop"
+   ],
+   "tokens": 24748,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 3,
+   "final_files": {
+    "globber.py": "r\"\"\"Fast, dependency-free glob pattern matching.\"\"\"\n\n_DOUBLESTAR = object()\n\n\ndef _parse_set(pat, i):\n    \"\"\"Parse a bracket expression starting at ``pat[i] == '['``.\n\n    Returns ``(members, negate, next_index)`` where ``members`` is a list of\n    inclusive ``(lo, hi)`` character ranges.\n    \"\"\"\n    n = len(pat)\n    i += 1  # skip '['\n    negate = False\n    if i < n and pat[i] == '!':\n        negate = True\n        i += 1\n    members = []\n    first = True\n    while True:\n        if i >= n:\n            raise ValueError(\"unterminated '[' in pattern: %r\" % (pat,))\n        if pat[i] == ']':\n            if first:\n                # A ']' right after '[' or '[!' is a literal member.\n                members.append((']', ']'))\n                i += 1\n                first = False\n                continue\n            i += 1\n            break\n        first = False\n        c = pat[i]\n        i += 1\n        if c == '-' and i < n and pat[i] == '-' is False and pat[i] == '-':\n            pass  # (unreachable guard kept out of the way)\n        if i < n and pat[i] == '-':\n            if i + 1 < n and pat[i + 1] != ']':\n                # Range such as `a-z`: '-' joins the previous char to the next.\n                i += 1\n                end = pat[i]\n                i += 1\n                members.append((c, end))\n                continue\n            # '-' last in the set (or at end of pattern) is a literal member.\n            i += 1\n            members.append(('-', '-'))\n            continue\n        members.append((c, c))\n    return members, negate, i\n\n\ndef _split(pattern):\n    \"\"\"Split ``pattern`` on unescaped '/' that appear outside bracket sets.\"\"\"\n    parts = []\n    cur = []\n    i = 0\n    n = len(pattern)\n    while i < n:\n        c = pattern[i]\n        if c == '\\\\':\n            i += 1\n            if i >= n:\n                raise ValueError(\"pattern ends with a lone backslash\")\n            cur.append('\\\\')\n            cur.append(pattern[i])\n            i += 1\n        elif c == '[':\n            _, _, j = _parse_set(pattern, i)\n            cur.append(pattern[i:j])\n            i = j\n        elif c == '/':\n            parts.append(''.join(cur))\n            cur = []\n            i += 1\n        else:\n            cur.append(c)\n            i += 1\n    parts.append(''.join(cur))\n    return parts\n\n\ndef _parse_segment(text):\n    \"\"\"Tokenize one path segment into a list of match tokens.\"\"\"\n    tokens = []\n    i = 0\n    n = len(text)\n    while i < n:\n        c = text[i]\n        if c == '*':\n            tokens.append(('star',))\n            i += 1\n        elif c == '?':\n            tokens.append(('q',))\n            i += 1\n        elif c == '[':\n            members, negate, i = _parse_set(text, i)\n            tokens.append(('set', members, negate))\n        elif c == '\\\\':\n            i += 1\n            if i >= n:\n                raise ValueError(\"pattern ends with a lone backslash\")\n            tokens.append(('lit', text[i]))\n            i += 1\n        else:\n            tokens.append(('lit', c))\n            i += 1\n    return tokens\n\n\ndef _match_segment(tokens, s):\n    \"\"\"Match one path segment; linear-ish via last-star backtracking.\"\"\"\n    ti = 0\n    si = 0\n    star_ti = -1\n    star_si = 0\n    ntok = len(tokens)\n    nlen = len(s)\n    while ti < ntok or si < nlen:\n        if ti < ntok:\n            t = tokens[ti]\n            kind = t[0]\n            if kind == 'star':\n                star_ti = ti\n                star_si = si\n                ti += 1\n                continue\n            if si < nlen:\n                ch = s[si]\n                if kind == 'q':\n                    ti += 1\n                    si += 1\n                    continue\n                if kind == 'lit':\n                    if t[1] == ch:\n                        ti += 1\n                        si += 1\n                        continue\n                else:\n                    hit = False\n                    for lo, hi in t[1]:\n                        if lo <= ch <= hi:\n                            hit = True\n                            break\n                    if hit != t[2]:\n                        ti += 1\n                        si += 1\n                        continue\n        if star_ti >= 0:\n            if star_si >= nlen:\n                return False\n            star_si += 1\n            si = star_si\n            ti = star_ti + 1\n            continue\n        return False\n    return True\n\n\ndef _match_segs(psegs, ssegs):\n    \"\"\"Match a sequence of pattern segments against path segments.\"\"\"\n    memo = {}\n\n    def rec(pi, si):\n        key = (pi, si)\n        cached = memo.get(key)\n        if cached is not None:\n            return cached\n        if pi == len(psegs):\n            result = si == len(ssegs)\n        else:\n            seg = psegs[pi]\n            if seg is _DOUBLESTAR:\n                result = False\n                k = si\n                while True:\n                    if rec(pi + 1, k):\n                        result = True\n                        break\n                    if k >= len(ssegs):\n                        break\n                    k += 1\n            else:\n                result = (si < len(ssegs)\n                          and _match_segment(seg, ssegs[si])\n                          and rec(pi + 1, si + 1))\n        memo[key] = result\n        return result\n\n    return rec(0, 0)\n\n\ndef glob_match(pattern, path):\n    r\"\"\"Return True if the \"/\"-separated relative `path` matches `pattern` (case-sensitive, whole path).\n\n    Pattern syntax:\n    - `?` matches exactly one character other than \"/\".\n    - `*` matches zero or more characters other than \"/\".\n    - `[...]` matches one character other than \"/\" that is in the set; `[!...]` one that is NOT in the set.\n      The set holds literal characters and ranges `a-z`. A `]` right after `[` or `[!` is a literal member, and a\n      `-` first or last in the set is literal. Backslash has no special meaning inside a set.\n      An unterminated `[` raises ValueError.\n    - `\\x` (backslash then any character) matches x literally. A trailing lone backslash raises ValueError.\n    - A pattern segment (text between unescaped \"/\" outside sets) that is exactly `**` matches zero or more whole\n      path segments. Elsewhere `**` is just two `*`.\n    - Any other character matches itself.\n    Matching must stay fast for patterns with many `*` or `**` (no exponential backtracking).\n    \"\"\"\n    psegs = []\n    for seg in _split(pattern):\n        if seg == '**':\n            if psegs and psegs[-1] is _DOUBLESTAR:\n                continue\n            psegs.append(_DOUBLESTAR)\n        else:\n            psegs.append(_parse_segment(seg))\n    return _match_segs(psegs, path.split('/'))\n"
+   },
+   "final_files_sha256": "dd98aeefa02eedfca3eaa368275c25f3886c020d70373de1e4c78beead561eda",
+   "infra_retries": 0,
+   "latency_ms": 216560.7,
+   "max_context_tokens": 9056,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "H08-glob",
+   "terminations": [
+    "output_limit",
+    "stop",
+    "stop"
+   ],
+   "tokens": 25596,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "events.py": "import re\nfrom collections import namedtuple\nfrom decimal import Decimal\n\nEvent = namedtuple(\"Event\", \"id kind account target amount\")\n\n# A plain decimal amount: digits, optionally followed by \".\" and one or two digits.\n_AMOUNT_RE = re.compile(r\"\\A[0-9]+(?:\\.[0-9]{1,2})?\\Z\")\n\n\ndef _nonempty_str(value):\n    return isinstance(value, str) and value != \"\"\n\n\ndef parse_event(raw):\n    \"\"\"Validate a raw event dict and return an Event.\n\n    Required keys: \"id\" (non-empty str), \"kind\" (\"deposit\", \"withdraw\" or \"transfer\"), \"account\" (non-empty str) and\n    \"amount\" (a str of digits, optionally followed by \".\" and one or two digits, e.g. \"5\", \"0.1\", \"12.34\"; its value\n    must be > 0). A transfer also needs \"target\" (non-empty str, different from \"account\"); other kinds ignore it.\n    Anything else (missing keys, wrong types, \"1e2\", \"1.234\", \"-5\", \"0.00\", ...) raises ValueError.\n    \"\"\"\n    if not isinstance(raw, dict):\n        raise ValueError(\"event must be a dict\")\n\n    eid = raw.get(\"id\")\n    if not _nonempty_str(eid):\n        raise ValueError(\"id must be a non-empty string\")\n\n    kind = raw.get(\"kind\")\n    if kind not in (\"deposit\", \"withdraw\", \"transfer\"):\n        raise ValueError(\"bad kind\")\n\n    account = raw.get(\"account\")\n    if not _nonempty_str(account):\n        raise ValueError(\"account must be a non-empty string\")\n\n    raw_amount = raw.get(\"amount\")\n    if not isinstance(raw_amount, str) or _AMOUNT_RE.match(raw_amount) is None:\n        raise ValueError(\"amount must be a plain decimal string\")\n    amount = Decimal(raw_amount)\n    if amount <= 0:\n        raise ValueError(\"amount must be positive\")\n\n    target = raw.get(\"target\")\n    if kind == \"transfer\":\n        if not _nonempty_str(target):\n            raise ValueError(\"transfer requires a non-empty target\")\n        if target == account:\n            raise ValueError(\"target must differ from account\")\n    else:\n        target = None\n\n    return Event(eid, kind, account, target, amount)\n",
+    "ledger.py": "from decimal import Decimal\n\nfrom events import parse_event\n\nCENTS = Decimal(\"0.01\")\n\n\nclass Ledger:\n    \"\"\"In-memory account ledger.\n\n    - balance(acct) returns a decimal.Decimal with exactly two decimal places; unknown accounts have Decimal(\"0.00\").\n    - apply(raw) returns True when the event is applied, or False when an event with the same id was already APPLIED\n      (it is then ignored).\n    - Invalid events (see events.parse_event) and events that would make any balance negative raise ValueError,\n      change nothing, and are not remembered: a later event with the same id is processed normally.\n    - withdraw and transfer may bring a balance down to exactly zero.\n    - A transfer moves the amount from `account` to `target` atomically.\n    \"\"\"\n\n    def __init__(self):\n        self._bal = {}\n        self._seen = set()\n\n    def balance(self, acct):\n        return self._bal.get(acct, Decimal(\"0.00\")).quantize(CENTS)\n\n    def apply(self, raw):\n        eid = raw.get(\"id\") if isinstance(raw, dict) else None\n        if eid in self._seen:\n            return False\n\n        # Validate first: an invalid event must not be remembered.\n        ev = parse_event(raw)\n\n        if ev.kind == \"deposit\":\n            self._credit(ev.account, ev.amount)\n        elif ev.kind == \"withdraw\":\n            self._debit(ev.account, ev.amount)\n        else:\n            # Check both sides before mutating anything, so a transfer is atomic.\n            self._require_funds(ev.account, ev.amount)\n            self._debit(ev.account, ev.amount)\n            self._credit(ev.target, ev.amount)\n\n        self._seen.add(ev.id)\n        return True\n\n    def _credit(self, acct, amount):\n        self._bal[acct] = self._bal.get(acct, Decimal(\"0.00\")) + amount\n\n    def _require_funds(self, acct, amount):\n        if self._bal.get(acct, Decimal(\"0.00\")) < amount:\n            raise ValueError(\"insufficient funds\")\n\n    def _debit(self, acct, amount):\n        self._require_funds(acct, amount)\n        self._bal[acct] = self._bal.get(acct, Decimal(\"0.00\")) - amount\n"
+   },
+   "final_files_sha256": "165747228253b4db9fe0d4842dc02569254d8946aad3c376859d3a6e82e91d93",
+   "infra_retries": 0,
+   "latency_ms": 20452.9,
+   "max_context_tokens": 3180,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "H09-ledger-root-cause",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 3180,
+   "ttft_ms": null
+  },
+  {
+   "attempts": 1,
+   "final_files": {
+    "report.py": "import heapq\n\n\ndef top_k(scores, k):\n    \"\"\"Return the k (user, total) pairs with the highest totals, highest first; ties are broken by user ascending.\n    `scores` is a list of (user, points) pairs; a user may appear many times and their points are summed.\n    k <= 0 returns []. If fewer than k users exist, all are returned.\"\"\"\n    if k <= 0:\n        return []\n    totals = {}\n    for user, points in scores:\n        if user in totals:\n            totals[user] += points\n        else:\n            totals[user] = points\n    if not totals:\n        return []\n    items = totals.items()\n    if k >= len(totals):\n        ordered = sorted(items, key=lambda kv: (-kv[1], kv[0]))\n    else:\n        ordered = heapq.nsmallest(k, items, key=lambda kv: (-kv[1], kv[0]))\n    return [(user, total) for user, total in ordered]\n\n\ndef merge_ranges(ranges):\n    \"\"\"Merge closed integer ranges (a, b) with a <= b. Ranges that overlap or touch (e.g. (1, 2) and (3, 4)) are merged.\n    Returns a sorted list of (start, end) tuples. A range with a > b raises ValueError.\"\"\"\n    for a, b in ranges:\n        if a > b:\n            raise ValueError(\"bad range\")\n    out = []\n    for a, b in sorted(ranges):\n        if out and a <= out[-1][1] + 1:\n            prev_start, prev_end = out[-1]\n            if b > prev_end:\n                out[-1] = (prev_start, b)\n        else:\n            out.append((a, b))\n    return out\n"
+   },
+   "final_files_sha256": "eddca465048b9029e461cc2c07e891a5675f85db1a4427ff2d92fae7081397ca",
+   "infra_retries": 0,
+   "latency_ms": 26881.8,
+   "max_context_tokens": 2600,
+   "outcome": "pass",
+   "repeat": 1,
+   "task_id": "H10-perf-report",
+   "terminations": [
+    "stop"
+   ],
+   "tokens": 2600,
+   "ttft_ms": null
+  }
+ ]
+}

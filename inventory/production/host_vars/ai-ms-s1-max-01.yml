@@ -326,7 +326,7 @@ orchestrator_gateway_workers:
                    engine-bakeoff-20261205]
     registry_version: 1
     measured_at: "2026-11-22T21:22:39+00:00"
-    valid_until: "2027-02-18T07:32:41+00:00"
+    valid_until: "2027-02-18T15:34:57+00:00"
     endpoint: http://10.0.8.6:8101
   - worker_id: ms-s1-vulkan-qwen36-mtp
     state: stopped
@@ -352,7 +352,7 @@ orchestrator_gateway_workers:
     evidence_ids: [engine-bakeoff-20261205, moe-throughput-20261205, moe-quality-20261205]
     registry_version: 1
     measured_at: "2026-12-05T17:44:00+00:00"
-    valid_until: "2027-02-18T07:32:41+00:00"
+    valid_until: "2027-02-18T15:34:57+00:00"
     endpoint: http://127.0.0.1:8112
   - worker_id: ms-s1-hrx-loom-qwen4
     auth_mode: none
@@ -395,7 +395,7 @@ orchestrator_gateway_workers:
                    20261211T-gate4-qwen4, benchmark-20261212-three-models]
     registry_version: 1
     measured_at: "2026-12-12T14:56:35+00:00"
-    valid_until: "2027-02-18T07:32:41+00:00"
+    valid_until: "2027-02-18T15:34:57+00:00"
     status: qualified
     endpoint: http://127.0.0.1:18080
 
