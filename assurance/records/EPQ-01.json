@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "A single machine-readable authoritative system specification defines hardware, hosts, engines, models, envelopes, routes, capabilities, security boundaries and unsupported configurations.",
   "claim_id": "EPQ-01",
-  "config_digest": "a70a07eaff8b8f510ffc70f80c422a202c0707b180826f7df7fdcb6eaad5c405",
+  "config_digest": "c0beaefcf5cfcbdd745de640d9d4ce742608d8cd2b75a5a2e0d8363880cb68b8",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
@@ -15,7 +15,7 @@
       "evidence_id": "EPQ-01-E01",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "672c98ba8229ab7a05fe1f61340aea4d4484c8a5d1f72693e2b16831346ebd70"
+      "sha256": "4915fe04376d29841795f9d12e8c11882613432a32e8e3b596805b9efefce554"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -31,7 +31,7 @@
       "evidence_id": "EPQ-01-E03",
       "path": "docs/system-spec.md",
       "scope": "source",
-      "sha256": "6b098196d5f37deab74d8eb490f2907d3f0a8959603759e15016026c28be297a"
+      "sha256": "8781372589c066390d353fdedc8733648a62e0950d7d865bdbc9c0414a71daa1"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -46,9 +46,9 @@
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-01-E05",
-      "path": "evidence/releases/aihost-wave17-epq-reseal-sha256-2fa9062976443f6dff05e54cf2cdfbe979cdfc68cfa2586214872bb8c5871a4c/release-manifest.json",
+      "path": "evidence/releases/aihost-wave18-epq-reseal-sha256-0fc45b19df45c7230c93b5eacd60149549d53157141a15bb7e918a30f592cb5c/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "f94a6af73f819d0f2dd7d814f1ba8a2a89948f75d582fb57afa4aea15892a32a"
+      "sha256": "054c5e3f484b93abea76d4f235e76c389817eaa4acdb681beb6a079ed04a340f"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -59,7 +59,7 @@
       "sha256": "58a045c69d178703deb6f89c5e2ab24b53d6083c405122468b19c9d410e7da6e"
     }
   ],
-  "evidence_digest": "8f62413f943fc741ee11742d5c9b3c7793037a1864e3075d81b13c75af79283b",
+  "evidence_digest": "872a04cff7993b6fac22e5f59ee698497088a4211911aa703ef552dd7e729620",
   "model_digests": {
     "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -67,9 +67,9 @@
   },
   "notes": "Release-bound VERIFIED after 2026-12-19 Loom 55 GiB envelope and vllm-top update; the L3 acceptance gate is satisfied by the listed current evidence. No blockers remain.",
   "release": {
-    "commit": "752465287dcda98a9fa75fc7edb2d1c5da8deeed",
-    "release_manifest_digest": "9a0a0cff844a3768335167bc1dc63f4cd391d017d3afd688e4633225f3c91723",
-    "system_spec_digest": "c07033e821aa11f068aa7953d51c16fcca18971664f79cfb7f1d907e59372bbd",
+    "commit": "02770b4b38ab757d9396468a28748e51276d7fef",
+    "release_manifest_digest": "b61fa039c3f3a34c7248f263baffe305b5b7a87f156630f9985f3a0730a40e6f",
+    "system_spec_digest": "8ccbd0a039107ba0cfd493edb838d76d937e8a88eb06189f16a6f996818ef9f3",
     "version": "2026-12-19.1"
   },
   "requalification_triggers": [
@@ -136,7 +136,7 @@
     "executed_at": "2026-12-19T18:59:23Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "258f65293fa62ff27ad9a6c337f04a6644929f4953c2bb5fa1ad1a9965be44c0",
+    "verification_digest": "84a0369c1292bb45eda584327f0c8f2aba72bdd078580bbe124a978b6e2fcc14",
     "verifier": "make epq"
   },
   "work_package": "EPQ-01"
