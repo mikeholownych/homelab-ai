@@ -829,7 +829,7 @@ workers:
     state: running
     gpu_assignment:
       - '0'
-    context_limit: 65536
+    context_limit: 32768
     max_concurrency: 2
     artifact_digest: sha256:ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03
     runtime_image_digest: sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68
@@ -957,7 +957,7 @@ pools:
     host: ai-5820-01
     workers:
       - ai-5820-01/b0-live-minicpm5-gpu0
-    context_limit: 65536
+    context_limit: 32768
     max_concurrency: 2
     fallback: []
   ai-ms-s1-max-01/loom:
@@ -1318,7 +1318,7 @@ performance_envelopes:
       gateway: ai-5820-01
       pool: minicpm5
       worker_id: b0-live-minicpm5-gpu0
-      context_length: 65536
+      context_length: 32768
       max_concurrency: 2
       probe_concurrency: 2
       max_ttft_seconds: 60

@@ -129,7 +129,7 @@ def test_t5820_minicpm5_is_gpu0_only_and_routed_explicitly():
     )
     assert gateway_worker["endpoint"] == "http://127.0.0.1:8002"
     assert gateway_worker["gpu_assignment"] == ["0"]
-    assert gateway_worker["context_limit"] == 65536
+    assert gateway_worker["context_limit"] == 32768
     assert gateway_worker["max_concurrency"] == 2
     assert gateway_worker["runtime_image_digest"] == host["llama_cpp_container_digest"]
     assert all(entry.get("port") != 8001 for entry in workers.values())

@@ -786,7 +786,7 @@ orchestrator_gateway_workers:
     hardware_class: intel-arc-pro-b65-32g
     gpu_assignment: ["0"]
     capabilities: [navigation, coding, structured_output, tool_call_proposal, review]
-    context_limit: 65536
+    context_limit: 32768
     max_concurrency: 2
     resource_envelope: {expected_vram_gib: 21, vram_limit_gib: 24}
     # Owner attested 32K after the slot resize. Benchmark cases 2-A and 2-B verify SSE.

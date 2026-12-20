@@ -60,7 +60,7 @@
 
 | Worker | Host | Lifecycle | Pool | Engine | Model | State | GPU | Context | Max conc | Endpoint |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `ai-5820-01/b0-live-minicpm5-gpu0` | `ai-5820-01` | `active` | `minicpm5` | `llama.cpp-sycl` | `MiniCPM5-15B-A2.5B-Q8_0` | `running` | `0` | 65536 | 2 | `http://127.0.0.1:8002` |
+| `ai-5820-01/b0-live-minicpm5-gpu0` | `ai-5820-01` | `active` | `minicpm5` | `llama.cpp-sycl` | `MiniCPM5-15B-A2.5B-Q8_0` | `running` | `0` | 32768 | 2 | `http://127.0.0.1:8002` |
 | `ai-5820-01/b0-live-strata-deep-worker` | `ai-5820-01` | `active` | `deep` | `strata` | `qwen3.8-flash-next-coder-iq1_m` | `running` | `1` | 65536 | 1 | `http://127.0.0.1:8001` |
 | `ai-5820-01/b0-live-vllm-worker1` | `ai-5820-01` | `retired` | `lead` | `vllm-xpu` | `Qwen3.8-27B-INT4` | `stopped` | `0` | 65536 | 4 | `http://127.0.0.1:8000` |
 | `ai-5820-01/ms-s1-hip-qwen38-27b` | `ai-5820-01` | `retired` | `rocm` | `gufo` | `Qwen3.8-27B-UD-Q4_K_M` | `stopped` | `0` | 65536 | 1 | `http://10.0.8.6:8101` |
@@ -75,7 +75,7 @@
 |---|---|---|---|---|
 | `ai-5820-01/deep` | `ai-5820-01` | ai-5820-01/b0-live-strata-deep-worker | 65536 | 1 |
 | `ai-5820-01/loom` | `ai-5820-01` | ai-5820-01/ms-s1-hrx-loom-qwen4-peer | 131072 | 64 |
-| `ai-5820-01/minicpm5` | `ai-5820-01` | ai-5820-01/b0-live-minicpm5-gpu0 | 65536 | 2 |
+| `ai-5820-01/minicpm5` | `ai-5820-01` | ai-5820-01/b0-live-minicpm5-gpu0 | 32768 | 2 |
 | `ai-ms-s1-max-01/loom` | `ai-ms-s1-max-01` | ai-ms-s1-max-01/ms-s1-hrx-loom-qwen4 | 131072 | 64 |
 
 ## Routes and aliases
