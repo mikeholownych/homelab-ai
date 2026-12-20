@@ -49,6 +49,14 @@ os_tuning_cpu_power_service_path: /etc/systemd/system/aihost-cpu-power.service
 os_tuning_update_grub_command: /usr/sbin/update-grub
 os_tuning_cpu_power_service_name: aihost-cpu-power
 
+# Optional Intel Xe (Arc Pro B65) PCI MSI IRQ affinity pinning. Disabled by default;
+# host_vars opt in with a BDF-index -> CPU-list map (e.g. {0: "0,4", 1: "2,6"}).
+os_tuning_xe_irq_affinity_enabled: false
+os_tuning_xe_irq_affinity_map: {}
+os_tuning_xe_irq_pin_helper_path: /usr/local/libexec/local-ai-pin-xe-irq-affinity
+os_tuning_xe_irq_service_path: /etc/systemd/system/aihost-xe-irq-affinity.service
+os_tuning_xe_irq_udev_rules_path: /etc/udev/rules.d/62-aihost-xe-irq.rules
+
 # Allowlists constraining what any tuning profile may manage on this host.
 os_tuning_allowed_sysctl_keys:
   - vm.swappiness
@@ -64,6 +72,7 @@ os_tuning_allowed_boot_parameter_patterns:
   - '^hugepages=[0-9]+$'
   # The ASPM policy parameter is pcie_aspm.policy=; plain pcie_aspm= only takes off|force and ignores a policy name.
   - '^pcie_aspm[.]policy=(default|performance|powersave|powersupersave)$'
+  - '^pcie_aspm=(off|force)$'
   # AMD Strix Halo unified-memory window, managed only by
   # profiles/tuning/ms_s1_max_strix_halo_unified_memory.yml. IOMMU policy is
   # intentionally not allowed here: amd_iommu=/iommu= disable the NPU and

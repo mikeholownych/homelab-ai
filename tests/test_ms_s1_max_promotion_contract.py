@@ -235,8 +235,10 @@ def test_ms_s1_monitoring_matches_the_5820_peer_subset():
     assert 9100 not in hv["security_inference_api_ports"]
     # The observability stack is not installed here (it lives on grafana); reconciliation runs from the controller.
     assert hv["observability_install_enabled"] is False
-    for flag in ("scheduled_ansible_reconcile_enabled", "scheduled_ansible_validate_enabled"):
-        assert hv[flag] is False and intel[flag] is False, flag
+    assert hv["scheduled_ansible_reconcile_enabled"] is False
+    assert hv["scheduled_ansible_validate_enabled"] is False
+    assert intel["scheduled_ansible_reconcile_enabled"] is False
+    assert intel["scheduled_ansible_validate_enabled"] is True
     # Intel-only telemetry stays off.
     assert hv.get("vllm_top_console_enabled") is True
     assert hv["xpu_smi_log_filter_enabled"] is False

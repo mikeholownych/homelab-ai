@@ -16,7 +16,7 @@
 ## C. Credentials and capacity
 
 * roles/vault_secrets supplies distinct Vault credentials to root-only tmpfs files with no_log and diff suppression. No plaintext in units. Redacted gitleaks and gateway protocol tests must pass.
-* Before worker activation reject wrong GPU selection, excess context or concurrency. T5820 GPU0 SYCL limit 131072 and two slots (inventory/production/host_vars/ai-5820-01.yml:185-199), GPU1 reserved for Strata. MS-S1 exclusive integrated GPU follows Loom inventory limits (inventory/production/host_vars/ai-ms-s1-max-01.yml:341-352).
+* Before worker activation reject wrong GPU selection, excess context or concurrency. T5820 GPU0 SYCL limit 65536 and two slots (32768/slot; inventory/production/host_vars/ai-5820-01.yml), GPU1 reserved for Strata. MS-S1 exclusive integrated GPU follows Loom inventory limits (inventory/production/host_vars/ai-ms-s1-max-01.yml:341-352).
 
 ## Acceptance
 

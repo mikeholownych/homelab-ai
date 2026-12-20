@@ -1,0 +1,54 @@
+{
+  "authorization": {
+    "mode": "recommendation_only",
+    "requires_cais_grant": true,
+    "requires_offline_signature": true
+  },
+  "baseline_release_manifest_digest": "9a0a0cff844a3768335167bc1dc63f4cd391d017d3afd688e4633225f3c91723",
+  "baseline_spec_digest": "c07033e821aa11f068aa7953d51c16fcca18971664f79cfb7f1d907e59372bbd",
+  "candidate_id": "ioq-minicpm5-kv-q8-9db408a7db3b",
+  "created_at": "2026-12-20T16:03:04Z",
+  "hypothesis": "Quantize llama.cpp KV cache (-ctk q8_0 -ctv q8_0) on b0-live-minicpm5-gpu0 to reduce KV memory pressure at 65536 total context / 32768 per slot; evaluate as a single-variable paired CAIS coding.routine qualification before any promotion.",
+  "mutation": {
+    "flags_to_add": [
+      "-ctk",
+      "q8_0",
+      "-ctv",
+      "q8_0"
+    ],
+    "preserve": [
+      "-fa",
+      "on",
+      "--cache-ram",
+      "8192",
+      "--parallel",
+      "2"
+    ],
+    "requires_operator_review": true,
+    "worker_unit": "aihost-llama-gpu0.service"
+  },
+  "objective_metrics": {
+    "accepted_task_efficiency": 0.095635,
+    "cais_pass_rate": 0.884298,
+    "energy_ratio": 1.722846,
+    "retry_penalty": 0.115702,
+    "thermal_delta_c": 7.0,
+    "wall_clock_p95_ms": 43784.022
+  },
+  "rollback_mutation": {
+    "action": "remove_engine_flags",
+    "flags_to_remove": [
+      "-ctk",
+      "q8_0",
+      "-ctv",
+      "q8_0"
+    ],
+    "restore": "unquantized KV cache",
+    "worker_unit": "aihost-llama-gpu0.service"
+  },
+  "schema_version": "1.0.0",
+  "subsystem": "engine_flags",
+  "target_host": "ai-5820-01",
+  "target_pool": "minicpm5",
+  "target_worker_id": "b0-live-minicpm5-gpu0"
+}

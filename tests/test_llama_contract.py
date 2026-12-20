@@ -94,10 +94,10 @@ def test_t5820_minicpm5_is_gpu0_only_and_routed_explicitly():
     assert worker["gpu"] == 0 and worker["port"] == 8002
     assert worker["oneapi_device_selector"] == "level_zero:0"
     assert worker["model_file"] == "minicpm5-15b-a2.5b-q8_0/MiniCPM5-15B-A2.5B-Q8_0.gguf"
-    assert worker["context"] == 131072
+    assert worker["context"] == 65536
     assert "--device" in worker["args"] and "--parallel" in worker["args"]
     assert worker["args"][worker["args"].index("--parallel") + 1] == "2"
-    # -fa must remain on: non-flash attention at -c 131072 --parallel 2 exceeds the 32 GB B65 VRAM.
+    # -fa must remain on; 65536 total / 2 slots gives 32768 per slot matching the gateway envelope.
     assert worker["args"][worker["args"].index("-fa") + 1] == "on"
     assert host["llama_cpp_container_image"] == "ghcr.io/ggml-org/llama.cpp"
     assert host["llama_cpp_container_digest"] == "sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68"

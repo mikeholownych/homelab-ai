@@ -144,6 +144,10 @@
   ansible.builtin.include_tasks: apply_cpu_power.yml
   tags: [tuning, baseline]
 
+- name: Apply Intel Xe PCI IRQ affinity policy
+  ansible.builtin.include_tasks: apply_irq.yml
+  tags: [tuning, irq]
+
 - name: Apply transparent hugepage settings owned by the tuning profile
   ansible.builtin.include_tasks: apply_thp.yml
   tags: [tuning, baseline]

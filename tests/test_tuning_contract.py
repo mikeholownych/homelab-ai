@@ -187,6 +187,10 @@ class OsTuningRoleStructureTests(unittest.TestCase):
         "templates/95-aihost-tuning.cfg.j2",
         "templates/61-aihost-io.rules.j2",
         "templates/aihost-cpu-power.service.j2",
+        "templates/aihost-xe-irq-affinity.service.j2",
+        "templates/62-aihost-xe-irq.rules.j2",
+        "tasks/apply_irq.yml",
+        "files/pin_xe_irq_affinity.py",
     )
 
     def test_role_files_present(self) -> None:
@@ -243,7 +247,7 @@ class OsTuningRoleStructureTests(unittest.TestCase):
 
 class TelemetryCollectorTests(unittest.TestCase):
     def test_python_sources_compile_without_execution_side_effects(self) -> None:
-        for source in (COLLECTOR_PATH, HELPER_PATH):
+        for source in (COLLECTOR_PATH, HELPER_PATH, ROLE_DIR / "files" / "pin_xe_irq_affinity.py"):
             py_compile.compile(str(source), doraise=True)
 
     def test_collector_avoids_shell_out_patterns(self) -> None:
@@ -332,6 +336,7 @@ class HugepagesParamContractTests(unittest.TestCase):
             "hugepagesz=2M",
             "hugepages=512",
             "pcie_aspm.policy=performance",
+            "pcie_aspm=off",
         ]
         for param in generated:
             self.assertTrue(
@@ -348,6 +353,12 @@ class HugepagesParamContractTests(unittest.TestCase):
                 any(re.match(str(p), bad) for p in patterns),
                 f"{bad} is not valid kernel syntax but the allowlist accepts it",
             )
+
+    def test_d5820_profile_manages_vfs_cache_pressure_and_aspm_off(self) -> None:
+        profile = load_yaml(TUNING_DIR / "d5820_dual_b65.yml")["os_tuning"]
+        assert profile["kernel"]["sysctl"]["vm.vfs_cache_pressure"] == 50
+        assert "pcie_aspm=off" in profile["kernel"]["cmdline"]
+        assert "pcie_aspm.policy=performance" not in profile["kernel"]["cmdline"]
 
 
 class UnifiedMemoryProfileContractTests(unittest.TestCase):

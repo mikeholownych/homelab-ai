@@ -2,7 +2,7 @@
 schema_version: "1.0.0"
 profile_name: d5820_dual_b65
 state: accepted
-revision: "r2"
+revision: "r3"
 description: >-
   Validated performance tuning profile for Dell Precision 5820 Tower with dual
   Intel Arc Pro B65 GPUs. Establishes fixed performance CPU governor, performance
@@ -46,12 +46,13 @@ os_tuning:
   kernel:
     sysctl:
       vm.swappiness: 1
+      vm.vfs_cache_pressure: 50
       vm.dirty_ratio: 10
       vm.dirty_background_ratio: 5
       vm.zone_reclaim_mode: 0
     cmdline:
       - "transparent_hugepage=always"
-      - "pcie_aspm.policy=performance"
+      - "pcie_aspm=off"
     expected_release: null
   pcie:
     validate_rebar: true

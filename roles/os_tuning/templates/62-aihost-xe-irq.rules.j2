@@ -1,0 +1,3 @@
+# Managed by Ansible (os_tuning role). Reapply Xe GPU MSI IRQ affinity when an
+# Intel Arc Pro B65 PCI function is added or changes.
+ACTION=="add|change", SUBSYSTEM=="pci", ATTR{vendor}=="0x8086", ATTR{device}=="0xe222", TAG+="systemd", ENV{SYSTEMD_WANTS}+="aihost-xe-irq-affinity.service"

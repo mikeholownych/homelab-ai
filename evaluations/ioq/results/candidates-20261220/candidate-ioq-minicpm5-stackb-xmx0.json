@@ -1,0 +1,48 @@
+{
+  "authorization": {
+    "mode": "recommendation_only",
+    "requires_cais_grant": true,
+    "requires_offline_signature": true
+  },
+  "baseline_release_manifest_digest": "9a0a0cff844a3768335167bc1dc63f4cd391d017d3afd688e4633225f3c91723",
+  "baseline_spec_digest": "c07033e821aa11f068aa7953d51c16fcca18971664f79cfb7f1d907e59372bbd",
+  "candidate_id": "ioq-minicpm5-stackb-xmx0-5de821ab04ec",
+  "created_at": "2026-12-20T16:03:04Z",
+  "hypothesis": "Evaluate the SYCL research image localhost/sycl-research/llama@sha256:6cd97c37... with GGML_SYCL_ENABLE_XMX_ESIMD=0 as a candidate worker on b0-live-minicpm5-gpu0 to test >32768-context stability and tok/s trade-off before any production promotion.",
+  "mutation": {
+    "candidate_worker_id": "candidate-minicpm5-stackb",
+    "env": {
+      "GGML_SYCL_ENABLE_XMX_ESIMD": "0"
+    },
+    "evaluation_focus": [
+      ">32768-context stability",
+      "tok/s trade-off"
+    ],
+    "image_ref": "localhost/sycl-research/llama@sha256:6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9",
+    "requires_cais_grant": true,
+    "requires_operator_review": true,
+    "worker_unit": "aihost-llama-candidate-stackb.service"
+  },
+  "objective_metrics": {
+    "accepted_task_efficiency": 0.095635,
+    "cais_pass_rate": 0.884298,
+    "energy_ratio": 1.722846,
+    "retry_penalty": 0.115702,
+    "thermal_delta_c": 7.0,
+    "wall_clock_p95_ms": 43784.022
+  },
+  "rollback_mutation": {
+    "action": "remove_candidate_worker",
+    "candidate_worker_id": "candidate-minicpm5-stackb",
+    "remove_env": [
+      "GGML_SYCL_ENABLE_XMX_ESIMD"
+    ],
+    "restore_image_ref": "ghcr.io/ggml-org/llama.cpp@sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
+    "restore_worker_unit": "aihost-llama-gpu0.service"
+  },
+  "schema_version": "1.0.0",
+  "subsystem": "engine_flags",
+  "target_host": "ai-5820-01",
+  "target_pool": "minicpm5",
+  "target_worker_id": "b0-live-minicpm5-gpu0"
+}

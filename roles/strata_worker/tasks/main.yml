@@ -41,6 +41,7 @@
       data_dir: "{{ strata_worker_data_dir }}"
       log_dir: "{{ strata_worker_log_dir }}"
       service_name: "{{ strata_worker_service_name }}"
+      cpuset_cpus: "{{ strata_worker_cpuset_cpus | default('') }}"
       host: "{{ strata_worker_host }}"
       port: "{{ strata_worker_port }}"
       start_timeout: "{{ strata_worker_start_timeout }}"

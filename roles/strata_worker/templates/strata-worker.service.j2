@@ -8,6 +8,9 @@ StartLimitBurst=3
 [Service]
 OOMScoreAdjust=300
 MemoryMax=80%
+{% if strata_worker_instance.cpuset_cpus is defined and strata_worker_instance.cpuset_cpus %}
+CPUAffinity={{ strata_worker_instance.cpuset_cpus | replace(',', ' ') }}
+{% endif %}
 Type=simple
 User=root
 Group=root

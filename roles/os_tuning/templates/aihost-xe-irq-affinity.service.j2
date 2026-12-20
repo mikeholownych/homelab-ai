@@ -1,0 +1,12 @@
+[Unit]
+Description=Pin Intel Xe GPU MSI IRQs to isolated CPU cores
+After=multi-user.target
+ConditionPathExists=/proc/interrupts
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart={{ os_tuning_xe_irq_pin_helper_path }}{% for index, cpus in os_tuning_xe_irq_affinity_map | dictsort %} --map {{ index }}={{ cpus }}{% endfor %}
+
+[Install]
+WantedBy=multi-user.target

@@ -57,7 +57,7 @@ The production fleet is converged to a release-aware pinned serving stack:
   - On Ubuntu 24.04: Intel Compute Runtime + Level Zero loader/runtime (`libze-intel-gpu1`), fail-closed before mutation.
   - MS-S1 runs the ROCm/Strix Halo stack for HRX Loom; prior Gufo and Vulkan workers are retired.
 - **Primary Serving Architecture**:
-  - **ai-5820-01 GPU 0 — MiniCPM5 Pool**: containerized `llama.cpp` SYCL worker `b0-live-minicpm5-gpu0` serving `MiniCPM5-15B-A2.5B-Q8_0` on `127.0.0.1:8002` (131072 total `--ctx-size` over 2 slots; served/gateway context envelope 65536, concurrency 2, reasoning budget 4096).
+  - **ai-5820-01 GPU 0 — MiniCPM5 Pool**: containerized `llama.cpp` SYCL worker `b0-live-minicpm5-gpu0` serving `MiniCPM5-15B-A2.5B-Q8_0` on `127.0.0.1:8002` (65536 total `--ctx-size` over 2 slots = 32768/slot; served/gateway context envelope 65536, concurrency 2, reasoning budget 4096).
   - **ai-5820-01 GPU 1 — Deep Pool**: Strata worker `b0-live-strata-deep-worker` serving `qwen3.8-flash-next-coder-iq1_m` on `127.0.0.1:8001` (65536 context, concurrency 1, reasoning budget 4096).
   - **MS-S1 — Loom Pool**: exclusive HRX Loom worker `ms-s1-hrx-loom-qwen4` serving `Qwen/Qwen4-35B-A3B` on the integrated GPU at loopback `127.0.0.1:18080` behind `https://10.0.8.6:8443` (advertised context 1048576; release-bound served context envelope 131072, concurrency 64, reasoning budget 4096). The 5820 gateway exposes this as peer worker `ms-s1-hrx-loom-qwen4-peer`.
   - **Retired engines**: `vLLM` XPU, Gufo, `llama.cpp` HIP, and `llama.cpp` Vulkan workers are stopped/retired rollback-only records and are never active production routes.

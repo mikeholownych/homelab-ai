@@ -1,0 +1,85 @@
+---
+# Xeon W-2123 zero-risk IRQ steering for the dual Arc Pro B65 host. The systemd
+# oneshot applies the BDF-ordered CPU map at boot and when re-triggered; the
+# udev rule re-wants the service on Xe PCI add/change.
+- name: Install Intel Xe IRQ affinity helper
+  ansible.builtin.copy:
+    src: pin_xe_irq_affinity.py
+    dest: "{{ os_tuning_xe_irq_pin_helper_path }}"
+    owner: root
+    group: root
+    mode: "0755"
+  when: os_tuning_xe_irq_affinity_enabled | bool
+  register: os_tuning_xe_irq_helper
+  tags: [tuning, irq]
+
+- name: Render Intel Xe IRQ affinity service
+  ansible.builtin.template:
+    src: aihost-xe-irq-affinity.service.j2
+    dest: "{{ os_tuning_xe_irq_service_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - not ansible_check_mode
+    - os_tuning_apply_mutations | bool
+    - os_tuning_xe_irq_affinity_enabled | bool
+    - os_tuning_xe_irq_affinity_map | length > 0
+  register: os_tuning_xe_irq_service
+  notify: Reload systemd units for tuning
+  tags: [tuning, irq]
+
+- name: Render Intel Xe IRQ affinity udev rule
+  ansible.builtin.template:
+    src: 62-aihost-xe-irq.rules.j2
+    dest: "{{ os_tuning_xe_irq_udev_rules_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - not ansible_check_mode
+    - os_tuning_apply_mutations | bool
+    - os_tuning_xe_irq_affinity_enabled | bool
+    - os_tuning_xe_irq_affinity_map | length > 0
+  register: os_tuning_xe_irq_udev_rule
+  notify: Reload udev rules for tuning
+  tags: [tuning, irq]
+
+- name: Remove Intel Xe IRQ affinity service when disabled
+  ansible.builtin.file:
+    path: "{{ os_tuning_xe_irq_service_path }}"
+    state: absent
+  when:
+    - not ansible_check_mode
+    - os_tuning_apply_mutations | bool
+    - not (os_tuning_xe_irq_affinity_enabled | bool) or os_tuning_xe_irq_affinity_map | length == 0
+  register: os_tuning_xe_irq_service_removed
+  notify: Reload systemd units for tuning
+  tags: [tuning, irq]
+
+- name: Remove Intel Xe IRQ affinity udev rule when disabled
+  ansible.builtin.file:
+    path: "{{ os_tuning_xe_irq_udev_rules_path }}"
+    state: absent
+  when:
+    - not ansible_check_mode
+    - os_tuning_apply_mutations | bool
+    - not (os_tuning_xe_irq_affinity_enabled | bool) or os_tuning_xe_irq_affinity_map | length == 0
+  register: os_tuning_xe_irq_udev_rule_removed
+  notify: Reload udev rules for tuning
+  tags: [tuning, irq]
+
+- name: Enable and start Intel Xe IRQ affinity service
+  ansible.builtin.systemd_service:
+    name: aihost-xe-irq-affinity.service
+    enabled: true
+    state: >-
+      {{ 'restarted' if (os_tuning_xe_irq_service.changed | default(false)
+         or os_tuning_xe_irq_helper.changed | default(false)) else 'started' }}
+    daemon_reload: true
+  when:
+    - not ansible_check_mode
+    - os_tuning_apply_mutations | bool
+    - os_tuning_xe_irq_affinity_enabled | bool
+    - os_tuning_xe_irq_affinity_map | length > 0
+  tags: [tuning, irq]
