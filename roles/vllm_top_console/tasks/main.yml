@@ -1,6 +1,11 @@
 ---
 - name: Build the vllm-top release binary on the controller
-  ansible.builtin.command: cargo build --release --locked
+  ansible.builtin.command:
+    argv:
+      - "{{ vllm_top_console_cargo_bin }}"
+      - build
+      - --release
+      - --locked
   delegate_to: localhost
   become: false
   changed_when: false

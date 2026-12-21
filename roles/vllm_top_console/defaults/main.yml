@@ -5,6 +5,7 @@
 vllm_top_console_enabled: false
 vllm_top_console_fleet: false
 vllm_top_console_binary_src: "{{ playbook_dir }}/../vllm-top/target/release/vllm-top"
+vllm_top_console_cargo_bin: "{{ (lookup('ansible.builtin.env', 'HOME') or '/home/' ~ vllm_top_console_user) }}/.cargo/bin/cargo"
 vllm_top_console_binary_dest: /usr/local/bin/vllm-top
 vllm_top_console_user: mike
 vllm_top_console_user_config: "/home/{{ vllm_top_console_user }}/.config/vllm-top/config.toml"
