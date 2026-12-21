@@ -1094,7 +1094,8 @@ llama_cpp_container_candidate_profiles:
       served_name: Ornith-1.5-35B-Q4_K_M
       context: 65536
       cpuset_cpus: "0,1,4,5"
-      args: ["-ngl", "99", "--jinja", "-fa", "on", "-b", "4096", "-ub", "2048", "--metrics",
+      args: ["-ngl", "99", "--jinja", "-fa", "on", "--reasoning-format", "deepseek",
+             "-b", "4096", "-ub", "2048", "--metrics",
              "--lazy-mode", "on", "--spec-type", "none",
              "--temp", "0.6", "--top-p", "0.95", "--top-k", "20",
              "--device", "SYCL0", "--parallel", "1"]
