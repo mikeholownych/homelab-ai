@@ -21,7 +21,7 @@ def _hash(value: Any) -> str:
 class _SessionTiers:
     """Track the highest successful auto tier per client and conversation."""
 
-    ranks = {"minicpm5": 0, "deep": 1, "loom": 2}
+    ranks = {"ornith15": 0, "minicpm5": 0, "deep": 1, "loom": 2}
 
     def __init__(self) -> None:
         self.cache = StateCache("tiers", 512)

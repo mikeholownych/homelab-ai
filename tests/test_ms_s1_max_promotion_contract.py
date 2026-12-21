@@ -171,11 +171,11 @@ def test_5820_routes_to_the_remote_ms_s1_loom_worker_and_keeps_hip_stopped():
 
     workers = {w["worker_id"]: w for w in hv["orchestrator_gateway_workers"]}
     assert set(workers) == {
-        "b0-live-vllm-worker1", "b0-live-strata-deep-worker", "b0-live-minicpm5-gpu0",
+        "b0-live-vllm-worker1", "b0-live-strata-deep-worker", "b0-live-ornith15-gpu0",
         "ms-s1-hip-qwen38-27b", "ms-s1-hrx-loom-qwen4-peer",
     }
-    assert workers["b0-live-minicpm5-gpu0"]["pool"] == "minicpm5"
-    assert workers["b0-live-minicpm5-gpu0"]["endpoint"] == "http://127.0.0.1:8002"
+    assert workers["b0-live-ornith15-gpu0"]["pool"] == "ornith15"
+    assert workers["b0-live-ornith15-gpu0"]["endpoint"] == "http://127.0.0.1:8002"
     assert workers["b0-live-vllm-worker1"]["state"] == "stopped"
     assert workers["b0-live-vllm-worker1"]["pool"] == "lead"
     assert workers["b0-live-vllm-worker1"]["endpoint"] == "http://127.0.0.1:8000"
@@ -207,7 +207,7 @@ def test_5820_engineering_auto_fast_first_across_peers():
     routes = {r["id"]: r for r in hv["orchestrator_gateway_routes"]}
     auto = routes["engineering-auto"]
     assert auto["match"] == {"model": ["engineering/auto"]}
-    assert auto["pool"] == "minicpm5"
+    assert auto["pool"] == "ornith15"
     assert auto["fallback"] == ["loom", "deep"]
     assert auto["max_queue_wait_ms"] == 100
     assert auto.get("fallback_on_saturation") is True
@@ -219,7 +219,7 @@ def test_5820_engineering_auto_fast_first_across_peers():
         assert name in aliases
     assert "engineering/interactive-rocm" not in aliases
     assert hv["orchestrator_gateway_pool_quality_weights"] == {
-        "loom": 2.0, "deep": 3.0, "minicpm5": 2.0,
+        "loom": 2.0, "deep": 3.0, "ornith15": 2.0,
     }
 
 

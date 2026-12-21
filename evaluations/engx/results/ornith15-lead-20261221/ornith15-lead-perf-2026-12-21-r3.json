@@ -1,0 +1,69 @@
+{
+  "measured_at": "2026-12-21T06:53:29.077001+00:00",
+  "model": "candidate/ornith15-lead",
+  "base_url": "https://10.0.8.5:8443",
+  "prompt_chars": 6299,
+  "requests": [
+    {
+      "trial": 0,
+      "started_at": "2026-12-21T06:53:24.872082+00:00",
+      "http_status": 200,
+      "seconds": 2.508,
+      "finish": "length",
+      "served_model": "Ornith-1.5-35B-Q4_K_M",
+      "termination": "output_limit",
+      "usage": {
+        "completion_tokens": 128,
+        "prompt_tokens": 1412,
+        "total_tokens": 1540,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "prompt_n": 1412,
+        "prompt_ms": 841.581,
+        "prompt_per_second": 1677.7945319583023,
+        "predicted_n": 128,
+        "predicted_ms": 1624.58,
+        "predicted_per_second": 78.17405113937141,
+        "cache_n": 0,
+        "total_ms": null
+      },
+      "prefill_tok_per_s": 1677.7945319583023,
+      "decode_tok_per_s": 78.17405113937141
+    },
+    {
+      "trial": 1,
+      "started_at": "2026-12-21T06:53:27.379992+00:00",
+      "http_status": 200,
+      "seconds": 1.697,
+      "finish": "length",
+      "served_model": "Ornith-1.5-35B-Q4_K_M",
+      "termination": "output_limit",
+      "usage": {
+        "completion_tokens": 128,
+        "prompt_tokens": 1412,
+        "total_tokens": 1540,
+        "prompt_tokens_details": {
+          "cached_tokens": 1408
+        }
+      },
+      "timings": {
+        "prompt_n": 4,
+        "prompt_ms": 58.067,
+        "prompt_per_second": 68.88594210136566,
+        "predicted_n": 128,
+        "predicted_ms": 1620.352,
+        "predicted_per_second": 78.37803144008215,
+        "cache_n": 1408,
+        "total_ms": null
+      },
+      "prefill_tok_per_s": 68.88594210136566,
+      "decode_tok_per_s": 78.37803144008215
+    }
+  ],
+  "prefill_tok_per_s": 1677.7945319583023,
+  "decode_tok_per_s": 78.37803144008215,
+  "note": "Engine-reported timings from the non-streaming candidate alias response; response cache bypassed."
+}

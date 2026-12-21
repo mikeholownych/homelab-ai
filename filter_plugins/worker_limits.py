@@ -35,7 +35,7 @@ def valid_worker_limits(host: str, values: dict[str, Any]) -> bool:
             if (
                 len(workers) != 2
                 or previous.get("state") != "stopped"
-                or previous.get("worker_id") != "b0-live-minicpm5-gpu0"
+                or previous.get("worker_id") not in {"b0-live-ornith15-gpu0", "b0-live-minicpm5-gpu0"}
                 or not any(
                     r["worker_id"] == previous["worker_id"]
                     and r.get("state") == "stopped"
@@ -114,8 +114,8 @@ def pins_match_routes(pins: dict[str, str], routes: list[dict]) -> bool:
     for key, value in pins.items():
         if key == "llama_cpp_container_digest":
             if (
-                active.get("b0-live-minicpm5-gpu0", {}).get("runtime_image_digest")
-                != value
+                (active.get("b0-live-ornith15-gpu0") or active.get("b0-live-minicpm5-gpu0") or {})
+                .get("runtime_image_digest") != value
             ):
                 return False
         elif key == "strata_worker_cli_sha256":

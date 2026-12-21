@@ -56,7 +56,7 @@ validation_required_units:
 # Reconciliation runs hourly from the controller (roles/reconcile_controller); the appliance holds no CA key.
 validation_reconcile_stamp: /var/lib/local-ai/evidence/reconcile-last.json
 validation_vault_config: /etc/aihost/vault/platform-credentials.json
-validation_inference_workers: [b0-live-minicpm5-gpu0, b0-live-strata-deep-worker]
+validation_inference_workers: [b0-live-ornith15-gpu0, b0-live-strata-deep-worker]
 validation_gateway_evidence: /var/lib/aihost-gateway/evidence-chain.jsonl
 validation_gpu_stack_gate: true
 
@@ -178,8 +178,8 @@ vllm_xpu_workers:
 # GPU 1 runs llama.cpp (SYCL) instead of a second vLLM worker: measured 4x faster decode on
 # the same model (76-79 vs ~18 tok/s) with warm prompt-cache reuse; vLLM has been retired on this host.
 llama_cpp_container_enabled: true
-llama_cpp_container_image: ghcr.io/ggml-org/llama.cpp
-llama_cpp_container_digest: sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68
+llama_cpp_container_image: localhost/sycl-research/llama
+llama_cpp_container_digest: sha256:6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9
 # Retired vLLM worker2 config plus the manual dual-worker experiment configs; all embed API keys.
 llama_cpp_container_retired_paths:
   - /etc/local-ai/vllm/worker2
@@ -187,25 +187,25 @@ llama_cpp_container_retired_paths:
   - /etc/local-ai/t5820-dual-worker-attempt2
 llama_cpp_container_workers:
   worker1:
-    worker_id: b0-live-minicpm5-gpu0
+    worker_id: b0-live-ornith15-gpu0
     service_name: aihost-llama-gpu0.service
-    container_name: llama-minicpm5-gpu0
+    container_name: llama-ornith15-gpu0
     gpu: 0
     oneapi_device_selector: level_zero:0
     port: 8002
-    config_dir: /etc/local-ai/llama/minicpm5-gpu0
-    model_file: minicpm5-15b-a2.5b-q8_0/MiniCPM5-15B-A2.5B-Q8_0.gguf
+    config_dir: /etc/local-ai/llama/ornith15-gpu0
+    model_file: ornith-1.5-35b-a3b/Ornith-1.5-35B-Q4_K_M.gguf
     artifact_file_sha256:
-      - ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03
-    served_name: MiniCPM5-15B-A2.5B-Q8_0
-    # 65536 total / 2 slots = 32768 per slot, matching the gateway envelope and
-    # avoiding the 64k+ SYCL FLASH_ATTN_EXT crash shape.
+      - 42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f
+    image_ref: localhost/sycl-research/llama@sha256:6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9
+    env: {GGML_SYCL_ENABLE_XMX_ESIMD: 0}
+    served_name: Ornith-1.5-35B-Q4_K_M
     context: 65536
     cpuset_cpus: "0,1,4,5"
-    image_ref: ghcr.io/ggml-org/llama.cpp@sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68
     reasoning_budget: 4096
-    args: ["-ngl", "99", "--jinja", "-fa", "on", "-b", "4096", "-ub", "2048", "--metrics",
-           "--lazy-mode", "on", "--cache-ram", "8192", "--device", "SYCL0", "--parallel", "2"]
+    args: ["-ngl", "99", "--jinja", "-fa", "on", "--reasoning-format", "deepseek", "--spec-type", "none",
+           "--temp", "0.6", "--top-p", "0.95", "--top-k", "20", "-b", "4096", "-ub", "2048", "--metrics",
+           "--lazy-mode", "on", "--device", "SYCL0", "--parallel", "1"]
 # GPU 1 has no llama.cpp worker definition; aihost-strata-worker.service owns port 8001.
 
 # Measured engine cutover (2026-12-05 bake-off, research/capability-mix/evidence/20261205T055900Z):
@@ -309,7 +309,7 @@ strata_worker_start_timeout: 900
 strata_worker_artifact_file_sha256:
   - e11083ba855e7666b48ea3f2db6a9c3a20c18751a012cc24f948de91b7087fad
   - 316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113
-# The scalar profile is authoritative. GPU 0 and port 8002 belong to MiniCPM5.
+# The scalar profile is authoritative. GPU 0 and port 8002 belong to Ornith15.
 strata_worker_retired_units: [aihost-llama-worker2.service]
 strata_worker_retired_unit_files: [/etc/systemd/system/aihost-llama-worker2.service]
 
@@ -342,8 +342,8 @@ vllm_top_console_fleet_hosts:
     token_file: "/etc/local-ai/orchestrator/clients/ai-5820-01/operator.token"
     gpu_kind: intel-slots
     workers:
-      - id: b0-live-minicpm5-gpu0
-        name: "MiniCPM5 llama.cpp SYCL"
+      - id: b0-live-ornith15-gpu0
+        name: "Ornith 1.5 llama.cpp SYCL"
         gpu: 0
       - id: b0-live-strata-deep-worker
         name: "Strata Deep"
@@ -394,10 +394,10 @@ inference_policy_gateway_client_cidrs: [10.0.8.95/32, 10.0.8.6/32, 10.0.8.2/32]
 inference_policy_enabled: true
 inference_origin_retire_onhost_tools: true
 orchestrator_gateway_auto_context_limit: 131072
-orchestrator_gateway_release_id: t5820-gateway-sha256-007d4d7afdba261167f096a44b68ac698c21a00187db1d5e54e82bdb4b68c228
+orchestrator_gateway_release_id: t5820-gateway-sha256-bfc068357e0029daed2366a4b125cc0c9354ea9dc1e6dc2a0d89288182d77631
 orchestrator_gateway_release_dir: >-
-  /var/lib/aihost/releases/t5820-gateway-sha256-007d4d7afdba261167f096a44b68ac698c21a00187db1d5e54e82bdb4b68c228
-# Two MiniCPM5 slots, one deep slot, and 64 Loom peer slots, with 32 queued requests in each active pool.
+  /var/lib/aihost/releases/t5820-gateway-sha256-bfc068357e0029daed2366a4b125cc0c9354ea9dc1e6dc2a0d89288182d77631
+# One Ornith15 slot, one deep slot, and 64 Loom peer slots, with 32 queued requests in each active pool.
 orchestrator_gateway_http_dispatch_limit: 163
 orchestrator_gateway_http_client_dispatch_limit: 163
 orchestrator_gateway_http_connection_limit: 163
@@ -515,7 +515,37 @@ orchestrator_gateway_capability_evidence:
       result: pass
       evidence_id: qualify-contract-qwen36-reasoning-on-pinned-2026-10-09
       date: "2026-10-09"
-# Model routing. MiniCPM5 has an explicit GPU 0 alias; lead uses MS-S1 Loom and deep uses GPU 1 Strata.
+  # Production promotion (2026-12-21) of Ornith 1.5 35B-A3B Q4_K_M on GPU 0/8002 (b0-live-ornith15-gpu0).
+  # Cache-bypassed tools/parallel/structured/streaming passed 3/3 plus 20/20 Nexus replays; streaming reasoning
+  # control passed (off reasoning_chars=0 vs low reasoning_chars=396). output_contract_compliance remains fail:
+  # plain_line computed ARRIVAL=13:25 (wrong; expected 12:25) and file_blocks inserted a blank line after the
+  # `### FILE: clamp.py` header; strict contract-requiring task classes route to engineering/deep (GPU 1 Strata).
+  "sha256:42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f":
+    tools:
+      result: pass
+      evidence_id: qualify-tools-ornith15-lead-bounded-4096-2026-12-21-5f9064f14ff240b6b29ab3b97b1709d4
+      date: "2026-12-21"
+    parallel_tool_calls:
+      result: pass
+      evidence_id: qualify-tools-ornith15-lead-bounded-4096-2026-12-21-5f9064f14ff240b6b29ab3b97b1709d4
+      date: "2026-12-21"
+    structured_output:
+      result: pass
+      evidence_id: qualify-tools-ornith15-lead-bounded-4096-2026-12-21-5f9064f14ff240b6b29ab3b97b1709d4
+      date: "2026-12-21"
+    streaming:
+      result: pass
+      evidence_id: qualify-tools-ornith15-lead-bounded-4096-2026-12-21-5f9064f14ff240b6b29ab3b97b1709d4
+      date: "2026-12-21"
+    reasoning_controllable:
+      result: pass
+      evidence_id: reasoning-profile-probe-ornith15-2026-12-21-r3
+      date: "2026-12-21"
+    output_contract_compliance:
+      result: fail
+      evidence_id: qualify-contract-ornith15-lead-bounded-4096-2026-12-21-878a3e9cff6d40bba98901ba35d1ebf3
+      date: "2026-12-21"
+# Model routing. Ornith15 has an explicit GPU 0 alias; lead uses MS-S1 Loom and deep uses GPU 1 Strata.
 # Aliases bypass the rules.
 # Every route carries a finite output policy (Design 02 L2/L3): requests without max_tokens are bounded by it.
 # R3: a client's retry (X-AIHost-Attempt >= 2) or a request after a reported failure escalates to deep.
@@ -536,11 +566,11 @@ orchestrator_gateway_routes:
   - id: engineering-auto-prefill
     match: {model: [engineering/auto], min_prompt_tokens: 16001, max_prompt_tokens: 32768}
     pool: loom
-    fallback: [minicpm5, deep]
+    fallback: [ornith15, deep]
     fallback_on_saturation: true
     max_queue_wait_ms: 100
     reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}
-  # >32768 tokens never advertises minicpm5: its SYCL FLASH_ATTN_EXT path crashes under long prompts.
+  # Mid-length prompts stay on Loom; GPU 0 handles the default engineering/auto pool.
   - id: engineering-auto-mid
     match: {model: [engineering/auto], min_prompt_tokens: 32769, max_prompt_tokens: 48000}
     pool: loom
@@ -550,7 +580,7 @@ orchestrator_gateway_routes:
     reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}
   - id: engineering-auto
     match: {model: [engineering/auto]}
-    pool: minicpm5
+    pool: ornith15
     fallback: [loom, deep]
     fallback_on_saturation: true
     max_queue_wait_ms: 100
@@ -586,9 +616,9 @@ orchestrator_gateway_routes:
     pool: deep
     fallback: [loom]
     reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}
-  - id: minicpm5
-    match: {model: [engineering/minicpm5]}
-    pool: minicpm5
+  - id: ornith15
+    match: {model: [engineering/ornith15]}
+    pool: ornith15
     fallback: []
     reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}
   - id: default
@@ -603,8 +633,8 @@ orchestrator_gateway_model_aliases:
   engineering/lead: {pool: loom, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
   engineering/deep: {pool: deep, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
   engineering/reason: {pool: deep, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
-  engineering/minicpm5: {pool: minicpm5, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
-  engineering/fast: {pool: minicpm5, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
+  engineering/ornith15: {pool: ornith15, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
+  engineering/fast: {pool: ornith15, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
   # Explicit production route to MS-S1's single-GPU HRX Loom/Qwen4 worker; auto routing remains benchmark-governed.
   engineering/qwen4-loom: {pool: loom, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
   engineering/long: {pool: loom, reasoning: {mode: "off", answer_allowance: 8192}}
@@ -617,7 +647,7 @@ orchestrator_gateway_model_aliases:
 orchestrator_gateway_pool_quality_weights:
   loom: 2.0
   deep: 3.0
-  minicpm5: 2.0
+  ornith15: 2.0
 # R6 per-client identity. Existing tokens are kept (legacy_token_file) so current clients keep working.
 # Every client token below is a Vault record (roles/vault_platform_credentials); rotate through Vault.
 orchestrator_gateway_vault_managed_clients: [nexus, opencode, operator, qualification, ansible-admin]
@@ -769,31 +799,32 @@ orchestrator_gateway_workers:
     valid_until: "2027-02-18T15:34:57+00:00"
     status: qualified
     endpoint: https://10.0.8.6:8443
-  - worker_id: b0-live-minicpm5-gpu0
-    credential_name: worker-minicpm5-gpu0-token
-    credential_source: /etc/local-ai/llama/minicpm5-gpu0/worker-api-key
-    token_file: worker-minicpm5-gpu0-token
-    pool: minicpm5
+  - worker_id: b0-live-ornith15-gpu0
+    credential_name: worker-ornith15-gpu0-token
+    credential_source: /etc/local-ai/llama/ornith15-gpu0/worker-api-key
+    token_file: worker-ornith15-gpu0-token
+    pool: ornith15
     engine: llama.cpp
     reasoning_budget: 4096
     port: 8002
-    public_model_id: engineering/minicpm5
-    model_id: MiniCPM5-15B-A2.5B-Q8_0
-    revision: hf-9f0e57b2c67d789c4d746ea10090653fa37886c9
-    artifact_digest: sha256:ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03
-    runtime_image_digest: sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68
+    public_model_id: engineering/ornith15
+    model_id: Ornith-1.5-35B-Q4_K_M
+    revision: gguf-42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f
+    artifact_digest: sha256:42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f
+    runtime_image_digest: sha256:6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9
     topology: llama-cpp-sycl
     hardware_class: intel-arc-pro-b65-32g
     gpu_assignment: ["0"]
     capabilities: [navigation, coding, structured_output, tool_call_proposal, review]
-    context_limit: 32768
-    max_concurrency: 2
-    resource_envelope: {expected_vram_gib: 21, vram_limit_gib: 24}
-    # Owner attested 32K after the slot resize. Benchmark cases 2-A and 2-B verify SSE.
-    evidence_ids: [w1211-04-gpu0-config-20261212T151231Z, qualification-b0-live-minicpm5-gpu0-20261212T180222Z,
-                   benchmark-20261212-three-models]
+    context_limit: 65536
+    max_concurrency: 1
+    resource_envelope: {expected_vram_gib: 22, vram_limit_gib: 24}
+    evidence_ids: [ornith15-lead-gguf-digest-20261221,
+                   qualify-tools-ornith15-lead-bounded-4096-2026-12-21-5f9064f14ff240b6b29ab3b97b1709d4,
+                   qualify-contract-ornith15-lead-bounded-4096-2026-12-21-878a3e9cff6d40bba98901ba35d1ebf3,
+                   reasoning-profile-probe-ornith15-2026-12-21-r3]
     registry_version: 1
-    measured_at: "2026-12-12T18:32:23+00:00"
+    measured_at: "2026-12-21T06:53:05+00:00"
     valid_until: "2027-02-18T15:34:57+00:00"
     status: qualified
     endpoint: http://127.0.0.1:8002
@@ -802,6 +833,7 @@ orchestrator_gateway_workers:
 llama_cpp_container_retired_candidate_units:
   - aihost-llama-candidate-flashnext.service
   - aihost-llama-candidate-qwen38.service
+  - aihost-llama-candidate-ornith15-lead.service
 
 # R4 qualification profiles. Revisions below are content-addressed from the host-verified GGUF SHA-256
 # Candidate runs borrow one GPU and are reachable only through a
@@ -810,7 +842,7 @@ llama_cpp_container_retired_candidate_units:
 llama_cpp_container_candidate_profiles:
   qwen36-lead:
     replaces: worker1
-    replaces_gateway_worker_id: b0-live-minicpm5-gpu0
+    replaces_gateway_worker_id: b0-live-ornith15-gpu0
     reasoning_budget: 8192
     worker:
       worker_id: candidate-qwen36-lead
@@ -858,7 +890,7 @@ llama_cpp_container_candidate_profiles:
   # production traffic to it.
   qwen36-stackb:
     replaces: worker1
-    replaces_gateway_worker_id: b0-live-minicpm5-gpu0
+    replaces_gateway_worker_id: b0-live-ornith15-gpu0
     reasoning_budget: 8192
     worker:
       worker_id: candidate-qwen36-stackb
@@ -906,7 +938,7 @@ llama_cpp_container_candidate_profiles:
   # (image_ref pinned, same as worker1) so runtime_image_digest reflects what actually runs.
   qwen38-lead:
     replaces: worker1
-    replaces_gateway_worker_id: b0-live-minicpm5-gpu0
+    replaces_gateway_worker_id: b0-live-ornith15-gpu0
     reasoning_budget: 4096
     worker:
       worker_id: candidate-qwen38-lead
@@ -954,7 +986,7 @@ llama_cpp_container_candidate_profiles:
   # transaction only; do not promote without CAIS engx evidence.
   devstral-small2:
     replaces: worker1
-    replaces_gateway_worker_id: b0-live-minicpm5-gpu0
+    replaces_gateway_worker_id: b0-live-ornith15-gpu0
     reasoning_budget: 0
     worker:
       worker_id: candidate-devstral-small2
@@ -1000,7 +1032,7 @@ llama_cpp_container_candidate_profiles:
 
   glm47-flash:
     replaces: worker1
-    replaces_gateway_worker_id: b0-live-minicpm5-gpu0
+    replaces_gateway_worker_id: b0-live-ornith15-gpu0
     reasoning_budget: 4096
     worker:
       worker_id: candidate-glm47-flash

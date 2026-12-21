@@ -193,7 +193,7 @@ fn failure_line(v: &Value) -> Option<String> {
         .filter(|s| {
             matches!(
                 *s,
-                "b0-live-minicpm5-gpu0"
+                "b0-live-ornith15-gpu0"
                     | "b0-live-strata-deep-worker"
                     | "ms-s1-hrx-loom-qwen4"
                     | "ms-s1-hrx-loom-qwen4-peer"

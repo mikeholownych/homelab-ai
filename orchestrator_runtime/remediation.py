@@ -15,12 +15,13 @@ PEER = "ai-ms-s1-max-01"
 TLS_CERT_RUNBOOK = "gateway-tls-cert-renewal"
 PEER_WORKER_ALIASES = {"ms-s1-hrx-loom-qwen4-peer": "ms-s1-hrx-loom-qwen4"}
 WORKERS = {
+    (PRIMARY, "b0-live-ornith15-gpu0"): "aihost-llama-gpu0.service",
     (PRIMARY, "b0-live-minicpm5-gpu0"): "aihost-llama-gpu0.service",
     (PRIMARY, "b0-live-strata-deep-worker"): "aihost-strata-worker.service",
     (PEER, "ms-s1-hrx-loom-qwen4"): "aihost-hrx-loom.service",
     (PEER, "ms-s1-hrx-loom-qwen4-peer"): "aihost-hrx-loom.service",
 }
-GPUS = {(PRIMARY, "0"): "b0-live-minicpm5-gpu0", (PRIMARY, "1"): "b0-live-strata-deep-worker",
+GPUS = {(PRIMARY, "0"): "b0-live-ornith15-gpu0", (PRIMARY, "1"): "b0-live-strata-deep-worker",
         (PEER, "0"): "ms-s1-hrx-loom-qwen4"}
 CAUSES = {"gpu_driver_fault", "worker_unhealthy", "cert_or_attestation_expiring", "tls_cert_expiring"}
 

@@ -37,7 +37,7 @@ def limits(device: Path) -> dict:
 def slot_counts() -> list[dict] | None:
     # Keep credentials and request content on the worker. Do not follow redirects.
     try:
-        path = Path("/etc/local-ai/llama/minicpm5-gpu0/worker-api-key")
+        path = Path("/etc/local-ai/llama/ornith15-gpu0/worker-api-key")
         try:
             key = path.read_text().strip()
         except PermissionError:

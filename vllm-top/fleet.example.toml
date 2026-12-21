@@ -24,8 +24,8 @@ token_file = "/etc/local-ai/orchestrator/clients/{host}/operator.token"
 gpu_kind = "intel-slots"
 
 [[hosts.workers]]
-id = "worker-minicpm5-gpu0"
-name = "MiniCPM5 llama.cpp SYCL"
+id = "worker-ornith15-gpu0"
+name = "Ornith 1.5 llama.cpp SYCL"
 gpu = 0
 
 [[hosts.workers]]

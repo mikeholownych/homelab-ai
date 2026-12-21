@@ -191,11 +191,11 @@ None.
   ],
   "active_workers": [
     {
-      "worker_id": "b0-live-minicpm5-gpu0",
-      "pool": "minicpm5",
+      "worker_id": "b0-live-ornith15-gpu0",
+      "pool": "ornith15",
       "role": "production",
-      "model_id": "MiniCPM5-15B-A2.5B-Q8_0",
-      "public_model_id": "engineering/minicpm5",
+      "model_id": "Ornith-1.5-35B-Q4_K_M",
+      "public_model_id": "engineering/ornith15",
       "engine": "llama.cpp",
       "context_limit": 65536,
       "max_concurrency": 2
@@ -235,7 +235,7 @@ Retrieves bounded telemetry observations across appliance, worker, and request s
 |---|---|---|---|---|
 | `scope` | string | Optional | Scope level: `appliance`, `worker`, `request`, or `all`. | Defaults to `all` for telemetry clients, or `request` when `request_id` is supplied. |
 | `request_id` | string | Optional | Correlation UUID of a specific request. | Client must own the request. If provided, effective scope is `request`. |
-| `worker_id` | string | Optional | Target worker identifier (e.g., `b0-live-minicpm5-gpu0`). | Must match a registered worker. |
+| `worker_id` | string | Optional | Target worker identifier (e.g., `b0-live-ornith15-gpu0`). | Must match a registered worker. |
 | `model` | string | Optional | Filter requests by public model alias or engine model id. | |
 | `metric` | string | Optional | Filter output to a specific metric name (e.g. `ttft_seconds`). | Must match a cataloged metric name. |
 | `limit` | integer | Optional | Maximum number of request records returned. | Integer between 1 and 100. Default: 10. |
@@ -263,10 +263,10 @@ Provides high-resolution telemetry for individual inference requests, correlated
     {
       "request_id": "c1234567-89ab-cdef-0123-456789abcdef",
       "client_id": "nexus",
-      "worker_id": "b0-live-minicpm5-gpu0",
-      "pool": "minicpm5",
-      "model": "engineering/minicpm5",
-      "model_id": "MiniCPM5-15B-A2.5B-Q8_0",
+      "worker_id": "b0-live-ornith15-gpu0",
+      "pool": "ornith15",
+      "model": "engineering/ornith15",
+      "model_id": "Ornith-1.5-35B-Q4_K_M",
       "artifact_digest": "sha256:d489...665e",
       "stream": true,
       "priority": "interactive",
@@ -306,7 +306,7 @@ Provides high-resolution telemetry for individual inference requests, correlated
 
 Provides worker-level engine stats, cache occupancies, active concurrency, and latency distributions.
 
-`GET /v1/telemetry/inference?scope=worker&worker_id=b0-live-minicpm5-gpu0`
+`GET /v1/telemetry/inference?scope=worker&worker_id=b0-live-ornith15-gpu0`
 
 ```json
 {
@@ -318,12 +318,12 @@ Provides worker-level engine stats, cache occupancies, active concurrency, and l
   "scope": "worker",
   "workers": [
     {
-      "worker_id": "b0-live-minicpm5-gpu0",
-      "pool": "minicpm5",
+      "worker_id": "b0-live-ornith15-gpu0",
+      "pool": "ornith15",
       "role": "production",
-      "model_id": "MiniCPM5-15B-A2.5B-Q8_0",
-      "public_model_id": "engineering/minicpm5",
-      "artifact_digest": "sha256:ae49af3b...",
+      "model_id": "Ornith-1.5-35B-Q4_K_M",
+      "public_model_id": "engineering/ornith15",
+      "artifact_digest": "sha256:42739874...",
       "engine": "llama.cpp",
       "gpu_assignment": [0],
       "status": "ready",
@@ -420,7 +420,7 @@ Provides global gateway admission health, queue depths, and worker fleet availab
       "active_work": 1,
       "dependency_blocked_work": 0,
       "queue_depth_by_pool": {
-        "minicpm5": 0,
+        "ornith15": 0,
         "deep": 0,
         "loom": 0
       }

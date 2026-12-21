@@ -1,0 +1,67 @@
+{
+  "model": "candidate/ornith15-lead",
+  "results": {
+    "plain_line": {
+      "http_status": 200,
+      "finish": "stop",
+      "termination": "stop",
+      "usage": {
+        "completion_tokens": 196,
+        "prompt_tokens": 45,
+        "total_tokens": 241,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "content_chars": 13,
+      "content_preview": "ARRIVAL=13:25",
+      "reasoning_chars": 0,
+      "stream": {
+        "finish": "stop",
+        "usage": {
+          "completion_tokens": 196,
+          "prompt_tokens": 45,
+          "total_tokens": 241,
+          "prompt_tokens_details": {
+            "cached_tokens": 41
+          }
+        },
+        "content_chars": 13,
+        "content_preview": "ARRIVAL=13:25",
+        "reasoning_chars": 293,
+        "reasoning_preview": "Departure: 09:47\nTrip: 2 h 38 min\n\nAdd 2 hours: 09:47 + 2:00 = 11:47\nAdd 38 minutes: 11:47 + 0:38 = 12:85 = 13:25\n\nLet me verify: 47 + 38 = 85 minutes = 1 hour 25 minutes.\n11:47 + 38 min: 47 + 38 = 85, so 85 - 60 = 25, carry 1 hour.\n11 + 1 = 12, plus the 2 hours = 13.\nSo 13:25.\n\nARRIVAL=13:25"
+      }
+    },
+    "file_blocks": {
+      "http_status": 200,
+      "finish": "stop",
+      "termination": "stop",
+      "usage": {
+        "completion_tokens": 222,
+        "prompt_tokens": 59,
+        "total_tokens": 281,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "content_chars": 591,
+      "content_preview": "### FILE: clamp.py\n\n```python\n\"\"\"Utility functions for clamping values to a range.\"\"\"\n\n\ndef clamp(x, lo, hi):\n    \"\"\"Return ``x`` limited to the inclusive range ``[lo, hi]``.\n\n    Args:\n        x: The value to clamp.\n        lo: The lower bound of the range.\n        hi: The upper bound of the range.\n\n    Returns:\n        ``lo`` if ``x`` is below ``lo``, ``hi`` if ``x`` is above ``hi``,\n        otherwise ``x`` itself.\n    \"\"\"\n    if lo > hi:\n        raise ValueError(\"lo must be less than or equal to hi\")\n    if x < lo:\n        return lo\n    if x > hi:\n        return hi\n    return x\n```",
+      "reasoning_chars": 0,
+      "stream": {
+        "finish": "stop",
+        "usage": {
+          "completion_tokens": 222,
+          "prompt_tokens": 59,
+          "total_tokens": 281,
+          "prompt_tokens_details": {
+            "cached_tokens": 55
+          }
+        },
+        "content_chars": 591,
+        "content_preview": "### FILE: clamp.py\n\n```python\n\"\"\"Utility functions for clamping values to a range.\"\"\"\n\n\ndef clamp(x, lo, hi):\n    \"\"\"Return ``x`` limited to the inclusive range ``[lo, hi]``.\n\n    Args:\n        x: The value to clamp.\n        lo: The lower bound of the range.\n        hi: The upper bound of the range.\n\n    Returns:\n        ``lo`` if ``x`` is below ``lo``, ``hi`` if ``x`` is above ``hi``,\n        otherwise ``x`` itself.\n    \"\"\"\n    if lo > hi:\n        raise ValueError(\"lo must be less than or equal to hi\")\n    if x < lo:\n        return lo\n    if x > hi:\n        return hi\n    return x\n```",
+        "reasoning_chars": 201,
+        "reasoning_preview": "The user wants a Python module that defines a clamp function. Let me write it and format the response as requested.\n\nThe function should return x limited to [lo, hi]. I'll write a clean implementation."
+      }
+    }
+  }
+}

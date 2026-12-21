@@ -10,7 +10,7 @@ Select `engineering/interactive` as the model. It is a named routing rule, adver
 `/v1/models` with the intersection of its workers' capabilities and minimum context limits. It may
 use either the Loom or deep model: this is an explicit latency/quality tradeoff, not model equivalence.
 Alternatively, a generic routed request can opt in with `X-Task-Class: interactive-fast`. Explicit
-aliases such as `engineering/lead` (Loom), `engineering/deep`, `engineering/minicpm5`, and
+aliases such as `engineering/lead` (Loom), `engineering/deep`, `engineering/ornith15`, and
 `engineering/lead-reasoning` bypass task rules and retain their existing model and waiting policy.
 
 Both opt-in rules wait at most 100 ms in each candidate pool's admission queue, use loom then deep,

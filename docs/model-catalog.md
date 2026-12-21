@@ -31,7 +31,7 @@ The authoritative machine-readable list, including exact artifact digests, route
 
 | Host / Pool | Worker | Model Identifier | Engine | Quantization | Target | Endpoint | Context / Concurrency / Reasoning | Notes |
 |---|---|---|---|---|---|---|---|---|
-| **ai-5820-01 / minicpm5** | `b0-live-minicpm5-gpu0` | `MiniCPM5-15B-A2.5B-Q8_0` | llama.cpp SYCL | Q8_0 | GPU 0 | `127.0.0.1:8002` | 65536 total `--ctx-size` / 2 × 32768 slots / gateway 32768 / concurrency 2 / reasoning 4096 | Source `openbmb/MiniCPM5-15B-A2.5B-GGUF` rev `9f0e57b2…`; artifact `sha256:ae49af3b…`; aliases `engineering/minicpm5`, `engineering/fast`; `engineering/auto` default pool |
+| **ai-5820-01 / ornith15** | `b0-live-ornith15-gpu0` | `Ornith-1.5-35B-Q4_K_M` | llama.cpp SYCL | Q4_K_M | GPU 0 | `127.0.0.1:8002` | 65536 context / 1 slot / concurrency 1 / reasoning 4096 | Source `ornith-ai/Ornith-1.5-35B-A3B-GGUF` rev `12393612…`; artifact `sha256:42739874…`; aliases `engineering/ornith15`, `engineering/fast`; `engineering/auto` default pool; `output_contract_compliance` verified fail |
 | **ai-5820-01 / deep** | `b0-live-strata-deep-worker` | `qwen3.8-flash-next-coder-iq1_m` | Strata | IQ1_M | GPU 1 | `127.0.0.1:8001` | 65536 / 1 / 4096 | Artifact `sha256:93558718…`; aliases `engineering/deep`, `engineering/reason` |
 | **ai-ms-s1-max-01 / loom** | `ms-s1-hrx-loom-qwen4` (5820 peer `ms-s1-hrx-loom-qwen4-peer`) | `Qwen/Qwen4-35B-A3B` | HRX Loom | Q4_K_M + BF16 mmproj + Q8_0 MTP | MS-S1 integrated GPU | `https://10.0.8.6:8443` (local `127.0.0.1:18080`) | 131072 served (1048576 advertised) / max_concurrency 8 / 4096 | Artifact `sha256:ed973b19…`; aliases `engineering/qwen4-loom`, `engineering/lead`, `engineering/long`, `engineering/lead-reasoning` |
 

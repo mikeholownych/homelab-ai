@@ -1,0 +1,69 @@
+{
+  "measured_at": "2026-12-21T01:21:24.925336+00:00",
+  "model": "candidate/ornith15-lead",
+  "base_url": "https://10.0.8.5:8443",
+  "prompt_chars": 6299,
+  "requests": [
+    {
+      "trial": 0,
+      "started_at": "2026-12-21T01:21:20.797326+00:00",
+      "http_status": 200,
+      "seconds": 2.47,
+      "finish": "stop",
+      "served_model": "Ornith-1.5-35B-Q4_K_M",
+      "termination": "stop",
+      "usage": {
+        "completion_tokens": 123,
+        "prompt_tokens": 1412,
+        "total_tokens": 1535,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "prompt_n": 1412,
+        "prompt_ms": 826.5600000000001,
+        "prompt_per_second": 1708.284939992257,
+        "predicted_n": 123,
+        "predicted_ms": 1558.166,
+        "predicted_per_second": 78.29717757928232,
+        "cache_n": 0,
+        "total_ms": null
+      },
+      "prefill_tok_per_s": 1708.284939992257,
+      "decode_tok_per_s": 78.29717757928232
+    },
+    {
+      "trial": 1,
+      "started_at": "2026-12-21T01:21:23.267471+00:00",
+      "http_status": 200,
+      "seconds": 1.658,
+      "finish": "stop",
+      "served_model": "Ornith-1.5-35B-Q4_K_M",
+      "termination": "stop",
+      "usage": {
+        "completion_tokens": 123,
+        "prompt_tokens": 1412,
+        "total_tokens": 1535,
+        "prompt_tokens_details": {
+          "cached_tokens": 1408
+        }
+      },
+      "timings": {
+        "prompt_n": 4,
+        "prompt_ms": 59.669000000000004,
+        "prompt_per_second": 67.03648460674722,
+        "predicted_n": 123,
+        "predicted_ms": 1578.634,
+        "predicted_per_second": 77.2820045685067,
+        "cache_n": 1408,
+        "total_ms": null
+      },
+      "prefill_tok_per_s": 67.03648460674722,
+      "decode_tok_per_s": 77.2820045685067
+    }
+  ],
+  "prefill_tok_per_s": 1708.284939992257,
+  "decode_tok_per_s": 78.29717757928232,
+  "note": "Engine-reported timings from the non-streaming candidate alias response; response cache bypassed."
+}

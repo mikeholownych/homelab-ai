@@ -255,7 +255,7 @@ fn workers(i: usize, config: &FleetConfig, body: Value, report: &mut Report) {
     let host = &config.hosts[i].name;
     let defs: &[(&str, &str, u8)] = if i == 0 {
         &[
-            ("b0-live-minicpm5-gpu0", "MiniCPM5 llama.cpp SYCL", 0),
+            ("b0-live-ornith15-gpu0", "Ornith 1.5 llama.cpp SYCL", 0),
             ("b0-live-strata-deep-worker", "Strata Deep", 1),
         ]
     } else {
@@ -478,7 +478,7 @@ fn poll(
                 if let Some(w) = report
                     .workers
                     .iter_mut()
-                    .find(|w| w["id"] == "b0-live-minicpm5-gpu0")
+                    .find(|w| w["id"] == "b0-live-ornith15-gpu0")
                 {
                     w["slot_fill"] = body[0]["slots"].clone();
                 }

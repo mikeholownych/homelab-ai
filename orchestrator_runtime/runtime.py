@@ -1383,7 +1383,7 @@ class OrchestratorRuntime:
         # bounded (fail closed). Routing a reasoning requirement to it still needs the engine's declaration or
         # verified evidence; configuration is not proof the model reasons.
         worker_reasons = worker.reasoning_budget is not None or bool(caps.get("reasoning") and caps["reasoning"].available)
-        mini = worker.pool == "minicpm5" and not worker.remote_gateway_worker_id
+        mini = worker.pool in ("ornith15", "minicpm5") and not worker.remote_gateway_worker_id
         fast = mini and (profile == "off" or (profile is None and request.get("reasoning_effort") is None))
         if fast:
             profile = "off"
@@ -1396,7 +1396,7 @@ class OrchestratorRuntime:
             forwarded.setdefault("top_p", 0.80)
             forwarded.setdefault("top_k", 20)
         fmt = forwarded.get("response_format")
-        native_schema = worker.worker_id == "b0-live-minicpm5-gpu0" and worker.engine == "llama.cpp"
+        native_schema = worker.worker_id in {"b0-live-ornith15-gpu0", "b0-live-minicpm5-gpu0"} and worker.engine == "llama.cpp"
         if mini and not native_schema and isinstance(fmt, dict) and fmt.get("type") == "json_schema":
             # Keep the compatibility path for older MiniCPM servers without native grammar support.
             schema = json.dumps(fmt["json_schema"]["schema"], separators=(",", ":"))
@@ -1782,7 +1782,8 @@ class OrchestratorRuntime:
         automatic = public_model == "engineering/auto" and compress is None
         if ((automatic or compress == "true") and not worker_id and cais_requirement is None
                 and not cancel.is_set() and self.router is not None and "engineering/fast" in self.router.alias_specs
-                and (client is None or (client.permits_model("engineering/fast") and client.permits_pool("minicpm5")))):
+                and (client is None or (client.permits_model("engineering/fast") and
+                                        (client.permits_pool("ornith15") or client.permits_pool("minicpm5"))))):
             started = time.monotonic()
             remaining = min(timeout, deadline_ms / 1000) if deadline_ms is not None else timeout
 
@@ -1932,19 +1933,26 @@ class OrchestratorRuntime:
             route: dict[str, Any] = {"rule_id": "pinned", "pool": pinned.pool, "fallback_used": False, "reason": "explicit worker pin"}
             include_candidates = True
         elif self.router is not None:
-            # Fast MiniCPM5 always disables thinking, independent of the eventual route policy.
+            # Fast local GPU 0 inference always disables thinking, independent of the eventual route policy.
             # Reuse even a timeout in this dispatch so admission cannot pay the deadline twice.
-            if (public_model == "engineering/auto" and (client is None or client.permits_pool("minicpm5"))
+            if (public_model == "engineering/auto"
                     and (reasoning_profile == "off" or (reasoning_profile is None and request.get("reasoning_effort") is None))):
-                for candidate in self._eligible("minicpm5", capabilities, None, frozenset(), False, set()):
-                    engine = self.capacity.engines.get(candidate.worker_id)
-                    if isinstance(engine, LlamaCppAdapter) and engine.engine == "llama.cpp" and not candidate.remote_gateway_worker_id:
-                        prompt = self._prepare_prompt(request, candidate, policy, reasoning_profile)
-                        exact = engine.count_prompt(prompt.request)
-                        counts[candidate.worker_id] = exact
-                        if exact is not None:
-                            estimate = exact
-                        break
+                for fast_pool in ("ornith15", "minicpm5"):
+                    if client is not None and not client.permits_pool(fast_pool):
+                        continue
+                    fast_candidates = self._eligible(fast_pool, capabilities, None, frozenset(), False, set())
+                    if not fast_candidates:
+                        continue
+                    for candidate in fast_candidates:
+                        engine = self.capacity.engines.get(candidate.worker_id)
+                        if isinstance(engine, LlamaCppAdapter) and engine.engine == "llama.cpp" and not candidate.remote_gateway_worker_id:
+                            prompt = self._prepare_prompt(request, candidate, policy, reasoning_profile)
+                            exact = engine.count_prompt(prompt.request)
+                            counts[candidate.worker_id] = exact
+                            if exact is not None:
+                                estimate = exact
+                            break
+                    break
             decision = self.router.decide(model=public_model, task_class=task_class, has_tools=bool(request.get("tools")),
                                           prompt_tokens=estimate, attempt=attempt,
                                           reasoning_effort="high" if reasoning_profile == "max" else (

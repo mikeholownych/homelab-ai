@@ -7,7 +7,7 @@ It never sends workload requests to a worker. DRY-RUN by default: it logs what i
 The gateway admin token is read from --token-file and is never printed. Every rung is appended to --evidence as one JSON line.
 
   worker_watchdog.py --base https://10.0.8.5:8443 --ca ~/.config/nexus/t5820-gateway-ca.crt --token-file ~/.config/aihost/watchdog.token \\
-      --host 10.0.8.5 --unit b0-live-minicpm5-gpu0=aihost-llama-gpu0.service --unit b0-live-strata-deep-worker=aihost-strata-worker.service [--apply] [--once]
+      --host 10.0.8.5 --unit b0-live-ornith15-gpu0=aihost-llama-gpu0.service --unit b0-live-strata-deep-worker=aihost-strata-worker.service [--apply] [--once]
 """
 from __future__ import annotations
 

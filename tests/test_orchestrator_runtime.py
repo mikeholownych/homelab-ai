@@ -421,7 +421,7 @@ def test_gateway_peer_preserves_reasoning_separately_from_multiturn_tool_argumen
                                               "message": {"content": "The README describes the project."}}]}).encode()
 
     monkeypatch.setattr(OpenAIProviderAdapter, "_send", send)
-    adapter = OpenAIProviderAdapter("https://peer", "peer-token", "engineering/minicpm5", gateway_peer=True)
+    adapter = OpenAIProviderAdapter("https://peer", "peer-token", "engineering/ornith15", gateway_peer=True)
     adapter.complete({
         "messages": messages,
         "chat_template_kwargs": {"enable_thinking": True},
@@ -648,13 +648,13 @@ def auto_router():
 
 
 @pytest.mark.parametrize("tokens,effort,pools", [
-    (16001, "medium", ("loom", "minicpm5", "deep")),
-    (32768, "medium", ("loom", "minicpm5", "deep")),
+    (16001, "medium", ("loom", "ornith15", "deep")),
+    (32768, "medium", ("loom", "ornith15", "deep")),
     (32769, "medium", ("loom", "deep")),
     (48000, "high", ("deep", "loom")),
     (32769, "high", ("deep", "loom")),
-    (16000, "medium", ("minicpm5", "loom", "deep")),
-    (100, "low", ("minicpm5", "loom", "deep")),
+    (16000, "medium", ("ornith15", "loom", "deep")),
+    (100, "low", ("ornith15", "loom", "deep")),
     (48001, "high", ("loom", "deep")),
     (51000, "low", ("loom", "deep")),
     (100, "high", ("deep", "loom")),
@@ -680,7 +680,7 @@ def _make_auto_runtime(auto_router, tmp_path):
     records = [replace(worker(pool, status="qualified", capabilities=("navigation", "reasoning", "tools", "structured_output")),
                        public_model_id="engineering/qwen4-loom" if pool == "loom" else f"engineering/{pool}",
                        pool=pool, reasoning_budget=4096, context_limit=131072 if pool == "loom" else 65536)
-               for pool in ("minicpm5", "deep", "loom")]
+               for pool in ("ornith15", "deep", "loom")]
     runtime = OrchestratorRuntime(CapabilityRegistry(records),
                                   {w.pool: InMemoryAdapter("ok") for w in records},
                                   EvidenceStore(tmp_path / "events.jsonl"), router=auto_router)
@@ -693,29 +693,29 @@ def test_auto_dispatch_and_limits(auto_runtime):
     assert views["engineering/auto"]["context_length"] == 131072
     assert views["engineering/auto"]["max_model_len"] == 131072
     assert views["engineering/qwen4-loom"]["context_length"] == 131072
-    assert views["engineering/minicpm5"]["context_length"] == 65536
+    assert views["engineering/ornith15"]["context_length"] == 65536
     assert len(views["engineering/auto"]["serving"]) == 3
     request = {"model": "engineering/auto", "messages": [{"role": "user", "content": "code"}]}
     assert runtime.complete(request, reasoning_profile="max")["route"]["worker_id"] == "deep"
     assert runtime.complete(request, reasoning_profile="low")["route"]["worker_id"] == "deep"
     request["messages"][0]["content"] = "separate low-effort session"
-    assert runtime.complete(request, reasoning_profile="low")["route"]["worker_id"] == "minicpm5"
-    runtime.admission.drain("minicpm5")
+    assert runtime.complete(request, reasoning_profile="low")["route"]["worker_id"] == "ornith15"
+    runtime.admission.drain("ornith15")
     assert runtime.complete(request, reasoning_profile="low")["route"]["worker_id"] == "loom"
-    runtime.admission.undrain("minicpm5")
+    runtime.admission.undrain("ornith15")
     request["messages"][0]["content"] = "another session"
     for _ in range(2):
-        ticket = runtime.admission.new_ticket("minicpm5", max_wait_seconds=0.1)
-        runtime.admission.acquire(ticket, lambda: ["minicpm5"])
+        ticket = runtime.admission.new_ticket("ornith15", max_wait_seconds=0.1)
+        runtime.admission.acquire(ticket, lambda: ["ornith15"])
     assert runtime.complete(request, reasoning_profile="low")["route"]["worker_id"] == "loom"
     for _ in range(2):
-        runtime.admission.release("minicpm5", ok=True)
+        runtime.admission.release("ornith15", ok=True)
     from unittest.mock import Mock
     runtime.capacity.engines["loom"] = Mock(count_prompt=Mock(return_value=51000))
     request["messages"][0]["content"] = "abcd " * 51000
     assert runtime.complete(request, reasoning_profile="low")["route"]["worker_id"] == "loom"
     # Compact text can exceed the token threshold even when the character estimate is small.
-    runtime.capacity.engines["minicpm5"] = Mock(count_prompt=Mock(return_value=51000))
+    runtime.capacity.engines["ornith15"] = Mock(count_prompt=Mock(return_value=51000))
     request["messages"][0]["content"] = " a" * 51000
     assert runtime.complete(request, reasoning_profile="low")["route"]["worker_id"] == "loom"
 
@@ -724,18 +724,18 @@ def test_auto_spillover_sticks_without_queueing(auto_runtime, monkeypatch):
     runtime = auto_runtime
     req = {"model": "engineering/auto", "messages": [{"role": "user", "content": "code"}],
            "tools": [{"type": "function", "function": {"name": "lookup"}}]}
-    assert runtime.complete(req, reasoning_profile="low")["headers"]["X-AIHost-Routed-Model"] == "engineering/minicpm5"
+    assert runtime.complete(req, reasoning_profile="low")["headers"]["X-AIHost-Routed-Model"] == "engineering/ornith15"
     for _ in range(2):
-        runtime.admission.acquire(runtime.admission.new_ticket("minicpm5", max_wait_seconds=.1), lambda: ["minicpm5"])
+        runtime.admission.acquire(runtime.admission.new_ticket("ornith15", max_wait_seconds=.1), lambda: ["ornith15"])
     original = runtime.admission.new_ticket
     def ticket(pool, **kwargs):
-        assert pool != "minicpm5"
+        assert pool != "ornith15"
         return original(pool, **kwargs)
     monkeypatch.setattr(runtime.admission, "new_ticket", ticket)
     result = runtime.complete(req, reasoning_profile="low")
     assert result["headers"]["X-AIHost-Route-Reason"] == "slot_spillover"
     for _ in range(2):
-        runtime.admission.release("minicpm5", ok=True)
+        runtime.admission.release("ornith15", ok=True)
     req["messages"].append({"role": "tool", "content": "ok", "tool_call_id": "call1"})
     result = runtime.complete(req, reasoning_profile="low")
     assert result["route"]["pool"] == "loom"
@@ -746,9 +746,9 @@ def test_auto_buffer_and_deep_fallback(auto_runtime):
     req = {"model": "engineering/auto", "messages": [{"role": "user", "content": "code"}],
            "max_completion_tokens": 60000}
     # An oversized reservation alone should neither force a spill nor reject a short turn.
-    assert auto_runtime.complete(req)["route"]["pool"] == "minicpm5"
+    assert auto_runtime.complete(req)["route"]["pool"] == "ornith15"
     req["max_completion_tokens"] = 960000
-    assert auto_runtime.complete(req)["route"]["pool"] == "minicpm5"
+    assert auto_runtime.complete(req)["route"]["pool"] == "ornith15"
     auto_runtime.admission.drain("deep")
     req["max_completion_tokens"] = 256
     assert auto_runtime.complete(req, reasoning_profile="max")["route"]["pool"] == "loom"
@@ -771,10 +771,10 @@ def test_auto_inventory_passes_deployment_schema():
 def test_auto_provider_rejection_reports_selected_worker(auto_runtime):
     from orchestrator_runtime import ProviderError
 
-    auto_runtime.adapters["minicpm5"] = _CapturingAdapter(ProviderError("bad input", status=400, body="bad input"))
+    auto_runtime.adapters["ornith15"] = _CapturingAdapter(ProviderError("bad input", status=400, body="bad input"))
     result = auto_runtime.complete({"model": "engineering/auto", "messages": [{"role": "user", "content": "code"}]})
     assert result["status"] == "rejected"
-    assert result["headers"]["X-AIHost-Routed-Model"] == "engineering/minicpm5"
+    assert result["headers"]["X-AIHost-Routed-Model"] == "engineering/ornith15"
     assert result["headers"]["X-AIHost-Route-Reason"] == "interactive"
 
 
@@ -786,8 +786,8 @@ def test_auto_qualified_minicpm_and_reasoning_peer():
     hosts = Path(__file__).resolve().parents[1] / "inventory/production/host_vars"
     parent = yaml.safe_load((hosts / "ai-5820-01.yml").read_text())
     child = yaml.safe_load((hosts / "ai-ms-s1-max-01.yml").read_text())
-    mini = next(w for w in parent["orchestrator_gateway_workers"] if w["pool"] == "minicpm5")
-    assert mini["status"] == "qualified" and mini["valid_until"] == "2026-12-31T00:00:00+00:00"
+    gpu0 = next(w for w in parent["orchestrator_gateway_workers"] if w["pool"] == "ornith15")
+    assert gpu0["status"] == "qualified" and gpu0["valid_until"] == "2027-02-18T15:34:57+00:00"
     router = Router.from_config(child["orchestrator_gateway_routes"], child["orchestrator_gateway_model_aliases"])
     policy = router.decide(model="engineering/qwen4-loom", task_class=None, has_tools=False, prompt_tokens=52000).policy
     assert policy.mode == "on" and policy.budget == 4096
@@ -868,7 +868,7 @@ def test_auto_calibration_against_observed_short_tokens(auto_runtime):
 
 @pytest.mark.parametrize("effort", [None, "none", "minimal", "low"])
 def test_minicpm_dispatch(auto_runtime, effort):
-    adapter = auto_runtime.adapters["minicpm5"] = _CapturingAdapter()
+    adapter = auto_runtime.adapters["ornith15"] = _CapturingAdapter()
     request = {"model": "engineering/auto", "messages": [{"role": "user", "content": "hi"}]}
     if effort:
         request["reasoning_effort"] = effort
@@ -884,7 +884,7 @@ def test_minicpm_dispatch(auto_runtime, effort):
 
 
 def test_minicpm_dispatch_schema(auto_runtime):
-    adapter = auto_runtime.adapters["minicpm5"] = _CapturingAdapter()
+    adapter = auto_runtime.adapters["ornith15"] = _CapturingAdapter()
     schema = {"type": "object", "required": ["city"]}
     fmt = {"type": "json_schema", "json_schema": {"name": "place", "strict": True, "schema": schema}}
     messages = [{"role": "system", "content": "Extract"}, {"role": "user", "content": "Paris"}]
@@ -900,7 +900,7 @@ def test_minicpm_dispatch_schema(auto_runtime):
 def test_native_schema_and_json_object_pass_through(auto_runtime):
     messages = [{"role": "user", "content": "Paris"}]
     schema = {"type": "json_schema", "json_schema": {"name": "city", "schema": {"type": "object"}}}
-    for pool, fmt in (("deep", schema), ("minicpm5", {"type": "json_object"})):
+    for pool, fmt in (("deep", schema), ("ornith15", {"type": "json_object"})):
         adapter = auto_runtime.adapters[pool] = _CapturingAdapter()
         auto_runtime.complete({"model": f"engineering/{pool}", "messages": messages, "response_format": fmt})
         sent = adapter.seen[0][0]
@@ -938,7 +938,7 @@ def test_inflight_failover(auto_runtime, stream, failure):
     if warm:
         for pool in auto_runtime.adapters:
             auto_runtime.capacity.engines[pool] = Mock(count_prompt=Mock(return_value=51000))
-    first, second = ("loom", "minicpm5") if warm else ("minicpm5", "loom")
+    first, second = ("loom", "ornith15") if warm else ("ornith15", "loom")
     error = ConnectionResetError() if failure == "reset" else ProviderError(
         "unavailable", status=503 if warm else failure, body='{"error":{"code":"pool_unavailable"}}' if warm else "")
     auto_runtime.adapters[first] = _FailoverAdapter(error)
@@ -993,7 +993,7 @@ def test_inflight_failover_respects_remote_prompt_size(auto_runtime):
     result = auto_runtime.complete({"model": "engineering/auto", "messages": [
         {"role": "user", "content": "abcd " * 14000}]})
     assert result["status"] == "blocked" and auto_runtime.adapters["loom"].calls == 1
-    assert not auto_runtime.adapters["minicpm5"].calls and not auto_runtime.adapters["deep"].calls
+    assert not auto_runtime.adapters["ornith15"].calls and not auto_runtime.adapters["deep"].calls
 
 
 @pytest.mark.parametrize("text", ["Traceback (most recent call last): KeyError", "review git diff", "panic: crash"])
@@ -1008,7 +1008,7 @@ def test_auto_intent_session(auto_runtime, text):
     assert second["X-AIHost-Routed-Model"] == "engineering/deep"
     assert second["X-AIHost-Route-Reason"] == "session_sticky"
     req["messages"][0]["content"] = "Separate thread"
-    assert auto_runtime.complete(req)["route"]["pool"] == "minicpm5"
+    assert auto_runtime.complete(req)["route"]["pool"] == "ornith15"
 
 
 def test_auto_intent_upgrade(auto_runtime):
@@ -1027,12 +1027,12 @@ def test_auto_intent_upgrade(auto_runtime):
 def test_auto_intent_fast(auto_runtime):
     req = {"model": "engineering/auto", "messages": [{"role": "user", "content": "extract city"}],
            "response_format": {"type": "json_object"}}
-    assert auto_runtime.complete(req)["route"]["pool"] == "minicpm5"
+    assert auto_runtime.complete(req)["route"]["pool"] == "ornith15"
     req["messages"].append({"role": "tool", "tool_call_id": "t1", "content": "Paris"})
-    assert auto_runtime.complete(req)["route"]["pool"] == "minicpm5"
+    assert auto_runtime.complete(req)["route"]["pool"] == "ornith15"
     explicit = {"model": "engineering/auto", "reasoning_effort": "none",
                 "messages": [{"role": "user", "content": "Traceback"}]}
-    assert auto_runtime.complete(explicit)["route"]["pool"] == "minicpm5"
+    assert auto_runtime.complete(explicit)["route"]["pool"] == "ornith15"
 
 
 def test_auto_intent_cache_bounds():
@@ -1069,18 +1069,18 @@ def test_auto_context_tracks_eligibility(auto_runtime):
     assert ceiling() == 65536
 
 
-def test_slot_pinning_only_on_local_minicpm5(auto_runtime):
+def test_slot_pinning_only_on_local_ornith15(auto_runtime):
     from dataclasses import replace
 
     registry = auto_runtime.registry
-    registry.register(replace(registry.record("minicpm5"), engine="llama.cpp"))
+    registry.register(replace(registry.record("ornith15"), engine="llama.cpp"))
     prefix = [{"role": "system", "content": "help"}, {"role": "user", "content": "start"}]
-    for pool, model in (("minicpm5", "minicpm5"), ("deep", "deep"), ("loom", "qwen4-loom")):
+    for pool, model in (("ornith15", "ornith15"), ("deep", "deep"), ("loom", "qwen4-loom")):
         adapter = auto_runtime.adapters[pool] = _CapturingAdapter()
         for suffix in ([], [{"role": "assistant", "content": "ok"}, {"role": "user", "content": "next"}]):
             auto_runtime.complete({"model": f"engineering/{model}", "messages": prefix + suffix})
         first, second = [entry[0] for entry in adapter.seen]
-        if pool == "minicpm5":
+        if pool == "ornith15":
             assert first["id_slot"] == second["id_slot"] in (0, 1)
             assert first["cache_prompt"] is True
         else:
@@ -1108,8 +1108,8 @@ def test_exact_llama_lru_and_timeout(auto_runtime, monkeypatch):
 
     monkeypatch.setattr(httpx.AsyncClient, "post", post)
     engine = LlamaCppAdapter("http://127.0.0.1:8002")
-    auto_runtime.capacity.engines["minicpm5"] = engine
-    request = {"model": "engineering/minicpm5", "messages": [{"role": "user", "content": "foo()"}]}
+    auto_runtime.capacity.engines["ornith15"] = engine
+    request = {"model": "engineering/ornith15", "messages": [{"role": "user", "content": "foo()"}]}
     assert asyncio.run(engine.count_prompt_async(request)) == 3
     assert auto_runtime.count_tokens(request)["prompt_tokens"] == 3
     assert paths == ["apply-template", "tokenize"]
@@ -1136,9 +1136,9 @@ def test_final_tool_arguments_repaired(auto_runtime, stream):
                     kwargs["on_stream_chunk"]({"choices": [{"delta": {"tool_calls": [delta]}}]})
             return {"content": "", "tool_calls": [call], "provider_finish_reason": "tool_calls"}
 
-    auto_runtime.adapters["minicpm5"] = Broken()
+    auto_runtime.adapters["ornith15"] = Broken()
     chunks = []
-    request = {"model": "engineering/minicpm5", "messages": [{"role": "user", "content": "read"}], "stream": stream}
+    request = {"model": "engineering/ornith15", "messages": [{"role": "user", "content": "read"}], "stream": stream}
     result = auto_runtime.complete(request, on_stream_start=lambda meta: None, on_stream_chunk=chunks.append)
     call = result["response"]["choices"][0]["message"]["tool_calls"][0]
     assert json.loads(call["function"]["arguments"]) == {"x": [1]}
@@ -1154,9 +1154,9 @@ def test_auto_uses_llama_count_before_routing(auto_runtime):
 
     engine = LlamaCppAdapter("http://unused")
     engine.count_prompt = Mock(return_value=3)
-    auto_runtime.capacity.engines["minicpm5"] = engine
+    auto_runtime.capacity.engines["ornith15"] = engine
     request = {"model": "engineering/auto", "messages": [{"role": "user", "content": "123456" * 10000}]}
-    assert auto_runtime.complete(request)["route"]["worker_id"] == "minicpm5"
+    assert auto_runtime.complete(request)["route"]["worker_id"] == "ornith15"
     engine.count_prompt.assert_called_once()
     assert engine.count_prompt.call_args.args[0]["chat_template_kwargs"]["enable_thinking"] is False
 
@@ -1184,14 +1184,14 @@ def test_stream_cancellation_interrupts_blocked_headers(monkeypatch):
 
 def test_dispatch_telemetry(auto_runtime):
     from unittest.mock import Mock
-    auto_runtime.adapters["minicpm5"] = Mock(complete=Mock(return_value={
+    auto_runtime.adapters["ornith15"] = Mock(complete=Mock(return_value={
         "content": "ok", "tool_calls": [], "timings": {"prompt_ms": 125}}))
     result = auto_runtime.complete({"model": "engineering/auto", "max_tokens": 99999,
                                     "messages": [{"role": "user", "content": "hi"}]})
     text = auto_runtime.metrics.render_prometheus_text()
     reason = result["headers"]["X-AIHost-Route-Reason"]
-    assert f'aihost_auto_route_selections_total{{model="engineering/minicpm5",reason="{reason}"}} 1' in text
-    assert 'aihost_ttft_seconds_sum{model="engineering/minicpm5"} 0.125' in text
+    assert f'aihost_auto_route_selections_total{{model="engineering/ornith15",reason="{reason}"}} 1' in text
+    assert 'aihost_ttft_seconds_sum{model="engineering/ornith15"} 0.125' in text
     assert 'aihost_max_tokens_clamped_total 1' in text
 
 
@@ -1212,7 +1212,7 @@ def test_recovered_upstream_trace(auto_runtime, monkeypatch, tmp_path):
     from orchestrator_runtime import ProviderError, failures
 
     monkeypatch.setattr(failures, "DIRECTORY", tmp_path)
-    auto_runtime.adapters["minicpm5"] = _FailoverAdapter(ProviderError("private", status=503))
+    auto_runtime.adapters["ornith15"] = _FailoverAdapter(ProviderError("private", status=503))
     token = failures.current.set(failures.FailureContext("v1_chat_completions"))
     try:
         result = auto_runtime.complete({"model": "engineering/auto",
@@ -1224,7 +1224,7 @@ def test_recovered_upstream_trace(auto_runtime, monkeypatch, tmp_path):
     assert "private" not in trace.read_text()
     data = json.loads(trace.read_text())
     assert data["status_code"] == 503 and data["estimated_tokens"] > 0
-    assert data["routed_model"] == "engineering/minicpm5"
+    assert data["routed_model"] == "engineering/ornith15"
 
 
 @pytest.mark.parametrize("header,size,expected", [("TRUE", 2000, True), (None, 26000, True), (None, 2000, False)])
@@ -1285,7 +1285,7 @@ def test_compression_fallback(auto_runtime, profile):
     )
     assert result["status"] == "ok"
     helper, parent = calls
-    assert helper[0] == "minicpm5" and helper[1][0]["role"] == "system"
+    assert helper[0] == "ornith15" and helper[1][0]["role"] == "system"
     assert parent == (result["route"]["worker_id"], original)
     assert messages == original
     if profile == "max":
@@ -1295,19 +1295,19 @@ def test_compression_fallback(auto_runtime, profile):
 def test_helper_pool_rejection_releases_slot(auto_runtime):
     from orchestrator_runtime.clients import Client, QuotaExceeded
     from unittest.mock import Mock
-    client = Client("bounded", "", frozenset({"workload"}), pool_quotas={"minicpm5": {}})
+    client = Client("bounded", "", frozenset({"workload"}), pool_quotas={"ornith15": {}})
     auto_runtime.registry_clients_admit = Mock(side_effect=[None, QuotaExceeded("limited", 1)])
     result = auto_runtime.complete({"model": "engineering/fast", "messages": [{"role": "user", "content": "hi"}]},
                                    client=client, reasoning_profile="off")
     assert result["status"] == "limited"
-    assert auto_runtime.admission.inflight("minicpm5") == 0
+    assert auto_runtime.admission.inflight("ornith15") == 0
     assert auto_runtime.inflight_count() == 0
 
 
 def test_native_minicpm_schema(auto_runtime):
     from dataclasses import replace
     from orchestrator_runtime.reasoning import RoutePolicy
-    target = replace(worker("b0-live-minicpm5-gpu0"), pool="minicpm5", engine="llama.cpp")
+    target = replace(worker("b0-live-ornith15-gpu0"), pool="ornith15", engine="llama.cpp")
     fmt = {"type": "json_schema", "json_schema": {"name": "place", "strict": True, "schema": {"type": "object"}}}
     messages = [{"role": "user", "content": "Paris"}]
     request = {"messages": messages, "response_format": fmt}
@@ -1331,7 +1331,7 @@ def test_explicit_session_tiers_across_gateways(monkeypatch, tmp_path, auto_rout
             writer.execute("BEGIN IMMEDIATE")
         independent = second.complete(request, affinity="b", reasoning_profile="low")
         assert independent["status"] == "ok"
-        assert independent["route"]["pool"] == "minicpm5"
+        assert independent["route"]["pool"] == "ornith15"
         request["messages"][0]["content"] = "follow up"
         sticky = second.complete(request, affinity="a", reasoning_profile="low")
         assert sticky["status"] == "ok"
@@ -1355,8 +1355,8 @@ def test_auto_tier_write_failure_preserves_answer(auto_runtime, monkeypatch):
     monkeypatch.setattr(cache, "access", fail_write)
     request = {"model": "engineering/auto", "messages": [{"role": "user", "content": "hello"}]}
     result = auto_runtime.complete(request, affinity="a", reasoning_profile="low")
-    assert writes == ["minicpm5"]
-    assert auto_runtime.adapters["minicpm5"].calls == 1
+    assert writes == ["ornith15"]
+    assert auto_runtime.adapters["ornith15"].calls == 1
     assert result["status"] == "ok"
     assert result["response"]["choices"][0]["message"]["content"] == "ok"
 
@@ -1366,7 +1366,7 @@ def test_auto_unavailable_tier_storage(auto_runtime):
     request = {"model": "engineering/auto", "messages": [{"role": "user", "content": "hello"}]}
     result = auto_runtime.complete(request, affinity="a", reasoning_profile="low")
     assert result["status"] == "ok"
-    assert result["route"]["pool"] == "minicpm5"
+    assert result["route"]["pool"] == "ornith15"
 
 
 @pytest.mark.parametrize("phase", ["prepare", "read", "decode", "close", "stream_close", "chunk", "done"])
@@ -1445,7 +1445,7 @@ def _stream_tools(runtime, finish, calls, *, interrupt=False, callback=None):
                 raise ConnectionResetError()
             return {"content": "", "provider_finish_reason": finish, "tool_calls": calls}
 
-    runtime.adapters["minicpm5"] = Provider()
+    runtime.adapters["ornith15"] = Provider()
     runtime.adapters["loom"] = _FailoverAdapter()
     chunks = []
     result = runtime.complete({"model": "engineering/auto", "stream": True,
@@ -1472,7 +1472,7 @@ def test_provider_argument_nesting_limit(auto_runtime, depth):
     arguments = '{"x":' + "[" * (depth - 1) + value + "]" * (depth - 1) + "}"
     chunks = []
     result = _stream_tools(auto_runtime, "tool_calls", [_provider_call(arguments)], callback=chunks.append)
-    assert auto_runtime.admission.inflight("minicpm5") == 0
+    assert auto_runtime.admission.inflight("ornith15") == 0
     if depth == 128:
         assert result["status"] == "ok"
         assert chunks
@@ -1495,7 +1495,7 @@ def test_provider_argument_nesting_limit(auto_runtime, depth):
 def test_unusable_call_identity_or_arguments(auto_runtime, calls):
     chunks = []
     result = _stream_tools(auto_runtime, "tool_calls", calls, callback=chunks.append)
-    assert auto_runtime.admission.inflight("minicpm5") == 0
+    assert auto_runtime.admission.inflight("ornith15") == 0
     assert result["status"] == "blocked"
     assert result["http_status"] == 502
     assert not chunks
@@ -1527,7 +1527,7 @@ def test_tool_delivery_disconnect_is_not_success(auto_runtime):
     result = _stream_tools(auto_runtime, "tool_calls", [_provider_call()], callback=disconnect)
     assert result["status"] == "cancelled"
     assert not auto_runtime.metrics.inference_completions_total.get(
-        worker_id="minicpm5", outcome="completed", failure_class="none")
+        worker_id="ornith15", outcome="completed", failure_class="none")
 
 
 @pytest.mark.parametrize("value", ["{", '"retired"', "[]", "null", b"\xff"])
@@ -1539,8 +1539,8 @@ def test_auto_repairs_invalid_session_tier(auto_runtime, value):
         db.execute("UPDATE cache SET value=CAST(? AS TEXT) WHERE namespace='tiers'", (value,))
     result = auto_runtime.complete(request, affinity="a", reasoning_profile="low")
     assert result["status"] == "ok"
-    assert result["route"]["pool"] == "minicpm5"
-    assert db.execute("SELECT value FROM cache WHERE namespace='tiers'").fetchall() == [('"minicpm5"',)]
+    assert result["route"]["pool"] == "ornith15"
+    assert db.execute("SELECT value FROM cache WHERE namespace='tiers'").fetchall() == [('"ornith15"',)]
 
 
 def test_auto_explicit_session_is_client_scoped(auto_runtime):
@@ -1550,7 +1550,7 @@ def test_auto_explicit_session_is_client_scoped(auto_runtime):
     request = {"model": "engineering/auto", "messages": [{"role": "user", "content": "code"}]}
     assert auto_runtime.complete(request, client=first, affinity="a", reasoning_profile="max")["route"]["pool"] == "deep"
     other = auto_runtime.complete(request, client=second, affinity="a", reasoning_profile="low")
-    assert other["route"]["pool"] == "minicpm5"
+    assert other["route"]["pool"] == "ornith15"
 
 
 @pytest.mark.parametrize("arrival,cancelled", [
@@ -1635,13 +1635,13 @@ def test_parallel_tool_delivery_requires_every_call(auto_runtime, finish, valid)
     chunks = []
     calls = [_provider_call('{"x":[1,],}'), dict(_provider_call('{"y":2}' if valid else "{bad"), id="two")]
     result = _stream_tools(auto_runtime, finish, calls, callback=chunks.append)
-    assert auto_runtime.admission.inflight("minicpm5") == 0
+    assert auto_runtime.admission.inflight("ornith15") == 0
     if not valid:
         assert chunks == []
         assert result["http_status"] == 502
         assert result["failure_class"] == "invalid_provider_response"
         assert not auto_runtime.metrics.inference_completions_total.get(
-            worker_id="minicpm5", outcome="completed", failure_class="none")
+            worker_id="ornith15", outcome="completed", failure_class="none")
         return
 
     choice, = result["response"]["choices"]
@@ -1678,7 +1678,7 @@ print(tiers.get("session", now=103))
         return result.stdout.splitlines()
 
     with closing(first.cache.db) as writer:
-        writer.execute("UPDATE cache SET value=? WHERE namespace='tiers'", ('"minicpm5"',))
+        writer.execute("UPDATE cache SET value=? WHERE namespace='tiers'", ('"ornith15"',))
         try:
             assert read_and_upgrade() == ["deep", "deep"]
         finally:
@@ -1687,7 +1687,7 @@ print(tiers.get("session", now=103))
         assert read_and_upgrade() == ["deep", "loom"]
     reopened = _SessionTiers()
     with closing(reopened.cache.db):
-        reopened.record("session", "minicpm5", now=104)
+        reopened.record("session", "ornith15", now=104)
         assert reopened.get("session", now=1903) == "loom"
         assert reopened.get("session", now=1904) is None
 

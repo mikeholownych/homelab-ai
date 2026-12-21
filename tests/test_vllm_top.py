@@ -13,7 +13,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / "vllm-top/target/debug/vllm-top"
-MINI = "b0-live-minicpm5-gpu0"
+MINI = "b0-live-ornith15-gpu0"
 DEEP = "b0-live-strata-deep-worker"
 LOOM = "ms-s1-hrx-loom-qwen4"
 
@@ -368,7 +368,7 @@ def test_slot_projection(monkeypatch, tmp_path, capsys):
         path = tmp_path / f"sys/bus/pci/devices/gpu{i}/tile0/gt0/gtidle/idle_residency_ms"
         path.parent.mkdir(parents=True)
         path.write_text("10")
-    key = tmp_path / "etc/local-ai/llama/minicpm5-gpu0/worker-api-key"
+    key = tmp_path / "etc/local-ai/llama/ornith15-gpu0/worker-api-key"
     key.parent.mkdir(parents=True)
     key.write_text(secrets.token_hex())
 

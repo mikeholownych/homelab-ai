@@ -504,13 +504,16 @@ class Router:
                 if model == "engineering/auto" and rule.rule_id.startswith("engineering-auto") and not reasoning_effort:
                     intent = classify_intent(request or {})
                     if intent and prompt_tokens <= 48000:
-                        preferred = "deep" if intent == "intent_debug_review" else "minicpm5"
+                        fast_pool = next(
+                            (p for p in ("ornith15", "minicpm5") if p == target_pool or p in fallback_pools),
+                            "ornith15")
+                        preferred = "deep" if intent == "intent_debug_review" else fast_pool
                         if preferred in fallback_pools:
                             fallback_pools.remove(preferred)
                             fallback_pools.insert(0, target_pool)
                             target_pool = preferred
                         if intent == "intent_debug_review":
-                            fallback_pools = [p for p in fallback_pools if p != "minicpm5"]
+                            fallback_pools = [p for p in fallback_pools if p not in {"ornith15", "minicpm5"}]
 
                 # 2. Circuit Breaker Fast-Failover: if target pool is OPEN, immediately promote first healthy fallback
                 breaker_failover = False

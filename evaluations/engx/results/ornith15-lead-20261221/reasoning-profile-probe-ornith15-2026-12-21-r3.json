@@ -1,0 +1,64 @@
+{
+  "evidence_id": "reasoning-profile-probe-ornith15-2026-12-21-r3",
+  "date": "2026-12-21",
+  "model": "candidate/ornith15-lead",
+  "served_model": "Ornith-1.5-35B-Q4_K_M",
+  "artifact_digest": "sha256:42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
+  "base_url": "https://10.0.8.5:8443",
+  "results": [
+    {
+      "profile": "off",
+      "started_at": "2026-12-21T06:53:01.640775+00:00",
+      "http_status": 200,
+      "api_response_id": "chatcmpl-30ec21d4ace5456ab2573cc0",
+      "gateway_request_id": "30ec21d4-ace5-456a-b257-3cc02ba9c839",
+      "served_model": "Ornith-1.5-35B-Q4_K_M",
+      "termination": null,
+      "finish": "stop",
+      "usage": {
+        "completion_tokens": 6,
+        "prompt_tokens": 52,
+        "total_tokens": 58,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "reasoning_chars": 0,
+      "content_chars": 5,
+      "reasoning_content_present": false,
+      "content_present": true,
+      "seconds": 0.386,
+      "worker_id": "candidate-ornith15-lead",
+      "thinking": false,
+      "reasoning_budget": 0
+    },
+    {
+      "profile": "low",
+      "started_at": "2026-12-21T06:53:04.506954+00:00",
+      "http_status": 200,
+      "api_response_id": "chatcmpl-1768be321ad34b7ab1ca173b",
+      "gateway_request_id": "1768be32-1ad3-4b7a-b1ca-173bba907713",
+      "served_model": "Ornith-1.5-35B-Q4_K_M",
+      "termination": null,
+      "finish": "stop",
+      "usage": {
+        "completion_tokens": 166,
+        "prompt_tokens": 50,
+        "total_tokens": 216,
+        "prompt_tokens_details": {
+          "cached_tokens": 48
+        }
+      },
+      "reasoning_chars": 396,
+      "content_chars": 5,
+      "reasoning_content_present": true,
+      "content_present": true,
+      "seconds": 2.271,
+      "worker_id": "candidate-ornith15-lead",
+      "thinking": true,
+      "reasoning_budget": 1024
+    }
+  ],
+  "pass": true,
+  "conclusion": "The remote gateway profile disables reasoning for off and enables it for low; only response metadata is retained and model reasoning text is omitted."
+}

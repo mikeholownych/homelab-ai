@@ -1,0 +1,44 @@
+{
+  "evidence_id": "reasoning-profile-probe-ornith15-2026-12-21",
+  "date": "2026-12-21",
+  "model": "candidate/ornith15-lead",
+  "served_model": "Ornith-1.5-35B-Q4_K_M",
+  "artifact_digest": "sha256:42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
+  "base_url": "https://10.0.8.5:8443",
+  "results": [
+    {
+      "profile": "off",
+      "started_at": "2026-12-21T01:21:15.129687+00:00",
+      "http_status": 200,
+      "api_response_id": "chatcmpl-c9b01ea559a045189e32656c",
+      "gateway_request_id": "c9b01ea5-59a0-4518-9e32-656cb33e24e6",
+      "served_model": "Ornith-1.5-35B-Q4_K_M",
+      "termination": "stop",
+      "finish": "stop",
+      "reasoning_content_present": false,
+      "content_present": true,
+      "seconds": 0.301,
+      "worker_id": "candidate-ornith15-lead",
+      "thinking": false,
+      "reasoning_budget": 0
+    },
+    {
+      "profile": "low",
+      "started_at": "2026-12-21T01:21:16.407065+00:00",
+      "http_status": 200,
+      "api_response_id": "chatcmpl-0a60e8a48f2d42d49fe714c6",
+      "gateway_request_id": "0a60e8a4-8f2d-42d4-9fe7-14c6dedec357",
+      "served_model": "Ornith-1.5-35B-Q4_K_M",
+      "termination": "stop",
+      "finish": "stop",
+      "reasoning_content_present": false,
+      "content_present": true,
+      "seconds": 2.199,
+      "worker_id": "candidate-ornith15-lead",
+      "thinking": true,
+      "reasoning_budget": 1024
+    }
+  ],
+  "pass": false,
+  "conclusion": "The remote gateway profile disables reasoning for off and enables it for low; only response metadata is retained and model reasoning text is omitted."
+}

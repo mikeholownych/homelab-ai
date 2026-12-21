@@ -51,4 +51,4 @@ systemctl --user list-timers 'aihost-*' --no-pager
 journalctl --user -u aihost-watchdog.service -u aihost-reconcile.service -u aihost-reconcile-ai-ms-s1-max-01.service -n 50 --no-pager
 ```
 
-Require successful generation for engineering/qwen4-loom on MS-S1 and both engineering/minicpm5 and engineering/deep on T5820. Check each affected unit once with systemctl status and journalctl via the approved Ansible operator workflow. Verify a subsequent scheduled run retains the approved pins. Qualify cold starts, recovery and reboot restoration during a maintenance window. Do not trigger a deliberate fault on an occupied worker.
+Require successful generation for engineering/qwen4-loom on MS-S1 and both engineering/ornith15 and engineering/deep on T5820. Check each affected unit once with systemctl status and journalctl via the approved Ansible operator workflow. Verify a subsequent scheduled run retains the approved pins. Qualify cold starts, recovery and reboot restoration during a maintenance window. Do not trigger a deliberate fault on an occupied worker.

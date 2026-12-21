@@ -212,6 +212,7 @@ class QualityModel:
         "rocm": 2.5,
         "aux": 1.0,
         "candidate": 1.0,
+        "ornith15": 2.0,
     }
 
     def __init__(self, pool_weights: dict[str, float] | None = None) -> None:

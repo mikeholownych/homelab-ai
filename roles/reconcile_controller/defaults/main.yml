@@ -53,7 +53,7 @@ reconcile_controller_watchdog_ca: "{{ ansible_facts.env.HOME }}/.config/nexus/t5
 reconcile_controller_watchdog_token_file: "{{ ansible_facts.env.HOME }}/.config/aihost/watchdog.token"
 reconcile_controller_watchdog_host: "10.0.8.5"
 reconcile_controller_watchdog_units:
-  b0-live-minicpm5-gpu0: aihost-llama-gpu0.service
+  b0-live-ornith15-gpu0: aihost-llama-gpu0.service
   b0-live-strata-deep-worker: aihost-strata-worker.service
 reconcile_controller_watchdog_stuck_after: 120
 reconcile_controller_watchdog_max_restarts_per_hour: 3
