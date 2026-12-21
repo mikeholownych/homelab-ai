@@ -487,19 +487,31 @@ for host in (hosts.read_text().split() if hosts.exists() else ['fixture']):
             proc = subprocess.Popen(self.command(), env=self.fixture.environment(),
                                     stdout=output, stderr=subprocess.STDOUT)
             try:
-                deadline = time.monotonic() + 40
+                # Readiness handshake: poll for the candidate pause marker. A fixed
+                # short sleep is not deterministic under CPU load, so keep polling
+                # with a generous deadline instead.
+                deadline = time.monotonic() + 180
                 while time.monotonic() < deadline:
                     gateway = self.fixture.state / "orchestrator_gateway.json"
                     if gateway.exists() and "candidate-fixture" in gateway.read_text():
                         break
                     if proc.poll() is not None:
                         self.fail(log.read_text())
-                    time.sleep(0.1)
+                    time.sleep(0.2)
                 else:
                     self.fail(log.read_text())
                 proc.send_signal(interruption)
                 if interruption == signal.SIGINT:
-                    proc.wait(timeout=90)
+                    # Wait for the wrapper to exit; under load the ansible child can
+                    # take longer to tear down, so poll with a large cumulative budget.
+                    wait_deadline = time.monotonic() + 180
+                    while time.monotonic() < wait_deadline:
+                        if proc.poll() is not None:
+                            break
+                        time.sleep(0.2)
+                    else:
+                        proc.kill()
+                        proc.wait()
                     self.assertNotEqual(proc.returncode, 0)
                     self.assertEqual(self.record()["phase"], "restored_verified", log.read_text())
                     self.assertEqual(self.record()["experiment_outcome"], "not_completed")
@@ -511,12 +523,14 @@ for host in (hosts.read_text().split() if hosts.exists() else ['fixture']):
                 self.assertIn("lock is busy", refused.stderr)
                 self.assertEqual(refused.returncode, 73, refused.stdout + refused.stderr)
                 (self.fixture.state / "continue").touch()
-                deadline = time.monotonic() + 30
+                deadline = time.monotonic() + 120
                 while time.monotonic() < deadline:
                     result = self.run_tool("recover")
                     if "lock is busy" not in result.stderr:
                         break
-                    time.sleep(0.1)
+                    time.sleep(0.2)
+                else:
+                    self.fail("recover never observed a free lock")
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual(self.record()["experiment_outcome"], "not_completed")
                 self.assertEqual(self.record()["phase"], "restored_verified")

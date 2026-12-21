@@ -318,7 +318,10 @@ strata_worker_retired_unit_files: [/etc/systemd/system/aihost-llama-worker2.serv
 # topology (OS tuning, single-vLLM unit). Re-enable only after (a) a snapshot is deployed, and
 # (b) reconcile/validate target playbooks/inference.yml and a validate play that matches this topology.
 scheduled_ansible_reconcile_enabled: false
-scheduled_ansible_validate_enabled: true
+scheduled_ansible_validate_enabled: false
+# Retire the legacy vLLM worker1 unit on this inference host so it never re-enters a
+# failed state on boot. Handled by the inference_origin worker-cleanup role (site.yml).
+inference_origin_retire_onhost_tools: true
 
 # eno1 is only the VLAN parent (address lives on eno1.2) and never reaches 'configured', which made
 # systemd-networkd-wait-online time out (2 min) at every boot.

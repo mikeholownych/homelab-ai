@@ -28,6 +28,12 @@
 - **Lint & Syntax**: `make lint` (`yamllint .` / `ansible-lint .`) and `make syntax`
 - **Environment Setup**: `make bootstrap-tools` (only if `.venv` is missing)
 
+## Pre-push Guardrail
+- `.git/hooks/pre-push` runs fail-closed checks before any push to `main`:
+  `scripts/system_spec.py validate`, `scripts/system_spec.py diff-inventory`, and
+  `tests/test_observability_as_code.py` + `tests/test_scheduling_contract.py`.
+  The hook aborts the push if any check fails.
+
 ## Observability & Dashboard Conventions
 - **Template Synchronization**: When modifying Grafana dashboards, NEVER edit only the static JSON or only the Jinja2 template. Always run `python3 observability/tools/build_dashboards.py` to keep `observability/grafana/dashboards/*` synced.
 - **Zero/Idle Fallbacks**: Inference, worker, and gateway telemetry are sparse when idle. All PromQL queries must provide fallbacks (e.g., `or vector(0)`, `or (0 * sum by (...) (aihost_worker_info))`, or `label_replace(...)`).

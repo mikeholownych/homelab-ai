@@ -7,6 +7,12 @@
     - name: Fence manual deployments and resolve scheduled pins
       ansible.builtin.import_tasks: ../tasks/reliability_fence.yml
       tags: [always, fence]
+  tasks:
+    - name: Retire on-host inference workers and tools when decommissioned
+      ansible.builtin.include_role:
+        name: inference_origin
+      when: inference_origin_retire_onhost_tools | default(false) | bool
+      tags: [converge, inference_origin]
 
 - name: Import baseline playbook
   import_playbook: baseline.yml
