@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Incident response and bounded automated remediation have verified escalation, runbooks and release-bound drill evidence.",
   "claim_id": "EPQ-11",
-  "config_digest": "eea43b78ead4a1368c2b288afedba32d036c3c7123d6842bf1b0cd4b2aca1d4e",
+  "config_digest": "6498482cf8d94a114c47a07751b5fad11cd104c6df9668671b45658d40f9ecb4",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9",
@@ -181,10 +181,10 @@
   "schema_version": "1.0.0",
   "state": "VERIFIED",
   "verification": {
-    "executed_at": "2026-12-21T21:39:51Z",
+    "executed_at": "2026-12-21T23:04:35Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "6cb40434acb45d449067340ba2081ccc8374dceec41ce1c401c2382949c59bd4",
+    "verification_digest": "6ef35b4107ba5be4488839829dcc8be90c74ff1ef985ded1eba2496fbae7ce88",
     "verifier": "make epq"
   },
   "work_package": "EPQ-11"

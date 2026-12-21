@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Change management gates deployment, rollout, rollback and recovery on signed provenance and assurance-case completeness.",
   "claim_id": "EPQ-14",
-  "config_digest": "eea43b78ead4a1368c2b288afedba32d036c3c7123d6842bf1b0cd4b2aca1d4e",
+  "config_digest": "6498482cf8d94a114c47a07751b5fad11cd104c6df9668671b45658d40f9ecb4",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
     "llama.cpp-sycl": "6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9",
@@ -180,10 +180,10 @@
   "schema_version": "1.0.0",
   "state": "VERIFIED",
   "verification": {
-    "executed_at": "2026-12-21T21:39:51Z",
+    "executed_at": "2026-12-21T23:04:35Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "0adff78610cb7acd0d443a5d9d22f0f6b93709b37d4d8887b52d0a34283edaee",
+    "verification_digest": "d60152ce15f36d5d609cd009eb5b9cab59a714edea4d2c8b93d4bb13a7d927d3",
     "verifier": "make epq"
   },
   "work_package": "EPQ-14"
