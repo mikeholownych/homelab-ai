@@ -2405,7 +2405,7 @@ mod tests {
     #[test]
     fn long_model_identifier_does_not_corrupt_neighboring_panels() {
         let mut app = single_instance_app();
-        let long_name = "cyankiwi/Qwen3-Coder-30B-A3B-Instruct-AWQ-4bit-and-then-some-extra-suffix-that-keeps-going-well-past-any-reasonable-panel-width".to_string();
+        let long_name = "model-x-and-then-some-extra-suffix-that-keeps-going-well-past-any-reasonable-panel-width".to_string();
         if let Some(snap) = &mut app.runtimes[0].snapshot {
             snap.model = Some(long_name.clone());
         }
@@ -2475,11 +2475,11 @@ mod tests {
         use std::collections::BTreeMap;
         let mut workers = BTreeMap::new();
         workers.insert(
-            "b0-live-tp1-worker1".to_string(),
+            "worker-a".to_string(),
             WorkerHealth { status: "healthy".into(), healthy: true, consecutive_failures: 0, pool: None, engine: None, endpoint: None, circuit_breaker: Some("closed".into()), ewma_duration: Some(0.045), engine_stats: None },
         );
         workers.insert(
-            "b0-live-tp1-worker2".to_string(),
+            "worker-b".to_string(),
             WorkerHealth { status: "stale".into(), healthy: false, consecutive_failures: 3, pool: None, engine: None, endpoint: None, circuit_breaker: Some("open".into()), ewma_duration: None, engine_stats: None },
         );
         Snapshot {
@@ -2538,7 +2538,7 @@ mod tests {
         assert!(panel_text.contains("ready"), "scheduler status missing:\n{panel_text}");
         assert!(panel_text.contains("2/2 workers"), "worker availability missing:\n{panel_text}");
         assert!(panel_text.contains("4.2/s"), "dispatch rate missing:\n{panel_text}");
-        assert!(panel_text.contains("b0-live-tp1-worker1"), "worker1 row missing:\n{panel_text}");
+        assert!(panel_text.contains("worker-a"), "worker1 row missing:\n{panel_text}");
         assert!(panel_text.contains("stale"), "worker2's stale status missing:\n{panel_text}");
         assert!(panel_text.contains("3 consecutive failures"), "worker2's failure count missing:\n{panel_text}");
 
@@ -2663,7 +2663,7 @@ mod tests {
         let mut app = multi_instance_app_with(&[("local", "http://localhost:8000")]);
         // Longer than the old hard-coded 26-char cap, short enough to fit
         // a 240-wide terminal's Fill column.
-        let long_model = "cyankiwi/Qwen3-Coder-30B-A3B-Instruct-AWQ-4bit";
+        let long_model = "model-x";
         if let Some(snap) = &mut app.runtimes[0].snapshot {
             snap.model = Some(long_model.to_string());
         }
@@ -3169,7 +3169,7 @@ mod tests {
         use crate::orchestrator::{EngineRates, EngineStats};
         let mut app = single_instance_app();
         let mut snap = sample_orchestrator_snapshot();
-        let w = snap.health.workers.get_mut("b0-live-tp1-worker1").expect("worker");
+        let w = snap.health.workers.get_mut("worker-a").expect("worker");
         w.pool = Some("lead".into());
         w.engine = Some("llama.cpp".into());
         w.engine_stats = Some(EngineStats {
@@ -3182,7 +3182,7 @@ mod tests {
         snap.metrics.routes.insert("default \u{2192} lead".into(), 12.0);
         app.orchestrator = Some(snap);
         app.orch_worker_rates.insert(
-            "b0-live-tp1-worker1".into(),
+            "worker-a".into(),
             EngineRates { prompt_tps: 812.0, generation_tps: 58.4 },
         );
         let text = render_text(&app, 240, 67).expect("renders");
@@ -3201,7 +3201,7 @@ mod tests {
         let mut app = single_instance_app();
         let loom_snapshot = Snapshot {
             has: Has { loom_pool: true, ..Default::default() },
-            model: Some("Qwen/Qwen4-35B-A3B".into()),
+            model: Some("model-x".into()),
             pool_resident_tokens: 400.0,
             pool_capacity_tokens: 2_894_800.0,
             pool_usage_ratio: 400.0 / 2_894_800.0,
@@ -3211,7 +3211,7 @@ mod tests {
         app.runtimes[0].snapshot = Some(loom_snapshot);
         app.runtimes[0].derived.has = Has { loom_pool: true, ..Default::default() };
         let mut snap = sample_orchestrator_snapshot();
-        let w = snap.health.workers.get_mut("b0-live-tp1-worker1").expect("worker");
+        let w = snap.health.workers.get_mut("worker-a").expect("worker");
         w.pool = Some("production".into());
         w.engine = Some("hrx_loom".into());
         w.engine_stats = Some(EngineStats {
@@ -3245,7 +3245,7 @@ mod tests {
         app.agg.snapshot = None;
         app.agg.derived.has = Default::default();
         let mut snap = sample_orchestrator_snapshot();
-        let worker = snap.health.workers.get_mut("b0-live-tp1-worker1").expect("worker");
+        let worker = snap.health.workers.get_mut("worker-a").expect("worker");
         worker.engine = Some("hrx_loom".into());
         worker.engine_stats = Some(EngineStats {
             pool_resident_tokens: Some(400.0),
@@ -3272,7 +3272,7 @@ mod tests {
         app.agg.snapshot = None;
         app.agg.derived.has = Default::default();
         let mut snap = sample_orchestrator_snapshot();
-        let worker = snap.health.workers.get_mut("b0-live-tp1-worker1").expect("worker");
+        let worker = snap.health.workers.get_mut("worker-a").expect("worker");
         worker.engine = Some("hrx_loom".into());
         worker.engine_stats = Some(EngineStats::default());
         app.orchestrator = Some(snap);

@@ -1034,7 +1034,7 @@ fn demo_samples(idx: usize) -> Vec<Sample> {
     let model = match idx % 3 {
         0 => "unsloth/Llama-3.2-1B-Instruct",
         1 => "meta-llama/Llama-3.1-8B-Instruct",
-        _ => "Qwen/Qwen2.5-72B-Instruct",
+        _ => "model-x",
     };
     let running = 4.0 + idx as f64 * 3.0;
     let waiting = 2.0 + idx as f64;
@@ -1191,10 +1191,10 @@ mod gateway_lifecycle_tests {
                 "total_workers": 1
             },
             "workers": {
-                "deep-worker": {
+                "worker-a": {
                     "status": worker_status,
                     "healthy": healthy,
-                    "pool": "deep",
+                    "pool": "worker-b",
                     "engine": "llama.cpp",
                     "engine_stats": if healthy { serde_json::json!({"requests_running": 0}) } else { serde_json::Value::Null }
                 }
@@ -1222,7 +1222,7 @@ mod gateway_lifecycle_tests {
         let mut app = App::new(
             &settings,
             vec![InstanceDef {
-                name: "deep-worker".into(),
+                name: "worker-a".into(),
                 kind: SourceKind::Gateway,
                 url: format!("{}#deep-worker", orchestrator::DEFAULT_URL),
                 api_key: None,
@@ -1241,7 +1241,7 @@ mod gateway_lifecycle_tests {
 
         deliver_health(&mut app, health("healthy", true));
         assert_eq!(app.runtimes.len(), 1, "a worker that resumes should reappear dynamically");
-        assert_eq!(app.runtimes[0].def.name, "deep-worker");
+        assert_eq!(app.runtimes[0].def.name, "worker-a");
         assert_eq!(app.runtimes[0].def.kind, SourceKind::Gateway);
     }
 }

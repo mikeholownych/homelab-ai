@@ -752,27 +752,27 @@ mod gateway_tests {
     use crate::metrics::Snapshot;
 
     fn health(worker_json: &str) -> serde_json::Value {
-        serde_json::from_str(&format!(r#"{{"workers": {{"w-llama": {worker_json}}}}}"#)).unwrap()
+        serde_json::from_str(&format!(r#"{{"workers": {{"worker-a": {worker_json}}}}}"#)).unwrap()
     }
 
     #[test]
     fn maps_neutral_engine_stats_onto_the_series_the_app_understands() {
-        let body = health(r#"{"status":"healthy","healthy":true,"model_id":"Qwen3-Coder-Q4","engine_stats":{
+        let body = health(r#"{"status":"healthy","healthy":true,"model_id":"model-x","engine_stats":{
             "requests_running":1,"requests_waiting":2,"kv_cache_usage":0.25,
             "prompt_tokens_total":5000,"generation_tokens_total":900,"prefix_cache_hit_ratio":null,"observed_at":1.0}}"#);
-        let samples = samples_from_gateway_health(&body, "w-llama").expect("samples");
+        let samples = samples_from_gateway_health(&body, "worker-a").expect("samples");
         let snap = Snapshot::extract(&samples);
         assert_eq!((snap.running, snap.waiting, snap.kv_cache_usage), (1.0, 2.0, 0.25));
         assert_eq!((snap.prompt_tokens, snap.generation_tokens), (5000.0, 900.0));
-        assert_eq!(snap.model.as_deref(), Some("Qwen3-Coder-Q4"));
+        assert_eq!(snap.model.as_deref(), Some("model-x"));
     }
 
     #[test]
     fn loom_pool_and_prefix_state_are_distinct_from_kv_and_prefix_hits() {
-        let body = health(r#"{"status":"healthy","healthy":true,"model_id":"Qwen/Qwen4-35B-A3B","engine":"hrx_loom","engine_stats":{
+        let body = health(r#"{"status":"healthy","healthy":true,"model_id":"model-x","engine":"hrx_loom","engine_stats":{
             "requests_running":0,"pool_resident_tokens":400,"pool_capacity_tokens":2894800,
             "pool_usage_ratio":0.000138,"prefix_cache_endpoints":3,"kv_cache_usage":null,"prefix_cache_hit_ratio":null}}"#);
-        let samples = samples_from_gateway_health(&body, "w-llama").expect("samples");
+        let samples = samples_from_gateway_health(&body, "worker-a").expect("samples");
         assert!(samples.iter().any(|s| s.name == "loom:pool_resident_tokens" && s.value == 400.0));
         assert!(samples.iter().any(|s| s.name == "loom:pool_capacity_tokens" && s.value == 2894800.0));
         assert!(samples.iter().any(|s| s.name == "loom:prefix_cache_endpoints" && s.value == 3.0));
@@ -785,7 +785,7 @@ mod gateway_tests {
         let body = health(r#"{"status":"healthy","healthy":true,"engine_stats":{
             "prompt_tokens_total":800,"provider_prompt_tokens_total":1000,
             "prompt_tokens_cached_total":250,"prefix_cache_hit_ratio":0.25}}"#);
-        let snap = Snapshot::extract(&samples_from_gateway_health(&body, "w-llama").unwrap());
+        let snap = Snapshot::extract(&samples_from_gateway_health(&body, "worker-a").unwrap());
         assert!(snap.has.prefix);
         assert_eq!((snap.prefix_hits, snap.prefix_queries), (250.0, 1000.0));
         assert_eq!(snap.cached_ratio(), Some(0.25));
@@ -794,7 +794,7 @@ mod gateway_tests {
     #[test]
     fn an_unreported_series_is_absent_not_zero() {
         let body = health(r#"{"healthy":true,"engine_stats":{"requests_running":3,"kv_cache_usage":null}}"#);
-        let samples = samples_from_gateway_health(&body, "w-llama").expect("samples");
+        let samples = samples_from_gateway_health(&body, "worker-a").expect("samples");
         assert!(samples.iter().any(|s| s.name == "vllm:num_requests_running"));
         assert!(!samples.iter().any(|s| s.name == "vllm:kv_cache_usage_perc"), "unknown kv usage must not be emitted as 0");
     }
@@ -802,27 +802,27 @@ mod gateway_tests {
     #[test]
     fn missing_unhealthy_or_stats_less_workers_are_errors_not_fake_data() {
         let body = health(r#"{"healthy":true,"engine_stats":null}"#);
-        assert!(samples_from_gateway_health(&body, "w-llama").is_err(), "no stats published");
+        assert!(samples_from_gateway_health(&body, "worker-a").is_err(), "no stats published");
         assert!(samples_from_gateway_health(&body, "nope").is_err(), "unknown worker");
         let down = health(r#"{"healthy":false,"status":"stale","engine_stats":{"requests_running":1}}"#);
-        assert!(samples_from_gateway_health(&down, "w-llama").is_err(), "an unhealthy worker is not shown as live");
+        assert!(samples_from_gateway_health(&down, "worker-a").is_err(), "an unhealthy worker is not shown as live");
     }
 
     #[test]
     fn stopped_worker_is_not_a_metrics_failure_or_fake_live_instance() {
         let body = health(r#"{"healthy":false,"status":"stopped","expected_state":"stopped","engine_stats":null}"#);
-        let samples = samples_from_gateway_health(&body, "w-llama").expect("intentional stop is not a scrape failure");
+        let samples = samples_from_gateway_health(&body, "worker-a").expect("intentional stop is not a scrape failure");
         assert!(samples.is_empty(), "stopped worker must not publish fabricated metrics");
     }
 
-    const GATEWAY_METRICS: &str = r#"aihost_inference_completions_total{worker_id="w-llama",outcome="completed"} 418
-aihost_inference_completions_total{worker_id="w-llama",outcome="failed"} 1
+    const GATEWAY_METRICS: &str = r#"aihost_inference_completions_total{worker_id="worker-a",outcome="completed"} 418
+aihost_inference_completions_total{worker_id="worker-a",outcome="failed"} 1
 aihost_inference_completions_total{worker_id="other",outcome="completed"} 99
-aihost_inference_duration_seconds_bucket{worker_id="w-llama",model="m",le="1.0"} 100
-aihost_inference_duration_seconds_bucket{worker_id="w-llama",model="m",le="10.0"} 400
-aihost_inference_duration_seconds_bucket{worker_id="w-llama",model="m",le="+Inf"} 418
-aihost_inference_duration_seconds_sum{worker_id="w-llama",model="m"} 2090.0
-aihost_inference_duration_seconds_count{worker_id="w-llama",model="m"} 418
+aihost_inference_duration_seconds_bucket{worker_id="worker-a",model="m",le="1.0"} 100
+aihost_inference_duration_seconds_bucket{worker_id="worker-a",model="m",le="10.0"} 400
+aihost_inference_duration_seconds_bucket{worker_id="worker-a",model="m",le="+Inf"} 418
+aihost_inference_duration_seconds_sum{worker_id="worker-a",model="m"} 2090.0
+aihost_inference_duration_seconds_count{worker_id="worker-a",model="m"} 418
 aihost_inference_duration_seconds_count{worker_id="other",model="m"} 7
 "#;
 
@@ -832,7 +832,7 @@ aihost_inference_duration_seconds_count{worker_id="other",model="m"} 7
             "requests_running":1,"requests_waiting":0,"kv_cache_usage":0.2,
             "generation_tokens_total":400,"generation_tokens_live":450,
             "prompt_tokens_total":1000,"prompt_tokens_live":1020,"prompt_tokens_cached_total":9000}}"#);
-        let snap = Snapshot::extract(&samples_from_gateway_health(&body, "w-llama").unwrap());
+        let snap = Snapshot::extract(&samples_from_gateway_health(&body, "worker-a").unwrap());
         assert_eq!(snap.generation_tokens, 450.0, "in-flight tokens must be counted so throughput is not a completion spike");
         assert_eq!(snap.prompt_tokens, 10_020.0, "vLLM semantics: processed + cached");
         assert_eq!(snap.prompt_tokens_cached, 9000.0);
@@ -846,7 +846,7 @@ aihost_inference_duration_seconds_count{worker_id="other",model="m"} 7
         let body: serde_json::Value = serde_json::from_str(include_str!("../tests/fixtures/ollama/ps.json")).unwrap();
         let samples = samples_from_ollama_ps(&body);
         let snap = crate::metrics::Snapshot::extract(&samples);
-        assert_eq!(snap.model.as_deref(), Some("qwen3:8b"));
+        assert_eq!(snap.model.as_deref(), Some("model-x"));
         assert!(samples.iter().any(|s| s.name == "ollama:model_vram_bytes" && s.value == 6_260_000_000.0));
         assert!(samples.iter().all(|s| !s.name.starts_with("vllm:")), "no fabricated vLLM series");
         assert!(samples_from_ollama_ps(&serde_json::json!({"models": []})).is_empty(), "nothing loaded is nothing");
@@ -856,7 +856,7 @@ aihost_inference_duration_seconds_count{worker_id="other",model="m"} 7
     fn availability_follows_what_the_engine_reports() {
         let body = health(r#"{"healthy":true,"engine_stats":{"requests_running":0,"kv_cache_usage":null,
             "generation_tokens_total":5,"prompt_tokens_total":7}}"#);
-        let snap = Snapshot::extract(&samples_from_gateway_health(&body, "w-llama").unwrap());
+        let snap = Snapshot::extract(&samples_from_gateway_health(&body, "worker-a").unwrap());
         assert!(!snap.has.kv, "no KV figure: n/a, not 0%");
         assert!(!snap.has.prefix, "no cached-token series: n/a, not 0%");
         assert!(!snap.has.ttft && !snap.has.queue && !snap.has.e2e && !snap.has.itl);
@@ -872,7 +872,7 @@ aihost_inference_duration_seconds_count{worker_id="other",model="m"} 7
               "ttft":{"count":6,"sum":1.2,"buckets":[[0.1,2],[0.5,6],["+Inf",6]]},
               "e2e":{"count":6,"sum":12.0,"buckets":[[1.0,1],["+Inf",6]]}
             }}}"#);
-        let samples = samples_from_gateway_health(&body, "w-llama").unwrap();
+        let samples = samples_from_gateway_health(&body, "worker-a").unwrap();
         let snap = Snapshot::extract(&samples);
         assert_eq!(snap.success_total, 41.0, "done reflects the engine's own completed total");
         assert!(snap.has.ttft && snap.has.e2e);
@@ -884,7 +884,7 @@ aihost_inference_duration_seconds_count{worker_id="other",model="m"} 7
 
     #[test]
     fn gateway_request_metrics_become_e2e_latency_and_completions_for_one_worker_only() {
-        let samples = samples_from_gateway_metrics(&promparse::parse(GATEWAY_METRICS), "w-llama");
+        let samples = samples_from_gateway_metrics(&promparse::parse(GATEWAY_METRICS), "worker-a");
         let snap = Snapshot::extract(&samples);
         assert!(snap.has.e2e && !snap.has.ttft && !snap.has.queue && !snap.has.itl, "only e2e is present in standard GATEWAY_METRICS");
         assert_eq!(snap.e2e.count, 418.0);
@@ -897,20 +897,20 @@ aihost_inference_duration_seconds_count{worker_id="other",model="m"} 7
     #[test]
     fn gateway_request_metrics_map_ttft_queue_and_itl_when_present() {
         const EXTENDED: &str = r#"
-aihost_inference_ttft_seconds_bucket{worker_id="w-llama",le="0.1"} 10
-aihost_inference_ttft_seconds_bucket{worker_id="w-llama",le="+Inf"} 10
-aihost_inference_ttft_seconds_sum{worker_id="w-llama"} 0.5
-aihost_inference_ttft_seconds_count{worker_id="w-llama"} 10
-aihost_scheduler_queue_wait_seconds_bucket{worker_id="w-llama",le="0.05"} 10
-aihost_scheduler_queue_wait_seconds_bucket{worker_id="w-llama",le="+Inf"} 10
-aihost_scheduler_queue_wait_seconds_sum{worker_id="w-llama"} 0.2
-aihost_scheduler_queue_wait_seconds_count{worker_id="w-llama"} 10
-aihost_inference_inter_token_latency_seconds_bucket{worker_id="w-llama",le="0.02"} 50
-aihost_inference_inter_token_latency_seconds_bucket{worker_id="w-llama",le="+Inf"} 50
-aihost_inference_inter_token_latency_seconds_sum{worker_id="w-llama"} 0.8
-aihost_inference_inter_token_latency_seconds_count{worker_id="w-llama"} 50
+aihost_inference_ttft_seconds_bucket{worker_id="worker-a",le="0.1"} 10
+aihost_inference_ttft_seconds_bucket{worker_id="worker-a",le="+Inf"} 10
+aihost_inference_ttft_seconds_sum{worker_id="worker-a"} 0.5
+aihost_inference_ttft_seconds_count{worker_id="worker-a"} 10
+aihost_scheduler_queue_wait_seconds_bucket{worker_id="worker-a",le="0.05"} 10
+aihost_scheduler_queue_wait_seconds_bucket{worker_id="worker-a",le="+Inf"} 10
+aihost_scheduler_queue_wait_seconds_sum{worker_id="worker-a"} 0.2
+aihost_scheduler_queue_wait_seconds_count{worker_id="worker-a"} 10
+aihost_inference_inter_token_latency_seconds_bucket{worker_id="worker-a",le="0.02"} 50
+aihost_inference_inter_token_latency_seconds_bucket{worker_id="worker-a",le="+Inf"} 50
+aihost_inference_inter_token_latency_seconds_sum{worker_id="worker-a"} 0.8
+aihost_inference_inter_token_latency_seconds_count{worker_id="worker-a"} 50
 "#;
-        let samples = samples_from_gateway_metrics(&promparse::parse(EXTENDED), "w-llama");
+        let samples = samples_from_gateway_metrics(&promparse::parse(EXTENDED), "worker-a");
         let snap = Snapshot::extract(&samples);
         assert!(snap.has.ttft && snap.has.queue && snap.has.itl);
         assert_eq!(snap.ttft.count, 10.0);
@@ -930,9 +930,9 @@ halogen:requests_total 3
 halogen:prompt_tokens_cached_total 1000
 ";
         let raw = promparse::parse(HALOGEN);
-        let mapped = normalize_llamacpp_samples(&raw, Some("halogen-qwen3.8-27b"), None);
+        let mapped = normalize_llamacpp_samples(&raw, Some("model-x"), None);
         let snap = Snapshot::extract(&mapped);
-        assert_eq!(snap.model.as_deref(), Some("halogen-qwen3.8-27b"));
+        assert_eq!(snap.model.as_deref(), Some("model-x"));
         assert_eq!((snap.running, snap.waiting), (1.0, 0.0));
         assert!((snap.kv_cache_usage - 0.1167).abs() < 1e-6);
         assert_eq!(snap.prompt_tokens, 61_611.0);
@@ -949,13 +949,13 @@ llamacpp:requests_processing 1
 ";
         let raw_llama = promparse::parse(LLAMA);
         let slots_prefill = serde_json::json!([{"n_ctx": 65536, "is_processing": true, "n_prompt_tokens": 4096, "n_prompt_tokens_processed": 2048, "next_token": [{"n_decoded": 0}]}]);
-        let pre = Snapshot::extract(&normalize_llamacpp_samples(&raw_llama, Some("qwen"), Some(&slots_prefill)));
+        let pre = Snapshot::extract(&normalize_llamacpp_samples(&raw_llama, Some("model-x"), Some(&slots_prefill)));
         assert_eq!(pre.prompt_tokens, 3048.0);
         assert_eq!(pre.prompt_in_flight, Some(2048.0));
         assert_eq!(pre.generation_tokens, 50.0);
 
         let slots_decode = serde_json::json!([{"n_ctx": 65536, "is_processing": true, "n_prompt_tokens": 4106, "n_prompt_tokens_processed": 4096, "next_token": [{"n_decoded": 10}]}]);
-        let dec = Snapshot::extract(&normalize_llamacpp_samples(&raw_llama, Some("qwen"), Some(&slots_decode)));
+        let dec = Snapshot::extract(&normalize_llamacpp_samples(&raw_llama, Some("model-x"), Some(&slots_decode)));
         assert_eq!(dec.prompt_tokens, 1000.0, "must not double-count prompt tokens once decoding starts");
         assert_eq!(dec.prompt_in_flight, Some(0.0));
         assert_eq!(dec.generation_tokens, 60.0);
@@ -971,29 +971,29 @@ mod hrx_loom_tests {
     #[test]
     fn maps_only_live_loom_metrics_and_keeps_unpublished_families_unavailable() {
         const LOOM: &str = r#"
-loom_serve_model_active_requests{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1"} 1
-loom_serve_model_queued_requests{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1"} 2
-loom_serve_model_input_tokens_total{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1"} 500
-loom_serve_model_output_tokens_total{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1"} 50
-loom_serve_model_completed_total{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1"} 3
-loom_serve_model_first_output_seconds_bucket{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1",le="1"} 2
-loom_serve_model_first_output_seconds_bucket{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1",le="+Inf"} 3
-loom_serve_model_first_output_seconds_count{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1"} 3
-loom_serve_model_first_output_seconds_sum{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1"} 1.5
-loom_serve_model_request_duration_seconds_bucket{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1",outcome="completed",le="5"} 3
-loom_serve_model_request_duration_seconds_bucket{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1",outcome="failed",le="5"} 1
-loom_serve_model_request_duration_seconds_count{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1",outcome="completed"} 3
-loom_serve_model_request_duration_seconds_count{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1",outcome="failed"} 1
-loom_serve_model_request_duration_seconds_sum{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1",outcome="completed"} 6
-loom_serve_model_request_duration_seconds_sum{model="Qwen/Qwen4-35B-A3B",kind="text",incarnation="1",outcome="failed"} 9
-loom_serve_model_observation{model="Qwen/Qwen4-35B-A3B",field="retained_bytes"} 4096
-loom_serve_model_observation{model="Qwen/Qwen4-35B-A3B",field="pool_resident",unit="tokens"} 400
-loom_serve_model_observation{model="Qwen/Qwen4-35B-A3B",field="pool_capacity",unit="tokens"} 2894800
-loom_serve_model_observation{model="Qwen/Qwen4-35B-A3B",field="prefix_cache_endpoints",unit="prefixes"} 3
+loom_serve_model_active_requests{model="model-x",kind="text",incarnation="1"} 1
+loom_serve_model_queued_requests{model="model-x",kind="text",incarnation="1"} 2
+loom_serve_model_input_tokens_total{model="model-x",kind="text",incarnation="1"} 500
+loom_serve_model_output_tokens_total{model="model-x",kind="text",incarnation="1"} 50
+loom_serve_model_completed_total{model="model-x",kind="text",incarnation="1"} 3
+loom_serve_model_first_output_seconds_bucket{model="model-x",kind="text",incarnation="1",le="1"} 2
+loom_serve_model_first_output_seconds_bucket{model="model-x",kind="text",incarnation="1",le="+Inf"} 3
+loom_serve_model_first_output_seconds_count{model="model-x",kind="text",incarnation="1"} 3
+loom_serve_model_first_output_seconds_sum{model="model-x",kind="text",incarnation="1"} 1.5
+loom_serve_model_request_duration_seconds_bucket{model="model-x",kind="text",incarnation="1",outcome="completed",le="5"} 3
+loom_serve_model_request_duration_seconds_bucket{model="model-x",kind="text",incarnation="1",outcome="failed",le="5"} 1
+loom_serve_model_request_duration_seconds_count{model="model-x",kind="text",incarnation="1",outcome="completed"} 3
+loom_serve_model_request_duration_seconds_count{model="model-x",kind="text",incarnation="1",outcome="failed"} 1
+loom_serve_model_request_duration_seconds_sum{model="model-x",kind="text",incarnation="1",outcome="completed"} 6
+loom_serve_model_request_duration_seconds_sum{model="model-x",kind="text",incarnation="1",outcome="failed"} 9
+loom_serve_model_observation{model="model-x",field="retained_bytes"} 4096
+loom_serve_model_observation{model="model-x",field="pool_resident",unit="tokens"} 400
+loom_serve_model_observation{model="model-x",field="pool_capacity",unit="tokens"} 2894800
+loom_serve_model_observation{model="model-x",field="prefix_cache_endpoints",unit="prefixes"} 3
 "#;
         let normalized = normalize_hrx_loom_samples(&promparse::parse(LOOM));
         let snapshot = Snapshot::extract(&normalized);
-        assert_eq!(snapshot.model.as_deref(), Some("Qwen/Qwen4-35B-A3B"));
+        assert_eq!(snapshot.model.as_deref(), Some("model-x"));
         assert_eq!((snapshot.running, snapshot.waiting), (1.0, 2.0));
         assert_eq!((snapshot.prompt_tokens, snapshot.generation_tokens), (500.0, 50.0));
         assert_eq!(snapshot.success_total, 3.0);

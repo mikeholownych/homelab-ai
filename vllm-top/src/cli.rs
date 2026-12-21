@@ -13,8 +13,8 @@ pub enum Theme {
 #[derive(Parser, Debug)]
 #[command(name = "vllm-top", version, about, long_about = None)]
 pub struct Cli {
-    /// Monitor both fleet gateways and their GPUs.
-    #[arg(long, conflicts_with_all = ["demo", "api_key", "config"])]
+    /// Monitor configured fleet gateways and their GPUs.
+    #[arg(long, conflicts_with_all = ["demo", "api_key"])]
     pub cluster: bool,
     /// Read a live controller snapshot (read-only, expires after 15 seconds).
     #[arg(long, conflicts_with_all = ["publish", "demo", "config", "urls", "api_key", "token_file", "ca_cert", "replay"])]

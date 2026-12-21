@@ -926,7 +926,7 @@ vllm:kv_cache_usage_perc 0.42
             let text = "\
 aihost_gateway_uptime_seconds 217.957
 aihost_scheduler_queued_work 0
-aihost_worker_health_status{worker_id=\"b0-live-tp1-worker1\"} 1
+aihost_worker_health_status{worker_id=\"worker-a\"} 1
 ";
             assert!(!looks_like_vllm_metrics(text));
         }

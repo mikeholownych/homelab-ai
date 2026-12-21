@@ -125,7 +125,8 @@ def test_pins_require_matching_active_gateway_identity(host):
     routes = profile["orchestrator_gateway_workers"]
     assert pins_match_routes(pins, routes)
     for key in pins:
-        assert not pins_match_routes({key: "a" * 40}, routes)
+        bogus = "z" * 40 if key == "vllm_top_console_commit" else "a" * 40
+        assert not pins_match_routes({key: bogus}, routes)
     assert not pins_match_routes(pins, [dict(route, state="stopped") for route in routes])
     source = (ROOT / "tasks/reliability_fence.yml").read_text()
     assert source.index("pins_match_routes") < source.index("manual --owner")

@@ -260,29 +260,36 @@ def test_vllm_top_explicit_gateway_workers_disable_local_discovery():
     assert all("http://127.0.0.1:8010#" in line for line in rendered.splitlines() if line.startswith("url = "))
 
 
-def test_ms_s1_vllm_top_uses_gateway_loom_metrics_without_duplicate_direct_instance():
+def test_ms_s1_vllm_top_uses_endpoint_only_fleet_config():
     hv = load(f"inventory/production/host_vars/{HOST}.yml")
-    assert hv["vllm_top_console_gateway_workers"] == ["ms-s1-hrx-loom-qwen4"]
-    assert hv["vllm_top_console_loom_instance_enabled"] is False
-    config = (ROOT / "roles/vllm_top_console/templates/vllm-top-config.toml.j2").read_text()
-    rendered = jinja_env().from_string(config).render(
-        vllm_top_console_gateway_workers=hv["vllm_top_console_gateway_workers"],
-        vllm_top_console_loom_instance_enabled=False,
-        vllm_top_console_loom_url="http://127.0.0.1:18080",
-        vllm_top_console_gateway_port=8010,
+    assert "vllm_top_console_gateway_workers" not in hv
+    assert "vllm_top_console_loom_instance_enabled" not in hv
+    assert hv["vllm_top_console_version"] == "1.4.0"
+    assert len(hv["vllm_top_console_commit"]) == 40
+    assert len(hv["vllm_top_console_sha256"]) == 64
+    hosts = hv["vllm_top_console_fleet_hosts"]
+    assert len(hosts) == 2
+    allowed = {"name", "address", "ca_cert", "token_file"}
+    for host in hosts:
+        assert set(host) <= allowed
+        assert "workers" not in host and "gpu_kind" not in host
+    template = (ROOT / "roles/vllm_top_console/templates/fleet.toml.j2").read_text()
+    rendered = jinja_env().from_string(template).render(
+        vllm_top_console_fleet_hosts=hosts,
+        vllm_top_console_poll_ms=2000,
+        vllm_top_console_history=240,
     )
-    assert "auto_discover = false" in rendered
-    assert 'name = "ms-s1-hrx-loom-qwen4"' in rendered
-    assert 'kind = "gateway"' in rendered
-    assert 'url = "http://127.0.0.1:8010#ms-s1-hrx-loom-qwen4"' in rendered
-    assert 'name = "hrx-loom-qwen4"' not in rendered
-    assert rendered.count("[[instances]]") == 1
+    assert rendered.count("[[hosts]]") == 2
+    effective = "\n".join(line.split("#", 1)[0] for line in rendered.splitlines())
+    assert "workers" not in effective and "gpus" not in effective and "gpu_kind" not in effective
+    assert all(host["name"] in rendered for host in hosts)
 
     service = (ROOT / "roles/vllm_top_console/templates/vllm-top-console.service.j2").read_text()
     env = jinja_env()
     env.filters["quote"] = shlex.quote
     rendered_service = env.from_string(service).render(
-        vllm_top_console_gateway_workers=hv["vllm_top_console_gateway_workers"],
+        vllm_top_console_fleet=True,
+        vllm_top_console_gateway_workers=[],
         vllm_top_console_loom_instance_enabled=False,
         vllm_top_console_user="mike",
         vllm_top_console_tty="tty1",
@@ -292,8 +299,8 @@ def test_ms_s1_vllm_top_uses_gateway_loom_metrics_without_duplicate_direct_insta
         vllm_top_console_gateway_port=8010,
         vllm_top_console_gateway_wait_seconds=90,
     )
-    assert "ExecStartPre=" in rendered_service
-    assert "After=multi-user.target network-online.target aihost-orchestrator-gateway.service getty@tty1.service" in rendered_service
+    assert "ExecStart=/usr/local/bin/vllm-top --cluster --fleet-file" in rendered_service
+    assert "--config" not in rendered_service
 
 
 def test_grafana_scrapes_ms_s1_under_the_aihost_job():

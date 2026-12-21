@@ -2,6 +2,10 @@
 # Do not edit by hand; changes will be overwritten on the next converge.
 # Search order when --config is not given:
 #   ./fleet.toml -> $VLLM_TOP_CONFIG -> ~/.config/vllm-top/fleet.toml
+#
+# Endpoint-only: workers, models, pools, engines, GPU assignments and GPU
+# hardware are discovered live from the gateway API and host sysfs. Never add
+# static workers or gpus blocks here.
 
 # Poll interval in milliseconds (default 2000 for cluster mode).
 poll_ms = {{ vllm_top_console_poll_ms | default(2000) }}
@@ -19,12 +23,4 @@ ca_cert = {{ host.ca_cert | to_json }}
 {% if host.token_file is defined %}
 token_file = {{ host.token_file | to_json }}
 {% endif %}
-gpu_kind = {{ host.gpu_kind | to_json }}
-
-{% for worker in host.workers %}
-[[hosts.workers]]
-id = {{ worker.id | to_json }}
-name = {{ worker.name | to_json }}
-gpu = {{ worker.gpu }}
-{% endfor %}
 {% endfor %}

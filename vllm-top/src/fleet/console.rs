@@ -191,13 +191,9 @@ fn failure_line(v: &Value) -> Option<String> {
     let worker = v["worker_id"]
         .as_str()
         .filter(|s| {
-            matches!(
-                *s,
-                "b0-live-ornith15-gpu0"
-                    | "b0-live-strata-deep-worker"
-                    | "ms-s1-hrx-loom-qwen4"
-                    | "ms-s1-hrx-loom-qwen4-peer"
-            )
+            !s.is_empty()
+                && s.len() <= 96
+                && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
         })
         .unwrap_or("gateway");
     Some(format!("{stamp}  HTTP {code}  {reason}  {worker}"))
@@ -327,7 +323,7 @@ fn format_lines(report: &Report, history: &History, view: &View, width: u16) -> 
             .join("  ");
         out.push(
             Line::from(format!(
-                "engineering/auto  {}  clamps {:.0}  {}",
+                "gateway  {}  clamps {:.0}  {}",
                 r["host"].as_str().unwrap_or("?"),
                 r["max_tokens_clamped_total"].as_f64().unwrap_or_default(),
                 clean(&detail)
@@ -395,8 +391,10 @@ fn format_lines(report: &Report, history: &History, view: &View, width: u16) -> 
                 for slot in slots {
                     out.push(Line::from(format!("   {}", slot_bar(slot))));
                 }
-            } else if w["slots"].is_number() {
-                out.push(Line::from("   Slot readings unavailable"));
+            } else if let (Some(slots), Some(ctx)) =
+                (w["slots"].as_u64(), w["context_per_slot"].as_u64())
+            {
+                out.push(Line::from(format!("   {slots} slot(s) × {ctx} ctx")));
             }
         }
         if let Some(h) = history.get(w["id"].as_str().unwrap_or("")) {
@@ -435,18 +433,6 @@ fn format_lines(report: &Report, history: &History, view: &View, width: u16) -> 
     for g in &report.gpus {
         let used = g["used_bytes"].as_f64().unwrap_or_default() / GIB as f64;
         let total = g["total_bytes"].as_f64().unwrap_or_default() / GIB as f64;
-        let cap_gib = g["loom_cap_bytes"].as_f64().unwrap_or_default() / GIB as f64;
-        let status = cap_status(used / cap_gib).filter(|_| cap_gib > 0.);
-        let cap = if cap_gib > 0. {
-            format!(
-                " {} {:.1}% of {:.0} GiB",
-                status.unwrap_or(""),
-                used / cap_gib * 100.,
-                cap_gib
-            )
-        } else {
-            String::new()
-        };
         let warn = format!(
             "{}{}",
             if g["thermal_warning"] == true {
@@ -466,16 +452,14 @@ fn format_lines(report: &Report, history: &History, view: &View, width: u16) -> 
             g["host"].as_str().unwrap_or("?")
         };
         let line = Line::from(format!(
-            "{host} GPU{} {}{warn} {used:.2}/{total:.1} GiB {}% {} W {}°C{cap}",
+            "{host} GPU{} {}{warn} {used:.2}/{total:.1} GiB {}% {} W {}°C",
             g["gpu"],
             g["device"].as_str().unwrap_or("?"),
             fmt(&g["busy_percent"]),
             fmt(&g["power_w"]),
             fmt(&g["temp_c"])
         ));
-        out.push(if status == Some("WARN") && warn.is_empty() {
-            line.yellow().bold()
-        } else if warn.is_empty() && status.is_none() {
+        out.push(if warn.is_empty() {
             line
         } else {
             line.red().bold()
@@ -895,7 +879,6 @@ fn wide_dashboard_preserves_btop_panels_at_console_sizes() {
             "gpu",
             "session",
             "instances",
-            "engineering/auto",
             "worker-2",
         ] {
             assert!(text.contains(title), "{width}x{height} missing {title}");

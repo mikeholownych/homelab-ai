@@ -13,8 +13,8 @@ platform_baseline:
   kernel_minimum: '7.0'
 tooling:
   vllm-top:
-    version: "1.3.0"
-    binary_sha256: ""
+    version: "1.4.0"
+    binary_sha256: "1a16aebf4364dfedab8ea9470a525b3ce145018e978d63b23ef75c5f2a208c80"
     installed_on:
       - ai-5820-01
       - ai-ms-s1-max-01

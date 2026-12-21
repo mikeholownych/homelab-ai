@@ -44,6 +44,25 @@
       found: {{ vllm_top_console_local_version.stdout | default('unknown') }}
   when: vllm_top_console_enabled | bool
 
+- name: Hash the locally built vllm-top binary
+  ansible.builtin.command:
+    argv: [sha256sum, "{{ vllm_top_console_binary_src }}"]
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+  register: vllm_top_console_local_digest
+  when: vllm_top_console_enabled | bool
+
+- name: Require the exact pinned vllm-top binary digest
+  ansible.builtin.assert:
+    that:
+      - (vllm_top_console_local_digest.stdout | default('')) is match('^' ~ vllm_top_console_sha256 ~ '\s')
+    fail_msg: >-
+      vllm-top binary digest must match {{ vllm_top_console_sha256 }};
+      found: {{ vllm_top_console_local_digest.stdout | default('unknown') }}
+  when: vllm_top_console_enabled | bool
+
 
 - name: Create the vllm-top user configuration directory
   ansible.builtin.file:
@@ -68,6 +87,15 @@
     - vllm_top_console_gateway_workers | length > 0 or vllm_top_console_loom_instance_enabled | bool
   notify: Restart vllm-top console
 
+- name: Remove unused local direct-monitor configuration
+  ansible.builtin.file:
+    path: "{{ vllm_top_console_user_config }}"
+    state: absent
+  when:
+    - vllm_top_console_enabled | bool
+    - vllm_top_console_gateway_workers | length == 0
+    - not (vllm_top_console_loom_instance_enabled | bool)
+
 - name: Render fleet.toml from inventory (0600)
   ansible.builtin.template:
     src: fleet.toml.j2
@@ -89,6 +117,23 @@
     mode: "0755"
   when: vllm_top_console_enabled | bool
   notify: Restart vllm-top console
+
+- name: Hash the installed vllm-top binary
+  ansible.builtin.command:
+    argv: [sha256sum, "{{ vllm_top_console_binary_dest }}"]
+  changed_when: false
+  check_mode: false
+  register: vllm_top_console_installed_digest
+  when: vllm_top_console_enabled | bool
+
+- name: Require the installed vllm-top binary to match the pinned digest
+  ansible.builtin.assert:
+    that:
+      - (vllm_top_console_installed_digest.stdout | default('')) is match('^' ~ vllm_top_console_sha256 ~ '\s')
+    fail_msg: >-
+      Installed vllm-top binary digest differs from {{ vllm_top_console_sha256 }}:
+      {{ vllm_top_console_installed_digest.stdout | default('unknown') }}
+  when: vllm_top_console_enabled | bool
 
 - name: Install the console service unit
   ansible.builtin.template:

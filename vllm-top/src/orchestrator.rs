@@ -350,8 +350,8 @@ mod tests {
         "gateway": {"status": "alive", "uptime_seconds": 217.957, "pid": 1766552},
         "scheduler": {"ready": true, "status": "ready", "queued_work": 0, "active_work": 0, "available_workers": 2, "total_workers": 2},
         "workers": {
-            "b0-live-tp1-worker1": {"status": "healthy", "healthy": true, "public_model_id": "engineering/b0", "model_id": "cyankiwi/Qwen3-Coder-30B-A3B-Instruct-AWQ-4bit", "last_observed_seconds_ago": 7.854, "last_check_timestamp": "2026-09-29T09:09:55.254898+00:00", "consecutive_failures": 0},
-            "b0-live-tp1-worker2": {"status": "healthy", "healthy": true, "public_model_id": "engineering/b0", "model_id": "cyankiwi/Qwen3-Coder-30B-A3B-Instruct-AWQ-4bit", "last_observed_seconds_ago": 7.853, "last_check_timestamp": "2026-09-29T09:09:55.256513+00:00", "consecutive_failures": 0}
+            "worker-a": {"status": "healthy", "healthy": true, "public_model_id": "engineering/test", "model_id": "model-x", "last_observed_seconds_ago": 7.854, "last_check_timestamp": "2026-09-29T09:09:55.254898+00:00", "consecutive_failures": 0},
+            "worker-b": {"status": "healthy", "healthy": true, "public_model_id": "engineering/test", "model_id": "model-x", "last_observed_seconds_ago": 7.853, "last_check_timestamp": "2026-09-29T09:09:55.256513+00:00", "consecutive_failures": 0}
         },
         "dependency_freshness": {"freshness_seconds": 7.854, "max_ttl_seconds": 30.0, "is_stale": false}
     }"#;
@@ -364,8 +364,8 @@ mod tests {
         "gateway": {"status": "alive", "uptime_seconds": 308.011, "pid": 1745595},
         "scheduler": {"ready": false, "status": "blocked", "queued_work": 0, "active_work": 0, "available_workers": 0, "total_workers": 2},
         "workers": {
-            "b0-live-tp1-worker1": {"status": "stale", "healthy": false, "public_model_id": "engineering/b0", "model_id": "cyankiwi/Qwen3-Coder-30B-A3B-Instruct-AWQ-4bit", "last_observed_seconds_ago": 279.596, "last_check_timestamp": "2026-09-29T08:57:47.140817+00:00", "consecutive_failures": 0},
-            "b0-live-tp1-worker2": {"status": "stale", "healthy": false, "public_model_id": "engineering/b0", "model_id": "cyankiwi/Qwen3-Coder-30B-A3B-Instruct-AWQ-4bit", "last_observed_seconds_ago": 270.65, "last_check_timestamp": "2026-09-29T08:57:56.087444+00:00", "consecutive_failures": 0}
+            "worker-a": {"status": "stale", "healthy": false, "public_model_id": "engineering/test", "model_id": "model-x", "last_observed_seconds_ago": 279.596, "last_check_timestamp": "2026-09-29T08:57:47.140817+00:00", "consecutive_failures": 0},
+            "worker-b": {"status": "stale", "healthy": false, "public_model_id": "engineering/test", "model_id": "model-x", "last_observed_seconds_ago": 270.65, "last_check_timestamp": "2026-09-29T08:57:56.087444+00:00", "consecutive_failures": 0}
         },
         "dependency_freshness": {"freshness_seconds": 279.596, "max_ttl_seconds": 30.0, "is_stale": true}
     }"#;
@@ -377,8 +377,8 @@ mod tests {
     const REAL_METRICS_EXCERPT: &str = r#"
 # HELP aihost_inference_dispatches_total Total inference dispatches
 # TYPE aihost_inference_dispatches_total counter
-aihost_inference_dispatches_total{worker_id="b0-live-tp1-worker1"} 5
-aihost_inference_dispatches_total{worker_id="b0-live-tp1-worker2"} 3
+aihost_inference_dispatches_total{worker_id="worker-a"} 5
+aihost_inference_dispatches_total{worker_id="worker-b"} 3
 # HELP aihost_http_requests_total Total HTTP requests
 # TYPE aihost_http_requests_total counter
 aihost_http_requests_total{route="health",status_class="2xx"} 8
@@ -402,7 +402,7 @@ aihost_authority_validations_total{outcome="accepted"} 2
         assert!(h.ready);
         assert_eq!(h.scheduler.available_workers, 2);
         assert_eq!(h.workers.len(), 2);
-        assert!(h.workers["b0-live-tp1-worker1"].healthy);
+        assert!(h.workers["worker-a"].healthy);
         assert_eq!(h.cache, None);
     }
 
@@ -442,8 +442,8 @@ aihost_authority_validations_total{outcome="accepted"} 2
         assert_eq!(h.status, "unavailable");
         assert!(!h.ready);
         assert_eq!(h.scheduler.available_workers, 0);
-        assert!(!h.workers["b0-live-tp1-worker1"].healthy);
-        assert_eq!(h.workers["b0-live-tp1-worker1"].status, "stale");
+        assert!(!h.workers["worker-a"].healthy);
+        assert_eq!(h.workers["worker-a"].status, "stale");
     }
 
     #[test]
@@ -479,8 +479,8 @@ aihost_authority_validations_total{outcome="accepted"} 2
         "status": "healthy", "ready": true,
         "gateway": {"status": "alive", "uptime_seconds": 10.0},
         "scheduler": {"ready": true, "status": "ready", "queued_work": 0, "active_work": 0, "available_workers": 1, "total_workers": 1},
-        "workers": {"w-llama": {"status": "healthy", "healthy": true, "pool": "lead", "engine": "llama.cpp",
-            "model_id": "Qwen3-Coder-30B-A3B-Instruct-Q4_K_M",
+        "workers": {"worker-a": {"status": "healthy", "healthy": true, "pool": "lead", "engine": "llama.cpp",
+            "model_id": "model-x",
             "engine_stats": {"requests_running": 1, "requests_waiting": 0, "kv_cache_usage": 0.125,
                 "prompt_tokens_total": 5000, "generation_tokens_total": 900, "prefix_cache_hit_ratio": null, "observed_at": 1000.0}}}
     }"#;
@@ -488,7 +488,7 @@ aihost_authority_validations_total{outcome="accepted"} 2
     #[test]
     fn parses_pool_engine_and_engine_stats_and_keeps_unknowns_unknown() {
         let h: Health = serde_json::from_str(HEALTH_WITH_ENGINE_STATS).expect("parses");
-        let w = &h.workers["w-llama"];
+        let w = &h.workers["worker-a"];
         assert_eq!(w.pool.as_deref(), Some("lead"));
         assert_eq!(w.engine.as_deref(), Some("llama.cpp"));
         let s = w.engine_stats.as_ref().expect("stats");
@@ -503,21 +503,21 @@ aihost_authority_validations_total{outcome="accepted"} 2
             "gateway":{"status":"alive","uptime_seconds":1},
             "scheduler":{"ready":true,"status":"ready","queued_work":0,"active_work":0,"available_workers":1,"total_workers":1},
             "workers":{
-                "deep-worker":{"status":"stopped","healthy":false,"expected_state":"stopped","engine":"llama.cpp","engine_stats":null},
-                "lead-worker":{"status":"healthy","healthy":true,"engine":"llama.cpp","engine_stats":{"requests_running":0}}
+                "worker-a":{"status":"stopped","healthy":false,"expected_state":"stopped","engine":"llama.cpp","engine_stats":null},
+                "worker-b":{"status":"healthy","healthy":true,"engine":"llama.cpp","engine_stats":{"requests_running":0}}
             }
         }"#).expect("health payload parses");
 
         let instances = gateway_worker_instances_from_health("http://127.0.0.1:8010/", &health);
-        assert_eq!(instances, vec![("lead-worker".into(), "http://127.0.0.1:8010#lead-worker".into())]);
-        assert!(health.workers["deep-worker"].engine_stats.is_none());
+        assert_eq!(instances, vec![("worker-b".into(), "http://127.0.0.1:8010#worker-b".into())]);
+        assert!(health.workers["worker-a"].engine_stats.is_none());
     }
 
     #[test]
     fn an_older_gateway_without_the_new_fields_still_parses() {
         let h: Health = serde_json::from_str(REAL_HEALTHY_PAYLOAD).expect("parses");
-        assert!(h.workers["b0-live-tp1-worker1"].engine_stats.is_none());
-        assert!(h.workers["b0-live-tp1-worker1"].pool.is_none());
+        assert!(h.workers["worker-a"].engine_stats.is_none());
+        assert!(h.workers["worker-a"].pool.is_none());
     }
 
     fn stats(p: f64, g: f64, t: f64) -> EngineStats {

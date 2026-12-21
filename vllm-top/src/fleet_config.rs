@@ -2,23 +2,13 @@ use anyhow::{ensure, Context, Result};
 use serde::Deserialize;
 use std::path::PathBuf;
 
-/// One worker monitored on a fleet host.
+/// One gateway host monitored in --cluster mode.
 #[derive(Debug, Clone, Deserialize)]
-pub struct FleetWorker {
-    /// Worker id as published by the gateway /health.
-    pub id: String,
-    /// Display name for the worker.
-    pub name: String,
-    /// GPU index assigned to the worker.
-    pub gpu: u8,
-}
-
-/// One fleet host monitored in --cluster mode.
-#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FleetHost {
     /// Hostname used in reports and for CA/token file lookup.
     pub name: String,
-    /// HTTPS address (host:port) of the gateway, e.g. "10.0.8.5:8443".
+    /// HTTPS address (host:port) of the gateway.
     pub address: String,
     /// Path to the gateway CA certificate (supports {host} placeholder).
     #[serde(default)]
@@ -26,20 +16,15 @@ pub struct FleetHost {
     /// Path to the bearer token file (supports {host} placeholder).
     #[serde(default)]
     pub token_file: Option<String>,
-    /// Workers monitored on this host.
-    #[serde(default)]
-    pub workers: Vec<FleetWorker>,
-    /// GPU probe kind: "intel-slots" or "amd-gtt".
-    #[serde(default = "default_gpu_kind")]
-    pub gpu_kind: String,
-}
-
-fn default_gpu_kind() -> String {
-    "intel-slots".to_string()
 }
 
 /// Complete fleet configuration for --cluster mode.
+///
+/// Workers, GPUs, models, pools and engines are discovered live from each
+/// gateway's HTTP API. Configuration is limited to connection endpoints and
+/// polling cadence so promotion or failover never requires a config edit.
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FleetConfig {
     #[serde(default)]
     pub hosts: Vec<FleetHost>,
@@ -65,9 +50,14 @@ impl FleetConfig {
         format!("https://{}", host.address)
     }
 
-    /// Iterate hosts with their index, mirroring the old HOSTS array.
+    /// Iterate hosts with their index.
     pub fn iter(&self) -> std::slice::Iter<'_, FleetHost> {
         self.hosts.iter()
+    }
+
+    /// Empty config for offline replay and managed read-only feeds.
+    pub fn empty() -> Self {
+        Self { hosts: Vec::new(), poll_ms: default_poll_ms(), history: default_history() }
     }
 }
 
@@ -95,64 +85,33 @@ fn config_path_order(explicit: Option<&str>) -> Option<PathBuf> {
     })
 }
 
-/// Load the fleet config, defaulting to the built-in two-host fleet when
-/// no config file is found. Returns (config, config_source_path).
-pub fn load(explicit: Option<&str>) -> Result<(FleetConfig, Option<PathBuf>)> {
-    let path = config_path_order(explicit);
-    let config = match &path {
-        Some(p) => {
-            let text = std::fs::read_to_string(p)
-                .with_context(|| format!("reading fleet config {}", p.display()))?;
-            toml::from_str(&text).with_context(|| format!("parsing fleet config {}", p.display()))?
-        }
-        None => default_fleet(),
+/// Load the endpoint-only fleet config if one can be found.
+pub fn load_optional(explicit: Option<&str>) -> Result<Option<(FleetConfig, Option<PathBuf>)>> {
+    let Some(path) = config_path_order(explicit) else {
+        return Ok(None);
     };
+    let text = std::fs::read_to_string(&path)
+        .with_context(|| format!("reading fleet config {}", path.display()))?;
+    let config: FleetConfig = toml::from_str(&text)
+        .with_context(|| format!("parsing fleet config {}", path.display()))?;
     ensure!(!config.hosts.is_empty(), "fleet config defines no hosts");
-    Ok((config, path))
+    for host in &config.hosts {
+        ensure!(!host.name.trim().is_empty(), "fleet host name must not be empty");
+        ensure!(!host.address.trim().is_empty(), "fleet host address must not be empty");
+    }
+    let unique: std::collections::BTreeSet<_> = config.hosts.iter().map(|h| &h.name).collect();
+    ensure!(unique.len() == config.hosts.len(), "fleet host names must be unique");
+    Ok(Some((config, Some(path))))
 }
 
-/// Built-in default fleet mirroring the previous hardcoded HOSTS const.
-/// Ships as a fallback so --cluster works with zero configuration for the
-/// original deployment; external adopters are encouraged to write their own
-/// fleet.toml.
-fn default_fleet() -> FleetConfig {
-    FleetConfig {
-        hosts: vec![
-            FleetHost {
-                name: "ai-5820-01".to_string(),
-                address: "10.0.8.5:8443".to_string(),
-                ca_cert: None,
-                token_file: None,
-                workers: vec![
-                    FleetWorker {
-                        id: "b0-live-ornith15-gpu0".to_string(),
-                        name: "Ornith 1.5 llama.cpp SYCL".to_string(),
-                        gpu: 0,
-                    },
-                    FleetWorker {
-                        id: "b0-live-strata-deep-worker".to_string(),
-                        name: "Strata Deep".to_string(),
-                        gpu: 1,
-                    },
-                ],
-                gpu_kind: "intel-slots".to_string(),
-            },
-            FleetHost {
-                name: "ai-ms-s1-max-01".to_string(),
-                address: "10.0.8.6:8443".to_string(),
-                ca_cert: None,
-                token_file: None,
-                workers: vec![FleetWorker {
-                    id: "ms-s1-hrx-loom-qwen4".to_string(),
-                    name: "Qwen4 hrx-loom".to_string(),
-                    gpu: 0,
-                }],
-                gpu_kind: "amd".to_string(),
-            },
-        ],
-        poll_ms: 2000,
-        history: 240,
-    }
+/// Load the endpoint-only fleet config. Returns (config, config_source_path).
+pub fn load(explicit: Option<&str>) -> Result<(FleetConfig, Option<PathBuf>)> {
+    load_optional(explicit)?.ok_or_else(|| {
+        anyhow::anyhow!(
+            "no fleet config found; provide --config FILE or create \
+             ~/.config/vllm-top/fleet.toml with [[hosts]] gateway endpoints"
+        )
+    })
 }
 
 #[cfg(test)]
@@ -160,46 +119,47 @@ mod tests {
     use super::*;
 
     #[test]
-    fn default_fleet_has_two_hosts() {
-        let cfg = default_fleet();
-        assert_eq!(cfg.hosts.len(), 2);
-        assert_eq!(cfg.hosts[0].name, "ai-5820-01");
-        assert_eq!(cfg.hosts[1].name, "ai-ms-s1-max-01");
-        assert_eq!(cfg.hosts[0].workers.len(), 2);
-        assert_eq!(cfg.hosts[1].workers.len(), 1);
-    }
-
-    #[test]
-    fn parses_toml_fleet_config() {
+    fn parses_endpoint_only_fleet_config() {
         let toml = r#"
 poll_ms = 2000
 history = 240
 
 [[hosts]]
-name = "example-host"
-address = "10.0.0.1:8443"
-ca_cert = "/etc/local-ai/orchestrator/clients/example-host/gateway-ca.crt"
-token_file = "/etc/local-ai/orchestrator/clients/example-host/operator.token"
-gpu_kind = "amd"
+name = "host-a"
+address = "gateway-a.example:8443"
+ca_cert = "/etc/local-ai/orchestrator/clients/{host}/gateway-ca.crt"
+token_file = "/etc/local-ai/orchestrator/clients/{host}/operator.token"
 
-[[hosts.workers]]
-id = "worker-1"
-name = "Example Worker"
-gpu = 0
+[[hosts]]
+name = "host-b"
+address = "gateway-b.example:8443"
 "#;
         let cfg: FleetConfig = toml::from_str(toml).expect("parses");
-        assert_eq!(cfg.hosts.len(), 1);
-        assert_eq!(cfg.hosts[0].name, "example-host");
-        assert_eq!(cfg.hosts[0].address, "10.0.0.1:8443");
-        assert_eq!(cfg.hosts[0].gpu_kind, "amd");
-        let w = &cfg.hosts[0].workers[0];
-        assert_eq!(w.id, "worker-1");
-        assert_eq!(w.name, "Example Worker");
-        assert_eq!(w.gpu, 0);
+        assert_eq!(cfg.hosts.len(), 2);
+        assert_eq!(cfg.poll_ms, 2000);
+        assert_eq!(cfg.history, 240);
+        assert_eq!(cfg.hosts[0].name, "host-a");
+        assert_eq!(cfg.hosts[0].address, "gateway-a.example:8443");
+        assert!(cfg.hosts[1].ca_cert.is_none());
     }
 
     #[test]
-    fn rejects_empty_hosts() {
+    fn rejects_static_workers_gpus_and_gpu_kind_blocks() {
+        for extra in [
+            "gpu_kind = \"intel-slots\"\n",
+            "[[hosts.workers]]\nid = \"worker-a\"\nname = \"model-x\"\ngpu = 0\n",
+        ] {
+            let toml = format!(
+                "[[hosts]]\nname = \"host-a\"\naddress = \"gateway-a.example:8443\"\n{extra}"
+            );
+            assert!(toml::from_str::<FleetConfig>(&toml).is_err(), "{extra}");
+        }
+        let toml = "[[hosts]]\nname = \"host-a\"\naddress = \"gateway-a.example:8443\"\ngpus = [0, 1]\n";
+        assert!(toml::from_str::<FleetConfig>(toml).is_err());
+    }
+
+    #[test]
+    fn rejects_empty_hosts_and_missing_config() {
         let toml = "poll_ms = 1000\n";
         let cfg: FleetConfig = toml::from_str(toml).expect("serde allows empty hosts");
         assert!(cfg.hosts.is_empty());
@@ -207,27 +167,43 @@ gpu = 0
     }
 
     #[test]
-    fn no_hardcoded_private_ips_or_hostnames_in_source() {
-        let src = std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/fleet.rs"),
-        )
-        .expect("reads fleet.rs");
-        // The built-in default fallback (default_fleet) may contain the
-        // original deployment's values; everything else must be config-driven.
-        let before_default = src.split("fn default_fleet").next().unwrap_or("");
-        let after_default = src.split("fn default_fleet").nth(1).unwrap_or("");
-        let end_of_default = after_default
-            .split("}\n")
-            .next()
-            .unwrap_or(after_default);
-        let default_body = after_default.splitn(2, '{').nth(1).unwrap_or("");
-        let outside_default = format!("{before_default}{end_of_default}");
-        for needle in ["10.0.8.5", "10.0.8.6", "ai-5820-01", "ai-ms-s1-max-01"] {
-            assert!(
-                !outside_default.contains(needle),
-                "hardcoded {needle} in fleet.rs outside default_fleet"
-            );
+    fn no_hardcoded_worker_models_gpus_or_private_hosts_in_fleet_source() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut text = String::new();
+        for path in [
+            "src/fleet.rs",
+            "src/fleet_config.rs",
+            "src/fleet/telemetry.rs",
+            "src/fleet/console.rs",
+            "src/fleet/console/dashboard.rs",
+            "src/fleet_gpu.py",
+            "fleet.example.toml",
+        ] {
+            let raw = std::fs::read_to_string(root.join(path)).unwrap_or_default();
+            let cut = ["#[cfg(test)]", "#[test]"]
+                .iter()
+                .filter_map(|marker| raw.find(marker))
+                .min()
+                .unwrap_or(raw.len());
+            text.push_str(&raw[..cut]);
         }
-        assert!(!src.contains("const HOSTS"), "const HOSTS must be removed");
+        for needle in [
+            "minicpm5",
+            "ornith15",
+            "b0-live-",
+            "ms-s1-hrx",
+            "ai-5820-01",
+            "ai-ms-s1-max-01",
+            "10.0.8.5",
+            "10.0.8.6",
+            "engineering/auto",
+            "engineering/qwen4",
+            "Qwen4",
+            "Strata Deep",
+            "Ornith 1.5",
+            "gpu_kind",
+        ] {
+            assert!(!text.contains(needle), "hardcoded {needle} remains");
+        }
     }
 }

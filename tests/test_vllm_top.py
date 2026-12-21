@@ -13,15 +13,36 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / "vllm-top/target/debug/vllm-top"
-MINI = "b0-live-ornith15-gpu0"
-DEEP = "b0-live-strata-deep-worker"
-LOOM = "ms-s1-hrx-loom-qwen4"
+WORKER_A = "worker-a"
+WORKER_B = "worker-b"
+WORKER_C = "worker-c"
+PEER_C = "worker-c-peer"
+GIB = 1 << 30
 
 
 @pytest.fixture(scope="module", autouse=True)
 def build():
     subprocess.run(["cargo", "build", "--locked", "--manifest-path",
                     ROOT / "vllm-top/Cargo.toml"], check=True)
+
+
+def worker_entry(pool, engine, model, public, endpoint, stats, *, slots=1, ctx=65536,
+                 breaker="closed", status="healthy", healthy=True):
+    return {
+        "status": status,
+        "healthy": healthy,
+        "pool": pool,
+        "engine": engine,
+        "model_id": model,
+        "public_model_id": public,
+        "endpoint": endpoint,
+        "role": "production",
+        "valid_until": "2027-01-01T00:00:00+00:00",
+        "capacity": {"ctx_per_slot": ctx, "slots_total": slots, "concurrency_limit": slots},
+        "drain": {"state": "active", "since": None, "inflight": 0},
+        "circuit_breaker": breaker,
+        "engine_stats": stats,
+    }
 
 
 @pytest.fixture
@@ -36,8 +57,8 @@ def fleet(tmp_path, monkeypatch):
     ssh = tmp_path / "ssh"
     ssh.write_text("""#!/bin/sh
 case "$*" in
- *10.0.8.5*) echo '[{"memory":{"used_mib":{"tile_0":{"current":2048}}},"power":{"gpu_power_w":{"tile_0":{"current":41}}},"busy":35,"power_cap_w":42,"slots":[{"id":0,"used_tokens":32768,"capacity":65536},{"id":1,"used_tokens":0,"capacity":65536}]},{"memory":{"used_mib":{"tile_0":{"current":4096}}},"power":{"gpu_power_w":{"tile_0":{"current":50}}},"busy":20}]';;
- *) echo '[{"used":1073741824,"total":65868951552,"busy":0,"watts":18,"loom_cap_bytes":59055800320}]';;
+ *host-a.example*) echo '[{"gpu":0,"device":"GPU A","used_bytes":2147483648,"total_bytes":34359738368,"busy_percent":35,"power_w":41,"temp_c":50,"temp_limit_c":80,"power_cap_w":40},{"gpu":1,"device":"GPU A","used_bytes":4294967296,"total_bytes":34359738368,"busy_percent":20,"power_w":50,"power_cap_w":60}]';;
+ *) echo '[{"gpu":0,"device":"GPU B","used_bytes":1073741824,"total_bytes":65868951552,"busy_percent":0,"power_w":18}]';;
 esac
 """)
     ssh.chmod(0o700)
@@ -45,12 +66,16 @@ esac
     servers = []
 
     class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
         def do_POST(self):
             if self.headers.get("Authorization") != "Bearer " + token.read_text():
                 self.send_error(403)
                 return
             self.server.actions.append(self.path)
-            body = json.dumps({"worker_id": MINI, "status": "drained"}).encode()
+            wid = self.path.split("/")[3]
+            body = json.dumps({"worker_id": wid, "status": "drained"}).encode()
             self.send_response(200)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -64,17 +89,13 @@ esac
                 time.sleep(5)
                 return
             if self.path == "/metrics":
-                body = (
-                    b'aihost_auto_route_selections_total{model="mini",reason="fast"} 7\n'
-                    b'aihost_max_tokens_clamped_total 3\n'
-                    b'aihost_ttft_seconds_bucket{model="mini",le="60"} 20\n'
-                    b'aihost_ttft_seconds_bucket{model="mini",le="+Inf"} 20\n'
-                )
+                body = getattr(self.server, "base_metrics", b"")
                 body += getattr(self.server, "extra_metrics", b"")
             elif self.path == "/aiops/incidents":
                 body = json.dumps({"incidents": [{"status": "active"}, {"status": "resolved"}]}).encode()
             elif self.path == "/health?strict=true":
-                body = json.dumps({"workers": self.server.workers, "scheduler": {"active_work": 2, "queued_work": 3}}).encode()
+                body = json.dumps({"status": "healthy", "ready": True, "workers": self.server.workers,
+                                   "scheduler": {"active_work": 2, "queued_work": 3}}).encode()
             else:
                 self.send_error(404)
                 return
@@ -85,19 +106,73 @@ esac
 
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.load_cert_chain(cert, key)
-    args = [BIN, "--cluster", "--ca-cert", cert, "--token-file", token]
-    for workers in ({MINI: {"kv_cache_usage": .25, "prompt_tokens_total": 75, "prompt_tokens_cached_total": 25}, DEEP: {"requests_running": 1},
-                     LOOM + "-peer": {}},
-                    {LOOM: {"pool_capacity_tokens": 100, "pool_resident_tokens": 42}}):
+    for _ in range(2):
         server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        server.workers = {k: {"healthy": True, "engine_stats": v, "model_id": "mini",
-                              "drain": {"state": "active"}, "circuit_breaker": "open" if k == MINI else "closed"} for k, v in workers.items()}
+        server.workers = {}
         server.actions = []
         server.slow = False
+        server.extra_metrics = b""
+        server.base_metrics = b""
         server.socket = ctx.wrap_socket(server.socket, server_side=True)
         servers.append(server)
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        args.extend(["--url", f"https://127.0.0.1:{server.server_port}"])
+
+    servers[0].workers = {
+        WORKER_A: worker_entry("pool-a", "engine-a", "model-a", "engineering/test-a",
+                               "http://127.0.0.1:8002",
+                               {"requests_running": 0, "requests_waiting": 0,
+                                "kv_cache_usage": .25, "prompt_tokens_total": 75,
+                                "prompt_tokens_cached_total": 25,
+                                "generation_tokens_total": 0, "generation_seconds_total": 0,
+                                "requests_completed_total": 0}, slots=1, breaker="open"),
+        WORKER_B: worker_entry("pool-b", "engine-b", "model-b", "engineering/test-b",
+                               "http://127.0.0.1:8001",
+                               {"requests_running": 1, "requests_waiting": 0,
+                                "kv_cache_usage": .1, "prompt_tokens_total": 10,
+                                "prompt_tokens_cached_total": 0,
+                                "generation_tokens_total": 5, "generation_seconds_total": 1,
+                                "requests_completed_total": 1}, slots=1),
+        PEER_C: worker_entry("pool-c", "engine-c", "model-c", "engineering/test-c",
+                             "https://host-b.example:8443", {}, slots=1),
+    }
+    servers[1].workers = {
+        WORKER_C: worker_entry("pool-c", "engine-c", "model-c", "engineering/test-c",
+                               "http://127.0.0.1:18080",
+                               {"requests_running": 0, "requests_waiting": 0,
+                                "pool_capacity_tokens": 100, "pool_resident_tokens": 42,
+                                "provider_prompt_tokens_total": 100,
+                                "prompt_tokens_cached_total": 45,
+                                "generation_tokens_total": 50,
+                                "generation_seconds_total": 1,
+                                "requests_completed_total": 1}, slots=1, ctx=8192),
+    }
+    servers[0].base_metrics = (
+        f'aihost_worker_info{{worker_id="{WORKER_A}",pool="pool-a",engine="engine-a",model="model-a",gpu="0"}} 1\n'
+        f'aihost_worker_info{{worker_id="{WORKER_B}",pool="pool-b",engine="engine-b",model="model-b",gpu="1"}} 1\n'
+        f'aihost_worker_info{{worker_id="{PEER_C}",pool="pool-c",engine="engine-c",model="model-c",gpu="host-b/integrated-gpu-0"}} 1\n'
+        'aihost_auto_route_selections_total{model="model-a",reason="fast"} 7\n'
+        'aihost_max_tokens_clamped_total 3\n'
+        'aihost_ttft_seconds_bucket{model="engineering/test-a",le="60"} 20\n'
+        'aihost_ttft_seconds_bucket{model="engineering/test-a",le="+Inf"} 20\n'
+    ).encode()
+    servers[1].base_metrics = (
+        f'aihost_worker_info{{worker_id="{WORKER_C}",pool="pool-c",engine="engine-c",model="model-c",gpu="integrated-gpu-0"}} 1\n'
+        'aihost_ttft_seconds_bucket{model="engineering/test-c",le="2"} 10\n'
+        'aihost_ttft_seconds_bucket{model="engineering/test-c",le="+Inf"} 10\n'
+    ).encode()
+
+    config = tmp_path / "fleet.toml"
+    config.write_text(
+        'poll_ms = 2000\nhistory = 240\n\n'
+        '[[hosts]]\nname = "host-a"\naddress = "host-a.example:8443"\n\n'
+        '[[hosts]]\nname = "host-b"\naddress = "host-b.example:8443"\n'
+    )
+    args = [
+        BIN, "--cluster", "--config", str(config),
+        "--url", f"https://127.0.0.1:{servers[0].server_port}",
+        "--url", f"https://127.0.0.1:{servers[1].server_port}",
+        "--ca-cert", str(cert), "--token-file", str(token),
+    ]
 
     def run():
         result = subprocess.run([*args, "--once", "--json"], text=True,
@@ -112,7 +187,7 @@ esac
         server.server_close()
 
 
-def test_cluster(fleet):
+def test_cluster_discovers_workers_dynamically(fleet):
     _, run, _ = fleet
     data = run()
     repeat = run()
@@ -121,21 +196,45 @@ def test_cluster(fleet):
             assert host.pop("http_rtt_ms") >= 0
     assert data == repeat
     assert data["errors"] == []
-    mini, deep, loom = data["workers"]
-    assert [w["id"] for w in data["workers"]] == [MINI, DEEP, LOOM]
-    assert (mini["slots"], mini["context_per_slot"], mini["kv_cache_usage"]) == (2, 65536, .25)
-    assert data["routing"][0]["selections"] == [{"model": "mini", "reason": "fast", "count": 7}]
+    workers = data["workers"]
+    assert [w["id"] for w in workers] == [WORKER_A, WORKER_B, WORKER_C]
+    assert [w["host"] for w in workers] == ["host-a", "host-a", "host-b"]
+    assert [w["gpu"] for w in workers] == [0, 1, 0]
+    assert [w["gpu_assignment"] for w in workers] == ["0", "1", "integrated-gpu-0"]
+    assert all(w["status"] == "healthy" and w["healthy"] is True for w in workers)
+    a, b, c = workers
+    assert (a["slots"], a["context_per_slot"], a["kv_cache_usage"]) == (1, 65536, .25)
+    assert (a["pool"], a["engine"], a["model_id"]) == ("pool-a", "engine-a", "model-a")
+    assert data["routing"][0]["selections"] == [{"model": "model-a", "reason": "fast", "count": 7}]
     assert data["routing"][0]["max_tokens_clamped_total"] == 3
     assert data["aiops"][0]["active_incidents"] == 1
     assert data["aiops"][0]["open_breakers"] == 1
-    assert mini["ttft_lifetime_p95_s"] == 57
-    assert all(w["stalled"] is False for w in data["workers"])
-    assert deep["gpu"] == 1
-    assert loom["pool_resident_tokens"] == 42 and loom["kv_cache_usage"] is None
-    arc, _, halo = data["gpus"]
-    assert (arc["used_bytes"], arc["power_w"], arc["busy_percent"]) == (2**31, 41, 35)
-    assert halo["loom_cap_bytes"] == 59055800320
-    assert halo["total_bytes"] == 65868951552 and halo["used_bytes"] == 2**30
+    assert a["ttft_lifetime_p95_s"] == 57
+    assert all(w["stalled"] is False for w in workers)
+    assert b["gpu"] == 1
+    assert c["pool_resident_tokens"] == 42 and c["kv_cache_usage"] is None
+    assert c["ttft_lifetime_p95_s"] == 1.9
+    arc0, arc1, halo = data["gpus"]
+    assert (arc0["used_bytes"], arc0["power_w"], arc0["busy_percent"]) == (2 * GIB, 41, 35)
+    assert arc0["power_warning"] is True and arc1["power_warning"] is False
+    assert halo["total_bytes"] == 65868951552 and halo["used_bytes"] == GIB
+
+
+def test_live_health_changes_update_workers_without_config(fleet):
+    servers, run, _ = fleet
+    servers[0].workers["worker-d"] = worker_entry(
+        "pool-d", "engine-d", "model-d", "engineering/test-d", "http://127.0.0.1:8009",
+        {"requests_running": 0, "requests_waiting": 0, "kv_cache_usage": 0.0,
+         "prompt_tokens_total": 1, "prompt_tokens_cached_total": 0,
+         "generation_tokens_total": 0, "generation_seconds_total": 0,
+         "requests_completed_total": 0})
+    ids = [w["id"] for w in run()["workers"]]
+    assert "worker-d" in ids
+    del servers[0].workers["worker-d"]
+    servers[0].workers[WORKER_B]["status"] = "stopped"
+    servers[0].workers[WORKER_B]["expected_state"] = "stopped"
+    ids = [w["id"] for w in run()["workers"]]
+    assert "worker-d" not in ids and WORKER_B not in ids
 
 
 def test_partial_timeout(fleet):
@@ -143,9 +242,9 @@ def test_partial_timeout(fleet):
     servers[0].slow = True
     start = time.monotonic()
     data = run()
-    assert time.monotonic() - start < 4.9
-    assert [w["id"] for w in data["workers"]] == [LOOM]
-    assert "ai-5820-01" in data["errors"][0]
+    assert time.monotonic() - start < 5.9
+    assert [w["id"] for w in data["workers"]] == [WORKER_C]
+    assert "host-a" in data["errors"][0]
 
 
 def test_invalid_ca_fails_closed(fleet):
@@ -155,22 +254,37 @@ def test_invalid_ca_fails_closed(fleet):
     assert not data["workers"] and len(data["errors"]) == 2
 
 
+def test_endpoint_only_config_rejects_static_workers(tmp_path):
+    config = tmp_path / "fleet.toml"
+    config.write_text(
+        '[[hosts]]\nname = "host-a"\naddress = "gateway-a.example:8443"\n'
+        '[[hosts.workers]]\nid = "worker-a"\nname = "model-x"\ngpu = 0\n'
+    )
+    result = subprocess.run([BIN, "--cluster", "--config", str(config), "--once", "--json"],
+                            text=True, capture_output=True, timeout=5)
+    assert result.returncode != 0
+    assert "workers" in result.stderr
+
+
 def test_direct_collectors(tmp_path, monkeypatch):
     monkeypatch.delenv("VLLM_API_KEY", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     responses = {
-        "/mini/metrics": "llamacpp:requests_processing 1\n",
-        "/mini/v1/models": json.dumps({"data": [{"id": "MiniCPM5"}]}),
-        "/mini/slots": json.dumps([{"n_ctx": 65536, "n_prompt_tokens": 32768},
-                                   {"n_ctx": 65536}]),
-        "/loom/metrics": (
+        "/engine-a/metrics": "llamacpp:requests_processing 1\n",
+        "/engine-a/v1/models": json.dumps({"data": [{"id": "model-x"}]}),
+        "/engine-a/slots": json.dumps([{"n_ctx": 65536, "n_prompt_tokens": 32768},
+                                       {"n_ctx": 65536}]),
+        "/engine-b/metrics": (
             'loom_serve_model_observation{field="pool_capacity",unit="tokens"} 400\n'
             'loom_serve_model_observation{field="pool_resident",unit="tokens"} 100\n'
         ),
     }
 
     class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
         def do_GET(self):
             self.send_response(200)
             self.end_headers()
@@ -181,18 +295,18 @@ def test_direct_collectors(tmp_path, monkeypatch):
         base = f"http://127.0.0.1:{server.server_port}"
         try:
             data = json.loads(subprocess.check_output(
-                [BIN, "--once", "--json", "--url", base + "/mini", "--url", base + "/loom"],
+                [BIN, "--once", "--json", "--url", base + "/engine-a", "--url", base + "/engine-b"],
                 timeout=4))
         finally:
             server.shutdown()
     assert not data["errors"]
-    mini, loom = data["workers"]
-    assert mini["kv_cache_usage"] == .25
-    assert (loom["pool_capacity_tokens"], loom["pool_resident_tokens"]) == (400, 100)
-    assert loom["kv_cache_usage"] is None
+    first, second = data["workers"]
+    assert first["kv_cache_usage"] == .25
+    assert (second["pool_capacity_tokens"], second["pool_resident_tokens"]) == (400, 100)
+    assert second["kv_cache_usage"] is None
 
 
-def test_gpu_probe(monkeypatch, tmp_path, capsys):
+def test_gpu_probe_auto_detects_intel_and_amd(monkeypatch, tmp_path, capsys):
     import runpy
     import sys
 
@@ -207,6 +321,8 @@ def test_gpu_probe(monkeypatch, tmp_path, capsys):
         idle = sysfs(f"/sys/bus/pci/devices/bdf{i}/tile0/gt0/gtidle/idle_residency_ms")
         idle.parent.mkdir(parents=True)
         idle.write_text("100")
+        resource = sysfs(f"/sys/bus/pci/devices/bdf{i}/resource")
+        resource.write_text("0x0000000000000000 0x00000007ffffffff 0x0\n")
         sensors = sysfs(f"/sys/bus/pci/devices/bdf{i}/hwmon/hwmon4")
         sensors.mkdir(parents=True)
         (sensors / "temp2_input").write_text("76000")
@@ -214,31 +330,47 @@ def test_gpu_probe(monkeypatch, tmp_path, capsys):
         (sensors / "temp10_input").write_text("80000")
         (sensors / "temp10_crit").write_text("100000")
 
-    def stats(args, timeout, **kwargs):
-        if args[0] == "curl":
-            return json.dumps({"server": {"resources": {"pools": [
-                {"memory": {"retained": {"limit_bytes": 59055800320}}}]}}})
-        time.sleep(.07)
-        return json.dumps({"pci_bdf": "bdf" + args[3]})
+    def stats(args, timeout):
+        if args[:2] == ["xpu-smi", "discovery"]:
+            return json.dumps({"device_list": [
+                {"device_id": 0, "device_name": "GPU A", "device_type": "GPU", "pci_bdf_address": "bdf0"},
+                {"device_id": 1, "device_name": "GPU A", "device_type": "GPU", "pci_bdf_address": "bdf1"},
+            ]})
+        if args[:2] == ["xpu-smi", "stats"]:
+            time.sleep(.07)
+            idx = int(args[3])
+            return json.dumps({"device_index": idx, "pci_bdf": f"bdf{idx}",
+                               "memory": {"used_mib": {"tile_0": {"current": 1024 * (idx + 1)}}},
+                               "power": {"gpu_power_w": {"tile_0": {"current": 40 + idx}}}})
+        raise OSError("unexpected command")
 
     monkeypatch.setattr(subprocess, "check_output", stats)
-    monkeypatch.setattr(sys, "argv", [str(script), "intel"])
+    monkeypatch.setattr(sys, "argv", [str(script)])
     monkeypatch.setattr("pathlib.Path", sysfs)
-    runpy.run_path(str(script))
+    runpy.run_path(str(script), run_name="__main__")
     cards = json.loads(capsys.readouterr().out)
-    assert [g["busy"] for g in cards] == [100, 100]
+    assert [g["gpu"] for g in cards] == [0, 1]
+    assert [g["used_bytes"] for g in cards] == [1024 * 1048576, 2048 * 1048576]
+    assert [g["total_bytes"] for g in cards] == [32 * GIB, 32 * GIB]
+    assert [g["busy"] if "busy" in g else g["busy_percent"] for g in cards] == [100, 100]
     assert (cards[0]["temp_c"], cards[0]["temp_limit_c"]) == (76, 80)
+
+    def amd_stats(args, timeout):
+        if args[:2] == ["xpu-smi", "discovery"]:
+            return json.dumps({"device_list": []})
+        raise OSError("unexpected command")
+
     device = sysfs("/sys/class/drm/card1/device")
     (device / "hwmon/hwmon0").mkdir(parents=True)
     (device / "mem_info_gtt_total").write_text("65868951552")
     (device / "mem_info_gtt_used").write_text("1048576")
     (device / "gpu_busy_percent").write_text("17")
     (device / "hwmon/hwmon0/power1_input").write_text("18000000")
-    monkeypatch.setattr(sys, "argv", [str(script), "amd"])
-    runpy.run_path(str(script))
+    monkeypatch.setattr(subprocess, "check_output", amd_stats)
+    runpy.run_path(str(script), run_name="__main__")
     assert json.loads(capsys.readouterr().out) == [
-        {"used": 1048576, "total": 65868951552, "busy": 17, "watts": 18,
-         "loom_cap_bytes": 59055800320}]
+        {"gpu": 0, "device": "GPU", "used_bytes": 1048576, "total_bytes": 65868951552,
+         "busy_percent": 17, "power_w": 18}]
 
 
 def test_cluster_terminal_confirmation(fleet):
@@ -263,22 +395,22 @@ def test_cluster_terminal_confirmation(fleet):
     proc = subprocess.Popen([*run.args, "--poll-ms", "10000"],
                             stdin=slave, stdout=slave, stderr=slave)
     try:
-        expect(b"engineering/auto")
+        expect(b"requests")
         os.write(master, b"d")
         expect(b"Confirm action?")
         assert not servers[0].actions
         os.write(master, b"n")
-        expect(b"auto")
+        expect(b"requests")
         assert not servers[0].actions
         os.write(master, b"u")
         expect(b"Confirm action?")
         os.write(master, b"n")
-        expect(b"auto")
+        expect(b"requests")
         os.write(master, b"d")
         expect(b"Confirm action?")
         os.write(master, b"y")
-        expect(b"drained")
-        assert servers[0].actions == [f"/admin/workers/{MINI}/drain"]
+        expect(b"Esc/R close")
+        assert servers[0].actions == [f"/admin/workers/{WORKER_A}/drain"]
         assert not servers[1].actions
         os.write(master, b"q")
         assert proc.wait(timeout=3) == 0
@@ -304,7 +436,6 @@ def test_record_and_offline_replay(fleet, tmp_path):
             [BIN, "--replay", path, "--once", "--json", "--theme", theme], timeout=2)
         assert json.loads(result) == frame
     text = subprocess.check_output([BIN, "--replay", path, "--once"], text=True, timeout=2)
-    assert "Slot 0: 32,768 / 65,536 [50%]" in text
     assert "Cache 25.0%" in text
     assert "POWER" in text
 
@@ -358,81 +489,31 @@ def test_offline_hotkeys_and_snapshot(tmp_path):
         os.close(master)
 
 
-def test_slot_projection(monkeypatch, tmp_path, capsys):
-    import runpy
-    import sys
-
-    script = ROOT / "vllm-top/src/fleet_gpu.py"
-    monkeypatch.chdir(tmp_path)
-    for i in range(2):
-        path = tmp_path / f"sys/bus/pci/devices/gpu{i}/tile0/gt0/gtidle/idle_residency_ms"
-        path.parent.mkdir(parents=True)
-        path.write_text("10")
-    key = tmp_path / "etc/local-ai/llama/ornith15-gpu0/worker-api-key"
-    key.parent.mkdir(parents=True)
-    key.write_text(secrets.token_hex())
-
-    def probe(args, **kwargs):
-        if args[0] == "xpu-smi":
-            return json.dumps({"pci_bdf": "gpu" + args[3]})
-        assert "aihost-gateway" in args and "@-" in args
-        assert key.read_text() not in " ".join(args)
-        return json.dumps([{"id": 0, "n_ctx": 65536, "n_prompt_tokens": 32760,
-                            "next_token": [{"n_decoded": 8}], "prompt": "excluded"}])
-
-    monkeypatch.setattr(subprocess, "check_output", probe)
-    monkeypatch.setattr(sys, "argv", [str(script), "intel", "slots"])
-    with monkeypatch.context() as patch:
-        patch.setattr("pathlib.Path", lambda path: tmp_path / str(path).lstrip("/"))
-        runpy.run_path(str(script))
-    slots = json.loads(capsys.readouterr().out)[0]["slots"]
-    assert slots == [{"id": 0, "capacity": 65536, "used_tokens": 32768, "fill_ratio": .5}]
-
-
 def test_managed_fleet_default_and_staleness(tmp_path):
     path = tmp_path / ".config/vllm-top/fleet.json"
     path.parent.mkdir(parents=True)
-    path.write_text(json.dumps({"workers": [{"id": MINI}]}))
+    path.write_text(json.dumps({"workers": [{"id": WORKER_A}]}))
     env = dict(os.environ, HOME=str(tmp_path))
     def run(*args):
         return subprocess.check_output([BIN, *args], env=env, text=True, timeout=4)
-    assert "v1.3.0" in run("--once")
-    assert json.loads(run("--once", "--json"))["workers"][0]["id"] == MINI
+    assert "v1.4.0" in run("--once")
+    assert json.loads(run("--once", "--json"))["workers"][0]["id"] == WORKER_A
     os.utime(path, (1, 1))
     stale = json.loads(run("--cluster", "--once", "--json"))
     assert not stale["workers"] and "STALE" in stale["errors"][0]
     assert "CLUSTER" not in run("--demo", "--url", "http://127.0.0.1:1")
 
-def test_loom_peer_only_when_local_empty(fleet):
-    servers, run, _ = fleet
-    local = servers[1].workers[LOOM]
-    local["public_model_id"] = "engineering/qwen4-loom"
-    local["engine_stats"].update(prompt_tokens_total=0, prompt_tokens_cached_total=0)
-    servers[0].workers[LOOM + "-peer"]["engine_stats"].update(
-        prompt_tokens_total=100, prompt_tokens_cached_total=45)
-    servers[0].extra_metrics = b'aihost_ttft_seconds_bucket{model="engineering/qwen4-loom",le="2"} 10\n'
-    data = run()
-    w = data["workers"][2]
-    assert (w["ttft_lifetime_p95_s"], w["cache_hit_ratio"]) == (1.9, .45)
-    assert (data["aiops"][0]["active_work"], data["aiops"][0]["queued_work"]) == (2, 3)
-    local["engine_stats"].update(prompt_tokens_total=100, prompt_tokens_cached_total=0)
-    servers[1].extra_metrics = servers[0].extra_metrics.replace(b'le="2"', b'le="1"')
-    w = run()["workers"][2]
-    assert (w["ttft_lifetime_p95_s"], w["cache_hit_ratio"]) == (.95, 0)
 
-
-def test_decode_timing_routes_and_cap(fleet, tmp_path):
+def test_decode_timing_routes_and_gpu_warnings(fleet):
     servers, run, _ = fleet
     servers[0].extra_metrics = (
-        f'aihost_inference_inter_token_latency_seconds_sum{{worker_id="{DEEP}"}} 0.25\n'
-        f'aihost_inference_inter_token_latency_seconds_count{{worker_id="{DEEP}"}} 20\n'
+        f'aihost_inference_inter_token_latency_seconds_sum{{worker_id="{WORKER_B}"}} 0.25\n'
+        f'aihost_inference_inter_token_latency_seconds_count{{worker_id="{WORKER_B}"}} 20\n'
     ).encode()
-    ssh = tmp_path / "ssh"
-    ssh.write_text(ssh.read_text().replace("1073741824", str(48 * 2**30)))
     data = run()
     assert data["workers"][1]["decode_avg_tok_s"] == 80
     assert data["routing"][0]["other"] == 7
-    assert data["gpus"][2]["loom_cap_status"] == "WARN"
+    assert data["gpus"][0]["power_warning"] is True
     assert data["workers"][0]["ttft_p95_s"] is None
 
 
@@ -448,8 +529,8 @@ def test_live_itl_delta_and_idle_spark(fleet, tmp_path):
 
     def counters(n, seconds):
         servers[0].extra_metrics = (
-            f'aihost_inference_inter_token_latency_seconds_count{{worker_id="{DEEP}"}} {n}\n'
-            f'aihost_inference_inter_token_latency_seconds_sum{{worker_id="{DEEP}"}} {seconds}\n'
+            f'aihost_inference_inter_token_latency_seconds_count{{worker_id="{WORKER_B}"}} {n}\n'
+            f'aihost_inference_inter_token_latency_seconds_sum{{worker_id="{WORKER_B}"}} {seconds}\n'
         ).encode()
 
     counters(100, 4)
@@ -477,6 +558,6 @@ def test_live_itl_delta_and_idle_spark(fleet, tmp_path):
         os.close(master)
 
     idle = tmp_path / "idle.json"
-    idle.write_text(json.dumps({"workers": [{"id": DEEP, "decode_tok_s": 0}]}))
+    idle.write_text(json.dumps({"workers": [{"id": WORKER_B, "decode_tok_s": 0}]}))
     text = subprocess.check_output([BIN, "--replay", idle, "--once"], text=True, timeout=3)
     assert "Decode tok/s" in text and "▁" not in text

@@ -422,7 +422,7 @@ def test_fleet_publisher_installs_on_fresh_controller(tmp_path):
     tasks = play["tasks"]
     play["tasks"] = tasks[:next(i for i, task in enumerate(tasks) if "ansible.builtin.systemd_service" in task)]
     assert all("ansible.builtin.file" in task or "ansible.builtin.copy" in task
-               or "ansible.builtin.stat" in task for task in play["tasks"])
+               or "ansible.builtin.stat" in task or "ansible.builtin.template" in task for task in play["tasks"])
     play["vars"]["ansible_python_interpreter"] = sys.executable
     fixture = tmp_path / "playbooks/install.yml"
     fixture.parent.mkdir()
@@ -460,7 +460,8 @@ def test_fleet_publisher_installs_on_fresh_controller(tmp_path):
         command = next(line.removeprefix("ExecStart=") for line in unit.read_text().splitlines()
                        if line.startswith("ExecStart="))
         assert shlex.split(command) == [
-            str(installed), "--cluster", "--publish", "--ca-cert", str(base / "{host}.crt"),
+            str(installed), "--cluster", "--publish", "--config", str(base / "fleet.toml"),
+            "--ca-cert", str(base / "{host}.crt"),
         ]
         assert unit.stat().st_mode & 0o777 == 0o644
         if not attempt:
