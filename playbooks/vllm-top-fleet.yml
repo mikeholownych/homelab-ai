@@ -28,6 +28,21 @@
         mode: "0600"
       loop: [ai-5820-01, ai-ms-s1-max-01]
       register: pins
+    - name: Render endpoint-only controller fleet configuration
+      ansible.builtin.copy:
+        dest: "{{ base }}/fleet.toml"
+        mode: "0600"
+        content: |
+          # Endpoint-only fleet configuration; workers are discovered live.
+          poll_ms = 2000
+          history = 240
+          {% for host in groups.get('inference', []) %}
+          [[hosts]]
+          name = {{ host | to_json }}
+          address = {{ ((hostvars[host].ansible_host | default(host)) ~ ':' ~ ((hostvars[host].orchestrator_gateway_remote_port | default(8443)) | string)) | to_json }}
+          ca_cert = {{ (base ~ '/{host}.crt') | to_json }}
+          {% endfor %}
+      register: fleet_config
     - name: Check for the controller user unit directory
       ansible.builtin.stat:
         path: "{{ units }}"
@@ -41,6 +56,7 @@
     - name: Install user service
       vars:
         publisher_exec: "{{ (base ~ '/vllm-top') | to_json(ensure_ascii=false) }}"
+        publisher_config: "{{ (base ~ '/fleet.toml') | to_json(ensure_ascii=false) }}"
         publisher_ca: "{{ (base ~ '/{host}.crt') | to_json(ensure_ascii=false) }}"
       ansible.builtin.copy:
         dest: "{{ units }}/vllm-top-publisher.service"
@@ -51,7 +67,7 @@
 
           [Service]
           WorkingDirectory={{ base }}
-          ExecStart={{ publisher_exec }} --cluster --publish --ca-cert {{ publisher_ca }}
+          ExecStart={{ publisher_exec }} --cluster --publish --config {{ publisher_config }} --ca-cert {{ publisher_ca }}
           Restart=on-failure
           RestartSec=5
           NoNewPrivileges=yes
@@ -65,8 +81,8 @@
         scope: user
         name: vllm-top-publisher.service
         enabled: true
-        daemon_reload: "{{ unit.changed }}"
-        state: "{{ 'restarted' if publisher.changed or unit.changed or pins.changed else 'started' }}"
+        daemon_reload: "{{ unit.changed or fleet_config.changed }}"
+        state: "{{ 'restarted' if publisher.changed or fleet_config.changed or unit.changed or pins.changed else 'started' }}"
       notify: Allow the first bounded collection and delivery to complete
   handlers:
     - name: Allow the first bounded collection and delivery to complete
@@ -90,7 +106,9 @@
         with open("/home/{{ vllm_top_console_user | default('mike') }}/.config/vllm-top/fleet.json") as f:
             assert time.time() - os.fstat(f.fileno()).st_mtime < 15
             report = json.load(f)
-            assert len(report["workers"]) == 3 and len(report["gpus"]) >= 3 and not report["errors"]
+            assert report["workers"] and report["gpus"] and not report["errors"]
+            assert all(w.get("healthy") is True and w.get("id") and w.get("host") for w in report["workers"])
+            assert all(w.get("gpu_assignment") is not None for w in report["workers"])
         PY
       become: false
       changed_when: false

@@ -9,7 +9,6 @@ use ratatui::{
         Constraint::{Length, Min, Percentage},
         Layout, Rect,
     },
-    style::Style,
     text::Span,
     widgets::{Row, Table},
     Frame,
@@ -358,7 +357,7 @@ fn main_panels(f: &mut Frame, area: Rect, workers: &[&Value], h: &History) {
         let label = format!(
             "{} {}",
             name(w).split_whitespace().next().unwrap_or("?"),
-            if pool.is_some() { "Loom pool" } else { "KV" }
+            if pool.is_some() { "pool" } else { "KV" }
         );
         let label = if pool.is_some() {
             format!(
@@ -586,34 +585,12 @@ fn detail(f: &mut Frame, area: Rect, workers: &[&Value], r: &Report, h: &History
                 .zip(g["total_bytes"].as_f64())
                 .filter(|(_, x)| *x > 0.)
             {
-                let cap = g["loom_cap_bytes"].as_f64();
                 let label = format!(
-                    "{} {:.2}/{:.1} GiB",
-                    if cap.is_some() { "GTT" } else { "VRAM" },
+                    "memory {:.2}/{:.1} GiB",
                     used / GIB as f64,
                     total / GIB as f64
                 );
                 cards.push(gpu_meter(&label, used / total, gpu.width - 2));
-                if let Some(limit) = cap.filter(|x| *x > 0.) {
-                    let ratio = used / limit;
-                    let badge = cap_status(ratio);
-                    let cap_gib = limit / GIB as f64;
-                    let label = badge.map_or(
-                        format!("Loom cap {cap_gib:.0} GiB"),
-                        |b| format!("{b} Loom cap {cap_gib:.0} GiB"),
-                    );
-                    let mut meter = gpu_meter(&label, ratio, gpu.width - 2);
-                    if let Some(b) = badge {
-                        meter.spans[0].style = Style::default()
-                            .fg(if b == "CRIT" {
-                                Color::Red
-                            } else {
-                                Color::Yellow
-                            })
-                            .bold();
-                    }
-                    cards.push(meter);
-                }
             }
             if tall {
                 if let Some(x) = g["busy_percent"].as_f64() {
@@ -778,7 +755,7 @@ fn routes(f: &mut Frame, area: Rect, r: &Report) {
             left.width.saturating_sub(2),
         ));
     }
-    lines(f, left, " requests · engineering/auto ", routes);
+    lines(f, left, " requests ", routes);
     let mut peers = vec![];
     for a in &r.aiops {
         let tls = a["tls_days"].as_i64();
@@ -818,7 +795,7 @@ fn routes(f: &mut Frame, area: Rect, r: &Report) {
 #[test]
 fn idle_replay_uses_gpu_history_and_keeps_table_compact() {
     let mut r = Report::default();
-    r.workers.push(json!({"host":"alpha","id":"mini","gpu":0,"ttft_p95_s":0.97,"decode_tok_s":0.,"prompt_tok_s":0.}));
+    r.workers.push(json!({"host":"alpha","id":"worker-a","gpu":0,"ttft_p95_s":0.97,"decode_tok_s":0.,"prompt_tok_s":0.}));
     r.gpus
         .push(json!({"host":"alpha","gpu":0,"power_w":45,"busy_percent":10}));
     let mut h = History::new();
@@ -857,7 +834,7 @@ fn idle_replay_uses_gpu_history_and_keeps_table_compact() {
 #[test]
 fn compact_idle_view_keeps_both_slots() {
     let mut r = Report::default();
-    for id in ["mini", "deep", "loom"] {
+    for id in ["worker-a", "worker-b", "worker-c"] {
         r.workers.push(json!({"id":id}));
     }
     r.workers[0]["slot_fill"] = json!([{"id":0,"capacity":65536},{"id":1,"capacity":65536}]);
@@ -892,14 +869,14 @@ fn ingress_and_idle_turn() {
     assert_eq!(t.last_decode, Some(94.6));
     assert_eq!(t.decode, Some(0.));
     let mut r = Report::default();
-    r.workers.push(json!({"id":"deep","kv_cache_usage":0.00534,"kv_capacity_tokens":65536,"kv_used_tokens":350,"decode_tok_s":0}));
+    r.workers.push(json!({"id":"worker-a","host":"primary","gpu":0,"kv_cache_usage":0.00534,"kv_capacity_tokens":65536,"kv_used_tokens":350,"decode_tok_s":0}));
     r.routing.push(json!({"host":"primary","selections":[{"reason":"interactive","count":4},{"reason":"interactive","count":3},{"reason":"intent_fast","count":1}]}));
     r.routing.push(json!({"host":"empty-peer","selections":[]}));
     r.aiops
         .push(json!({"host":"primary","active_work":2,"queued_work":3,"open_breakers":0}));
     r.gpus
-        .push(json!({"used_bytes":48*GIB,"total_bytes":61*GIB,"loom_cap_bytes":55*GIB}));
-    let h = History::from([("deep".into(), t)]);
+        .push(json!({"host":"primary","gpu":0,"used_bytes":48*GIB,"total_bytes":61*GIB}));
+    let h = History::from([("worker-a".into(), t)]);
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(240, 67)).unwrap();
     terminal
         .draw(|f| render(f, &r, &h, &View::default()))
@@ -917,20 +894,13 @@ fn ingress_and_idle_turn() {
         "active 2  queued 3  CB closed",
         "8 selections",
         "other",
-        "WARN Loom cap",
+        "memory 48.00/61.0 GiB",
         "intent_debug_review",
         "inflight_failover",
     ] {
         assert!(text.contains(item), "{item}");
     }
     let buffer = terminal.backend().buffer();
-    let warn = text
-        .chars()
-        .collect::<Vec<_>>()
-        .windows(4)
-        .position(|s| s == ['W', 'A', 'R', 'N'])
-        .unwrap();
-    assert_eq!(buffer.content[warn].fg, Color::Yellow);
     let rows: Vec<_> = buffer
         .content
         .chunks(240)

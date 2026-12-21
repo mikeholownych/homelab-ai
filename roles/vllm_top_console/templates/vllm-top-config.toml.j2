@@ -13,7 +13,7 @@ url = {{ ('http://127.0.0.1:' ~ vllm_top_console_gateway_port | string ~ '#' ~ w
 {% endfor %}
 {% if vllm_top_console_loom_instance_enabled | bool %}
 [[instances]]
-name = "hrx-loom-qwen4"
+name = "direct"
 kind = "direct"
 url = {{ vllm_top_console_loom_url | to_json }}
 {% endif %}

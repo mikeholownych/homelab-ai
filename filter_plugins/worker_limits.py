@@ -1,5 +1,6 @@
 """Reject unsafe production worker overrides before changing GPU ownership."""
 
+import re
 from typing import Any
 
 
@@ -132,6 +133,21 @@ def pins_match_routes(pins: dict[str, str], routes: list[dict]) -> bool:
             revision = active.get("ms-s1-hrx-loom-qwen4", {}).get("revision", "")
             if f"-{key.split('_')[2]}-{value}-" not in f"-{revision}-":
                 return False
+        elif key in {
+            "vllm_top_console_version",
+            "vllm_top_console_commit",
+            "vllm_top_console_sha256",
+        }:
+            # Console release pins are bound by the vllm_top_console role's
+            # version and binary digest assertions, not by worker routes.
+            pattern = {
+                "vllm_top_console_version": r"[0-9]+\.[0-9]+\.[0-9]+",
+                "vllm_top_console_commit": r"[0-9a-f]{40}",
+                "vllm_top_console_sha256": r"[0-9a-f]{64}",
+            }[key]
+            if not isinstance(value, str) or not re.fullmatch(pattern, value):
+                return False
+            continue
         else:
             return False
     return True

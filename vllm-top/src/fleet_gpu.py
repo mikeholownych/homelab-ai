@@ -1,4 +1,9 @@
-"""Read-only GPU probe embedded in the binary and run on the monitored host."""
+"""Read-only, hardware-agnostic GPU probe embedded in the binary.
+
+Run on the monitored host. Devices are discovered from sysfs and vendor
+tooling; no device count, index list, worker id, model, pool or credential
+path is assumed.
+"""
 import concurrent.futures
 import json
 import subprocess
@@ -34,98 +39,128 @@ def limits(device: Path) -> dict:
     return {k: v for k, v in values.items() if v is not None}
 
 
-def slot_counts() -> list[dict] | None:
-    # Keep credentials and request content on the worker. Do not follow redirects.
+def device_name(device: Path) -> str:
     try:
-        path = Path("/etc/local-ai/llama/ornith15-gpu0/worker-api-key")
-        try:
-            key = path.read_text().strip()
-        except PermissionError:
-            key = subprocess.check_output(["sudo", "-n", "cat", str(path)],
-                                          timeout=.25, text=True).strip()
-        if not key or any(c.isspace() for c in key):
-            return None
-        # Match the role's gateway-identity loopback probe. Pass the header on stdin.
-        response = subprocess.check_output(
-            ["sudo", "-n", "-u", "aihost-gateway", "--", "/usr/bin/curl", "-q",
-             "--noproxy", "*", "-fsS", "--max-time", "0.6", "--max-filesize", "4000000",
-             "-H", "@-", "http://127.0.0.1:8002/slots"],
-            input=("Authorization: Bearer " + key + "\n").encode(), timeout=.8,
-            stderr=subprocess.DEVNULL)
-        rows = []
-        for idx, slot in enumerate(json.loads(response)):
-            nxt = slot.get("next_token") or {}
-            if isinstance(nxt, list):
-                nxt = nxt[0]
-            capacity = int(slot["n_ctx"])
-            used = int(slot.get("n_prompt_tokens", 0)) + int(nxt.get("n_decoded", 0))
-            if capacity <= 0 or used < 0:
-                return None
-            rows.append(dict(id=int(slot.get("id", idx)), used_tokens=used,
-                             capacity=capacity, fill_ratio=used / capacity))
-        return rows
-    except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError,
+        vendor = (device / "uevent").read_text().split("VENDOR=", 1)[1].splitlines()[0]
+        return {"0x1002": "AMD GPU", "0x8086": "Intel GPU", "0x10de": "NVIDIA GPU"}.get(
+            vendor.strip().lower(), "GPU"
+        )
+    except (OSError, IndexError):
+        return "GPU"
+
+
+def pci_bar_bytes(bdf: str) -> int | None:
+    """Largest mapped PCI BAR aperture for a device (e.g. discrete VRAM)."""
+    try:
+        total = 0
+        for line in (Path("/sys/bus/pci/devices") / bdf / "resource").read_text().splitlines():
+            fields = line.split()
+            if len(fields) < 2:
+                continue
+            start, end = int(fields[0], 16), int(fields[1], 16)
+            if end > start:
+                total = max(total, end - start + 1)
+        return total or None
+    except (OSError, ValueError):
+        return None
+
+
+def intel_devices() -> list[dict]:
+    try:
+        doc = json.loads(subprocess.check_output(
+            ["xpu-smi", "discovery", "-j"], timeout=2))
+        devices = [d for d in doc.get("device_list") or []
+                   if isinstance(d, dict) and d.get("device_type") == "GPU"]
+        devices.sort(key=lambda d: int(d.get("device_id", 0)))
+        return devices
+    except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
+        return []
+
+
+def intel(index: int, device: dict) -> dict | None:
+    try:
+        bdf = str(device.get("pci_bdf_address") or "")
+        idle = Path("/sys/bus/pci/devices") / bdf / "tile0/gt0/gtidle/idle_residency_ms"
+        before = read(idle) if idle.exists() else None
+        start = time.monotonic()
+        stats = json.loads(subprocess.check_output(
+            ["xpu-smi", "stats", "-d", str(index), "-j"], timeout=1))
+        bdf = str(stats.get("pci_bdf") or bdf)
+        path = Path("/sys/bus/pci/devices") / bdf / "tile0/gt0/gtidle/idle_residency_ms"
+        if before is not None and path.exists():
+            delta = read(path) - before
+            elapsed = (time.monotonic() - start) * 1000
+            busy = max(0, min(100, 100 * (1 - delta / elapsed))) if elapsed >= 50 and delta >= 0 else None
+        else:
+            busy = None
+        used_mib = (((stats.get("memory") or {}).get("used_mib") or {})
+                    .get("tile_0") or {}).get("current")
+        used_bytes = round(float(used_mib) * 1048576) if used_mib is not None else None
+        total_bytes = pci_bar_bytes(bdf)
+        power = (((stats.get("power") or {}).get("gpu_power_w") or {})
+                 .get("tile_0") or {}).get("current")
+        row = {
+            "gpu": index,
+            "device": device.get("device_name") or "Intel GPU",
+            "used_bytes": used_bytes,
+            "total_bytes": total_bytes,
+            "busy_percent": busy,
+            "power_w": power,
+        }
+        row.update(limits(Path("/sys/bus/pci/devices") / bdf))
+        return row
+    except (OSError, ValueError, TypeError, KeyError, AttributeError,
             subprocess.SubprocessError):
         return None
 
 
-def intel(index: int) -> dict:
-    # Match by PCI address because DRM card numbering can change across boots.
-    idle = Path("/sys/bus/pci/devices")
-    counters = list(idle.glob("*/tile0/gt0/gtidle/idle_residency_ms"))
-    before = {p: read(p) for p in counters}
-    start = time.monotonic()
-    stats = json.loads(subprocess.check_output(
-        ["xpu-smi", "stats", "-d", str(index), "-j"], timeout=1))
-    path = idle / stats["pci_bdf"] / "tile0/gt0/gtidle/idle_residency_ms"
-    delta = read(path) - before[path]
-    elapsed = (time.monotonic() - start) * 1000
-    if elapsed >= 50 and delta >= 0:
-        stats["busy"] = max(0, min(100, 100 * (1 - delta / elapsed)))
-    stats.update(limits(idle / stats["pci_bdf"]))
-    return stats
+def amd_cards() -> list[dict]:
+    rows = []
+    for card in sorted(Path("/sys/class/drm").glob("card[0-9]*/device")):
+        try:
+            gtt_total_path = card / "mem_info_gtt_total"
+            vram_total_path = card / "mem_info_vram_total"
+            if not gtt_total_path.exists() and not vram_total_path.exists():
+                continue
+            gtt_total = read(gtt_total_path) if gtt_total_path.exists() else 0
+            vram_total = read(vram_total_path) if vram_total_path.exists() else 0
+            if gtt_total > vram_total:
+                used = read(card / "mem_info_gtt_used")
+                total = gtt_total
+            else:
+                used = read(card / "mem_info_vram_used")
+                total = vram_total
+            if total <= 0:
+                continue
+            power = next(card.glob("hwmon/hwmon*/power1_average"), None) or next(
+                card.glob("hwmon/hwmon*/power1_input"), None)
+            busy = read(card / "gpu_busy_percent") if (card / "gpu_busy_percent").exists() else None
+            row = {
+                "gpu": len(rows),
+                "device": device_name(card),
+                "used_bytes": used,
+                "total_bytes": total,
+                "busy_percent": busy,
+                "power_w": read(power) / 1e6 if power else None,
+            }
+            row.update(limits(card))
+            rows.append(row)
+        except (OSError, ValueError):
+            continue
+    return rows
 
 
-def loom_cap_bytes() -> int | None:
-    """Read the live Loom retained-memory ceiling from its /v1/status endpoint."""
-    try:
-        response = subprocess.check_output(
-            ["curl", "-q", "--noproxy", "*", "-fsS", "--max-time", "0.8",
-             "http://127.0.0.1:18080/v1/status"],
-            timeout=1.0, stderr=subprocess.DEVNULL)
-        document = json.loads(response)
-        pools = ((document.get("server") or {}).get("resources") or {}).get("pools") or []
-        for pool in pools:
-            retained = ((pool or {}).get("memory") or {}).get("retained") or {}
-            limit = retained.get("limit_bytes")
-            if isinstance(limit, int) and not isinstance(limit, bool) and limit > 0:
-                return limit
-    except (OSError, ValueError, TypeError, AttributeError, subprocess.SubprocessError):
-        pass
-    return None
+def main() -> None:
+    devices = intel_devices()
+    if devices:
+        pairs = [(int(d.get("device_id", index)), d) for index, d in enumerate(devices)]
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(pairs))) as pool:
+            rows = [row for row in pool.map(lambda pair: intel(pair[0], pair[1]), pairs) if row]
+        if rows:
+            print(json.dumps(rows))
+            return
+    print(json.dumps(amd_cards()))
 
 
-def amd() -> dict:
-    device = next(Path("/sys/class/drm").glob("card*/device/mem_info_gtt_total")).parent
-    power = next(device.glob("hwmon/hwmon*/power1_average"), None)
-    if power is None:
-        power = next(device.glob("hwmon/hwmon*/power1_input"), None)
-    row = dict(used=read(device / "mem_info_gtt_used"),
-               total=read(device / "mem_info_gtt_total"),
-               busy=read(device / "gpu_busy_percent"),
-               watts=read(power) / 1e6 if power else None, **limits(device))
-    cap = loom_cap_bytes()
-    if cap is not None:
-        row["loom_cap_bytes"] = cap
-    return row
-
-
-if sys.argv[1] == "amd":
-    print(json.dumps([amd()]))
-else:
-    with concurrent.futures.ThreadPoolExecutor(3) as pool:
-        slots = pool.submit(slot_counts) if sys.argv[2:] == ["slots"] else None
-        cards = list(pool.map(intel, (0, 1)))
-        if slots:
-            cards[0]["slots"] = slots.result()
-        print(json.dumps(cards))
+if __name__ == "__main__":
+    main()

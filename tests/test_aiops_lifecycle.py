@@ -164,3 +164,46 @@ def test_rca_injects_historical_context_into_evidence_and_payload(tmp_path, monk
     rca["inject_historical_context"]("ai-5820-01", row["id"], evidence["historical_context"])
     assert calls[-1][1] == f"/aiops/incidents/{row['id']}/state"
     assert "3 prior matches" in calls[-1][2]["historical_context"]
+
+
+def test_reconcile_workers_resolves_retired_worker_incidents(tmp_path):
+    c = Correlator(tmp_path / "incidents", tmp_path / "none",
+                   memory_path=tmp_path / "aiops/memory.jsonl")
+
+    # Open incidents: one for a retired worker, one for an active worker
+    retired = c.update([_alert(worker="b0-live-minicpm5-gpu0")], now=100)[0]["id"]
+    active = c.update([_alert(worker="b0-live-ornith15-gpu0")], now=100)[0]["id"]
+
+    resolved = c.reconcile_workers({"b0-live-ornith15-gpu0"}, now=200)
+
+    assert len(resolved) == 1
+    assert resolved[0]["id"] == retired
+    assert resolved[0]["state"] == "closed"
+    assert resolved[0]["status"] == "resolved"
+    assert resolved[0]["reason"] == "worker_retired"
+    assert resolved[0]["outcome"] == "worker_retired"
+
+    # Active worker incident remains open
+    row = json.loads((tmp_path / "incidents" / f"incident-{active}.json").read_text())
+    assert row["state"] == "open" and row["status"] == "active"
+
+
+def test_reconcile_workers_no_op_when_all_active(tmp_path):
+    c = Correlator(tmp_path / "incidents", tmp_path / "none")
+    row = c.update([_alert(worker="b0-live-ornith15-gpu0")], now=100)[0]
+    resolved = c.reconcile_workers({"b0-live-ornith15-gpu0"}, now=200)
+    assert resolved == []
+    row = json.loads((tmp_path / "incidents" / f"incident-{row['id']}.json").read_text())
+    assert row["state"] == "open" and row["status"] == "active"
+
+
+def test_reconcile_workers_empty_active_set_resolves_all(tmp_path):
+    c = Correlator(tmp_path / "incidents", tmp_path / "none")
+    rows = c.update([
+        _alert(worker="w1", name="worker_unhealthy"),
+        _alert(worker="w2", name="worker_unhealthy"),
+    ], now=100)
+    ids = {r["id"] for r in rows}
+    resolved = c.reconcile_workers(set(), now=200)
+    assert len(resolved) == 2
+    assert {r["id"] for r in resolved} == ids

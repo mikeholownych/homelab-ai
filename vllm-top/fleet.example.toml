@@ -3,8 +3,10 @@
 # Copy to ./fleet.toml, $VLLM_TOP_CONFIG, or ~/.config/vllm-top/fleet.toml.
 # Search order: ./fleet.toml -> $VLLM_TOP_CONFIG -> ~/.config/vllm-top/fleet.toml.
 #
-# If no config file is found, vllm-top uses a built-in default fleet matching
-# the original ai-5820-01 + ai-ms-s1-max-01 deployment.
+# Only gateway connection endpoints are configured. Workers, models, pools,
+# engines, GPU assignments and GPU hardware are discovered dynamically from
+# the gateway API and host sysfs on every poll. Never add static worker or
+# GPU lists here.
 
 # Poll interval in milliseconds (default 2000 for cluster mode).
 poll_ms = 2000
@@ -14,33 +16,15 @@ history = 240
 
 # Each entry is one gateway host to monitor.
 [[hosts]]
-name = "inference-host-01"
-address = "10.0.8.5:8443"
+name = "gateway-a"
+address = "gateway-a.example:8443"
 # Path to the gateway CA certificate. Supports a {host} placeholder.
 ca_cert = "/etc/local-ai/orchestrator/clients/{host}/gateway-ca.crt"
 # Path to the bearer token file. Supports a {host} placeholder.
 token_file = "/etc/local-ai/orchestrator/clients/{host}/operator.token"
-# GPU probe kind: "intel-slots" or "amd-gtt".
-gpu_kind = "intel-slots"
-
-[[hosts.workers]]
-id = "worker-ornith15-gpu0"
-name = "Ornith 1.5 llama.cpp SYCL"
-gpu = 0
-
-[[hosts.workers]]
-id = "worker-strata-deep"
-name = "Strata Deep"
-gpu = 1
 
 [[hosts]]
-name = "inference-host-02"
-address = "10.0.8.6:8443"
+name = "gateway-b"
+address = "gateway-b.example:8443"
 ca_cert = "/etc/local-ai/orchestrator/clients/{host}/gateway-ca.crt"
 token_file = "/etc/local-ai/orchestrator/clients/{host}/monitoring.token"
-gpu_kind = "amd"
-
-[[hosts.workers]]
-id = "worker-hrx-loom-qwen4"
-name = "Qwen4 hrx-loom"
-gpu = 0

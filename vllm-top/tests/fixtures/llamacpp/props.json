@@ -1,1 +1,1 @@
-{"build_info":"b11347-5fc4f3c8c","model_path":"Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M.gguf","model_alias":"qwen-test","model_ftype":"IQ1_M","total_slots":1,"n_ctx":65536,"chat_template_caps":{"supports_tool_calls":true,"supports_parallel_tool_calls":true},"modalities":{"vision":false}}
+{"build_info":"b11347-5fc4f3c8c","model_path":"model-x.gguf","model_alias":"model-x","model_ftype":"IQ1_M","total_slots":1,"n_ctx":65536,"chat_template_caps":{"supports_tool_calls":true,"supports_parallel_tool_calls":true},"modalities":{"vision":false}}

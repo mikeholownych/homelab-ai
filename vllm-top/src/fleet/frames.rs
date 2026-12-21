@@ -30,7 +30,7 @@ pub(super) fn export(report: &Report) -> Result<String> {
 
 type Playback = Box<dyn Iterator<Item = serde_json::Result<Report>>>;
 pub(super) struct Frames {
-    windows: [Window; 2],
+    windows: Vec<Window>,
     modified: Option<std::time::SystemTime>,
     input: Option<Playback>,
     output: Option<fs::File>,
@@ -50,7 +50,7 @@ impl Frames {
             None
         };
         Ok(Self {
-            windows: Default::default(),
+            windows: vec![Window::default(); config.hosts.len()],
             modified: None,
             input,
             output: cli.record.as_deref().map(create).transpose()?,

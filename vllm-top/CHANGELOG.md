@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0
+
+**Changed** — Fleet mode is now 100% gateway-discovered and endpoint-configured:
+- `fleet.toml` contains only `[[hosts]]` connection endpoints (`name`, `address`, optional `ca_cert`/`token_file`) and `poll_ms`/`history`; static `workers`, `gpus` and `gpu_kind` keys are rejected.
+- Active workers and owned local services are discovered from every gateway's `/health?strict=true` on each poll (remote peer mirrors skipped); model, public model, pool, engine, health, drain and capacity metadata update live without restart or config edits.
+- Worker GPU/device binding comes from `/metrics` `aihost_worker_info` `gpu_assignment` labels and dynamically enumerated host GPUs. GPU probe auto-detects Intel via `xpu-smi discovery`/sysfs and AMD/APU via DRM sysfs, with no fixed GPU counts/indices, worker credential paths or engine-specific probes.
+- Removed all hardcoded worker IDs, model names, pool names, device names and static worker/GPU assumptions from source, tests, example config and README; test fixtures use generic `worker-a`/`worker-b`/`model-x` values.
+- Removed the fixed two-host/array assumptions and the Loom-specific hardcoded cap/slot probes; capacity geometry comes from gateway worker metadata.
+
 ## 1.1.2
 
 **Fixed** — When the gateway identifies HRX Loom before its pool samples arrive, the cache panel now

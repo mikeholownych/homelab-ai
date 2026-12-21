@@ -7,26 +7,21 @@ pub(super) fn prefix_ratio(stats: &Value) -> Option<f64> {
     Some((cached / prompt).clamp(0., 1.))
 }
 
-pub(super) fn peer_prefix_metrics(text: &str) -> Option<f64> {
-    let mut prompt = None;
-    let mut cached = None;
-    for s in crate::promparse::parse(text) {
-        if !s.value.is_finite()
-            || s.value < 0.
-            || !(s.label("model") == Some("engineering/qwen4-loom")
-                || ["worker", "worker_id"]
-                    .iter()
-                    .any(|key| s.label(key) == Some("ms-s1-hrx-loom-qwen4-peer")))
-        {
+/// Map each worker_id to the gateway's `aihost_worker_info` gpu label.
+pub(super) fn worker_gpu_labels(text: &str) -> BTreeMap<String, String> {
+    let mut labels = BTreeMap::new();
+    for sample in crate::promparse::parse(text) {
+        if sample.name != "aihost_worker_info" {
             continue;
         }
-        match s.name.as_str() {
-            "aihost_engine_prompt_tokens_total" => prompt = Some(s.value),
-            "aihost_engine_prompt_tokens_cached_total" => cached = Some(s.value),
-            _ => {}
+        let (Some(worker_id), Some(gpu)) = (sample.label("worker_id"), sample.label("gpu")) else {
+            continue;
+        };
+        if !worker_id.is_empty() && !gpu.is_empty() {
+            labels.insert(worker_id.to_string(), gpu.to_string());
         }
     }
-    prefix_ratio(&json!({"prompt_tokens_total":prompt,"prompt_tokens_cached_total":cached}))
+    labels
 }
 
 pub(super) const REASONS: [&str; 5] = [
@@ -48,7 +43,7 @@ pub(super) fn cap_status(ratio: f64) -> Option<&'static str> {
 }
 
 type Buckets = Vec<(f64, f64)>;
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(super) struct Window {
     samples: BTreeMap<String, VecDeque<(Instant, Buckets)>>,
 }
@@ -421,11 +416,11 @@ mod tests {
         let mut window = Window::default();
         let start = Instant::now();
         let mut sample = |s, n| {
-            let text=format!("aihost_ttft_seconds_bucket{{model=\"loom\",le=\"1\"}} {n}\naihost_ttft_seconds_bucket{{model=\"loom\",le=\"10\"}} {}",n+100);
+            let text=format!("aihost_ttft_seconds_bucket{{model=\"model-x\",le=\"1\"}} {n}\naihost_ttft_seconds_bucket{{model=\"model-x\",le=\"10\"}} {}",n+100);
             metrics("local", &text, &mut window, start + Duration::from_secs(s))
                 .1
                 .recent
-                .get("loom")
+                .get("model-x")
                 .copied()
         };
         assert_eq!(sample(0, 0), None);

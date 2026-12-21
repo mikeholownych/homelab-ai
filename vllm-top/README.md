@@ -397,43 +397,47 @@ src/ui/mod.rs    btop-style panels
 src/util.rs      number/latency/duration formatting
 ```
 
-## Two-host fleet
+## Fleet discovery
 
-From the controller checkout, run `vllm-top --cluster` for a refreshing view
-(Ctrl-C to exit) or `vllm-top --cluster --once --json` for one snapshot.
-The JSON arrays are ordered by host and GPU. Check `errors` for partial
-results even when the process exits successfully. The 1.5 second deadline
-covers both hosts together. Use `--once --json` without `--cluster` for
-configured or explicitly selected local sources.
+`fleet.toml` contains only gateway connection endpoints and polling cadence:
+host `name`, HTTPS `address`, optional `ca_cert` and `token_file`, plus
+`poll_ms` and `history`. It has no worker, model, pool, engine, GPU or
+`gpu_kind` lists. Static worker/GPU keys are rejected at startup.
 
-Fleet mode polls `/health?strict=true`, `/metrics` and `/aiops/incidents`
-over HTTPS on 10.0.8.5 and 10.0.8.6 port 8443.
+The JSON report is ordered by configured host and discovered worker/GPU.
+Check `errors` for partial results even when the process exits successfully.
+The per-host poll deadline is 4 seconds, and each host is polled
+independently. Use `--once --json` without `--cluster` for configured or
+explicitly selected local sources.
+
+On every poll, fleet mode reads each gateway's `/health?strict=true`,
+`/metrics` and `/aiops/incidents` over pinned HTTPS. Active workers are
+discovered from `/health` (skipping stopped entries and remote peer mirrors
+observed through another configured gateway). Worker id, model id, public
+model id, pool, engine, health, capacity, drain state and optional
+hardware class are carried from the gateway payload. `aihost_worker_info`
+from `/metrics` supplies the gateway's `gpu_assignment` label used to bind
+each worker to a dynamically probed GPU. Promotions, candidate swaps and
+GPU reallocations therefore appear on the next poll without a restart or
+config edit.
+
 Redirects, proxies and system-wide trust roots are disabled. Each host uses
-`evidence/{host}/gateway-ca.crt`, then
-`/etc/local-ai/orchestrator/clients/{host}/gateway-ca.crt`, then the host's
-named CA under `/usr/local/share/ca-certificates/`. Provide both public CAs
-when running on a worker. Credentials come from `operator.token` or
-`monitoring.token` under the host evidence directory or from the target's
-`/etc/local-ai/orchestrator/clients/` via a local read or verified SSH
-(with noninteractive sudo if necessary). Override with `--ca-cert` and
-`--token-file`. Both paths accept a literal `{host}` placeholder. A pair of
-`--url` overrides in fleet order requires both explicit files and HTTPS.
-Overrides change gateway URLs only.
+an explicit `ca_cert`/`token_file` (both support `{host}`), falling back to
+`evidence/{host}/gateway-ca.crt`,
+`/etc/local-ai/orchestrator/clients/{host}/gateway-ca.crt`, and the host's
+named CA under `/usr/local/share/ca-certificates/`. Credentials fall back to
+`operator.token` or `monitoring.token` under the host evidence directory or
+the target's `/etc/local-ai/orchestrator/clients/` via a local read or
+verified SSH (with noninteractive sudo if necessary). Override with
+`--ca-cert` and `--token-file`; provide one HTTPS `--url` override per
+configured host when bypassing endpoint names.
 
 GPU reads need Python 3 and noninteractive SSH with known host keys for
-remote hosts. Intel readings use xpu-smi and GT0 idle counters. AMD readings
-use DRM GTT and hwmon. The Loom cap comparison reads the engine's live
-`server.resources.pools[].memory.retained.limit_bytes` from `/v1/status` and
-uses system-wide GTT usage,
-which includes other processes. The B65 memory size and expected Ornith 1.5 geometry
-are configured constants. The gateways supply aggregate occupancy and
-Loom pool counts. The T5820 peer copy of Loom is excluded.
-
-For individual llama.cpp slots the host probe follows the deployment role's
-gateway-account convention. It needs noninteractive permission to read
-the worker credential and run curl as the gateway user. It reads loopback
-`/slots` on T5820 and returns only numeric slot IDs, capacities, used
-tokens and fill ratios. Unavailable slot telemetry appears as null.
+remote hosts. Intel devices are enumerated from `xpu-smi discovery -j` and
+probed by PCI BDF/GT0 idle counters; AMD/APU devices are discovered from
+DRM sysfs (GTT/VRAM and hwmon). There are no fixed GPU counts, indices or
+model constants. Gateway engine stats supply aggregate occupancy, pool
+counts and capacity geometry; unavailable values remain null.
 `cache_hit_ratio` divides cached tokens by total prompt tokens, including
 cache hits. Missing cache counters or a zero denominator yield null.
 

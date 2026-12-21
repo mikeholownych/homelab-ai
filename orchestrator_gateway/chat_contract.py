@@ -4,6 +4,55 @@ from __future__ import annotations
 import json
 from typing import Any
 
+# JSON Schema keywords that may contain nested schemas to recurse into.
+_SCHEMA_KEYWORDS = (
+    "properties", "additionalProperties", "items", "prefixItems", "contains",
+    "allOf", "anyOf", "oneOf", "if", "then", "else",
+    "definitions", "$defs",
+)
+
+
+def _is_anchored_pattern(pattern: str) -> bool:
+    """Return True if a regex pattern is already anchored with ^...$."""
+    return pattern.startswith("^") and pattern.endswith("$")
+
+
+def _anchor_pattern(pattern: str) -> str:
+    """Wrap an unanchored regex pattern in ``^...$`` without duplicating anchors."""
+    start = "^" if not pattern.startswith("^") else ""
+    end = "$" if not pattern.endswith("$") else ""
+    return f"{start}{pattern}{end}"
+
+
+def anchor_schema_patterns(schema: Any) -> None:
+    """Recursively anchor unanchored ``pattern`` fields in a JSON Schema.
+
+    llama.cpp's grammar engine requires patterns to be anchored (``^...$``).
+    Unanchored patterns such as ``\\S`` are silently ignored, causing the
+    worker to accept any string instead of enforcing the constraint. This
+    walks the schema in place and wraps unanchored patterns in ``^...$`` so
+    the constraint is actually enforced and no warning is emitted.
+    """
+    if isinstance(schema, dict):
+        pattern = schema.get("pattern")
+        if isinstance(pattern, str) and pattern and not _is_anchored_pattern(pattern):
+            schema["pattern"] = _anchor_pattern(pattern)
+        for key in _SCHEMA_KEYWORDS:
+            if key in schema:
+                value = schema[key]
+                if key in ("properties", "definitions", "$defs") and isinstance(value, dict):
+                    # Named-schema maps: recurse into each value.
+                    for named_schema in value.values():
+                        anchor_schema_patterns(named_schema)
+                elif isinstance(value, list):
+                    for item in value:
+                        anchor_schema_patterns(item)
+                elif isinstance(value, dict):
+                    anchor_schema_patterns(value)
+    elif isinstance(schema, list):
+        for item in schema:
+            anchor_schema_patterns(item)
+
 
 def _has_tool_output(calls: Any) -> bool:
     if not isinstance(calls, list):
@@ -259,6 +308,7 @@ def validate_chat_request(body: dict[str, Any]) -> None:
                 raise _invalid("function tool description must be a string")
             if "parameters" in function and not isinstance(function["parameters"], dict):
                 raise _invalid("function tool parameters must be a JSON schema object")
+            anchor_schema_patterns(function.get("parameters", {}))
             if "strict" in function and not isinstance(function["strict"], bool):
                 raise _invalid("function tool strict must be a boolean")
             if function.get("strict") is True:
@@ -288,6 +338,7 @@ def validate_chat_request(body: dict[str, Any]) -> None:
                 raise _invalid("json_schema requires name and schema and supports only description/strict options")
             if not isinstance(response_format["json_schema"]["schema"], dict):
                 raise _invalid("json_schema schema must be an object")
+            anchor_schema_patterns(response_format["json_schema"]["schema"])
     for message in body["messages"]:
         if "name" in message and not isinstance(message["name"], str):
             raise _invalid("message name must be a string")

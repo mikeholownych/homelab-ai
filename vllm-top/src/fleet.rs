@@ -1,7 +1,7 @@
 mod console;
 mod frames;
 mod telemetry;
-use crate::{cli::Cli, config::InstanceDef, fleet_config::{self as fleet_config, FleetConfig}, metrics::Snapshot, source};
+use crate::{cli::Cli, config::InstanceDef, fleet_config::{self, FleetConfig}, metrics::Snapshot, source};
 use anyhow::{ensure, Result};
 use frames::Frames;
 use reqwest::{blocking::Client, redirect::Policy, Certificate};
@@ -203,46 +203,29 @@ impl Gateway {
 }
 
 fn gpu(i: usize, config: &FleetConfig) -> Result<Value> {
-    let kind = &config.hosts[i].gpu_kind;
-    let script = format!(
-        "python3 - {kind} <<'PY'\n{}\nPY",
-        include_str!("fleet_gpu.py")
-    );
+    let script = format!("python3 - <<'PY'\n{}\nPY", include_str!("fleet_gpu.py"));
     Ok(serde_json::from_slice(&probe(i, config, &script)?)?)
 }
 
-fn gauges(i: usize, config: &FleetConfig, raw: Value, gpu_stale: bool) -> Result<Vec<Value>> {
+fn gauges(host_name: &str, raw: Value, gpu_stale: bool) -> Result<Vec<Value>> {
     let mut rows = vec![];
-    let host_name = &config.hosts[i].name;
-    for n in 0..(2 - i) {
-        let g = &raw[n];
-        let mut row = json!({"host":host_name,"gpu":n,"busy_percent":g["busy"]});
-        if i == 0 {
-            row["device"] = json!("Intel Arc B65");
-            row["used_bytes"] = json!(g["memory"]["used_mib"]["tile_0"]["current"]
-                .as_f64()
-                .map(|v| (v * 1048576.) as u64));
-            row["total_bytes"] = json!(32 * GIB);
-            row["power_w"] = g["power"]["gpu_power_w"]["tile_0"]["current"].clone();
-        } else {
-            row["device"] = json!("AMD Strix Halo GTT");
-            row["used_bytes"] = g["used"].clone();
-            row["total_bytes"] = g["total"].clone();
-            row["power_w"] = g["watts"].clone();
-            if let Some(cap) = g["loom_cap_bytes"].as_f64().filter(|n| *n > 0.0) {
-                row["loom_cap_bytes"] = json!(cap as u64);
-                row["loom_cap_status"] = json!(g["used"]
-                    .as_f64()
-                    .and_then(|n| cap_status(n / cap)));
+    let items = raw.as_array().cloned().unwrap_or_default();
+    for (n, g) in items.iter().enumerate() {
+        let mut row = g.clone();
+        row["host"] = json!(host_name);
+        if row.get("gpu").and_then(Value::as_u64).is_none() {
+            row["gpu"] = json!(n);
+        }
+        for key in ["used_bytes", "total_bytes", "busy_percent", "power_w", "temp_c",
+                    "temp_limit_c", "power_cap_w"] {
+            if !row.get(key).is_some_and(|v| v.is_number()) {
+                row[key] = Value::Null;
             }
         }
         ensure!(
             row["used_bytes"].is_number() && row["total_bytes"].is_number(),
             "missing memory"
         );
-        for key in ["temp_c", "temp_limit_c", "power_cap_w"] {
-            row[key] = g[key].clone();
-        }
         row["thermal_warning"] = json!(near_limit(&row, "temp_c", "temp_limit_c"));
         row["power_warning"] = json!(near_limit(&row, "power_w", "power_cap_w"));
         row["stale"] = json!(gpu_stale);
@@ -251,69 +234,137 @@ fn gauges(i: usize, config: &FleetConfig, raw: Value, gpu_stale: bool) -> Result
     Ok(rows)
 }
 
-fn workers(i: usize, config: &FleetConfig, body: Value, report: &mut Report) {
-    let host = &config.hosts[i].name;
-    let defs: &[(&str, &str, u8)] = if i == 0 {
-        &[
-            ("b0-live-ornith15-gpu0", "Ornith 1.5 llama.cpp SYCL", 0),
-            ("b0-live-strata-deep-worker", "Strata Deep", 1),
-        ]
-    } else {
-        &[("ms-s1-hrx-loom-qwen4", "Qwen4 hrx-loom", 0)]
+fn gpu_index(label: Option<&str>) -> u8 {
+    let Some(label) = label else { return 0 };
+    let trimmed = label.trim();
+    if let Ok(index) = trimmed.parse::<u8>() {
+        return index;
+    }
+    let digits: String = trimmed
+        .rsplit(|c: char| !c.is_ascii_digit())
+        .next()
+        .unwrap_or("")
+        .chars()
+        .take_while(|c| c.is_ascii_digit())
+        .collect();
+    digits.parse::<u8>().unwrap_or(0)
+}
+
+fn is_local_worker(detail: &Value) -> bool {
+    let Some(endpoint) = detail.get("endpoint").and_then(Value::as_str) else {
+        return true;
     };
-    for &(id, name, gpu) in defs {
-        match source::samples_from_gateway_health(&body, id) {
-            Ok(samples) if !samples.is_empty() => {
-                let mut row = worker(host, id, Snapshot::extract(&samples));
-                let detail = &body["workers"][id];
-                row["qualification_days"] =
-                    json!(detail["valid_until"].as_str().and_then(expiry_days));
-                row["public_model_id"] = detail["public_model_id"].clone();
-                row["drain"] = detail["drain"]["state"].clone();
-                let inflight = detail["drain"]["inflight"].as_f64().unwrap_or_default();
-                row["active_work"] =
-                    json!(inflight.max(row["running"].as_f64().unwrap_or_default()));
-                let stats = &detail["engine_stats"];
-                for key in ["generation_tokens_total", "generation_seconds_total"] {
-                    row[key] = json!(stats[key].as_f64());
-                }
-                if !stats["prompt_tokens_cached_total"].is_number() {
-                    row["cache_hit_ratio"] = Value::Null;
-                }
-                for key in ["prompt_tokens", "generation_tokens"] {
-                    if !stats[format!("{key}_live")].is_number()
-                        && !stats[format!("{key}_total")].is_number()
-                    {
-                        row[key] = Value::Null;
-                    }
-                }
-                if i == 1 {
-                    row["cache_hit_ratio"] = json!(prefix_ratio(stats));
-                }
-                if id == "b0-live-strata-deep-worker" {
-                    row["kv_capacity_tokens"] = json!(65536);
-                    row["kv_used_tokens"] =
-                        json!(row["kv_cache_usage"]
-                            .as_f64()
-                            .map(|x| (x.clamp(0., 1.) * 65536.).round() as u64));
-                }
-                row["name"] = json!(name);
-                row["gpu"] = json!(gpu);
-                if i == 0 && gpu == 0 {
-                    // Configured geometry. Gateway reports occupancy, not individual slots.
-                    row["slots"] = json!(2);
-                    row["context_per_slot"] = json!(65536);
-                }
-                report.workers.push(row);
-            }
-            _ => report.errors.push(format!("{host} {id} unavailable")),
+    if endpoint.is_empty() {
+        return true;
+    }
+    endpoint.starts_with("http://127.")
+        || endpoint.starts_with("http://localhost")
+        || endpoint.starts_with("http://[::1]")
+        || endpoint.starts_with("https://127.")
+        || endpoint.starts_with("https://localhost")
+        || endpoint.starts_with("https://[::1]")
+}
+
+fn workers(
+    host: &str,
+    body: &Value,
+    gpu_labels: &BTreeMap<String, String>,
+    report: &mut Report,
+) {
+    let Some(map) = body.get("workers").and_then(Value::as_object) else {
+        report.errors.push(format!("{host} gateway workers missing"));
+        return;
+    };
+    for (id, detail) in map {
+        if detail.get("status").and_then(Value::as_str) == Some("stopped")
+            || detail.get("expected_state").and_then(Value::as_str) == Some("stopped")
+        {
+            continue;
         }
+        if !is_local_worker(detail) {
+            continue;
+        }
+        let samples = source::samples_from_gateway_health(body, id);
+        let mut row = match samples {
+            Ok(samples) if !samples.is_empty() => worker(host, id, Snapshot::extract(&samples)),
+            Ok(_) => continue,
+            Err(_) => {
+                let mut row = worker(host, id, Snapshot::extract(&[]));
+                row["metrics_error"] = json!(true);
+                row
+            }
+        };
+        let model_id = detail["model_id"].as_str().filter(|s| !s.is_empty());
+        let public_model_id = detail["public_model_id"].as_str().filter(|s| !s.is_empty());
+        row["name"] = json!(model_id.or(public_model_id).unwrap_or(id.as_str()));
+        row["model_id"] = detail["model_id"].clone();
+        row["public_model_id"] = detail["public_model_id"].clone();
+        row["pool"] = detail["pool"].clone();
+        row["engine"] = detail["engine"].clone();
+        row["status"] = detail["status"].clone();
+        row["healthy"] = detail["healthy"].clone();
+        row["role"] = detail["role"].clone();
+        row["hardware_class"] = detail
+            .get("hardware_class")
+            .cloned()
+            .unwrap_or(Value::Null);
+        row["qualification_days"] =
+            json!(detail["valid_until"].as_str().and_then(expiry_days));
+        row["drain"] = detail["drain"]["state"].clone();
+        let inflight = detail["drain"]["inflight"].as_f64().unwrap_or_default();
+        row["active_work"] =
+            json!(inflight.max(row["running"].as_f64().unwrap_or_default()));
+        let stats = &detail["engine_stats"];
+        for key in ["generation_tokens_total", "generation_seconds_total"] {
+            row[key] = json!(stats[key].as_f64());
+        }
+        if !stats["prompt_tokens_cached_total"].is_number() {
+            row["cache_hit_ratio"] = Value::Null;
+        }
+        for key in ["prompt_tokens", "generation_tokens"] {
+            if !stats[format!("{key}_live")].is_number()
+                && !stats[format!("{key}_total")].is_number()
+            {
+                row[key] = Value::Null;
+            }
+        }
+        if row["cache_hit_ratio"].is_null() {
+            if let Some(ratio) = prefix_ratio(stats) {
+                row["cache_hit_ratio"] = json!(ratio);
+            }
+        }
+        let capacity = &detail["capacity"];
+        let slots = capacity["slots_total"]
+            .as_u64()
+            .or_else(|| capacity["concurrency_limit"].as_u64());
+        if let Some(slots) = slots {
+            row["slots"] = json!(slots);
+        }
+        if let Some(ctx) = capacity["ctx_per_slot"].as_u64() {
+            row["context_per_slot"] = json!(ctx);
+            if let Some(slots) = slots {
+                row["kv_capacity_tokens"] = json!(slots.saturating_mul(ctx));
+                if let Some(usage) = row["kv_cache_usage"].as_f64() {
+                    row["kv_used_tokens"] =
+                        json!((usage.clamp(0., 1.) * slots as f64 * ctx as f64).round() as u64);
+                }
+            }
+        }
+        let assignment = detail
+            .get("gpu_assignment")
+            .and_then(Value::as_array)
+            .and_then(|a| a.first())
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .or_else(|| gpu_labels.get(id).cloned());
+        row["gpu_assignment"] = json!(assignment);
+        row["gpu"] = json!(gpu_index(assignment.as_deref()));
+        report.workers.push(row);
     }
 }
 
-/// Poll one host's four endpoints (health, metrics, incidents, GPU) under its
-/// own deadline, independent of the sibling host, so a slow or failed peer
-/// cannot starve this host's results or blank the whole fleet view.
+/// Poll one host's endpoints under its own deadline, independent of sibling
+/// hosts, so a slow or failed peer cannot starve this host's results.
 fn poll_host(
     i: usize,
     config: FleetConfig,
@@ -366,14 +417,12 @@ fn poll_host(
 fn poll(
     config: &FleetConfig,
     cli: Arc<Cli>,
-    windows: &mut [Window; 2],
+    windows: &mut [Window],
     gpu_cache: &mut GpuCache,
 ) -> Report {
     const PATHS: [&str; 3] = ["/health?strict=true", "/metrics", "/aiops/incidents"];
-    let mut parts: [Option<Result<Value>>; 8] = Default::default();
+    let mut report = Report::default();
 
-    // Each host is polled under its own deadline: one slow or failed host no
-    // longer consumes the sibling's results or blanks the entire fleet view.
     let handles: Vec<_> = (0..config.hosts.len())
         .map(|i| {
             let cli = cli.clone();
@@ -381,27 +430,18 @@ fn poll(
             thread::spawn(move || poll_host(i, config, cli, &PATHS))
         })
         .collect();
-    for (i, handle) in handles.into_iter().enumerate() {
-        let host_parts = handle.join().expect("host poll thread panicked");
-        for (j, part) in host_parts.into_iter().enumerate() {
-            parts[4 * i + j] = part;
-        }
+    let mut host_results = Vec::with_capacity(handles.len());
+    for handle in handles {
+        host_results.push(handle.join().expect("host poll thread panicked"));
     }
 
-    let mut report = Report::default();
-    let mut peer_ttft = None;
-    let mut peer_lifetime = None;
-    let mut peer_cache = None;
-    for (i, chunk) in parts.chunks_mut(4).enumerate() {
+    for (i, mut chunk) in host_results.into_iter().enumerate() {
         let host = &config.hosts[i].name;
-        // One host-level error when all gateway requests fail together.
         let no_extra = !chunk[1..3].iter().any(|r| matches!(r, Some(Ok(_))));
-        // Capture the live GPU reading before take() consumes chunk[3], so it can
-        // be cached for fallback on a transient probe timeout.
         let live_gpu = chunk[3].as_ref().and_then(|r| r.as_ref().ok()).cloned();
         let mut take = |n: usize, name: &str| -> Option<Value> {
             match chunk[n].take() {
-                Some(Ok(v)) => return Some(v),
+                Some(Ok(v)) => Some(v),
                 Some(Err(e)) => {
                     report.errors.push(format!("{host} {name}: {e}"));
                     None
@@ -421,8 +461,6 @@ fn poll(
         let mut cards = take(3, "GPU");
         let mut gpu_stale = false;
         if cards.is_none() {
-            // Fall back to the last known-good GPU reading so a single transient
-            // SSH probe timeout does not blank GPU telemetry to unavailable.
             if let Some((ts, body)) = gpu_cache.entries.get(&i) {
                 if Instant::now().duration_since(*ts) <= GPU_CACHE_TTL {
                     cards = Some(body.clone());
@@ -430,8 +468,6 @@ fn poll(
                 }
             }
         }
-        // Remember the last known-good live GPU reading; drop the entry when the
-        // probe keeps failing so stale telemetry does not linger indefinitely.
         if let Some(body) = &live_gpu {
             gpu_cache.entries.insert(i, (Instant::now(), body.clone()));
         } else if cards.is_none() {
@@ -445,20 +481,16 @@ fn poll(
             .as_ref()
             .map(|v| v["http_rtt_ms"].clone())
             .unwrap_or_default();
+        let metric_text = match &text {
+            Some(Value::String(text)) => Some(text.as_str()),
+            _ => None,
+        };
+        let gpu_labels = metric_text.map(worker_gpu_labels).unwrap_or_default();
         if let Some(body) = health {
-            if i == 0 {
-                peer_cache =
-                    prefix_ratio(&body["workers"]["ms-s1-hrx-loom-qwen4-peer"]["engine_stats"]);
-            }
-            workers(i, config, body, &mut report);
+            workers(host, &body, &gpu_labels, &mut report);
         }
         if let Some(Value::String(text)) = text {
             let (routes, ttft) = metrics(host, &text, &mut windows[i], Instant::now());
-            if i == 0 {
-                peer_lifetime = ttft.lifetime.get("engineering/qwen4-loom").copied();
-                peer_ttft = ttft.recent.get("engineering/qwen4-loom").copied();
-                peer_cache = peer_cache.or_else(|| peer_prefix_metrics(&text));
-            }
             report.aiops[i]["tls_days"] = routes["tls_days"].clone();
             report.routing.push(routes);
             for w in report.workers.iter_mut().filter(|w| w["host"] == *host) {
@@ -474,34 +506,10 @@ fn poll(
             }
         }
         if let Some(body) = cards {
-            if i == 0 {
-                if let Some(w) = report
-                    .workers
-                    .iter_mut()
-                    .find(|w| w["id"] == "b0-live-ornith15-gpu0")
-                {
-                    w["slot_fill"] = body[0]["slots"].clone();
-                }
-            }
-            match gauges(i, config, body, gpu_stale) {
+            match gauges(host, body, gpu_stale) {
                 Ok(rows) => report.gpus.extend(rows),
                 Err(_) => report.errors.push(format!("{host} GPU incomplete")),
             }
-        }
-    }
-    if let Some(w) = report
-        .workers
-        .iter_mut()
-        .find(|w| w["id"] == "ms-s1-hrx-loom-qwen4")
-    {
-        if w["ttft_lifetime_p95_s"].is_null() {
-            w["ttft_lifetime_p95_s"] = json!(peer_lifetime);
-        }
-        if w["ttft_p95_s"].is_null() {
-            w["ttft_p95_s"] = json!(peer_ttft);
-        }
-        if w["cache_hit_ratio"].is_null() {
-            w["cache_hit_ratio"] = json!(peer_cache);
         }
     }
     report
@@ -563,14 +571,15 @@ fn publish(config: &FleetConfig, cli: Arc<Cli>, mut frames: Frames) -> Result<()
 }
 
 pub fn run(cli: Cli) -> Result<()> {
-    let (mut config, config_path) = fleet_config::load(cli.config.as_deref())?;
-    if config_path.is_none() && cli.cluster {
-        eprintln!(
-            "vllm-top: no fleet.toml found; using built-in default fleet. \
-             Copy vllm-top/fleet.example.toml to ./fleet.toml or \
-             ~/.config/vllm-top/fleet.toml to customize hosts."
-        );
-    }
+    let load = fleet_config::load_optional(cli.config.as_deref())?;
+    let (mut config, _config_path) = match load {
+        Some(pair) => pair,
+        None if cli.replay.is_some() || cli.fleet_file.is_some() => (FleetConfig::empty(), None),
+        None => anyhow::bail!(
+            "no fleet config found; provide --config FILE or create \
+             ~/.config/vllm-top/fleet.toml with [[hosts]] gateway endpoints"
+        ),
+    };
     // --host name=ip_or_url overrides add/replace fleet hosts.
     for override_str in &cli.host {
         let (name, addr) = override_str
@@ -587,19 +596,20 @@ pub fn run(cli: Cli) -> Result<()> {
                 address: addr.to_string(),
                 ca_cert: None,
                 token_file: None,
-                workers: Vec::new(),
-                gpu_kind: "intel-slots".to_string(),
             });
         }
     }
-    ensure!(!config.hosts.is_empty(), "fleet config defines no hosts");
+    ensure!(
+        !config.hosts.is_empty() || cli.replay.is_some() || cli.fleet_file.is_some(),
+        "fleet config defines no hosts"
+    );
     ensure!(
         cli.urls.is_empty()
-            || (cli.urls.len() == 2
+            || (cli.urls.len() == config.hosts.len()
                 && cli.ca_cert.is_some()
                 && cli.token_file.is_some()
                 && cli.urls.iter().all(|u| u.starts_with("https://"))),
-        "custom fleet URLs require two HTTPS URLs and explicit CA and token files"
+        "custom fleet URLs require one HTTPS URL per configured host and explicit CA and token files"
     );
     let cli = Arc::new(cli);
     let mut frames = Frames::new(&cli, config.clone())?;
@@ -714,7 +724,7 @@ mod action_tests {
         ] {
             let mut modal = console::Modal::Confirm("drain".into());
             assert_eq!(modal.confirm(key).is_some(), expected);
-            assert!(modal.confirm(Char('y')).is_none());
+            assert!(modal.confirm(Char('n')).is_none());
         }
     }
 }

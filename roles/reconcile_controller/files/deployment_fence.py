@@ -18,11 +18,17 @@ SCHEMA = {
     "ai-5820-01": {
         "llama_cpp_container_digest": DIGEST,
         "strata_worker_cli_sha256": r"[0-9a-f]{64}",
+        "vllm_top_console_version": r"[0-9]+\.[0-9]+\.[0-9]+",
+        "vllm_top_console_commit": r"[0-9a-f]{40}",
+        "vllm_top_console_sha256": r"[0-9a-f]{64}",
     },
     "ai-ms-s1-max-01": {
         "hrx_loom_model_revision": r"[0-9a-f]{40}",
         "hrx_loom_card_revision": r"[0-9a-f]{40}",
         "hrx_loom_checkpoint_revision": r"[0-9a-f]{40}",
+        "vllm_top_console_version": r"[0-9]+\.[0-9]+\.[0-9]+",
+        "vllm_top_console_commit": r"[0-9a-f]{40}",
+        "vllm_top_console_sha256": r"[0-9a-f]{64}",
     },
 }
 
