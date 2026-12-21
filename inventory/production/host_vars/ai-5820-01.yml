@@ -515,6 +515,35 @@ orchestrator_gateway_capability_evidence:
       result: pass
       evidence_id: qualify-contract-qwen36-reasoning-on-pinned-2026-10-09
       date: "2026-10-09"
+  # R4 candidate qualification (2026-12-21), Ornith 1.5 35B-A3B Q4_K_M on GPU 0/8002. Tools/parallel/structured/streaming
+  # passed 3/3 plus 20/20 Nexus replays; output_contract_compliance failed (plain_line and file_blocks format),
+  # and the reasoning-control probe observed off=no reasoning_content vs low=thinking with budget 1024 but no
+  # reasoning_content. Candidate-only evidence; do not promote to production routing until both gaps are resolved.
+  "sha256:42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f":
+    tools:
+      result: pass
+      evidence_id: qualify-tools-ornith15-lead-bounded-4096-2026-12-21-e06f54cdb7ff4529b93e86639642ae8e
+      date: "2026-12-21"
+    parallel_tool_calls:
+      result: pass
+      evidence_id: qualify-tools-ornith15-lead-bounded-4096-2026-12-21-e06f54cdb7ff4529b93e86639642ae8e
+      date: "2026-12-21"
+    structured_output:
+      result: pass
+      evidence_id: qualify-tools-ornith15-lead-bounded-4096-2026-12-21-e06f54cdb7ff4529b93e86639642ae8e
+      date: "2026-12-21"
+    streaming:
+      result: pass
+      evidence_id: qualify-tools-ornith15-lead-bounded-4096-2026-12-21-e06f54cdb7ff4529b93e86639642ae8e
+      date: "2026-12-21"
+    reasoning_controllable:
+      result: fail
+      evidence_id: reasoning-profile-probe-ornith15-2026-12-21
+      date: "2026-12-21"
+    output_contract_compliance:
+      result: fail
+      evidence_id: qualify-contract-ornith15-lead-bounded-4096-2026-12-21-cbb5757a7ad345958f7242f32c07e274
+      date: "2026-12-21"
 # Model routing. MiniCPM5 has an explicit GPU 0 alias; lead uses MS-S1 Loom and deep uses GPU 1 Strata.
 # Aliases bypass the rules.
 # Every route carries a finite output policy (Design 02 L2/L3): requests without max_tokens are bounded by it.
@@ -1089,9 +1118,12 @@ llama_cpp_container_candidate_profiles:
       context_limit: 65536
       max_concurrency: 1
       resource_envelope: {memory_reserve_gib: 8, memory_available_floor_gib: 8}
-      evidence_ids: [ornith15-lead-gguf-digest-20261221]
+      evidence_ids: [ornith15-lead-gguf-digest-20261221,
+                     qualify-tools-ornith15-lead-bounded-4096-2026-12-21-e06f54cdb7ff4529b93e86639642ae8e,
+                     qualify-contract-ornith15-lead-bounded-4096-2026-12-21-cbb5757a7ad345958f7242f32c07e274,
+                     reasoning-profile-probe-ornith15-2026-12-21]
       registry_version: 1
-      measured_at: "2026-12-21T00:40:00+00:00"
+      measured_at: "2026-12-21T01:21:14+00:00"
       valid_until: "2027-02-18T15:34:57+00:00"
       endpoint: http://127.0.0.1:8002
 
