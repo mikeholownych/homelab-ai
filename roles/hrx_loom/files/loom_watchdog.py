@@ -8,7 +8,7 @@ import sys
 import time
 
 DUAL_GPU = {
-    "aihost-llama-gpu0.service": "b0-live-minicpm5-gpu0",  # 127.0.0.1:8002
+    "aihost-llama-gpu0.service": "b0-live-ornith15-gpu0",  # 127.0.0.1:8002
     "aihost-strata-worker.service": "b0-live-strata-deep-worker",  # 127.0.0.1:8001
 }
 SYCL_FAULTS = ("CL_OUT_OF_RESOURCES", "ZE_RESULT_ERROR_DEVICE_LOST")

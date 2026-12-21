@@ -2,7 +2,7 @@
 """Bounded EPQ-12 current-release performance and capacity envelope qualification.
 
 Runs at most 8 requests per burst through the authenticated TLS gateway for
-MiniCPM5 (ai-5820-01 GPU 0), Strata (ai-5820-01 GPU 1) and HRX Loom
+Ornith 1.5 (ai-5820-01 GPU 0), Strata (ai-5820-01 GPU 1) and HRX Loom
 (ai-ms-s1-max-01), records TTFT, decode tok/s, response correctness, VRAM/GTT
 headroom, KV/pool utilization, live context/concurrency limits and digests.
 Credentials are read over SSH and never printed or written to evidence.
@@ -29,7 +29,7 @@ from controlled_probe import Gateway  # noqa: E402
 SSH_HOSTS = {"ai-5820-01": "mike@10.0.8.5", "ai-ms-s1-max-01": "mike@10.0.8.6"}
 GATEWAY_HOSTS = {"ai-5820-01": "10.0.8.5", "ai-ms-s1-max-01": "10.0.8.6"}
 MODEL_ALIASES = {
-    "MiniCPM5-15B-A2.5B-Q8_0": "engineering/minicpm5",
+    "Ornith-1.5-35B-Q4_K_M": "engineering/ornith15",
     "qwen3.8-flash-next-coder-iq1_m": "engineering/deep",
     "Qwen/Qwen4-35B-A3B": "engineering/qwen4-loom",
 }
@@ -95,7 +95,7 @@ def collect_live(grafana_host: str, spec: dict[str, Any], envelopes: dict[str, A
     for model_name, env in envelopes.items():
         gw = env["gateway"]
         worker = env["worker_id"]
-        gpu = "0" if model_name.startswith("MiniCPM5") else ("1" if model_name.startswith("qwen3.8") else "0")
+        gpu = "0" if model_name.startswith(("Ornith", "MiniCPM5")) else ("1" if model_name.startswith("qwen3.8") else "0")
         # The peer Loom worker is reported under the 5820 gateway; use the MS-S1 worker for metrics.
         def first(name: str) -> float | None:
             rows = metric_map(raw[name], gw, worker_id=worker)
@@ -237,7 +237,7 @@ def main(argv: list[str] | None = None) -> int:
         model_spec = spec["models"][model_name]
         engine_name = next(e for e, v in spec["engines"].items()
                            if v.get("lifecycle") == "active" and v.get("type") == (
-                               "llama.cpp-sycl" if "MiniCPM5" in model_name else
+                               "llama.cpp-sycl" if ("Ornith" in model_name or "MiniCPM5" in model_name) else
                                ("hrx-loom" if "Qwen4" in model_name else "strata")))
         measurements[model_name] = {
             "gateway": env["gateway"],

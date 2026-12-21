@@ -425,11 +425,11 @@ remote hosts. Intel readings use xpu-smi and GT0 idle counters. AMD readings
 use DRM GTT and hwmon. The Loom cap comparison reads the engine's live
 `server.resources.pools[].memory.retained.limit_bytes` from `/v1/status` and
 uses system-wide GTT usage,
-which includes other processes. The B65 memory size and expected MiniCPM5 geometry
+which includes other processes. The B65 memory size and expected Ornith 1.5 geometry
 are configured constants. The gateways supply aggregate occupancy and
 Loom pool counts. The T5820 peer copy of Loom is excluded.
 
-For individual MiniCPM5 slots the host probe follows the deployment role's
+For individual llama.cpp slots the host probe follows the deployment role's
 gateway-account convention. It needs noninteractive permission to read
 the worker credential and run curl as the gateway user. It reads loopback
 `/slots` on T5820 and returns only numeric slot IDs, capacities, used

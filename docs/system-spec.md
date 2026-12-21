@@ -18,8 +18,8 @@
 
 | Host | Lifecycle | Address | Hardware profile | OS | Node roles | Gateway release |
 |---|---|---|---|---|---|---|
-| `ai-5820-01` | `active_production` | `10.0.8.5` | `d5820_dual_b65` | `26.04`/`resolute` | `gpu=yes, inference=yes` | `t5820-gateway-sha256-007d4d7afdba261167f096a44b68ac698c21a00187db1d5e54e82bdb4b68c228` |
-| `ai-ms-s1-max-01` | `active_production` | `10.0.8.6` | `ms_s1_max_strix_halo` | `26.04`/`resolute` | `gpu=yes, inference=yes` | `ms-s1-gateway-sha256-007d4d7afdba261167f096a44b68ac698c21a00187db1d5e54e82bdb4b68c228` |
+| `ai-5820-01` | `active_production` | `10.0.8.5` | `d5820_dual_b65` | `26.04`/`resolute` | `gpu=yes, inference=yes` | `t5820-gateway-sha256-bfc068357e0029daed2366a4b125cc0c9354ea9dc1e6dc2a0d89288182d77631` |
+| `ai-ms-s1-max-01` | `active_production` | `10.0.8.6` | `ms_s1_max_strix_halo` | `26.04`/`resolute` | `gpu=yes, inference=yes` | `ms-s1-gateway-sha256-bfc068357e0029daed2366a4b125cc0c9354ea9dc1e6dc2a0d89288182d77631` |
 | `ai-p620-01` | `uncommissioned` | `CHANGE_ME` | `p620_dual_b65` | `—`/`—` | `gpu=yes, inference=yes` | `—` |
 | `grafana` | `observability` | `10.0.8.2` | `vm_standard` | `—`/`—` | `gpu=no, inference=no, observability=yes` | `—` |
 | `vault-vm` | `supporting` | `10.0.8.254` | `—` | `—`/`—` | `—` | `—` |
@@ -40,7 +40,7 @@
 | `gufo` | `retired` | `gufo` | `ghcr.io/gufo-org/toolboxes/gufo-runtime@sha256:5879bce86eafb25d8fcd2e60098461487b44084f5d31fd932ebf772038e7afec` | `sha256:5879bce86eafb25d8fcd2e60098461487b44084f5d31fd932ebf772038e7afec` | `llama.cpp` |
 | `hrx-loom` | `active` | `hrx-loom` | `hrx-loom==0.3.0; loom-serve commit e2c41a720363911c04606ce0f4417e2d55630352; program sha256 d37534144655b199794cb32881686bbff13f6c22e0d27769437f703bfbb644fc` | `sha256:d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0` | `hrx_loom` |
 | `llama.cpp-hip` | `retired` | `llama.cpp-hip` | `sha256:9c44da4d33fa3e1250ec910d3af7b7acd1154baef3fe0efda53d91ae4a9f4184` | `sha256:9c44da4d33fa3e1250ec910d3af7b7acd1154baef3fe0efda53d91ae4a9f4184` | `llama.cpp` |
-| `llama.cpp-sycl` | `active` | `llama.cpp-sycl` | `ghcr.io/ggml-org/llama.cpp@sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68` | `sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68` | `llama.cpp` |
+| `llama.cpp-sycl` | `active` | `llama.cpp-sycl` | `localhost/sycl-research/llama@sha256:6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9` | `sha256:6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9` | `llama.cpp` |
 | `llama.cpp-vulkan` | `retired` | `llama.cpp-vulkan` | `localhost/llama-vulkan:b12464@sha256:9e00b761bb368ccd031da0ccb16220870aed3cafb4acb9f7b8252cb9b228298b` | `sha256:9e00b761bb368ccd031da0ccb16220870aed3cafb4acb9f7b8252cb9b228298b` | `llama.cpp` |
 | `strata` | `active` | `strata` | `Strata 0.2.27 / engine 0.1.73` | `sha256:bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915` | `llama.cpp` |
 | `vllm-xpu` | `retired` | `vllm-xpu` | `docker.io/vllm/vllm-openai-xpu:v0.34.0@sha256:a49fe492ef736568d4ace5ca047a6e973fdf93de18e86b20cf22a77c65f286f2` | `sha256:a49fe492ef736568d4ace5ca047a6e973fdf93de18e86b20cf22a77c65f286f2` | `vllm` |
@@ -49,7 +49,7 @@
 
 | Model | Lifecycle | Served name | Quant | Context | Max concurrency | Reasoning / answer | Artifact SHA-256 |
 |---|---|---|---|---|---|---|---|
-| `MiniCPM5-15B-A2.5B-Q8_0` | `active` | `MiniCPM5-15B-A2.5B-Q8_0` | `Q8_0` | 65536 | 2 | 4096 / 8192 | `ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03` |
+| `Ornith-1.5-35B-Q4_K_M` | `active` | `Ornith-1.5-35B-Q4_K_M` | `Q4_K_M` | 65536 | 1 | 4096 / 8192 | `42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f` |
 | `Qwen/Qwen4-35B-A3B` | `active` | `Qwen/Qwen4-35B-A3B` | `Q4_K_M / BF16 mmproj / Q8_0 MTP` | 131072 | 8 | 4096 / 8192 | `ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928` |
 | `Qwen3.6-35B-A3B-MTP-UD-Q4_K_M` | `retired` | `Qwen3.6-35B-A3B-MTP-UD-Q4_K_M` | `UD-Q4_K_M` | 32768 | 1 | — / 8192 | `0b21525e972670ed59e1812e170b27c26355381f0656ecc4e25617ece7dac58b` |
 | `Qwen3.8-27B-INT4` | `retired` | `Qwen3.8-27B-INT4` | `INT4` | 65536 | 4 | 4096 / 8192 | `fd5c287e3a03f30b0e53fd5fe66ec90ab5fdd94807f7f8df699cca3ae9534910` |
@@ -60,7 +60,7 @@
 
 | Worker | Host | Lifecycle | Pool | Engine | Model | State | GPU | Context | Max conc | Endpoint |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `ai-5820-01/b0-live-minicpm5-gpu0` | `ai-5820-01` | `active` | `minicpm5` | `llama.cpp-sycl` | `MiniCPM5-15B-A2.5B-Q8_0` | `running` | `0` | 32768 | 2 | `http://127.0.0.1:8002` |
+| `ai-5820-01/b0-live-ornith15-gpu0` | `ai-5820-01` | `active` | `ornith15` | `llama.cpp-sycl` | `Ornith-1.5-35B-Q4_K_M` | `running` | `0` | 65536 | 1 | `http://127.0.0.1:8002` |
 | `ai-5820-01/b0-live-strata-deep-worker` | `ai-5820-01` | `active` | `deep` | `strata` | `qwen3.8-flash-next-coder-iq1_m` | `running` | `1` | 65536 | 1 | `http://127.0.0.1:8001` |
 | `ai-5820-01/b0-live-vllm-worker1` | `ai-5820-01` | `retired` | `lead` | `vllm-xpu` | `Qwen3.8-27B-INT4` | `stopped` | `0` | 65536 | 4 | `http://127.0.0.1:8000` |
 | `ai-5820-01/ms-s1-hip-qwen38-27b` | `ai-5820-01` | `retired` | `rocm` | `gufo` | `Qwen3.8-27B-UD-Q4_K_M` | `stopped` | `0` | 65536 | 1 | `http://10.0.8.6:8101` |
@@ -75,7 +75,7 @@
 |---|---|---|---|---|
 | `ai-5820-01/deep` | `ai-5820-01` | ai-5820-01/b0-live-strata-deep-worker | 65536 | 1 |
 | `ai-5820-01/loom` | `ai-5820-01` | ai-5820-01/ms-s1-hrx-loom-qwen4-peer | 131072 | 8 |
-| `ai-5820-01/minicpm5` | `ai-5820-01` | ai-5820-01/b0-live-minicpm5-gpu0 | 32768 | 2 |
+| `ai-5820-01/ornith15` | `ai-5820-01` | ai-5820-01/b0-live-ornith15-gpu0 | 65536 | 1 |
 | `ai-ms-s1-max-01/loom` | `ai-ms-s1-max-01` | ai-ms-s1-max-01/ms-s1-hrx-loom-qwen4 | 131072 | 8 |
 
 ## Routes and aliases
@@ -86,15 +86,15 @@
 |---|---|---|---|---|
 | `engineering-auto-long` | `min_prompt_tokens=48001, model=engineering/auto` | `loom` | `deep` | `answer_allowance=8192, budget=4096, mode=on` |
 | `engineering-auto-deep` | `model=engineering/auto, reasoning_effort=high, xhigh` | `deep` | `loom` | `answer_allowance=8192, budget=4096, mode=on` |
-| `engineering-auto-prefill` | `max_prompt_tokens=32768, min_prompt_tokens=16001, model=engineering/auto` | `loom` | `minicpm5, deep` | `answer_allowance=8192, budget=4096, mode=on` |
+| `engineering-auto-prefill` | `max_prompt_tokens=32768, min_prompt_tokens=16001, model=engineering/auto` | `loom` | `ornith15, deep` | `answer_allowance=8192, budget=4096, mode=on` |
 | `engineering-auto-mid` | `max_prompt_tokens=48000, min_prompt_tokens=32769, model=engineering/auto` | `loom` | `deep` | `answer_allowance=8192, budget=4096, mode=on` |
-| `engineering-auto` | `model=engineering/auto` | `minicpm5` | `loom, deep` | `answer_allowance=8192, budget=4096, mode=on` |
+| `engineering-auto` | `model=engineering/auto` | `ornith15` | `loom, deep` | `answer_allowance=8192, budget=4096, mode=on` |
 | `interactive-model` | `model=engineering/interactive` | `loom` | `deep` | `answer_allowance=1024, mode=off` |
 | `interactive-fast` | `task_class=interactive-fast` | `loom` | `deep` | `answer_allowance=1024, mode=off` |
 | `escalate-retry` | `attempt_gte=2` | `deep` | `loom` | `answer_allowance=8192, budget=4096, mode=on` |
 | `escalate-after-failure` | `previous_outcome=fail` | `deep` | `loom` | `answer_allowance=8192, budget=4096, mode=on` |
 | `deep-tasks` | `task_class=review, escalate, architecture, debug-hard` | `deep` | `loom` | `answer_allowance=8192, budget=4096, mode=on` |
-| `minicpm5` | `model=engineering/minicpm5` | `minicpm5` | `—` | `answer_allowance=8192, budget=4096, mode=on` |
+| `ornith15` | `model=engineering/ornith15` | `ornith15` | `—` | `answer_allowance=8192, budget=4096, mode=on` |
 | `default` | `—` | `loom` | `deep` | `answer_allowance=8192, mode=off` |
 
 ### `ai-5820-01` aliases
@@ -102,11 +102,11 @@
 | Alias | Pool | Reasoning |
 |---|---|---|
 | `engineering/deep` | `deep` | `answer_allowance=8192, budget=4096, mode=on` |
-| `engineering/fast` | `minicpm5` | `answer_allowance=8192, budget=4096, mode=on` |
+| `engineering/fast` | `ornith15` | `answer_allowance=8192, budget=4096, mode=on` |
 | `engineering/lead` | `loom` | `answer_allowance=8192, budget=4096, mode=on` |
 | `engineering/lead-reasoning` | `loom` | `answer_allowance=8192, budget=8192, mode=on` |
 | `engineering/long` | `loom` | `answer_allowance=8192, mode=off` |
-| `engineering/minicpm5` | `minicpm5` | `answer_allowance=8192, budget=4096, mode=on` |
+| `engineering/ornith15` | `ornith15` | `answer_allowance=8192, budget=4096, mode=on` |
 | `engineering/qwen4-loom` | `loom` | `answer_allowance=8192, budget=4096, mode=on` |
 | `engineering/reason` | `deep` | `answer_allowance=8192, budget=4096, mode=on` |
 

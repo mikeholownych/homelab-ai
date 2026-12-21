@@ -280,8 +280,8 @@ hosts:
       ray_enabled: false
       distributed_vllm_enabled: false
     gateway:
-      release_id: t5820-gateway-sha256-007d4d7afdba261167f096a44b68ac698c21a00187db1d5e54e82bdb4b68c228
-      release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-007d4d7afdba261167f096a44b68ac698c21a00187db1d5e54e82bdb4b68c228  # yamllint disable-line rule:line-length
+      release_id: t5820-gateway-sha256-bfc068357e0029daed2366a4b125cc0c9354ea9dc1e6dc2a0d89288182d77631
+      release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-bfc068357e0029daed2366a4b125cc0c9354ea9dc1e6dc2a0d89288182d77631  # yamllint disable-line rule:line-length
       local_port: 8010
       remote_host: 10.0.8.5
       remote_port: 8443
@@ -327,8 +327,8 @@ hosts:
       ray_enabled: false
       distributed_vllm_enabled: false
     gateway:
-      release_id: ms-s1-gateway-sha256-007d4d7afdba261167f096a44b68ac698c21a00187db1d5e54e82bdb4b68c228
-      release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-007d4d7afdba261167f096a44b68ac698c21a00187db1d5e54e82bdb4b68c228  # yamllint disable-line rule:line-length
+      release_id: ms-s1-gateway-sha256-bfc068357e0029daed2366a4b125cc0c9354ea9dc1e6dc2a0d89288182d77631
+      release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-bfc068357e0029daed2366a4b125cc0c9354ea9dc1e6dc2a0d89288182d77631  # yamllint disable-line rule:line-length
       local_port: 8010
       remote_host: 10.0.8.6
       remote_port: 8443
@@ -414,8 +414,8 @@ engines:
   llama.cpp-sycl:
     lifecycle: active
     type: llama.cpp-sycl
-    version_or_revision: ghcr.io/ggml-org/llama.cpp@sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68  # yamllint disable-line rule:line-length
-    runtime_digest: sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68
+    version_or_revision: localhost/sycl-research/llama@sha256:6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9  # yamllint disable-line rule:line-length
+    runtime_digest: sha256:6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9
     adapter: llama.cpp
     supported_features:
       - chat_completions
@@ -523,16 +523,16 @@ engines:
       - active_deployment
     metrics_path: /metrics
 models:
-  MiniCPM5-15B-A2.5B-Q8_0:
+  Ornith-1.5-35B-Q4_K_M:
     lifecycle: active
-    served_name: MiniCPM5-15B-A2.5B-Q8_0
-    quantization: Q8_0
-    source_repo: openbmb/MiniCPM5-15B-A2.5B-GGUF
-    source_revision: 9f0e57b2c67d789c4d746ea10090653fa37886c9
+    served_name: Ornith-1.5-35B-Q4_K_M
+    quantization: Q4_K_M
+    source_repo: ornith-ai/Ornith-1.5-35B-A3B-GGUF
+    source_revision: 12393612fd4f730ff5aadc23e9b8f9648aa49ceb
     artifact_paths:
-      - minicpm5-15b-a2.5b-q8_0/MiniCPM5-15B-A2.5B-Q8_0.gguf
+      - ornith-1.5-35b-a3b/Ornith-1.5-35B-Q4_K_M.gguf
     context_length: 65536
-    max_concurrency: 2
+    max_concurrency: 1
     reasoning_budget: 4096
     answer_allowance: 8192
     capabilities:
@@ -544,14 +544,14 @@ models:
     qualification:
       status: qualified
       evidence_ids:
-        - b14-full-gguf-digest-20261216
-        - benchmark-20261212-three-models
-        - qualification-b0-live-minicpm5-gpu0-20261212T180222Z
-        - w1211-04-gpu0-config-20261212T151231Z
+        - ornith15-lead-gguf-digest-20261221
+        - qualify-tools-ornith15-lead-bounded-4096-2026-12-21-5f9064f14ff240b6b29ab3b97b1709d4
+        - qualify-contract-ornith15-lead-bounded-4096-2026-12-21-878a3e9cff6d40bba98901ba35d1ebf3
+        - reasoning-profile-probe-ornith15-2026-12-21-r3
     artifact_sha256:
-      - ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03
+      - 42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f
     artifact_file_sha256:
-      - ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03
+      - 42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f
   qwen3.8-flash-next-coder-iq1_m:
     lifecycle: active
     served_name: Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M
@@ -819,21 +819,21 @@ workers:
       - qualification-ms-s1-hrx-loom-qwen4-peer-20261212T180222Z
       - 20261211T-gate4-qwen4
       - benchmark-20261212-three-models
-  ai-5820-01/b0-live-minicpm5-gpu0:
+  ai-5820-01/b0-live-ornith15-gpu0:
     host: ai-5820-01
     lifecycle: active
-    pool: minicpm5
+    pool: ornith15
     engine: llama.cpp-sycl
-    model_id: MiniCPM5-15B-A2.5B-Q8_0
-    public_model_id: engineering/minicpm5
+    model_id: Ornith-1.5-35B-Q4_K_M
+    public_model_id: engineering/ornith15
     state: running
     gpu_assignment:
       - '0'
-    context_limit: 32768
-    max_concurrency: 2
-    artifact_digest: sha256:ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03
-    runtime_image_digest: sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68
-    revision: hf-9f0e57b2c67d789c4d746ea10090653fa37886c9
+    context_limit: 65536
+    max_concurrency: 1
+    artifact_digest: sha256:42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f
+    runtime_image_digest: sha256:6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9
+    revision: gguf-42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f
     reasoning_budget: 4096
     endpoint: http://127.0.0.1:8002
     capabilities:
@@ -844,9 +844,10 @@ workers:
       - review
     valid_until: '2027-02-18T15:34:57+00:00'
     evidence_ids:
-      - w1211-04-gpu0-config-20261212T151231Z
-      - qualification-b0-live-minicpm5-gpu0-20261212T180222Z
-      - benchmark-20261212-three-models
+      - ornith15-lead-gguf-digest-20261221
+      - qualify-tools-ornith15-lead-bounded-4096-2026-12-21-5f9064f14ff240b6b29ab3b97b1709d4
+      - qualify-contract-ornith15-lead-bounded-4096-2026-12-21-878a3e9cff6d40bba98901ba35d1ebf3
+      - reasoning-profile-probe-ornith15-2026-12-21-r3
   ai-ms-s1-max-01/ms-s1-hip-qwen38-27b:
     host: ai-ms-s1-max-01
     lifecycle: retired
@@ -953,12 +954,12 @@ pools:
     context_limit: 131072
     max_concurrency: 8
     fallback: []
-  ai-5820-01/minicpm5:
+  ai-5820-01/ornith15:
     host: ai-5820-01
     workers:
-      - ai-5820-01/b0-live-minicpm5-gpu0
-    context_limit: 32768
-    max_concurrency: 2
+      - ai-5820-01/b0-live-ornith15-gpu0
+    context_limit: 65536
+    max_concurrency: 1
     fallback: []
   ai-ms-s1-max-01/loom:
     host: ai-ms-s1-max-01
@@ -1005,7 +1006,7 @@ routes:
         max_prompt_tokens: 32768
       pool: loom
       fallback:
-        - minicpm5
+        - ornith15
         - deep
       fallback_on_saturation: true
       max_queue_wait_ms: 100
@@ -1032,7 +1033,7 @@ routes:
       match:
         model:
           - engineering/auto
-      pool: minicpm5
+      pool: ornith15
       fallback:
         - loom
         - deep
@@ -1101,11 +1102,11 @@ routes:
         mode: 'on'
         budget: 4096
         answer_allowance: 8192
-    - id: minicpm5
+    - id: ornith15
       match:
         model:
-          - engineering/minicpm5
-      pool: minicpm5
+          - engineering/ornith15
+      pool: ornith15
       fallback: []
       reasoning:
         mode: 'on'
@@ -1157,14 +1158,14 @@ model_aliases:
         mode: 'on'
         budget: 4096
         answer_allowance: 8192
-    engineering/minicpm5:
-      pool: minicpm5
+    engineering/ornith15:
+      pool: ornith15
       reasoning:
         mode: 'on'
         budget: 4096
         answer_allowance: 8192
     engineering/fast:
-      pool: minicpm5
+      pool: ornith15
       reasoning:
         mode: 'on'
         budget: 4096
@@ -1314,13 +1315,13 @@ performance_envelopes:
   scope: current-release-bounded-qualification
   max_requests_per_burst: 8
   models:
-    MiniCPM5-15B-A2.5B-Q8_0:
+    Ornith-1.5-35B-Q4_K_M:
       gateway: ai-5820-01
-      pool: minicpm5
-      worker_id: b0-live-minicpm5-gpu0
-      context_length: 32768
-      max_concurrency: 2
-      probe_concurrency: 2
+      pool: ornith15
+      worker_id: b0-live-ornith15-gpu0
+      context_length: 65536
+      max_concurrency: 1
+      probe_concurrency: 1
       max_ttft_seconds: 60
       min_decode_tokens_per_second: 1.0
       min_memory_headroom_percent: 5.0

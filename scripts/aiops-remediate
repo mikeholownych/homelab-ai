@@ -96,8 +96,10 @@ def main() -> int:
                     return 1
                 if action[1] == "restart":
                     target, _, unit = action
-                    worker = next(w for (h, w), service in policy["WORKERS"].items()
-                                  if h == target and service == unit)
+                    worker = row.get("device")
+                    if (target, worker) not in policy["WORKERS"] or policy["WORKERS"][(target, worker)] != unit:
+                        worker = next(w for (h, w), service in policy["WORKERS"].items()
+                                      if h == target and service == unit)
                     current = rca["request"](target, "/health")["workers"][worker]
                     failures = current.get("consecutive_failures")
                     if (current.get("status") != "unhealthy" or current.get("healthy") is not False

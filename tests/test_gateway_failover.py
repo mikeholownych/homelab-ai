@@ -15,9 +15,9 @@ def test_qualified_canaries(tmp_path):
     cfg = yaml.safe_load(Path("inventory/production/host_vars/ai-5820-01.yml").read_text())
     routes = [r for r in cfg["orchestrator_gateway_workers"] if r.get("status") == "qualified"]
     assert {r["public_model_id"] for r in routes} == {
-        "engineering/minicpm5", "engineering/deep", "engineering/qwen4-loom"}
+        "engineering/ornith15", "engineering/deep", "engineering/qwen4-loom"}
     for route in routes:
-        assert route["valid_until"] == "2026-12-31T00:00:00+00:00"
+        assert route["valid_until"] == "2027-02-18T15:34:57+00:00"
         assert canary.renew(route, tmp_path, datetime.now(timezone.utc), lambda r: (200, "stop"))
         assert (tmp_path / (route["worker_id"] + ".json")).exists()
 

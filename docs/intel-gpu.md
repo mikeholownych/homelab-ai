@@ -1,6 +1,6 @@
 # Intel Arc Pro B65 and OMIX Stack
 
-Status: **commissioned and active on `ai-5820-01`** under Ubuntu 26.04 LTS (`resolute`) with the pinned Intel OMIX 0.3.0 stack. GPU 0 runs the active `llama.cpp` SYCL worker (`MiniCPM5-15B-A2.5B-Q8_0`, `b0-live-minicpm5-gpu0`, port `8002`) and GPU 1 runs the active Strata worker (`qwen3.8-flash-next-coder-iq1_m`, `b0-live-strata-deep-worker`, port `8001`). PyTorch XPU validation remains role scaffolding/legacy-only, and vLLM XPU is retired; neither is an active production serving engine. The `ai-p620-01` P620 profile remains uncommissioned. The pre-commissioning status was `NOT_TESTED` (both `8086:e222` cards staged but not yet installed) until the in-place checklist passed.
+Status: **commissioned and active on `ai-5820-01`** under Ubuntu 26.04 LTS (`resolute`) with the pinned Intel OMIX 0.3.0 stack. GPU 0 runs the active `llama.cpp` SYCL worker (`Ornith-1.5-35B-Q4_K_M`, `b0-live-ornith15-gpu0`, port `8002`) and GPU 1 runs the active Strata worker (`qwen3.8-flash-next-coder-iq1_m`, `b0-live-strata-deep-worker`, port `8001`). PyTorch XPU validation remains role scaffolding/legacy-only, and vLLM XPU is retired; neither is an active production serving engine. The `ai-p620-01` P620 profile remains uncommissioned. The pre-commissioning status was `NOT_TESTED` (both `8086:e222` cards staged but not yet installed) until the in-place checklist passed.
 
 ## Support decision (researched 2026-08-27)
 

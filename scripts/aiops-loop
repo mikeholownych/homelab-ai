@@ -25,7 +25,7 @@ STATE = Path.home() / ".local/state/aihost/loop"
 MEMORY = IncidentMemory()
 ERRORS = cli["rca"]["ERRORS"] + (AttributeError, RuntimeError)
 VERIFY_MODELS = {
-    "b0-live-minicpm5-gpu0": "engineering/minicpm5",
+    "b0-live-ornith15-gpu0": "engineering/ornith15",
     "b0-live-strata-deep-worker": "engineering/deep",
     "ms-s1-hrx-loom-qwen4": "engineering/qwen4-loom",
 }

@@ -84,29 +84,41 @@ def test_sycl_toolchain_absence_fails_closed_before_building():
     assert "unresolved vendor support decision" in tasks
 
 
-def test_t5820_minicpm5_is_gpu0_only_and_routed_explicitly():
+def test_t5820_ornith15_is_gpu0_only_and_routed_explicitly():
     host = load_yaml("inventory/production/host_vars/ai-5820-01.yml")
     assert host["llama_cpp_container_enabled"] is True
     workers = host["llama_cpp_container_workers"]
     assert set(workers) == {"worker1"}
     worker = workers["worker1"]
+    assert worker["worker_id"] == "b0-live-ornith15-gpu0"
+    assert worker["container_name"] == "llama-ornith15-gpu0"
     assert worker["service_name"] == "aihost-llama-gpu0.service"
     assert worker["gpu"] == 0 and worker["port"] == 8002
     assert worker["oneapi_device_selector"] == "level_zero:0"
-    assert worker["model_file"] == "minicpm5-15b-a2.5b-q8_0/MiniCPM5-15B-A2.5B-Q8_0.gguf"
+    assert worker["model_file"] == "ornith-1.5-35b-a3b/Ornith-1.5-35B-Q4_K_M.gguf"
+    assert worker["artifact_file_sha256"] == [
+        "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f"
+    ]
     assert worker["context"] == 65536
+    assert worker["reasoning_budget"] == 4096
     assert "--device" in worker["args"] and "--parallel" in worker["args"]
-    assert worker["args"][worker["args"].index("--parallel") + 1] == "2"
-    # -fa must remain on; 65536 total / 2 slots gives 32768 per slot matching the gateway envelope.
+    assert worker["args"][worker["args"].index("--parallel") + 1] == "1"
     assert worker["args"][worker["args"].index("-fa") + 1] == "on"
-    assert host["llama_cpp_container_image"] == "ghcr.io/ggml-org/llama.cpp"
-    assert host["llama_cpp_container_digest"] == "sha256:d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68"
-    assert worker["image_ref"] == (
-        f"{host['llama_cpp_container_image']}@{host['llama_cpp_container_digest']}"
-    )
+    assert worker["args"][worker["args"].index("--reasoning-format") + 1] == "deepseek"
+    assert worker["args"][worker["args"].index("--spec-type") + 1] == "none"
+    assert host["llama_cpp_container_image"] == "localhost/sycl-research/llama"
+    digest = "sha256:6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9"
+    assert host["llama_cpp_container_digest"] == digest
+    assert worker["image_ref"] == f"{host['llama_cpp_container_image']}@{digest}"
 
     aliases = host["orchestrator_gateway_model_aliases"]
-    assert aliases["engineering/minicpm5"]["pool"] == "minicpm5"
+    assert "engineering/minicpm5" not in aliases
+    assert aliases["engineering/ornith15"]["pool"] == "ornith15"
+    assert aliases["engineering/fast"]["pool"] == "ornith15"
+    for alias in ("engineering/ornith15", "engineering/fast"):
+        assert aliases[alias]["reasoning"] == {
+            "mode": "on", "budget": 4096, "answer_allowance": 8192,
+        }
     assert aliases["engineering/qwen4-loom"]["reasoning"] == {
         "mode": "on", "budget": 4096, "answer_allowance": 8192,
     }
@@ -115,9 +127,13 @@ def test_t5820_minicpm5_is_gpu0_only_and_routed_explicitly():
         if entry["worker_id"] == "ms-s1-hrx-loom-qwen4-peer"
     )
     assert peer_worker["reasoning_budget"] == 4096
-    route = next(route for route in host["orchestrator_gateway_routes"] if route["id"] == "minicpm5")
-    assert route["pool"] == "minicpm5"
+    route = next(route for route in host["orchestrator_gateway_routes"] if route["id"] == "ornith15")
+    assert route["match"] == {"model": ["engineering/ornith15"]}
+    assert route["pool"] == "ornith15" and route["fallback"] == []
     routes = {entry["id"]: entry for entry in host["orchestrator_gateway_routes"]}
+    assert routes["engineering-auto"]["pool"] == "ornith15"
+    assert routes["engineering-auto"]["fallback"] == ["loom", "deep"]
+    assert routes["engineering-auto-prefill"]["fallback"] == ["ornith15", "deep"]
     assert routes["engineering-auto-long"]["fallback"] == ["deep"]
     assert routes["engineering-auto-mid"]["fallback"] == ["deep"]
     assert routes["engineering-auto-mid"]["match"] == {
@@ -127,13 +143,22 @@ def test_t5820_minicpm5_is_gpu0_only_and_routed_explicitly():
     gateway_worker = next(
         entry for entry in host["orchestrator_gateway_workers"] if entry["worker_id"] == worker["worker_id"]
     )
+    assert gateway_worker["pool"] == "ornith15"
+    assert gateway_worker["public_model_id"] == "engineering/ornith15"
     assert gateway_worker["endpoint"] == "http://127.0.0.1:8002"
     assert gateway_worker["gpu_assignment"] == ["0"]
-    assert gateway_worker["context_limit"] == 32768
-    assert gateway_worker["max_concurrency"] == 2
+    assert gateway_worker["context_limit"] == 65536
+    assert gateway_worker["max_concurrency"] == 1
     assert gateway_worker["runtime_image_digest"] == host["llama_cpp_container_digest"]
+    assert gateway_worker["resource_envelope"] == {"expected_vram_gib": 22, "vram_limit_gib": 24}
     assert all(entry.get("port") != 8001 for entry in workers.values())
-
+    evidence = host["orchestrator_gateway_capability_evidence"][gateway_worker["artifact_digest"]]
+    assert evidence["tools"]["result"] == "pass"
+    assert evidence["parallel_tool_calls"]["result"] == "pass"
+    assert evidence["structured_output"]["result"] == "pass"
+    assert evidence["streaming"]["result"] == "pass"
+    assert evidence["reasoning_controllable"]["result"] == "pass"
+    assert evidence["output_contract_compliance"]["result"] == "fail"
 
 @pytest.mark.parametrize("bad", ["health", "models", "completion", "malformed", "oversized", "wrong_model",
                                  "extra_choice", "choice_error", "overflow",

@@ -41,7 +41,7 @@ healthy. That is a failed completion/latency observation, even when the deadline
 bounded-overload response. Never increase deadlines or exclude those samples retroactively.
 
 The initial 31 October live run observed OpenCode activity on the then-active lead worker during probe admission
-timeouts (that worker has since been replaced by the current MiniCPM5/Strata/Loom topology). Preserve those failures and the evidence timeline. A dedicated latency promise requires an
+timeouts (that worker has since been replaced by the current Ornith 1.5/Strata/Loom topology). Preserve those failures and the evidence timeline. A dedicated latency promise requires an
 explicit workload envelope, admission policy or reserved capacity; do not truncate existing clients'
 8192-token requests merely to pass a short-probe benchmark.
 

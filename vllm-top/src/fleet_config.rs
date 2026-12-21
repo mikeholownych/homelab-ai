@@ -125,8 +125,8 @@ fn default_fleet() -> FleetConfig {
                 token_file: None,
                 workers: vec![
                     FleetWorker {
-                        id: "b0-live-minicpm5-gpu0".to_string(),
-                        name: "MiniCPM5 llama.cpp SYCL".to_string(),
+                        id: "b0-live-ornith15-gpu0".to_string(),
+                        name: "Ornith 1.5 llama.cpp SYCL".to_string(),
                         gpu: 0,
                     },
                     FleetWorker {

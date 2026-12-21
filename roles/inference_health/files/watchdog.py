@@ -14,7 +14,7 @@ from typing import Any
 # Only local workers may be restarted. Never act on a gateway peer.
 HOSTS = {
     "ai-5820-01": ("10.0.8.5", {
-        "b0-live-minicpm5-gpu0": ("aihost-llama-gpu0.service", 0, "engineering/minicpm5"),
+        "b0-live-ornith15-gpu0": ("aihost-llama-gpu0.service", 0, "engineering/ornith15"),
         "b0-live-strata-deep-worker": ("aihost-strata-worker.service", 1, "engineering/deep"),
     }),
     "ai-ms-s1-max-01": ("10.0.8.6", {

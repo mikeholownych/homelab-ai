@@ -18,7 +18,7 @@ COUNTER = "aihost_auto_route_selections_total"
 
 
 RCA_DIR = Path("/var/log/local-ai/rca")
-MODELS = ("engineering/minicpm5", "engineering/deep", "engineering/qwen4-loom")
+MODELS = ("engineering/ornith15", "engineering/deep", "engineering/qwen4-loom")
 SSH = ["ssh", "-oBatchMode=yes", "-oConnectTimeout=5"]
 UNSAFE = re.compile(r"(?i)bearer|vault|authorization|password|api[_ -]?key|secret|[A-Za-z0-9_+/=-]{32,}|[\x00-\x1f\x7f]")
 

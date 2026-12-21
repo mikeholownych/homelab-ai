@@ -35,7 +35,7 @@ def unique_fields(pairs: list[tuple[str, object]]) -> dict:
 def peer_body(body: dict) -> dict:
     if body.get("previous_response_id") is not None:
         raise ValueError("history is gateway-local")
-    if body.get("model") in ("engineering/auto", "engineering/minicpm5", "engineering/fast",
+    if body.get("model") in ("engineering/auto", "engineering/ornith15", "engineering/fast",
                              "engineering/reason", "engineering/deep"):
         return dict(body, model=LOOM)
     return body

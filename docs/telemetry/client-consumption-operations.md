@@ -10,10 +10,10 @@ Gateway Listeners:
 ### Worker Topology
 The production fleet currently runs three active workers across two inference hosts (retired vLLM/Gufo/HIP/Vulkan records remain stopped):
 
-1. **MiniCPM5 Worker (`ai-5820-01`, GPU 0):**
-   - Worker ID: `b0-live-minicpm5-gpu0` (`aihost-llama-gpu0.service`)
-   - Model ID: `MiniCPM5-15B-A2.5B-Q8_0`
-   - Public Model Aliases: `engineering/minicpm5`, `engineering/fast`; `engineering/auto` default pool
+1. **Ornith 1.5 Worker (`ai-5820-01`, GPU 0):**
+   - Worker ID: `b0-live-ornith15-gpu0` (`aihost-llama-gpu0.service`)
+   - Model ID: `Ornith-1.5-35B-Q4_K_M`
+   - Public Model Aliases: `engineering/ornith15`, `engineering/fast`; `engineering/auto` default pool
    - Hardware: Intel Arc Pro B65 (GPU 0, ~32 GiB VRAM)
    - Port: `http://127.0.0.1:8002`
 
@@ -144,7 +144,7 @@ curl -k -s -H "Authorization: Bearer <CLIENT_TOKEN>" \
 ### 4. Worker Scope Telemetry
 ```bash
 curl -k -s -H "Authorization: Bearer <CLIENT_TOKEN>" \
-  https://10.0.8.5:8443/v1/telemetry/inference?scope=worker&worker_id=b0-live-minicpm5-gpu0 | jq .
+  https://10.0.8.5:8443/v1/telemetry/inference?scope=worker&worker_id=b0-live-ornith15-gpu0 | jq .
 # Expected: HTTP 200 with cache occupancies, engine counters, and latency distributions.
 ```
 

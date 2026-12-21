@@ -388,7 +388,7 @@ def main(argv: list[str] | None = None) -> int:
     records = corpus["records"]
 
     loom_worker = find_worker(workers, host="ai-ms-s1-max-01", pool="loom")
-    mini_worker = find_worker(workers, host="ai-5820-01", pool="minicpm5")
+    mini_worker = find_worker(workers, host="ai-5820-01", pool="ornith15")
     deep_worker = find_worker(workers, host="ai-5820-01", pool="deep")
     loom_ids = {loom_worker["full_key"], loom_worker["short_id"]}
     mini_ids = {mini_worker["full_key"], mini_worker["short_id"]}
@@ -433,15 +433,15 @@ def main(argv: list[str] | None = None) -> int:
         "surface_rejections": surface_metric,
         "admission_rejections": admission_metric,
         "corpus_loom_429_503_le_65536": loom_rejections_corpus,
-        "minicpm5_inflight": max(mini_inflight_samples) if mini_inflight_samples else None,
-        "minicpm5_idle": mini_idle,
+        "ornith15_inflight": max(mini_inflight_samples) if mini_inflight_samples else None,
+        "ornith15_idle": mini_idle,
         "threshold": ADMISSION_REJECTION_THRESHOLD,
     }
     rules.append({
         "rule_id": "A", "name": "admission_surface_saturation_overflow_routing",
         "triggered": rule_a_triggered,
-        "reason": "loom <=65536-token rejection signal exceeds threshold and minicpm5 is idle"
-        if rule_a_triggered else "no qualifying loom overflow with idle minicpm5",
+        "reason": "loom <=65536-token rejection signal exceeds threshold and ornith15 is idle"
+        if rule_a_triggered else "no qualifying loom overflow with idle ornith15",
     })
     if rule_a_triggered:
         candidates.append(make_candidate(
@@ -455,7 +455,7 @@ def main(argv: list[str] | None = None) -> int:
             subsystem="routing_policy",
             hypothesis=(
                 "Admission surface rejections on ai-ms-s1-max-01/loom for <=65536-token bursts occur while "
-                "ai-5820-01/minicpm5 has idle capacity; recommend an operator-reviewed spillover routing policy."
+                "ai-5820-01/ornith15 has idle capacity; recommend an operator-reviewed spillover routing policy."
             ),
             mutation={
                 "policy": "spillover_routing",

@@ -227,9 +227,9 @@ orchestrator_gateway_tls_controller_trust_store_enabled: false
 orchestrator_gateway_remote_client_cidrs: [10.0.8.95/32, 10.0.8.5/32]
 # Release id names the commit whose gateway code ships here (tests/test_gateway_release_identity.py); the artifact is
 # identical to the one deployed on ai-5820-01.
-orchestrator_gateway_release_id: ms-s1-gateway-sha256-007d4d7afdba261167f096a44b68ac698c21a00187db1d5e54e82bdb4b68c228
+orchestrator_gateway_release_id: ms-s1-gateway-sha256-bfc068357e0029daed2366a4b125cc0c9354ea9dc1e6dc2a0d89288182d77631
 orchestrator_gateway_release_dir: >-
-  /var/lib/aihost/releases/ms-s1-gateway-sha256-007d4d7afdba261167f096a44b68ac698c21a00187db1d5e54e82bdb4b68c228
+  /var/lib/aihost/releases/ms-s1-gateway-sha256-bfc068357e0029daed2366a4b125cc0c9354ea9dc1e6dc2a0d89288182d77631
 # Same existing Homelab-AI Tempo OTLP receiver as the 5820 gateway; verified reachable from MS-S1.
 orchestrator_gateway_otlp_endpoint: "http://10.0.8.2:4318/v1/traces"
 orchestrator_gateway_otlp_service_name: "aihost-gateway"
@@ -426,8 +426,8 @@ vllm_top_console_fleet_hosts:
     token_file: "/etc/local-ai/orchestrator/clients/ai-5820-01/operator.token"
     gpu_kind: intel-slots
     workers:
-      - id: b0-live-minicpm5-gpu0
-        name: "MiniCPM5 llama.cpp SYCL"
+      - id: b0-live-ornith15-gpu0
+        name: "Ornith 1.5 llama.cpp SYCL"
         gpu: 0
       - id: b0-live-strata-deep-worker
         name: "Strata Deep"
