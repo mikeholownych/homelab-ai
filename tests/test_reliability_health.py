@@ -118,7 +118,7 @@ def test_validation_requires_success_for_every_local_pool(watchdog):
 
     tick = watchdog.Gateway.__new__(watchdog.Gateway)
     tick.workers = watchdog.HOSTS["ai-5820-01"][1]
-    valid = {"model": "engineering/minicpm5", "usage": {"completion_tokens": 2}, "choices": [{"finish_reason": "stop", "message": {"content": "OK"}}]}
+    valid = {"model": "engineering/ornith15", "usage": {"completion_tokens": 2}, "choices": [{"finish_reason": "stop", "message": {"content": "OK"}}]}
     tick.probe = Mock(side_effect=[(200, valid), (503, valid)])
     with pytest.raises(ValueError):
         tick.validate()
