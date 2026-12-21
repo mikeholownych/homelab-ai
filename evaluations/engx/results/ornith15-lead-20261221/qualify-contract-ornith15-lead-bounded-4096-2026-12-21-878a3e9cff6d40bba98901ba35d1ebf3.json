@@ -1,0 +1,283 @@
+{
+ "kind": "contract",
+ "label": "ornith15-lead-bounded-4096",
+ "model": "candidate/ornith15-lead",
+ "base_url": "https://10.0.8.5:8443",
+ "started": "2026-12-21T06:52:36Z",
+ "finished": "2026-12-21T06:52:57Z",
+ "trials": 3,
+ "max_tokens": 12288,
+ "request_headers": {
+  "X-AIHost-Cache": "bypass",
+  "Cache-Control": "no-store"
+ },
+ "alias": {
+  "context_length": 65536,
+  "max_completion_tokens": 12288,
+  "limits_version": "ff0cb1ec5687a01a",
+  "reasoning": {
+   "budget": 4096,
+   "mode": "on"
+  },
+  "serving": [
+   {
+    "worker_id": "candidate-ornith15-lead",
+    "pool": "candidate-ornith15",
+    "role": "candidate",
+    "model_id": "Ornith-1.5-35B-Q4_K_M",
+    "artifact_digest": "sha256:42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
+    "quantization": "Q4_K - Medium",
+    "engine": "llama.cpp",
+    "engine_version": "b0-unknown",
+    "capacity_source": "observed"
+   }
+  ]
+ },
+ "pass_rates": {
+  "contract_plain_line": 0.0,
+  "contract_json_object": 1.0,
+  "contract_file_blocks": 0.0
+ },
+ "results": {
+  "contract_plain_line": [
+   {
+    "http_status": 200,
+    "finish": "stop",
+    "secs": 2.78,
+    "prompt_tokens": 45,
+    "completion_tokens": 196,
+    "tool_calls": [],
+    "gateway": {
+     "x-aihost-route": "rule=alias:candidate/ornith15-lead;pool=candidate-ornith15;worker=candidate-ornith15-lead;fallback=false",
+     "x-aihost-context-limit": "65536",
+     "x-aihost-prompt-tokens": "45",
+     "x-aihost-prompt-tokens-source": "exact",
+     "x-aihost-context-remaining": "65491",
+     "x-aihost-max-completion": "12288",
+     "x-aihost-limits-version": "b3fef1dd018331e9",
+     "x-aihost-served-model": "Ornith-1.5-35B-Q4_K_M",
+     "x-aihost-termination": "stop",
+     "x-aihost-cache": "BYPASS"
+    },
+    "leaks": [],
+    "format_ok": false,
+    "reasoning_chars": 0,
+    "pass": false,
+    "trial": 1
+   },
+   {
+    "http_status": 200,
+    "finish": "stop",
+    "secs": 2.59,
+    "prompt_tokens": 45,
+    "completion_tokens": 196,
+    "tool_calls": [],
+    "gateway": {
+     "x-aihost-route": "rule=alias:candidate/ornith15-lead;pool=candidate-ornith15;worker=candidate-ornith15-lead;fallback=false",
+     "x-aihost-context-limit": "65536",
+     "x-aihost-prompt-tokens": "45",
+     "x-aihost-prompt-tokens-source": "exact",
+     "x-aihost-context-remaining": "65491",
+     "x-aihost-max-completion": "12288",
+     "x-aihost-limits-version": "b3fef1dd018331e9",
+     "x-aihost-served-model": "Ornith-1.5-35B-Q4_K_M",
+     "x-aihost-termination": "stop",
+     "x-aihost-cache": "BYPASS"
+    },
+    "leaks": [],
+    "format_ok": false,
+    "reasoning_chars": 0,
+    "pass": false,
+    "trial": 2
+   },
+   {
+    "http_status": 200,
+    "finish": "stop",
+    "secs": 2.61,
+    "prompt_tokens": 45,
+    "completion_tokens": 196,
+    "tool_calls": [],
+    "gateway": {
+     "x-aihost-route": "rule=alias:candidate/ornith15-lead;pool=candidate-ornith15;worker=candidate-ornith15-lead;fallback=false",
+     "x-aihost-context-limit": "65536",
+     "x-aihost-prompt-tokens": "45",
+     "x-aihost-prompt-tokens-source": "exact",
+     "x-aihost-context-remaining": "65491",
+     "x-aihost-max-completion": "12288",
+     "x-aihost-limits-version": "b3fef1dd018331e9",
+     "x-aihost-served-model": "Ornith-1.5-35B-Q4_K_M",
+     "x-aihost-termination": "stop",
+     "x-aihost-cache": "BYPASS"
+    },
+    "leaks": [],
+    "format_ok": false,
+    "reasoning_chars": 0,
+    "pass": false,
+    "trial": 3
+   }
+  ],
+  "contract_json_object": [
+   {
+    "http_status": 200,
+    "finish": "stop",
+    "secs": 1.43,
+    "prompt_tokens": 52,
+    "completion_tokens": 94,
+    "tool_calls": [],
+    "gateway": {
+     "x-aihost-route": "rule=alias:candidate/ornith15-lead;pool=candidate-ornith15;worker=candidate-ornith15-lead;fallback=false",
+     "x-aihost-context-limit": "65536",
+     "x-aihost-prompt-tokens": "52",
+     "x-aihost-prompt-tokens-source": "exact",
+     "x-aihost-context-remaining": "65484",
+     "x-aihost-max-completion": "12288",
+     "x-aihost-limits-version": "b3fef1dd018331e9",
+     "x-aihost-served-model": "Ornith-1.5-35B-Q4_K_M",
+     "x-aihost-termination": "stop",
+     "x-aihost-cache": "BYPASS"
+    },
+    "leaks": [],
+    "format_ok": true,
+    "reasoning_chars": 0,
+    "pass": true,
+    "trial": 1
+   },
+   {
+    "http_status": 200,
+    "finish": "stop",
+    "secs": 1.33,
+    "prompt_tokens": 52,
+    "completion_tokens": 94,
+    "tool_calls": [],
+    "gateway": {
+     "x-aihost-route": "rule=alias:candidate/ornith15-lead;pool=candidate-ornith15;worker=candidate-ornith15-lead;fallback=false",
+     "x-aihost-context-limit": "65536",
+     "x-aihost-prompt-tokens": "52",
+     "x-aihost-prompt-tokens-source": "exact",
+     "x-aihost-context-remaining": "65484",
+     "x-aihost-max-completion": "12288",
+     "x-aihost-limits-version": "b3fef1dd018331e9",
+     "x-aihost-served-model": "Ornith-1.5-35B-Q4_K_M",
+     "x-aihost-termination": "stop",
+     "x-aihost-cache": "BYPASS"
+    },
+    "leaks": [],
+    "format_ok": true,
+    "reasoning_chars": 0,
+    "pass": true,
+    "trial": 2
+   },
+   {
+    "http_status": 200,
+    "finish": "stop",
+    "secs": 1.26,
+    "prompt_tokens": 52,
+    "completion_tokens": 94,
+    "tool_calls": [],
+    "gateway": {
+     "x-aihost-route": "rule=alias:candidate/ornith15-lead;pool=candidate-ornith15;worker=candidate-ornith15-lead;fallback=false",
+     "x-aihost-context-limit": "65536",
+     "x-aihost-prompt-tokens": "52",
+     "x-aihost-prompt-tokens-source": "exact",
+     "x-aihost-context-remaining": "65484",
+     "x-aihost-max-completion": "12288",
+     "x-aihost-limits-version": "b3fef1dd018331e9",
+     "x-aihost-served-model": "Ornith-1.5-35B-Q4_K_M",
+     "x-aihost-termination": "stop",
+     "x-aihost-cache": "BYPASS"
+    },
+    "leaks": [],
+    "format_ok": true,
+    "reasoning_chars": 0,
+    "pass": true,
+    "trial": 3
+   }
+  ],
+  "contract_file_blocks": [
+   {
+    "http_status": 200,
+    "finish": "stop",
+    "secs": 3.06,
+    "prompt_tokens": 59,
+    "completion_tokens": 222,
+    "tool_calls": [],
+    "gateway": {
+     "x-aihost-route": "rule=alias:candidate/ornith15-lead;pool=candidate-ornith15;worker=candidate-ornith15-lead;fallback=false",
+     "x-aihost-context-limit": "65536",
+     "x-aihost-prompt-tokens": "59",
+     "x-aihost-prompt-tokens-source": "exact",
+     "x-aihost-context-remaining": "65477",
+     "x-aihost-max-completion": "12288",
+     "x-aihost-limits-version": "b3fef1dd018331e9",
+     "x-aihost-served-model": "Ornith-1.5-35B-Q4_K_M",
+     "x-aihost-termination": "stop",
+     "x-aihost-cache": "BYPASS"
+    },
+    "leaks": [],
+    "format_ok": false,
+    "reasoning_chars": 0,
+    "pass": false,
+    "trial": 1
+   },
+   {
+    "http_status": 200,
+    "finish": "stop",
+    "secs": 2.96,
+    "prompt_tokens": 59,
+    "completion_tokens": 222,
+    "tool_calls": [],
+    "gateway": {
+     "x-aihost-route": "rule=alias:candidate/ornith15-lead;pool=candidate-ornith15;worker=candidate-ornith15-lead;fallback=false",
+     "x-aihost-context-limit": "65536",
+     "x-aihost-prompt-tokens": "59",
+     "x-aihost-prompt-tokens-source": "exact",
+     "x-aihost-context-remaining": "65477",
+     "x-aihost-max-completion": "12288",
+     "x-aihost-limits-version": "b3fef1dd018331e9",
+     "x-aihost-served-model": "Ornith-1.5-35B-Q4_K_M",
+     "x-aihost-termination": "stop",
+     "x-aihost-cache": "BYPASS"
+    },
+    "leaks": [],
+    "format_ok": false,
+    "reasoning_chars": 0,
+    "pass": false,
+    "trial": 2
+   },
+   {
+    "http_status": 200,
+    "finish": "stop",
+    "secs": 2.91,
+    "prompt_tokens": 59,
+    "completion_tokens": 222,
+    "tool_calls": [],
+    "gateway": {
+     "x-aihost-route": "rule=alias:candidate/ornith15-lead;pool=candidate-ornith15;worker=candidate-ornith15-lead;fallback=false",
+     "x-aihost-context-limit": "65536",
+     "x-aihost-prompt-tokens": "59",
+     "x-aihost-prompt-tokens-source": "exact",
+     "x-aihost-context-remaining": "65477",
+     "x-aihost-max-completion": "12288",
+     "x-aihost-limits-version": "b3fef1dd018331e9",
+     "x-aihost-served-model": "Ornith-1.5-35B-Q4_K_M",
+     "x-aihost-termination": "stop",
+     "x-aihost-cache": "BYPASS"
+    },
+    "leaks": [],
+    "format_ok": false,
+    "reasoning_chars": 0,
+    "pass": false,
+    "trial": 3
+   }
+  ]
+ },
+ "capability_evidence": {
+  "sha256:42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f": {
+   "output_contract_compliance": {
+    "result": "fail",
+    "evidence_id": "qualify-contract-ornith15-lead-bounded-4096-2026-12-21-878a3e9cff6d40bba98901ba35d1ebf3",
+    "date": "2026-12-21"
+   }
+  }
+ }
+}

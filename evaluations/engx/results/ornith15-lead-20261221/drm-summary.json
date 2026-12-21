@@ -1,14 +1,12 @@
 {
   "worker": "candidate-ornith15-lead",
   "service": "aihost-llama-candidate-ornith15-lead.service",
-  "sampled_seconds": 357.6,
-  "samples": 716,
-  "gpu0_vram_used_peak_bytes": 23119015936,
+  "transaction_run_id": "fd4e57608d784e3084fcc5a04359e939",
+  "sampled_seconds": 379.1,
+  "samples": 759,
+  "gpu0_vram_used_peak_bytes": 23119007744,
   "gpu0_vram_used_peak_gib": 21.531,
-  "gpu0_drm_client_resident_peak_bytes": 23114264576,
-  "gpu0_drm_client_resident_peak_gib": 21.527,
   "gpu0_temperature_peak_celsius": 74,
-  "gpu0_throttle_status": 0,
-  "gpu1_preserved": "aihost-strata-worker.service active; GPU 1 peak used unchanged at 30788583424 bytes",
-  "limitation": "Read-only DRM aggregate and per-client resident sampling at 0.5 s during the qualification window; aggregate file age up to 61 s at start"
+  "gpu1_preserved": "aihost-strata-worker.service active throughout; GPU 0 qualification isolated to port 8002",
+  "limitation": "Read-only DRM aggregate sampling at 0.5 s during the qualification window"
 }

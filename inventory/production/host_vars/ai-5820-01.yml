@@ -515,34 +515,35 @@ orchestrator_gateway_capability_evidence:
       result: pass
       evidence_id: qualify-contract-qwen36-reasoning-on-pinned-2026-10-09
       date: "2026-10-09"
-  # R4 candidate qualification (2026-12-21), Ornith 1.5 35B-A3B Q4_K_M on GPU 0/8002. Tools/parallel/structured/streaming
-  # passed 3/3 plus 20/20 Nexus replays; output_contract_compliance failed (plain_line and file_blocks format),
-  # and the reasoning-control probe observed off=no reasoning_content vs low=thinking with budget 1024 but no
-  # reasoning_content. Candidate-only evidence; do not promote to production routing until both gaps are resolved.
+  # R4 candidate qualification (2026-12-21 re-run with --reasoning-format deepseek), Ornith 1.5 35B-A3B Q4_K_M
+  # on GPU 0/8002. Cache-bypassed tools/parallel/structured/streaming passed 3/3 plus 20/20 Nexus replays;
+  # streaming reasoning control passed (off reasoning_chars=0 vs low reasoning_chars=396). output_contract_compliance
+  # still fails: plain_line computed ARRIVAL=13:25 (wrong; expected 12:25) and file_blocks inserted a blank line after
+  # the `### FILE: clamp.py` header. Candidate-only evidence; do not promote until contract compliance is resolved.
   "sha256:42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f":
     tools:
       result: pass
-      evidence_id: qualify-tools-ornith15-lead-bounded-4096-2026-12-21-e06f54cdb7ff4529b93e86639642ae8e
+      evidence_id: qualify-tools-ornith15-lead-bounded-4096-2026-12-21-5f9064f14ff240b6b29ab3b97b1709d4
       date: "2026-12-21"
     parallel_tool_calls:
       result: pass
-      evidence_id: qualify-tools-ornith15-lead-bounded-4096-2026-12-21-e06f54cdb7ff4529b93e86639642ae8e
+      evidence_id: qualify-tools-ornith15-lead-bounded-4096-2026-12-21-5f9064f14ff240b6b29ab3b97b1709d4
       date: "2026-12-21"
     structured_output:
       result: pass
-      evidence_id: qualify-tools-ornith15-lead-bounded-4096-2026-12-21-e06f54cdb7ff4529b93e86639642ae8e
+      evidence_id: qualify-tools-ornith15-lead-bounded-4096-2026-12-21-5f9064f14ff240b6b29ab3b97b1709d4
       date: "2026-12-21"
     streaming:
       result: pass
-      evidence_id: qualify-tools-ornith15-lead-bounded-4096-2026-12-21-e06f54cdb7ff4529b93e86639642ae8e
+      evidence_id: qualify-tools-ornith15-lead-bounded-4096-2026-12-21-5f9064f14ff240b6b29ab3b97b1709d4
       date: "2026-12-21"
     reasoning_controllable:
-      result: fail
-      evidence_id: reasoning-profile-probe-ornith15-2026-12-21
+      result: pass
+      evidence_id: reasoning-profile-probe-ornith15-2026-12-21-r3
       date: "2026-12-21"
     output_contract_compliance:
       result: fail
-      evidence_id: qualify-contract-ornith15-lead-bounded-4096-2026-12-21-cbb5757a7ad345958f7242f32c07e274
+      evidence_id: qualify-contract-ornith15-lead-bounded-4096-2026-12-21-878a3e9cff6d40bba98901ba35d1ebf3
       date: "2026-12-21"
 # Model routing. MiniCPM5 has an explicit GPU 0 alias; lead uses MS-S1 Loom and deep uses GPU 1 Strata.
 # Aliases bypass the rules.
@@ -1120,11 +1121,11 @@ llama_cpp_container_candidate_profiles:
       max_concurrency: 1
       resource_envelope: {memory_reserve_gib: 8, memory_available_floor_gib: 8}
       evidence_ids: [ornith15-lead-gguf-digest-20261221,
-                     qualify-tools-ornith15-lead-bounded-4096-2026-12-21-e06f54cdb7ff4529b93e86639642ae8e,
-                     qualify-contract-ornith15-lead-bounded-4096-2026-12-21-cbb5757a7ad345958f7242f32c07e274,
-                     reasoning-profile-probe-ornith15-2026-12-21]
+                     qualify-tools-ornith15-lead-bounded-4096-2026-12-21-5f9064f14ff240b6b29ab3b97b1709d4,
+                     qualify-contract-ornith15-lead-bounded-4096-2026-12-21-878a3e9cff6d40bba98901ba35d1ebf3,
+                     reasoning-profile-probe-ornith15-2026-12-21-r3]
       registry_version: 1
-      measured_at: "2026-12-21T01:21:14+00:00"
+      measured_at: "2026-12-21T06:53:05+00:00"
       valid_until: "2027-02-18T15:34:57+00:00"
       endpoint: http://127.0.0.1:8002
 
