@@ -2,10 +2,10 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "A machine-verifiable assurance case records release-bound claims, detects stale evidence, and refuses release unless all claims are verified.",
   "claim_id": "EPQ-16",
-  "config_digest": "671856e84d7a2cf4876f583d5934d7558d46d3df821738d363938718c6ee6891",
+  "config_digest": "eea43b78ead4a1368c2b288afedba32d036c3c7123d6842bf1b0cd4b2aca1d4e",
   "engine_digests": {
     "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
-    "llama.cpp-sycl": "d96128bc0e8c5b87de527918455e9001c930bbae10421c6a4e23bb583969dd68",
+    "llama.cpp-sycl": "6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9",
     "strata": "bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915"
   },
   "evidence": [
@@ -31,15 +31,15 @@
       "evidence_id": "EPQ-16-E03",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "1ccec737d8063964c71e5c9fbf59e66738d27e855200c8c0c25792612fd758d1"
+      "sha256": "6bae64fd8596cc3444b933fac30c27de560db8eb46c7f586a11e9f4266011267"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-16-E04",
-      "path": "evidence/releases/aihost-wave19-epq-reseal-sha256-f2419816043976f7a897c5b0bc8476844ffa58a2849f3bb8372bb2f1b6bffcad/release-manifest.json",
+      "path": "evidence/releases/aihost-wave19-epq-reseal-sha256-1ba89808ef76628b3684b77bafeb83ed52548087087f9270ac815ef6d2ddfba2/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "21b02f4c5a9cde696471f009c79ae56a40dc39b4a17201e285db09dc8b93ba8a"
+      "sha256": "fae48d45eca7cf7f721895e7c7db3ce0803ba4cd446794436b53890ec5db6500"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -55,7 +55,7 @@
       "evidence_id": "EPQ-16-E06",
       "path": "assurance/EPQ-1.0-tracker.json",
       "scope": "source",
-      "sha256": "d47575924b883431769fe3c793b730890eac0411ac29793c948bc26d38cb6753"
+      "sha256": "b54bbcdce5fdabd832d1462714c6145a33a428ae88add6d1c834f0f5b51639c8"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -63,7 +63,7 @@
       "evidence_id": "EPQ-16-E07",
       "path": "docs/assurance/EPQ-1.0-tracker.md",
       "scope": "source",
-      "sha256": "f6c64ad90a13dfe3d73dde3d75a6fc6818677e0daa5cebd823e4c518220b9d51"
+      "sha256": "090194bd1bd53ae15aa9c8f8456310b325d6f62dfb413ac76389804811351c6a"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -76,24 +76,23 @@
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
-      "command": ".venv/bin/pytest tests/test_assurance_case.py -q --tb=short",
       "evidence_id": "EPQ-16-E09",
       "path": "tests/test_assurance_case.py",
       "scope": "local-test",
-      "sha256": "565b16442786eb308adf96819a81e4eab8f62ef7136e27129ff58b2f30087080"
+      "sha256": "873a7b09343798ee43bcad2ac5026519c4ed795f2732d6bdb463bed38c40202f"
     }
   ],
-  "evidence_digest": "c8b9f500364edf8de79474b2d69da4573be873f8c2d508cd3d610a4c0e48e749",
+  "evidence_digest": "c44f489533fe5cb093a8f5a59cc14b27afd5f3dce0e0ee7227d49680bf423b22",
   "model_digests": {
-    "MiniCPM5-15B-A2.5B-Q8_0": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03",
+    "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
   "notes": "Release-bound VERIFIED after 2026-12-19 Loom 55 GiB envelope and vllm-top update; the L3 acceptance gate is satisfied by the listed current evidence. No blockers remain.",
   "release": {
-    "commit": "cecb0fe475b778ba330cbd963f4da301161cbd3a",
-    "release_manifest_digest": "643d41a19ee0df6981f0aa9c263ef553fea5411b177ea63ec5361a02bce00d27",
-    "system_spec_digest": "8ccbd0a039107ba0cfd493edb838d76d937e8a88eb06189f16a6f996818ef9f3",
+    "commit": "33e8538e61fe83ff18d3fd85e9bd419a25b7c998",
+    "release_manifest_digest": "141da6587c51ebcf8b781b946bbb0ad6da19b16472289d38b5481bea9ebc3298",
+    "system_spec_digest": "a25a886f8175f5fdc120ea6a6c5712d82476e2cbf514a01fd426cccba6bbbcd8",
     "version": "2026-12-19.1"
   },
   "requalification_triggers": [
@@ -157,10 +156,10 @@
   "schema_version": "1.0.0",
   "state": "VERIFIED",
   "verification": {
-    "executed_at": "2026-12-19T18:59:23Z",
+    "executed_at": "2026-12-21T21:39:51Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "c6e47f7a70bcbfa9e38ba813767653a667b7f5bdc637dd95a6339dc9caf1f5df",
+    "verification_digest": "74364dc3159a891e4135d81f4dec08f2796c69a6989e5b333200cfde8e873cf4",
     "verifier": "make epq"
   },
   "work_package": "EPQ-16"

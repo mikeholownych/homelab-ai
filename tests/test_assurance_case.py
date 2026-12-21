@@ -135,7 +135,7 @@ def test_verify_detects_engine_and_model_digest_changes(tmp_path, capsys):
     root = synthetic_repo(tmp_path / "model")
     spec_path = root / "spec/aihost-system.spec.yml"
     spec_data = yaml.safe_load(spec_path.read_text())
-    spec_data["models"]["MiniCPM5-15B-A2.5B-Q8_0"]["artifact_sha256"][0] = "2" * 64
+    spec_data["models"]["Ornith-1.5-35B-Q4_K_M"]["artifact_sha256"][0] = "2" * 64
     dump_spec(spec_path, spec_data)
     assert ac.main(["--root", str(root), "verify"]) == 1
     assert any("model_digests do not match" in line for line in capsys.readouterr().err.splitlines())
