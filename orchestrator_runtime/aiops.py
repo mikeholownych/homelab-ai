@@ -499,6 +499,42 @@ class Correlator:
     def record_verification(self, incident_id: str, **signals) -> dict | None:
         return self.verify(incident_id, **signals)
 
+    def reconcile_workers(self, active_worker_ids: set[str], now: float | None = None) -> list[dict]:
+        """Resolve open incidents for workers no longer in the active registry.
+
+        When a worker is retired or replaced (e.g. MiniCPM5 -> Ornith15), its open
+        incidents should be resolved rather than left dangling in an active state.
+        Incidents for workers still in ``active_worker_ids`` are left untouched.
+        """
+        now = time.time() if now is None else now
+        active_worker_ids = set(active_worker_ids)
+        resolved: list[dict] = []
+
+        rows = self._rows_unlocked()
+        for row_id, row in rows.items():
+            device = row.get("device")
+            if device not in active_worker_ids:
+                active_events = [e for e in row.get("events", {}).values() if _active(e, now)]
+                if not active_events:
+                    continue  # already closed
+
+                def change(row: dict, ts: float) -> None:
+                    row["state"] = LIFECYCLE_CLOSED
+                    row["status"] = "resolved"
+                    row["reason"] = "worker_retired"
+                    row["closed_at"] = ts
+                    row["outcome"] = "worker_retired"
+                    row["remediation_frozen"] = False
+                    for event in row.get("events", {}).values():
+                        event["resolved"] = True
+
+                row = self._mutate(row_id, change, now)
+                if row is not None:
+                    resolved.append(row)
+                    if self.memory is not None:
+                        self._memory_record(row, "worker_retired", now)
+        return resolved
+
     def set_historical_context(self, incident_id: str, context: str, now: float | None = None) -> dict | None:
         def change(row: dict, _ts: float) -> None:
             row["historical_context"] = str(context)[:2048]

@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from orchestrator_gateway.asgi import incidents
 from orchestrator_gateway.server import GatewayServer, create_gateway
 from orchestrator_runtime import (
     CapabilityRegistry,
@@ -359,6 +360,17 @@ def main() -> None:
         if result is not None:
             evidence.append("configuration_reloaded", clients_count=result["clients_count"],
                             rules_count=result["rules_count"])
+
+        # Resolve open incidents for workers no longer in the active registry (e.g. MiniCPM5 retired).
+        try:
+            active_worker_ids = {w["worker_id"] for w in runtime.registry.snapshot()}
+            resolved = incidents.reconcile_workers(active_worker_ids)
+            if resolved:
+                ids = ", ".join(r["id"][:12] for r in resolved)
+                print(f"AIOps reconciliation: resolved {len(resolved)} retired-worker incident(s): {ids}",
+                      file=sys.stderr, flush=True)
+        except Exception as exc:
+            print(f"AIOps reconciliation failed: {exc}", file=sys.stderr, flush=True)
 
     serve_until_stopped(servers, stop_sequence, reload_sequence=reload_sequence)
     sys.exit(0)

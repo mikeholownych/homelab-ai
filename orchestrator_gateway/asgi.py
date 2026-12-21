@@ -193,7 +193,6 @@ def create_asgi_gateway(
         )
 
     # ------------------------------------------------------------------ Endpoints
-    incidents = Correlator(host=os.environ.get("AIHOST_INCIDENT_HOST", "localhost"))
 
     async def handle_aiops(request: Request) -> Response:
         req_id = str(uuid.uuid4())
@@ -282,6 +281,39 @@ def create_asgi_gateway(
         if row is None:
             return Response(status_code=404)
         return JSONResponse(public_incident(row, now))
+
+    async def handle_aiops_reconcile(request: Request) -> Response:
+        """Resolve open incidents for workers no longer in the active registry.
+
+        Worker retirements (e.g. MiniCPM5 replaced by Ornith15) leave their incidents
+        open indefinitely. This endpoint resolves them with a structured audit event.
+        Only incidents whose worker is not in the live registry are resolved; active
+        workers' incidents are preserved.
+        """
+        req_id = str(uuid.uuid4())
+        if is_origin_refused(request, "aiops_reconcile"):
+            return refuse_origin_response(req_id, "aiops_reconcile", request.client.host if request.client else "")
+        presented = request.headers.get("Authorization", "")
+        if not presented.startswith("Bearer "):
+            return unauthorized_response(req_id, "aiops_reconcile")
+        if not (monitoring_digest and hmac.compare_digest(token_digest(presented[7:].strip()), monitoring_digest)):
+            client = get_client(request)
+            if not client or not client.scopes.intersection({"admin"}):
+                return unauthorized_response(req_id, "aiops_reconcile")
+        try:
+            now = time.time()
+            active_worker_ids = {w["worker_id"] for w in runtime.registry.snapshot()}
+            resolved = await asyncio.to_thread(
+                incidents.reconcile_workers, active_worker_ids, now)
+        except (KeyError, TypeError, ValueError, AttributeError, OverflowError, RecursionError):
+            return Response(status_code=400)
+        except OSError:
+            return Response(status_code=503)
+        return JSONResponse({
+            "status": "ok",
+            "reconciled": len(resolved),
+            "resolved": [public_incident(r, now) for r in resolved],
+        }, headers={"X-Request-ID": req_id})
 
     async def handle_health(request: Request) -> Response:
         t0 = time.monotonic()
@@ -1042,9 +1074,14 @@ def create_asgi_gateway(
                                         str(body.get("outcome", "")), body.get("detail"))
         return JSONResponse(result, status_code={"recorded": 200, "not_found": 404}.get(result["status"], 400))
 
-    routes = [
+    # Module-level Correlator shared by create_asgi_gateway and __main__ (SIGHUP reload_sequence).
+incidents = Correlator(host=os.environ.get("AIHOST_INCIDENT_HOST", "localhost"))
+
+
+routes = [
         Route("/aiops/incidents", handle_aiops, methods=["GET"]),
         Route("/aiops/incidents/{incident_id:str}/state", handle_aiops_incident_state, methods=["POST"]),
+        Route("/v1/admin/aiops/reconcile", handle_aiops_reconcile, methods=["POST"]),
         Route("/aiops/webhook", handle_aiops, methods=["POST"]),
         # vmalert appends the Alertmanager API suffix to its notifier URL.
         Route("/aiops/webhook/api/v2/alerts", handle_aiops, methods=["POST"]),
