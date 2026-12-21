@@ -132,10 +132,10 @@
   "schema_version": "1.0.0",
   "state": "VERIFIED",
   "verification": {
-    "executed_at": "2026-12-21T23:06:31Z",
+    "executed_at": "2026-12-21T23:07:07Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "3c853ba4914264a3c733fcc2f178f5249973f6274b81204f2ffa80cf4d3f402f",
+    "verification_digest": "9e91ced8d63d1a78306b2b25e6d6b75132faacf63243e640f909611d630f810e",
     "verifier": "make epq"
   },
   "work_package": "EPQ-01"

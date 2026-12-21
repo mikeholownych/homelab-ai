@@ -189,10 +189,10 @@
   "schema_version": "1.0.0",
   "state": "VERIFIED",
   "verification": {
-    "executed_at": "2026-12-21T23:06:31Z",
+    "executed_at": "2026-12-21T23:07:07Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "e83a2cfa1a31b86eeac4906b9977feac17878f2db228d4aca73f17789793f17c",
+    "verification_digest": "f1e15e33094d153e424118cd0b63582c40d882f48bb4c0ff2c2085e9037238db",
     "verifier": "make epq"
   },
   "work_package": "EPQ-13"

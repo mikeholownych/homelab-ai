@@ -173,10 +173,10 @@
   "schema_version": "1.0.0",
   "state": "VERIFIED",
   "verification": {
-    "executed_at": "2026-12-21T23:06:31Z",
+    "executed_at": "2026-12-21T23:07:07Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "d0f2ab1bcd3e9504edbf8b80730199a712054cbda6293f20712c91007604c02b",
+    "verification_digest": "10045fc0da11d85881859fa8a1dbfd7339fe89d9373fe5848ae80e1bb8bae8dd",
     "verifier": "make epq"
   },
   "work_package": "EPQ-07"

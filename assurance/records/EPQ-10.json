@@ -230,10 +230,10 @@
   "schema_version": "1.0.0",
   "state": "VERIFIED",
   "verification": {
-    "executed_at": "2026-12-21T23:06:31Z",
+    "executed_at": "2026-12-21T23:07:07Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "c74389e4950f09552708b9246d7b3fe58a95ba618c3797d9a045739635ffc8d9",
+    "verification_digest": "e8f259d2ee9fb376d33db6efdf2819649eea57f8286c5900bf77c64e9a62b047",
     "verifier": "make epq"
   },
   "work_package": "EPQ-10"

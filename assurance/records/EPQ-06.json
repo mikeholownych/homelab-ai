@@ -197,10 +197,10 @@
   "schema_version": "1.0.0",
   "state": "VERIFIED",
   "verification": {
-    "executed_at": "2026-12-21T23:06:31Z",
+    "executed_at": "2026-12-21T23:07:07Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "f474e46ed849e452e7ed97000ded32fd10aa1307d57e277043277a4aaf9bf830",
+    "verification_digest": "406f227445313e83e654b34bd197eacc210467e7406fec41dccd3840143cf9cb",
     "verifier": "make epq"
   },
   "work_package": "EPQ-06"

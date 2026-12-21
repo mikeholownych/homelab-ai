@@ -164,10 +164,10 @@
   "schema_version": "1.0.0",
   "state": "VERIFIED",
   "verification": {
-    "executed_at": "2026-12-21T23:06:31Z",
+    "executed_at": "2026-12-21T23:07:07Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "d10ffb566c33c234cd62301b8f516dda95d3e5b3ae5ac72526028137b4460d31",
+    "verification_digest": "9c634fd1d38ed0b31edecdca417e055d3c0f5d2a11af1224b8081b5cf0d866d7",
     "verifier": "make epq"
   },
   "work_package": "EPQ-08"

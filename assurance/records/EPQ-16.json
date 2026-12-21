@@ -55,7 +55,7 @@
       "evidence_id": "EPQ-16-E06",
       "path": "assurance/EPQ-1.0-tracker.json",
       "scope": "source",
-      "sha256": "b54bbcdce5fdabd832d1462714c6145a33a428ae88add6d1c834f0f5b51639c8"
+      "sha256": "9bc5541976d76a85fa683d67f7e950014301ae4bdaa9eb9dc69690e349f988ef"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -63,7 +63,7 @@
       "evidence_id": "EPQ-16-E07",
       "path": "docs/assurance/EPQ-1.0-tracker.md",
       "scope": "source",
-      "sha256": "090194bd1bd53ae15aa9c8f8456310b325d6f62dfb413ac76389804811351c6a"
+      "sha256": "093666df90838c2c0abcbce182b5de76e71c926f34e680b66193f3832d2e933a"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -82,7 +82,7 @@
       "sha256": "873a7b09343798ee43bcad2ac5026519c4ed795f2732d6bdb463bed38c40202f"
     }
   ],
-  "evidence_digest": "f80aec3643c80b0d4396d5539f54b94f37fc6badbda20c5c38a848deeb6e303e",
+  "evidence_digest": "ad4a36f2c5fb3787485e76b42cabad90f5f8131d06616453d9bce5a9c3fbfe44",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
@@ -156,10 +156,10 @@
   "schema_version": "1.0.0",
   "state": "VERIFIED",
   "verification": {
-    "executed_at": "2026-12-21T23:06:31Z",
+    "executed_at": "2026-12-21T23:07:07Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "bb153a23c4d6b9c8b15288a1f96aae6c14abdf0dadc91ab9dc7da7920f767c8e",
+    "verification_digest": "afe72de8eb209d84a10f932d00da60bedca15a082ecdf62c4a476c7d2d68665a",
     "verifier": "make epq"
   },
   "work_package": "EPQ-16"

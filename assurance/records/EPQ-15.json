@@ -140,10 +140,10 @@
   "schema_version": "1.0.0",
   "state": "VERIFIED",
   "verification": {
-    "executed_at": "2026-12-21T23:06:31Z",
+    "executed_at": "2026-12-21T23:07:07Z",
     "exit_code": 0,
     "independent": true,
-    "verification_digest": "078927b8946d5657c1680a862911854ea5facbe5e271496f5f449f6eaaa30409",
+    "verification_digest": "ad1e28aa37f6951862e472ab44649dfb012e8485c2cbe6bb48602689fbbca74a",
     "verifier": "make epq"
   },
   "work_package": "EPQ-15"
