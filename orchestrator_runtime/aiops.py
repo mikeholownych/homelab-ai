@@ -513,26 +513,30 @@ class Correlator:
         rows = self._rows_unlocked()
         for row_id, row in rows.items():
             device = row.get("device")
-            if device not in active_worker_ids:
-                active_events = [e for e in row.get("events", {}).values() if _active(e, now)]
-                if not active_events:
-                    continue  # already closed
+            root_cause = row.get("root_cause")
+            # Only resolve worker-health incidents for workers no longer active.
+            # Non-worker incidents (GPU temperature, host health, etc.) are left untouched.
+            if root_cause != "worker_unhealthy" or device in active_worker_ids:
+                continue
+            active_events = [e for e in row.get("events", {}).values() if _active(e, now)]
+            if not active_events:
+                continue  # already closed
 
-                def change(row: dict, ts: float) -> None:
-                    row["state"] = LIFECYCLE_CLOSED
-                    row["status"] = "resolved"
-                    row["reason"] = "worker_retired"
-                    row["closed_at"] = ts
-                    row["outcome"] = "worker_retired"
-                    row["remediation_frozen"] = False
-                    for event in row.get("events", {}).values():
-                        event["resolved"] = True
+            def change(row: dict, ts: float) -> None:
+                row["state"] = LIFECYCLE_CLOSED
+                row["status"] = "resolved"
+                row["reason"] = "worker_retired"
+                row["closed_at"] = ts
+                row["outcome"] = "worker_retired"
+                row["remediation_frozen"] = False
+                for event in row.get("events", {}).values():
+                    event["resolved"] = True
 
-                row = self._mutate(row_id, change, now)
-                if row is not None:
-                    resolved.append(row)
-                    if self.memory is not None:
-                        self._memory_record(row, "worker_retired", now)
+            row = self._mutate(row_id, change, now)
+            if row is not None:
+                resolved.append(row)
+                if self.memory is not None:
+                    self._memory_record(row, "worker_retired", now)
         return resolved
 
     def set_historical_context(self, incident_id: str, context: str, now: float | None = None) -> dict | None:
