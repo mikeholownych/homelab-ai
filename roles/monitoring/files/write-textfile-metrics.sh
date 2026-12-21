@@ -30,8 +30,8 @@ CRIT_C="${MONITORING_GPU_TEMP_CRIT_C:-90}"
 # A sensor that publishes its own kernel limit (hwmon tempN_crit) is judged against
 # min(configured threshold, limit - margin): the kernel limit can only make alerting stricter,
 # never looser, so alerts keep firing below the benchmark abort guardrail.
-WARN_MARGIN_C="${MONITORING_GPU_TEMP_WARN_MARGIN_C:-10}"
-CRIT_MARGIN_C="${MONITORING_GPU_TEMP_CRIT_MARGIN_C:-5}"
+WARN_MARGIN_C="${MONITORING_GPU_TEMP_WARN_MARGIN_C:-25}"
+CRIT_MARGIN_C="${MONITORING_GPU_TEMP_CRIT_MARGIN_C:-15}"
 STATE_FILE="$STATE_DIR/gpu-temp.state"
 ALERT_ENV_FILE="/etc/local-ai/alert.env"
 # Default hwmon tree; overridable so the script is exercisable without real

@@ -388,7 +388,7 @@ orchestrator_gateway_release_id: t5820-gateway-sha256-b3b699f924e4fb9751938f899c
 orchestrator_gateway_release_dir: >-
   /var/lib/aihost/releases/t5820-gateway-sha256-b3b699f924e4fb9751938f899c66a3b02c5d9d01e2e62b6382e32ab46bba0b3e
 # One Ornith15 slot, one deep slot, and 64 Loom peer slots, with 32 queued requests in each active pool.
-orchestrator_gateway_http_dispatch_limit: 163
+orchestrator_gateway_http_dispatch_limit: 106
 orchestrator_gateway_http_client_dispatch_limit: 163
 orchestrator_gateway_http_connection_limit: 163
 orchestrator_gateway_queue_max: 32
@@ -627,7 +627,7 @@ orchestrator_gateway_model_aliases:
   engineering/fast: {pool: ornith15, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
   # Explicit production route to MS-S1's single-GPU HRX Loom/Qwen4 worker; auto routing remains benchmark-governed.
   engineering/qwen4-loom: {pool: loom, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
-  engineering/long: {pool: loom, reasoning: {mode: "off", answer_allowance: 8192}}
+  engineering/long: {pool: loom, reasoning: {mode: "on", budget: 4096, answer_allowance: 8192}}
   # Operator decision 2026-10-11 (V5): lead reasoning stays off by default; 8192 (the Q-BUDGET choice) is opt-in for
   # demanding tasks through this alias. The observed gain was 6.7 points at 2-3x time per task.
   # Track L cutover: the Qwen3.8 lead worker is capped at reasoning_budget 4096, so a request for 8192 here is clamped

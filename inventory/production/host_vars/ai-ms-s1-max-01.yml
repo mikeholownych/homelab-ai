@@ -207,7 +207,7 @@ orchestrator_gateway_venv_enabled: true
 # Temporary exclusive Qwen4 evaluation route: the one localhost Loom worker owns the iGPU.
 orchestrator_gateway_production_worker_count: 1
 # Loom accepts 64 concurrent HTTP connections; keep a separate 32-request gateway wait queue.
-orchestrator_gateway_http_dispatch_limit: 96
+orchestrator_gateway_http_dispatch_limit: 40
 orchestrator_gateway_http_client_dispatch_limit: 96
 orchestrator_gateway_queue_max: 32
 orchestrator_gateway_remote_host: 10.0.8.6
@@ -227,9 +227,9 @@ orchestrator_gateway_tls_controller_trust_store_enabled: false
 orchestrator_gateway_remote_client_cidrs: [10.0.8.95/32, 10.0.8.5/32]
 # Release id names the commit whose gateway code ships here (tests/test_gateway_release_identity.py); the artifact is
 # identical to the one deployed on ai-5820-01.
-orchestrator_gateway_release_id: ms-s1-gateway-sha256-bfc068357e0029daed2366a4b125cc0c9354ea9dc1e6dc2a0d89288182d77631
+orchestrator_gateway_release_id: ms-s1-gateway-sha256-b3b699f924e4fb9751938f899c66a3b02c5d9d01e2e62b6382e32ab46bba0b3e
 orchestrator_gateway_release_dir: >-
-  /var/lib/aihost/releases/ms-s1-gateway-sha256-bfc068357e0029daed2366a4b125cc0c9354ea9dc1e6dc2a0d89288182d77631
+  /var/lib/aihost/releases/ms-s1-gateway-sha256-b3b699f924e4fb9751938f899c66a3b02c5d9d01e2e62b6382e32ab46bba0b3e
 # Same existing Homelab-AI Tempo OTLP receiver as the 5820 gateway; verified reachable from MS-S1.
 orchestrator_gateway_otlp_endpoint: "http://10.0.8.2:4318/v1/traces"
 orchestrator_gateway_otlp_service_name: "aihost-gateway"

@@ -280,8 +280,8 @@ hosts:
       ray_enabled: false
       distributed_vllm_enabled: false
     gateway:
-      release_id: t5820-gateway-sha256-bfc068357e0029daed2366a4b125cc0c9354ea9dc1e6dc2a0d89288182d77631
-      release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-bfc068357e0029daed2366a4b125cc0c9354ea9dc1e6dc2a0d89288182d77631  # yamllint disable-line rule:line-length
+      release_id: t5820-gateway-sha256-b3b699f924e4fb9751938f899c66a3b02c5d9d01e2e62b6382e32ab46bba0b3e
+      release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-b3b699f924e4fb9751938f899c66a3b02c5d9d01e2e62b6382e32ab46bba0b3e  # yamllint disable-line rule:line-length
       local_port: 8010
       remote_host: 10.0.8.5
       remote_port: 8443
@@ -327,8 +327,8 @@ hosts:
       ray_enabled: false
       distributed_vllm_enabled: false
     gateway:
-      release_id: ms-s1-gateway-sha256-bfc068357e0029daed2366a4b125cc0c9354ea9dc1e6dc2a0d89288182d77631
-      release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-bfc068357e0029daed2366a4b125cc0c9354ea9dc1e6dc2a0d89288182d77631  # yamllint disable-line rule:line-length
+      release_id: ms-s1-gateway-sha256-b3b699f924e4fb9751938f899c66a3b02c5d9d01e2e62b6382e32ab46bba0b3e
+      release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-b3b699f924e4fb9751938f899c66a3b02c5d9d01e2e62b6382e32ab46bba0b3e  # yamllint disable-line rule:line-length
       local_port: 8010
       remote_host: 10.0.8.6
       remote_port: 8443
@@ -1179,7 +1179,8 @@ model_aliases:
     engineering/long:
       pool: loom
       reasoning:
-        mode: 'off'
+        mode: 'on'
+        budget: 4096
         answer_allowance: 8192
     engineering/lead-reasoning:
       pool: loom

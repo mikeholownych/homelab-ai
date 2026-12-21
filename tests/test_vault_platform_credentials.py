@@ -361,7 +361,7 @@ def test_production_worker_roster():
     assert json.loads(template.render(**settings))["workers"] == workers
     helper = load_script("aihost-vault-apply-credentials.py", "roster")
     assert [(w["name"], w["unit"], w["port"], str(helper.worker_key_file(w))) for w in workers] == [
-        ("worker1", "aihost-llama-gpu0.service", 8002, "/etc/local-ai/llama/minicpm5-gpu0/worker-api-key"),
+        ("worker1", "aihost-llama-gpu0.service", 8002, "/etc/local-ai/llama/ornith15-gpu0/worker-api-key"),
         ("worker2", "aihost-strata-worker.service", 8001, "/etc/local-ai/llama/worker2/worker-api-key"),
     ]
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import time
 import pytest
+from pathlib import Path
 
 from orchestrator_runtime import (
     CapabilityRegistry,
@@ -12,6 +13,14 @@ from orchestrator_runtime import (
     ResponseCache,
 )
 from tests.test_orchestrator_runtime import worker
+
+ROOT = Path(__file__).resolve().parents[1]
+import yaml  # noqa: E402
+
+_HRX_LOOM_ROLE = ROOT / "roles/hrx_loom"
+_HRX_LOOM_DEFAULTS = yaml.safe_load((_HRX_LOOM_ROLE / "defaults/main.yml").read_text())
+HRX_LOOM_MODEL_RELATIVE_PATHS = _HRX_LOOM_DEFAULTS["hrx_loom_model_relative_paths"]
+HRX_LOOM_ARTIFACT_FILE_SHA256 = _HRX_LOOM_DEFAULTS["hrx_loom_artifact_file_sha256"]
 
 
 def test_response_cache_is_cacheable():
@@ -209,8 +218,11 @@ def test_loom_dependency_restart_notifications(tmp_path):
         (False, True, True, False, []),
         (True, True, True, True, []),
     ]:
-        variables = {"hrx_loom_enabled": enabled, "unit_changed": changed,
+        variables = {**_HRX_LOOM_DEFAULTS, "hrx_loom_enabled": enabled, "unit_changed": changed,
+                     "hrx_loom_restart_marker": str(tmp_path / "restart.pending"),
                      "hrx_loom_model_files": {"results": [{"item": "model.json", "stat": {"exists": True}}]},
+                     "hrx_loom_model_relative_paths": [],
+                     "hrx_loom_artifact_file_sha256": [],
                      "pip_output": "Successfully installed loom" if installed else "Requirement already satisfied"}
         cmd = [str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,", str(fixture),
                "-e", json.dumps(variables)]
@@ -220,8 +232,11 @@ def test_loom_dependency_restart_notifications(tmp_path):
         assert run.returncode == 0, run.stdout + run.stderr
         assert re.findall(r"observed-(\w+)", run.stdout) == expected
 
-    variables = {"hrx_loom_enabled": True, "unit_changed": False, "pip_output": "Successfully installed loom",
-                 "hrx_loom_model_files": {"results": [{"item": "model.json", "stat": {"exists": False}}]}}
+    variables = {**_HRX_LOOM_DEFAULTS, "hrx_loom_enabled": True, "unit_changed": False, "pip_output": "Successfully installed loom",
+                 "hrx_loom_restart_marker": str(tmp_path / "restart.pending"),
+                 "hrx_loom_model_files": {"results": [{"item": "model.json", "stat": {"exists": False}}]},
+                 "hrx_loom_model_relative_paths": [],
+                 "hrx_loom_artifact_file_sha256": []}
     cmd = [str(Path(sys.executable).with_name("ansible-playbook")), "-i", "localhost,", str(fixture),
            "--force-handlers", "-e", json.dumps(variables)]
     run = subprocess.run(cmd, cwd=tmp_path, env=env, text=True, capture_output=True, timeout=30)

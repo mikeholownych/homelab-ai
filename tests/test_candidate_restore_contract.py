@@ -68,7 +68,7 @@ def gateway_fixture(monkeypatch):
     main = runpy.run_path("evaluations/engx/verify_production_gateway.py")["main"]
     monkeypatch.setattr("ssl.create_default_context", lambda **kwargs: None)
     expected = {"engineering/lead": "engineering/qwen4-loom", "engineering/deep": "engineering/deep",
-                "engineering/minicpm5": "engineering/minicpm5"}
+                "engineering/ornith15": "engineering/ornith15"}
     inventory = yaml.safe_load(Path("inventory/production/host_vars/ai-5820-01.yml").read_text())
     workers = {w["worker_id"]: {"registered": True, "expected_state": w.get("state"),
                                 "drain": {"state": "active", "since": None, "inflight": 0}}
@@ -141,14 +141,14 @@ def test_restoration_gateway(gateway_fixture):
 def test_incomplete_drain_is_rejected(gateway_fixture):
     verify, *_, workers = gateway_fixture
     for detail in [{}, {"registered": True, "drain": {"state": "active"}}]:
-        workers["b0-live-minicpm5-gpu0"] = detail
+        workers["b0-live-ornith15-gpu0"] = detail
         with pytest.raises(AssertionError):
             verify()
 
 
 @pytest.mark.parametrize("worker,reason", [
-    ("b0-live-minicpm5-gpu0", "capacity_unknown"),
-    ("b0-live-minicpm5-gpu0", "model_identity_mismatch"),
+    ("b0-live-ornith15-gpu0", "capacity_unknown"),
+    ("b0-live-ornith15-gpu0", "model_identity_mismatch"),
 
 ])
 def test_worker_admission_matches_inventory(gateway_fixture, worker, reason):
@@ -174,10 +174,10 @@ def test_restoration_matches_boot_registration(gateway_fixture, monkeypatch, tmp
     registered = {record.worker_id for record in worker_records()}
     assert len(specs) == 5 and len(registered) == 3
     assert set(params["workers"]) == registered == set(workers)
-    removed = workers.pop("b0-live-minicpm5-gpu0")
+    removed = workers.pop("b0-live-ornith15-gpu0")
     with pytest.raises(AssertionError, match="worker set"):
         verify()
-    workers["b0-live-minicpm5-gpu0"] = removed
+    workers["b0-live-ornith15-gpu0"] = removed
     workers["b0-live-vllm-worker1"] = dict(removed, expected_state="stopped", blocked_reason="operator_stopped")
     with pytest.raises(AssertionError, match="worker set"):
         verify()
@@ -387,6 +387,6 @@ def test_conflicting_gateway_evidence(gateway_fixture, monkeypatch, capsys, fiel
 @pytest.mark.parametrize("state", ["failed", False, {}])
 def test_active_worker_rejects_contradictory_state(gateway_fixture, state):
     verify, *_, workers = gateway_fixture
-    workers["b0-live-minicpm5-gpu0"]["expected_state"] = state
+    workers["b0-live-ornith15-gpu0"]["expected_state"] = state
     with pytest.raises(AssertionError, match="unexpected worker state"):
         verify()

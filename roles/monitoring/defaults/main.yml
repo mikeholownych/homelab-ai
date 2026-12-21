@@ -51,12 +51,12 @@ monitoring_config_dir: /etc/local-ai
 # (benchmarking_abort_temperature_c, default 90), so an alert fires before a
 # workload would be killed.
 monitoring_gpu_temp_alert_enabled: true
-monitoring_gpu_temp_warn_threshold_c: 85
-monitoring_gpu_temp_crit_threshold_c: 90
+monitoring_gpu_temp_warn_threshold_c: 75
+monitoring_gpu_temp_crit_threshold_c: 85
 # A sensor with its own kernel limit is judged against min(threshold above, limit - margin): a limit can
 # only tighten alerting. Margins kept small (10/5) so they do not drive the
 # effective threshold far below the configured values when the kernel reports a
 # low package/controller crit limit.
-monitoring_gpu_temp_warn_margin_c: 10
-monitoring_gpu_temp_crit_margin_c: 5
+monitoring_gpu_temp_warn_margin_c: 25
+monitoring_gpu_temp_crit_margin_c: 15
 monitoring_gpu_temp_state_dir: /var/lib/local-ai/monitoring

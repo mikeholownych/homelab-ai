@@ -17,7 +17,7 @@ def host(name):
 
 def test_tier_aliases_match_existing_policies():
     aliases = host("ai-5820-01")["orchestrator_gateway_model_aliases"]
-    for tier, model in [("fast", "minicpm5"), ("reason", "deep"), ("long", "qwen4-loom")]:
+    for tier, model in [("fast", "ornith15"), ("reason", "deep"), ("long", "qwen4-loom")]:
         assert aliases["engineering/" + tier] == aliases["engineering/" + model]
 
 

@@ -44,7 +44,7 @@ def _auto_runtime(tmp_path: Path) -> OrchestratorRuntime:
             reasoning_budget=4096,
             context_limit=131072 if pool == "loom" else 65536,
         )
-        for pool in ("minicpm5", "deep", "loom")
+        for pool in ("ornith15", "deep", "loom")
     ]
     return OrchestratorRuntime(
         CapabilityRegistry(records),
@@ -270,7 +270,7 @@ def test_sticky_session_fails_over_when_preferred_drained(tmp_path):
     runtime.admission.drain("deep")
     result = runtime.complete({"model": "engineering/auto", "messages": messages})
     assert result["status"] == "ok"
-    assert result["route"]["pool"] == "minicpm5"
+    assert result["route"]["pool"] == "ornith15"
     assert result["headers"]["X-AIHost-Route-Reason"] == "session_sticky_fallback"
 
 
@@ -346,7 +346,7 @@ def test_sticky_loom_unavailable_rejects_over_64k_before_reaching_64k_workers(tm
     assert details["required_tokens"] == details["prompt_tokens"] + details["effective_max_tokens"]
     assert runtime.adapters["loom"].calls == 0
     assert runtime.adapters["deep"].calls == 0
-    assert runtime.adapters["minicpm5"].calls == 0
+    assert runtime.adapters["ornith15"].calls == 0
     assert any(row.get("event") == "routing_rejected"
                and row.get("failure_class") == "context_window_exceeded"
                for row in runtime.evidence.records())
@@ -364,7 +364,7 @@ def test_sticky_loom_saturated_rejects_over_64k_without_queueing(tmp_path):
     assert result["failure_class"] == "context_window_exceeded"
     assert result["details"]["available_fallback_context"] == 65536
     assert result["details"]["required_tokens"] > 65536
-    assert runtime.adapters["deep"].calls == 0 and runtime.adapters["minicpm5"].calls == 0
+    assert runtime.adapters["deep"].calls == 0 and runtime.adapters["ornith15"].calls == 0
 
 
 def test_auto_64k_fallback_context_exceeded_returns_structured_413_on_asgi(tmp_path):
@@ -382,7 +382,7 @@ def test_auto_64k_fallback_context_exceeded_returns_structured_413_on_asgi(tmp_p
     assert error["code"] == "context_window_exceeded"
     assert error["details"]["available_fallback_context"] == 65536
     assert error["details"]["required_tokens"] > 65536
-    assert runtime.adapters["deep"].calls == 0 and runtime.adapters["minicpm5"].calls == 0
+    assert runtime.adapters["deep"].calls == 0 and runtime.adapters["ornith15"].calls == 0
 
 
 # ----------------------------------------------------------------- W2-005 R5 rescue cleanup

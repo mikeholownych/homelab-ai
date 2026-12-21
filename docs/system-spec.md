@@ -18,8 +18,8 @@
 
 | Host | Lifecycle | Address | Hardware profile | OS | Node roles | Gateway release |
 |---|---|---|---|---|---|---|
-| `ai-5820-01` | `active_production` | `10.0.8.5` | `d5820_dual_b65` | `26.04`/`resolute` | `gpu=yes, inference=yes` | `t5820-gateway-sha256-bfc068357e0029daed2366a4b125cc0c9354ea9dc1e6dc2a0d89288182d77631` |
-| `ai-ms-s1-max-01` | `active_production` | `10.0.8.6` | `ms_s1_max_strix_halo` | `26.04`/`resolute` | `gpu=yes, inference=yes` | `ms-s1-gateway-sha256-bfc068357e0029daed2366a4b125cc0c9354ea9dc1e6dc2a0d89288182d77631` |
+| `ai-5820-01` | `active_production` | `10.0.8.5` | `d5820_dual_b65` | `26.04`/`resolute` | `gpu=yes, inference=yes` | `t5820-gateway-sha256-b3b699f924e4fb9751938f899c66a3b02c5d9d01e2e62b6382e32ab46bba0b3e` |
+| `ai-ms-s1-max-01` | `active_production` | `10.0.8.6` | `ms_s1_max_strix_halo` | `26.04`/`resolute` | `gpu=yes, inference=yes` | `ms-s1-gateway-sha256-b3b699f924e4fb9751938f899c66a3b02c5d9d01e2e62b6382e32ab46bba0b3e` |
 | `ai-p620-01` | `uncommissioned` | `CHANGE_ME` | `p620_dual_b65` | `—`/`—` | `gpu=yes, inference=yes` | `—` |
 | `grafana` | `observability` | `10.0.8.2` | `vm_standard` | `—`/`—` | `gpu=no, inference=no, observability=yes` | `—` |
 | `vault-vm` | `supporting` | `10.0.8.254` | `—` | `—`/`—` | `—` | `—` |
@@ -105,7 +105,7 @@
 | `engineering/fast` | `ornith15` | `answer_allowance=8192, budget=4096, mode=on` |
 | `engineering/lead` | `loom` | `answer_allowance=8192, budget=4096, mode=on` |
 | `engineering/lead-reasoning` | `loom` | `answer_allowance=8192, budget=8192, mode=on` |
-| `engineering/long` | `loom` | `answer_allowance=8192, mode=off` |
+| `engineering/long` | `loom` | `answer_allowance=8192, budget=4096, mode=on` |
 | `engineering/ornith15` | `ornith15` | `answer_allowance=8192, budget=4096, mode=on` |
 | `engineering/qwen4-loom` | `loom` | `answer_allowance=8192, budget=4096, mode=on` |
 | `engineering/reason` | `deep` | `answer_allowance=8192, budget=4096, mode=on` |

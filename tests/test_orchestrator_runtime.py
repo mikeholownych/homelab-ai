@@ -938,7 +938,7 @@ def test_inflight_failover(auto_runtime, stream, failure):
     if warm:
         for pool in auto_runtime.adapters:
             auto_runtime.capacity.engines[pool] = Mock(count_prompt=Mock(return_value=51000))
-    first, second = ("loom", "ornith15") if warm else ("ornith15", "loom")
+    first, second = ("loom", "deep") if warm else ("ornith15", "loom")
     error = ConnectionResetError() if failure == "reset" else ProviderError(
         "unavailable", status=503 if warm else failure, body='{"error":{"code":"pool_unavailable"}}' if warm else "")
     auto_runtime.adapters[first] = _FailoverAdapter(error)
