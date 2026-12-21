@@ -12,8 +12,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-from orchestrator_gateway.asgi import incidents
 from orchestrator_gateway.server import GatewayServer, create_gateway
+from orchestrator_runtime.aiops import Correlator
 from orchestrator_runtime import (
     CapabilityRegistry,
     ClientRegistry,
@@ -364,7 +364,8 @@ def main() -> None:
         # Resolve open incidents for workers no longer in the active registry (e.g. MiniCPM5 retired).
         try:
             active_worker_ids = {w["worker_id"] for w in runtime.registry.snapshot()}
-            resolved = incidents.reconcile_workers(active_worker_ids)
+            reconciler = Correlator(Path("/var/lib/local-ai/incidents"))
+            resolved = reconciler.reconcile_workers(active_worker_ids)
             if resolved:
                 ids = ", ".join(r["id"][:12] for r in resolved)
                 print(f"AIOps reconciliation: resolved {len(resolved)} retired-worker incident(s): {ids}",

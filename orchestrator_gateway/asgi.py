@@ -193,6 +193,7 @@ def create_asgi_gateway(
         )
 
     # ------------------------------------------------------------------ Endpoints
+    incidents = Correlator(host=os.environ.get("AIHOST_INCIDENT_HOST", "localhost"))
 
     async def handle_aiops(request: Request) -> Response:
         req_id = str(uuid.uuid4())
@@ -1074,11 +1075,8 @@ def create_asgi_gateway(
                                         str(body.get("outcome", "")), body.get("detail"))
         return JSONResponse(result, status_code={"recorded": 200, "not_found": 404}.get(result["status"], 400))
 
-    # Module-level Correlator shared by create_asgi_gateway and __main__ (SIGHUP reload_sequence).
-incidents = Correlator(host=os.environ.get("AIHOST_INCIDENT_HOST", "localhost"))
 
-
-routes = [
+    routes = [
         Route("/aiops/incidents", handle_aiops, methods=["GET"]),
         Route("/aiops/incidents/{incident_id:str}/state", handle_aiops_incident_state, methods=["POST"]),
         Route("/v1/admin/aiops/reconcile", handle_aiops_reconcile, methods=["POST"]),
