@@ -25,7 +25,7 @@ vllm_top_console_min_version: "1.4.0"
 # the controller golden pins; the role refuses a binary whose digest differs).
 vllm_top_console_version: "1.4.0"
 vllm_top_console_commit: "db34e68860ea05c55a2d46e880c674133932687a"
-vllm_top_console_sha256: "1a16aebf4364dfedab8ea9470a525b3ce145018e978d63b23ef75c5f2a208c80"
+vllm_top_console_sha256: "3b0c55f18a778b4508d265597d5a5428ef6fc174ab09a5e9e38e9fce4c48ed19"
 # Fleet configuration rendered to ~/.config/vllm-top/fleet.toml (0600) from inventory.
 vllm_top_console_fleet_toml: "/home/{{ vllm_top_console_user }}/.config/vllm-top/fleet.toml"
 vllm_top_console_fleet_hosts: []
