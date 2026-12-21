@@ -209,7 +209,7 @@ groups:
             Alloy scrape on ai-ms-s1-max-01
       - alert: GPUTemperatureWarning
         expr: max by (instance, gpu, sensor) (aihost_gpu_temperature_celsius)
-          >= 75
+          >= {{ monitoring_gpu_temp_warn_threshold_c }}
         for: 2m
         labels:
           severity: warning
@@ -218,14 +218,14 @@ groups:
           summary: GPU {{ $labels.gpu }} sensor {{ $labels.sensor
             }} temperature warning ({{ $value }}°C)
           description: GPU {{ $labels.gpu }} sensor {{ $labels.sensor
-            }} on {{ $labels.instance }} exceeded 75°C for 2 minutes.
+            }} on {{ $labels.instance }} exceeded {{ monitoring_gpu_temp_warn_threshold_c }}°C for 2 minutes.
           current_value: '{{ $value }}'
-          threshold: 75°C
+          threshold: {{ monitoring_gpu_temp_warn_threshold_c }}°C
           runbook_hint: Inspect GPU workload and cooling; check
             thermal sensors
       - alert: GPUTemperatureCritical
         expr: max by (instance, gpu, sensor) (aihost_gpu_temperature_celsius)
-          >= 85
+          >= {{ monitoring_gpu_temp_crit_threshold_c }}
         for: 1m
         labels:
           severity: critical
@@ -234,10 +234,10 @@ groups:
           summary: GPU {{ $labels.gpu }} sensor {{ $labels.sensor
             }} temperature CRITICAL ({{ $value }}°C)
           description: GPU {{ $labels.gpu }} sensor {{ $labels.sensor
-            }} on {{ $labels.instance }} reached 85°C critical
+            }} on {{ $labels.instance }} reached {{ monitoring_gpu_temp_crit_threshold_c }}°C critical
             threshold.
           current_value: '{{ $value }}'
-          threshold: 85°C
+          threshold: {{ monitoring_gpu_temp_crit_threshold_c }}°C
           runbook_hint: Imminent thermal throttling; reduce workload
             and inspect cooling
       - alert: GPUThermalSeverityElevated
