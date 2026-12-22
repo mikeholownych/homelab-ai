@@ -1,5 +1,6 @@
-# fingerprint: sha256:3b2eae8255338e53314fc214bfab0ca41f2486d528c55a66e789079f284c64c1
-# rotated: 2026-12-19 (supersedes sha256:a0405c302592cd484a4d5541751d1d603fbd2cb5ccc03cfd2f917c486705cd9b)
+# EPQ-02 Wave 1 bootstrap verification key (Ed25519)
+# fingerprint: sha256:e8f58a3b91e676081ea981d49ab23874553bbfa99cf7f3168ec62d81ff0403f8
+# rotated: 2026-12-22 (post-disaster-recovery rotation; supersedes sha256:3b2eae8255338e53314fc214bfab0ca41f2486d528c55a66e789079f284c64c1)
 -----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAMyl9dHh9NuOEgmma4rT+uL4Uhu8TZyfclJymRX+NuWQ=
+MCowBQYDK2VwAyEAEdA9xVwZTTAYdG3OjqhF7hMibCQW8MwSD4m4fT7GjSY=
 -----END PUBLIC KEY-----
