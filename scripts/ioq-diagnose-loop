@@ -138,6 +138,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--metrics-ssh-host", default="10.0.8.2")
     parser.add_argument("--evidence-host", action="append", default=[], metavar="HOST=ADDRESS")
     parser.add_argument("--max-records", type=int, default=500)
+    parser.add_argument("--outcomes-jsonl", type=Path, default=None,
+                        help="Optional Nexus Code outcome JSONL (repeatable). Passed through to ioq-extract-corpus; "
+                             "omitted if no local outcome file exists yet.")
     args = parser.parse_args(argv)
 
     snapshot = args.snapshot_dir.resolve()
@@ -172,13 +175,16 @@ def main(argv: list[str] | None = None) -> int:
     combined = combine_evidence(root, sources)
     corpus_path = root / "corpus" / f"ioq-corpus-{stamp}.json"
     try:
-        extract = run_checked([
+        extract_cmd = [
             sys.executable, str(snapshot / "scripts/ioq-extract-corpus"),
             "--evidence-jsonl", str(combined),
             "--out", str(corpus_path),
             "--max-records", str(args.max_records),
             "--spec", str(args.spec),
-        ], cwd=snapshot)
+        ]
+        if args.outcomes_jsonl is not None:
+            extract_cmd.extend(["--outcomes-jsonl", str(args.outcomes_jsonl)])
+        extract = run_checked(extract_cmd, cwd=snapshot)
     finally:
         combined.unlink(missing_ok=True)
 

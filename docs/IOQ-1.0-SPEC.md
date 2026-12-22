@@ -59,6 +59,51 @@ The baseline envelope $E_{task,base}$ is measured in the same run window with th
 prompts, seeds, sampling settings and worker identity. Net accepted-work gain is
 $(E_{task,cand} - E_{task,base}) / E_{task,base}$.
 
+## 2a. Nexus Code task-outcome telemetry and verified acceptance
+
+IOQ-1.0 optionally joins gateway evidence with sanitized Nexus Code task-outcome
+telemetry to ground acceptance in actual code verification, not just HTTP-level success.
+Outcome events are JSONL records keyed by `request_id` and carry only boolean/numeric
+flags — never raw code diffs, test stdout/stderr, file paths, or prompt/response text:
+
+| Field | Type | Default | Meaning |
+|-------|------|---------|---------|
+| `request_id` | string | (join key) | Matches the gateway `evidence-chain.jsonl` `request_id` for the same turn. |
+| `tests_passed` | bool\|null | null | Whether the unit/test suite passed for the completed task. |
+| `lint_passed` | bool\|null | null | Whether the linter/type check passed for the completed task. |
+| `user_reverted_diff` | bool | false | Whether the user reverted the assistant's diff after delivery. |
+| `human_intervention_required` | bool | false | Whether a human had to step in to complete or fix the task. |
+
+Any free-text fields (`diff`, `stdout`, `stderr`, `prompt`, `response`, `file_path`,
+etc.) are dropped during parsing and never written into the corpus.
+
+A turn counts as **accepted** only when all of the following hold:
+
+- Gateway execution succeeded: `http_status == 200` and `tool_call_valid == true`.
+- Code verification did not fail: `tests_passed is not False` **and**
+  `lint_passed is not False` **and** `not user_reverted_diff`.
+
+When a gateway record joins with a Nexus Code outcome event, the record is annotated
+`outcome_linked: true` and carries the sanitized `task_outcome` object. Failed
+verification (`tests_passed is False`, `lint_passed is False`,
+`user_reverted_diff is True`, or `human_intervention_required is True`) adds to the
+turn's `retry_or_compaction` / `retry_penalty`, so silent logic hallucinations that
+returned HTTP `200` still lower $E_{task}$ accurately.
+
+Per-pool and overall `outcome_coverage_rate` (fraction of records linked to a Nexus
+Code outcome event) and `verified_code_pass_rate` (fraction of linked records where
+both `tests_passed` and `lint_passed` are true) are reported in `baseline_overall`,
+`baseline_by_pool`, and `baseline_by_workload`.
+
+## 2b. Pre-routing rejection classification
+
+Gateway records that failed pre-routing (e.g. `401`/`403` authentication rejections
+or health probes with an empty `selected_pool`) are classified under
+`selected_pool = "unrouted_rejected"` instead of `"unknown"`, so real worker pools
+(`ornith15`, `loom`, `deep`, `lead`) are not diluted by unauthenticated traffic.
+When `--exclude-unrouted` is supplied, these records are dropped entirely instead of
+being bucketed.
+
 ## 3. Hard promotion gates
 
 A candidate may be **recommended for promotion** only when all hard gates pass; otherwise it

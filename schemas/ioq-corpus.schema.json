@@ -49,6 +49,14 @@
         "max_records": {
           "type": "integer",
           "minimum": 1
+        },
+        "outcomes_jsonl_sha256": {
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "outcomes_file_count": {
+          "type": "integer",
+          "minimum": 0
         }
       }
     },
@@ -231,6 +239,30 @@
             "long_context",
             "deep_reasoning"
           ]
+        },
+        "outcome_linked": {
+          "type": "boolean"
+        },
+        "accepted": {
+          "type": "boolean"
+        },
+        "task_outcome": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tests_passed": {
+              "type": ["boolean", "null"]
+            },
+            "lint_passed": {
+              "type": ["boolean", "null"]
+            },
+            "user_reverted_diff": {
+              "type": "boolean"
+            },
+            "human_intervention_required": {
+              "type": "boolean"
+            }
+          }
         }
       }
     },
@@ -246,7 +278,9 @@
         "wall_clock_p95_ms",
         "retry_penalty",
         "retry_event_count",
-        "accepted_task_efficiency"
+        "accepted_task_efficiency",
+        "outcome_coverage_rate",
+        "verified_code_pass_rate"
       ],
       "properties": {
         "request_count": {
@@ -286,6 +320,16 @@
         "accepted_task_efficiency": {
           "type": "number",
           "minimum": 0
+        },
+        "outcome_coverage_rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "verified_code_pass_rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     }

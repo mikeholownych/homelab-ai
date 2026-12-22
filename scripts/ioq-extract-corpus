@@ -5,12 +5,20 @@ Only structural metadata is emitted. Prompt/response text, tool arguments, file 
 and secrets are never copied into the corpus object or written to disk by this tool.
 
   scripts/ioq-extract-corpus --evidence-jsonl /var/lib/aihost-gateway/evidence-chain.jsonl \
-      [--flightlog-dir ~/.nexus/sessions] --out ioq-corpus.json [--max-records 500]
+      [--flightlog-dir ~/.nexus/sessions] \
+      [--outcomes-jsonl ~/.local/share/nexus-code/telemetry/outcomes.jsonl] \
+      --out ioq-corpus.json [--max-records 500]
+
+When --outcomes-jsonl (repeatable) or *outcome*.jsonl inside --flightlog-dir is supplied, sanitized
+Nexus Code task-outcome telemetry is joined onto gateway records by `request_id`. Only boolean/numeric
+outcome flags are retained; any free-text fields (`diff`, `stdout`, `stderr`, `prompt`, `response`,
+`file_path`) are dropped during parsing so raw code never enters the corpus JSON.
 """
 from __future__ import annotations
 
 import argparse
 import copy
+import glob
 import hashlib
 import json
 import math
@@ -33,6 +41,18 @@ LAMBDA_THERMAL = 0.0
 WORKLOAD_BUCKETS = ("short_nav", "medium_edit", "long_context", "deep_reasoning")
 SAFE_ID = re.compile(r"^[A-Za-z0-9_.:/@+\-]{1,160}$")
 DEEP_MARKERS = {"coding.complex", "deep", "deep_reasoning", "review", "escalate", "architecture", "debug-hard"}
+
+# Free-text fields that are never allowed into the corpus from outcome telemetry.
+OUTCOME_FREE_TEXT_FIELDS = frozenset({
+    "diff", "patch", "stdout", "stderr", "prompt", "response",
+    "file_path", "file_contents", "code", "source", "stack_trace",
+})
+
+# Boolean outcome fields retained from Nexus Code telemetry.
+OUTCOME_BOOL_FIELDS = frozenset({
+    "tests_passed", "lint_passed", "user_reverted_diff",
+    "human_intervention_required",
+})
 
 
 def canonical_json(value: Any) -> str:
@@ -157,6 +177,83 @@ def status_from_failure(failure: Any, event: str) -> int | None:
     if event == "response_rejected":
         return 502
     return None
+
+
+def sanitize_outcome_record(record: dict[str, Any]) -> dict[str, Any] | None:
+    """Parse a sanitized Nexus Code outcome JSONL record.
+
+    Retains only boolean/numeric outcome flags joined by `request_id`. Drops any
+    free-text fields so raw code, logs or prompts never enter the corpus.
+    Returns None if the record has no usable join key.
+    """
+    request_id = safe_text(
+        pick(record, ("request_id", "requestId", "turn_id", "turnId", "id", "task_id", "taskId")),
+        default="",
+    )
+    if not request_id:
+        return None
+
+    outcome: dict[str, Any] = {}
+    for field in OUTCOME_BOOL_FIELDS:
+        parsed = as_bool(record.get(field))
+        if parsed is not None:
+            outcome[field] = parsed
+    # Defaults for boolean flags per spec.
+    outcome.setdefault("user_reverted_diff", False)
+    outcome.setdefault("human_intervention_required", False)
+    # tests_passed / lint_passed may be null (unknown) when not reported.
+    outcome.setdefault("tests_passed", None)
+    outcome.setdefault("lint_passed", None)
+
+    # Explicitly drop any free-text fields — never copy them into the corpus.
+    for field in OUTCOME_FREE_TEXT_FIELDS:
+        record.pop(field, None)
+    # Also drop any remaining non-outcome keys to be safe.
+    for key in list(record.keys()):
+        if key not in {"request_id", "requestId", "turn_id", "turnId", "id",
+                       "task_id", "taskId", "session_id", "sessionId"}:
+            record.pop(key, None)
+
+    return {"request_id": request_id, "task_outcome": outcome}
+
+
+def parse_outcomes_jsonl(path: Path) -> tuple[dict[str, dict[str, Any]], str | None, int]:
+    """Parse sanitized outcome JSONL, keyed by request_id.
+
+    Returns (outcomes_by_request_id, sha256, file_count).
+    """
+    outcomes: dict[str, dict[str, Any]] = {}
+    if not path.is_file():
+        return outcomes, None, 0
+    data = path.read_bytes()
+    digest = sha256_bytes(data)
+    count = 0
+    for raw_line in data.decode("utf-8", "replace").splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(record, dict):
+            parsed = sanitize_outcome_record(record)
+            if parsed is not None:
+                outcomes[parsed["request_id"]] = parsed
+                count += 1
+    return outcomes, digest, count
+
+
+def discover_outcome_files(directory: Path | None) -> list[Path]:
+    """Automatically discover *outcome*.jsonl files inside a flightlog directory."""
+    if directory is None or not directory.exists() or not directory.is_dir():
+        return []
+    return sorted(
+        path for path in directory.rglob("*")
+        if path.is_file() and not path.is_symlink()
+        and path.suffix.lower() in {".jsonl", ".ndjson"}
+        and "outcome" in path.name.lower()
+    )
 
 
 def extract_fields(record: dict[str, Any]) -> dict[str, Any]:
@@ -291,6 +388,29 @@ def extract_fields(record: dict[str, Any]) -> dict[str, Any]:
     return fields
 
 
+def classify_prerouting_rejection(fields: dict[str, Any]) -> None:
+    """Classify gateway records that failed pre-routing (401/403/health probes with
+    empty selected_pool) under 'unrouted_rejected' instead of 'unknown'.
+
+    Mutates fields['selected_pool'] in place.
+    """
+    pool = fields.get("selected_pool", "")
+    status = fields.get("http_status", 0)
+    is_probe_or_rejected = (
+        not pool or pool == "unknown"
+    ) and (
+        status in (401, 403)
+        or status == 0
+        or fields.get("retry_or_compaction") is True
+        and status in (429, 503)
+    )
+    if not pool or pool == "unknown":
+        if status in (401, 403) or status == 0:
+            fields["selected_pool"] = "unrouted_rejected"
+        elif fields.get("retry_or_compaction") is True and status in (429, 503):
+            fields["selected_pool"] = "unrouted_rejected"
+
+
 def infer_bucket(record: dict[str, Any]) -> str:
     if record.get("workload_bucket") in WORKLOAD_BUCKETS:
         return str(record["workload_bucket"])
@@ -332,7 +452,68 @@ def finalize_record(raw: dict[str, Any], *, spec_worker: dict[str, Any] | None) 
         "retry_or_compaction": bool(raw.get("retry_or_compaction", False)),
         "workload_bucket": infer_bucket(raw),
     }
+    # Attach sanitized Nexus Code outcome telemetry if linked.
+    if raw.get("outcome_linked", False):
+        task_outcome = raw.get("task_outcome") or {}
+        record["outcome_linked"] = True
+        record["task_outcome"] = {
+            "tests_passed": task_outcome.get("tests_passed"),
+            "lint_passed": task_outcome.get("lint_passed"),
+            "user_reverted_diff": bool(task_outcome.get("user_reverted_diff", False)),
+            "human_intervention_required": bool(task_outcome.get("human_intervention_required", False)),
+        }
+    else:
+        record["outcome_linked"] = False
+        record["task_outcome"] = {
+            "tests_passed": None,
+            "lint_passed": None,
+            "user_reverted_diff": False,
+            "human_intervention_required": False,
+        }
     return record
+
+
+def apply_outcome_acceptance(record: dict[str, Any]) -> None:
+    """Update acceptance and penalty scoring based on Nexus Code outcome telemetry.
+
+    A turn counts as accepted only if gateway execution succeeded (200 + tool_call_valid)
+    AND tests_passed is not False AND lint_passed is not False AND not user_reverted_diff.
+
+    Failed verification (tests_passed is False, lint_passed is False,
+    user_reverted_diff is True, or human_intervention_required is True) adds to the
+    turn's retry_or_compaction / retry_penalty so silent logic hallucinations that
+    returned HTTP 200 lower E_task accurately.
+
+    When no outcome is linked, acceptance falls back to gateway-only criteria
+    (200 + tool_call_valid), preserving backward compatibility.
+    """
+    gateway_ok = int(record["http_status"]) == 200 and bool(record["tool_call_valid"])
+
+    if not record.get("outcome_linked", False):
+        record["accepted"] = gateway_ok
+        return
+
+    outcome = record.get("task_outcome") or {}
+    tests_passed = outcome.get("tests_passed")
+    lint_passed = outcome.get("lint_passed")
+    user_reverted_diff = bool(outcome.get("user_reverted_diff", False))
+    human_intervention_required = bool(outcome.get("human_intervention_required", False))
+
+    code_ok = (
+        tests_passed is not False
+        and lint_passed is not False
+        and not user_reverted_diff
+    )
+    record["accepted"] = bool(gateway_ok and code_ok)
+
+    # Failed verification lowers E_task via retry penalty.
+    if (
+        tests_passed is False
+        or lint_passed is False
+        or user_reverted_diff
+        or human_intervention_required
+    ):
+        record["retry_or_compaction"] = True
 
 
 def merge_evidence_line(states: dict[str, dict[str, Any]], record: dict[str, Any]) -> None:
@@ -475,7 +656,7 @@ def _flatten_document(doc: Any, rel_path: str) -> list[dict[str, Any]]:
     if fields.get("request_id"):
         return [fields]
     # Generic turn/session records without an explicit id get a deterministic, content-free id.
-    fields["request_id"] = "flight-" + sha256_bytes(rel_path.encode("utf-8"))[:16]
+    fields["request_id"] = "flight-" + sha256_bytes(rel_path.encode("utf-8")).hexdigest()[:16]
     return [fields]
 
 
@@ -527,7 +708,7 @@ def percentile(values: list[float], quantile: float) -> float:
 
 
 def record_accepted(record: dict[str, Any]) -> bool:
-    return int(record["http_status"]) == 200 and bool(record["tool_call_valid"])
+    return bool(record.get("accepted", False))
 
 
 def retry_units(record: dict[str, Any]) -> int:
@@ -557,6 +738,13 @@ def group_stats(records: list[dict[str, Any]]) -> dict[str, Any]:
         + LAMBDA_THERMAL * 0.0
         for record in records
     )
+    outcome_linked_count = sum(1 for record in records if record.get("outcome_linked", False))
+    verified_pass_count = sum(
+        1 for record in records
+        if record.get("outcome_linked", False)
+        and bool(record.get("task_outcome", {}).get("tests_passed"))
+        and bool(record.get("task_outcome", {}).get("lint_passed"))
+    )
     return {
         "request_count": count,
         "accepted_count": accepted,
@@ -567,6 +755,8 @@ def group_stats(records: list[dict[str, Any]]) -> dict[str, Any]:
         "retry_penalty": round(penalty_units / count, 6) if count else 0.0,
         "retry_event_count": retry_event_count,
         "accepted_task_efficiency": round(numerator / denominator, 6) if denominator > 0 else 0.0,
+        "outcome_coverage_rate": round(outcome_linked_count / count, 6) if count else 0.0,
+        "verified_code_pass_rate": round(verified_pass_count / count, 6) if count else 0.0,
     }
 
 
@@ -592,6 +782,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--evidence-jsonl", type=Path, default=None)
     parser.add_argument("--flightlog-dir", type=Path, default=None)
+    parser.add_argument("--outcomes-jsonl", type=Path, action="append", default=None,
+                        help="Sanitized Nexus Code outcome JSONL (repeatable; glob-capable paths supported).")
+    parser.add_argument("--exclude-unrouted", action="store_true", default=False,
+                        help="Exclude unauthenticated pre-routing probes instead of bucketing them as 'unrouted_rejected'.")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--max-records", type=int, default=500)
     parser.add_argument("--spec", type=Path, default=DEFAULT_SPEC, help=argparse.SUPPRESS)
@@ -604,6 +798,36 @@ def main(argv: list[str] | None = None) -> int:
     _spec, spec_digest, release_digest, worker_map = load_spec(args.spec)
     evidence_states, evidence_digest = parse_evidence(args.evidence_jsonl)
     flight_records, flight_file_count, flight_digest = parse_flightlogs(args.flightlog_dir)
+
+    # Parse outcome telemetry from --outcomes-jsonl (repeatable) and auto-discovered
+    # *outcome*.jsonl files inside --flightlog-dir.
+    outcome_files: list[Path] = []
+    if args.outcomes_jsonl:
+        for pattern in args.outcomes_jsonl:
+            expanded = glob.glob(str(pattern), recursive=True)
+            outcome_files.extend(Path(p) for p in expanded if Path(p).is_file())
+    outcome_files.extend(discover_outcome_files(args.flightlog_dir))
+    # Deduplicate while preserving order.
+    seen: set[str] = set()
+    unique_outcome_files: list[Path] = []
+    for path in outcome_files:
+        key = str(path.resolve())
+        if key not in seen:
+            seen.add(key)
+            unique_outcome_files.append(path)
+
+    outcomes_by_request: dict[str, dict[str, Any]] = {}
+    outcomes_digests: list[str] = []
+    outcome_file_count = 0
+    for path in unique_outcome_files:
+        outcomes, digest, count = parse_outcomes_jsonl(path)
+        if digest:
+            outcomes_digests.append(digest)
+        outcome_file_count += count
+        outcomes_by_request.update(outcomes)
+    outcomes_combined_sha256 = (
+        sha256_bytes("".join(outcomes_digests).encode("utf-8")) if outcomes_digests else None
+    )
 
     combined_states: dict[str, dict[str, Any]] = dict(evidence_states)
     for index, item in enumerate(flight_records):
@@ -622,10 +846,32 @@ def main(argv: list[str] | None = None) -> int:
                 elif existing.get(key) in (None, "", "unknown", 0, False) and value not in (None, "", "unknown"):
                     existing[key] = value
 
+    # Join outcome telemetry onto gateway records by request_id before finalization.
+    for state in combined_states.values():
+        request_id = state.get("request_id", "")
+        outcome = outcomes_by_request.get(request_id)
+        if outcome is not None:
+            state["task_outcome"] = outcome["task_outcome"]
+            state["outcome_linked"] = True
+        else:
+            state["outcome_linked"] = False
+            state["task_outcome"] = {
+                "tests_passed": None,
+                "lint_passed": None,
+                "user_reverted_diff": False,
+                "human_intervention_required": False,
+            }
+
     records = []
     for state in combined_states.values():
+        # Classify pre-routing rejections under 'unrouted_rejected'.
+        classify_prerouting_rejection(state)
+        if args.exclude_unrouted and state.get("selected_pool") == "unrouted_rejected":
+            continue
         worker_spec = worker_map.get(str(state.get("selected_worker", "")))
-        records.append(finalize_record(state, spec_worker=worker_spec))
+        finalized = finalize_record(state, spec_worker=worker_spec)
+        apply_outcome_acceptance(finalized)
+        records.append(finalized)
     records.sort(key=lambda item: (
         item["request_id"], item["session_id"], item["selected_pool"], item["selected_worker"],
         item["workload_bucket"], item["http_status"], item["prompt_tokens"], item["wall_clock_ms"],
@@ -641,6 +887,8 @@ def main(argv: list[str] | None = None) -> int:
             "flightlog_file_count": flight_file_count,
             "flightlog_sha256": flight_digest,
             "max_records": args.max_records,
+            "outcomes_jsonl_sha256": outcomes_combined_sha256,
+            "outcomes_file_count": outcome_file_count,
         },
         "records": records,
         "baseline_e_task": build_baseline(records),

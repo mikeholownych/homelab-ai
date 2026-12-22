@@ -158,3 +158,231 @@ def test_diagnose_emits_schema_valid_recommendation_only_candidates(tmp_path):
     assert {"routing_policy", "kv_cache_affinity", "reasoning_budget"} <= subsystems
     # The diagnosis output directory is self-contained; authoritative production state is untouched.
     assert (ROOT / "inventory/production/cais/ledger.jsonl").read_bytes() == ledger_before
+
+def _write_outcomes(path: Path, records: list[dict]) -> None:
+    path.write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
+
+
+def test_outcome_telemetry_joins_by_request_id_and_lowers_e_task(tmp_path):
+    """Gateway HTTP 200 + valid tool call with tests_passed:false or user_reverted_diff:true
+    is marked rejected (accepted:false) and lowers accepted_task_efficiency."""
+    evidence = tmp_path / "evidence-chain.jsonl"
+    records = [
+        {"event": "response_validated", "request_id": "req-x",
+         "worker_id": "b0-live-strata-deep-worker", "route_pool": "deep",
+         "http_status": 200, "tool_call_valid": True,
+         "prompt_tokens": 1000, "completion_tokens": 200,
+         "session_id": "s1"},
+        {"event": "response_validated", "request_id": "req-y",
+         "worker_id": "b0-live-strata-deep-worker", "route_pool": "deep",
+         "http_status": 200, "tool_call_valid": True,
+         "prompt_tokens": 1000, "completion_tokens": 200,
+         "session_id": "s1"},
+        {"event": "response_validated", "request_id": "req-z",
+         "worker_id": "b0-live-strata-deep-worker", "route_pool": "deep",
+         "http_status": 200, "tool_call_valid": True,
+         "prompt_tokens": 1000, "completion_tokens": 200,
+         "session_id": "s1"},
+    ]
+    evidence.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+
+    outcomes = tmp_path / "outcomes.jsonl"
+    _write_outcomes(outcomes, [
+        {"request_id": "req-x", "tests_passed": False, "lint_passed": True,
+         "user_reverted_diff": False, "human_intervention_required": False,
+         "diff": "SECRET_DIFF_SHOULD_BE_STRIPPED"},
+        {"request_id": "req-y", "tests_passed": True, "lint_passed": True,
+         "user_reverted_diff": False, "human_intervention_required": False},
+        {"request_id": "req-z", "tests_passed": True, "lint_passed": True,
+         "user_reverted_diff": True, "human_intervention_required": False,
+         "stdout": "SECRET_STDOUT_SHOULD_BE_STRIPPED"},
+    ])
+
+    out = tmp_path / "corpus.json"
+    result = _run(str(EXTRACT), "--evidence-jsonl", str(evidence),
+                  "--outcomes-jsonl", str(outcomes),
+                  "--out", str(out), "--max-records", "100")
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    corpus = json.loads(out.read_text(encoding="utf-8"))
+    schema = json.loads(CORPUS_SCHEMA.read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator(schema).validate(corpus)
+
+    text = out.read_text(encoding="utf-8")
+    for secret in ("SECRET_DIFF_SHOULD_BE_STRIPPED", "SECRET_STDOUT_SHOULD_BE_STRIPPED"):
+        assert secret not in text
+
+    by_request = {r["request_id"]: r for record in corpus["records"] for r in [record]}
+    assert by_request["req-x"]["outcome_linked"] is True
+    assert by_request["req-x"]["task_outcome"]["tests_passed"] is False
+    assert by_request["req-x"]["accepted"] is False
+    assert by_request["req-x"]["retry_or_compaction"] is True
+    assert by_request["req-y"]["accepted"] is True
+    assert by_request["req-y"]["retry_or_compaction"] is False
+    assert by_request["req-z"]["accepted"] is False
+    assert by_request["req-z"]["retry_or_compaction"] is True
+
+    overall = corpus["baseline_e_task"]["overall"]
+    assert overall["accepted_count"] == 1
+    assert overall["accept_rate"] == round(1 / 3, 6)
+    assert overall["outcome_coverage_rate"] == 1.0
+    assert overall["verified_code_pass_rate"] == round(2 / 3, 6)
+
+
+def test_outcome_telemetry_strips_free_text_fields(tmp_path):
+    """Any free-text fields (diff, stdout, prompt) in outcomes.jsonl are stripped
+    and never written into the output corpus."""
+    evidence = tmp_path / "evidence-chain.jsonl"
+    evidence.write_text(json.dumps({
+        "event": "response_validated", "request_id": "req-w",
+        "worker_id": "b0-live-ornith15-gpu0", "route_pool": "ornith15",
+        "http_status": 200, "tool_call_valid": True,
+        "prompt_tokens": 500, "completion_tokens": 100, "session_id": "s1",
+    }) + "\n", encoding="utf-8")
+
+    outcomes = tmp_path / "outcomes.jsonl"
+    _write_outcomes(outcomes, [
+        {
+            "request_id": "req-w",
+            "tests_passed": True,
+            "lint_passed": True,
+            "diff": "SECRET_DIFF_CONTENT",
+            "stdout": "SECRET_STDOUT_CONTENT",
+            "stderr": "SECRET_STDERR_CONTENT",
+            "prompt": "SECRET_PROMPT_CONTENT",
+            "response": "SECRET_RESPONSE_CONTENT",
+            "file_path": "/home/mike/secret/file.py",
+        },
+    ])
+
+    out = tmp_path / "corpus.json"
+    result = _run(str(EXTRACT), "--evidence-jsonl", str(evidence),
+                  "--outcomes-jsonl", str(outcomes),
+                  "--out", str(out), "--max-records", "100")
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    corpus = json.loads(out.read_text(encoding="utf-8"))
+    schema = json.loads(CORPUS_SCHEMA.read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator(schema).validate(corpus)
+
+    text = out.read_text(encoding="utf-8")
+    for secret in (
+        "SECRET_DIFF_CONTENT", "SECRET_STDOUT_CONTENT", "SECRET_STDERR_CONTENT",
+        "SECRET_PROMPT_CONTENT", "SECRET_RESPONSE_CONTENT", "/home/mike/secret/file.py",
+    ):
+        assert secret not in text
+
+    by_request = {r["request_id"]: r for record in corpus["records"] for r in [record]}
+    assert by_request["req-w"]["outcome_linked"] is True
+    assert by_request["req-w"]["accepted"] is True
+    record_keys = set(by_request["req-w"].keys())
+    allowed_keys = {
+        "request_id", "session_id", "model_alias", "selected_pool", "selected_worker",
+        "prompt_tokens", "completion_tokens", "reasoning_tokens", "ttft_ms",
+        "wall_clock_ms", "http_status", "tool_call_valid", "retry_or_compaction",
+        "workload_bucket", "outcome_linked", "accepted", "task_outcome",
+    }
+    assert record_keys == allowed_keys, f"unexpected keys: {record_keys - allowed_keys}"
+
+
+def test_outcome_telemetry_schema_valid_with_and_without_outcomes(tmp_path):
+    """Schema validation passes both with and without --outcomes-jsonl."""
+    evidence = tmp_path / "evidence-chain.jsonl"
+    evidence.write_text(json.dumps({
+        "event": "response_validated", "request_id": "req-q",
+        "worker_id": "b0-live-ornith15-gpu0", "route_pool": "ornith15",
+        "http_status": 200, "tool_call_valid": True,
+        "prompt_tokens": 500, "completion_tokens": 100, "session_id": "s1",
+    }) + "\n", encoding="utf-8")
+
+    out_no = tmp_path / "corpus-no-outcomes.json"
+    result = _run(str(EXTRACT), "--evidence-jsonl", str(evidence),
+                  "--out", str(out_no), "--max-records", "100")
+    assert result.returncode == 0, result.stdout + result.stderr
+    corpus_no = json.loads(out_no.read_text(encoding="utf-8"))
+    schema = json.loads(CORPUS_SCHEMA.read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator(schema).validate(corpus_no)
+    assert corpus_no["baseline_e_task"]["overall"]["outcome_coverage_rate"] == 0.0
+    assert corpus_no["baseline_e_task"]["overall"]["verified_code_pass_rate"] == 0.0
+
+    outcomes = tmp_path / "outcomes.jsonl"
+    _write_outcomes(outcomes, [
+        {"request_id": "req-q", "tests_passed": True, "lint_passed": True,
+         "user_reverted_diff": False, "human_intervention_required": False},
+    ])
+
+    out_yes = tmp_path / "corpus-with-outcomes.json"
+    result = _run(str(EXTRACT), "--evidence-jsonl", str(evidence),
+                  "--outcomes-jsonl", str(outcomes),
+                  "--out", str(out_yes), "--max-records", "100")
+    assert result.returncode == 0, result.stdout + result.stderr
+    corpus_yes = json.loads(out_yes.read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator(schema).validate(corpus_yes)
+    assert corpus_yes["baseline_e_task"]["overall"]["outcome_coverage_rate"] == 1.0
+    assert corpus_yes["baseline_e_task"]["overall"]["verified_code_pass_rate"] == 1.0
+
+
+def test_prerouting_rejection_classified_as_unrouted_rejected(tmp_path):
+    """Gateway records that failed pre-routing (401/403 with empty selected_pool)
+    are classified under 'unrouted_rejected' instead of 'unknown'."""
+    evidence = tmp_path / "evidence-chain.jsonl"
+    evidence.write_text(
+        json.dumps({
+            "event": "admission_rejected", "request_id": "req-u1",
+            "failure_class": "unauthorized", "session_id": "s1",
+        }) + "\n" +
+        json.dumps({
+            "event": "response_validated", "request_id": "req-u2",
+            "worker_id": "b0-live-strata-deep-worker", "route_pool": "deep",
+            "http_status": 200, "tool_call_valid": True,
+            "prompt_tokens": 500, "completion_tokens": 100, "session_id": "s1",
+        }) + "\n",
+        encoding="utf-8",
+    )
+
+    out = tmp_path / "corpus.json"
+    result = _run(str(EXTRACT), "--evidence-jsonl", str(evidence),
+                  "--out", str(out), "--max-records", "100")
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    corpus = json.loads(out.read_text(encoding="utf-8"))
+    schema = json.loads(CORPUS_SCHEMA.read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator(schema).validate(corpus)
+
+    by_request = {r["request_id"]: r for record in corpus["records"] for r in [record]}
+    assert by_request["req-u1"]["selected_pool"] == "unrouted_rejected"
+    assert by_request["req-u2"]["selected_pool"] == "deep"
+    assert "unrouted_rejected" in corpus["summary"]["pools"]
+    assert "deep" in corpus["summary"]["pools"]
+
+
+def test_exclude_unrouted_drops_prerouting_rejections(tmp_path):
+    """With --exclude-unrouted, pre-routing rejections are dropped entirely."""
+    evidence = tmp_path / "evidence-chain.jsonl"
+    evidence.write_text(
+        json.dumps({
+            "event": "admission_rejected", "request_id": "req-v1",
+            "failure_class": "unauthorized", "session_id": "s1",
+        }) + "\n" +
+        json.dumps({
+            "event": "response_validated", "request_id": "req-v2",
+            "worker_id": "b0-live-strata-deep-worker", "route_pool": "deep",
+            "http_status": 200, "tool_call_valid": True,
+            "prompt_tokens": 500, "completion_tokens": 100, "session_id": "s1",
+        }) + "\n",
+        encoding="utf-8",
+    )
+
+    out = tmp_path / "corpus.json"
+    result = _run(str(EXTRACT), "--evidence-jsonl", str(evidence),
+                  "--exclude-unrouted", "--out", str(out), "--max-records", "100")
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    corpus = json.loads(out.read_text(encoding="utf-8"))
+    schema = json.loads(CORPUS_SCHEMA.read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator(schema).validate(corpus)
+
+    by_request = {r["request_id"]: r for record in corpus["records"] for r in [record]}
+    assert "req-v1" not in by_request
+    assert "req-v2" in by_request
+    assert "unrouted_rejected" not in corpus["summary"]["pools"]
