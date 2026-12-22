@@ -88,10 +88,14 @@ security_inference_api_ports: [3000]
 security_inference_api_port_cidrs:
   - {port: 4317, cidrs: ["10.0.8.5/32", "10.0.8.6/32"]}
   - {port: 4318, cidrs: ["10.0.8.5/32", "10.0.8.6/32"]}
+  - {port: 8428, cidrs: ["10.0.0.0/8"]}
+  - {port: 8428, cidrs: ["172.16.0.0/12"]}
+  - {port: 8428, cidrs: ["192.168.0.0/16"]}
 security_auditd_enabled: false
 
 # Observability stack installation & runtime parameters
-observability_install_enabled: false
+observability_install_enabled: true
+# 2026-12-22: Enabled post-disaster-recovery; VictoriaMetrics commissioned on rebooted observability host.
 observability_stack_status: commissioned
 # 2026-12-15. Keep binary installation opt-in for this existing stack.
 observability_verification_checklist:
