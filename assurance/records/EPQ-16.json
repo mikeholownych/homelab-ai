@@ -2,7 +2,7 @@
     "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
     "claim": "A machine-verifiable assurance case records release-bound claims, detects stale evidence, and refuses release unless all claims are verified.",
     "claim_id": "EPQ-16",
-    "config_digest": "aa10273a9d716fa141bb330920cdce030b73b7ae6bd0e82f53ff230ce46821cd",
+    "config_digest": "7cc4f78e3d723927f6e96870adbb5d09c64a319d30444c7085074811ec430750",
     "engine_digests": {
         "llama.cpp-sycl": "6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9",
         "strata": "bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915",
@@ -31,15 +31,15 @@
             "evidence_id": "EPQ-16-E03",
             "path": "spec/aihost-system.spec.yml",
             "scope": "source",
-            "sha256": "3a7ca90c6413348e23f3af663a2e3989f53fa7e3b3bc817bb417fc2dabb3e7cd"
+            "sha256": "ab212930cc59a1aa26903b7e245531bd86a79ad38b36403326bc6a5fea9218ec"
         },
         {
             "collected_at": "2026-12-18T00:00:00Z",
             "collector": "epq-wave4-evidence-bound",
             "evidence_id": "EPQ-16-E04",
-            "path": "evidence/releases/aihost-wave22-epq-reseal-sha256-8705cf76f312845b4909aace8fc6ee81b028dcdb7a276e874d8beb13697dedf5/release-manifest.json",
+            "path": "evidence/releases/aihost-wave23-epq-reseal-sha256-c8b4d7acf1b5dcd93ebb9934c6608238b449e0fded8bfb6fb6f497f3ef73ee0f/release-manifest.json",
             "scope": "independent-review",
-            "sha256": "273665c814e65c3c8b776c6fb2778695edb8dc1541e31c816c6eb626215abef3"
+            "sha256": "15553875274b6a1074a14408e5618d4dc35ec77e33272b8f51f345ce4ff7fb02"
         },
         {
             "collected_at": "2026-12-18T00:00:00Z",
@@ -55,7 +55,7 @@
             "evidence_id": "EPQ-16-E06",
             "path": "assurance/EPQ-1.0-tracker.json",
             "scope": "source",
-            "sha256": "7317a409c0fe28c009eb98da47b836da7f9bfc6da72cc450248a32c00b844215"
+            "sha256": "cc75085b2acdf969f7c330501eb45c85de897d759a0593bbe78d7daf989f80ad"
         },
         {
             "collected_at": "2026-12-18T00:00:00Z",
@@ -63,7 +63,7 @@
             "evidence_id": "EPQ-16-E07",
             "path": "docs/assurance/EPQ-1.0-tracker.md",
             "scope": "source",
-            "sha256": "a390393a4bea2252bcf5d5ab2eaa681146c98dec8860fd0074b70f94d39ba6ec"
+            "sha256": "d91a35ec6653b2164855abd756fb1af40ca9cf4a01a75d85d4413f305d90b0bd"
         },
         {
             "collected_at": "2026-12-18T00:00:00Z",
@@ -82,7 +82,7 @@
             "sha256": "873a7b09343798ee43bcad2ac5026519c4ed795f2732d6bdb463bed38c40202f"
         }
     ],
-    "evidence_digest": "9da3ccb830ceaa9160a2f235da076773669cd96b7c6cd0f69430bbee9dfeb3f7",
+    "evidence_digest": "52159e0f6eeecaf805a53ffe10e8aaa8f454977fdb04b651e3c51050a52f84e4",
     "model_digests": {
         "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
         "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2",
@@ -91,8 +91,8 @@
     "notes": "Release-bound VERIFIED after 2026-12-19 Loom 55 GiB envelope and vllm-top update; the L3 acceptance gate is satisfied by the listed current evidence. No blockers remain.",
     "release": {
         "version": "2026-12-19.1",
-        "commit": "8a932c0a978ffedb1834558544d6eba39386e426",
-        "release_manifest_digest": "8705cf76f312845b4909aace8fc6ee81b028dcdb7a276e874d8beb13697dedf5",
+        "commit": "bae2c826684c3ffa315e1e7b14eb9dc08e09e73c",
+        "release_manifest_digest": "7e89b1c28aa4a2621bdf18cdd9e772583c6fa9df262631c9942803d4868eb18b",
         "system_spec_digest": "a25a886f8175f5fdc120ea6a6c5712d82476e2cbf514a01fd426cccba6bbbcd8"
     },
     "requalification_triggers": [
@@ -160,7 +160,7 @@
         "exit_code": 0,
         "independent": true,
         "verifier": "make epq",
-        "verification_digest": "9ca866ee3b96c4b4ed6d2e9d0614a9c844e1c307c8ad0e39cd2645d618c19ae7"
+        "verification_digest": "4ee8a5d8de082588a122df1ddbc25416b4145f7cae290b0200d3d3642e39795c"
     },
     "work_package": "EPQ-16"
 }
