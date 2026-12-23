@@ -19,9 +19,11 @@ FastAPI app; :mod:`agentic_itsm.main` wires the ``/metrics`` route.
 
 from __future__ import annotations
 
+from collections.abc import Iterator, Mapping
 from typing import Any
 
 from prometheus_client import CollectorRegistry, Counter, Gauge, generate_latest
+from prometheus_client.core import CounterMetricFamily
 
 # One registry shared by counters (persistent across scrapes) and gauges
 # (refreshed live from the database on every scrape).
@@ -35,12 +37,64 @@ ITSM_WEBHOOK_INGESTED_TOTAL = Counter(
     registry=REGISTRY,
 )
 
-ITSM_VERIFICATION_OUTCOMES_TOTAL = Counter(
-    "itsm_verification_outcomes_total",
-    "Verification probe outcomes dispatched against incident hypotheses.",
-    ["outcome"],
-    registry=REGISTRY,
-)
+# NOTE: ``itsm_verification_outcomes_total`` is intentionally NOT a module-level
+# in-process Counter. Verification outcomes are recorded durably in PostgreSQL
+# ``audit_events`` by whichever OS process runs the verifier, so the counter is
+# derived from ``get_controlplane_metrics_snapshot()`` on every scrape via
+# :class:`_VerificationOutcomesCollector`. This makes the series multi-process
+# and restart-safe while remaining a Prometheus counter (so ``rate()`` keeps
+# working for the Grafana panel and the ``AgenticITSMVerificationFailureSpike``
+# VMAlert rule).
+def _as_float(value: object) -> float:
+    """Best-effort conversion of a DB/audit count to a float for exposition.
+
+    Audit counts are always integers, but the snapshot type is loosely typed;
+    never let a malformed value break a metrics scrape.
+    """
+    try:
+        return float(str(value))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+class _VerificationOutcomesCollector:
+    """Derive ``itsm_verification_outcomes_total`` from PostgreSQL audit_events.
+
+    The collector is registered on :data:`REGISTRY` so every /metrics scrape
+    emits exact, PostgreSQL-backed ``itsm_verification_outcomes_total{outcome=...}``
+    series regardless of which OS process wrote the audit event. Values are the
+    absolute cumulative counts from the audit log (monotonically non-decreasing),
+    so Prometheus ``rate()`` is valid.
+    """
+
+    def __init__(self) -> None:
+        self._outcomes: dict[str, float] = {
+            "passed": 0.0,
+            "failed": 0.0,
+            "escalated": 0.0,
+        }
+
+    def set_outcomes(self, outcomes: Mapping[str, object] | None) -> None:
+        values: dict[str, float] = {"passed": 0.0, "failed": 0.0, "escalated": 0.0}
+        if outcomes:
+            for key, value in outcomes.items():
+                if key in values:
+                    values[key] = _as_float(value)
+        self._outcomes = values
+
+    def collect(self) -> Iterator[Any]:
+        metric = CounterMetricFamily(
+            "itsm_verification_outcomes_total",
+            "Verification probe outcomes dispatched against incident hypotheses.",
+            labels=["outcome"],
+        )
+        for outcome in ("passed", "failed", "escalated"):
+            metric.add_metric([outcome], self._outcomes.get(outcome, 0.0))
+        yield metric
+
+
+_VERIFICATION_OUTCOMES_COLLECTOR = _VerificationOutcomesCollector()
+REGISTRY.register(_VERIFICATION_OUTCOMES_COLLECTOR)
 
 ITSM_CONSOLE_APPROVALS_TOTAL = Counter(
     "itsm_console_approvals_total",
@@ -86,8 +140,15 @@ def record_webhook_ingested() -> None:
 
 
 def record_verification_outcome(outcome: str) -> None:
-    """Increment a verification-outcome counter label (passed/failed/escalated)."""
-    ITSM_VERIFICATION_OUTCOMES_TOTAL.labels(outcome=outcome).inc()
+    """Backward-compatible no-op.
+
+    Verification outcomes are now derived from PostgreSQL ``audit_events`` inside
+    :func:`get_controlplane_metrics_snapshot` (see
+    :class:`_VerificationOutcomesCollector`) so the series is multi-process and
+    restart-safe. This function is kept so existing callers / tests referencing it
+    do not break; it intentionally no longer mutates any in-process state.
+    """
+    return
 
 
 def record_console_approval(decision: str) -> None:
@@ -118,6 +179,11 @@ def refresh_db_gauges(snapshot: dict[str, Any]) -> None:
 
     ITSM_FENCING_TOKEN_LATEST.set(
         float(snapshot.get("fencing_token_latest", 0) or 0)
+    )
+
+    # Verification outcomes from the durable audit log (multi-process safe).
+    _VERIFICATION_OUTCOMES_COLLECTOR.set_outcomes(
+        snapshot.get("verification_outcomes")
     )
 
 

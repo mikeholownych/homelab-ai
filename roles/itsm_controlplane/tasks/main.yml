@@ -113,7 +113,7 @@
   register: itsm_controlplane_exec_ssh_keygen
   changed_when: "itsm_controlplane_exec_ssh_keygen.rc == 0 and itsm_controlplane_exec_ssh_keygen.stdout | length == 0"
   failed_when: itsm_controlplane_exec_ssh_keygen.rc != 0
-  when: itsm_controlplane_ai_host_ssh_key_stat.stat.exists | default(false) | not
+  when: not itsm_controlplane_ai_host_ssh_key_stat.stat.exists | default(false)
   # Re-running is safe: ssh-keygen overwrites an existing key pair. The private
   # key stays on this host and is chowned to the service user below; it is never
   # committed to Git.

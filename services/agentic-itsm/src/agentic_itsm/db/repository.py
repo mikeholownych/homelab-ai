@@ -1191,6 +1191,28 @@ class ITSMRepository:
                 """,
                 tenant_id,
             )
+            # Verification outcomes are recorded durably in audit_events by the
+            # verifier (actor="controlplane.verifier") with actions
+            # incident.verification.completed / .failed / .escalated and
+            # payload {"result": "passed|failed|escalated"}. Idempotency keys make
+            # re-submission a no-op, so grouping here counts each outcome exactly
+            # once regardless of which OS process wrote it or how often /metrics
+            # is scraped. Human console denials (action incident.human.denied) are
+            # excluded by the action filter so they never inflate the counter.
+            verification_rows = await conn.fetch(
+                """
+                SELECT (payload->>'result') AS result, count(*) AS count
+                FROM audit_events
+                WHERE tenant_id = $1
+                  AND action IN (
+                      'incident.verification.completed',
+                      'incident.verification.failed',
+                      'incident.verification.escalated'
+                  )
+                GROUP BY payload->>'result'
+                """,
+                tenant_id,
+            )
             fencing_latest = await conn.fetchval(
                 "SELECT last_value FROM resource_leases_lease_fencing_seq"
             )
@@ -1206,6 +1228,9 @@ class ITSMRepository:
                 for row in outbox_rows
             },
             "fencing_token_latest": int(fencing_latest) if fencing_latest is not None else 0,
+            "verification_outcomes": {
+                row["result"]: int(row["count"]) for row in verification_rows
+            },
         }
 
     # ------------------------------------------------------------------- helpers

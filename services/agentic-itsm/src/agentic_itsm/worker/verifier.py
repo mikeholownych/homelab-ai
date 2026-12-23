@@ -30,7 +30,6 @@ from agentic_itsm.db.repository import (
     ITSMRepository,
     OutboxClaim,
 )
-from agentic_itsm.observability.metrics import record_verification_outcome
 
 logger = logging.getLogger("agentic_itsm.verifier")
 
@@ -196,11 +195,13 @@ class VerifierWorker:
         try:
             passed = await self._execute_probe(payload)
             probe_output = "probe passed" if passed else "probe failed"
-            record_verification_outcome("passed" if passed else "failed")
+            # Verification outcome is counted via the audit_events-backed
+            # itsm_verification_outcomes_total series (see
+            # observability/metrics.py); no in-process increment here so the
+            # series is multi-process and restart-safe.
         except Exception as exc:  # never crash the loop on a probe error
             probe_output = f"probe error: {exc}"
             passed = False
-            record_verification_outcome("failed")
 
         from uuid import UUID
 

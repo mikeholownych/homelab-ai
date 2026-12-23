@@ -26,6 +26,7 @@ from agentic_itsm.db.repository import BoundedIncidentProjection
 from agentic_itsm.domain.errors import ITSMErrorCode, ITSMProblemDetailError
 from agentic_itsm.domain.models import IncidentStatus
 from agentic_itsm.main import build_app
+from agentic_itsm.observability import metrics as metrics_module
 
 USERNAME = "admin"
 PASSWORD = "op-secret-123"
@@ -164,6 +165,7 @@ class FakeRepository:
                 "human.escalation": {"PENDING": 1},
             },
             "fencing_token_latest": 9,
+            "verification_outcomes": {"passed": 2, "failed": 1, "escalated": 0},
         }
 
 
@@ -534,3 +536,74 @@ def test_metrics_exposition(client: TestClient) -> None:
     assert 'itsm_incidents_by_status{status="CLOSED"} 2.0' in text
     assert 'itsm_active_leases{action_scope="unset"} 1.0' in text
     assert 'itsm_fencing_token_latest 9.0' in text
+    # Verification outcomes are derived from the audit-backed snapshot
+    # (multi-process / restart safe), not an in-process increment.
+    assert 'itsm_verification_outcomes_total{outcome="passed"} 2.0' in text
+    assert 'itsm_verification_outcomes_total{outcome="failed"} 1.0' in text
+    assert 'itsm_verification_outcomes_total{outcome="escalated"} 0.0' in text
+
+
+@pytest.mark.asyncio
+async def test_verification_outcomes_derive_from_audit_snapshot_not_in_process(
+    settings: Settings,
+) -> None:
+    """itsm_verification_outcomes_total is derived from the audit-backed
+    snapshot, so it reflects outcomes recorded by any OS process without
+    requiring an in-process record_verification_outcome() increment.
+
+    Swapping the snapshot's verification_outcomes changes /metrics immediately,
+    proving PostgreSQL (not process memory) is the source of truth.
+    """
+    from agentic_itsm.db.repository import BoundedIncidentProjection
+    from agentic_itsm.domain.models import IncidentStatus
+
+    class SnapshotRepo:
+        def __init__(self, outcomes: dict[str, int]) -> None:
+            self.outcomes = outcomes
+            self.incident = BoundedIncidentProjection(
+                incident_id=uuid4(),
+                tenant_id=settings.console_default_tenant,
+                status=IncidentStatus.CLOSED,
+                fingerprint="fp",
+                summary_bounded="s",
+                recent_actions=0,
+            )
+
+        async def get_controlplane_metrics_snapshot(
+            self, *, tenant_id: str
+        ) -> dict[str, object]:
+            return {
+                "incidents_by_status": {"CLOSED": 1},
+                "active_leases": {},
+                "outbox_events": {},
+                "fencing_token_latest": 0,
+                "verification_outcomes": self.outcomes,
+            }
+
+        async def get_bounded_incident_projection(
+            self, *, tenant_id: str, incident_id: UUID
+        ) -> BoundedIncidentProjection | None:
+            return self.incident
+
+    repo = SnapshotRepo({"passed": 7, "failed": 3, "escalated": 1})
+
+    snapshot = await repo.get_controlplane_metrics_snapshot(
+        tenant_id=settings.console_default_tenant
+    )
+    metrics_module.refresh_db_gauges(snapshot)
+    text = metrics_module.generate_metrics().decode()
+    assert 'itsm_verification_outcomes_total{outcome="passed"} 7.0' in text
+    assert 'itsm_verification_outcomes_total{outcome="failed"} 3.0' in text
+    assert 'itsm_verification_outcomes_total{outcome="escalated"} 1.0' in text
+
+    # Changing the snapshot (simulating another process writing audit_events)
+    # is reflected on the next scrape without any in-process increment.
+    repo.outcomes = {"passed": 9, "failed": 0, "escalated": 0}
+    snapshot = await repo.get_controlplane_metrics_snapshot(
+        tenant_id=settings.console_default_tenant
+    )
+    metrics_module.refresh_db_gauges(snapshot)
+    text = metrics_module.generate_metrics().decode()
+    assert 'itsm_verification_outcomes_total{outcome="passed"} 9.0' in text
+    assert 'itsm_verification_outcomes_total{outcome="failed"} 0.0' in text
+    assert 'itsm_verification_outcomes_total{outcome="escalated"} 0.0' in text
