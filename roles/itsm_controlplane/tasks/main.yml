@@ -156,14 +156,24 @@
   tags:
     - itsm_controlplane_firewall
 
-- name: Allow control-plane HTTP from the control-plane LAN
+- name: Allow control-plane HTTP from private IPv4 networks
   community.general.ufw:
     rule: allow
     port: "{{ itsm_controlplane_bind_port }}"
     proto: tcp
     src: "{{ item }}"
-    comment: "agentic-itsm control plane from control-plane LAN"
+    comment: "agentic-itsm control plane from private IPv4 networks"
   loop: "{{ itsm_controlplane_ufw_cidrs }}"
+  tags:
+    - itsm_controlplane_firewall
+
+- name: Remove the former control-plane HTTP LAN rule
+  community.general.ufw:
+    rule: allow
+    port: "{{ itsm_controlplane_bind_port }}"
+    proto: tcp
+    src: "10.0.0.0/16"
+    delete: true
   tags:
     - itsm_controlplane_firewall
 

@@ -71,9 +71,11 @@ itsm_controlplane_jwt_secret: "{{ lookup('env', 'ITSM_JWT_SECRET') | default('',
 itsm_controlplane_webhook_bearer_token: "{{ lookup('env', 'ITSM_WEBHOOK_BEARER_TOKEN') | default('', true) }}"
 itsm_controlplane_pg_app_password: "{{ lookup('env', 'ITSM_PG_APP_PASSWORD') | default('', true) }}"
 
-# UFW: allow the control-plane port only from the control-plane LAN.
+# UFW: allow HTTP from RFC 1918 private IPv4 networks.
 itsm_controlplane_ufw_cidrs:
-  - "10.0.8.0/16"
+  - "10.0.0.0/8"
+  - "172.16.0.0/12"
+  - "192.168.0.0/16"
 
 # agentic-itsm webhook bearer token injected to Alertmanager via tmpfs
 # (credentials_file). Populated from ITSM_WEBHOOK_BEARER_TOKEN; never logged.
