@@ -10,6 +10,19 @@ route:
   group_wait: 30s
   group_interval: 5m
   repeat_interval: 4h
+  routes:
+    # Forward non-watchdog alerts (critical|warning|high) to the agentic-itsm
+    # control plane. `continue: true` keeps existing alerting routes intact;
+    # resolved notifications are not forwarded so deduplicated incidents are
+    # not reopened.
+    - receiver: agentic-itsm
+      match_re:
+        severity: "critical|warning|high"
+        # Meta-alerts about the agentic-itsm control plane itself must never
+        # route back into the agentic-itsm webhook receiver (recursive
+        # incidents). They fall through to the human-facing aihost-webhook.
+        alertname: "!~AgenticITSM.*"
+      continue: true
 
 receivers:
   - name: aihost-webhook
@@ -24,6 +37,14 @@ receivers:
 {% else %}
           bearer_token_file: "{{ observability_aiops_token_file }}"
 {% endif %}
+  - name: agentic-itsm
+    webhook_configs:
+      - url: "{{ observability_itsm_webhook_url }}"
+        send_resolved: false
+        http_config:
+          authorization:
+            type: Bearer
+            credentials_file: "{{ observability_itsm_token_file }}"
 
 inhibit_rules:
   - source_matchers:

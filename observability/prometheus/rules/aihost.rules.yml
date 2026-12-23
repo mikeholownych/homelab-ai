@@ -944,3 +944,94 @@ groups:
           threshold: 35% below rolling baseline
           runbook_hint: Diagnostic only; inspect thermal/clock
             throttling, queueing and worker logs
+  - name: agentic_itsm
+    interval: 30s
+    rules:
+      - alert: AgenticITSMControlPlaneDown
+        expr: up{job="agentic_itsm"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: agentic_itsm
+          service: itsm
+        annotations:
+          summary: agentic-itsm control plane is unreachable on {{ $labels.instance }}
+          description: The agentic-itsm metrics/control-plane endpoint
+            (10.0.8.60:8420) is unreachable; the agentic_itsm scrape job
+            reports up == 0 on {{ $labels.instance }}.
+          current_value: '{{ $value }}'
+          threshold: '0'
+          runbook_hint: Check the agentic-itsm service on 10.0.8.60:8420
+            and the aihost-hrx-loom / agentic-itsm-triager systemd units
+      - alert: AgenticITSMEscalationPending
+        expr: sum(itsm_incidents_by_status{status="ESCALATED"}) > 0
+        for: 30s
+        labels:
+          severity: warning
+          component: agentic_itsm
+          service: itsm
+        annotations:
+          summary: '{{ $value }} escalated incident(s) awaiting human decision'
+          description: Escalated incidents require operator approval or
+            denial at http://10.0.8.60:8420/console; count is {{ $value }}
+            on {{ $labels.instance }}.
+          current_value: '{{ $value }}'
+          threshold: '>0'
+          runbook_hint: Open the operator console at
+            http://10.0.8.60:8420/console and approve or deny pending escalations
+      - alert: AgenticITSMOutboxBacklogStuck
+        expr: sum by (topic) (itsm_outbox_events_by_status{status="PENDING"}) > 0
+        for: 2m
+        labels:
+          severity: warning
+          component: agentic_itsm
+          service: itsm
+        annotations:
+          summary: Outbox topic {{ $labels.topic }} has {{ $value }} PENDING
+            event(s) stuck for over 2 minutes
+          description: Transactional outbox events for {{ $labels.topic }}
+            have remained PENDING for over 2 minutes; check the
+            agentic-itsm-triager or agentic-itsm-verifier systemd units on
+            10.0.8.60.
+          current_value: '{{ $value }}'
+          threshold: '>0'
+          runbook_hint: Inspect agentic-itsm-triager and
+            agentic-itsm-verifier systemd units on 10.0.8.60 and outbox
+            delivery logs
+      - alert: AgenticITSMVerificationFailureSpike
+        expr: sum(rate(itsm_verification_outcomes_total{outcome=~"failed|escalated"}[10m])) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+          component: agentic_itsm
+          service: itsm
+        annotations:
+          summary: Elevated agentic-itsm verification failures or
+            circuit-breaker escalations ({{ $value | printf "%.3f" }}/s)
+          description: sum(rate(itsm_verification_outcomes_total{outcome=~
+            "failed|escalated"}[10m])) is {{ $value }} over the last
+            10 minutes; threshold >0.05/s. Post-remediation verification
+            failures or circuit-breaker escalations detected.
+          current_value: '{{ $value }}'
+          threshold: '>0.05/s'
+          runbook_hint: Inspect verification probe outcomes and circuit
+            breaker state on 10.0.8.60
+      - alert: AgenticITSMStaleLeaseDetected
+        expr: sum(itsm_active_leases) > 0
+          and (sum(itsm_incidents_by_status{status=~"LEASE_ACQUIRED|REMEDIATING|VERIFYING"})
+          or vector(0)) == 0
+        for: 15m
+        labels:
+          severity: warning
+          component: agentic_itsm
+          service: itsm
+        annotations:
+          summary: Active resource lease held without a matching in-flight
+            incident
+          description: sum(itsm_active_leases) is {{ $value }} but no
+            incident is in LEASE_ACQUIRED, REMEDIATING or VERIFYING; a
+            lease may be stranded.
+          current_value: '{{ $value }}'
+          threshold: leases > 0 with no in-flight incident
+          runbook_hint: Check active leases and incident lifecycle on
+            10.0.8.60; release stranded leases

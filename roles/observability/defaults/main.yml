@@ -88,6 +88,12 @@ observability_alertmanager_cluster_listen_address: "127.0.0.1:9094"
 # vLLM metric names must be validated against the live endpoint at
 # commissioning before the throughput recording rules are enabled.
 observability_vllm_recording_rules_enabled: false
+# GPU temperature thresholds referenced by the vmalert recording-rule
+# template (shared with the monitoring role). Required so the rule template
+# renders standalone when the observability role is applied without the
+# monitoring role (e.g. the gateway_telemetry narrow-update playbook).
+monitoring_gpu_temp_warn_threshold_c: 75
+monitoring_gpu_temp_crit_threshold_c: 85
 
 # ---------------------------------------------------------------------------
 # Grafana OSS - dashboards over the VictoriaMetrics datasource.
@@ -172,3 +178,9 @@ observability_install_blocker: >-
 # External receivers must supply their own bearer file. Never embed credentials in the URL.
 observability_aiops_webhook_url: http://127.0.0.1:8010/aiops/webhook
 observability_aiops_token_file: /etc/local-ai/orchestrator/clients/vmalert.token
+
+# agentic-itsm control plane webhook receiver. Alertmanager forwards
+# firing/resolved alerts here; the bearer token is injected via tmpfs
+# (credentials_file) and never appears in alertmanager.yml.
+observability_itsm_webhook_url: http://10.0.8.60:8420/webhooks/alertmanager
+observability_itsm_token_file: /run/aihost-controlplane/itsm-webhook.token
