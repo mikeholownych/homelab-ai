@@ -1,0 +1,14 @@
+---
+# itsm-pg-01 — PostgreSQL 17 + pgvector state engine host (VLAN 2, 10.0.8.60).
+ansible_host: 10.0.8.60
+ansible_user: mike
+platform_release: "26.04"
+platform_codename: resolute
+node_metadata:
+  environment: production
+  hostname: itsm-pg-01
+hardware_profile: vm_standard
+os_tuning_state: accepted
+capabilities: {}
+features:
+  itsm_postgres: true

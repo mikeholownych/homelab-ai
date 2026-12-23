@@ -293,6 +293,7 @@ hosts:
         - 10.0.8.95/32
         - 10.0.8.6/32
         - 10.0.8.2/32
+        - 10.0.8.60/32
   ai-ms-s1-max-01:
     ansible_host: 10.0.8.6
     inventory_groups:
@@ -410,6 +411,21 @@ hosts:
     node_roles: {}
     capabilities: {}
     features: {}
+  itsm-pg-01:
+    ansible_host: 10.0.8.60
+    inventory_groups:
+      - all
+      - production
+      - itsm_postgres
+      - itsm_controlplane
+    lifecycle: supporting
+    hardware_profile: vm_standard
+    platform_release: '26.04'
+    platform_codename: resolute
+    node_roles: {}
+    capabilities: {}
+    features:
+      itsm_postgres: true
 engines:
   llama.cpp-sycl:
     lifecycle: active
@@ -1421,6 +1437,7 @@ security_boundaries:
       - 10.0.8.95/32
       - 10.0.8.6/32
       - 10.0.8.2/32
+      - 10.0.8.60/32
     local_origin_rejected: true
     ms_s1_loopback_inference_forbidden: true
   worker_access:
