@@ -1,0 +1,26 @@
+# Managed by roles/itsm_controlplane — do not edit by hand.
+# Stateless agentic-itsm control plane API (FastAPI + Streamable HTTP MCP).
+[Unit]
+Description=Agentic ITSM control plane API
+Documentation=internal:agentic-itsm
+After=network.target postgresql@17-main.service
+Wants=postgresql@17-main.service
+
+[Service]
+Type=simple
+User=itsm-controlplane
+Group=itsm-controlplane
+WorkingDirectory={{ itsm_controlplane_install_root }}
+Environment=PYTHONPATH={{ itsm_controlplane_install_root }}
+EnvironmentFile={{ itsm_controlplane_env_file }}
+ExecStart={{ itsm_controlplane_venv }}/bin/uvicorn agentic_itsm.main:build_app --factory --host {{ itsm_controlplane_bind_host }} --port {{ itsm_controlplane_bind_port }}
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=yes
+ReadWritePaths={{ itsm_controlplane_install_root }} {{ itsm_controlplane_runtime_dir }}
+
+[Install]
+WantedBy=multi-user.target

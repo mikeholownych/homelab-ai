@@ -1,0 +1,12 @@
+# Managed by roles/itsm_postgres — do not edit by hand.
+# PostgreSQL 17 runtime overrides for the agentic-itsm state engine.
+listen_addresses = {{ itsm_postgres_listen_addresses }}
+port = {{ itsm_postgres_port }}
+ssl = {{ 'on' if itsm_postgres_ssl else 'off' }}
+ssl_min_protocol_version = '{{ itsm_postgres_ssl_min_protocol_version }}'
+password_encryption = 'scram-sha-256'
+shared_buffers = '{{ itsm_postgres_shared_buffers }}'
+effective_cache_size = '{{ itsm_postgres_effective_cache_size }}'
+work_mem = '{{ itsm_postgres_work_mem }}'
+maintenance_work_mem = '{{ itsm_postgres_maintenance_work_mem }}'
+max_connections = {{ itsm_postgres_max_connections }}

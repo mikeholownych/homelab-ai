@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token }}">
+<title>Incident {{ incident_id }} &middot; agentic-itsm</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #0b0c10; color: #e8eaf2; }
+  .bar { display: flex; align-items: center; justify-content: space-between; padding: 14px 24px; border-bottom: 1px solid #2a2f3e; background: #111320; }
+  .brand { font-weight: 700; font-size: 1.05rem; letter-spacing: -0.01em; }
+  .brand span { color: #4f8cff; }
+  .meta { font-size: 0.875rem; color: #9aa3b8; }
+  .meta strong { color: #e8eaf2; }
+  .wrap { padding: 24px; max-width: 900px; margin: 0 auto; }
+  h2 { font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.1em; color: #8b93ad; margin: 0 0 10px; }
+  .card { border: 1px solid #2a2f3e; border-radius: 10px; padding: 16px; background: #111320; margin-bottom: 14px; }
+  .row { font-size: 0.875rem; color: #cbd2e0; margin: 6px 0; display: flex; gap: 16px; }
+  .row .k { color: #8b93ad; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
+  .pill { font-size: 0.72rem; border: 1px solid #333a4c; border-radius: 6px; padding: 1px 7px; color: #9aa3b8; }
+  .pill-fencing { color: #bfe3ff; border-color: #4f8cff; }
+  .stream-status { font-size: 0.75rem; font-family: ui-monospace, monospace; margin-left: 8px; }
+  .stream-status.live { color: #8fdb8f; }
+  .stream-status.stale { color: #9aa3b8; }
+  .audit { border-top: 1px solid #222738; padding-top: 10px; margin-top: 10px; }
+  .audit h3 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: #8b93ad; margin: 0 0 8px; }
+  .audit .entry { font-size: 0.78rem; color: #cbd2e0; margin: 4px 0; padding: 6px 8px; border-radius: 6px; background: #0c0e18; border: 1px solid #1c2030; }
+  .audit .actor { color: #4f8cff; font-weight: 600; }
+  .audit .action { color: #bfe3ff; }
+  .back { font-size: 0.875rem; color: #4f8cff; text-decoration: none; }
+  .back:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="brand">agentic<span>-itsm</span> console</div>
+  <div class="meta">Incident <strong>{{ incident_id }}</strong> &middot; tenant <strong>{{ dashboard.status }}</strong></div>
+  <a class="back" href="/console">&larr; back to console</a>
+</div>
+<div class="wrap">
+  <h2>Live incident stream</h2>
+  <div class="card">
+    <div class="row"><span class="k">Status</span><span id="s-status" class="pill">{{ dashboard.status }}</span><span id="s-live" class="stream-status live">&bull; live</span></div>
+    <div class="row"><span class="k">Fencing token</span><span id="s-fencing" class="pill pill-fencing">{{ dashboard.fencing_token if dashboard.fencing_token is not none else '&mdash;' }}</span></div>
+    <div class="row"><span class="k">Recent actions</span><span class="pill">{{ dashboard.recent_actions }}</span></div>
+    <div class="row"><span class="k">Bounded summary</span><pre style="margin:4px 0 0; font-size:0.85rem; white-space:pre-wrap;">{{ dashboard.summary_bounded }}</pre></div>
+    <div class="audit">
+      <h3>Recent audit trail</h3>
+      <div id="s-audits">
+        {% for a in dashboard.recent_audits %}
+        <div class="entry"><span class="actor">{{ a.actor }}</span> <span class="action">{{ a.action }}</span> <span style="color:#8b93ad;font-size:0.72rem;">{{ a.created_at }}</span></div>
+        {% else %}
+        <div class="entry" style="color:#6b7285;">No audit events.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var statusEl = document.getElementById('s-status');
+  var fencingEl = document.getElementById('s-fencing');
+  var liveEl = document.getElementById('s-live');
+  var auditsEl = document.getElementById('s-audits');
+  var source = new EventSource('{{ stream_url }}');
+  source.onmessage = function (ev) {
+    try { var d = JSON.parse(ev.data); } catch (e) { return; }
+    liveEl.textContent = '&bull; live';
+    liveEl.className = 'stream-status live';
+    if (d.status) { statusEl.textContent = d.status; }
+    if (d.fencing_token != null) { fencingEl.textContent = d.fencing_token; }
+    if (Array.isArray(d.recent_audits)) {
+      auditsEl.innerHTML = d.recent_audits.map(function (a) {
+        return '<div class="entry"><span class="actor">' + esc(a.actor) + '</span> <span class="action">' + esc(a.action) + '</span> <span style="color:#8b93ad;font-size:0.72rem;">' + esc(String(a.created_at)) + '</span></div>';
+      }).join('');
+    }
+  };
+  source.onerror = function () {
+    liveEl.textContent = '&bull; stream ended';
+    liveEl.className = 'stream-status stale';
+    source.close();
+  };
+  function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+})();
+</script>
+</body>
+</html>

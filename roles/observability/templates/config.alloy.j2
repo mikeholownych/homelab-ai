@@ -69,6 +69,20 @@ prometheus.scrape "node" {
   forward_to      = [prometheus.remote_write.vm.receiver]
 }
 
+// agentic-itsm control plane /metrics (10.0.8.60:8420), scraped at 15s and
+// remote-written to VictoriaMetrics so up{job="agentic-itsm"} is queryable at
+// http://10.0.8.2:8428/api/v1/query.
+prometheus.scrape "agentic_itsm" {
+  targets = [{
+    "__address__"      = "10.0.8.60:8420",
+    "instance"         = "agentic-itsm",
+    "job"              = "agentic-itsm",
+    "__metrics_path__" = "/metrics",
+  }]
+  scrape_interval = "15s"
+  forward_to      = [prometheus.remote_write.vm.receiver]
+}
+
 // Local observability infrastructure self-monitoring
 prometheus.scrape "observability_self" {
   targets = [

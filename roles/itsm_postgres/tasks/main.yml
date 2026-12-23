@@ -1,0 +1,381 @@
+---
+- name: Validate ITSM database credentials are provided
+  ansible.builtin.assert:
+    that:
+      - itsm_postgres_migrator_password | length > 0
+      - itsm_postgres_app_password | length > 0
+    fail_msg: >-
+      Set ITSM_PG_MIGRATOR_PASSWORD and ITSM_PG_APP_PASSWORD via Vault
+      (secret/local-ai/services/agentic-itsm) or in the operator environment
+      before running this playbook. Never commit secrets.
+  tags:
+    - itsm_postgres_preflight
+    - always
+
+- name: Confirm target is Ubuntu with a PGDG-distributable codename
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == "Ubuntu"
+      - itsm_postgres_pgdg_codename is string
+      - itsm_postgres_pgdg_codename | length > 0
+  tags:
+    - itsm_postgres_preflight
+
+- name: Apply ITSM PostgreSQL sysctl tuning
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    state: present
+    sysctl_set: true
+    reload: true
+  loop: "{{ itsm_postgres_sysctl | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  tags:
+    - itsm_postgres_sysctl
+    - tuning
+
+- name: Install UFW package
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+    update_cache: false
+  tags:
+    - itsm_postgres_firewall
+    - packages
+
+- name: Set UFW default deny incoming
+  community.general.ufw:
+    direction: incoming
+    policy: deny
+  tags:
+    - itsm_postgres_firewall
+
+- name: Set UFW default allow outgoing
+  community.general.ufw:
+    direction: outgoing
+    policy: allow
+  tags:
+    - itsm_postgres_firewall
+
+- name: Allow SSH from the control-plane LAN
+  community.general.ufw:
+    rule: allow
+    port: 22
+    proto: tcp
+    src: "{{ item }}"
+    comment: "SSH from control-plane LAN"
+  loop: "{{ itsm_postgres_ufw_management_cidrs }}"
+  tags:
+    - itsm_postgres_firewall
+
+- name: Allow PostgreSQL from the control-plane LAN only
+  community.general.ufw:
+    rule: allow
+    port: "{{ itsm_postgres_port }}"
+    proto: tcp
+    src: "{{ item }}"
+    comment: "PostgreSQL from control-plane LAN"
+  loop: "{{ itsm_postgres_ufw_management_cidrs }}"
+  tags:
+    - itsm_postgres_firewall
+
+- name: Enable UFW
+  community.general.ufw:
+    state: enabled
+  tags:
+    - itsm_postgres_firewall
+
+- name: Stage PostgreSQL signing key working directory
+  ansible.builtin.tempfile:
+    state: directory
+    prefix: itsm-pg-key.
+  register: itsm_postgres_key_workdir
+  changed_when: false
+  check_mode: false
+  tags:
+    - itsm_postgres_repository
+    - packages
+
+- name: Download PostgreSQL signing key
+  ansible.builtin.get_url:
+    url: "{{ itsm_postgres_pgdg_key_url }}"
+    dest: "{{ itsm_postgres_key_workdir.path }}/itsm-pg.asc"
+    owner: root
+    group: root
+    mode: "0600"
+  tags:
+    - itsm_postgres_repository
+    - packages
+
+- name: Dearmor PostgreSQL signing key
+  ansible.builtin.command:
+    cmd: >-
+      gpg --batch --yes --dearmor
+      -o {{ itsm_postgres_key_workdir.path }}/itsm-pg.gpg
+      {{ itsm_postgres_key_workdir.path }}/itsm-pg.asc
+  changed_when: false
+  check_mode: false
+  tags:
+    - itsm_postgres_repository
+    - packages
+
+- name: Inspect dearmored PostgreSQL signing key
+  ansible.builtin.command:
+    cmd: "gpg --batch --show-keys --with-colons {{ itsm_postgres_key_workdir.path }}/itsm-pg.gpg"
+  register: itsm_postgres_gpg_inspect
+  changed_when: false
+  check_mode: false
+  tags:
+    - itsm_postgres_repository
+    - packages
+
+- name: Assert PostgreSQL signing key id matches ACCC4CF8
+  ansible.builtin.assert:
+    that:
+      - itsm_postgres_pgdg_key_id in itsm_postgres_gpg_inspect.stdout
+    fail_msg: >-
+      Downloaded PostgreSQL signing key does not carry key id
+      {{ itsm_postgres_pgdg_key_id }}.
+  tags:
+    - itsm_postgres_repository
+    - packages
+
+- name: Install PostgreSQL keyring
+  ansible.builtin.copy:
+    src: "{{ itsm_postgres_key_workdir.path }}/itsm-pg.gpg"
+    dest: "{{ itsm_postgres_pgdg_keyring_path }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+  tags:
+    - itsm_postgres_repository
+    - packages
+
+- name: Remove temporary keyring working directory
+  ansible.builtin.file:
+    path: "{{ itsm_postgres_key_workdir.path }}"
+    state: absent
+  when:
+    - itsm_postgres_key_workdir is defined
+    - itsm_postgres_key_workdir.path is defined
+  changed_when: false
+  check_mode: false
+  tags:
+    - itsm_postgres_repository
+    - packages
+
+- name: Configure PGDG APT repository
+  ansible.builtin.apt_repository:
+    repo: >-
+      deb [signed-by={{ itsm_postgres_pgdg_keyring_path }}]
+      {{ itsm_postgres_pgdg_url }}
+      {{ itsm_postgres_pgdg_codename }}-pgdg main
+    state: present
+    update_cache: true
+  tags:
+    - itsm_postgres_repository
+    - packages
+
+- name: Install PostgreSQL 17 and pgvector
+  ansible.builtin.apt:
+    name:
+      - "postgresql-{{ itsm_postgres_version }}"
+      - "postgresql-{{ itsm_postgres_version }}-pgvector"
+    state: present
+    update_cache: false
+  tags:
+    - packages
+
+- name: Ensure PostgreSQL conf.d directory exists
+  ansible.builtin.file:
+    path: "/etc/postgresql/{{ itsm_postgres_version }}/main/conf.d"
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: "0755"
+
+- name: Render ITSM PostgreSQL configuration overrides
+  ansible.builtin.template:
+    src: postgresql_itsm.conf.j2
+    dest: "/etc/postgresql/{{ itsm_postgres_version }}/main/conf.d/99-itsm-postgres.conf"
+    owner: postgres
+    group: postgres
+    mode: "0644"
+  notify: Restart PostgreSQL
+  tags:
+    - itsm_postgres_config
+
+- name: Render pg_hba.conf (hostssl-only TCP)
+  ansible.builtin.template:
+    src: pg_hba.conf.j2
+    dest: "/etc/postgresql/{{ itsm_postgres_version }}/main/pg_hba.conf"
+    owner: postgres
+    group: postgres
+    mode: "0640"
+  notify: Restart PostgreSQL
+  tags:
+    - itsm_postgres_config
+
+- name: Ensure PostgreSQL cluster is running with the rendered configuration
+  ansible.builtin.systemd:
+    name: "postgresql@{{ itsm_postgres_version }}-main"
+    state: restarted
+  tags:
+    - itsm_postgres_config
+
+- name: Provision ITSM roles, database, and schema
+  block:
+    - name: Create ITSM runtime tmpfs directory
+      ansible.builtin.file:
+        path: "{{ itsm_postgres_runtime_dir }}"
+        state: directory
+        owner: root
+        group: postgres
+        mode: "0750"
+
+    - name: Render runtime environment file (tmpfs, never logged)
+      ansible.builtin.template:
+        src: itsm-pg.env.j2
+        dest: "{{ itsm_postgres_env_file }}"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Render admin SQL (tmpfs, never logged)
+      ansible.builtin.template:
+        src: itsm-admin.sql.j2
+        dest: "{{ itsm_postgres_runtime_dir }}/itsm-admin.sql"
+        owner: root
+        group: postgres
+        mode: "0640"
+      no_log: true
+
+    - name: Create ITSM roles and database (postgres superuser, peer auth)
+      ansible.builtin.command: >
+        runuser -u postgres -- psql -v ON_ERROR_STOP=1
+        -f {{ itsm_postgres_runtime_dir }}/itsm-admin.sql
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: Check whether initial schema is already applied
+      ansible.builtin.command: >
+        runuser -u postgres -- psql -d {{ itsm_postgres_db }} -tAc
+        "SELECT to_regclass('public.incidents')"
+      register: itsm_postgres_schema_applied
+      changed_when: false
+      check_mode: false
+
+    - name: Copy migration SQL into target tmpfs (/dev/shm)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../services/agentic-itsm/migrations/001_initial_schema.sql"
+        dest: "{{ itsm_postgres_shm_sql }}"
+        owner: root
+        group: postgres
+        mode: "0640"
+      when: itsm_postgres_schema_applied.stdout | trim == ''
+
+    - name: Apply initial schema (postgres superuser creates extensions and tables)
+      ansible.builtin.command: >
+        runuser -u postgres -- psql -v ON_ERROR_STOP=1
+        -d {{ itsm_postgres_db }} -f {{ itsm_postgres_shm_sql }}
+      changed_when: false
+      check_mode: false
+      when: itsm_postgres_schema_applied.stdout | trim == ''
+      no_log: true
+
+    - name: Copy forward-only verification-states migration into target tmpfs (/dev/shm)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../services/agentic-itsm/migrations/002_add_verification_states.sql"
+        dest: "{{ itsm_postgres_shm_dir }}/002_add_verification_states.sql"
+        owner: root
+        group: postgres
+        mode: "0640"
+
+    - name: Apply verification-states migration (idempotent)
+      ansible.builtin.command: >
+        runuser -u postgres -- psql -v ON_ERROR_STOP=1
+        -d {{ itsm_postgres_db }}
+        -f {{ itsm_postgres_shm_dir }}/002_add_verification_states.sql
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: Copy forward-only human-escalation migration into target tmpfs (/dev/shm)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../services/agentic-itsm/migrations/004_human_escalation_actions.sql"
+        dest: "{{ itsm_postgres_shm_dir }}/004_human_escalation_actions.sql"
+        owner: root
+        group: postgres
+        mode: "0640"
+
+    - name: Apply human-escalation migration (idempotent)
+      ansible.builtin.command: >
+        runuser -u postgres -- psql -v ON_ERROR_STOP=1
+        -d {{ itsm_postgres_db }}
+        -f {{ itsm_postgres_shm_dir }}/004_human_escalation_actions.sql
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: Transfer table ownership to itsm_migrator and grant least-privilege DML to itsm_app
+      ansible.builtin.shell: |
+        runuser -u postgres -- psql -v ON_ERROR_STOP=1 -d {{ itsm_postgres_db }} <<'SQL'
+        ALTER TABLE incidents OWNER TO {{ itsm_postgres_migrator_user }};
+        ALTER TABLE resource_leases OWNER TO {{ itsm_postgres_migrator_user }};
+        ALTER TABLE audit_events OWNER TO {{ itsm_postgres_migrator_user }};
+        ALTER TABLE outbox_events OWNER TO {{ itsm_postgres_migrator_user }};
+        ALTER SEQUENCE resource_leases_lease_fencing_seq OWNER TO {{ itsm_postgres_migrator_user }};
+        GRANT SELECT, INSERT, UPDATE ON
+        incidents, resource_leases, audit_events, outbox_events
+        TO {{ itsm_postgres_app_user }};
+        GRANT USAGE, SELECT ON SEQUENCE resource_leases_lease_fencing_seq
+        TO {{ itsm_postgres_app_user }};
+        SQL
+      changed_when: false
+      check_mode: false
+
+    - name: Verify itsm_app TLS connectivity as the runtime role
+      ansible.builtin.command: >
+        bash -c 'source {{ itsm_postgres_env_file }} && PGPASSWORD="$ITSM_PG_APP_PASSWORD"
+        psql -h 127.0.0.1 -U {{ itsm_postgres_app_user }} -d {{ itsm_postgres_db }}
+        -tAc "SHOW ssl"'
+      register: itsm_postgres_ssl_verify
+      changed_when: false
+      check_mode: false
+
+  always:
+    - name: Remove migration SQL from target tmpfs
+      ansible.builtin.file:
+        path: "{{ itsm_postgres_shm_sql }}"
+        state: absent
+      when: itsm_postgres_shm_sql is defined
+      changed_when: false
+      check_mode: false
+
+    - name: Remove verification-states migration SQL from target tmpfs
+      ansible.builtin.file:
+        path: "{{ itsm_postgres_shm_dir }}/002_add_verification_states.sql"
+        state: absent
+      when: itsm_postgres_shm_dir is defined
+      changed_when: false
+      check_mode: false
+
+    - name: Remove human-escalation migration SQL from target tmpfs
+      ansible.builtin.file:
+        path: "{{ itsm_postgres_shm_dir }}/004_human_escalation_actions.sql"
+        state: absent
+      when: itsm_postgres_shm_dir is defined
+      changed_when: false
+      check_mode: false
+
+    - name: Remove staged runtime environment file from tmpfs
+      ansible.builtin.file:
+        path: "{{ itsm_postgres_env_file }}"
+        state: absent
+      when: itsm_postgres_env_file is defined
+      changed_when: false
+      check_mode: false

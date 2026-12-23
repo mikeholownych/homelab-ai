@@ -1,0 +1,101 @@
+---
+- name: Deploy the stateless agentic-itsm control plane
+  hosts: itsm_controlplane
+  gather_facts: true
+  become: true
+  tags:
+    - itsm
+    - controlplane
+    - site
+  vars:
+    # Secrets are sourced from HashiCorp Vault at runtime and injected into
+    # /run/ tmpfs (no_log: true). Fall back to operator environment variables
+    # (themselves populated from Vault/tmpfs out-of-band) when Vault is not
+    # yet bootstrapped. Nothing is ever committed to Git.
+    vault_integration_enabled: true
+    vault_integration_addr: "https://10.0.8.254:8200"
+    vault_integration_ca_cert_path: /etc/aihost/vault-ca.crt
+    vault_integration_credentials_directory: /etc/aihost/credentials
+    vault_integration_role_id_credential_filename: "vault-role-id"
+    vault_integration_secret_id_credential_filename: "vault-secret-id"
+    itsm_controlplane_jwt_secret: "{{ lookup('env', 'ITSM_JWT_SECRET') | default('', true) }}"
+    itsm_controlplane_webhook_bearer_token: "{{ lookup('env', 'ITSM_WEBHOOK_BEARER_TOKEN') | default('', true) }}"
+    itsm_controlplane_pg_app_password: "{{ lookup('env', 'ITSM_PG_APP_PASSWORD') | default('', true) }}"
+    itsm_controlplane_console_password_hash: "{{ lookup('env', 'CONSOLE_PASSWORD_HASH') | default('', true) }}"
+    itsm_controlplane_console_session_secret: "{{ lookup('env', 'CONSOLE_SESSION_SECRET') | default('', true) }}"
+  pre_tasks:
+    - name: Stat Vault AppRole role-ID credential file
+      ansible.builtin.stat:
+        path: "{{ vault_integration_credentials_directory }}/{{ vault_integration_role_id_credential_filename }}"
+        follow: false
+      register: vault_role_id_stat
+      changed_when: false
+      delegate_to: localhost
+      become: false
+      no_log: true
+
+    - name: Stat Vault AppRole secret-ID credential file
+      ansible.builtin.stat:
+        path: "{{ vault_integration_credentials_directory }}/{{ vault_integration_secret_id_credential_filename }}"
+        follow: false
+      register: vault_secret_id_stat
+      changed_when: false
+      delegate_to: localhost
+      become: false
+      no_log: true
+
+    - name: Read ITSM control-plane secrets from Vault at runtime
+      ansible.builtin.include_role:
+        name: vault_integration
+        tasks_from: main.yml
+        apply:
+          tags: [itsm, controlplane, vault, converge]
+      vars:
+        vault_integration_operation: read
+        vault_integration_secret_ref: "secret/local-ai/services/agentic-itsm"
+        vault_integration_required_secret_keys:
+          - ITSM_JWT_SECRET
+          - ITSM_WEBHOOK_BEARER_TOKEN
+          - ITSM_PG_APP_PASSWORD
+          - CONSOLE_PASSWORD_HASH
+          - CONSOLE_SESSION_SECRET
+      when:
+        - vault_integration_enabled | bool
+        - not ansible_check_mode
+        - vault_role_id_stat.stat.exists
+        - vault_secret_id_stat.stat.exists
+      no_log: true
+      tags: [itsm, controlplane, vault]
+
+    - name: Publish Vault secrets for environment rendering
+      ansible.builtin.set_fact:
+        itsm_controlplane_jwt_secret: "{{ vault_integration_secret.ITSM_JWT_SECRET }}"
+        itsm_controlplane_webhook_bearer_token: "{{ vault_integration_secret.ITSM_WEBHOOK_BEARER_TOKEN }}"
+        itsm_controlplane_pg_app_password: "{{ vault_integration_secret.ITSM_PG_APP_PASSWORD }}"
+        itsm_controlplane_console_password_hash: "{{ vault_integration_secret.CONSOLE_PASSWORD_HASH }}"
+        itsm_controlplane_console_session_secret: "{{ vault_integration_secret.CONSOLE_SESSION_SECRET }}"
+      when:
+        - vault_role_id_stat.stat.exists
+        - vault_secret_id_stat.stat.exists
+        - vault_integration_secret is defined
+        - vault_integration_secret is not none
+      no_log: true
+
+    - name: Refuse to run without control-plane credentials
+      ansible.builtin.assert:
+        that:
+          - itsm_controlplane_jwt_secret | length > 0
+          - itsm_controlplane_webhook_bearer_token | length > 0
+          - itsm_controlplane_pg_app_password | length > 0
+          - itsm_controlplane_console_password_hash | length > 0
+          - itsm_controlplane_console_session_secret | length > 0
+        fail_msg: >-
+          Set ITSM_JWT_SECRET, ITSM_WEBHOOK_BEARER_TOKEN, ITSM_PG_APP_PASSWORD,
+          CONSOLE_PASSWORD_HASH and CONSOLE_SESSION_SECRET via Vault
+          (secret/local-ai/services/agentic-itsm) or in the environment before
+          running this playbook. Never commit secrets.
+      tags:
+        - itsm_controlplane_preflight
+        - always
+  roles:
+    - role: itsm_controlplane

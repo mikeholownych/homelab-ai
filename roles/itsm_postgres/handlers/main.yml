@@ -1,0 +1,18 @@
+---
+# Handlers for the roles/itsm_postgres Ansible role.
+- name: Restart PostgreSQL
+  ansible.builtin.systemd:
+    name: "postgresql@{{ itsm_postgres_version }}-main"
+    state: restarted
+  listen: Restart PostgreSQL
+
+- name: Reload PostgreSQL
+  ansible.builtin.systemd:
+    name: "postgresql@{{ itsm_postgres_version }}-main"
+    state: reloaded
+  listen: Reload PostgreSQL
+
+- name: Reload UFW
+  community.general.ufw:
+    state: enabled
+  listen: Reload UFW

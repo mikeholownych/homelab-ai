@@ -1,0 +1,29 @@
+# Managed by roles/itsm_controlplane — do not edit by hand.
+# Agentic ITSM autonomous Alertmanager triage & remediation worker.
+# Consumes agent.triage.requested outbox events, diagnoses via the local
+# llama.cpp gateway, executes allowlisted fenced remediations, and submits
+# verification probes for agentic-itsm-verifier.service to close incidents.
+[Unit]
+Description=Agentic ITSM triage & remediation worker
+Documentation=internal:agentic-itsm
+After=network.target postgresql@17-main.service agentic-itsm.service
+Wants=postgresql@17-main.service agentic-itsm.service
+
+[Service]
+Type=simple
+User=itsm-controlplane
+Group=itsm-controlplane
+WorkingDirectory={{ itsm_controlplane_install_root }}
+Environment=PYTHONPATH={{ itsm_controlplane_install_root }}
+EnvironmentFile={{ itsm_controlplane_env_file }}
+ExecStart={{ itsm_controlplane_venv }}/bin/python -m agentic_itsm.worker.triager
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=yes
+ReadWritePaths={{ itsm_controlplane_install_root }} {{ itsm_controlplane_runtime_dir }}
+
+[Install]
+WantedBy=multi-user.target

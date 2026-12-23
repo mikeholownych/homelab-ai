@@ -1,0 +1,11 @@
+---
+galaxy_info:
+  author: aihost-foundation
+  description: PostgreSQL 17 + pgvector state engine for the agentic-itsm control plane.
+  license: MIT
+  min_ansible_version: "2.19"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - resolute
+dependencies: []

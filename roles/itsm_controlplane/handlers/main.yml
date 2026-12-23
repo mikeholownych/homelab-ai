@@ -1,0 +1,24 @@
+---
+# Handlers for the roles/itsm_controlplane Ansible role.
+- name: Restart agentic-itsm API
+  ansible.builtin.systemd:
+    name: agentic-itsm.service
+    state: restarted
+  listen: Restart agentic-itsm API
+
+- name: Restart agentic-itsm verifier
+  ansible.builtin.systemd:
+    name: agentic-itsm-verifier.service
+    state: restarted
+  listen: Restart agentic-itsm verifier
+
+- name: Restart agentic-itsm triager
+  ansible.builtin.systemd:
+    name: agentic-itsm-triager.service
+    state: restarted
+  listen: Restart agentic-itsm triager
+
+- name: Reload UFW
+  community.general.ufw:
+    state: enabled
+  listen: Reload UFW

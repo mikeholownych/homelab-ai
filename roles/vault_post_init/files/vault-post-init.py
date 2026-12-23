@@ -27,6 +27,8 @@ path \"secret/data/local-ai/services/inference/worker2-api-key\" { capabilities 
 path \"secret/data/local-ai/services/orchestrator-gateway/clients/operator-token\" { capabilities = [\"read\"] }
 path \"secret/data/local-ai/services/orchestrator-gateway/clients/qualification-token\" { capabilities = [\"read\"] }
 path \"secret/data/local-ai/services/orchestrator-gateway/clients/ansible-admin-token\" { capabilities = [\"read\"] }
+path \"secret/data/local-ai/services/agentic-itsm\" { capabilities = [\"read\"] }
+path \"secret/metadata/local-ai/services/agentic-itsm\" { capabilities = [\"read\"] }
 """
 SNAPSHOT_POLICY = 'path "sys/storage/raft/snapshot" { capabilities = ["read", "sudo"] }\n'
 APPROLES = {
@@ -43,6 +45,15 @@ APPROLES = {
         "token_policies": ["vault-snapshot-export"],
         "token_ttl": 300,
         "token_max_ttl": 600,
+        "secret_id_ttl": 0,
+        "secret_id_num_uses": 0,
+        "bind_secret_id": True,
+        "token_type": "default",
+    },
+    "t5820-agentic-itsm": {
+        "token_policies": ["t5820-agentic-itsm"],
+        "token_ttl": 600,
+        "token_max_ttl": 3600,
         "secret_id_ttl": 0,
         "secret_id_num_uses": 0,
         "bind_secret_id": True,

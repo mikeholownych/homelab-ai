@@ -1,0 +1,1 @@
+"""Outbox verification worker package."""

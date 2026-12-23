@@ -1,0 +1,153 @@
+"""Runtime configuration for the agentic-itsm control plane.
+
+All values are loaded from environment variables (sourced at runtime from
+``/run/`` tmpfs secret files by the systemd unit) or from sensible defaults.
+Nothing is ever hardcoded here.
+"""
+
+from __future__ import annotations
+
+from urllib.parse import unquote, urlsplit
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from agentic_itsm.db.pool import TenantScopedPool
+
+
+def build_pool(settings: Settings) -> TenantScopedPool:
+    """Build a TLS-enforced :class:`TenantScopedPool` from settings.
+
+    pg_hba.conf enforces hostssl, so TLS is always on. Certificate verification
+    is relaxed because the control plane connects to the local PGDG server
+    (snakeoil / self-signed cert).
+    """
+    parts = urlsplit(settings.itsm_pg_dsn.get_secret_value())
+    database = parts.path.lstrip("/") if parts.path else "itsm"
+    return TenantScopedPool(
+        host=parts.hostname or "127.0.0.1",
+        port=parts.port or 5432,
+        user=unquote(parts.username or "itsm_app"),
+        password=unquote(parts.password or ""),
+        database=database,
+        ssl_verify=False,
+    )
+
+
+class Settings(BaseSettings):
+    """Control-plane configuration.
+
+    ``ITSM_*`` environment variables override the defaults below. In production
+    they are injected by the systemd unit's ``EnvironmentFile``, whose contents
+    are rendered from Vault/tmpfs and never written to disk.
+    """
+
+    model_config = SettingsConfigDict(env_file=None, extra="ignore")
+
+    # PostgreSQL 17 + pgvector data source name (TLS, scram-sha-256).
+    itsm_pg_dsn: SecretStr
+
+    # JWT signing/verification secret (HS256) or asymmetric public key material.
+    itsm_jwt_secret: SecretStr
+    itsm_jwt_algorithm: str = "HS256"
+
+    # Bearer token required on the Alertmanager webhook ingress.
+    itsm_webhook_bearer_token: SecretStr
+
+    # Prometheus-compatible query API used by deterministic probes.
+    prometheus_url: str = Field(
+        default="http://127.0.0.1:8428/api/v1/query",
+        description="Prometheus/VictoriaMetrics query API used by verification probes.",
+    )
+
+    # Bind address / port for the control-plane HTTP service.
+    bind_host: str = "0.0.0.0"
+    bind_port: int = 8420
+
+    # Outbox polling defaults.
+    outbox_batch_size: int = 50
+    outbox_poll_interval_seconds: float = 2.0
+    max_verification_attempts: int = 5
+
+    # Local LLM (llama.cpp via the orchestrator gateway) used for triage diagnosis.
+    # The gateway listens on 127.0.0.1:8010 (local HTTP) on the AI host and on
+    # 10.0.8.5:8443 (remote HTTPS) reachable from VLAN 2 peers such as itsm-pg-01.
+    # Remote access requires TLS (gateway-ca.crt) and a bearer token.
+    llm_base_url: str = Field(
+        default="http://127.0.0.1:8010/v1",
+        description="Base URL of the OpenAI-compatible chat completions endpoint (no trailing slash).",
+    )
+    llm_ca_cert: str | None = Field(
+        default=None,
+        description="Path to the gateway CA cert for TLS verification of remote LLM endpoint.",
+    )
+    llm_bearer_token: SecretStr | None = Field(
+        default=None,
+        description="Bearer token for authenticating to the remote LLM endpoint.",
+    )
+    llm_model: str = Field(
+        default="engineering/ornith15",
+        description="Model name used for triage diagnosis.",
+    )
+    llm_timeout_seconds: float = Field(
+        default=45.0,
+        description="Timeout in seconds for LLM chat completions requests.",
+    )
+    llm_verify_ssl: bool = Field(
+        default=True,
+        description="Whether to verify TLS certificates for the LLM endpoint. "
+        "Set to false when connecting through an SSH tunnel to 127.0.0.1.",
+    )
+
+    # Triage limits.
+    triage_max_context_chars: int = Field(
+        default=4000,
+        description="Hard character cap on diagnostic context sent to the LLM.",
+    )
+    triage_dry_run: bool = Field(
+        default=False,
+        description="When true, log remediation actions without mutating state. "
+        "Set to true on hosts that do not run the allowlisted systemd units locally.",
+    )
+
+    # Tenant the triager polls for agent.triage.requested outbox events.
+    itsm_triage_tenant_id: str = Field(
+        default="default",
+        description="Tenant ID the triager worker polls for pending triage requests.",
+    )
+
+    # Tenant the verifier polls for controlplane.verification.requested events.
+    # When set, the verifier uses tenant-scoped polling (tenant_tx) instead of
+    # cross-tenant polling (system_outbox_tx), which is required when the verifier
+    # role does not have BYPASSRLS.
+    itsm_controlplane_verifier_tenant_id: str = Field(
+        default="default",
+        description="Tenant ID the verifier polls for pending verification requests.",
+    )
+
+    # ------------------------------------------------------------------ console
+    # Human operator console (``/console``) security settings. All secrets are
+    # injected at runtime from Vault/tmpfs via the systemd EnvironmentFile and
+    # are never defaulted or committed.
+
+    console_admin_username: str = Field(
+        default="admin",
+        description="Username for the human operator console login.",
+    )
+    console_password_hash: SecretStr | None = Field(
+        default=None,
+        description="PBKDF2 password hash for the console admin (Vault/tmpfs only).",
+    )
+    console_session_secret: SecretStr | None = Field(
+        default=None,
+        description="Signing secret for console session cookies (Vault/tmpfs only).",
+    )
+    console_default_tenant: str = Field(
+        default="homelab-prod",
+        description="Default tenant scoped to the operator console /metrics.",
+    )
+
+
+def load_settings() -> Settings:
+    """Load settings from the environment (no defaults for secrets)."""
+    return Settings()  # type: ignore[call-arg]

@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token }}">
+<title>Operations Console &middot; agentic-itsm</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #0b0c10; color: #e8eaf2; }
+  .bar { display: flex; align-items: center; justify-content: space-between; padding: 14px 24px; border-bottom: 1px solid #2a2f3e; background: #111320; }
+  .brand { font-weight: 700; font-size: 1.05rem; letter-spacing: -0.01em; }
+  .brand span { color: #4f8cff; }
+  .meta { font-size: 0.875rem; color: #9aa3b8; }
+  .meta strong { color: #e8eaf2; }
+  .actions { display: flex; gap: 10px; }
+  .btn { padding: 7px 14px; border-radius: 8px; border: 1px solid #333a4c; background: #161929; color: #e8eaf2; font-size: 0.875rem; cursor: pointer; }
+  .btn:hover { border-color: #4f8cff; }
+  .btn-primary { background: #4f8cff; border-color: #4f8cff; color: #fff; }
+  .btn-primary:hover { background: #639df0; }
+  .btn-danger { background: #7a2a2a; border-color: #7a2a2a; color: #ffb8b8; }
+  .btn-danger:hover { background: #8f3a3a; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .wrap { padding: 24px; max-width: 1100px; margin: 0 auto; }
+  h2 { font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.1em; color: #8b93ad; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  h2 .count { margin-left: auto; background: #161929; border: 1px solid #333a4c; padding: 2px 8px; border-radius: 10px; font-size: 0.8rem; color: #9aa3b8; }
+  section { margin-bottom: 26px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .card { border: 1px solid #2a2f3e; border-radius: 10px; padding: 16px; background: #111320; display: flex; flex-direction: column; gap: 10px; }
+  .card header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .id { font-size: 0.75rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #6b7285; word-break: break-all; }
+  .badge { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 2px 8px; border-radius: 10px; }
+  .badge-esc { background: #7a1f1f; color: #ffb8b8; border: 1px solid #7a2a2a; }
+  .badge-act { background: #1f4e7a; color: #bfe3ff; border: 1px solid #4f8cff; }
+  .badge-closed { background: #2f3a2f; color: #b8d4b8; border: 1px solid #3d5a3d; }
+  .summary { font-size: 0.875rem; color: #cbd2e0; white-space: pre-wrap; word-break: break-word; margin: 0; }
+  .meta-row { font-size: 0.75rem; color: #8b93ad; display: flex; gap: 14px; margin-top: 4px; }
+  .escalated-actions { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #222738; padding-top: 10px; }
+  .escalated-actions label { font-size: 0.75rem; color: #8b93ad; display: block; margin-bottom: 4px; }
+  .escalated-actions input, .escalated-actions textarea { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #333a4c; background: #0c0e18; color: #e8eaf2; font-size: 0.875rem; font-family: inherit; }
+  .escalated-actions textarea { resize: vertical; min-height: 60px; }
+  .escalated-actions .btn-row { display: flex; gap: 8px; }
+  .escalated-actions .btn { flex: 1; }
+  .ok { color: #8fdb8f; font-size: 0.8125rem; margin-top: 6px; display: none; }
+  .err { color: #ffb8b8; font-size: 0.8125rem; margin-top: 6px; display: none; }
+  .empty { font-size: 0.875rem; color: #6b7285; padding: 16px; text-align: center; border: 1px dashed #333a4c; border-radius: 10px; background: #0f111b; }
+  .toast { position: fixed; top: 16px; right: 16px; padding: 10px 14px; border-radius: 8px; color: #fff; font-size: 0.875rem; display: none; z-index: 50; }
+  .toast.ok { background: #2f5d2f; border: 1px solid #3d7a3d; }
+  .toast.err { background: #7a2a2a; border: 1px solid #7a2a2a; }
+  .pill { display: inline-block; font-size: 0.72rem; border: 1px solid #333a4c; border-radius: 6px; padding: 1px 7px; color: #9aa3b8; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="brand">agentic<span>-itsm</span> console</div>
+  <div class="meta">Signed in as <strong>{{ username }}</strong> &middot; tenant <strong>{{ tenant_id }}</strong></div>
+  <div class="actions">
+    <button class="btn btn-primary" id="refreshBtn">Refresh queues</button>
+    <button class="btn btn-danger" id="logoutBtn">Sign out</button>
+  </div>
+</div>
+<div class="wrap">
+  <div id="toast" class="toast"></div>
+
+  <section>
+    <h2>Pending Human Escalations <span class="count">{{ escalated|length }}</span></h2>
+    <div class="grid" id="queue-escalated">
+      {% for inc in escalated %}
+      <div class="card" id="card-{{ inc.incident_id }}">
+        <header>
+          <div class="id">{{ inc.incident_id }}</div>
+          <span class="badge badge-esc">ESCALATED</span>
+        </header>
+        <p class="summary">{{ inc.summary_bounded }}</p>
+        <div class="meta-row"><span class="pill">fingerprint {{ inc.fingerprint }}</span><span class="pill">attempts {{ inc.recent_actions }}</span></div>
+        <div class="escalated-actions">
+          <label for="note-{{ inc.incident_id }}">Operator guidance (appended to root-cause summary)</label>
+          <textarea id="note-{{ inc.incident_id }}" name="operator_note" placeholder="e.g. Approved: rollback config v3 to restore capacity..."></textarea>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <label style="font-size:0.72rem;color:#8b93ad;margin:0;">Extra attempts</label>
+            <input id="attempts-{{ inc.incident_id }}" name="extra_attempts" type="number" min="1" value="1" style="width:70px;">
+            <input type="hidden" value="console:approve-{{ inc.incident_id }}">
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="handleApprove('{{ inc.incident_id }}')">Approve &amp; Resume</button>
+            <button class="btn btn-danger" onclick="handleDeny('{{ inc.incident_id }}')">Deny &amp; Close</button>
+          </div>
+          <div id="res-{{ inc.incident_id }}-ok" class="ok"></div>
+          <div id="res-{{ inc.incident_id }}-err" class="err"></div>
+        </div>
+      </div>
+      {% else %}
+      <div class="empty">No incidents pending human escalation.</div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section>
+    <h2>Active Agent Progress <span class="count">{{ active|length }}</span></h2>
+    <div class="grid" id="queue-active">
+      {% for inc in active %}
+      <div class="card">
+        <header>
+          <div class="id">{{ inc.incident_id }}</div>
+          <span class="badge badge-act">{{ inc.status }}</span>
+        </header>
+        <p class="summary">{{ inc.summary_bounded }}</p>
+        <div class="meta-row"><span class="pill">fingerprint {{ inc.fingerprint }}</span><span class="pill">status {{ inc.status }}</span><span class="pill">actions {{ inc.recent_actions }}</span></div>
+        <div style="font-size:0.75rem;color:#8b93ad;">Agent remediation in progress &mdash; <a href="/console/incidents/{{ inc.incident_id }}">view live stream &rarr;</a></div>
+      </div>
+      {% else %}
+      <div class="empty">No incidents currently under agent progress.</div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section>
+    <h2>Recently Closed <span class="count">{{ closed|length }}</span></h2>
+    <div class="grid" id="queue-closed">
+      {% for inc in closed %}
+      <div class="card">
+        <header>
+          <div class="id">{{ inc.incident_id }}</div>
+          <span class="badge badge-closed">CLOSED</span>
+        </header>
+        <p class="summary">{{ inc.summary_bounded }}</p>
+        <div class="meta-row"><span class="pill">fingerprint {{ inc.fingerprint }}</span><span class="pill">actions {{ inc.recent_actions }}</span></div>
+      </div>
+      {% else %}
+      <div class="empty">No recently closed incidents.</div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+(function () {
+  function showToast(msg, kind) {
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.className = 'toast ' + kind; t.style.display = 'block';
+    setTimeout(function () { t.style.display = 'none'; }, 3000);
+  }
+  function csrfToken() {
+    var m = document.querySelector('meta[name="csrf-token"]');
+    return m ? m.getAttribute('content') : '';
+  }
+  function setBusy(btn, busy) {
+    if (!btn) return;
+    btn.disabled = busy;
+    if (busy) { btn._label = btn.textContent; btn.textContent = 'Processing&hellip;'; }
+    else if (btn._label) { btn.textContent = btn._label; btn._label = null; }
+  }
+  async function apiPost(path, body) {
+    return fetch(path, {
+      method: 'POST',
+      headers: { 'X-CSRF-Token': csrfToken(), 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+  function resultDivs(id) {
+    return { ok: document.getElementById('res-' + id + '-ok'), err: document.getElementById('res-' + id + '-err') };
+  }
+  async function handleApprove(incidentId) {
+    var btn = document.querySelector('button[onclick="handleApprove(\'' + incidentId + '\')"]');
+    var note = document.getElementById('note-' + incidentId).value;
+    var attempts = document.getElementById('attempts-' + incidentId).value || '1';
+    var idem = 'console:approve-' + incidentId;
+    var divs = resultDivs(incidentId);
+    divs.ok.style.display = 'none'; divs.err.style.display = 'none';
+    setBusy(btn, true);
+    try {
+      var resp = await apiPost('/console/incidents/' + incidentId + '/approve', {
+        operator_note: note, extra_attempts: attempts, idempotency_key: idem,
+      });
+      if (resp.ok) {
+        divs.ok.textContent = 'Approved &mdash; incident moved to DETECTED and triage requested.';
+        divs.ok.style.display = 'block';
+        showToast('Incident ' + incidentId.slice(0,8) + ' approved', 'ok');
+        setTimeout(function () { location.reload(); }, 900);
+      } else if (resp.status === 409) {
+        divs.ok.textContent = 'Already transitioned (no longer ESCALATED).';
+        divs.ok.style.display = 'block';
+        showToast('Already transitioned', 'ok');
+      } else {
+        var j = await resp.json().catch(function () { return {}; });
+        divs.err.textContent = (j.detail || 'Approval failed') + ' (HTTP ' + resp.status + ')';
+        divs.err.style.display = 'block';
+        showToast('Approval failed', 'err');
+      }
+    } catch (e) {
+      divs.err.textContent = 'Network error.';
+      divs.err.style.display = 'block';
+      showToast('Network error', 'err');
+    } finally {
+      setBusy(btn, false);
+    }
+  }
+  async function handleDeny(incidentId) {
+    var btn = document.querySelector('button[onclick="handleDeny(\'' + incidentId + '\')"]');
+    var reason = document.getElementById('note-' + incidentId).value;
+    var idem = 'console:deny-' + incidentId;
+    var divs = resultDivs(incidentId);
+    divs.ok.style.display = 'none'; divs.err.style.display = 'none';
+    setBusy(btn, true);
+    try {
+      var resp = await apiPost('/console/incidents/' + incidentId + '/deny', {
+        denial_reason: reason, idempotency_key: idem,
+      });
+      if (resp.ok) {
+        divs.ok.textContent = 'Denied &mdash; incident closed and leases released.';
+        divs.ok.style.display = 'block';
+        showToast('Incident ' + incidentId.slice(0,8) + ' denied &amp; closed', 'ok');
+        setTimeout(function () { location.reload(); }, 900);
+      } else if (resp.status === 409) {
+        divs.ok.textContent = 'Already closed (not in a deniable state).';
+        divs.ok.style.display = 'block';
+        showToast('Already closed', 'ok');
+      } else {
+        var j = await resp.json().catch(function () { return {}; });
+        divs.err.textContent = (j.detail || 'Denial failed') + ' (HTTP ' + resp.status + ')';
+        divs.err.style.display = 'block';
+        showToast('Denial failed', 'err');
+      }
+    } catch (e) {
+      divs.err.textContent = 'Network error.';
+      divs.err.style.display = 'block';
+      showToast('Network error', 'err');
+    } finally {
+      setBusy(btn, false);
+    }
+  }
+  document.getElementById('logoutBtn').addEventListener('click', function (ev) {
+    ev.preventDefault();
+    fetch('/console/logout', { method: 'POST', headers: { 'X-CSRF-Token': csrfToken() } })
+      .then(function () { window.location.href = '/console/login'; });
+  });
+  document.getElementById('refreshBtn').addEventListener('click', function () { location.reload(); });
+})();
+</script>
+</body>
+</html>

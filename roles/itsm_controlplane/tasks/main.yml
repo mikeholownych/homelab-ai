@@ -1,0 +1,187 @@
+---
+- name: Validate control-plane credentials are provided
+  ansible.builtin.assert:
+    that:
+      - itsm_controlplane_jwt_secret | length > 0
+      - itsm_controlplane_webhook_bearer_token | length > 0
+      - itsm_controlplane_pg_app_password | length > 0
+      - itsm_controlplane_console_password_hash | length > 0
+      - itsm_controlplane_console_session_secret | length > 0
+    fail_msg: >-
+      Set ITSM_JWT_SECRET, ITSM_WEBHOOK_BEARER_TOKEN, ITSM_PG_APP_PASSWORD,
+      CONSOLE_PASSWORD_HASH and CONSOLE_SESSION_SECRET via Vault
+      (secret/local-ai/services/agentic-itsm) or in the operator environment
+      before running this playbook. Never commit secrets.
+  tags:
+    - itsm_controlplane_preflight
+    - always
+
+- name: Confirm target is Ubuntu
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == "Ubuntu"
+  tags:
+    - itsm_controlplane_preflight
+
+- name: Install Python venv and pip
+  ansible.builtin.apt:
+    name:
+      - python3-venv
+      - python3-pip
+    state: present
+    update_cache: false
+  tags:
+    - itsm_controlplane_packages
+
+- name: Create control-plane virtualenv
+  ansible.builtin.command: python3 -m venv {{ itsm_controlplane_venv }}
+  changed_when: false
+  tags:
+    - itsm_controlplane_packages
+
+- name: Install control-plane Python dependencies
+  ansible.builtin.pip:
+    name:
+      - fastapi
+      - uvicorn
+      - mcp
+      - httpx
+      - pyjwt
+      - pydantic
+      - pydantic-settings
+      - asyncpg
+      - itsdangerous
+      - jinja2
+      - python-multipart
+      - prometheus-client
+    virtualenv: "{{ itsm_controlplane_venv }}"
+  tags:
+    - itsm_controlplane_packages
+
+- name: Copy the agentic-itsm package source to the target
+  ansible.builtin.copy:
+    src: "{{ itsm_controlplane_package_src }}/"
+    dest: "{{ itsm_controlplane_install_root }}/"
+    owner: root
+    group: root
+    mode: "0755"
+  tags:
+    - itsm_controlplane_code
+
+- name: Create the control-plane system user
+  ansible.builtin.user:
+    name: itsm-controlplane
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+
+- name: Create control-plane runtime tmpfs directory
+  ansible.builtin.file:
+    path: "{{ itsm_controlplane_runtime_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Render runtime environment file (tmpfs, never logged)
+  ansible.builtin.template:
+    src: agentic-itsm.env.j2
+    dest: "{{ itsm_controlplane_env_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Render Alertmanager webhook bearer token (tmpfs, never logged)
+  ansible.builtin.template:
+    src: itsm-webhook.token.j2
+    dest: "{{ itsm_controlplane_webhook_token_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Render the agentic-itsm API systemd unit
+  ansible.builtin.template:
+    src: agentic-itsm.service.j2
+    dest: /etc/systemd/system/agentic-itsm.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart agentic-itsm API
+  tags:
+    - itsm_controlplane_unit
+
+- name: Render the agentic-itsm verifier systemd unit
+  ansible.builtin.template:
+    src: agentic-itsm-verifier.service.j2
+    dest: /etc/systemd/system/agentic-itsm-verifier.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart agentic-itsm verifier
+  tags:
+    - itsm_controlplane_unit
+
+- name: Render the agentic-itsm triager systemd unit
+  ansible.builtin.template:
+    src: agentic-itsm-triager.service.j2
+    dest: /etc/systemd/system/agentic-itsm-triager.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart agentic-itsm triager
+  tags:
+    - itsm_controlplane_unit
+
+- name: Install UFW package
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+    update_cache: false
+  tags:
+    - itsm_controlplane_firewall
+
+- name: Set UFW default deny incoming
+  community.general.ufw:
+    direction: incoming
+    policy: deny
+  tags:
+    - itsm_controlplane_firewall
+
+- name: Set UFW default allow outgoing
+  community.general.ufw:
+    direction: outgoing
+    policy: allow
+  tags:
+    - itsm_controlplane_firewall
+
+- name: Allow control-plane HTTP from the control-plane LAN
+  community.general.ufw:
+    rule: allow
+    port: "{{ itsm_controlplane_bind_port }}"
+    proto: tcp
+    src: "{{ item }}"
+    comment: "agentic-itsm control plane from control-plane LAN"
+  loop: "{{ itsm_controlplane_ufw_cidrs }}"
+  tags:
+    - itsm_controlplane_firewall
+
+- name: Enable UFW
+  community.general.ufw:
+    state: enabled
+  tags:
+    - itsm_controlplane_firewall
+
+- name: Start control-plane services
+  block:
+    - name: Reload systemd and start the control-plane services
+      ansible.builtin.systemd:
+        daemon_reload: true
+        name: "{{ item }}"
+        state: started
+        enabled: true
+      loop:
+        - agentic-itsm.service
+        - agentic-itsm-verifier.service
+        - agentic-itsm-triager.service

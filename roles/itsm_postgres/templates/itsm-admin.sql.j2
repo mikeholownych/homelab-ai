@@ -1,0 +1,22 @@
+-- Rendered by roles/itsm_postgres into tmpfs only; never persisted to disk.
+-- Role passwords are supplied by template variables (Vault/tmpfs injection).
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{{ itsm_postgres_migrator_user }}') THEN
+    CREATE ROLE {{ itsm_postgres_migrator_user }} LOGIN PASSWORD '{{ itsm_postgres_migrator_password }}' CREATEDB;
+  ELSE
+    ALTER ROLE {{ itsm_postgres_migrator_user }} WITH LOGIN PASSWORD '{{ itsm_postgres_migrator_password }}' CREATEDB;
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{{ itsm_postgres_app_user }}') THEN
+    CREATE ROLE {{ itsm_postgres_app_user }} LOGIN PASSWORD '{{ itsm_postgres_app_password }}';
+  ELSE
+    ALTER ROLE {{ itsm_postgres_app_user }} WITH LOGIN PASSWORD '{{ itsm_postgres_app_password }}';
+  END IF;
+END $$;
+
+SELECT 'CREATE DATABASE {{ itsm_postgres_db }} OWNER {{ itsm_postgres_migrator_user }}'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '{{ itsm_postgres_db }}')\gexec

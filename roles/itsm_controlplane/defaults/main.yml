@@ -1,0 +1,80 @@
+---
+# Defaults for the roles/itsm_controlplane Ansible role.
+#
+# Stateless agentic-itsm control plane (FastAPI + Streamable HTTP MCP) backed by
+# the PostgreSQL 17 + pgvector state engine on itsm-pg-01. All secrets are
+# injected at runtime from the environment (Vault/tmpfs); nothing is defaulted.
+
+itsm_controlplane_enabled: true
+
+# Listening address / port for the control-plane HTTP service (8420 is an
+# unused VLAN 2 port on itsm-pg-01).
+itsm_controlplane_bind_host: "10.0.8.60"
+itsm_controlplane_bind_port: 8420
+
+itsm_controlplane_install_root: /opt/agentic-itsm
+itsm_controlplane_venv: "{{ itsm_controlplane_install_root }}/.venv"
+itsm_controlplane_runtime_dir: /run/aihost-controlplane
+itsm_controlplane_env_file: "{{ itsm_controlplane_runtime_dir }}/agentic-itsm.env"
+
+# Package source on the controller, copied verbatim to the target host.
+itsm_controlplane_package_src: "{{ playbook_dir }}/../services/agentic-itsm/src"
+
+# Prometheus-compatible query API used by deterministic verification probes.
+# VictoriaMetrics is commissioned on the observability host (10.0.8.2) and
+# reachable from itsm-pg-01 over VLAN 2.
+itsm_controlplane_prometheus_url: "http://10.0.8.2:8428/api/v1/query"
+
+# Local LLM (llama.cpp via the orchestrator gateway) used for triage diagnosis.
+# The gateway listens on 127.0.0.1:8010 (local HTTP) on the AI host and on
+# 10.0.8.5:8443 (remote HTTPS) reachable from VLAN 2 peers such as itsm-pg-01.
+# Remote access requires TLS (gateway-ca.crt) and a bearer token.
+itsm_controlplane_llm_base_url: "https://10.0.8.5:8443/v1"
+itsm_controlplane_llm_ca_cert: "/etc/local-ai/orchestrator/gateway-ca.crt"
+itsm_controlplane_llm_bearer_token: "{{ lookup('env', 'ITSM_LLM_BEARER_TOKEN') | default('', true) }}"
+itsm_controlplane_llm_model: "engineering/ornith15"
+itsm_controlplane_llm_timeout_seconds: 45.0
+itsm_controlplane_llm_verify_ssl: true
+
+# Triage limits.
+itsm_controlplane_triage_max_context_chars: 4000
+# itsm-pg-01 does not run the allowlisted worker units (they live on ai-5820-01),
+# so mutating actions are dry-run only to avoid "Unit not found" errors.
+itsm_controlplane_triage_dry_run: true
+
+# Tenant the triager polls for agent.triage.requested outbox events.
+itsm_controlplane_triage_tenant_id: "default"
+
+# Tenant the verifier polls for controlplane.verification.requested events.
+# When set, the verifier uses tenant-scoped polling (tenant_tx) instead of
+# cross-tenant polling (system_outbox_tx), which is required when the verifier
+# role does not have BYPASSRLS.
+itsm_controlplane_verifier_tenant_id: "default"
+
+# Human operator console (/console) security settings. All secrets are injected
+# at runtime from Vault/tmpfs via the operator environment and are never
+# defaulted or committed.
+itsm_controlplane_console_admin_username: "admin"
+itsm_controlplane_console_default_tenant: "homelab-prod"
+itsm_controlplane_console_password_hash: "{{ lookup('env', 'CONSOLE_PASSWORD_HASH') | default('', true) }}"
+itsm_controlplane_console_session_secret: "{{ lookup('env', 'CONSOLE_SESSION_SECRET') | default('', true) }}"
+
+# PostgreSQL 17 state engine (on itsm-pg-01; the control plane connects over
+# local loopback TLS, so hostssl is satisfied).
+itsm_controlplane_pg_host: "127.0.0.1"
+itsm_controlplane_pg_port: 5432
+itsm_controlplane_pg_db: "itsm"
+itsm_controlplane_pg_app_user: "itsm_app"
+
+# Secrets sourced from Vault/tmpfs via the operator environment.
+itsm_controlplane_jwt_secret: "{{ lookup('env', 'ITSM_JWT_SECRET') | default('', true) }}"
+itsm_controlplane_webhook_bearer_token: "{{ lookup('env', 'ITSM_WEBHOOK_BEARER_TOKEN') | default('', true) }}"
+itsm_controlplane_pg_app_password: "{{ lookup('env', 'ITSM_PG_APP_PASSWORD') | default('', true) }}"
+
+# UFW: allow the control-plane port only from the control-plane LAN.
+itsm_controlplane_ufw_cidrs:
+  - "10.0.8.0/16"
+
+# agentic-itsm webhook bearer token injected to Alertmanager via tmpfs
+# (credentials_file). Populated from ITSM_WEBHOOK_BEARER_TOKEN; never logged.
+itsm_controlplane_webhook_token_file: /run/aihost-controlplane/itsm-webhook.token

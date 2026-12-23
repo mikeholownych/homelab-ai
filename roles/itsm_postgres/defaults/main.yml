@@ -1,0 +1,64 @@
+---
+# Defaults for the roles/itsm_postgres Ansible role.
+# PostgreSQL 17 + pgvector state engine for the agentic-itsm control plane.
+#
+# Role passwords are injected at runtime through the environment
+# (ITSM_PG_MIGRATOR_PASSWORD / ITSM_PG_APP_PASSWORD) and the Vault/tmpfs
+# mechanism; they are never defaulted to a literal here.
+
+itsm_postgres_enabled: true
+itsm_postgres_version: "17"
+itsm_postgres_port: 5432
+
+# Bind to loopback and the host's own LAN address only; pg_hba.conf enforces
+# hostssl so every TCP connection is TLS-encrypted.
+itsm_postgres_listen_addresses: "'127.0.0.1,{{ ansible_host | default('10.0.8.60') }}'"
+
+itsm_postgres_ssl: true
+itsm_postgres_ssl_min_protocol_version: "TLSv1.3"
+
+# Memory sized for an 8 GB / 4 vCPU VM (itsm-pg-01, VLAN 2).
+itsm_postgres_shared_buffers: "2GB"
+itsm_postgres_effective_cache_size: "6GB"
+itsm_postgres_work_mem: "32MB"
+itsm_postgres_maintenance_work_mem: "512MB"
+itsm_postgres_max_connections: 100
+
+# Official PostgreSQL DG APT repository.
+itsm_postgres_pgdg_url: "https://apt.postgresql.org/pub/repos/apt"
+itsm_postgres_pgdg_key_url: "https://www.postgresql.org/media/keys/ACCC4CF8.asc"
+itsm_postgres_pgdg_key_id: "ACCC4CF8"
+itsm_postgres_pgdg_keyring_path: "/etc/apt/keyrings/itsm-postgres.gpg"
+# Match the exact distro codename (lsb_release -cs => resolute on this VM).
+itsm_postgres_pgdg_codename: "{{ ansible_facts.distribution_release | default('resolute') }}"
+
+itsm_postgres_db: "itsm"
+itsm_postgres_migrator_user: "itsm_migrator"
+itsm_postgres_app_user: "itsm_app"
+itsm_postgres_migrator_password: "{{ lookup('env', 'ITSM_PG_MIGRATOR_PASSWORD') | default('', true) }}"
+itsm_postgres_app_password: "{{ lookup('env', 'ITSM_PG_APP_PASSWORD') | default('', true) }}"
+
+itsm_postgres_migration_sql: "services/agentic-itsm/migrations/001_initial_schema.sql"
+itsm_postgres_runtime_dir: "/run/aihost-itsm"
+itsm_postgres_env_file: "{{ itsm_postgres_runtime_dir }}/itsm-pg.env"
+itsm_postgres_shm_sql: "/dev/shm/001_initial_schema.sql"
+itsm_postgres_shm_dir: "/dev/shm"
+
+# UFW: default deny incoming; SSH and Postgres only from the control-plane LAN.
+itsm_postgres_ufw_management_cidrs:
+  - "10.0.8.0/16"
+itsm_postgres_ufw_ssh_cidrs:
+  - "10.0.8.0/16"
+
+# pg_hba.conf: hostssl TCP allowed from the loopback and control-plane LAN.
+itsm_postgres_pg_hba_cidrs:
+  - "127.0.0.1/32"
+  - "10.0.8.0/16"
+
+# Sysctl tuning for the 8 GB / 4 vCPU ITSM PostgreSQL VM.
+itsm_postgres_sysctl:
+  vm.swappiness: "1"
+  vm.overcommit_memory: "2"
+  vm.overcommit_ratio: "80"
+  vm.dirty_background_ratio: "5"
+  vm.dirty_ratio: "10"

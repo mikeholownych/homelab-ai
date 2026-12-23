@@ -1,0 +1,9 @@
+# Managed by roles/itsm_postgres — do not edit by hand.
+# pg_hba.conf for the agentic-itsm state engine: hostssl-only TCP, peer for local admin.
+local   all             all                                     peer
+# SSL-only TCP access from the loopback and control-plane LAN.
+{% for cidr in itsm_postgres_pg_hba_cidrs %}
+hostssl all             all             {{ cidr }}                scram-sha-256
+{% endfor %}
+# Reject any non-SSL TCP connection.
+host    all             all             0.0.0.0/0               reject
