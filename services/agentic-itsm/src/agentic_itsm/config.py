@@ -110,6 +110,26 @@ class Settings(BaseSettings):
         "Set to true on hosts that do not run the allowlisted systemd units locally.",
     )
 
+    # Remote execution target for allowlisted remediations on ai-5820-01.
+    # When set, the executor runs allowlisted systemctl actions over SSH as the
+    # locked-down itsm-exec user instead of invoking systemctl locally.
+    ai_host_ssh_target: str | None = Field(
+        default=None,
+        description="SSH target for remote remediation (e.g. itsm-exec@10.0.8.5). "
+        "When set, executor runs allowlisted systemctl actions over SSH instead of locally.",
+    )
+    ai_host_ssh_key_path: str = Field(
+        default="/etc/agentic-itsm/itsm-exec_id_ed25519",
+        description="Path to the Ed25519 SSH private key used for remote execution "
+        "(mode 0600, owned by the service user).",
+    )
+    ai_host_ssh_known_hosts: str | None = Field(
+        default=None,
+        description="Optional path to a pinned known_hosts file for the AI host. "
+        "When set, StrictHostKeyChecking=yes is used with this file; otherwise "
+        "StrictHostKeyChecking=accept-new is used.",
+    )
+
     # Tenant the triager polls for agent.triage.requested outbox events.
     itsm_triage_tenant_id: str = Field(
         default="default",

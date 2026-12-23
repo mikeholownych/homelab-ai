@@ -12,6 +12,7 @@ Covers:
 
 from __future__ import annotations
 
+import subprocess
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -300,6 +301,24 @@ def settings() -> Settings:
 @pytest.fixture
 def repo() -> FakeRepository:
     return FakeRepository()
+
+
+@pytest.fixture
+def ssh_settings() -> Settings:
+    return Settings(
+        itsm_pg_dsn="postgres://u:p@h/db",
+        itsm_jwt_secret="s",
+        itsm_webhook_bearer_token="w",
+        prometheus_url="http://127.0.0.1:8428/api/v1/query",
+        triage_max_context_chars=4000,
+        triage_dry_run=False,
+        itsm_triage_tenant_id="tenant-a",
+        outbox_batch_size=50,
+        max_verification_attempts=5,
+        ai_host_ssh_target="itsm-exec@10.0.8.5",
+        ai_host_ssh_key_path="/etc/agentic-itsm/itsm-exec_id_ed25519",
+        ai_host_ssh_known_hosts="/etc/agentic-itsm/ai_host_known_hosts",
+    )
 
 
 def _make_incident(repo: FakeRepository, status=IncidentStatus.OPEN, recent_actions=0) -> UUID:
@@ -626,6 +645,158 @@ async def test_executor_noop_and_escalate_do_not_require_fencing(settings, repo)
         fencing_token=1,
     )
     assert repo.validate_calls == []  # no fencing validation for non-mutating actions
+
+
+# --------------------------------------------------------------------------- #
+# Executor: remote SSH execution (live remediation)
+# --------------------------------------------------------------------------- #
+
+class _CompletedProcessStub:
+    """Minimal stand-in for subprocess.CompletedProcess."""
+
+    def __init__(self, cmd: list[str], returncode: int = 0, stderr: str = "") -> None:
+        self.cmd = cmd
+        self.returncode = returncode
+        self.stderr = stderr
+
+
+@pytest.fixture
+def captured_ssh_run(monkeypatch):
+    """Capture subprocess.run invocations and return a successful stub."""
+
+    captured: dict[str, object] = {}
+
+    def fake_run(cmd, **kwargs):
+        captured["cmd"] = list(cmd)
+        return _CompletedProcessStub(cmd)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    return captured
+
+
+@pytest.mark.asyncio
+async def test_executor_builds_remote_ssh_command(ssh_settings, repo, captured_ssh_run):
+    grant = await repo.acquire_resource_lease(
+        AcquireLeaseRequest(
+            tenant_id="tenant-a",
+            resource_id="aihost-strata-worker.service",
+            holder="agentic-itsm-triager",
+            role=AgentRole.TRIAGE,
+            idempotency_key="k",
+            ttl_seconds=300,
+        )
+    )
+    assert grant is not None
+
+    executor = RemediationExecutor(ssh_settings, repo)
+    await executor.execute(
+        tenant_id="tenant-a",
+        resource_id="aihost-strata-worker.service",
+        action=RemediationAction.RESTART_WORKER_UNIT,
+        target_unit="aihost-strata-worker.service",
+        fencing_token=grant.fencing_token,
+    )
+
+    cmd = captured_ssh_run["cmd"]
+    assert cmd[0] == "ssh"
+    assert "-o" in cmd and "BatchMode=yes" in cmd
+    assert "ConnectTimeout=10" in cmd
+    assert "StrictHostKeyChecking=yes" in cmd
+    assert "UserKnownHostsFile=/etc/agentic-itsm/ai_host_known_hosts" in cmd
+    assert "-i" in cmd and "/etc/agentic-itsm/itsm-exec_id_ed25519" in cmd
+    assert "itsm-exec@10.0.8.5" in cmd
+    assert "sudo" in cmd
+    assert "systemctl" in cmd
+    assert "restart" in cmd
+    assert "aihost-strata-worker.service" in cmd
+
+
+@pytest.mark.asyncio
+async def test_executor_uses_local_systemctl_when_no_ssh_target(
+    settings, repo, captured_ssh_run
+):
+    grant = await repo.acquire_resource_lease(
+        AcquireLeaseRequest(
+            tenant_id="tenant-a",
+            resource_id="aihost-llama-gpu0.service",
+            holder="agentic-itsm-triager",
+            role=AgentRole.TRIAGE,
+            idempotency_key="k",
+            ttl_seconds=300,
+        )
+    )
+    assert grant is not None
+
+    executor = RemediationExecutor(settings, repo)
+    await executor.execute(
+        tenant_id="tenant-a",
+        resource_id="aihost-llama-gpu0.service",
+        action=RemediationAction.RESTART_WORKER_UNIT,
+        target_unit="aihost-llama-gpu0.service",
+        fencing_token=grant.fencing_token,
+    )
+
+    # No SSH target configured: falls back to local systemctl, no shell.
+    assert captured_ssh_run["cmd"] == [
+        "systemctl",
+        "restart",
+        "aihost-llama-gpu0.service",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_executor_validates_fencing_before_ssh(ssh_settings, repo, captured_ssh_run):
+    executor = RemediationExecutor(ssh_settings, repo)
+    with pytest.raises(FencingTokenInvalidError):
+        await executor.execute(
+            tenant_id="tenant-a",
+            resource_id="aihost-strata-worker.service",
+            action=RemediationAction.RESTART_WORKER_UNIT,
+            target_unit="aihost-strata-worker.service",
+            fencing_token=999,  # stale / not active
+        )
+    # No SSH call is attempted when the fencing token is invalid.
+    assert "cmd" not in captured_ssh_run
+
+
+@pytest.mark.asyncio
+async def test_executor_remote_rejects_non_allowlisted_target(
+    ssh_settings, repo, captured_ssh_run
+):
+    grant = await repo.acquire_resource_lease(
+        AcquireLeaseRequest(
+            tenant_id="tenant-a",
+            resource_id="res-1",
+            holder="agentic-itsm-triager",
+            role=AgentRole.TRIAGE,
+            idempotency_key="k",
+            ttl_seconds=300,
+        )
+    )
+    assert grant is not None
+
+    executor = RemediationExecutor(ssh_settings, repo)
+
+    with pytest.raises(ValueError, match="not allowlisted"):
+        await executor.execute(
+            tenant_id="tenant-a",
+            resource_id="res-1",
+            action=RemediationAction.RESTART_WORKER_UNIT,
+            target_unit="evil.service",  # not in allowlist
+            fencing_token=grant.fencing_token,
+        )
+
+    with pytest.raises(ValueError, match="invalid name"):
+        await executor.execute(
+            tenant_id="tenant-a",
+            resource_id="res-1",
+            action=RemediationAction.RESTART_WORKER_UNIT,
+            target_unit="aihost-llama-gpu0.service; rm -rf /",  # metacharacters
+            fencing_token=grant.fencing_token,
+        )
+
+    # No SSH call is attempted for rejected targets.
+    assert "cmd" not in captured_ssh_run
 
 
 # --------------------------------------------------------------------------- #

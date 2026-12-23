@@ -83,6 +83,73 @@
     group: root
     mode: "0750"
 
+- name: Create /etc/agentic-itsm directory for SSH host key material
+  ansible.builtin.file:
+    path: "{{ itsm_controlplane_etc_dir }}"
+    state: directory
+    owner: itsm-controlplane
+    group: itsm-controlplane
+    mode: "0750"
+
+- name: Stat the itsm-exec SSH private key to detect existing key material
+  ansible.builtin.stat:
+    path: "{{ itsm_controlplane_ai_host_ssh_key_path }}"
+    follow: false
+  register: itsm_controlplane_ai_host_ssh_key_stat
+  changed_when: false
+
+- name: Generate the itsm-exec Ed25519 SSH key for remote remediation (when absent)
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/ssh-keygen
+      - -t
+      - ed25519
+      - -f
+      - "{{ itsm_controlplane_ai_host_ssh_key_path }}"
+      - -N
+      - ""
+      - -q
+  become: true
+  register: itsm_controlplane_exec_ssh_keygen
+  changed_when: "itsm_controlplane_exec_ssh_keygen.rc == 0 and itsm_controlplane_exec_ssh_keygen.stdout | length == 0"
+  failed_when: itsm_controlplane_exec_ssh_keygen.rc != 0
+  when: itsm_controlplane_ai_host_ssh_key_stat.stat.exists | default(false) | not
+  # Re-running is safe: ssh-keygen overwrites an existing key pair. The private
+  # key stays on this host and is chowned to the service user below; it is never
+  # committed to Git.
+
+- name: Chown the itsm-exec SSH key pair to the service user
+  ansible.builtin.file:
+    path: "{{ item }}"
+    owner: itsm-controlplane
+    group: itsm-controlplane
+    mode: "{{ '0600' if item == itsm_controlplane_ai_host_ssh_key_path else '0644' }}"
+    state: file
+  loop:
+    - "{{ itsm_controlplane_ai_host_ssh_key_path }}"
+    - "{{ itsm_controlplane_ai_host_ssh_key_path }}.pub"
+
+- name: Pin the AI host key in known_hosts for StrictHostKeyChecking=yes
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/ssh-keyscan
+      - -H
+      - -t
+      - ed25519
+      - 10.0.8.5
+  register: itsm_controlplane_exec_ssh_known_hosts
+  changed_when: false
+  failed_when: false
+
+- name: Write the pinned AI host known_hosts file
+  ansible.builtin.copy:
+    dest: "{{ itsm_controlplane_ai_host_ssh_known_hosts }}"
+    content: "{{ itsm_controlplane_exec_ssh_known_hosts.stdout }}"
+    owner: itsm-controlplane
+    group: itsm-controlplane
+    mode: "0644"
+  when: itsm_exec_ssh_known_hosts.stdout is defined and itsm_exec_ssh_known_hosts.stdout | length > 0
+
 - name: Render runtime environment file (tmpfs, never logged)
   ansible.builtin.template:
     src: agentic-itsm.env.j2

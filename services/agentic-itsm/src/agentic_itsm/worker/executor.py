@@ -21,6 +21,16 @@ from agentic_itsm.db.repository import (
 
 logger = logging.getLogger("agentic_itsm.executor")
 
+# SSH options applied to every remote remediation call. BatchMode=yes prevents
+# interactive password prompts, ConnectTimeout=10 bounds the call, and the
+# host key is either pinned via known_hosts or accepted on first use.
+SSH_OPTIONS: list[str] = [
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectTimeout=10",
+]
+
 # Systemd units the executor is allowed to restart or reload. These are the same
 # operational units the verifier probes, so restarting them is a safe, audited
 # operational action rather than an arbitrary shell command.
@@ -56,6 +66,10 @@ class RemediationExecutor:
     def __init__(self, settings: Settings, repository: ITSMRepository) -> None:
         self._settings = settings
         self._repository = repository
+        self._ssh_target = settings.ai_host_ssh_target
+        self._ssh_key_path = settings.ai_host_ssh_key_path
+        self._ssh_known_hosts = settings.ai_host_ssh_known_hosts
+        self._use_remote = bool(self._ssh_target)
 
     async def execute(
         self,
@@ -123,14 +137,58 @@ class RemediationExecutor:
 
     # ------------------------------------------------------------------ actions
 
-    def _restart_unit(self, unit: str) -> None:
-        """Restart an allowlisted systemd unit (no shell=True)."""
-        completed = subprocess.run(
-            ["systemctl", "restart", unit],
+    def _ssh_command(self, action: str, unit: str) -> list[str]:
+        """Build the SSH command used to run an allowlisted systemctl action.
+
+        Connects as the locked-down ``itsm-exec`` user on ``AI_HOST_SSH_TARGET``
+        and runs ``sudo systemctl <action> <unit>``. ``sudo`` is restricted by
+        ``/etc/sudoers.d/itsm-exec`` on the AI host to the exact allowlisted
+        units/actions, so the SSH key never holds broad root privileges.
+
+        Never uses ``shell=True``: every argument is passed as a separate list
+        element and the unit name has already been regex/allowlist validated.
+        """
+        ssh_args: list[str] = [
+            "ssh",
+        ]
+        ssh_args.extend(SSH_OPTIONS)
+        if self._ssh_known_hosts:
+            ssh_args.extend(["-o", "UserKnownHostsFile=" + self._ssh_known_hosts])
+            ssh_args.extend(["-o", "StrictHostKeyChecking=yes"])
+        else:
+            ssh_args.extend(["-o", "StrictHostKeyChecking=accept-new"])
+        if self._ssh_key_path:
+            ssh_args.extend(["-i", self._ssh_key_path])
+        # The itsm-exec user is not root; sudo performs the allowlisted action.
+        remote_cmd = ["sudo", "systemctl", action, unit]
+        target = self._ssh_target
+        if target is None:
+            raise ValueError("AI_HOST_SSH_TARGET is not set; cannot run remote remediation")
+        return ssh_args + [target] + remote_cmd
+
+    def _run_systemctl(self, action: str, unit: str) -> subprocess.CompletedProcess[str]:
+        """Run ``systemctl <action> <unit>`` locally or over SSH (no shell=True)."""
+        if self._use_remote:
+            cmd = self._ssh_command(action, unit)
+            logger.info(
+                "remote %s %s via ssh %s",
+                action,
+                unit,
+                self._ssh_target,
+            )
+        else:
+            cmd = ["systemctl", action, unit]
+            logger.info("local %s %s", action, unit)
+        return subprocess.run(
+            cmd,
             capture_output=True,
             text=True,
             timeout=60,
         )
+
+    def _restart_unit(self, unit: str) -> None:
+        """Restart an allowlisted systemd unit (no shell=True)."""
+        completed = self._run_systemctl("restart", unit)
         if completed.returncode != 0:
             logger.warning(
                 "systemctl restart %s failed rc=%s stderr=%s",
@@ -146,12 +204,7 @@ class RemediationExecutor:
         state without dropping in-flight work. This reuses the repo's existing
         safe mechanism rather than inventing a raw shell command.
         """
-        completed = subprocess.run(
-            ["systemctl", "reload", unit],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
+        completed = self._run_systemctl("reload", unit)
         if completed.returncode != 0:
             logger.warning(
                 "systemctl reload %s failed rc=%s stderr=%s",

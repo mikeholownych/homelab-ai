@@ -99,3 +99,85 @@
         - always
   roles:
     - role: itsm_controlplane
+
+- name: Provision the locked-down itsm-exec remote-execution user on ai-5820-01
+  hosts: ai-5820-01
+  gather_facts: true
+  become: true
+  tags:
+    - itsm
+    - controlplane
+    - itsm_remote_executor
+  pre_tasks:
+    - name: Read the itsm-exec public key from the control plane host
+      ansible.builtin.command: cat /etc/agentic-itsm/itsm-exec_id_ed25519.pub
+      delegate_to: itsm-pg-01
+      become: true
+      register: itsm_exec_pubkey_cmd
+      changed_when: false
+      failed_when: itsm_exec_pubkey_cmd.rc != 0
+
+    - name: Set itsm-exec public key fact
+      ansible.builtin.set_fact:
+        itsm_exec_pubkey: "{{ itsm_exec_pubkey_cmd.stdout }}"
+
+  tasks:
+    - name: Ensure the itsm-exec system user exists
+      ansible.builtin.user:
+        name: itsm-exec
+        system: true
+        shell: /usr/sbin/nologin
+        create_home: true
+        home: /home/itsm-exec
+
+    - name: Ensure itsm-exec .ssh directory exists
+      ansible.builtin.file:
+        path: /home/itsm-exec/.ssh
+        owner: itsm-exec
+        group: itsm-exec
+        mode: "0700"
+        state: directory
+
+    - name: Install itsm-exec authorized keys pinned to 10.0.8.60
+      ansible.posix.authorized_key:
+        user: itsm-exec
+        key: 'from="10.0.8.60" {{ itsm_exec_pubkey }}'
+        state: present
+        exclusive: true
+        manage_dir: false
+
+    - name: Secure itsm-exec authorized_keys
+      ansible.builtin.file:
+        path: /home/itsm-exec/.ssh/authorized_keys
+        owner: itsm-exec
+        group: itsm-exec
+        mode: "0600"
+        state: file
+
+    - name: Install release_owned_drains.py on ai-5820-01
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../roles/orchestrator_gateway/files/release_owned_drains.py"
+        dest: /usr/local/bin/release_owned_drains.py
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install least-privilege sudoers drop-in for itsm-exec
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/itsm-exec
+        owner: root
+        group: root
+        mode: "0440"
+        content: |
+          # itsm-exec: locked-down remote remediation user (agentic-itsm).
+          # Only NOPASSWD execution of allowlisted systemctl actions and the
+          # release_owned_drains.py hook; no general shell, no root login.
+          itsm-exec ALL=(ALL) NOPASSWD: \
+            /usr/bin/systemctl restart aihost-llama-gpu0.service, \
+            /usr/bin/systemctl restart aihost-strata-worker.service, \
+            /usr/bin/systemctl restart aihost-orchestrator-gateway.service, \
+            /usr/bin/systemctl reload aihost-llama-gpu0.service, \
+            /usr/bin/systemctl reload aihost-strata-worker.service, \
+            /usr/bin/systemctl reload aihost-orchestrator-gateway.service, \
+            /usr/bin/python3 /usr/local/bin/release_owned_drains.py
+        validate: /usr/sbin/visudo -csf %s
