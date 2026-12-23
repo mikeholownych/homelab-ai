@@ -166,6 +166,7 @@ DASHBOARD_TEMPLATES = (
     "observability-stack-health",
     "aihost-slo-executive",
     "aihost-security-compliance",
+    "agentic-itsm",
 )
 DASHBOARD_UIDS = {
     "aihost-host-overview": "aihost-appliance-telemetry",
@@ -174,6 +175,7 @@ DASHBOARD_UIDS = {
     "observability-stack-health": "observability-stack-health",
     "aihost-slo-executive": "aihost-slo-executive",
     "aihost-security-compliance": "aihost-security-compliance",
+    "agentic-itsm": "agentic-itsm",
 }
 ALLOWED_DATASOURCE_UIDS = {"${DS_PROMETHEUS}", "loki", "tempo"}
 SPLIT_SCRAPE_PREFIXES = (
@@ -229,6 +231,7 @@ def test_dashboard_templating_variables_are_used_where_declared():
         "observability-stack-health": ["DS_PROMETHEUS"],
         "aihost-slo-executive": ["DS_PROMETHEUS", "instance"],
         "aihost-security-compliance": ["DS_PROMETHEUS", "instance"],
+        "agentic-itsm": ["DS_PROMETHEUS"],
     }
     for name in DASHBOARD_TEMPLATES:
         board = _template_board(name)

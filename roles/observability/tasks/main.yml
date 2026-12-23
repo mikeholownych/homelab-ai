@@ -601,6 +601,7 @@
     - observability-stack-health.json
     - aihost-slo-executive.json
     - aihost-security-compliance.json
+    - agentic-itsm.json
   when:
     - observability_install_enabled | bool
     - observability_stack_status == 'commissioned'

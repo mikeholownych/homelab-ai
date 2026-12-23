@@ -26,6 +26,7 @@ COMMITTED = (
     "observability-stack-health",
     "aihost-slo-executive",
     "aihost-security-compliance",
+    "agentic-itsm",
 )
 
 
