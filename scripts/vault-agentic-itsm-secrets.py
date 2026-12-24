@@ -13,7 +13,6 @@ No secret value is ever printed to stdout or logs.
 from __future__ import annotations
 
 import json
-import os
 import ssl
 import stat
 import sys
@@ -24,7 +23,7 @@ from pathlib import Path
 
 VAULT_ADDR = "https://10.0.8.254:8200"
 CA_CERT = Path("/etc/aihost/vault-ca.crt")
-KV_PATH = "secret/local-ai/services/agentic-itsm"
+KV_PATH = "local-ai/services/agentic-itsm"
 POLICY_NAME = "t5820-agentic-itsm"
 APPROLE_NAME = "t5820-agentic-itsm"
 
@@ -39,6 +38,7 @@ REQUIRED_KEYS = [
     "ITSM_PG_APP_PASSWORD",
     "ITSM_JWT_SECRET",
     "ITSM_WEBHOOK_BEARER_TOKEN",
+    "LLM_BEARER_TOKEN",
     "CONSOLE_PASSWORD_HASH",
     "CONSOLE_SESSION_SECRET",
     "CONSOLE_ADMIN_USERNAME",
@@ -99,10 +99,19 @@ def ensure_approle(vault: Vault) -> None:
 
 
 def write_secrets(vault: Vault, values: dict[str, str]) -> None:
-    missing = [k for k in REQUIRED_KEYS if k not in values]
-    if missing:
-        raise VaultError(f"Missing required secret keys: {missing}")
-    payload = {"data": {k: values[k] for k in REQUIRED_KEYS}}
+    if "LLM_BEARER_TOKEN" not in values or not values["LLM_BEARER_TOKEN"]:
+        raise VaultError("Missing required secret key: LLM_BEARER_TOKEN")
+    # Read-modify-write: preserve any existing keys in the KV secret and add
+    # (or refresh) the supplied values, so LLM_BEARER_TOKEN can be added
+    # without clobbering the other keys already stored there.
+    _, existing = vault.request("GET", f"secret/data/{KV_PATH}", allow_missing=True)
+    merged: dict[str, str] = {}
+    if isinstance(existing.get("data"), dict):
+        inner = existing["data"].get("data", {})
+        if isinstance(inner, dict):
+            merged.update({k: str(v) for k, v in inner.items()})
+    merged.update(values)
+    payload = {"data": merged}
     vault.request("POST", f"secret/data/{KV_PATH}", payload)
 
 

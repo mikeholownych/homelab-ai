@@ -4,14 +4,16 @@
     that:
       - itsm_controlplane_jwt_secret | length > 0
       - itsm_controlplane_webhook_bearer_token | length > 0
+      - itsm_controlplane_llm_bearer_token | length > 0
       - itsm_controlplane_pg_app_password | length > 0
       - itsm_controlplane_console_password_hash | length > 0
       - itsm_controlplane_console_session_secret | length > 0
     fail_msg: >-
-      Set ITSM_JWT_SECRET, ITSM_WEBHOOK_BEARER_TOKEN, ITSM_PG_APP_PASSWORD,
-      CONSOLE_PASSWORD_HASH and CONSOLE_SESSION_SECRET via Vault
+      Set ITSM_JWT_SECRET, ITSM_WEBHOOK_BEARER_TOKEN, LLM_BEARER_TOKEN,
+      ITSM_PG_APP_PASSWORD, CONSOLE_PASSWORD_HASH and CONSOLE_SESSION_SECRET via Vault
       (secret/local-ai/services/agentic-itsm) or in the operator environment
       before running this playbook. Never commit secrets.
+  no_log: true
   tags:
     - itsm_controlplane_preflight
     - always

@@ -20,6 +20,7 @@
     vault_integration_secret_id_credential_filename: "vault-secret-id"
     itsm_controlplane_jwt_secret: "{{ lookup('env', 'ITSM_JWT_SECRET') | default('', true) }}"
     itsm_controlplane_webhook_bearer_token: "{{ lookup('env', 'ITSM_WEBHOOK_BEARER_TOKEN') | default('', true) }}"
+    itsm_controlplane_llm_bearer_token: "{{ lookup('env', 'ITSM_LLM_BEARER_TOKEN') | default('', true) }}"
     itsm_controlplane_pg_app_password: "{{ lookup('env', 'ITSM_PG_APP_PASSWORD') | default('', true) }}"
     itsm_controlplane_console_password_hash: "{{ lookup('env', 'CONSOLE_PASSWORD_HASH') | default('', true) }}"
     itsm_controlplane_console_session_secret: "{{ lookup('env', 'CONSOLE_SESSION_SECRET') | default('', true) }}"
@@ -56,6 +57,7 @@
         vault_integration_required_secret_keys:
           - ITSM_JWT_SECRET
           - ITSM_WEBHOOK_BEARER_TOKEN
+          - LLM_BEARER_TOKEN
           - ITSM_PG_APP_PASSWORD
           - CONSOLE_PASSWORD_HASH
           - CONSOLE_SESSION_SECRET
@@ -71,6 +73,7 @@
       ansible.builtin.set_fact:
         itsm_controlplane_jwt_secret: "{{ vault_integration_secret.ITSM_JWT_SECRET }}"
         itsm_controlplane_webhook_bearer_token: "{{ vault_integration_secret.ITSM_WEBHOOK_BEARER_TOKEN }}"
+        itsm_controlplane_llm_bearer_token: "{{ vault_integration_secret.LLM_BEARER_TOKEN }}"
         itsm_controlplane_pg_app_password: "{{ vault_integration_secret.ITSM_PG_APP_PASSWORD }}"
         itsm_controlplane_console_password_hash: "{{ vault_integration_secret.CONSOLE_PASSWORD_HASH }}"
         itsm_controlplane_console_session_secret: "{{ vault_integration_secret.CONSOLE_SESSION_SECRET }}"
@@ -86,13 +89,14 @@
         that:
           - itsm_controlplane_jwt_secret | length > 0
           - itsm_controlplane_webhook_bearer_token | length > 0
+          - itsm_controlplane_llm_bearer_token | length > 0
           - itsm_controlplane_pg_app_password | length > 0
           - itsm_controlplane_console_password_hash | length > 0
           - itsm_controlplane_console_session_secret | length > 0
         fail_msg: >-
-          Set ITSM_JWT_SECRET, ITSM_WEBHOOK_BEARER_TOKEN, ITSM_PG_APP_PASSWORD,
-          CONSOLE_PASSWORD_HASH and CONSOLE_SESSION_SECRET via Vault
-          (secret/local-ai/services/agentic-itsm) or in the environment before
+          Set ITSM_JWT_SECRET, ITSM_WEBHOOK_BEARER_TOKEN, LLM_BEARER_TOKEN,
+          ITSM_PG_APP_PASSWORD, CONSOLE_PASSWORD_HASH and CONSOLE_SESSION_SECRET
+          via Vault (secret/local-ai/services/agentic-itsm) or in the environment before
           running this playbook. Never commit secrets.
       tags:
         - itsm_controlplane_preflight
