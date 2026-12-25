@@ -318,7 +318,7 @@ strata_worker_retired_unit_files: [/etc/systemd/system/aihost-llama-worker2.serv
 # topology (OS tuning, single-vLLM unit). Re-enable only after (a) a snapshot is deployed, and
 # (b) reconcile/validate target playbooks/inference.yml and a validate play that matches this topology.
 scheduled_ansible_reconcile_enabled: false
-scheduled_ansible_validate_enabled: false
+scheduled_ansible_validate_enabled: true
 # Retire the legacy vLLM worker1 unit on this inference host so it never re-enters a
 # failed state on boot. Handled by the inference_origin worker-cleanup role (site.yml).
 inference_origin_retire_onhost_tools: true
@@ -385,7 +385,6 @@ inference_policy_reserved_port_ranges:
 inference_policy_remote_gateway_port: 8443
 inference_policy_gateway_client_cidrs: [10.0.8.95/32, 10.0.8.6/32, 10.0.8.2/32]
 inference_policy_enabled: true
-inference_origin_retire_onhost_tools: true
 orchestrator_gateway_auto_context_limit: 131072
 orchestrator_gateway_release_id: t5820-gateway-sha256-b3b699f924e4fb9751938f899c66a3b02c5d9d01e2e62b6382e32ab46bba0b3e
 orchestrator_gateway_release_dir: >-
