@@ -11,7 +11,7 @@ import time
 from collections import OrderedDict
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Iterable
 
 from .clients import Client
 from .health import engine_stats_fresh

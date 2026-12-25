@@ -426,7 +426,6 @@ hosts:
     capabilities: {}
     features:
       itsm_postgres: true
-      observability: false
 engines:
   llama.cpp-sycl:
     lifecycle: active

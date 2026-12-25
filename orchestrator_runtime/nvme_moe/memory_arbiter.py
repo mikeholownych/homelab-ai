@@ -7,10 +7,11 @@ pressure reclaim, active lease refcounting, and count-decay / LRU / LFU eviction
 
 from __future__ import annotations
 
+import os
 import re
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 

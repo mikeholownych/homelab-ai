@@ -462,12 +462,12 @@ def remediate(row: dict, path: Path, execute: Callable, health: Callable, *,
     record("reserved")
     try:
         execute(host, verb, unit)
-    except Exception:  # noqa: BLE001 - defensive blind except is intentional
+    except Exception:
         _clear_active(state, uid)
         return record("failed")
     try:
         entry["post_health_status"] = int(health(host))
-    except Exception:  # noqa: BLE001 - defensive blind except is intentional
+    except Exception:
         _clear_active(state, uid)
         return record("health_unavailable")
     finally:

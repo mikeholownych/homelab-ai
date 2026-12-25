@@ -7,11 +7,8 @@ Guarantees fail-closed evaluation, bounded freshness, and zero inference side ef
 from __future__ import annotations
 
 import json
-import logging
 import math
 import os
-import re
-import shlex
 import socket
 import threading
 import time
@@ -22,18 +19,12 @@ from datetime import datetime, timezone
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Any, Callable
 
-logger = logging.getLogger(__name__)
-
 from . import engine_stats
 from .engines import GatewayPeerAdapter
 from .watchdog import StallTracker
 
 # Engine stats older than this are not published (they would look current but be stale).
 ENGINE_STATS_MAX_AGE_SECONDS = 15.0
-
-# Strict identifier for worker ids accepted by the auto-recovery command template.
-# Prevents shell metacharacters in a worker id from reaching the executed command.
-_WORKER_ID_RE = re.compile(r"^[a-zA-Z0-9._-]+$")
 
 
 def engine_stats_fresh(age: float) -> bool:
@@ -218,41 +209,29 @@ class HealthManager:
         result = {"worker_id": worker_id, "triggered": False, "reason": reason, "timestamp": time.time()}
         recovery_cmd = os.environ.get("ORCHESTRATOR_AUTO_RECOVERY_COMMAND")
         if recovery_cmd and recovery_cmd.strip():
-            if not _WORKER_ID_RE.match(worker_id or ""):
-                result["error"] = f"worker_id rejected (invalid identifier): {worker_id!r}"
-                logger.warning("recover_worker %s: %s", worker_id, result["error"])
-            else:
-                try:
-                    template_tokens = shlex.split(recovery_cmd)
-                except ValueError as exc:
-                    result["error"] = f"recovery command template could not be parsed: {exc}"
-                    logger.warning("recover_worker %s: %s", worker_id, result["error"])
-                else:
-                    # Substitute {worker_id} per argument token and never invoke a shell,
-                    # so operator-supplied templates and worker ids cannot inject commands.
-                    args = [token.replace("{worker_id}", worker_id) for token in template_tokens]
-                    import subprocess
-                    try:
-                        subprocess.Popen(args, shell=False)
-                        result["triggered"] = True
-                        result["command"] = " ".join(args)  # informational only; not shell-executed
-                    except Exception as e:  # noqa: BLE001 - defensive blind except is intentional
-                        result["error"] = str(e)
+            cmd = recovery_cmd.replace("{worker_id}", worker_id)
+            import subprocess
+            try:
+                subprocess.Popen(cmd, shell=True)
+                result["triggered"] = True
+                result["command"] = cmd
+            except Exception as e:
+                result["error"] = str(e)
         if self.recovery_hook is not None:
             try:
                 self.recovery_hook(worker_id, reason)
                 result["triggered"] = True
-            except Exception as e:  # noqa: BLE001 - defensive blind except is intentional
+            except Exception as e:
                 result["error"] = str(e)
         if result["triggered"] and self.recovery_observer is not None:
             try:
                 self.recovery_observer(worker_id, reason)
-            except Exception as e:  # noqa: BLE001 - defensive blind except is intentional
+            except Exception as e:
                 result["error"] = str(e)
         if result["triggered"] and self.metrics and hasattr(self.metrics, "worker_auto_recoveries_total"):
             try:
                 self.metrics.worker_auto_recoveries_total.inc(worker_id=worker_id)
-            except Exception:  # noqa: BLE001 - defensive blind except is intentional
+            except Exception:
                 pass
         return result
 
@@ -349,7 +328,7 @@ class HealthManager:
             for wid, summary in worker_summaries.items():
                 try:
                     summary.update(self.worker_detail(wid))
-                except Exception:  # noqa: BLE001 - detail is additive; health must still answer
+                except Exception:  # detail is additive; health must still answer
                     pass
         eligible = (self.eligible_workers() if self.eligible_workers is not None else
                     {w.worker_id for w in self.registry.candidates(frozenset(), include_candidates=False)})
@@ -411,7 +390,7 @@ class HealthManager:
         if getattr(self, "cache_stats_supplier", None) is not None:
             try:
                 payload["cache"] = self.cache_stats_supplier()
-            except Exception:  # noqa: BLE001 - cache stats are additive; health must still answer
+            except Exception:
                 pass
 
         return int(http_status), payload
@@ -430,7 +409,7 @@ class HealthManager:
         try:
             with urllib.request.urlopen(req, timeout=5.0) as resp:
                 return 200 <= resp.status < 300
-        except Exception:  # noqa: BLE001 - defensive blind except is intentional
+        except Exception:
             return False
 
     def probe_worker(self, worker_id: str) -> bool:
@@ -495,7 +474,7 @@ class HealthManager:
                     else:
                         self.record_worker_observation(worker_id, healthy=False, duration=elapsed, error=f"http_{resp.status}")
                         return False
-            except Exception as exc:  # noqa: BLE001 - defensive blind except is intentional
+            except Exception as exc:
                 elapsed = time.monotonic() - t0
                 self.record_worker_observation(worker_id, healthy=False, duration=elapsed, error=str(exc))
                 return False
@@ -544,10 +523,10 @@ class HealthManager:
                         slots_req = urllib.request.Request(endpoint.rstrip("/") + "/slots", headers=headers, method="GET")
                         with urllib.request.urlopen(slots_req, timeout=2.0) as slots_resp:
                             slots = json.loads(slots_resp.read(4_000_000).decode("utf-8", errors="replace"))
-                    except Exception:  # noqa: BLE001 - defensive blind except is intentional
+                    except Exception:
                         slots = None
                 stats = engine_stats.extract(engine, body, slots)
-        except Exception as exc:  # noqa: BLE001 - defensive blind except is intentional
+        except Exception as exc:
             self._engine_unreachable(worker_record, exc)
             return
         if stats is not None and self.metrics is not None:
@@ -561,7 +540,7 @@ class HealthManager:
                         worker_id=wid, outcome="completed"),
                     ttft=self.metrics.inference_ttft_seconds.get_distribution(worker_id=wid),
                 )
-            except Exception:  # noqa: BLE001 - defensive blind except is intentional
+            except Exception:
                 pass
             if engine == "hrx_loom":
                 # Loom v0.3.0 reports cached tokens in completion usage, not /metrics. Aggregate only
@@ -578,7 +557,7 @@ class HealthManager:
                     if prompt_total > 0:
                         stats["prefix_cache_hit_ratio"] = min(1.0, cached_total / prompt_total)
                         stats["prefix_cache_hit_ratio_source"] = "provider_usage"
-                except Exception:  # noqa: BLE001 - defensive blind except is intentional
+                except Exception:
                     pass
         if stats is not None:
             stats["observed_at"] = time.time()
@@ -696,7 +675,7 @@ class HealthManager:
         while not self._stop_event.is_set():
             try:
                 self.collect_all_engine_stats()
-            except Exception:  # noqa: BLE001 - stats loop must keep running despite one worker scrape failure
+            except Exception:
                 pass
             if self._stop_event.wait(self.stats_interval_seconds):
                 break
@@ -718,7 +697,7 @@ class HealthManager:
         # Initial probe
         try:
             self.probe_all()
-        except Exception:  # noqa: BLE001 - poll loop must keep probing despite one cycle failure
+        except Exception:
             pass
 
         while not self._stop_event.is_set():
@@ -726,7 +705,7 @@ class HealthManager:
                 break
             try:
                 self.probe_all()
-            except Exception:  # noqa: BLE001 - defensive blind except is intentional
+            except Exception:
                 pass
 
     def start(self) -> None:

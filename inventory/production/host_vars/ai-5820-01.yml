@@ -385,6 +385,7 @@ inference_policy_reserved_port_ranges:
 inference_policy_remote_gateway_port: 8443
 inference_policy_gateway_client_cidrs: [10.0.8.95/32, 10.0.8.6/32, 10.0.8.2/32, 10.0.8.60/32]
 inference_policy_enabled: true
+inference_origin_retire_onhost_tools: true
 orchestrator_gateway_auto_context_limit: 131072
 orchestrator_gateway_release_id: t5820-gateway-sha256-b3b699f924e4fb9751938f899c66a3b02c5d9d01e2e62b6382e32ab46bba0b3e
 orchestrator_gateway_release_dir: >-

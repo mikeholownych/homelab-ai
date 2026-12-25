@@ -14,7 +14,7 @@ import urllib.request
 import uuid
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Protocol
@@ -32,15 +32,10 @@ from . import failures
 from .tool_compression import compact_history
 # Preserve the original runtime import surface for adapters and callers.
 from .failover import ProviderError, can_failover
-from .session_affinity import _SessionTiers, _session_key, _affinity_key, _hash
-from .stream_adapter import (  # noqa: F401  # re-exported for orchestrator_gateway.asgi
-    InMemoryAdapter,
-    OpenAIProviderAdapter,
-    RequestCancelled,
-    StreamCancellation,
-    _unique_fields,
-)
-from .token_budget import (_conservative_prompt_estimate,
+from .session_affinity import _SessionTiers, _session_key, _affinity_key, _canonical, _hash
+from .stream_adapter import (InMemoryAdapter, OpenAIProviderAdapter, RequestCancelled,
+                             StreamCancellation, _unique_fields, normalize_reasoning_delta, reasoning_of)
+from .token_budget import (_AUTO_PIECES, _auto_prompt_estimate, _conservative_prompt_estimate,
                            _token_counts, _cached_prompt_tokens)
 from .smart_router import QualityModel
 from .clients import Client, ClientRegistry, QuotaExceeded, clamp_priority, effective_model_id
@@ -550,9 +545,6 @@ class OrchestratorRuntime:
         self.scheduling_mode = scheduling_mode or os.environ.get("ORCHESTRATOR_SCHEDULING_MODE", "CONFIGURATION_B_PLUS")
         # Whole-response wait for non-streamed upstream calls. Long agent turns (large prefill plus
         # a long completion at tens of tokens/s) routinely exceed a minute, so the default is generous.
-        # Because a dispatch slot (ORCHESTRATOR_HTTP_DISPATCH_LIMIT) is held for the whole wait, an
-        # upstream timeout larger than the dispatch concurrency allows can exhaust admission capacity;
-        # size ORCHESTRATOR_UPSTREAM_TIMEOUT_SECONDS together with ORCHESTRATOR_HTTP_DISPATCH_LIMIT.
         self.upstream_timeout = float(os.environ.get("ORCHESTRATOR_UPSTREAM_TIMEOUT_SECONDS", "600"))
         self.health = health or HealthManager(self.registry, self.adapters, self.metrics, scheduling_mode=self.scheduling_mode)
         self.prompt_policy = prompt_policy or os.environ.get("ORCHESTRATOR_PROMPT_POLICY", "hash")
@@ -582,18 +574,18 @@ class OrchestratorRuntime:
                 if hasattr(self.metrics, "streaming_slow_consumer_disconnects_total"):
                     try:
                         self.metrics.streaming_slow_consumer_disconnects_total.inc(0, worker_id=wid)
-                    except Exception:  # noqa: BLE001 - best-effort metric init must not fail worker registration
+                    except Exception:
                         pass
             for m in filter(None, {model, record.get("model_id"), record.get("public_model_id")}):
                 if hasattr(self.metrics, "gateway_cache_hits_total"):
                     try:
                         self.metrics.gateway_cache_hits_total.inc(0, model=m)
-                    except Exception:  # noqa: BLE001 - best-effort metric init must not fail worker registration
+                    except Exception:
                         pass
                 if hasattr(self.metrics, "gateway_cache_misses_total"):
                     try:
                         self.metrics.gateway_cache_misses_total.inc(0, model=m)
-                    except Exception:  # noqa: BLE001 - best-effort metric init must not fail worker registration
+                    except Exception:
                         pass
         if self.router is not None and hasattr(self.router, "route_table") and getattr(self.router.route_table, "pools", None):
             for pool_name in self.router.route_table.pools.keys():
@@ -674,7 +666,7 @@ class OrchestratorRuntime:
                         aliases_count=reloaded["aliases_count"],
                         clients_count=reloaded["clients_count"],
                     )
-                except Exception:  # noqa: BLE001 - defensive blind except is intentional
+                except Exception:
                     pass
 
             if hasattr(self.metrics, "gateway_config_reloads_total"):
@@ -980,7 +972,7 @@ class OrchestratorRuntime:
         except urllib.error.HTTPError as error:
             # 400/404 with --slot-save-path unset, or no saved file for this fingerprint yet: not an error worth failing a restart over.
             result = {"status": "unavailable", "worker_id": worker_id, "http_status": error.code}
-        except Exception as error:  # noqa: BLE001 - defensive blind except is intentional
+        except Exception as error:
             result = {"status": "failed", "worker_id": worker_id, "error": type(error).__name__}
         self.evidence.append(f"worker_slot_{action}", worker_id=worker_id, actor=actor, outcome=result["status"],
                              tokens=result.get("tokens"), bytes=result.get("bytes"))
@@ -1508,7 +1500,7 @@ class OrchestratorRuntime:
                     error_message="context_length_exceeded",
                     details={"context_length": reject.context_length, "available_completion": reject.available},
                 ))
-            except Exception:  # noqa: BLE001 - best-effort telemetry must not alter a client-facing rejection
+            except Exception:
                 pass
         return {
             "status": "rejected", "failure_class": "context_length_exceeded", "request_id": request_id, "http_status": 400,
@@ -1564,7 +1556,7 @@ class OrchestratorRuntime:
                              "effective_max_tokens": reject.effective_max_tokens,
                              "context_length": reject.context_length},
                 ))
-            except Exception:  # noqa: BLE001 - best-effort telemetry must not alter a client-facing rejection
+            except Exception:
                 pass
         return {
             "status": "rejected",
@@ -2665,7 +2657,7 @@ class OrchestratorRuntime:
                     timestamp=datetime.now(timezone.utc).isoformat(),
                     error_message=reason,
                 ))
-            except Exception:  # noqa: BLE001 - defensive blind except is intentional
+            except Exception:
                 pass
         if reason == "gateway_shutdown":
             return {"status": "unavailable", "failure_class": "gateway_restarting", "request_id": request_id,
@@ -2770,7 +2762,7 @@ class OrchestratorRuntime:
                         itl_provenance=None, duration_seconds=round(call_duration, 6),
                         timestamp=datetime.now(timezone.utc).isoformat(), error_message=message,
                     ))
-                except Exception:  # noqa: BLE001 - defensive blind except is intentional
+                except Exception:
                     pass
 
         try:
@@ -2783,7 +2775,7 @@ class OrchestratorRuntime:
                 sig = inspect.signature(adapter.complete)
                 if "trace_context" in sig.parameters or any(p.kind == p.VAR_KEYWORD for p in sig.parameters.values()):
                     adapter_kwargs["trace_context"] = child_trace
-            except Exception:  # noqa: BLE001 - defensive blind except is intentional
+            except Exception:
                 pass
 
             if deadline is not None:
@@ -2959,7 +2951,7 @@ class OrchestratorRuntime:
                         itl_provenance=None, duration_seconds=round(call_duration, 6),
                         timestamp=datetime.now(timezone.utc).isoformat(), error_message="timeout",
                     ))
-                except Exception:  # noqa: BLE001 - defensive blind except is intentional
+                except Exception:
                     pass
             if deadline is not None and time.monotonic() >= deadline - 0.05:
                 return self._cancelled(request_id, client_id, route["pool"], "deadline", queued=False)
@@ -3012,7 +3004,7 @@ class OrchestratorRuntime:
                             itl_provenance=None, duration_seconds=round(call_duration, 6),
                             timestamp=datetime.now(timezone.utc).isoformat(), error_message=str(message)[:200],
                         ))
-                    except Exception:  # noqa: BLE001 - defensive blind except is intentional
+                    except Exception:
                         pass
                 return {"status": "rejected", "failure_class": failure_class, "request_id": request_id, "message": str(message)[:1000]}
             release(False, distress=True)
@@ -3033,7 +3025,7 @@ class OrchestratorRuntime:
                 # Nothing was generated and nothing was sent to the client: a retry elsewhere is safe (R7).
                 return {"status": "retry", "failure_class": "pre_generation", "request_id": request_id}
             return {"status": "blocked", "failure_class": "provider", "request_id": request_id}
-        except Exception as error:  # noqa: BLE001 - defensive blind except is intentional
+        except Exception as error:
             call_duration = time.monotonic() - started
             if self.circuit_breakers is not None:
                 self.circuit_breakers.record_failure(
@@ -3348,7 +3340,7 @@ class OrchestratorRuntime:
                     duration_seconds=round(total_duration, 6),
                     timestamp=datetime.now(timezone.utc).isoformat(),
                 ))
-            except Exception:  # noqa: BLE001 - defensive blind except is intentional
+            except Exception:
                 pass  # Telemetry failure must never disrupt completion response
         headers = _completion_headers(plan, worker, route)
         headers["X-AIHost-Termination"] = termination + (";reasoning_budget_exhausted" if exhausted else "")
@@ -3511,7 +3503,7 @@ class OrchestratorRuntime:
         self.evidence.append("execution_authorized", task_id=task.task_id, tool_name=tool_name, arguments_hash=_hash(arguments))
         try:
             result = executor(tool_name, arguments)
-        except Exception as error:  # noqa: BLE001 - defensive blind except is intentional
+        except Exception as error:
             self.evidence.append("execution_failed", task_id=task.task_id, tool_name=tool_name, failure_class="execution", error=type(error).__name__)
             return {"status": "failed", "failure_class": "execution"}
         self.evidence.append("execution_verified", task_id=task.task_id, tool_name=tool_name, result_hash=_hash(result))

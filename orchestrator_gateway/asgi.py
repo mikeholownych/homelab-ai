@@ -10,16 +10,19 @@ from orchestrator_runtime.aiops import Correlator, public_incident
 import hmac
 import json
 import os
+import queue
 import concurrent.futures
 import socket
 import threading
 import time
+import urllib.parse
 import uuid
 from typing import Any, AsyncGenerator, Callable, Iterable
 
 from starlette.applications import Starlette
+from starlette.datastructures import Headers
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
+from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from starlette.routing import Route
 
 from orchestrator_runtime import OrchestratorRuntime
@@ -314,7 +317,7 @@ def create_asgi_gateway(
         }, headers={"X-Request-ID": req_id})
 
     async def handle_health(request: Request) -> Response:
-        _t0 = time.monotonic()
+        t0 = time.monotonic()
         req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
         client_host = request.client.host if request.client else "127.0.0.1"
         if is_origin_refused(request, "health"):
@@ -335,7 +338,7 @@ def create_asgi_gateway(
         return JSONResponse(status_code=status_code, content=payload, headers={"X-Request-ID": req_id})
 
     async def handle_metrics(request: Request) -> Response:
-        _t0 = time.monotonic()
+        t0 = time.monotonic()
         req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
         client_host = request.client.host if request.client else "127.0.0.1"
         if is_origin_refused(request, "metrics"):
@@ -355,7 +358,7 @@ def create_asgi_gateway(
         )
 
     async def handle_models(request: Request) -> Response:
-        _t0 = time.monotonic()
+        t0 = time.monotonic()
         req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
         client_host = request.client.host if request.client else "127.0.0.1"
         if is_origin_refused(request, "v1_models"):
@@ -370,7 +373,7 @@ def create_asgi_gateway(
         return JSONResponse(status_code=200, content={"object": "list", "data": models_view}, headers={"X-Request-ID": req_id})
 
     async def handle_routes(request: Request) -> Response:
-        _t0 = time.monotonic()
+        t0 = time.monotonic()
         req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
         client_host = request.client.host if request.client else "127.0.0.1"
         if is_origin_refused(request, "v1_routes"):
@@ -398,7 +401,7 @@ def create_asgi_gateway(
         )
 
     async def handle_tokenize(request: Request) -> Response:
-        _t0 = time.monotonic()
+        t0 = time.monotonic()
         req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
         client_host = request.client.host if request.client else "127.0.0.1"
         if is_origin_refused(request, "v1_tokenize"):
@@ -572,7 +575,7 @@ def create_asgi_gateway(
                         cache_headers=dict(request.headers),
                         cais_requirement=cais_requirement,
                     )
-                except Exception as err:  # noqa: BLE001 - defensive blind except is intentional
+                except Exception as err:
                     return {"status": "error", "error": str(err)}
 
             try:
@@ -838,7 +841,7 @@ def create_asgi_gateway(
         try:
             result = runtime.reload_config()
             return JSONResponse(status_code=200, content={"status": "ok", "reloaded": result}, headers={"X-Request-ID": req_id})
-        except Exception as err:  # noqa: BLE001 - defensive blind except is intentional
+        except Exception as err:
             return JSONResponse(status_code=400, content={"status": "error", "message": str(err)}, headers={"X-Request-ID": req_id})
 
     async def handle_admin_status(request: Request) -> Response:
