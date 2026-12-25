@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import socket
 import threading
 import time
@@ -25,6 +26,12 @@ from .watchdog import StallTracker
 
 # Engine stats older than this are not published (they would look current but be stale).
 ENGINE_STATS_MAX_AGE_SECONDS = 15.0
+
+# Worker ids accepted by configuration and WorkerRecord may contain dots, colons and
+# hyphens (e.g. rack:gpu0), but never shell metacharacters or whitespace. Recovery
+# substitutes the id into a command, so an id that carries metacharacters is rejected
+# before any process is launched.
+_WORKER_ID_RE = re.compile(r"^[A-Za-z0-9._:-]+$")
 
 
 def engine_stats_fresh(age: float) -> bool:
@@ -209,10 +216,15 @@ class HealthManager:
         result = {"worker_id": worker_id, "triggered": False, "reason": reason, "timestamp": time.time()}
         recovery_cmd = os.environ.get("ORCHESTRATOR_AUTO_RECOVERY_COMMAND")
         if recovery_cmd and recovery_cmd.strip():
+            # Reject worker ids carrying shell metacharacters before substitution so an
+            # id cannot inject commands through the recovery command.
+            if not _WORKER_ID_RE.match(worker_id or ""):
+                result["error"] = f"rejected: worker id {worker_id!r} is not a safe identifier"
+                return result
             cmd = recovery_cmd.replace("{worker_id}", worker_id)
             import subprocess
             try:
-                subprocess.Popen(cmd, shell=True)
+                subprocess.Popen(cmd.split(), shell=False)
                 result["triggered"] = True
                 result["command"] = cmd
             except Exception as e:

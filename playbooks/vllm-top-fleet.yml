@@ -81,16 +81,13 @@
           [Install]
           WantedBy=default.target
       register: unit
-    - name: Determine whether the fleet publisher needs a restart
-      ansible.builtin.set_fact:
-        fleet_publisher_needs_restart: "{{ publisher.changed or fleet_config.changed or unit.changed or pins.changed }}"
     - name: Enable fleet updates
       ansible.builtin.systemd_service:
         scope: user
         name: vllm-top-publisher.service
         enabled: true
         daemon_reload: "{{ unit.changed or fleet_config.changed }}"
-        state: "{{ 'restarted' if fleet_publisher_needs_restart else 'started' }}"
+        state: "{{ 'restarted' if publisher.changed or fleet_config.changed or unit.changed or pins.changed else 'started' }}"
       notify: Allow the first bounded collection and delivery to complete
   handlers:
     - name: Allow the first bounded collection and delivery to complete
