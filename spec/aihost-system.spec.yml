@@ -4,7 +4,7 @@ spec_revision: 2026-12-19.1
 status: active
 release_binding:
   baseline_commit: ba785876d661f49c1484ef8ecf65df66999969fe
-  release_manifest_digest: 07885365cf25d462f65183c661819f3c8a211333fbcb181b20eb70470c6ed192
+  release_manifest_digest: 5eaaa01356c9b0908be218fb47163c98f022bc27f0a83b8b7bc9d14980313b84
 platform_baseline:
   production_os: Ubuntu 26.04 LTS (Resolute Raccoon)
   platform_release: '26.04'
@@ -279,8 +279,8 @@ hosts:
       ray_enabled: false
       distributed_vllm_enabled: false
     gateway:
-      release_id: t5820-gateway-sha256-b3b699f924e4fb9751938f899c66a3b02c5d9d01e2e62b6382e32ab46bba0b3e
-      release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-b3b699f924e4fb9751938f899c66a3b02c5d9d01e2e62b6382e32ab46bba0b3e
+      release_id: t5820-gateway-sha256-7c9914b9ed027cf087dfb1518e664b1344c3c54e29455087a7d99a38d65c1305
+      release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-7c9914b9ed027cf087dfb1518e664b1344c3c54e29455087a7d99a38d65c1305
       local_port: 8010
       remote_host: 10.0.8.5
       remote_port: 8443
@@ -326,8 +326,8 @@ hosts:
       ray_enabled: false
       distributed_vllm_enabled: false
     gateway:
-      release_id: ms-s1-gateway-sha256-b3b699f924e4fb9751938f899c66a3b02c5d9d01e2e62b6382e32ab46bba0b3e
-      release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-b3b699f924e4fb9751938f899c66a3b02c5d9d01e2e62b6382e32ab46bba0b3e
+      release_id: ms-s1-gateway-sha256-7c9914b9ed027cf087dfb1518e664b1344c3c54e29455087a7d99a38d65c1305
+      release_dir: /var/lib/aihost/releases/ms-s1-gateway-sha256-7c9914b9ed027cf087dfb1518e664b1344c3c54e29455087a7d99a38d65c1305
       local_port: 8010
       remote_host: 10.0.8.6
       remote_port: 8443
