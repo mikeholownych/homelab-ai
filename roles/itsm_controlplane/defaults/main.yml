@@ -74,6 +74,9 @@ itsm_controlplane_pg_host: "127.0.0.1"
 itsm_controlplane_pg_port: 5432
 itsm_controlplane_pg_db: "itsm"
 itsm_controlplane_pg_app_user: "itsm_app"
+# CA bundle used to verify the PostgreSQL server certificate. Mounted to the
+# target host by the operator and injected via the systemd EnvironmentFile.
+itsm_controlplane_pg_ca_cert: "/etc/local-ai/itsm-pg-ca.crt"
 
 # Secrets sourced from Vault/tmpfs via the operator environment.
 itsm_controlplane_jwt_secret: "{{ lookup('env', 'ITSM_JWT_SECRET') | default('', true) }}"
