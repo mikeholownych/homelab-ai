@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Metrics, logs, traces, dashboards and alerts are generated as code, verified live, and recorded as release-bound evidence.",
   "claim_id": "EPQ-10",
-  "config_digest": "e3e63f4aab8c60351562fb2d38f0d502fb678bbedeff79d093858ed34fd7a2f3",
+  "config_digest": "96cbaf1a7738914467dc602560dc7433d2e1b7c2aea58c27c26657d547ea4495",
   "engine_digests": {
     "llama.cpp-sycl": "6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9",
     "strata": "bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915",
@@ -119,15 +119,15 @@
       "evidence_id": "EPQ-10-E14",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "c9241c1b7ee1d30a26bf99be348e1771791244a496dd75ea5d10a7e47f903360"
+      "sha256": "425150a99f7715d42f43e5c1494bf3e5ec3d5fa0746497bff421022d23546e27"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-10-E15",
-      "path": "evidence/releases/aihost-wave23-epq-reseal-sha256-c8b4d7acf1b5dcd93ebb9934c6608238b449e0fded8bfb6fb6f497f3ef73ee0f/release-manifest.json",
+      "path": "evidence/releases/aihost-release-sha256-c77c7cbb1e56f260cbabfc9484471b4896f2ff881c278628551f0747f8ad5ce5/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "15553875274b6a1074a14408e5618d4dc35ec77e33272b8f51f345ce4ff7fb02"
+      "sha256": "07509e139c203653976908ae58a3c56f932b71cf393257a8d511f9d5dc6e18d6"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -154,7 +154,7 @@
       "sha256": "8536d54e410f548c996860198f2b8e8be4f0d1944dfcee19d33248d978de5887"
     }
   ],
-  "evidence_digest": "0ee680772ba321419672218464498afc03b8490fb79a5775763aae5e309a389c",
+  "evidence_digest": "b9db6dfb066bf23062f9f07f69faf549e4f7c2d19cdea7a1d96738271e692fba",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2",
@@ -163,8 +163,8 @@
   "notes": "Release-bound VERIFIED after 2026-12-19 Loom 55 GiB envelope and vllm-top update; the L3 acceptance gate is satisfied by the listed current evidence. No blockers remain.",
   "release": {
     "version": "2026-12-19.1",
-    "commit": "bae2c826684c3ffa315e1e7b14eb9dc08e09e73c",
-    "release_manifest_digest": "7e89b1c28aa4a2621bdf18cdd9e772583c6fa9df262631c9942803d4868eb18b",
+    "commit": "dfde25eab74e624d5a47a8c38d4b5f6596aafe4e",
+    "release_manifest_digest": "07885365cf25d462f65183c661819f3c8a211333fbcb181b20eb70470c6ed192",
     "system_spec_digest": "a25a886f8175f5fdc120ea6a6c5712d82476e2cbf514a01fd426cccba6bbbcd8"
   },
   "requalification_triggers": [
@@ -234,7 +234,7 @@
     "exit_code": 0,
     "independent": true,
     "verifier": "make epq",
-    "verification_digest": "a0cb20846e5d578fb7d4d83fef73d9e570e798c2fb63ea7752defa44ef3a6a51"
+    "verification_digest": "d036842783a714416ac29512e6950b1c1130f7327e6636109b17e39e53e9df54"
   },
   "work_package": "EPQ-10"
 }

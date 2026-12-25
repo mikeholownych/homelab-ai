@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Change management gates deployment, rollout, rollback and recovery on signed provenance and assurance-case completeness.",
   "claim_id": "EPQ-14",
-  "config_digest": "e3e63f4aab8c60351562fb2d38f0d502fb678bbedeff79d093858ed34fd7a2f3",
+  "config_digest": "96cbaf1a7738914467dc602560dc7433d2e1b7c2aea58c27c26657d547ea4495",
   "engine_digests": {
     "llama.cpp-sycl": "6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9",
     "strata": "bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915",
@@ -71,7 +71,7 @@
       "evidence_id": "EPQ-14-E08",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "c9241c1b7ee1d30a26bf99be348e1771791244a496dd75ea5d10a7e47f903360"
+      "sha256": "425150a99f7715d42f43e5c1494bf3e5ec3d5fa0746497bff421022d23546e27"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -101,12 +101,12 @@
       "collected_at": "2026-12-18T00:00:00Z",
       "collector": "epq-wave4-evidence-bound",
       "evidence_id": "EPQ-14-E12",
-      "path": "evidence/releases/aihost-wave23-epq-reseal-sha256-c8b4d7acf1b5dcd93ebb9934c6608238b449e0fded8bfb6fb6f497f3ef73ee0f/release-manifest.json",
+      "path": "evidence/releases/aihost-release-sha256-c77c7cbb1e56f260cbabfc9484471b4896f2ff881c278628551f0747f8ad5ce5/release-manifest.json",
       "scope": "independent-review",
-      "sha256": "15553875274b6a1074a14408e5618d4dc35ec77e33272b8f51f345ce4ff7fb02"
+      "sha256": "07509e139c203653976908ae58a3c56f932b71cf393257a8d511f9d5dc6e18d6"
     }
   ],
-  "evidence_digest": "0c38bec386d0c41d8b67b91d618715f4f983bf584628b3c6de84ca98fcee37e1",
+  "evidence_digest": "a8597cc95b502e4501e25bfafbdf8da0f96353bbbdd986ffe025778e72469cd3",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2",
@@ -115,8 +115,8 @@
   "notes": "Release-bound VERIFIED after 2026-12-19 Loom 55 GiB envelope and vllm-top update; the L3 acceptance gate is satisfied by the listed current evidence. No blockers remain.",
   "release": {
     "version": "2026-12-19.1",
-    "commit": "bae2c826684c3ffa315e1e7b14eb9dc08e09e73c",
-    "release_manifest_digest": "7e89b1c28aa4a2621bdf18cdd9e772583c6fa9df262631c9942803d4868eb18b",
+    "commit": "dfde25eab74e624d5a47a8c38d4b5f6596aafe4e",
+    "release_manifest_digest": "07885365cf25d462f65183c661819f3c8a211333fbcb181b20eb70470c6ed192",
     "system_spec_digest": "a25a886f8175f5fdc120ea6a6c5712d82476e2cbf514a01fd426cccba6bbbcd8"
   },
   "requalification_triggers": [
@@ -184,7 +184,7 @@
     "exit_code": 0,
     "independent": true,
     "verifier": "make epq",
-    "verification_digest": "f3659d26123d2434874313854887fd9d045ab36ce687205b9c8970918d7baa8c"
+    "verification_digest": "37b571929e8314814eb5c1f7ff7752bd3f52413df177013fd5d9e2364ca1921d"
   },
   "work_package": "EPQ-14"
 }
