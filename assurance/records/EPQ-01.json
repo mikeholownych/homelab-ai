@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "A single machine-readable authoritative system specification defines hardware, hosts, engines, models, envelopes, routes, capabilities, security boundaries and unsupported configurations.",
   "claim_id": "EPQ-01",
-  "config_digest": "67d5b50bf6a8460ae9601f425a763d5efd9c64d8331ed11f70f90dc900c4ce8b",
+  "config_digest": "e3e63f4aab8c60351562fb2d38f0d502fb678bbedeff79d093858ed34fd7a2f3",
   "engine_digests": {
     "llama.cpp-sycl": "6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9",
     "strata": "bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915",
@@ -15,7 +15,7 @@
       "evidence_id": "EPQ-01-E01",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "d3b243992383aab6e5cbe5fd3488e177591614387388168006cf675b2f7f8b72"
+      "sha256": "c9241c1b7ee1d30a26bf99be348e1771791244a496dd75ea5d10a7e47f903360"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -58,7 +58,7 @@
       "sha256": "58a045c69d178703deb6f89c5e2ab24b53d6083c405122468b19c9d410e7da6e"
     }
   ],
-  "evidence_digest": "26745c8cf140548a4efc93becee752e1c3e76c32bd121cb6c00b01ee2ef3c6eb",
+  "evidence_digest": "0e468fbcf04f345f4731e13af6fcddb381d57ef3c9bf7f89cb2ce4b012ff6405",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2",
@@ -68,9 +68,8 @@
   "release": {
     "version": "2026-12-19.1",
     "commit": "bae2c826684c3ffa315e1e7b14eb9dc08e09e73c",
-    "release_manifest_digest": "863de19934b4db8fe5a823b921b3c9b7f33a69d11e799a323b1dd2d94ce7b8bd",
-    "system_spec_digest": "d3b243992383aab6e5cbe5fd3488e177591614387388168006cf675b2f7f8b72",
-    "config_digest": "0c6c582f0d8840f50dc37cb73e212a3c666554f23538533be795b8bd0a9dd454"
+    "release_manifest_digest": "7e89b1c28aa4a2621bdf18cdd9e772583c6fa9df262631c9942803d4868eb18b",
+    "system_spec_digest": "a25a886f8175f5fdc120ea6a6c5712d82476e2cbf514a01fd426cccba6bbbcd8"
   },
   "requalification_triggers": [
     {
@@ -137,7 +136,7 @@
     "exit_code": 0,
     "independent": true,
     "verifier": "make epq",
-    "verification_digest": "0aa06ffc017cb0637368020b9fe6caede8a64646d572a1ea4422ccb9a4d94da6"
+    "verification_digest": "bec0de82c20bc9006ef9460133230b2947603bb4a90e4c74b1e107c0556e4f56"
   },
   "work_package": "EPQ-01"
 }
