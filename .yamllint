@@ -9,7 +9,6 @@ ignore: |
   .worktrees/
   .claude/
   .ansible/
-  inventory/production/host_vars/ai-5820-01.yml
 
 rules:
   comments:
