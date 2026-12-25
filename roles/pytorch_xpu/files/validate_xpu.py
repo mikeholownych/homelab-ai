@@ -45,7 +45,7 @@ def validate(torch, expected_count, device_index=None):
                 "index": index, "xpu_ordinal": f"xpu:{index}", "name": props.name,
                 "memory_gib": round(props.total_memory / 1024**3, 3), "tensor_result": value,
             })
-    except Exception as exc:  # runtime boundary must be represented as structured evidence
+    except Exception as exc:  # runtime boundary must be represented as structured evidence  # noqa: BLE001 - defensive blind except is intentional
         result["error"] = str(exc)
         return result
     result["status"] = "PASS"

@@ -4,7 +4,7 @@
   slot2 <port>              POST /slots/0?action=restore (file a.bin) into a FRESH server, then the same prompt: TTFT and cached tokens
   router <port> <model>...  one tiny chat per listed router model in order, with wall time (load/swap latency shows up in the first request of each switch)
 """
-import json, os, sys, time, urllib.error, urllib.request
+import json, sys, time, urllib.error, urllib.request
 
 cmd, port, rest = sys.argv[1], sys.argv[2], sys.argv[3:]
 base = f"http://127.0.0.1:{port}"

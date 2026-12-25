@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 import time
 import urllib.error
 import urllib.request
@@ -31,7 +30,7 @@ def http_json(url: str, method: str, body: dict | None, api_key: str | None, tim
         raw = e.read().decode(errors="replace")
         try:
             payload = json.loads(raw)
-        except Exception:
+        except Exception:  # noqa: BLE001 - defensive blind except is intentional
             payload = raw
         return e.code, payload, time.perf_counter() - t0
     except Exception as e:  # noqa: BLE001

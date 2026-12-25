@@ -15,7 +15,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi import FastAPI
 
-from agentic_itsm.config import build_pool, load_settings
+import agentic_itsm.config as config_mod
+from agentic_itsm.config import load_settings
 from agentic_itsm.db.repository import ITSMRepository
 from agentic_itsm.ingress.webhooks import handle_alertmanager_webhook
 from agentic_itsm.mcp.server import MCPServer
@@ -41,7 +42,7 @@ def test_openapi_contract_matches_snapshot() -> None:
     mock_pool.pool = mock_pool
 
     with patch("agentic_itsm.config.build_pool", return_value=mock_pool):
-        pool = build_pool(settings)
+        pool = config_mod.build_pool(settings)
         repository = ITSMRepository(pool)
 
     # Build a FastAPI app with the same routes as the MCP Starlette app,

@@ -153,7 +153,7 @@ def preflight_init_handoff(handoff: Path) -> None:
                 temporary.unlink(missing_ok=True)
     except InitError:
         raise
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - defensive blind except is intentional
         raise InitError(
             f"Recovery handoff persistence preflight failed ({type(error).__name__})"
         ) from None
@@ -187,7 +187,7 @@ def initialize(address: str, ca_file: Path, vault_binary: str, handoff: Path, ru
             timeout=60,
         )
         record = json.loads(result.stdout)
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - defensive blind except is intentional
         raise InitError(f"Vault initialization did not complete cleanly ({type(error).__name__})") from None
     return persist_record(record, handoff)
 
@@ -211,6 +211,6 @@ def main() -> None:
 if __name__ == "__main__":
     try:
         main()
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - defensive blind except is intentional
         print(f"Vault initialization handoff failed safely: {error}", file=__import__("sys").stderr)
         raise SystemExit(1)

@@ -92,8 +92,8 @@ observability_vllm_recording_rules_enabled: false
 # template (shared with the monitoring role). Required so the rule template
 # renders standalone when the observability role is applied without the
 # monitoring role (e.g. the gateway_telemetry narrow-update playbook).
-monitoring_gpu_temp_warn_threshold_c: 75
-monitoring_gpu_temp_crit_threshold_c: 85
+observability_monitoring_gpu_temp_warn_threshold_c: 75
+observability_monitoring_gpu_temp_crit_threshold_c: 85
 
 # ---------------------------------------------------------------------------
 # Grafana OSS - dashboards over the VictoriaMetrics datasource.

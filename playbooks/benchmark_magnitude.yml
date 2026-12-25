@@ -1,0 +1,891 @@
+---
+# Lend BOTH T5820 GPUs to an mrig benchmark, then return them.
+#
+#   ansible-playbook playbooks/benchmark_magnitude.yml -e preflight_only=true # checks only, no outage
+#   ansible-playbook playbooks/benchmark_magnitude.yml                        # paired A/B (defaults below)
+#   ansible-playbook playbooks/benchmark_magnitude.yml -e magnitude_mode=step # one build (magnitude_candidate_rev)
+#   ansible-playbook playbooks/benchmark_magnitude.yml -e magnitude_mode=kl   # candidate vs base logits, with a control
+#   ansible-playbook playbooks/benchmark_magnitude.yml -e magnitude_mode=serve -e @targets.json
+#                                                      # current engines vs magnitude over HTTP
+#   ansible-playbook playbooks/benchmark_magnitude.yml -e restore_only=true   # after an interrupted run
+#
+# Hold: the host deployment lease (deployment_fence.py). While it is held, scheduled reconcile is skipped, the watchdog
+# recovery tick refuses this host, and aiops-remediate defers. It expires by itself after 7200 s, so it is never renewed
+# here and the benchmark is capped below it. MS-S1 is not held and its gateway workers are not drained.
+# Interrupts: Ansible skips `always` when the controller process is killed. A transient user timer therefore runs
+# `restore_only` after the lease has expired, from the state file this play writes.
+#
+# Prerequisite on the controller, for mrig's own ssh (~/.ssh/config):
+#   Host ai-5820-01
+#       HostName 10.0.8.5
+#       User mike
+- name: Benchmark magnitude on both T5820 GPUs
+  hosts: ai-5820-01
+  gather_facts: false
+  become: true
+  vars:
+    magnitude_mode: ab
+    magnitude_repo: "{{ lookup('ansible.builtin.env', 'HOME') }}/magnitude-rig"
+    magnitude_base_rev: 0db32981877ffe1b3c43e1a54e061568d1c84f7f
+    magnitude_candidate_rev: cdae2e08
+    magnitude_model: qwen3.6-35b-a3b:gguf:q4
+    magnitude_weight_cap: 12884901888  # bytes; "" skips the streamed cells
+    magnitude_tuning: own
+    magnitude_vram_slack_mib: ""  # applies to BOTH sides of an A/B
+    magnitude_max_runtime_s: 6000
+    # mrig voids a cell whose first tuning runs out of time (the served budget refused 30 of 42 units here).
+    # Searching afresh also stops a rerun from passing on choices stored by a voided run.
+    magnitude_tuning_budget_s: 1800
+    # defaults: every kernel runs its declared default and nothing is tuned, so no cell can be voided and the two
+    # builds compare like for like. search: tune afresh within the budget above.
+    magnitude_tuning_mode: defaults
+    # Sized for default tuning, where loading took about 17 min per job and each 8k prefill about 135 s: one base and
+    # one candidate job fit the runtime cap, three rounds of each do not. One round measures no between-round noise.
+    magnitude_rounds: 1
+    magnitude_prefill_samples: 2  # warm samples, after one cold
+    # kl: score base and candidate against a float32 reference of this template (built on the rig's CPU the first time,
+    # then cached). A short context keeps that build small.
+    magnitude_kl_template: repeat:8k  # the benchmark's template; 1k is too small for the head and probe
+    # A float32 reference cannot be built on an x86 MKL host: compare the builds directly (local override
+    # in magnitude_repo's instruments/kl.py). false needs a reference staged on the rig.
+    magnitude_kl_direct: true
+    # A line the candidate's harness writes to its job log once the new projection kernel is selected.
+    magnitude_expect_log: '"probe_8x16x16": ?"passed", ?"projection_kernel": ?"M8N16K16"'
+    restore_only: false
+    # false: mrig judges idleness only, and the results are thermally unqualified. Needs the local change to
+    # host/gate.py in magnitude_repo, because mrig on its own still judges every sensor the rig reports.
+    magnitude_temperature_gate: true
+    preflight_only: false  # checks and model download, then stop before the lease: no outage
+    cleanup_rig_artifacts: false
+
+    serve_targets: [llama, mag-ornith]
+    serve_sizes: "4000,16000,48000"
+    serve_reps: 2
+    serve_timeout_s: 2700  # per target, load included
+    serve_binary: /home/mike/magnitude-rig/inference/target/release/magnitude-engine
+    serve_specs:
+      llama: {copy_of: aihost-llama-gpu0.service, live_port: 8002, port: 18002, name: Ornith-1.5-35B-Q4_K_M}
+      strata:
+        copy_of: aihost-strata-worker.service
+        live_port: 8001
+        port: 18001
+        name: qwen3.8-flash-next-coder-iq1_m
+      mag-ornith:
+        port: 18003
+        name: Ornith-1.5-35B-Q4_K_M
+        models: [/var/lib/local-ai/models/gguf/ornith-1.5-35b-a3b/Ornith-1.5-35B-Q4_K_M.gguf]
+      mag-flashnext:
+        port: 18004
+        name: qwen3.8-flash-next-coder-iq1_m
+        models:
+          - /var/lib/local-ai/models/gguf/flashnext-gsq-coder/IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00001-of-00002.gguf
+          - /var/lib/local-ai/models/gguf/flashnext-gsq-coder/IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00002-of-00002.gguf
+
+    bench_lease_ttl: 7200
+    bench_purpose: >-
+      B65 8x16x16 benchmark
+      ({{ magnitude_mode }}{{
+      ', default tuning' if magnitude_tuning_mode == 'defaults' and magnitude_mode != 'kl' else '' }}{{
+      '' if magnitude_temperature_gate | bool else ', thermally unqualified' }})
+    # Every catalog file for this model is public. hf-hub otherwise sends the token cached in the rig account's
+    # ~/.cache/huggingface, and Hugging Face answers 401 to a stale one even for public repositories.
+    bench_rig_env:
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: "{{ lookup('env', 'HF_HUB_DISABLE_IMPLICIT_TOKEN') | default('1', true) }}"
+    bench_workers:
+      - {id: b0-live-ornith15-gpu0, unit: aihost-llama-gpu0.service}
+      - {id: b0-live-strata-deep-worker, unit: aihost-strata-worker.service}
+    bench_ids: "{{ bench_workers | map(attribute='id') | list }}"
+    # mrig's thermal gate needs the CPU package within 1.5 C for 60 s. These two wake it far more often than that:
+    # the publisher logs in to the rig over SSH about once a second, and the metrics job runs every minute.
+    # Both are paused for the benchmark, so fleet telemetry from the rig is stale until they are restored.
+    bench_quiet_host_timers: [aihost-metrics.timer]
+    bench_quiet_user_units: [vllm-top-publisher.service]
+    bench_state_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/.local/share/aihost/benchmark"
+    bench_state_file: "{{ bench_state_dir }}/state.json"
+    bench_log: "{{ bench_state_dir }}/mrig.log"
+    bench_candidate_record: >-
+      {{ lookup('ansible.builtin.env', 'HOME') }}/.local/share/aihost/reconcile/candidate/active.json
+    bench_hosts_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.magnitude/evaluation/hosts.json"
+    bench_results: "{{ magnitude_repo }}/inference/evaluation/results"
+    bench_deadman: aihost-benchmark-restore
+    fence_script: "{{ playbook_dir }}/../roles/reconcile_controller/files/deployment_fence.py"
+    gw_base: "https://{{ orchestrator_gateway_remote_host }}:{{ orchestrator_gateway_remote_port | default(8443) }}"
+    gw_headers:
+      Authorization: "Bearer {{ bench_token.content | b64decode | trim }}"
+    gw_health:
+      url: "{{ gw_base }}/health"
+    # mrig always runs from the controller's magnitude checkout.
+    mrig: "uv run --project inference/evaluation mrig"
+    mrig_env:
+      PATH: >-
+        {{ [lookup('ansible.builtin.env', 'HOME') ~ '/.local/bin',
+            lookup('ansible.builtin.env', 'HOME') ~ '/.cargo/bin',
+            lookup('ansible.builtin.env', 'PATH')] | join(':') }}
+      PYTHONUNBUFFERED: "1"
+
+  tasks:
+    - name: Refuse check mode
+      ansible.builtin.assert:
+        that: not ansible_check_mode
+
+    - name: Read the gateway admin credential
+      ansible.builtin.slurp:
+        src: >-
+          {{ orchestrator_gateway_clients_dir
+             | default('/etc/local-ai/orchestrator/clients') }}/ansible-admin.token
+      register: bench_token
+      no_log: true
+
+    - name: Run the benchmark, then always return the GPUs
+      block:
+        - name: Borrow the GPUs and benchmark
+          when: not restore_only | bool
+          block:
+            - name: Require a safe configuration
+              ansible.builtin.assert:
+                that:
+                  - magnitude_mode in ['ab', 'step', 'kl', 'serve']
+                  # Leaves 1200 s of the lease for drain and restore.
+                  - magnitude_max_runtime_s | int + 1200 <= bench_lease_ttl | int
+
+            - name: Look for an unrestored run and a candidate transaction record
+              ansible.builtin.stat:
+                path: "{{ item }}"
+              loop:
+                - "{{ bench_state_file }}"
+                - "{{ bench_candidate_record }}"
+              delegate_to: localhost
+              become: false
+              register: bench_records
+
+            - name: Refuse an unrestored run or an unresolved candidate transaction
+              ansible.builtin.assert:
+                that:
+                  - not bench_records.results[0].stat.exists
+                  # The record outlives its transaction; only a non-terminal phase is open.
+                  - >-
+                    not bench_records.results[1].stat.exists
+                    or (lookup('ansible.builtin.file', bench_candidate_record) | from_json).phase
+                    in ['restored_verified', 'baseline_rejected']
+                fail_msg: >-
+                  Unrestored benchmark state (run -e restore_only=true) or unresolved candidate
+                  transaction (recover it first).
+
+            - name: Require mrig's ssh alias and both revisions on the controller
+              ansible.builtin.command:
+                argv: "{{ item }}"
+                chdir: "{{ magnitude_repo }}"
+              loop:
+                - [ssh, -o, BatchMode=yes, "{{ inventory_hostname }}", "true"]
+                - [git, rev-parse, --verify, "{{ magnitude_base_rev }}^{commit}"]
+                - [git, rev-parse, --verify, "{{ magnitude_candidate_rev }}^{commit}"]
+              delegate_to: localhost
+              become: false
+              changed_when: false
+
+            - name: Create the rig's user bin directory
+              ansible.builtin.file:
+                path: .local/bin
+                state: directory
+                mode: "0755"
+              become: false
+
+            - name: Give the rig the uv that mrig needs
+              ansible.builtin.copy:
+                src: "{{ lookup('ansible.builtin.env', 'HOME') }}/.local/bin/uv"
+                dest: .local/bin/uv
+                mode: "0755"
+                force: false
+              become: false
+
+            - name: Set up the rig for mrig (idempotent)
+              ansible.builtin.command:
+                cmd: "{{ mrig }} setup {{ inventory_hostname }}"
+                chdir: "{{ magnitude_repo }}"
+              environment: "{{ mrig_env }}"
+              delegate_to: localhost
+              become: false
+              register: bench_setup
+              changed_when: false
+              failed_when: bench_setup.rc != 0 or 'not ready' in bench_setup.stdout
+
+            - name: Read the gateway view before changing anything
+              ansible.builtin.uri:
+                url: "{{ gw_health.url }}"
+                headers: "{{ gw_headers }}"
+                ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+                follow_redirects: none
+                use_proxy: false
+                status_code: [200, 503]
+              delegate_to: localhost
+              become: false
+              register: bench_before
+              no_log: true
+
+            - name: Require both workers healthy, admitted and owned by nobody else
+              ansible.builtin.assert:
+                that:
+                  - bench_before.json.workers[item].status == 'healthy'
+                  - bench_before.json.workers[item].drain.state == 'active'
+              loop: "{{ bench_ids }}"
+
+            - name: Require both worker units active
+              ansible.builtin.command:
+                argv: [systemctl, is-active, "{{ item.unit }}"]
+              loop: "{{ bench_workers }}"
+              changed_when: false
+
+            - name: Find the active on-host timers to pause
+              ansible.builtin.command:
+                argv: >-
+                  {{ ['systemctl', 'list-units', '--state=active', '--plain', '--no-legend', 'aihost-reconcile*.timer']
+                     + bench_quiet_host_timers }}
+              register: bench_host_timers
+              changed_when: false
+
+            - name: Require the local gate change before asking for no temperature gate
+              ansible.builtin.command:
+                argv:
+                  - grep
+                  - -q
+                  - local aihost override
+                  - "{{ magnitude_repo }}/inference/evaluation/rig/src/magnitude_rig/host/gate.py"
+              when: not magnitude_temperature_gate | bool
+              delegate_to: localhost
+              become: false
+              changed_when: false
+
+            - name: Find which controller units to pause
+              ansible.builtin.command:
+                argv: [systemctl, --user, show, --property=ActiveState, --value, "{{ item }}"]
+              loop: "{{ bench_quiet_user_units }}"
+              delegate_to: localhost
+              become: false
+              register: bench_user_units
+              changed_when: false
+
+            - name: Read the publisher unit's process
+              ansible.builtin.command:
+                argv: [systemctl, --user, show, --property=MainPID, --value, vllm-top-publisher.service]
+              delegate_to: localhost
+              become: false
+              register: bench_publisher
+              changed_when: false
+
+            - name: Look for publisher processes
+              ansible.builtin.command:
+                argv: [pgrep, -f, "[v]llm-top --cluster --publish"]
+              delegate_to: localhost
+              become: false
+              register: bench_publishers
+              changed_when: false
+              failed_when: bench_publishers.rc > 1
+
+            - name: Refuse to benchmark beside a stray publisher
+              ansible.builtin.assert:
+                that: bench_publishers.stdout_lines | difference([bench_publisher.stdout]) | length == 0
+                fail_msg: >-
+                  vllm-top publisher processes outside vllm-top-publisher.service would keep the CPU from settling.
+                  Stop these on the controller first:
+                  {{ bench_publishers.stdout_lines | difference([bench_publisher.stdout]) | join(' ') }}
+
+            - name: Fetch the benchmark model while the workers still serve
+              ansible.builtin.shell:
+                cmd: |
+                  set -eo pipefail
+                  cd "$HOME/.cache/magnitude-evaluation"
+                  built="checkouts/slot-*/target/release/magnitude-service-catalog-tool"
+                  tool=$(ls -t $built 2>/dev/null | head -1) || true
+                  if [ -z "$tool" ]; then
+                    echo "no built catalog tool yet: mrig will fetch the model during the outage"
+                    exit 0
+                  fi
+                  "./$tool" acquire --model {{ magnitude_model | quote }} \
+                    --model-store "$HOME/.magnitude/models" > /dev/null
+                  echo "model present"
+                executable: /bin/bash
+              environment: >-
+                {{ bench_rig_env
+                   | combine({'HF_HUB_CACHE': lookup('ansible.builtin.env', 'HOME') ~ '/.magnitude/models/hub'}) }}
+              become: false
+              async: 5400
+              poll: 30
+              register: bench_model
+              changed_when: true
+
+            - name: Show the model fetch result
+              ansible.builtin.debug:
+                var: bench_model.stdout_lines
+
+            - name: Build magnitude-engine while the workers still serve
+              when: magnitude_mode == 'serve'
+              ansible.builtin.command:
+                argv: [/home/mike/.cargo/bin/cargo, build, --release, -p, magnitude-engine-cli]
+                chdir: /home/mike/magnitude-rig/inference
+              become: false
+              async: 3600
+              poll: 30
+              changed_when: true
+
+            - name: Place the workload client on the rig
+              when: magnitude_mode == 'serve'
+              ansible.builtin.copy:
+                src: files/bench_openai.py
+                dest: /tmp/aihost-bench_openai.py
+                mode: "0644"
+              become: false
+
+            - name: Stop here when only checking prerequisites
+              ansible.builtin.meta: end_play
+              when: preflight_only | bool
+
+            - name: Reserve the host deployment lease
+              ansible.builtin.script:
+                cmd: "{{ fence_script }} {{ inventory_hostname }} reserve --ttl {{ bench_lease_ttl | int }}"
+                executable: /usr/bin/python3
+              register: bench_reservation
+              no_log: true
+
+            - name: Start the state record
+              ansible.builtin.set_fact:
+                bench_owned: true
+                bench_state:
+                  lease: "{{ bench_reservation.stdout | from_json }}"
+                  host_timers: "{{ bench_host_timers.stdout_lines | map('split') | map('first') | list }}"
+                  user_units: >-
+                    {{ bench_user_units.results | selectattr('stdout', 'equalto', 'active')
+                       | map(attribute='item') | list }}
+                  before: >-
+                    {{ dict(bench_ids | zip(bench_ids | map('extract', bench_before.json.workers)
+                       | map(attribute='last_check_timestamp'))) }}
+                  drains: {}
+                  hosts_file_changed: false
+                  hosts_file_prior: null
+                  runs_before: null
+              no_log: true
+
+            - name: Create the private state directory
+              ansible.builtin.file:
+                path: "{{ bench_state_dir }}"
+                state: directory
+                mode: "0700"
+              delegate_to: localhost
+              become: false
+
+            - name: Persist the state record
+              ansible.builtin.copy:
+                dest: "{{ bench_state_file }}"
+                content: "{{ bench_state | to_json }}"
+                mode: "0600"
+              delegate_to: localhost
+              become: false
+              no_log: true
+
+            - name: Arm the restore timer for an interrupted run
+              ansible.builtin.command:
+                argv:
+                  - systemd-run
+                  - --user
+                  - "--unit={{ bench_deadman }}"
+                  - "--on-active={{ bench_lease_ttl | int + 300 }}s"
+                  - --collect  # a failed firing must not block the next run from reusing the unit name
+                  - "--working-directory={{ playbook_dir | dirname }}"  # systemd rejects a path containing ".."
+                  - "{{ ansible_playbook_python | dirname }}/ansible-playbook"
+                  - playbooks/benchmark_magnitude.yml
+                  - -e
+                  - restore_only=true
+              delegate_to: localhost
+              become: false
+              changed_when: true
+
+            - name: Wait out any reconcile or recovery tick already running
+              ansible.builtin.command:
+                argv: [systemctl, --user, show, --property=ActiveState, --value, "{{ item }}"]
+              loop: [aihost-reconcile.service, aihost-watchdog.service]
+              delegate_to: localhost
+              become: false
+              register: bench_tick
+              until: bench_tick.stdout in ['inactive', 'failed']
+              retries: 90
+              delay: 10
+              changed_when: false
+
+            - name: Pause the controller units that log in to the rig
+              ansible.builtin.systemd_service:
+                name: "{{ item }}"
+                scope: user
+                state: stopped
+              loop: "{{ bench_state.user_units }}"
+              delegate_to: localhost
+              become: false
+
+            - name: Stop the on-host timers
+              ansible.builtin.systemd_service:
+                name: "{{ item }}"
+                state: stopped
+              loop: "{{ bench_state.host_timers }}"
+
+            - name: Drain both local workers
+              ansible.builtin.uri:
+                url: "{{ gw_base }}/admin/workers/{{ item | urlencode }}/drain"
+                method: POST
+                headers: "{{ gw_headers }}"
+                ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+                follow_redirects: none
+                use_proxy: false
+              loop: "{{ bench_ids }}"
+              delegate_to: localhost
+              become: false
+              register: bench_drain
+              failed_when: >-
+                bench_drain.status != 200 or bench_drain.json.status != 'drained'
+                or not (bench_drain.json.created | default(false))
+              ignore_errors: true  # record what was acquired first, then fail below
+              no_log: true
+
+            - name: Record the drain receipts we own
+              ansible.builtin.set_fact:
+                bench_state: >-
+                  {{ bench_state | combine({'drains': dict(
+                       bench_drain.results | selectattr('json', 'defined')
+                       | selectattr('json.created', 'defined') | selectattr('json.created')
+                       | map(attribute='item')
+                       | zip(bench_drain.results | selectattr('json', 'defined')
+                             | selectattr('json.created', 'defined') | selectattr('json.created')
+                             | map(attribute='json.since')))}) }}
+              no_log: true
+
+            - name: Persist the drain receipts
+              ansible.builtin.copy:
+                dest: "{{ bench_state_file }}"
+                content: "{{ bench_state | to_json }}"
+                mode: "0600"
+              delegate_to: localhost
+              become: false
+              no_log: true
+
+            - name: Require both drains
+              ansible.builtin.assert:
+                that: bench_state.drains | length == bench_ids | length
+
+            - name: Require both workers idle
+              ansible.builtin.uri:
+                url: "{{ gw_health.url }}"
+                headers: "{{ gw_headers }}"
+                ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+                follow_redirects: none
+                use_proxy: false
+                status_code: [200, 503]
+              delegate_to: localhost
+              become: false
+              register: bench_idle
+              until: bench_idle.json | default({}) | r5_idle(bench_ids, false)
+              retries: 55
+              delay: 10
+              no_log: true
+
+            - name: Stop both workers
+              ansible.builtin.systemd_service:
+                name: "{{ item.unit }}"
+                state: stopped
+              loop: "{{ bench_workers }}"
+
+            - name: Require 0 B resident VRAM
+              ansible.builtin.shell:
+                cmd: >-
+                  set -o pipefail;
+                  { cat /proc/[0-9]*/fdinfo/* 2>/dev/null || true; }
+                  | awk '/^drm-resident-vram[0-9]*:/ {s += $2} END {print s + 0}'
+                executable: /bin/bash
+              register: bench_vram
+              until: bench_vram.stdout == '0'
+              retries: 12
+              delay: 5
+              changed_when: false
+
+            - name: Read the existing mrig hosts file
+              ansible.builtin.set_fact:
+                bench_hosts_prior: >-
+                  {{ lookup('ansible.builtin.file', bench_hosts_file, errors='ignore') | default('', true) }}
+
+            - name: Refuse an inherited VRAM slack override
+              ansible.builtin.assert:
+                that: "'MAGNITUDE_DISCRETE_VRAM_SLACK_MIB' not in bench_hosts_prior"
+
+            - name: Set the rig environment (and any requested VRAM slack) for this run only
+              delegate_to: localhost
+              become: false
+              block:
+                - name: Record the prior hosts file
+                  ansible.builtin.set_fact:
+                    bench_state: >-
+                      {{ bench_state | combine({'hosts_file_changed': true,
+                           'hosts_file_prior': bench_hosts_prior if bench_hosts_prior else none}) }}
+                  no_log: true
+                - name: Persist it before writing
+                  ansible.builtin.copy:
+                    dest: "{{ bench_state_file }}"
+                    content: "{{ bench_state | to_json }}"
+                    mode: "0600"
+                  no_log: true
+                - name: Create the mrig config directory
+                  ansible.builtin.file:
+                    path: "{{ bench_hosts_file | dirname }}"
+                    state: directory
+                    mode: "0700"
+                - name: Write the override
+                  ansible.builtin.copy:
+                    dest: "{{ bench_hosts_file }}"
+                    mode: "0600"
+                    content: >-
+                      {% set slack = magnitude_vram_slack_mib | string %}
+                      {% set extra = {'MAGNITUDE_DISCRETE_VRAM_SLACK_MIB': slack} if slack | length > 0 else {} %}
+                      {{ (bench_hosts_prior | default('{}', true) | from_json)
+                         | combine({'hosts': {inventory_hostname: {'env': bench_rig_env | combine(extra)}}},
+                                   recursive=true)
+                         | combine({} if magnitude_temperature_gate | bool
+                                   else {'hosts': {inventory_hostname: {'temperatures': false}}},
+                                   recursive=true) | to_nice_json }}
+
+            - name: List earlier mrig runs
+              ansible.builtin.find:
+                paths: "{{ bench_results }}"
+                file_type: directory
+              delegate_to: localhost
+              become: false
+              register: bench_runs
+
+            - name: Remember them, so restore stops only this run
+              ansible.builtin.set_fact:
+                bench_state: >-
+                  {{ bench_state | combine({'runs_before': bench_runs.files | default([])
+                       | map(attribute='path') | map('basename') | list}) }}
+              no_log: true
+
+            - name: Persist the run list
+              ansible.builtin.copy:
+                dest: "{{ bench_state_file }}"
+                content: "{{ bench_state | to_json }}"
+                mode: "0600"
+              delegate_to: localhost
+              become: false
+              no_log: true
+
+            - name: Note when the workers were confirmed stopped
+              ansible.builtin.command:
+                argv: [date, +%s]
+              register: bench_stopped_at
+              changed_when: false
+
+            - name: Serve and measure each target
+              when: magnitude_mode == 'serve'
+              ansible.builtin.include_tasks: ../tasks/magnitude_serve_target.yml
+              loop: "{{ serve_targets }}"
+              loop_control:
+                loop_var: target
+
+            - name: Run mrig
+              when: magnitude_mode != 'serve'
+              ansible.builtin.shell:
+                cmd: >-
+                  timeout --signal=INT --kill-after=60 {{ magnitude_max_runtime_s | int }}
+                  {{ mrig }} {{ {'ab': 'ab step', 'step': 'step', 'kl': 'ab kl'}[magnitude_mode] }}
+                  --host {{ inventory_hostname }} --backend vulkan --model {{ magnitude_model | quote }}
+                  {% if magnitude_mode == 'kl' %}
+                  --template {{ magnitude_kl_template | quote }}
+                  --base {{ magnitude_base_rev | quote }} --candidate {{ magnitude_candidate_rev | quote }}
+                  {% else %}
+                  --template repeat:8k --sequences 1 --warm 8 --steps 128
+                  --prefill-samples {{ magnitude_prefill_samples | int }}
+                  --attribution 0 --lookahead on
+                  {% if magnitude_tuning_mode == 'defaults' %}
+                  --tuning-defaults
+                  {% else %}
+                  --tuning-budget {{ magnitude_tuning_budget_s | int }} --fresh-tuning
+                  {% endif %}
+                  {% if magnitude_mode == 'ab' %}
+                  --base {{ magnitude_base_rev | quote }} --candidate {{ magnitude_candidate_rev | quote }}
+                  --rounds {{ magnitude_rounds | int }} --tuning {{ magnitude_tuning | quote }}
+                  {% else %}
+                  --build {{ magnitude_candidate_rev | quote }}
+                  {% endif %}
+                  {% if magnitude_weight_cap | string | length > 0 %}
+                  --weight-cap {{ magnitude_weight_cap | int }}
+                  {% endif %}
+                  {% endif %}
+                  --purpose {{ bench_purpose | quote }}
+                  --estimate {{ (magnitude_max_runtime_s | int // 60) + 10 }}m
+                  < /dev/null > {{ bench_log | quote }} 2>&1
+                chdir: "{{ magnitude_repo }}"
+              environment: >-
+                {{ mrig_env | combine({'MRIG_LOCAL_KL_DIRECT': '1' if magnitude_kl_direct | bool else '0'}) }}
+              delegate_to: localhost
+              become: false
+              async: "{{ magnitude_max_runtime_s | int + 180 }}"
+              poll: 30
+              register: bench_run
+              changed_when: true
+              failed_when: false  # judged after the GPUs are back, with the report shown
+
+            - name: Look for worker starts while mrig had the GPUs
+              ansible.builtin.command:
+                argv: >-
+                  {{ ['journalctl', '-q', '--no-pager', '-o', 'short-iso', '--since', '@' ~ bench_stopped_at.stdout]
+                     + (bench_workers | map(attribute='unit') | map('regex_replace', '^', '--unit=') | list) }}
+              register: bench_journal
+              changed_when: false
+
+      always:
+        - name: Look for a state record to restore
+          ansible.builtin.stat:
+            path: "{{ bench_state_file }}"
+          delegate_to: localhost
+          become: false
+          register: bench_record
+
+        - name: Stop any eval server before returning the GPUs
+          when: restore_only | bool or bench_owned | default(false) | bool
+          ansible.builtin.shell:
+            cmd: |
+              set -euo pipefail
+              for u in $(systemctl list-units --all --plain --no-legend 'aihost-eval-*' | awk '{print $1}'); do
+                systemctl stop "$u"; systemctl reset-failed "$u" 2>/dev/null; rm -f "/run/systemd/system/$u"
+              done
+              rm -f /tmp/aihost-bench_openai.py /tmp/aihost-eval-*.json
+              systemctl daemon-reload
+          changed_when: true
+          failed_when: false
+
+        # A run that failed because another run owns the state must not restore that run.
+        - name: Return the GPUs
+          when:
+            - bench_record.stat.exists
+            - restore_only | bool or bench_owned | default(false) | bool
+          block:
+            - name: Load the state record
+              ansible.builtin.set_fact:
+                bench_state: "{{ lookup('ansible.builtin.file', bench_state_file) | from_json }}"
+              no_log: true
+
+            - name: List mrig runs now
+              ansible.builtin.find:
+                paths: "{{ bench_results }}"
+                file_type: directory
+              delegate_to: localhost
+              become: false
+              register: bench_runs_now
+
+            # mrig leaves the host-side run alive when its caller dies.
+            - name: Stop the runs this play started
+              when: bench_state.runs_before is not none
+              ansible.builtin.command:
+                cmd: "timeout 120 {{ mrig }} stop {{ item | quote }}"
+                chdir: "{{ magnitude_repo }}"
+              loop: >-
+                {{ bench_runs_now.files | default([]) | map(attribute='path') | map('basename')
+                   | difference(bench_state.runs_before) }}
+              environment: "{{ mrig_env }}"
+              delegate_to: localhost
+              become: false
+              changed_when: true
+              failed_when: false
+
+            - name: Wait for the benchmark to release VRAM
+              ansible.builtin.shell:
+                cmd: >-
+                  set -o pipefail;
+                  { cat /proc/[0-9]*/fdinfo/* 2>/dev/null || true; }
+                  | awk '/^drm-resident-vram[0-9]*:/ {s += $2} END {print s + 0}'
+                executable: /bin/bash
+              register: bench_vram_after
+              until: bench_vram_after.stdout == '0'
+              retries: 12
+              delay: 5
+              changed_when: false
+              ignore_errors: true  # start the workers regardless and let readiness decide
+
+            - name: Start both workers
+              ansible.builtin.systemd_service:
+                name: "{{ item.unit }}"
+                state: started
+              loop: "{{ bench_workers }}"
+              failed_when: false  # try both; the readiness check below judges
+
+            - name: Require both workers healthy on a fresh gateway probe
+              ansible.builtin.uri:
+                url: "{{ gw_health.url }}"
+                headers: "{{ gw_headers }}"
+                ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+                follow_redirects: none
+                use_proxy: false
+                status_code: [200, 503]
+              delegate_to: localhost
+              become: false
+              register: bench_ready
+              until: >-
+                (bench_ready.json | default({})).get('workers', {}).keys() | intersect(bench_ids)
+                | length == bench_ids | length
+                and bench_ids | map('extract', bench_ready.json.workers)
+                | selectattr('status', 'equalto', 'healthy') | list | length == bench_ids | length
+                and bench_ready.json.workers[bench_ids[0]].last_check_timestamp != bench_state.before[bench_ids[0]]
+                and bench_ready.json.workers[bench_ids[1]].last_check_timestamp != bench_state.before[bench_ids[1]]
+              retries: 90
+              delay: 10
+              no_log: true
+
+            - name: Undrain each worker that is healthy, using our own receipt
+              ansible.builtin.uri:
+                url: "{{ gw_base }}/admin/workers/{{ item.key | urlencode }}/undrain"
+                method: POST
+                headers: "{{ gw_headers | combine({'X-AIHost-Drain-Since': item.value | string}) }}"
+                ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+                follow_redirects: none
+                use_proxy: false
+              loop: "{{ bench_state.drains | dict2items }}"
+              delegate_to: localhost
+              become: false
+              register: bench_undrain
+              when: (bench_ready.json | default({})).get('workers', {}).get(item.key, {}).get('status') == 'healthy'
+              failed_when: bench_undrain.status != 200 or bench_undrain.json.status != 'active'
+              no_log: true
+
+            - name: Resume the controller units that were active before
+              ansible.builtin.systemd_service:
+                name: "{{ item }}"
+                scope: user
+                state: started
+              loop: "{{ bench_state.user_units | default([]) }}"
+              delegate_to: localhost
+              become: false
+
+            - name: Restart the on-host timers that were active before
+              ansible.builtin.systemd_service:
+                name: "{{ item }}"
+                state: started
+              loop: "{{ bench_state.host_timers }}"
+
+            - name: Restore the mrig hosts file
+              when: bench_state.hosts_file_changed
+              delegate_to: localhost
+              become: false
+              block:
+                - name: Put back the prior content
+                  ansible.builtin.copy:
+                    dest: "{{ bench_hosts_file }}"
+                    content: "{{ bench_state.hosts_file_prior }}"
+                    mode: "0600"
+                  when: bench_state.hosts_file_prior is not none
+                - name: Remove the file this play created
+                  ansible.builtin.file:
+                    path: "{{ bench_hosts_file }}"
+                    state: absent
+                  when: bench_state.hosts_file_prior is none
+
+            - name: Release the deployment lease
+              ansible.builtin.script:
+                cmd: >-
+                  {{ fence_script }} {{ inventory_hostname }} cancel --owner {{ bench_state.lease | quote }}
+                executable: /usr/bin/python3
+              register: bench_release
+              failed_when: false  # an expired lease is already released
+              no_log: true
+
+            - name: Read the final gateway view
+              ansible.builtin.uri:
+                url: "{{ gw_health.url }}"
+                headers: "{{ gw_headers }}"
+                ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
+                follow_redirects: none
+                use_proxy: false
+                status_code: [200, 503]
+              delegate_to: localhost
+              become: false
+              register: bench_final
+              no_log: true
+
+            - name: Require full restoration (the state record stays if this fails)
+              ansible.builtin.assert:
+                that:
+                  - bench_final.json.workers[item].status == 'healthy'
+                  - bench_final.json.workers[item].drain.state == 'active'
+                fail_msg: "{{ item }} not restored. Fix it, then run with -e restore_only=true."
+              loop: "{{ bench_ids }}"
+
+            - name: Remove the state record
+              ansible.builtin.file:
+                path: "{{ bench_state_file }}"
+                state: absent
+              delegate_to: localhost
+              become: false
+
+            - name: Disarm the restore timer
+              ansible.builtin.command:
+                argv: [systemctl, --user, stop, "{{ bench_deadman }}.timer"]
+              delegate_to: localhost
+              become: false
+              changed_when: true
+              failed_when: false
+
+    - name: Purge rig artifacts
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /home/mike/magnitude-rig
+        - /home/mike/.magnitude
+        - /home/mike/.cache/uv
+        - /home/mike/.cache/magnitude-evaluation
+        - /tmp/vulkan-facts
+      when: cleanup_rig_artifacts | bool
+
+    - name: Judge the benchmark after the GPUs are back
+      when: not restore_only | bool
+      delegate_to: localhost
+      become: false
+      block:
+        - name: Read the mrig log
+          when: magnitude_mode != 'serve'
+          ansible.builtin.slurp:
+            src: "{{ bench_log }}"
+          register: bench_output
+
+        - name: Show the report
+          when: magnitude_mode != 'serve'
+          ansible.builtin.debug:
+            msg: "{{ (bench_output.content | b64decode).splitlines()[-80:] }}"
+
+        - name: Require that nothing started the workers during the run
+          ansible.builtin.assert:
+            that: bench_journal.stdout_lines | select('search', 'Starting ') | list | length == 0
+            fail_msg: >-
+              The workers were started while mrig had the GPUs, so discard these numbers.
+              {{ bench_journal.stdout_lines | select('search', 'Starting ') | list }}
+
+        - name: Look for the new projection kernel in the candidate job logs
+          when: magnitude_mode != 'serve'
+          ansible.builtin.find:
+            paths: >-
+              {{ bench_runs_now.files | map(attribute='path')
+                 | reject('in', bench_state.runs_before | map('regex_replace', '^', bench_results ~ '/') | list)
+                 | map('regex_replace', '$', '/logs') | list }}
+            patterns: [job-step.log, job-candidate-*.log]
+            contains: ".*{{ magnitude_expect_log }}"
+          delegate_to: localhost
+          become: false
+          register: bench_kernel_logs
+
+        - name: Require a successful run that exercised the new kernel path
+          when: magnitude_mode != 'serve'
+          ansible.builtin.assert:
+            that:
+              - bench_run.rc == 0
+              - bench_kernel_logs.matched > 0
+            fail_msg: >-
+              mrig rc={{ bench_run.rc }}, candidate job logs showing the new kernel:
+              {{ bench_kernel_logs.matched }}; see {{ bench_log }}
+
+        - name: Require every serve target to have been measured
+          when: magnitude_mode == 'serve'
+          ansible.builtin.assert:
+            that: serve_failed | default([]) | length == 0
+            fail_msg: "Targets that failed: {{ serve_failed | default([]) }}; see {{ bench_state_dir }}/serve-*.log"

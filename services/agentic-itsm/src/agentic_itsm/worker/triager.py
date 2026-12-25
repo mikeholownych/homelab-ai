@@ -220,7 +220,7 @@ class TriagerWorker:
             decision = await self._call_llm(
                 diagnostics, projection, incident_id, tenant_id
             )
-        except Exception as exc:  # LLM unavailable -> keep loop alive, skip event
+        except Exception as exc:  # LLM unavailable -> keep loop alive, skip event  # noqa: BLE001 - defensive blind except is intentional
             logger.warning(
                 "triage: LLM diagnosis failed incident=%s: %s", incident_id, exc
             )

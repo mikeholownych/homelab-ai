@@ -1,7 +1,5 @@
 """Phase 3b contract: the HIP worker may leave loopback only with a per-worker API key."""
-import shutil
 import subprocess
-import textwrap
 from pathlib import Path
 
 import jinja2

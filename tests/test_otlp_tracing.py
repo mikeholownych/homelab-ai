@@ -2,10 +2,8 @@
 from __future__ import annotations
 
 import json
-import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import threading
-from pathlib import Path
 
 import pytest
 

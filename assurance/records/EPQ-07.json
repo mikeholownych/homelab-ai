@@ -1,183 +1,183 @@
 {
-    "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
-    "claim": "Model and engine lifecycle uses exact revision/hash pinning, provenance and requalification triggers on the enforced deployment path.",
-    "claim_id": "EPQ-07",
-    "config_digest": "7cc4f78e3d723927f6e96870adbb5d09c64a319d30444c7085074811ec430750",
-    "engine_digests": {
-        "llama.cpp-sycl": "6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9",
-        "strata": "bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915",
-        "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0"
+  "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
+  "claim": "Model and engine lifecycle uses exact revision/hash pinning, provenance and requalification triggers on the enforced deployment path.",
+  "claim_id": "EPQ-07",
+  "config_digest": "e3e63f4aab8c60351562fb2d38f0d502fb678bbedeff79d093858ed34fd7a2f3",
+  "engine_digests": {
+    "llama.cpp-sycl": "6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9",
+    "strata": "bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915",
+    "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0"
+  },
+  "evidence": [
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-07-E01",
+      "path": "roles/model_registry/tasks/main.yml",
+      "scope": "rendered-ansible",
+      "sha256": "59143d26d0bb3ea5768d1181569636d5e9848850fb4cedd75a214752e52749ca"
     },
-    "evidence": [
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-07-E01",
-            "path": "roles/model_registry/tasks/main.yml",
-            "scope": "rendered-ansible",
-            "sha256": "59143d26d0bb3ea5768d1181569636d5e9848850fb4cedd75a214752e52749ca"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-07-E02",
-            "path": "tests/test_model_registry_contract.py",
-            "scope": "local-test",
-            "sha256": "6db85dcf41a01c090556b7da562b76074f5e48c7c41bdb1302ef1bff74e566af"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-07-E03",
-            "path": "roles/llama_cpp_sycl/files/validate_llama.py",
-            "scope": "source",
-            "sha256": "1edd760aa1a37ec91b2379b4ef7b568dbc687ae9a1cceda19a577a14b9226fb4"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-07-E04",
-            "path": "docs/model-catalog.md",
-            "scope": "source",
-            "sha256": "553d27d7fd5665afb882bae97ff60220f8f8c65f362ec423b984970382bfc9b9"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-07-E05",
-            "path": "scripts/verify-installed-artifacts.py",
-            "scope": "source",
-            "sha256": "040e322d353af6f6bc4f251efa7df61b1adc6d7f1095bfbce57cce038d0657cd"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-07-E06",
-            "path": "tasks/release_manifest_preflight.yml",
-            "scope": "rendered-ansible",
-            "sha256": "a5841e77e8cf47a48d7f10eb7b14c7c073bd64d9de23409be936c6aa59aa5ad5"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-07-E07",
-            "path": "tests/test_release_manifest.py",
-            "scope": "local-test",
-            "sha256": "a062609e3c46b248e7d1171568d51709b212b22148f773776dc3ae340d67a434"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-07-E08",
-            "path": "spec/aihost-system.spec.yml",
-            "scope": "source",
-            "sha256": "ab212930cc59a1aa26903b7e245531bd86a79ad38b36403326bc6a5fea9218ec"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-07-E09",
-            "path": "evidence/releases/aihost-wave23-epq-reseal-sha256-c8b4d7acf1b5dcd93ebb9934c6608238b449e0fded8bfb6fb6f497f3ef73ee0f/release-manifest.json",
-            "scope": "independent-review",
-            "sha256": "15553875274b6a1074a14408e5618d4dc35ec77e33272b8f51f345ce4ff7fb02"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-07-E10",
-            "path": "assurance/evidence/epq07-model-lifecycle.json",
-            "scope": "ci",
-            "sha256": "51892533bc667407b138e2d5fcd3b2f74d05af44f09329d586501b1f4ea9aa81"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-07-E11",
-            "path": "assurance/evidence/epq07-installed-artifact-attestation.json",
-            "scope": "live-probe",
-            "sha256": "867f4b305cbf0873510c350a98f057b8e9a926541fbae1ce59c1425fc6a1e0dc"
-        }
-    ],
-    "evidence_digest": "a2d90812c7c38c44f461d0947437899c591e577fc8b33ef13cce4e7015c7d460",
-    "model_digests": {
-        "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
-        "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2",
-        "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928"
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-07-E02",
+      "path": "tests/test_model_registry_contract.py",
+      "scope": "local-test",
+      "sha256": "6db85dcf41a01c090556b7da562b76074f5e48c7c41bdb1302ef1bff74e566af"
     },
-    "notes": "Release-bound VERIFIED after 2026-12-19 Loom 55 GiB envelope and vllm-top update; the L3 acceptance gate is satisfied by the listed current evidence. No blockers remain.",
-    "release": {
-        "version": "2026-12-19.1",
-        "commit": "bae2c826684c3ffa315e1e7b14eb9dc08e09e73c",
-        "release_manifest_digest": "7e89b1c28aa4a2621bdf18cdd9e772583c6fa9df262631c9942803d4868eb18b",
-        "system_spec_digest": "a25a886f8175f5fdc120ea6a6c5712d82476e2cbf514a01fd426cccba6bbbcd8"
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-07-E03",
+      "path": "roles/llama_cpp_sycl/files/validate_llama.py",
+      "scope": "source",
+      "sha256": "1edd760aa1a37ec91b2379b4ef7b568dbc687ae9a1cceda19a577a14b9226fb4"
     },
-    "requalification_triggers": [
-        {
-            "condition": "release manifest digest or source commit changes",
-            "paths": [
-                "evidence/releases",
-                "spec/aihost-system.spec.yml"
-            ],
-            "type": "release_change"
-        },
-        {
-            "condition": "authoritative system spec or production host config changes",
-            "paths": [
-                "spec/aihost-system.spec.yml",
-                "inventory/production/host_vars"
-            ],
-            "type": "config_change"
-        },
-        {
-            "condition": "active engine runtime digest changes",
-            "paths": [
-                "roles/llama_cpp_sycl",
-                "roles/strata_worker",
-                "roles/hrx_loom"
-            ],
-            "type": "engine_change"
-        },
-        {
-            "condition": "active model artifact digest changes",
-            "paths": [
-                "roles/model_registry",
-                "roles/strata_worker/files"
-            ],
-            "type": "model_change"
-        },
-        {
-            "condition": "drift check reports divergence on any production host",
-            "paths": [
-                "playbooks/drift-check.yml"
-            ],
-            "type": "drift_detected"
-        },
-        {
-            "condition": "evidence age exceeds 90 days",
-            "max_age_days": 90,
-            "type": "time_expiry"
-        },
-        {
-            "condition": "EPQ-07 assurance scope path changed",
-            "invalidates": [
-                "EPQ-07"
-            ],
-            "paths": [
-                "roles/strata_worker/files",
-                "scripts/verify-installed-artifacts.py",
-                "docs/model-catalog.md"
-            ],
-            "type": "config_change"
-        }
-    ],
-    "schema_version": "1.0.0",
-    "state": "VERIFIED",
-    "verification": {
-        "executed_at": "2026-12-22T00:00:00Z",
-        "exit_code": 0,
-        "independent": true,
-        "verifier": "make epq",
-        "verification_digest": "d33423c47289258df58a961355fe23758033d2c13cd4cb654b07ce59cb61f4d9"
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-07-E04",
+      "path": "docs/model-catalog.md",
+      "scope": "source",
+      "sha256": "553d27d7fd5665afb882bae97ff60220f8f8c65f362ec423b984970382bfc9b9"
     },
-    "work_package": "EPQ-07"
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-07-E05",
+      "path": "scripts/verify-installed-artifacts.py",
+      "scope": "source",
+      "sha256": "040e322d353af6f6bc4f251efa7df61b1adc6d7f1095bfbce57cce038d0657cd"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-07-E06",
+      "path": "tasks/release_manifest_preflight.yml",
+      "scope": "rendered-ansible",
+      "sha256": "a5841e77e8cf47a48d7f10eb7b14c7c073bd64d9de23409be936c6aa59aa5ad5"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-07-E07",
+      "path": "tests/test_release_manifest.py",
+      "scope": "local-test",
+      "sha256": "a062609e3c46b248e7d1171568d51709b212b22148f773776dc3ae340d67a434"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-07-E08",
+      "path": "spec/aihost-system.spec.yml",
+      "scope": "source",
+      "sha256": "c9241c1b7ee1d30a26bf99be348e1771791244a496dd75ea5d10a7e47f903360"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-07-E09",
+      "path": "evidence/releases/aihost-wave23-epq-reseal-sha256-c8b4d7acf1b5dcd93ebb9934c6608238b449e0fded8bfb6fb6f497f3ef73ee0f/release-manifest.json",
+      "scope": "independent-review",
+      "sha256": "15553875274b6a1074a14408e5618d4dc35ec77e33272b8f51f345ce4ff7fb02"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-07-E10",
+      "path": "assurance/evidence/epq07-model-lifecycle.json",
+      "scope": "ci",
+      "sha256": "51892533bc667407b138e2d5fcd3b2f74d05af44f09329d586501b1f4ea9aa81"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-07-E11",
+      "path": "assurance/evidence/epq07-installed-artifact-attestation.json",
+      "scope": "live-probe",
+      "sha256": "867f4b305cbf0873510c350a98f057b8e9a926541fbae1ce59c1425fc6a1e0dc"
+    }
+  ],
+  "evidence_digest": "956a019210a0956703cf9e91d1ba9aba990ab1c38179ecbff3000390f23ff95d",
+  "model_digests": {
+    "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
+    "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2",
+    "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928"
+  },
+  "notes": "Release-bound VERIFIED after 2026-12-19 Loom 55 GiB envelope and vllm-top update; the L3 acceptance gate is satisfied by the listed current evidence. No blockers remain.",
+  "release": {
+    "version": "2026-12-19.1",
+    "commit": "bae2c826684c3ffa315e1e7b14eb9dc08e09e73c",
+    "release_manifest_digest": "7e89b1c28aa4a2621bdf18cdd9e772583c6fa9df262631c9942803d4868eb18b",
+    "system_spec_digest": "a25a886f8175f5fdc120ea6a6c5712d82476e2cbf514a01fd426cccba6bbbcd8"
+  },
+  "requalification_triggers": [
+    {
+      "condition": "release manifest digest or source commit changes",
+      "paths": [
+        "evidence/releases",
+        "spec/aihost-system.spec.yml"
+      ],
+      "type": "release_change"
+    },
+    {
+      "condition": "authoritative system spec or production host config changes",
+      "paths": [
+        "spec/aihost-system.spec.yml",
+        "inventory/production/host_vars"
+      ],
+      "type": "config_change"
+    },
+    {
+      "condition": "active engine runtime digest changes",
+      "paths": [
+        "roles/llama_cpp_sycl",
+        "roles/strata_worker",
+        "roles/hrx_loom"
+      ],
+      "type": "engine_change"
+    },
+    {
+      "condition": "active model artifact digest changes",
+      "paths": [
+        "roles/model_registry",
+        "roles/strata_worker/files"
+      ],
+      "type": "model_change"
+    },
+    {
+      "condition": "drift check reports divergence on any production host",
+      "paths": [
+        "playbooks/drift-check.yml"
+      ],
+      "type": "drift_detected"
+    },
+    {
+      "condition": "evidence age exceeds 90 days",
+      "max_age_days": 90,
+      "type": "time_expiry"
+    },
+    {
+      "condition": "EPQ-07 assurance scope path changed",
+      "invalidates": [
+        "EPQ-07"
+      ],
+      "paths": [
+        "roles/strata_worker/files",
+        "scripts/verify-installed-artifacts.py",
+        "docs/model-catalog.md"
+      ],
+      "type": "config_change"
+    }
+  ],
+  "schema_version": "1.0.0",
+  "state": "VERIFIED",
+  "verification": {
+    "executed_at": "2026-12-22T00:00:00Z",
+    "exit_code": 0,
+    "independent": true,
+    "verifier": "make epq",
+    "verification_digest": "ece73b9532eaeffcaae371fef0337aa69060a66baaded7d863af0dc33c32a439"
+  },
+  "work_package": "EPQ-07"
 }

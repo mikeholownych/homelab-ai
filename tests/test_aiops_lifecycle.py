@@ -5,7 +5,6 @@ import json
 import runpy
 import subprocess
 
-import pytest
 
 from orchestrator_runtime.aiops import Correlator, IncidentMemory, public_incident
 from orchestrator_runtime import remediation

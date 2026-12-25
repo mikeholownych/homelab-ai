@@ -46,7 +46,7 @@ def health(args) -> dict:
 def cmd_sample(args) -> int:
     try:
         d = health(args)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - defensive blind except is intentional
         print(json.dumps({"ts": dt.datetime.now(dt.timezone.utc).isoformat(), "error": repr(e)}), flush=True)
         return 1
     sample = {

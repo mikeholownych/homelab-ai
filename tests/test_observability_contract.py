@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 import unittest
 from pathlib import Path
 
@@ -181,10 +180,16 @@ class ObservabilityRoleContractTests(unittest.TestCase):
         self.assertEqual(private, grafana["security_inference_api_cidrs"])
         self.assertEqual([3000], grafana["security_inference_api_ports"])
         self.assertEqual(
-            [{"port": port, "cidrs": ["10.0.8.5/32", "10.0.8.6/32"]} for port in (4317, 4318)],
+            [
+                {"port": 4317, "cidrs": ["10.0.8.5/32", "10.0.8.6/32"]},
+                {"port": 4318, "cidrs": ["10.0.8.5/32", "10.0.8.6/32"]},
+                {"port": 8428, "cidrs": ["10.0.0.0/8"]},
+                {"port": 8428, "cidrs": ["172.16.0.0/12"]},
+                {"port": 8428, "cidrs": ["192.168.0.0/16"]},
+            ],
             grafana["security_inference_api_port_cidrs"],
         )
-        self.assertFalse(grafana["observability_install_enabled"])
+        self.assertTrue(grafana["observability_install_enabled"])
         self.assertEqual("commissioned", grafana["observability_stack_status"])
         self.assertEqual(5, len(grafana["observability_verification_checklist"]))
         self.assertFalse(grafana["observability_vllm_scrape_enabled"])

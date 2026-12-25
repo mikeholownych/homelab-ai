@@ -116,7 +116,7 @@ def main(args: list[str]) -> int:
                 check(unit, worker, history=Path("/run/aihost-dual-gpu-watchdog") / unit, faults=SYCL_FAULTS)
             else:
                 check(unit, worker)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - defensive blind except is intentional
             print(unit, "watchdog check failed", type(exc).__name__, file=sys.stderr)
             result = 1
     return result

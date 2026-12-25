@@ -12,6 +12,15 @@ GATEWAY_TEST_PYTHON ?= $(CURDIR)/$(VENV_DIR)-gateway-test/bin/python
 GATEWAY_PRODUCTION_PYTHON ?= python3.14
 GITLEAKS ?= gitleaks
 PROMTOOL ?= promtool
+# Optional low-friction guardrails. Run automatically when the tool is present on
+# PATH (or in .venv/bin via the prepended PATH), otherwise skip with a note.
+RUFF := $(shell command -v ruff 2>/dev/null)
+SHELLCHECK := $(shell command -v shellcheck 2>/dev/null)
+SHELL_FILES := $(wildcard scripts/*.sh roles/*/files/*.sh)
+# High-signal rule set only: syntax/runtime errors, undefined names, async pitfalls,
+# blind excepts. Broad style rules are deliberately excluded to avoid false positives.
+RUFF_SELECT := E9,F,ASYNC,BLE
+SHELLCHECK_SELECT := -i SC2086,SC2094
 # Harness budget (--timeout 900: a cold image build plus four convergence runs, measured 444 s with a cached image)
 # plus its two 120 s cleanup calls and a margin, so the harness always cleans up first.
 DOCKER_HARNESS_TIMEOUT := timeout -k 10s 1170s
@@ -41,16 +50,32 @@ PLAYBOOKS := \
 	playbooks/vault-post-init.yml \
 	playbooks/vault-server.yml
 
-.PHONY: bootstrap-tools lint syntax test check tuning-smoke tuning-idempotency idempotency quality epq ci-local
+.PHONY: bootstrap-tools lint lint-python lint-shell syntax test check tuning-smoke tuning-idempotency idempotency quality epq ci-local
 
 bootstrap-tools:
 	$(PYTHON_BIN) -m venv $(VENV_DIR)
 	$(PIP) install --require-hashes -r requirements.txt -r requirements-quality.lock
 	$(ANSIBLE_GALAXY) collection install --no-cache -r requirements.yml
 
-lint: bootstrap-tools
+lint: bootstrap-tools lint-python lint-shell
 	$(YAMLLINT) .
 	$(ANSIBLE_LINT) .
+
+lint-python:
+ifeq ($(RUFF),)
+	@echo "[skip] ruff not installed; skipping Python lint"
+else
+	$(RUFF) check --select $(RUFF_SELECT) .
+endif
+
+lint-shell:
+ifeq ($(SHELLCHECK),)
+	@echo "[skip] shellcheck not installed; skipping shell lint"
+else ifeq ($(SHELL_FILES),)
+	@echo "[skip] no shell files found; skipping shell lint"
+else
+	$(SHELLCHECK) $(SHELLCHECK_SELECT) $(SHELL_FILES)
+endif
 
 syntax: bootstrap-tools
 	set -eu; for playbook in $(PLAYBOOKS); do ANSIBLE_CONFIG=ansible.cfg $(ANSIBLE_PLAYBOOK) --syntax-check $$playbook; done

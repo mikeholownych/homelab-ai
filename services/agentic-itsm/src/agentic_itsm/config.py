@@ -7,6 +7,7 @@ Nothing is ever hardcoded here.
 
 from __future__ import annotations
 
+from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from pydantic import Field, SecretStr
@@ -19,18 +20,29 @@ def build_pool(settings: Settings) -> TenantScopedPool:
     """Build a TLS-enforced :class:`TenantScopedPool` from settings.
 
     pg_hba.conf enforces hostssl, so TLS is always on. Certificate verification
-    is relaxed because the control plane connects to the local PGDG server
-    (snakeoil / self-signed cert).
+    is mandatory: a CA bundle must be provided via ``itsm_pg_ca_cert``. The pool
+    fails closed at startup when verification is enabled without a valid CA bundle
+    path, so the control plane never opens an unverified TLS channel to the state
+    engine.
     """
     parts = urlsplit(settings.itsm_pg_dsn.get_secret_value())
     database = parts.path.lstrip("/") if parts.path else "itsm"
+    if settings.itsm_pg_ssl_verify and not settings.itsm_pg_ca_cert:
+        raise ValueError(
+            "ITSM_PG_CA_CERT is required when PostgreSQL TLS verification is enabled; "
+            "refusing to start without a trust anchor"
+        )
+    ca_path = Path(settings.itsm_pg_ca_cert) if settings.itsm_pg_ca_cert else None
+    if ca_path is not None and not ca_path.exists():
+        raise ValueError(f"PostgreSQL CA bundle not found: {settings.itsm_pg_ca_cert}")
     return TenantScopedPool(
         host=parts.hostname or "127.0.0.1",
         port=parts.port or 5432,
         user=unquote(parts.username or "itsm_app"),
         password=unquote(parts.password or ""),
         database=database,
-        ssl_verify=False,
+        ssl_verify=settings.itsm_pg_ssl_verify,
+        ca_file=ca_path,
     )
 
 
@@ -47,6 +59,15 @@ class Settings(BaseSettings):
     # PostgreSQL 17 + pgvector data source name (TLS, scram-sha-256).
     itsm_pg_dsn: SecretStr
 
+    # Require certificate verification for the PostgreSQL TLS channel. Fail closed
+    # at startup when enabled without a valid CA bundle (itsm_pg_ca_cert).
+    itsm_pg_ssl_verify: bool = True
+
+    # Path to the CA bundle used to verify the PostgreSQL server certificate.
+    # Provisioned by the itsm_controlplane role into tmpfs and injected via the
+    # systemd EnvironmentFile; mandatory for production deployments.
+    itsm_pg_ca_cert: str | None = None
+
     # JWT signing/verification secret (HS256) or asymmetric public key material.
     itsm_jwt_secret: SecretStr
     itsm_jwt_algorithm: str = "HS256"
@@ -61,7 +82,9 @@ class Settings(BaseSettings):
     )
 
     # Bind address / port for the control-plane HTTP service.
-    bind_host: str = "0.0.0.0"
+    # Defaults to loopback-only; production deployments override via the systemd
+    # EnvironmentFile provisioned by the itsm_controlplane role (never committed).
+    bind_host: str = "127.0.0.1"
     bind_port: int = 8420
 
     # Outbox polling defaults.

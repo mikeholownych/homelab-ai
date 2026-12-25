@@ -17,10 +17,8 @@ pytest.importorskip("httpx")
 from starlette.testclient import TestClient
 
 from orchestrator_gateway import create_asgi_gateway
-from orchestrator_runtime.clients import ClientRegistry
 from orchestrator_runtime import (
     CapabilityRegistry,
-    Client,
     ClientRegistry,
     EvidenceStore,
     HealthManager,
@@ -30,7 +28,7 @@ from orchestrator_runtime import (
     RouteRule,
     Router,
 )
-from orchestrator_runtime.cache import compute_shingles, extract_prompt_text, jaccard_similarity
+from orchestrator_runtime.cache import compute_shingles, jaccard_similarity
 from orchestrator_runtime.runtime import _affinity_key
 from tests.test_orchestrator_runtime import worker
 

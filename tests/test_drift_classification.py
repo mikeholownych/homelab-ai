@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 AGGREGATOR_PATH = REPO_ROOT / "roles/validation/files/aggregate_validation.py"

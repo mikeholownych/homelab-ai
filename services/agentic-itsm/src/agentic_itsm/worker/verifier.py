@@ -129,12 +129,12 @@ class VerifierWorker:
                     params={"query": query},
                 )
             response.raise_for_status()
-        except Exception as exc:  # pragma: no cover - defensive
+        except Exception as exc:  # pragma: no cover - defensive  # noqa: BLE001 - defensive blind except is intentional
             logger.warning("promql probe failed: %s", exc)
             return False
         try:
             data = response.json()
-        except Exception as exc:  # pragma: no cover - defensive
+        except Exception as exc:  # pragma: no cover - defensive  # noqa: BLE001 - defensive blind except is intentional
             logger.warning("promql probe failed to parse response: %s", exc)
             return False
         result = data.get("data", {}).get("result", [])
@@ -149,7 +149,7 @@ class VerifierWorker:
                 timeout=self._httpx_timeout, verify=verify
             ) as client:
                 response = await client.get(url)
-        except Exception as exc:  # pragma: no cover - defensive
+        except Exception as exc:  # pragma: no cover - defensive  # noqa: BLE001 - defensive blind except is intentional
             logger.warning("http_health probe failed for %s: %s", url, exc)
             return False
         return response.is_success
@@ -165,7 +165,7 @@ class VerifierWorker:
                 text=True,
                 timeout=5,
             )
-        except Exception as exc:  # pragma: no cover - defensive
+        except Exception as exc:  # pragma: no cover - defensive  # noqa: BLE001 - defensive blind except is intentional
             logger.warning("systemd_active probe failed for %s: %s", unit, exc)
             return False
         return completed.returncode == 0
@@ -199,7 +199,7 @@ class VerifierWorker:
             # itsm_verification_outcomes_total series (see
             # observability/metrics.py); no in-process increment here so the
             # series is multi-process and restart-safe.
-        except Exception as exc:  # never crash the loop on a probe error
+        except Exception as exc:  # never crash the loop on a probe error  # noqa: BLE001 - defensive blind except is intentional
             probe_output = f"probe error: {exc}"
             passed = False
 

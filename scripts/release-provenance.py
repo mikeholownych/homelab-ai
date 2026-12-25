@@ -11,8 +11,6 @@ import argparse
 import hashlib
 import importlib.util
 import json
-import subprocess
-import sys
 from datetime import datetime, timezone
 from pathlib import Path
 

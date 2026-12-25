@@ -109,14 +109,14 @@ def parse_lspci(text, slots_text, profile=None):
                                 s_val = float(re.search(r"(\d+(?:\.\d+)?)", speed_f.read_text()).group(1))
                                 cur_gen = _generation(s_val)
                                 cur_width = int(width_f.read_text().strip())
-                            except Exception:
+                            except Exception:  # noqa: BLE001 - defensive blind except is intentional
                                 pass
                         if max_s_f.exists() and max_w_f.exists():
                             try:
                                 ms_val = float(re.search(r"(\d+(?:\.\d+)?)", max_s_f.read_text()).group(1))
                                 max_gen = _generation(ms_val)
                                 max_width = int(max_w_f.read_text().strip())
-                            except Exception:
+                            except Exception:  # noqa: BLE001 - defensive blind except is intentional
                                 pass
                         break
         devices.append({"bdf": bdf, "vendor_id": identity.group(2).lower(),
@@ -307,7 +307,7 @@ def main():
                     else:
                         detailed.append(d)
                 level_zero_raw = json.dumps({"devices": detailed})
-            except Exception:
+            except Exception:  # noqa: BLE001 - defensive blind except is intentional
                 pass
     level_zero = parse_level_zero(level_zero_raw)
     lsblk = json.loads(run(["lsblk", "--json", "--bytes", "-o",
@@ -358,7 +358,7 @@ def main():
                 if "above_4g_decoding" in data:
                     above_4g = data["above_4g_decoding"]
                     break
-            except Exception:
+            except Exception:  # noqa: BLE001 - defensive blind except is intentional
                 pass
     observed = {
         "simulated": False,

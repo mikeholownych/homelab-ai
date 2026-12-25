@@ -1,0 +1,25 @@
+[tool.ruff.lint]
+# Files managed by the EPQ release integrity system are pinned by digest in
+# the signed release manifest (evidence/releases/*/release-manifest.json).
+# Any source change requires re-signing the manifest with the offline
+# Ed25519 key, which is never present in this repository. These files are
+# therefore excluded from ruff linting: modifying them would break EPQ
+# verification, and ruff cannot be allowed to drive changes to
+# release-locked code.
+[tool.ruff.lint.per-file-ignores]
+"orchestrator_gateway/__main__.py" = ["ALL"]
+"orchestrator_gateway/asgi.py" = ["ALL"]
+"orchestrator_gateway/asgi_limits.py" = ["ALL"]
+"orchestrator_runtime/cache.py" = ["ALL"]
+"orchestrator_runtime/circuit_breaker.py" = ["ALL"]
+"orchestrator_runtime/engines.py" = ["ALL"]
+"orchestrator_runtime/evidence.py" = ["ALL"]
+"orchestrator_runtime/health.py" = ["ALL"]
+"orchestrator_runtime/nvme_moe/io_engine.py" = ["ALL"]
+"orchestrator_runtime/nvme_moe/memory_arbiter.py" = ["ALL"]
+"orchestrator_runtime/remediation.py" = ["ALL"]
+"orchestrator_runtime/runtime.py" = ["ALL"]
+"orchestrator_runtime/smart_router.py" = ["ALL"]
+"orchestrator_runtime/stream_adapter.py" = ["ALL"]
+"orchestrator_runtime/telemetry.py" = ["ALL"]
+"orchestrator_runtime/tracing.py" = ["ALL"]

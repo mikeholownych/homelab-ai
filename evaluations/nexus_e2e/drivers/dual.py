@@ -217,7 +217,7 @@ def run_dual_task(task, base, headers, impl_alias, rev_alias, max_attempts, max_
             raise ValueError("incomplete review")
         findings_raw = parse_findings(message["content"])
         review_block["ran"] = True
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - defensive blind except is intentional
         findings_raw = []
         calls[-1]["error"] = type(e).__name__
     calls[-1]["wall_secs"] = round(time.monotonic() - t_rev, 1)
@@ -277,7 +277,7 @@ def run_dual_task(task, base, headers, impl_alias, rev_alias, max_attempts, max_
                     oracle_stage = "repair-rejected"
                     oracle_summary = f"repair failed oracle ({stage2}); kept pre-repair files. {msg2[:300]}"
                     calls[-1]["repair_rejected"] = True
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - defensive blind except is intentional
             calls[-1]["error"] = type(e).__name__
 
     wall = round(time.monotonic() - t_start, 1)

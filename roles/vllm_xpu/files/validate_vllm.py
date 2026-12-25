@@ -6,7 +6,6 @@ import argparse
 import json
 import os
 import sys
-import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -27,12 +26,12 @@ def check_endpoint(host: str, port: int, endpoint: str, data: Dict[str, Any] | N
             body = response.read().decode("utf-8")
             try:
                 res_data = json.loads(body)
-            except Exception:
+            except Exception:  # noqa: BLE001 - defensive blind except is intentional
                 res_data = {"raw": body}
             return status_code, res_data
     except urllib.error.HTTPError as err:
         return err.code, {"error": str(err)}
-    except Exception as err:
+    except Exception as err:  # noqa: BLE001 - defensive blind except is intentional
         return 0, {"error": str(err)}
 
 
@@ -139,7 +138,7 @@ def stamp_readiness_record(record_path: Path, result: Dict[str, Any]) -> None:
                 os.chmod(record_path, st.st_mode & 0o7777)
             except (KeyError, PermissionError, OSError):
                 pass
-    except Exception:
+    except Exception:  # noqa: BLE001 - defensive blind except is intentional
         # Evidence stamping is auxiliary; the validator keeps its own result.
         pass
 

@@ -8,11 +8,10 @@ verified evidence satisfies the L3 gate.  All commands are read-only except
 from __future__ import annotations
 
 import argparse
-import copy
 import hashlib
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 

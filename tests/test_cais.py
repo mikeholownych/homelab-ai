@@ -10,7 +10,7 @@ import json
 import statistics
 import threading
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from http.client import HTTPConnection
 from pathlib import Path
 
@@ -21,7 +21,7 @@ from orchestrator_runtime import CapabilityRegistry, EvidenceStore, InMemoryAdap
 from orchestrator_runtime import cais
 from orchestrator_runtime import cais_cli
 from orchestrator_runtime.clients import Client, ClientRegistry, token_digest
-from orchestrator_runtime.evidence import canonical, record_hash
+from orchestrator_runtime.evidence import canonical
 from orchestrator_runtime.routing import Router
 from tests.test_orchestrator_metrics_contract import validate_exposition
 from tests.test_orchestrator_runtime import worker as _base_worker

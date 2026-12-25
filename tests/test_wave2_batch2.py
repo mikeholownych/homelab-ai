@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 from dataclasses import replace
@@ -169,8 +168,8 @@ def test_zero_initialized_guardrail_metrics_and_asgi_nonstream_secret(tmp_path):
     assert response.json()["error"]["code"] == "guardrail_violation"
     assert adapter.calls == 0
     app_metrics = client.get("/metrics", headers=headers).text
-    assert f'aihost_guardrail_violations_total{{direction="ingress",action="reject",violation_type="secret_detected"}} 1' in app_metrics or \
-        f'aihost_guardrail_violations_total{{action="reject",direction="ingress",violation_type="secret_detected"}} 1' in app_metrics
+    assert 'aihost_guardrail_violations_total{direction="ingress",action="reject",violation_type="secret_detected"} 1' in app_metrics or \
+        'aihost_guardrail_violations_total{action="reject",direction="ingress",violation_type="secret_detected"} 1' in app_metrics
 
 
 def test_asgi_sse_text_secret_redacted(tmp_path):

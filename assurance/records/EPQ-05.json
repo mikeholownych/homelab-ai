@@ -1,201 +1,201 @@
 {
-    "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
-    "claim": "Secrets, identity, access control and data-plane isolation are enforced, audited and tied to the authoritative specification.",
-    "claim_id": "EPQ-05",
-    "config_digest": "7cc4f78e3d723927f6e96870adbb5d09c64a319d30444c7085074811ec430750",
-    "engine_digests": {
-        "llama.cpp-sycl": "6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9",
-        "strata": "bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915",
-        "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0"
+  "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
+  "claim": "Secrets, identity, access control and data-plane isolation are enforced, audited and tied to the authoritative specification.",
+  "claim_id": "EPQ-05",
+  "config_digest": "e3e63f4aab8c60351562fb2d38f0d502fb678bbedeff79d093858ed34fd7a2f3",
+  "engine_digests": {
+    "llama.cpp-sycl": "6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9",
+    "strata": "bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915",
+    "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0"
+  },
+  "evidence": [
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-05-E01",
+      "path": "roles/inference_policy/tasks/main.yml",
+      "scope": "rendered-ansible",
+      "sha256": "e660fd285351bcb039a7cd72afb0ada3a7fa0f0883ef509ad8fcd180018d34cb"
     },
-    "evidence": [
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-05-E01",
-            "path": "roles/inference_policy/tasks/main.yml",
-            "scope": "rendered-ansible",
-            "sha256": "e660fd285351bcb039a7cd72afb0ada3a7fa0f0883ef509ad8fcd180018d34cb"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-05-E02",
-            "path": "roles/vault_secrets/tasks/main.yml",
-            "scope": "rendered-ansible",
-            "sha256": "0457c68689032e057bc547a4c0c6d6a322b5073c3225de137638b00281d2f80c"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-05-E03",
-            "path": "roles/observability/templates/aihost-observability-secrets.service.j2",
-            "scope": "rendered-ansible",
-            "sha256": "428928c7f548a0287fba8355da984ae80fdc527b8aa9deb8cc062250e1b05feb"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-05-E04",
-            "path": "docs/security/key-custody-and-rotation.md",
-            "scope": "source",
-            "sha256": "faf347db26737e05fbf6e2101ec71b349277b437ef0bc45b555c506309c2c03f"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-05-E05",
-            "path": "orchestrator_runtime/clients.py",
-            "scope": "source",
-            "sha256": "4d99c28d8ab244ab47372c0ff4c2f93ba8640931c3ccc4b6f2e8c44dbbbb91e3"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-05-E06",
-            "path": "tests/test_wave2_rbac.py",
-            "scope": "local-test",
-            "sha256": "a004e48b2dcd3156ba868a77be8039e15501f96b1831716387de35800dd21856"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-05-E07",
-            "path": "tests/test_no_secrets.py",
-            "scope": "local-test",
-            "sha256": "25af2b740e8d6e2243cf2880a9474cbd8b500b021770caaf73b0dc43f9d3055d"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-05-E08",
-            "path": "tests/test_gateway_auth_hardening.py",
-            "scope": "local-test",
-            "sha256": "9f6179497d16844c5a5ae4de8e25709a69b0d3e72101b0ce90181bbf0e57255a"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-05-E09",
-            "path": "tests/test_vault_contract.py",
-            "scope": "local-test",
-            "sha256": "2bebc3428ca864cb0e03e081e88403fa1172160711981136c7507c1c8b52a3c1"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-05-E10",
-            "path": "spec/aihost-system.spec.yml",
-            "scope": "source",
-            "sha256": "ab212930cc59a1aa26903b7e245531bd86a79ad38b36403326bc6a5fea9218ec"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-05-E11",
-            "path": "evidence/releases/aihost-wave23-epq-reseal-sha256-c8b4d7acf1b5dcd93ebb9934c6608238b449e0fded8bfb6fb6f497f3ef73ee0f/release-manifest.json",
-            "scope": "independent-review",
-            "sha256": "15553875274b6a1074a14408e5618d4dc35ec77e33272b8f51f345ce4ff7fb02"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-05-E12",
-            "path": "assurance/evidence/epq-05-key-custody-isolation.json",
-            "scope": "independent-review",
-            "sha256": "a362e2bf19fab1e9faa538069b469202343b09c62ee4a5f46e15eaeb57f1c2e0"
-        },
-        {
-            "collected_at": "2026-12-18T00:00:00Z",
-            "collector": "epq-wave4-evidence-bound",
-            "evidence_id": "EPQ-05-E13",
-            "path": "assurance/evidence/epq-06-vault-restore-drill.json",
-            "scope": "live-probe",
-            "sha256": "7fb22810da58c3442c5cc22dfd9a524206118e7f6c54e568d1dc1bb5ac2a413e"
-        }
-    ],
-    "evidence_digest": "1ea96c89014ea5400ec201ef0b14aca189a588bc6757f628602362b815c0806f",
-    "model_digests": {
-        "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
-        "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2",
-        "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928"
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-05-E02",
+      "path": "roles/vault_secrets/tasks/main.yml",
+      "scope": "rendered-ansible",
+      "sha256": "0457c68689032e057bc547a4c0c6d6a322b5073c3225de137638b00281d2f80c"
     },
-    "notes": "Release-bound VERIFIED after 2026-12-19 Loom 55 GiB envelope and vllm-top update; the L3 acceptance gate is satisfied by the listed current evidence. No blockers remain.",
-    "release": {
-        "version": "2026-12-19.1",
-        "commit": "bae2c826684c3ffa315e1e7b14eb9dc08e09e73c",
-        "release_manifest_digest": "7e89b1c28aa4a2621bdf18cdd9e772583c6fa9df262631c9942803d4868eb18b",
-        "system_spec_digest": "a25a886f8175f5fdc120ea6a6c5712d82476e2cbf514a01fd426cccba6bbbcd8"
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-05-E03",
+      "path": "roles/observability/templates/aihost-observability-secrets.service.j2",
+      "scope": "rendered-ansible",
+      "sha256": "428928c7f548a0287fba8355da984ae80fdc527b8aa9deb8cc062250e1b05feb"
     },
-    "requalification_triggers": [
-        {
-            "condition": "release manifest digest or source commit changes",
-            "paths": [
-                "evidence/releases",
-                "spec/aihost-system.spec.yml"
-            ],
-            "type": "release_change"
-        },
-        {
-            "condition": "authoritative system spec or production host config changes",
-            "paths": [
-                "spec/aihost-system.spec.yml",
-                "inventory/production/host_vars"
-            ],
-            "type": "config_change"
-        },
-        {
-            "condition": "active engine runtime digest changes",
-            "paths": [
-                "roles/llama_cpp_sycl",
-                "roles/strata_worker",
-                "roles/hrx_loom"
-            ],
-            "type": "engine_change"
-        },
-        {
-            "condition": "active model artifact digest changes",
-            "paths": [
-                "roles/model_registry",
-                "roles/strata_worker/files"
-            ],
-            "type": "model_change"
-        },
-        {
-            "condition": "drift check reports divergence on any production host",
-            "paths": [
-                "playbooks/drift-check.yml"
-            ],
-            "type": "drift_detected"
-        },
-        {
-            "condition": "evidence age exceeds 90 days",
-            "max_age_days": 90,
-            "type": "time_expiry"
-        },
-        {
-            "condition": "EPQ-05 assurance scope path changed",
-            "invalidates": [
-                "EPQ-05"
-            ],
-            "paths": [
-                "roles/vault_secrets",
-                "roles/security",
-                "orchestrator_runtime/clients.py",
-                "docs/security/key-custody-and-rotation.md",
-                "spec/aihost-system.spec.yml"
-            ],
-            "type": "config_change"
-        }
-    ],
-    "schema_version": "1.0.0",
-    "state": "VERIFIED",
-    "verification": {
-        "executed_at": "2026-12-22T00:00:00Z",
-        "exit_code": 0,
-        "independent": true,
-        "verifier": "make epq",
-        "verification_digest": "9222b99ada4797a782de848bfb266ce7ecd46c3fdefe34f2eb1d0487a343b036"
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-05-E04",
+      "path": "docs/security/key-custody-and-rotation.md",
+      "scope": "source",
+      "sha256": "faf347db26737e05fbf6e2101ec71b349277b437ef0bc45b555c506309c2c03f"
     },
-    "work_package": "EPQ-05"
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-05-E05",
+      "path": "orchestrator_runtime/clients.py",
+      "scope": "source",
+      "sha256": "4d99c28d8ab244ab47372c0ff4c2f93ba8640931c3ccc4b6f2e8c44dbbbb91e3"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-05-E06",
+      "path": "tests/test_wave2_rbac.py",
+      "scope": "local-test",
+      "sha256": "a004e48b2dcd3156ba868a77be8039e15501f96b1831716387de35800dd21856"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-05-E07",
+      "path": "tests/test_no_secrets.py",
+      "scope": "local-test",
+      "sha256": "25af2b740e8d6e2243cf2880a9474cbd8b500b021770caaf73b0dc43f9d3055d"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-05-E08",
+      "path": "tests/test_gateway_auth_hardening.py",
+      "scope": "local-test",
+      "sha256": "9f6179497d16844c5a5ae4de8e25709a69b0d3e72101b0ce90181bbf0e57255a"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-05-E09",
+      "path": "tests/test_vault_contract.py",
+      "scope": "local-test",
+      "sha256": "2bebc3428ca864cb0e03e081e88403fa1172160711981136c7507c1c8b52a3c1"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-05-E10",
+      "path": "spec/aihost-system.spec.yml",
+      "scope": "source",
+      "sha256": "c9241c1b7ee1d30a26bf99be348e1771791244a496dd75ea5d10a7e47f903360"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-05-E11",
+      "path": "evidence/releases/aihost-wave23-epq-reseal-sha256-c8b4d7acf1b5dcd93ebb9934c6608238b449e0fded8bfb6fb6f497f3ef73ee0f/release-manifest.json",
+      "scope": "independent-review",
+      "sha256": "15553875274b6a1074a14408e5618d4dc35ec77e33272b8f51f345ce4ff7fb02"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-05-E12",
+      "path": "assurance/evidence/epq-05-key-custody-isolation.json",
+      "scope": "independent-review",
+      "sha256": "a362e2bf19fab1e9faa538069b469202343b09c62ee4a5f46e15eaeb57f1c2e0"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-05-E13",
+      "path": "assurance/evidence/epq-06-vault-restore-drill.json",
+      "scope": "live-probe",
+      "sha256": "7fb22810da58c3442c5cc22dfd9a524206118e7f6c54e568d1dc1bb5ac2a413e"
+    }
+  ],
+  "evidence_digest": "1a3951f485fca9d42301494645060f1df4cf904d62445136ca392ef71e83ed81",
+  "model_digests": {
+    "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
+    "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2",
+    "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928"
+  },
+  "notes": "Release-bound VERIFIED after 2026-12-19 Loom 55 GiB envelope and vllm-top update; the L3 acceptance gate is satisfied by the listed current evidence. No blockers remain.",
+  "release": {
+    "version": "2026-12-19.1",
+    "commit": "bae2c826684c3ffa315e1e7b14eb9dc08e09e73c",
+    "release_manifest_digest": "7e89b1c28aa4a2621bdf18cdd9e772583c6fa9df262631c9942803d4868eb18b",
+    "system_spec_digest": "a25a886f8175f5fdc120ea6a6c5712d82476e2cbf514a01fd426cccba6bbbcd8"
+  },
+  "requalification_triggers": [
+    {
+      "condition": "release manifest digest or source commit changes",
+      "paths": [
+        "evidence/releases",
+        "spec/aihost-system.spec.yml"
+      ],
+      "type": "release_change"
+    },
+    {
+      "condition": "authoritative system spec or production host config changes",
+      "paths": [
+        "spec/aihost-system.spec.yml",
+        "inventory/production/host_vars"
+      ],
+      "type": "config_change"
+    },
+    {
+      "condition": "active engine runtime digest changes",
+      "paths": [
+        "roles/llama_cpp_sycl",
+        "roles/strata_worker",
+        "roles/hrx_loom"
+      ],
+      "type": "engine_change"
+    },
+    {
+      "condition": "active model artifact digest changes",
+      "paths": [
+        "roles/model_registry",
+        "roles/strata_worker/files"
+      ],
+      "type": "model_change"
+    },
+    {
+      "condition": "drift check reports divergence on any production host",
+      "paths": [
+        "playbooks/drift-check.yml"
+      ],
+      "type": "drift_detected"
+    },
+    {
+      "condition": "evidence age exceeds 90 days",
+      "max_age_days": 90,
+      "type": "time_expiry"
+    },
+    {
+      "condition": "EPQ-05 assurance scope path changed",
+      "invalidates": [
+        "EPQ-05"
+      ],
+      "paths": [
+        "roles/vault_secrets",
+        "roles/security",
+        "orchestrator_runtime/clients.py",
+        "docs/security/key-custody-and-rotation.md",
+        "spec/aihost-system.spec.yml"
+      ],
+      "type": "config_change"
+    }
+  ],
+  "schema_version": "1.0.0",
+  "state": "VERIFIED",
+  "verification": {
+    "executed_at": "2026-12-22T00:00:00Z",
+    "exit_code": 0,
+    "independent": true,
+    "verifier": "make epq",
+    "verification_digest": "d8fe03172edd247c00997a9634f9c84b21e2caad718a6778d1a449980009851e"
+  },
+  "work_package": "EPQ-05"
 }

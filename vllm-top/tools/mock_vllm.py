@@ -68,7 +68,7 @@ def metrics():
     prefix_hits = prefix_queries * (0.78 + 0.05 * math.sin(e / 31.0))
 
     lines = [
-        f"# TYPE vllm:num_requests_running gauge",
+        "# TYPE vllm:num_requests_running gauge",
         f'vllm:num_requests_running{{model_name="{MODEL}"}} {running:.1f}',
         f'vllm:num_requests_waiting{{model_name="{MODEL}"}} {waiting:.1f}',
         f'vllm:kv_cache_usage_perc{{model_name="{MODEL}"}} {kv:.4f}',

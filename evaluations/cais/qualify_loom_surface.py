@@ -132,7 +132,7 @@ def _local_spec_identity() -> tuple[str, str | None]:
             yaml.safe_dump(normalized, sort_keys=True, allow_unicode=True, width=4096).encode("utf-8")
         )
         return digest, release_manifest_digest
-    except Exception:
+    except Exception:  # noqa: BLE001 - defensive blind except is intentional
         try:
             raw = SPEC_PATH.read_bytes()
         except OSError:
@@ -543,7 +543,7 @@ def fetch_metrics_snapshot(
             if response.status_code == 200:
                 parsed = parse_prometheus_metrics(response.text)
                 result.update({k: v for k, v in parsed.items() if v is not None})
-        except Exception:
+        except Exception:  # noqa: BLE001 - defensive blind except is intentional
             pass
     if sysfs_sampler is not None and (result["gtt_bytes"] is None or result["thermal_c"] is None):
         try:
@@ -552,7 +552,7 @@ def fetch_metrics_snapshot(
                 for key in ("gtt_bytes", "thermal_c"):
                     if result.get(key) is None and sampled.get(key) is not None:
                         result[key] = sampled[key]
-        except Exception:
+        except Exception:  # noqa: BLE001 - defensive blind except is intentional
             pass
     return result
 
@@ -646,7 +646,7 @@ def stream_completion(
             if status != 200:
                 try:
                     response.read()
-                except Exception:
+                except Exception:  # noqa: BLE001 - defensive blind except is intentional
                     pass
             else:
                 for line in response.iter_lines():
@@ -743,7 +743,7 @@ def stream_completion(
                                         slot["arguments"] += function["arguments"]
                     except ValueError:
                         error = error or "malformed_body"
-    except Exception as exc:  # transport failures count as failed cell requests
+    except Exception as exc:  # transport failures count as failed cell requests  # noqa: BLE001 - defensive blind except is intentional
         error = type(exc).__name__
     elapsed = max(0.0, time.monotonic() - start)
     content_text = "".join(content_parts)

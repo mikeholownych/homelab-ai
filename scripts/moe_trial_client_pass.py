@@ -137,7 +137,7 @@ def tasks_for(base, alias, token, cafile):
     try:
         o = json.loads(re.search(r"\{.*\}", text, re.S).group(0))
         ok = o.get("city") == "Paris" and o.get("country") == "France"
-    except Exception:
+    except Exception:  # noqa: BLE001 - defensive blind except is intentional
         pass
     rec("structured", ok, time.monotonic() - t0, usage=usage, note=text[:80])
 

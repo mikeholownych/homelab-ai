@@ -252,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
     breaker, ops2 = drill_breaker()
     aiops, ops3 = drill_aiops()
     matrix = alert_runbook_matrix()
-    total_ops = ops1 + ops2 + ops3
+    _total_ops = ops1 + ops2 + ops3
     bounded_ok = max(ops1, ops2, ops3) <= MAX_BURST
     epq09_ok = failover["status"] == "PASS" and breaker["status"] == "PASS" and bounded_ok
     epq11_ok = aiops["status"] == "PASS" and matrix["ok"] and bounded_ok

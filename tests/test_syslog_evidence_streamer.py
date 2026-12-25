@@ -5,10 +5,8 @@ import io
 import os
 import socket
 import threading
-import time
 from unittest import mock
 
-import pytest
 
 from orchestrator_runtime.evidence import EvidenceStore, SyslogEvidenceStreamer
 
