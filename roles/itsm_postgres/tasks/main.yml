@@ -104,6 +104,8 @@
     owner: root
     group: root
     mode: "0600"
+  async: "{{ 0 if ansible_check_mode else 1800 }}"
+  poll: 10
   tags:
     - itsm_postgres_repository
     - packages
