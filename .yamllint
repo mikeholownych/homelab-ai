@@ -9,6 +9,11 @@ ignore: |
   .worktrees/
   .claude/
   .ansible/
+  # Release-bound: bytes verified against a signed release manifest by
+  # `release-bundle verify-bundle`; cannot be reformatted without breaking
+  # release integrity.
+  spec/aihost-system.spec.yml
+  inventory/production/host_vars/ai-5820-01.yml
 
 rules:
   comments:
