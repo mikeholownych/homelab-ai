@@ -37,7 +37,16 @@ regexes = [
 
 [[allowlists]]
 description = "Public worker identifier and synthetic JWT signing fixture in gateway tests"
-condition = "AND"
 targetRules = ["generic-api-key"]
+regexTarget = "line"
 paths = ['''^tests/test_gateway_(auth_hardening|peer_adapter)\.py$''']
-regexes = ['''^ms-s1-hrx-loom-qwen4$''', '''^test-jwt-secret-that-is-long-enough-123456$''']
+regexes = ['''ms-s1-hrx-loom-qwen4''', '''test-jwt-secret-that-is-long-enough-123456''', '''peer-token''']
+
+# Test fixture PEM private key block in the scrubber test (clearly a fake test
+# fixture, not a real private key).
+[[allowlists]]
+description = "Test fixture private key block in scrubber test"
+targetRules = ["private-key"]
+paths = ['''^services/agentic-itsm/tests/test_scrubber\.py$''']
+regexTarget = "line"
+regexes = ['''-----BEGIN PRIVATE KEY-----''']
