@@ -20,7 +20,6 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 import tarfile
 import tempfile
 import time
@@ -144,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
     spec = __import__("yaml").safe_load((ROOT / "spec/aihost-system.spec.yml").read_text(encoding="utf-8"))
     release_digest = spec["release_binding"]["release_manifest_digest"]
     head = run(["git", "rev-parse", "HEAD"], cwd=ROOT).stdout.strip()
-    started = datetime.now(timezone.utc)
+    _started = datetime.now(timezone.utc)
 
     snapshot_name, write_time = latest_backup()
     workload = Path(tempfile.mkdtemp(prefix="epq06-vault-", dir="/dev/shm"))
@@ -265,7 +264,7 @@ def main(argv: list[str] | None = None) -> int:
         if active is None:
             raise RuntimeError("restored disposable Vault did not unseal with production share")
         active_at = time.monotonic()
-        health_active = wait_health(port, 15)
+        _health_active = wait_health(port, 15)
         health_status, health_body = http(port, "GET", "/v1/sys/health")
         leader_status, leader_body = http(port, "GET", "/v1/sys/leader", token=prod_root)
 
@@ -432,7 +431,7 @@ def main(argv: list[str] | None = None) -> int:
                 }
                 result["ok"] = bool(result.get("ok")) and cleanup_ok
                 save = True
-        except Exception:
+        except Exception:  # noqa: BLE001 - defensive blind except is intentional
             cleanup_ok = False
         if save:
             result["digest"] = hashlib.sha256(

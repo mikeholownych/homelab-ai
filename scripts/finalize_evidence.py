@@ -154,7 +154,7 @@ def default_manifest(run_dir: Path, repo_root: Path) -> dict[str, Any]:
 def load_json_document(path: Path) -> tuple[Any | None, str | None]:
     try:
         return load_json(path), None
-    except Exception as exc:  # pragma: no cover - exercised via CLI subprocess tests
+    except Exception as exc:  # pragma: no cover - exercised via CLI subprocess tests  # noqa: BLE001 - defensive blind except is intentional
         return None, safe_json_error(path, exc)
 
 
@@ -344,7 +344,7 @@ def validate_component_json(run_dir: Path, schema_root: Path) -> list[str]:
         try:
             schema_errors = validate_contract.collect_schema_errors(contract_type, payload, schema_root=schema_root)
             semantic_errors = validate_contract.collect_semantic_errors(contract_type, payload)
-        except Exception:
+        except Exception:  # noqa: BLE001 - defensive blind except is intentional
             errors.append(safe_contract_error(path))
             continue
         for error in schema_errors + semantic_errors:
@@ -359,7 +359,7 @@ def validate_manifest_payload(manifest: dict[str, Any], schema_root: Path, manif
     try:
         schema_errors = validate_contract.collect_schema_errors("manifest", manifest, schema_root=schema_root)
         semantic_errors = validate_contract.collect_semantic_errors("manifest", manifest)
-    except Exception:
+    except Exception:  # noqa: BLE001 - defensive blind except is intentional
         return [safe_contract_error(manifest_path)]
     formatted: list[str] = []
     for error in schema_errors:
@@ -516,7 +516,7 @@ def finalize_run(run_dir: Path, repo_root: Path, schema_root: Path) -> tuple[int
                     schema_root=schema_root,
                 )
                 validation_errors.extend(validate_contract.collect_semantic_errors("validation", validation_payload))
-            except Exception:
+            except Exception:  # noqa: BLE001 - defensive blind except is intentional
                 validation_errors = [safe_contract_error(validation_path)]
             if validation_errors:
                 first_error = validation_errors[0]
@@ -571,7 +571,7 @@ def finalize_run(run_dir: Path, repo_root: Path, schema_root: Path) -> tuple[int
         time.sleep(finalize_delay)
     try:
         checksum_issues = write_checksums(run_dir)
-    except Exception:
+    except Exception:  # noqa: BLE001 - defensive blind except is intentional
         checksum_issues = ["SHA256SUMS write_error"]
     if checksum_issues:
         errors.append(checksum_issues[0])
@@ -584,7 +584,7 @@ def finalize_run(run_dir: Path, repo_root: Path, schema_root: Path) -> tuple[int
         atomic_write_json(manifest_path, manifest)
         try:
             write_checksums(run_dir)
-        except Exception:
+        except Exception:  # noqa: BLE001 - defensive blind except is intentional
             pass
 
     return (0 if not errors and manifest["finalization"]["state"] == "complete" else 1), manifest
@@ -603,7 +603,7 @@ def main(argv: list[str] | None = None) -> int:
             repo_root=Path(args.repo_root),
             schema_root=Path(args.schema_root),
         )
-    except Exception:
+    except Exception:  # noqa: BLE001 - defensive blind except is intentional
         run_dir = Path(args.run_dir)
         repo_root = Path(args.repo_root)
         manifest = default_manifest(run_dir, repo_root)
@@ -615,7 +615,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             atomic_write_json(run_dir / "manifest.json", manifest)
             write_checksums(run_dir)
-        except Exception:
+        except Exception:  # noqa: BLE001 - defensive blind except is intentional
             pass
         exit_code = 1
     if exit_code != 0:

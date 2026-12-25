@@ -4,7 +4,6 @@ import pytest
 
 from orchestrator_contract import (
     Authority,
-    Capability,
     EvidenceState,
     FakeAdapter,
     Handoff,

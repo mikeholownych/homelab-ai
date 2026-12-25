@@ -380,7 +380,7 @@ async def _parse_body(request: Request) -> dict[str, str]:
     try:
         data = await request.json()
         return {k: str(v) for k, v in data.items()}
-    except Exception:
+    except Exception:  # noqa: BLE001 - defensive blind except is intentional
         form = await request.form()
         return {k: str(v) for k, v in form.items()}
 

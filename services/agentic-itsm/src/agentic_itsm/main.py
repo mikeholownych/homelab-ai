@@ -24,7 +24,8 @@ from mcp.server.streamable_http import TransportSecuritySettings
 from starlette.responses import JSONResponse, PlainTextResponse
 from starlette.routing import Mount, Route
 
-from agentic_itsm.config import Settings, build_pool, load_settings
+from agentic_itsm.config import Settings, load_settings
+import agentic_itsm.config as _config
 from agentic_itsm.console.routes import bind as bind_console
 from agentic_itsm.console.routes import console_app
 from agentic_itsm.db.repository import ITSMRepository
@@ -37,7 +38,7 @@ from agentic_itsm.observability import metrics
 def build_app(settings: Settings | None = None) -> Any:
     """Build the control-plane ASGI application."""
     settings = settings or load_settings()
-    pool = build_pool(settings)
+    pool = _config.build_pool(settings)
     repository = ITSMRepository(pool)
 
     @asynccontextmanager

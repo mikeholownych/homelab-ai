@@ -8,7 +8,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import jsonschema
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 import yaml

@@ -265,7 +265,7 @@ class GatewayPeerAdapter(EngineAdapter):
     def inspect(self) -> tuple[dict[str, Any] | None, str | None]:
         try:
             payload = self._get("/health?strict=true")
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - defensive blind except is intentional
             return None, f"remote_gateway_unreachable:{type(exc).__name__}"
         if not isinstance(payload, dict) or payload.get("ready") is not True or payload.get("status") != "healthy":
             return None, "remote_gateway_not_ready"

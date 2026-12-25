@@ -318,9 +318,9 @@ class OTLPTraceExporter:
         }
         req = urllib.request.Request(self.endpoint, data=data, headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=5.0) as resp:
+            with urllib.request.urlopen(req, timeout=5.0):
                 pass
-        except Exception:
+        except Exception:  # noqa: BLE001 - defensive blind except is intentional
             # Delivery loss is observable; export never blocks inference.
             with self._lock:
                 self.export_failures += 1

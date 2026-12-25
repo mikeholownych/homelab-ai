@@ -90,8 +90,7 @@ def test_slow_tokenizer_does_not_block_health(tmp_path):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test",
                                      headers={"Authorization": "Bearer tok"}) as c:
             request = asyncio.create_task(c.post('/v1/tokenize', json={}))
-            while not entered.is_set():
-                await asyncio.sleep(.005)
+            await asyncio.to_thread(entered.wait)
             t0 = time.monotonic()
             assert (await c.get('/health')).status_code == 200
             assert time.monotonic() - t0 < .2

@@ -52,7 +52,7 @@ def verify_password(password: str, stored_hash: str) -> bool:
         return False
     try:
         expected = base64.b64decode(digest)
-    except Exception:
+    except Exception:  # noqa: BLE001 - defensive blind except is intentional
         return False
     actual = hashlib.pbkdf2_hmac(
         "sha256",

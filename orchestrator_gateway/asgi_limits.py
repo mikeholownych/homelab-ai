@@ -17,7 +17,7 @@ class IngressError(Exception):
         self.status, self.message = status, message
 
 
-async def read_object(request, max_bytes, timeout, *, allow_array=False):
+async def read_object(request, max_bytes, timeout_seconds, *, allow_array=False):
     async def read():
         body = bytearray()
         async for chunk in request.stream():
@@ -32,7 +32,7 @@ async def read_object(request, max_bytes, timeout, *, allow_array=False):
             raise IngressError(400, "request body must be a JSON object")
         return value
     try:
-        return await asyncio.wait_for(read(), timeout)
+        return await asyncio.wait_for(read(), timeout_seconds)
     except asyncio.TimeoutError:
         raise IngressError(408, "request body read timeout") from None
 

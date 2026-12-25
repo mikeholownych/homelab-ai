@@ -33,8 +33,8 @@ def test_aggregator_produces_valid_schema_document(tmp_path):
     mod = load_aggregator()
     schema = load_schema()
 
-    out_file = tmp_path / "validation.json"
-    summary_file = tmp_path / "validation_summary.txt"
+    _out_file = tmp_path / "validation.json"
+    _summary_file = tmp_path / "validation_summary.txt"
 
     doc = mod.build_validation_document(
         node_id="ai-p620-01",
@@ -232,7 +232,7 @@ def test_validation_playbook_uses_shared_per_run_evidence_and_fetches_report():
 
 
 def test_evidence_dir_auto_discovery(tmp_path):
-    mod = load_aggregator()
+    _mod = load_aggregator()
     schema = load_schema()
 
     # Create mock hardware.json and pci.json and xpu-validation.json

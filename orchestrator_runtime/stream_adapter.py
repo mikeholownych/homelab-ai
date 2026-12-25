@@ -357,7 +357,7 @@ class OpenAIProviderAdapter:
                                 data_lines.clear()
                         elif line.startswith(b"data:"):
                             data_lines.append(line[5:].strip())
-                except BaseException as error:  # forwarded to the consumer thread
+                except BaseException as error:  # forwarded to the consumer thread  # noqa: BLE001 - defensive blind except is intentional
                     publish(("error", error))
 
             reader = threading.Thread(target=read_events, daemon=True, name="provider-sse-reader")

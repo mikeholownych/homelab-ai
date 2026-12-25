@@ -164,7 +164,7 @@ def test_5820_routes_to_the_remote_ms_s1_loom_worker_and_keeps_hip_stopped():
     assert aliases["engineering/qwen4-loom"]["pool"] == "loom"
 
     routes = {route["id"]: route for route in hv["orchestrator_gateway_routes"]}
-    ids = [route["id"] for route in hv["orchestrator_gateway_routes"]]
+    _ids = [route["id"] for route in hv["orchestrator_gateway_routes"]]
     assert "interactive-rocm" not in routes
     assert routes["default"]["pool"] == "loom"
     assert routes["engineering-auto"]["fallback"] == ["loom", "deep"]
@@ -249,7 +249,7 @@ def test_vllm_top_explicit_gateway_workers_disable_local_discovery():
     """Explicit gateway instances must not probe protected worker sockets directly."""
     template = (ROOT / "roles/vllm_top_console/templates/vllm-top-config.toml.j2").read_text()
     env = jinja_env()
-    hv = load(f"inventory/production/host_vars/{HOST}.yml")
+    _hv = load(f"inventory/production/host_vars/{HOST}.yml")
     rendered = env.from_string(template).render(
         vllm_top_console_gateway_workers=["existing-worker"],
         vllm_top_console_loom_instance_enabled=False,
@@ -322,7 +322,7 @@ def test_grafana_scrapes_ms_s1_under_the_aihost_job():
         observability_loki_http_port=3100, observability_tempo_enabled=False, observability_vllm_scrape_enabled=False)
     assert rendered.count('"job"         = "aihost"') == 2
     assert '"__address__" = "10.0.8.5:9100"' in rendered
-    assert f'"__address__" = "10.0.8.6:9100"' in rendered
+    assert '"__address__" = "10.0.8.6:9100"' in rendered
     assert f'"instance"    = "{HOST}"' in rendered
     # With no extra targets the rendering keeps the single 5820 target.
     single = env.from_string(template).render(

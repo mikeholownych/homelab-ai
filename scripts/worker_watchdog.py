@@ -267,7 +267,7 @@ def main() -> int:
         try:
             run_once(gw, sd, ladder, units, time.monotonic(), apply=args.apply, evidence=evidence, verify_started=verify,
                      slot_saved=saved, slot_interval=args.slot_save_interval, slot_progress=progress)
-        except Exception as error:  # the watchdog must not die on a transient gateway error
+        except Exception as error:  # the watchdog must not die on a transient gateway error  # noqa: BLE001 - defensive blind except is intentional
             print(json.dumps({"error": type(error).__name__}), flush=True)
             if args.once:
                 return 1

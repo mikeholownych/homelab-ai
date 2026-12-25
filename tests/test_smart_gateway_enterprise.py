@@ -14,7 +14,6 @@ import pytest
 
 pytest.importorskip("starlette")
 pytest.importorskip("httpx")
-import httpx
 from starlette.testclient import TestClient
 
 from orchestrator_gateway import AsgiServerWrapper, create_asgi_gateway
@@ -30,7 +29,6 @@ from orchestrator_runtime import (
     OrchestratorRuntime,
     PromptComplexityAnalyzer,
     Router,
-    RouteRule,
 )
 from orchestrator_runtime.smart_router import ComplexityReport, QualityModel, preferred_pool_bands
 from tests.test_orchestrator_runtime import worker

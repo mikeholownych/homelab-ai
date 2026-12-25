@@ -39,12 +39,9 @@ from orchestrator_contract import Authority, Task
 from orchestrator_gateway import GatewayServer, create_gateway
 from orchestrator_runtime import (
     CapabilityRegistry,
-    Counter,
     EvidenceStore,
-    Gauge,
     GraphScheduler,
     HealthManager,
-    Histogram,
     InMemoryAdapter,
     MetricsRegistry,
     OrchestratorRuntime,
@@ -798,6 +795,40 @@ def test_blank_recovery_command_is_inactive(tmp_path, monkeypatch):
     assert runtime.health.recover_worker("w1")["triggered"] is False
     launch.assert_not_called()
     observer.assert_not_called()
+
+
+def test_recovery_command_never_invokes_a_shell(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    runtime = single_worker_runtime(tmp_path)
+    launch = Mock()
+    monkeypatch.setattr("subprocess.Popen", launch)
+    monkeypatch.setenv(
+        "ORCHESTRATOR_AUTO_RECOVERY_COMMAND", "/bin/recover.sh {worker_id} ; touch /tmp/pwn"
+    )
+    runtime.health.recovery_observer = None
+    res = runtime.health.recover_worker("w1")
+    assert res["triggered"] is True
+    launch.assert_called_once()
+    call_args, call_kwargs = launch.call_args
+    assert call_kwargs.get("shell") is False
+    cmd_args = call_args[0]
+    assert isinstance(cmd_args, list)
+    # Shell metacharacters are passed as literal arguments, never executed by a shell.
+    assert "; touch /tmp/pwn" in " ".join(cmd_args)
+
+
+def test_recovery_rejects_invalid_worker_id(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    runtime = single_worker_runtime(tmp_path)
+    launch = Mock()
+    monkeypatch.setattr("subprocess.Popen", launch)
+    monkeypatch.setenv("ORCHESTRATOR_AUTO_RECOVERY_COMMAND", "/bin/recover.sh {worker_id}")
+    res = runtime.health.recover_worker("; touch /tmp/pwn")
+    assert res["triggered"] is False
+    assert res["error"] is not None and "rejected" in res["error"]
+    launch.assert_not_called()
 
 
 def test_bounded_model_label_rejects_arbitrary_cache_model_strings(tmp_path):

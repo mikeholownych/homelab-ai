@@ -425,7 +425,7 @@ class NVMeMoEStreamEngine:
             for fut in pending:
                 try:
                     fut.result()
-                except Exception:
+                except Exception:  # noqa: BLE001 - defensive blind except is intentional
                     pass
 
     @property

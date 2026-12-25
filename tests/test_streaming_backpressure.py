@@ -5,7 +5,6 @@ import json
 import socket
 import threading
 import time
-from pathlib import Path
 
 import pytest
 
@@ -37,7 +36,7 @@ class InfiniteStreamAdapter:
             try:
                 on_stream_chunk({"choices": [{"index": 0, "delta": {"content": "token "}, "finish_reason": None}]})
                 self.chunks_sent += 1
-            except Exception:
+            except Exception:  # noqa: BLE001 - defensive blind except is intentional
                 break
             time.sleep(0.01)
         return {"content": "done", "tool_calls": []}

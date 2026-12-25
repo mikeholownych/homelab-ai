@@ -187,11 +187,11 @@ class SyslogEvidenceStreamer:
                     if self._sock is None:
                         self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
                     self._sock.sendto(data, (self.host, self.port))
-            except Exception:
+            except Exception:  # noqa: BLE001 - defensive blind except is intentional
                 if self._sock:
                     try:
                         self._sock.close()
-                    except Exception:
+                    except Exception:  # noqa: BLE001 - defensive blind except is intentional
                         pass
                 self._sock = None
 
@@ -208,7 +208,7 @@ class SyslogEvidenceStreamer:
             try:
                 self.stream.write(msg)
                 self.stream.flush()
-            except Exception:
+            except Exception:  # noqa: BLE001 - defensive blind except is intentional
                 pass
 
     def close(self) -> None:
@@ -216,7 +216,7 @@ class SyslogEvidenceStreamer:
             if self._sock:
                 try:
                     self._sock.close()
-                except Exception:
+                except Exception:  # noqa: BLE001 - defensive blind except is intentional
                     pass
                 self._sock = None
 
@@ -295,7 +295,7 @@ class EvidenceStore:
                     for streamer in self._streamers:
                         try:
                             streamer(record)
-                        except Exception:
+                        except Exception:  # noqa: BLE001 - defensive blind except is intentional
                             pass
                 self._pending_stream.clear()
 

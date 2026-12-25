@@ -60,7 +60,7 @@ async def gather_bounded_diagnostics(
                 metric.get("instance", "unknown") if isinstance(metric, dict) else "unknown"
             )
             parts.append(f"prometheus up job={job} instance={instance}")
-    except Exception as exc:  # diagnostics are best-effort
+    except Exception as exc:  # diagnostics are best-effort  # noqa: BLE001 - defensive blind except is intentional
         parts.append(f"prometheus query failed: {exc}")
 
     text = "\n".join(parts)

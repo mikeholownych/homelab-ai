@@ -349,7 +349,7 @@ def main() -> None:
     def reload_sequence() -> None:
         try:
             result = runtime.reload_config()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - defensive blind except is intentional
             print(f"Failed to hot-reload gateway configuration: {exc}", file=sys.stderr, flush=True)
             result = None
 
@@ -370,7 +370,7 @@ def main() -> None:
                 ids = ", ".join(r["id"][:12] for r in resolved)
                 print(f"AIOps reconciliation: resolved {len(resolved)} retired-worker incident(s): {ids}",
                       file=sys.stderr, flush=True)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - defensive blind except is intentional
             print(f"AIOps reconciliation failed: {exc}", file=sys.stderr, flush=True)
 
     serve_until_stopped(servers, stop_sequence, reload_sequence=reload_sequence)
@@ -401,7 +401,7 @@ def serve_until_stopped(servers: list, stop_sequence, reload_sequence=None, poll
             if reload_sequence is not None:
                 try:
                     reload_sequence()
-                except Exception as ex:
+                except Exception as ex:  # noqa: BLE001 - defensive blind except is intentional
                     print(f"Error executing hot configuration reload: {ex}", file=sys.stderr, flush=True)
         time.sleep(poll_seconds)
     unexpected = not received
