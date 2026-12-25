@@ -15,7 +15,7 @@ OUTPUT = ROOT / "observability/prometheus/rules/aihost.rules.yml"
 
 
 _MONITORING_DEFAULTS = yaml.safe_load(
-    (ROOT / "roles/monitoring/defaults/main.yml").read_text())
+    (ROOT / "roles/observability/defaults/main.yml").read_text())
 
 
 def render() -> str:
@@ -23,14 +23,14 @@ def render() -> str:
     env.filters["bool"] = bool
     # The template sits inside a {% raw %} block so that Prometheus
     # go-template syntax ({{ $labels.* }} / {{ $value }}) is not touched by
-    # Jinja. The monitoring GPU temperature thresholds are the only Jinja
+    # Jinja. The observability GPU temperature thresholds are the only Jinja
     # variables that must still be substituted; pass them explicitly so the
     # checked-in rules file carries concrete thresholds (valid YAML) instead
     # of literal {{ ... }} tokens that promtool/YAML reject.
     rendered = env.from_string(TEMPLATE.read_text()).render(
         observability_vllm_recording_rules_enabled=False,
-        monitoring_gpu_temp_warn_threshold_c=_MONITORING_DEFAULTS["monitoring_gpu_temp_warn_threshold_c"],
-        monitoring_gpu_temp_crit_threshold_c=_MONITORING_DEFAULTS["monitoring_gpu_temp_crit_threshold_c"],
+        observability_monitoring_gpu_temp_warn_threshold_c=_MONITORING_DEFAULTS["observability_monitoring_gpu_temp_warn_threshold_c"],
+        observability_monitoring_gpu_temp_crit_threshold_c=_MONITORING_DEFAULTS["observability_monitoring_gpu_temp_crit_threshold_c"],
     ).rstrip() + "\n"
     document = yaml.safe_load(rendered)
     if not isinstance(document, dict) or not isinstance(document.get("groups"), list):
