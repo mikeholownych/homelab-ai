@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Model and engine lifecycle uses exact revision/hash pinning, provenance and requalification triggers on the enforced deployment path.",
   "claim_id": "EPQ-07",
-  "config_digest": "7cc4f78e3d723927f6e96870adbb5d09c64a319d30444c7085074811ec430750",
+  "config_digest": "67d5b50bf6a8460ae9601f425a763d5efd9c64d8331ed11f70f90dc900c4ce8b",
   "engine_digests": {
     "llama.cpp-sycl": "6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9",
     "strata": "bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915",
@@ -71,7 +71,7 @@
       "evidence_id": "EPQ-07-E08",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "ab212930cc59a1aa26903b7e245531bd86a79ad38b36403326bc6a5fea9218ec"
+      "sha256": "d3b243992383aab6e5cbe5fd3488e177591614387388168006cf675b2f7f8b72"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -98,7 +98,7 @@
       "sha256": "867f4b305cbf0873510c350a98f057b8e9a926541fbae1ce59c1425fc6a1e0dc"
     }
   ],
-  "evidence_digest": "a2d90812c7c38c44f461d0947437899c591e577fc8b33ef13cce4e7015c7d460",
+  "evidence_digest": "b9b123c8de620ac5c969b5c4905f929a120d6d20dd1075072c709cf92d8e2dbe",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2",
@@ -108,8 +108,9 @@
   "release": {
     "version": "2026-12-19.1",
     "commit": "bae2c826684c3ffa315e1e7b14eb9dc08e09e73c",
-    "release_manifest_digest": "7e89b1c28aa4a2621bdf18cdd9e772583c6fa9df262631c9942803d4868eb18b",
-    "system_spec_digest": "a25a886f8175f5fdc120ea6a6c5712d82476e2cbf514a01fd426cccba6bbbcd8"
+    "release_manifest_digest": "863de19934b4db8fe5a823b921b3c9b7f33a69d11e799a323b1dd2d94ce7b8bd",
+    "system_spec_digest": "d3b243992383aab6e5cbe5fd3488e177591614387388168006cf675b2f7f8b72",
+    "config_digest": "0c6c582f0d8840f50dc37cb73e212a3c666554f23538533be795b8bd0a9dd454"
   },
   "requalification_triggers": [
     {
@@ -177,7 +178,7 @@
     "exit_code": 0,
     "independent": true,
     "verifier": "make epq",
-    "verification_digest": "d33423c47289258df58a961355fe23758033d2c13cd4cb654b07ce59cb61f4d9"
+    "verification_digest": "293061d1088056cbbbedf9eacb45b1dbdf4ea67f0dcf335f7bf91b30c56e490d"
   },
   "work_package": "EPQ-07"
 }

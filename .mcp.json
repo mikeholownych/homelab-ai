@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "agentic-itsm": {
+      "url": "http://10.0.8.60:8420/mcp",
+      "description": "Agentic ITSM stateless control plane (Streamable HTTP MCP)",
+      "headers": {
+        "Authorization": "Bearer ${ITSM_AGENT_TOKEN}"
+      }
+    }
+  }
+}

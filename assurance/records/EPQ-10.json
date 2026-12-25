@@ -2,7 +2,7 @@
   "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "claim": "Metrics, logs, traces, dashboards and alerts are generated as code, verified live, and recorded as release-bound evidence.",
   "claim_id": "EPQ-10",
-  "config_digest": "7cc4f78e3d723927f6e96870adbb5d09c64a319d30444c7085074811ec430750",
+  "config_digest": "67d5b50bf6a8460ae9601f425a763d5efd9c64d8331ed11f70f90dc900c4ce8b",
   "engine_digests": {
     "llama.cpp-sycl": "6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9",
     "strata": "bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915",
@@ -119,7 +119,7 @@
       "evidence_id": "EPQ-10-E14",
       "path": "spec/aihost-system.spec.yml",
       "scope": "source",
-      "sha256": "ab212930cc59a1aa26903b7e245531bd86a79ad38b36403326bc6a5fea9218ec"
+      "sha256": "d3b243992383aab6e5cbe5fd3488e177591614387388168006cf675b2f7f8b72"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -154,7 +154,7 @@
       "sha256": "8536d54e410f548c996860198f2b8e8be4f0d1944dfcee19d33248d978de5887"
     }
   ],
-  "evidence_digest": "9d7279fb63853d4a936380a9b71c7e416e518d14644a88ad29b8b8576c4a53b0",
+  "evidence_digest": "107fc73664166a53a1dc1a9fadf8a3ff99b7fafe282c991acfac3f310da35f2a",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2",
@@ -164,8 +164,9 @@
   "release": {
     "version": "2026-12-19.1",
     "commit": "bae2c826684c3ffa315e1e7b14eb9dc08e09e73c",
-    "release_manifest_digest": "7e89b1c28aa4a2621bdf18cdd9e772583c6fa9df262631c9942803d4868eb18b",
-    "system_spec_digest": "a25a886f8175f5fdc120ea6a6c5712d82476e2cbf514a01fd426cccba6bbbcd8"
+    "release_manifest_digest": "863de19934b4db8fe5a823b921b3c9b7f33a69d11e799a323b1dd2d94ce7b8bd",
+    "system_spec_digest": "d3b243992383aab6e5cbe5fd3488e177591614387388168006cf675b2f7f8b72",
+    "config_digest": "0c6c582f0d8840f50dc37cb73e212a3c666554f23538533be795b8bd0a9dd454"
   },
   "requalification_triggers": [
     {
@@ -234,7 +235,7 @@
     "exit_code": 0,
     "independent": true,
     "verifier": "make epq",
-    "verification_digest": "f71e6ed936a80861dac554e68a16a11881af601450c1a1630ccfc7e5cbf566e7"
+    "verification_digest": "f4bf394a277a2eddc46e026da28c29490b5b1665e613eb4c5ba736517d623e10"
   },
   "work_package": "EPQ-10"
 }

@@ -1,0 +1,104 @@
+---
+# One engine as a temporary unit on a non-gateway port, measured by bench_openai.py. Included per target by
+# benchmark_magnitude.yml with magnitude_mode=serve, after both production workers are stopped.
+- name: "Serve and measure {{ target }}"
+  vars:
+    spec: "{{ serve_specs[target] }}"
+    unit: "aihost-eval-{{ target }}"
+  block:
+    - name: "Copy the production unit onto its eval port for {{ target }}"
+      when: spec.copy_of is defined
+      ansible.builtin.shell:
+        cmd: |
+          set -euo pipefail
+          systemctl cat {{ spec.copy_of }} | grep -v '^# /' \
+            | sed -e 's/llama-ornith15-gpu0/aihost-eval-llama/g' \
+                  -e 's/--port {{ spec.live_port }}\b/--port {{ spec.port }}/' \
+                  -e 's# --api-key-file /cfg/api-key##' -e '/^\[Install\]/,$d' -e 's/^Restart=.*/Restart=no/' \
+            > /run/systemd/system/{{ unit }}.service
+          grep -q -- '--port {{ spec.port }}' /run/systemd/system/{{ unit }}.service
+          systemctl daemon-reload
+          systemctl start {{ unit }}.service
+        executable: /bin/bash
+      changed_when: true
+
+    - name: "Start magnitude for {{ target }}"
+      when: spec.models is defined
+      ansible.builtin.command:
+        argv: >-
+          {{ ['systemd-run', '--unit=' ~ unit, '--uid=mike', '--property=SupplementaryGroups=render video',
+              '--setenv=HOME=/home/mike', '--setenv=RUST_LOG=info', serve_binary]
+             + (spec.models | map('regex_replace', '^', '--model=') | map('split', '=', 1) | flatten)
+             + ['--no-projector', '--host', '127.0.0.1', '--port', spec.port | string, '--served-model', spec.name,
+                '--context-tokens', '65536', '--device', 'vulkan',
+                '--cache-dir', '/home/mike/.cache/aihost-eval-kernels'] }}
+      changed_when: true
+
+    - name: "Run the workload against {{ target }}"
+      ansible.builtin.command:
+        argv: [timeout, "{{ serve_timeout_s }}", python3, /tmp/aihost-bench_openai.py, --url,
+               "http://127.0.0.1:{{ spec.port }}", --model, "{{ spec.name }}",
+               --out, "/tmp/aihost-eval-{{ target }}.json",
+               --sizes, "{{ serve_sizes }}", --reps, "{{ serve_reps }}", --ready-timeout, "1800"]
+      become: false
+      async: "{{ serve_timeout_s | int + 60 }}"
+      poll: 30
+      register: serve_client
+      changed_when: true
+
+  rescue:
+    - name: "Record failure for {{ target }}"
+      ansible.builtin.set_fact:
+        serve_failed: "{{ serve_failed | default([]) + [target] }}"
+
+  always:
+    - name: "Keep the server log of {{ target }}"
+      ansible.builtin.shell:
+        cmd: |
+          set -euo pipefail
+          journalctl -u aihost-eval-{{ target }}.service --no-pager | tail -n 400
+      register: serve_journal
+      changed_when: false
+
+    - name: "Save the server log on controller for {{ target }}"
+      ansible.builtin.copy:
+        dest: "{{ bench_state_dir }}/serve-{{ target }}.log"
+        content: "{{ serve_journal.stdout }}\n"
+        mode: "0600"
+        delegate_to: localhost
+        become: false
+
+    - name: "Fetch the results of {{ target }}"
+      ansible.builtin.fetch:
+        src: "/tmp/aihost-eval-{{ target }}.json"
+        dest: "{{ bench_state_dir }}/serve-{{ target }}.json"
+        flat: true
+      failed_when: false
+
+    - name: "Stop {{ target }}"
+      ansible.builtin.systemd:
+        name: "aihost-eval-{{ target }}.service"
+        state: stopped
+        daemon_reload: true
+      changed_when: true
+    - name: "Remove eval artifacts for {{ target }}"
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "/run/systemd/system/aihost-eval-{{ target }}.service"
+        - "/tmp/aihost-eval-{{ target }}.json"
+      failed_when: false
+
+    - name: "Require VRAM released after {{ target }}"
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          { cat /proc/[0-9]*/fdinfo/* 2>/dev/null || true; }
+          | awk '/^drm-resident-vram[0-9]*:/ {s += $2} END {print s + 0}'
+        executable: /bin/bash
+      register: serve_vram
+      until: serve_vram.stdout == '0'
+      retries: 24
+      delay: 5
+      changed_when: false
