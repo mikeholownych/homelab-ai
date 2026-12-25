@@ -309,6 +309,10 @@
           if (llama_cpp_sycl_model_sha256 | default(none))
           else ((llama_cpp_sycl_artifact_file_sha256 | default([])) | first | default('')))
          | string | regex_replace('^sha256:', '') }}
+  when:
+    - llama_cpp_sycl_service_enabled | default(false) | bool
+    - not ansible_check_mode
+  tags: [inference, runtime, llama_cpp]
   block:
     - name: Hash the llama.cpp model artifact
       ansible.builtin.stat:
@@ -330,10 +334,6 @@
           {{ llama_cpp_sycl_model_path }} expected sha256={{
           llama_cpp_sycl_expected_model_sha256 or 'UNSET' }} observed={{
           llama_cpp_sycl_model_digest_stat.stat.checksum | default('MISSING') }}.
-  when:
-    - llama_cpp_sycl_service_enabled | default(false) | bool
-    - not ansible_check_mode
-  tags: [inference, runtime, llama_cpp]
 
 - name: Apply pending llama-server changes before validation
   ansible.builtin.meta: flush_handlers

@@ -327,7 +327,7 @@ class Activation:
             return {'status': 'idle'}
         try:
             value = self.read()
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - defensive blind except is intentional
             if self.pending.is_dir() and not self.pending.is_symlink():
                 (self.pending / 'armed').unlink(missing_ok=True)
                 sync_dir(self.pending)
@@ -365,7 +365,7 @@ class Activation:
                     return self.finish(value, 'restored')
             except CleanupError:
                 raise
-            except Exception:
+            except Exception:  # noqa: BLE001 - defensive blind except is intentional
                 pass
             return {'status': 'manual_attention', 'id': value['id']}
         try:
@@ -449,7 +449,7 @@ class Activation:
             return {'status': 'recovering', 'id': value['id']}
         except CleanupError:
             raise
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - defensive blind except is intentional
             return self.fail(value, error)
 
 
