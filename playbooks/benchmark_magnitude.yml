@@ -217,9 +217,12 @@
                 follow_redirects: none
                 use_proxy: false
                 status_code: [200, 503]
+                timeout: 5
               delegate_to: localhost
               become: false
               register: bench_before
+              retries: 2
+              delay: 2
               no_log: true
 
             - name: Require both workers healthy, admitted and owned by nobody else
@@ -433,10 +436,13 @@
                 ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
                 follow_redirects: none
                 use_proxy: false
+                timeout: 5
               loop: "{{ bench_ids }}"
               delegate_to: localhost
               become: false
               register: bench_drain
+              retries: 2
+              delay: 2
               failed_when: >-
                 bench_drain.status != 200 or bench_drain.json.status != 'drained'
                 or not (bench_drain.json.created | default(false))
@@ -476,6 +482,7 @@
                 follow_redirects: none
                 use_proxy: false
                 status_code: [200, 503]
+                timeout: 5
               delegate_to: localhost
               become: false
               register: bench_idle
@@ -719,6 +726,7 @@
                 follow_redirects: none
                 use_proxy: false
                 status_code: [200, 503]
+                timeout: 5
               delegate_to: localhost
               become: false
               register: bench_ready
@@ -741,10 +749,13 @@
                 ca_path: "{{ orchestrator_gateway_tls_ca_cert }}"
                 follow_redirects: none
                 use_proxy: false
+                timeout: 5
               loop: "{{ bench_state.drains | dict2items }}"
               delegate_to: localhost
               become: false
               register: bench_undrain
+              retries: 2
+              delay: 2
               when: (bench_ready.json | default({})).get('workers', {}).get(item.key, {}).get('status') == 'healthy'
               failed_when: bench_undrain.status != 200 or bench_undrain.json.status != 'active'
               no_log: true
@@ -798,9 +809,12 @@
                 follow_redirects: none
                 use_proxy: false
                 status_code: [200, 503]
+                timeout: 5
               delegate_to: localhost
               become: false
               register: bench_final
+              retries: 2
+              delay: 2
               no_log: true
 
             - name: Require full restoration (the state record stays if this fails)
