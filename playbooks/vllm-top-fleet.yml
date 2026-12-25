@@ -87,7 +87,8 @@
         name: vllm-top-publisher.service
         enabled: true
         daemon_reload: "{{ unit.changed or fleet_config.changed }}"
-        state: "{{ 'restarted' if publisher.changed or fleet_config.changed or unit.changed or pins.changed else 'started' }}"
+        state: "{{ 'restarted' if publisher.changed or fleet_config.changed
+          or unit.changed or pins.changed else 'started' }}"
       notify: Allow the first bounded collection and delivery to complete
   handlers:
     - name: Allow the first bounded collection and delivery to complete
