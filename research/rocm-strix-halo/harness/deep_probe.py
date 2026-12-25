@@ -96,7 +96,7 @@ def quality(port, model):
                 row["pass"] = fn["name"] == want and bool(check(args))
             else:
                 row["content"] = (msg.get("content") or "")[:200]
-        except Exception as exc:  # recorded as a failed probe, not hidden
+        except Exception as exc:  # recorded as a failed probe, not hidden  # noqa: BLE001 - defensive blind except is intentional
             row["error"] = f"{type(exc).__name__}: {exc}"[:300]
         print(json.dumps(row), flush=True)
 

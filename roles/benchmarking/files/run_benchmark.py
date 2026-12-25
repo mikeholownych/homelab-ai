@@ -36,7 +36,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 # The old sanity test greps the source for a few hard-coded values it never
 # wants to see fabricated again; keep this module free of invented identities.
@@ -328,7 +328,7 @@ class TelemetrySampler(threading.Thread):
     def sample_once(self) -> None:
         try:
             self._sample_devices()
-        except Exception:
+        except Exception:  # noqa: BLE001 - defensive blind except is intentional
             self.sensor_lost = True
             self.required_sensor_present = False
             self.samples.append({"timestamp": time.time(), "error": "device sampling failed"})
@@ -1819,7 +1819,7 @@ def run_real_benchmark(
                 record = _run_one_request(
                     request_args, api_key, prompt_text, sentinel, request_id, sample_class, i,
                 )
-            except Exception as error:
+            except Exception as error:  # noqa: BLE001 - defensive blind except is intentional
                 record = {
                     "status": "error", "reason": f"harness error: {error}",
                     "failure_code": "TIMEOUT" if isinstance(error, TimeoutError) else "HARNESS_ERROR",
@@ -1866,7 +1866,7 @@ def run_real_benchmark(
 
     try:
         final_identity = collect_live_identity(**identity_args)
-    except Exception:
+    except Exception:  # noqa: BLE001 - defensive blind except is intentional
         triggered_reasons.append({"code": "HARNESS_ERROR", "detail": "final identity unavailable"})
     else:
         if set(identity.get("model_observed") or []) != set(final_identity.get("model_observed") or []):

@@ -182,5 +182,5 @@ def main(args: list[str]) -> None:
 if __name__ == "__main__":
     try:
         main(sys.argv[1:])
-    except Exception:
+    except Exception:  # noqa: BLE001 - defensive blind except is intentional
         raise SystemExit("Credential staging failed")

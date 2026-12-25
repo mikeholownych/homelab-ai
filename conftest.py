@@ -14,6 +14,11 @@ REPO_ROOT = Path(__file__).resolve().parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+# Make the agentic-itsm service package importable for its integration tests.
+_ai_itsm_src = REPO_ROOT / "services" / "agentic-itsm" / "src"
+if _ai_itsm_src.is_dir() and str(_ai_itsm_src) not in sys.path:
+    sys.path.insert(0, str(_ai_itsm_src))
+
 PROTECTED_PROCESS_TEST_NAMES = {
     "test_gate10_campaign_process_isolation",
     "test_gate8_campaign_process_isolation",
@@ -45,7 +50,7 @@ def _has_protected_processes() -> bool:
         )
         pids = set(res.stdout.strip().split())
         return {"986", "3130937", "2093382"}.issubset(pids)
-    except Exception:
+    except Exception:  # noqa: BLE001 - defensive blind except is intentional
         return False
 
 

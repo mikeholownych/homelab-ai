@@ -37,9 +37,12 @@
           poll_ms = 2000
           history = 240
           {% for host in groups.get('inference', []) %}
+          {% set ha = hostvars[host].ansible_host | default(host) %}
+          {% set hp = hostvars[host].orchestrator_gateway_remote_port | default(8443) | string %}
+          {% set host_addr = (ha ~ ':' ~ hp) | to_json %}
           [[hosts]]
           name = {{ host | to_json }}
-          address = {{ ((hostvars[host].ansible_host | default(host)) ~ ':' ~ ((hostvars[host].orchestrator_gateway_remote_port | default(8443)) | string)) | to_json }}
+          address = {{ host_addr }}
           ca_cert = {{ (base ~ '/{host}.crt') | to_json }}
           {% endfor %}
       register: fleet_config
@@ -67,7 +70,9 @@
 
           [Service]
           WorkingDirectory={{ base }}
-          ExecStart={{ publisher_exec }} --cluster --publish --config {{ publisher_config }} --ca-cert {{ publisher_ca }}
+          {% set pc = publisher_exec ~ ' --cluster --publish --config ' ~ publisher_config %}
+          {% set pc = pc ~ ' --ca-cert ' ~ publisher_ca %}
+          ExecStart={{ pc }}
           Restart=on-failure
           RestartSec=5
           NoNewPrivileges=yes
@@ -76,13 +81,16 @@
           [Install]
           WantedBy=default.target
       register: unit
+    - name: Determine whether the fleet publisher needs a restart
+      ansible.builtin.set_fact:
+        fleet_publisher_needs_restart: "{{ publisher.changed or fleet_config.changed or unit.changed or pins.changed }}"
     - name: Enable fleet updates
       ansible.builtin.systemd_service:
         scope: user
         name: vllm-top-publisher.service
         enabled: true
         daemon_reload: "{{ unit.changed or fleet_config.changed }}"
-        state: "{{ 'restarted' if publisher.changed or fleet_config.changed or unit.changed or pins.changed else 'started' }}"
+        state: "{{ 'restarted' if fleet_publisher_needs_restart else 'started' }}"
       notify: Allow the first bounded collection and delivery to complete
   handlers:
     - name: Allow the first bounded collection and delivery to complete

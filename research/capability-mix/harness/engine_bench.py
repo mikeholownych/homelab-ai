@@ -11,7 +11,7 @@ Cold requests use a unique nonce so no prompt cache can serve them. `--warm`
 repeats the deepest prompt with a one-line suffix and reports the server's own
 prompt/cache counts (llama.cpp `timings`, vLLM `prompt_tokens_details`).
 """
-import argparse, json, random, re, sys, time, urllib.error, urllib.request
+import argparse, json, random, re, time, urllib.error, urllib.request
 
 CALC_TOOLS = [{
     "type": "function",

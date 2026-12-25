@@ -33,7 +33,7 @@ from .tool_compression import compact_history
 # Preserve the original runtime import surface for adapters and callers.
 from .failover import ProviderError, can_failover
 from .session_affinity import _SessionTiers, _session_key, _affinity_key, _hash
-from .stream_adapter import (RequestCancelled,
+from .stream_adapter import (InMemoryAdapter, OpenAIProviderAdapter, RequestCancelled,
                              _unique_fields)
 from .token_budget import (_conservative_prompt_estimate,
                            _token_counts, _cached_prompt_tokens)

@@ -77,7 +77,7 @@ def http_status(url: str, key: str | None = None, user: str | None = None) -> in
             return response.status
     except urllib.error.HTTPError as error:
         return error.code
-    except Exception as error:  # Do not expose headers, URL parameters, or secret values.
+    except Exception as error:  # Do not expose headers, URL parameters, or secret values.  # noqa: BLE001 - defensive blind except is intentional
         return type(error).__name__
 
 
@@ -203,7 +203,7 @@ def apply_transaction(targets, restart_units, restart, verify_new, verify_old, *
             if not _matches_snapshot(path, *desired[path]):
                 raise RuntimeError("Promoted credential mismatch")
         return
-    except BaseException as failure:
+    except BaseException:  # noqa: BLE001 - defensive blind except is intentional
         if not promoted:
             raise RuntimeError("Credential migration failed before promotion; active files remain unchanged") from None
 
@@ -220,17 +220,17 @@ def apply_transaction(targets, restart_units, restart, verify_new, verify_old, *
                     except BaseException:
                         Path(temporary).unlink(missing_ok=True)
                         raise
-            except Exception:
+            except Exception:  # noqa: BLE001 - defensive blind except is intentional
                 rollback_errors.append("file restoration")
 
         for unit in restart_units:
             try:
                 restart(unit)
-            except Exception:
+            except Exception:  # noqa: BLE001 - defensive blind except is intentional
                 rollback_errors.append("service reconciliation")
         try:
             verify_old()
-        except Exception:
+        except Exception:  # noqa: BLE001 - defensive blind except is intentional
             rollback_errors.append("previous credential boundary validation")
         # A healthy service may still be using credentials cached before restart.
         for path in snapshots:
@@ -371,7 +371,7 @@ def main() -> None:
             )
             with urllib.request.urlopen(health_request, timeout=8) as response:
                 health = json.load(response)
-        except Exception:
+        except Exception:  # noqa: BLE001 - defensive blind except is intentional
             health = {}
         scheduler = health.get("scheduler") or {}
         require(health.get("ready") is True and scheduler.get("available_workers") == scheduler.get("configured_workers"),
@@ -424,6 +424,6 @@ def main() -> None:
 if __name__ == "__main__":
     try:
         main()
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - defensive blind except is intentional
         print(f"Vault credential convergence failed safely: {error}", file=__import__("sys").stderr)
         raise SystemExit(1)

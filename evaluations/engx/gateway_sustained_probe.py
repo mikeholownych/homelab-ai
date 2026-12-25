@@ -203,7 +203,7 @@ def request_once(base: str, context: ssl.SSLContext, token: str, model: str, req
             row["retryable"] = details.get("retryable")
         else:
             row["failure_class"] = "http_error"
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - defensive blind except is intentional
         row["failure_class"] = type(error).__name__
     row["elapsed_seconds"] = time.monotonic() - started
     row["passed"] = bool(row["valid"] and row["status"] == 200 and not row["failure_class"])
@@ -358,7 +358,7 @@ def main() -> int:
         raise SystemExit("observer heartbeat timeout must be 10-120 seconds")
     try:
         validate_envelope(args.concurrency, args.max_tokens)
-    except ValueError as error:
+    except ValueError:
         raise SystemExit("concurrency must be 1-64 and max_tokens must be 1-512")
     summary = run(args.base, args.ca, credential, args.model, args.expected_worker, args.run_id,
                   args.output, args.stop_file, args.observer_heartbeat_file,

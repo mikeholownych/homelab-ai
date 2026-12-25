@@ -143,7 +143,7 @@ def gateway_metrics() -> dict:
     try:
         text = monitoring_read("/metrics").decode("utf-8", errors="replace")
         return {"available": True, "status": 200, "histograms": parse_gateway_metrics(text)}
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - defensive blind except is intentional
         return {"available": False, "error": type(error).__name__, "histograms": {}}
 
 
@@ -178,7 +178,7 @@ def snapshot(since: str | None = None) -> dict:
         health = {"ready": raw.get("ready"), "release_id": raw.get("release_id"),
                   "workers": scheduler.get("total_workers"), "active": scheduler.get("active_work"),
                   "queued": scheduler.get("queued_work"), "cache": raw.get("cache")}
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - defensive blind except is intentional
         health_error = type(error).__name__
 
     memory = {}

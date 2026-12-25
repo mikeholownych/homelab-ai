@@ -73,7 +73,7 @@ try:
     ttft, n, total = stream_ttft(body)
     out["long_ctx"] = {"approx_prompt_chars": len(text), "ttft_s": round(ttft, 2) if ttft else None,
                        "chunks": n, "total_s": round(total, 2)}
-except Exception as e:
+except Exception as e:  # noqa: BLE001 - defensive blind except is intentional
     out["long_ctx"] = {"error": repr(e)}
 
 # 4. short TTFT / decode speed

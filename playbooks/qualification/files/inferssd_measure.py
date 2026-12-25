@@ -22,7 +22,7 @@ def http_json(url, method="GET", body=None, timeout=600):
         raw = e.read().decode(errors="replace")
         try:
             payload = json.loads(raw)
-        except Exception:
+        except Exception:  # noqa: BLE001 - defensive blind except is intentional
             payload = raw
         return e.code, payload, time.perf_counter() - t0
     except Exception as e:  # noqa: BLE001

@@ -46,3 +46,51 @@
 ## Code Conventions
 - Maintain documentation integrity and keep existing comments.
 - Keep functions modular and clearly typed.
+
+## Agentic ITSM Execution Protocol (mandatory)
+
+The `agentic-itsm` control plane is live at `http://10.0.8.60:8420`
+(PostgreSQL 17 + pgvector state engine on `itsm-pg-01`, VLAN 2). The service
+exposes `GET /healthz`, `GET /readyz`, `POST /webhooks/alertmanager`, and a
+Streamable HTTP MCP endpoint at `/mcp` (registered in `.mcp.json`). All
+database credentials and the JWT secret are injected via `/run/`
+tmpfs secret files — never commit tokens, JWTs, or DSNs with embedded passwords
+to Git.
+
+Every agent harness must follow this protocol before investigating or remediating
+an incident:
+
+1. **Read First:** Call `get_incident_projection(incident_id)` via the MCP
+   endpoint (auth: `Authorization: Bearer <ITSM_AGENT_TOKEN>`) before
+   investigating. Never dump unbounded logs into context; the projection is
+   token-capped (`summary_budget <= 2400` chars, `recent_actions <= 5`).
+
+2. **Lease Before Mutation:** Call `acquire_resource_lease` with a scoped
+   `resource_id` and a deterministic `idempotency_key` before restarting
+   workers, draining gateways, or opening PRs. Only roles `observer` may not
+   acquire leases; `remediator`, `deployer`, `triage`, `migrator`, `app` may.
+   The call returns a monotonic `fencing_token`; exactly one lease is granted
+   per active `resource_id` (mutual exclusion enforced by a partial unique
+   index).
+
+3. **Verify Before Close:** Every remediation must submit a structured
+   `HypothesisContract` plus `VerificationProbe`s via
+   `submit_hypothesis_for_verification`. Agents must never mark incidents closed
+   manually. The outbox verifier polls `controlplane.verification.requested`
+   with `FOR UPDATE SKIP LOCKED`, runs deterministic probes (promql /
+   `http_health` / allowlisted `systemd_active`), and transitions the incident
+   `VERIFYING` -> `CLOSED` (pass), `INVESTIGATING` (retry), or `ESCALATED`
+   (circuit breaker after `max_attempts`, emits `human.escalation`).
+
+Mint short-lived role-scoped JWTs with
+`services/agentic-itsm/scripts/mint_agent_token.py` (roles: `observer`,
+`remediator`, `deployer`), reading `ITSM_JWT_SECRET` from the environment or
+`/run/aihost-controlplane/agentic-itsm.env`. Inject the resulting token as
+`Authorization: Bearer <TOKEN>`; never write it to `.mcp.json`, `AGENTS.md`, or
+Git history.
+
+Alertmanager (`127.0.0.1:9093`, when commissioned) forwards `critical`/
+`warning`/`high` alerts to `http://10.0.8.60:8420/webhooks/alertmanager`
+(bearer token via `/run/aihost-controlplane/itsm-webhook.token`,
+`send_resolved: false`).
+

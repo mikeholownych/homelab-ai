@@ -162,7 +162,7 @@ def structured_tasks(host, port, model):
     try:
         o = extract_json(text)
         check("structured", "json_nested", o["user"]["name"] == "Ada" and o["user"]["age"] == 36 and o["roles"] == ["admin", "dev"], text[:120])
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - defensive blind except is intentional
         check("structured", "json_nested", False, f"{e}: {text[:100]}")
 
     text, _, _ = ask(host, port, model, "Classify severity as exactly one of low, medium, high: 'The production database is down and all requests fail.' Reply with only the word.", 32)
@@ -173,7 +173,7 @@ def structured_tasks(host, port, model):
         arr = json.loads(re.search(r"\[.*\]", text, re.S).group(0))
         got = {(x.get("name") or "").lower().rstrip("s"): x.get("qty") for x in arr}
         check("structured", "json_array", got.get("apple") == 2 and got.get("pear") == 3, text[:120])
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - defensive blind except is intentional
         check("structured", "json_array", False, f"{e}: {text[:100]}")
 
 
@@ -223,12 +223,12 @@ def sql_tasks(host, port, model):
         try:
             got = db.execute(sql).fetchall()
             check("sql", name, got == want, f"got={got}")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - defensive blind except is intentional
             check("sql", name, False, f"{e}: {sql[:100]}")
 
 
 def long_context_tasks(host, port, model):
-    filler = ("Reference note {i}: the maintenance window for rack {i} is scheduled and documented in the operations log. "
+    _filler = ("Reference note {i}: the maintenance window for rack {i} is scheduled and documented in the operations log. "
               "This line is filler and carries no access information. ")
     for name, target_tokens, depth in [("ctx_16k", 16000, 0.7), ("ctx_45k", 45000, 0.4)]:
         code = f"ZX-{target_tokens}-Q7"
@@ -238,7 +238,7 @@ def long_context_tasks(host, port, model):
         lines = [unit] * n
         pos = int(n * depth)
         lines.insert(pos, f"The access code for Project ARGENT is {code}. ")
-        prompt = ("".join(lines) + f"\n\nQuestion: What is the access code for Project ARGENT? Reply with only the code.")
+        prompt = ("".join(lines) + "\n\nQuestion: What is the access code for Project ARGENT? Reply with only the code.")
         text, _, usage = ask(host, port, model, prompt, 40)
         check("long_context", name, code in text, f"usage={usage} out={text[:60]}")
 
@@ -262,7 +262,7 @@ def main():
     for fn in fns:
         try:
             fn(a.host, a.port, a.model)
-        except Exception as e:  # keep going; a category failure is evidence too
+        except Exception as e:  # keep going; a category failure is evidence too  # noqa: BLE001 - defensive blind except is intentional
             check(fn.__name__.replace("_tasks", ""), f"{fn.__name__}_error", False, repr(e))
 
     passed = sum(1 for r in RESULTS if r["passed"])

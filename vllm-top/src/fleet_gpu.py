@@ -7,7 +7,6 @@ path is assumed.
 import concurrent.futures
 import json
 import subprocess
-import sys
 import time
 from pathlib import Path
 

@@ -7,7 +7,6 @@ import re
 import subprocess
 import sys
 import urllib.request
-import uuid
 
 
 def check_scheduler(scheduler: dict, inputs: dict) -> None:

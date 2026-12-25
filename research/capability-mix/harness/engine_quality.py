@@ -7,7 +7,7 @@ Twelve tasks: arithmetic, GSM8K-style, JSON shape, instruction following, three
 executable Python functions, and one tool call. Thinking is disabled. Prints one
 JSON summary line and per-task failures. Not a benchmark; a regression gate.
 """
-import argparse, json, re, subprocess, sys, urllib.request
+import argparse, json, re, urllib.request
 
 API_KEY = None
 
@@ -45,7 +45,7 @@ def run_py(src, checks):
         ns = {}
         exec(src, ns)
         return all(fn(ns) for fn in checks)
-    except Exception:
+    except Exception:  # noqa: BLE001 - defensive blind except is intentional
         return False
 
 
@@ -78,7 +78,7 @@ def main():
     try:
         obj = json.loads(re.search(r"\{.*\}", text, re.S).group(0))
         check("json", obj.get("city", "").lower() == "paris" and obj.get("country", "").lower() == "france", text[:80])
-    except Exception:
+    except Exception:  # noqa: BLE001 - defensive blind except is intentional
         check("json", False, text[:80])
 
     text, _, _ = ask(H, P, M, "Reply with exactly the word BANANA and nothing else.", 24)

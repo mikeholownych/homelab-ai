@@ -131,6 +131,6 @@ def main() -> None:
 if __name__ == "__main__":
     try:
         main()
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - defensive blind except is intentional
         print(f"OpenCode Vault credential refresh failed safely: {error}", file=__import__("sys").stderr)
         raise SystemExit(1)

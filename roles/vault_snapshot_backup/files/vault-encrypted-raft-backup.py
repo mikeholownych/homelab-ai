@@ -23,7 +23,7 @@ from pathlib import Path
 def run(command: list[str]) -> None:
     try:
         subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=180)
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - defensive blind except is intentional
         raise RuntimeError(f"Encrypted NAS backup operation failed ({type(error).__name__})") from None
 
 
@@ -194,6 +194,6 @@ def export_snapshot(snapshot: bytes, passphrase_path: Path) -> None:
 if __name__ == "__main__":
     try:
         main()
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - defensive blind except is intentional
         print(f"Vault snapshot backup failed safely: {error}", file=__import__("sys").stderr)
         raise SystemExit(1)

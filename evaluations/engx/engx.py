@@ -63,7 +63,7 @@ def _pytest_result(root: str, target: str, timeout: int = 90) -> tuple[int | Non
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout + 15)
         return r.returncode, r.stdout + r.stderr
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - defensive blind except is intentional
         return None, repr(e)
 
 
@@ -251,7 +251,7 @@ def count_tokens(base, headers, model, text):
     try:
         with_text = _gateway_prompt_tokens(base, headers, model, text)
         empty = _gateway_prompt_tokens(base, headers, model, "")
-    except Exception:
+    except Exception:  # noqa: BLE001 - defensive blind except is intentional
         return None
     return with_text - empty if with_text is not None and empty is not None else None
 
@@ -355,7 +355,7 @@ def run_task(task, base, headers, model, max_attempts, *, retain_files=False):
                 _estimate_ttft(timings)
         except urllib.error.HTTPError as e:
             error = e.read(400).decode(errors="replace") or str(e)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - defensive blind except is intentional
             error = repr(e)[:400]
         elapsed = time.monotonic() - t0
         rec["model_secs"] += elapsed
