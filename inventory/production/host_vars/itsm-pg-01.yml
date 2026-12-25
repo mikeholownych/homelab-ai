@@ -12,4 +12,3 @@ os_tuning_state: accepted
 capabilities: {}
 features:
   itsm_postgres: true
-  observability: false
