@@ -279,8 +279,8 @@ hosts:
       ray_enabled: false
       distributed_vllm_enabled: false
     gateway:
-      release_id: t5820-gateway-sha256-7c9914b9ed027cf087dfb1518e664b1344c3c54e29455087a7d99a38d65c1305
-      release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-7c9914b9ed027cf087dfb1518e664b1344c3c54e29455087a7d99a38d65c1305
+      release_id: t5820-gateway-sha256-295e05beec60641828815c3d5afb891783dd19e6dc87b7cbfb23132dc67155cc
+      release_dir: /var/lib/aihost/releases/t5820-gateway-sha256-295e05beec60641828815c3d5afb891783dd19e6dc87b7cbfb23132dc67155cc
       local_port: 8010
       remote_host: 10.0.8.5
       remote_port: 8443
