@@ -758,7 +758,6 @@
               delay: 2
               when: (bench_ready.json | default({})).get('workers', {}).get(item.key, {}).get('status') == 'healthy'
               failed_when: bench_undrain.status != 200 or bench_undrain.json.status != 'active'
-              ignore_errors: true
               no_log: true
 
             - name: Resume the controller units that were active before
