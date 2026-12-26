@@ -451,7 +451,6 @@
               failed_when: >-
                 bench_drain.status != 200 or bench_drain.json.status != 'drained'
                 or not (bench_drain.json.created | default(false))
-              ignore_errors: true  # record what was acquired first, then fail below
               no_log: true
 
             - name: Record the drain receipts we own
@@ -714,7 +713,6 @@
               retries: 12
               delay: 5
               changed_when: false
-              ignore_errors: true  # start the workers regardless and let readiness decide
 
             - name: Start both workers
               ansible.builtin.systemd_service:
