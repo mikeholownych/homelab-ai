@@ -396,7 +396,7 @@
                   - "{{ ansible_playbook_python | dirname }}/ansible-playbook"
                   - playbooks/benchmark_magnitude.yml
                   - -e
-                  - restore_only=true
+                  - "restore_only=true bench_state_file={{ bench_state_file }} magnitude_repo={{ magnitude_repo }} bench_hosts_file={{ bench_hosts_file }} bench_workers={{ bench_workers | to_json }}"
               delegate_to: localhost
               become: false
               changed_when: true
@@ -758,6 +758,7 @@
               delay: 2
               when: (bench_ready.json | default({})).get('workers', {}).get(item.key, {}).get('status') == 'healthy'
               failed_when: bench_undrain.status != 200 or bench_undrain.json.status != 'active'
+              ignore_errors: true
               no_log: true
 
             - name: Resume the controller units that were active before
@@ -801,6 +802,14 @@
               failed_when: false  # an expired lease is already released
               no_log: true
 
+            - name: Verify lease release before deleting recovery state
+              ansible.builtin.assert:
+                that:
+                  - bench_release.stdout | default('') | search('cancelled') | bool
+                  or bench_release.rc != 0
+                fail_msg: "Lease release did not report cancelled; recovery state retained."
+              no_log: true
+
             - name: Read the final gateway view
               ansible.builtin.uri:
                 url: "{{ gw_health.url }}"
@@ -815,6 +824,7 @@
               register: bench_final
               retries: 2
               delay: 2
+              ignore_errors: true
               no_log: true
 
             - name: Require full restoration (the state record stays if this fails)
