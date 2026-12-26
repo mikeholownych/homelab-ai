@@ -827,7 +827,6 @@
               register: bench_final
               retries: 2
               delay: 2
-              ignore_errors: true
               no_log: true
 
             - name: Require full restoration (the state record stays if this fails)
