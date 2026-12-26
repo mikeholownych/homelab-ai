@@ -6,7 +6,7 @@
 - **Spec revision:** `2026-12-19.1`
 - **Status:** `active`
 - **Baseline commit:** `ba785876d661f49c1484ef8ecf65df66999969fe`
-- **Release manifest digest:** `71c3ee1c0a0e9b27a819513a2dd27e15d1c6047098aaa9cc79050d1081eabb33`
+- **Release manifest digest:** `83508796de9a29ab159af7649098d8139743a642c62ab4a2de0e88aa0ae652ef`
 
 ## Platform baseline
 
@@ -18,7 +18,7 @@
 
 | Host | Lifecycle | Address | Hardware profile | OS | Node roles | Gateway release |
 |---|---|---|---|---|---|---|
-| `ai-5820-01` | `active_production` | `10.0.8.5` | `d5820_dual_b65` | `26.04`/`resolute` | `gpu=yes, inference=yes` | `t5820-gateway-sha256-7c9914b9ed027cf087dfb1518e664b1344c3c54e29455087a7d99a38d65c1305` |
+| `ai-5820-01` | `active_production` | `10.0.8.5` | `d5820_dual_b65` | `26.04`/`resolute` | `gpu=yes, inference=yes` | `t5820-gateway-sha256-295e05beec60641828815c3d5afb891783dd19e6dc87b7cbfb23132dc67155cc` |
 | `ai-ms-s1-max-01` | `active_production` | `10.0.8.6` | `ms_s1_max_strix_halo` | `26.04`/`resolute` | `gpu=yes, inference=yes` | `ms-s1-gateway-sha256-7c9914b9ed027cf087dfb1518e664b1344c3c54e29455087a7d99a38d65c1305` |
 | `ai-p620-01` | `uncommissioned` | `CHANGE_ME` | `p620_dual_b65` | `—`/`—` | `gpu=yes, inference=yes` | `—` |
 | `grafana` | `observability` | `10.0.8.2` | `vm_standard` | `—`/`—` | `gpu=no, inference=no, observability=yes` | `—` |
