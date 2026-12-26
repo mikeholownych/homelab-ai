@@ -396,7 +396,12 @@
                   - "{{ ansible_playbook_python | dirname }}/ansible-playbook"
                   - playbooks/benchmark_magnitude.yml
                   - -e
-                  - "restore_only=true bench_state_file={{ bench_state_file }} magnitude_repo={{ magnitude_repo }} bench_hosts_file={{ bench_hosts_file }} bench_workers={{ bench_workers | to_json }}"
+                  - >
+                    restore_only=true
+                    bench_state_file={{ bench_state_file }}
+                    magnitude_repo={{ magnitude_repo }}
+                    bench_hosts_file={{ bench_hosts_file }}
+                    bench_workers={{ bench_workers | to_json }}
               delegate_to: localhost
               become: false
               changed_when: true
@@ -804,8 +809,7 @@
             - name: Verify lease release before deleting recovery state
               ansible.builtin.assert:
                 that:
-                  - bench_release.stdout | default('') | search('cancelled') | bool
-                  or bench_release.rc != 0
+                  - bench_release.stdout | default('') | search('cancelled') | bool or bench_release.rc != 0
                 fail_msg: "Lease release did not report cancelled; recovery state retained."
               no_log: true
 
