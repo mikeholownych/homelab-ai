@@ -39,7 +39,7 @@
       "evidence_id": "EPQ-02-E04",
       "path": "trust/release-signing.pub",
       "scope": "source",
-      "sha256": "479ca5a65ec433cc12f729461cb06f7766b7e2271c2b935b70dcff365184cfca"
+      "sha256": "377432a06e0402ee761978b51d9a9d74e76ea980ab9144d1335b658e727e3e36"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -63,7 +63,7 @@
       "evidence_id": "EPQ-02-E07",
       "path": "docs/system-spec.md",
       "scope": "source",
-      "sha256": "cd35a729f1cebaf1e6388639b5300ef274da98fbb01211d4f988ef2d32323ad8"
+      "sha256": "d9638739a1207535a994332ad55f57daa27cfbee67feda9da26db7d6b487ee46"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -138,7 +138,7 @@
       "sha256": "fc3f7b91e523708f8aa26a7a2228eec78dcfd842e92a495d77168e10f4ef1d2e"
     }
   ],
-  "evidence_digest": "da0b6f5f8d65b4f9891ad7806a55c870afe25b6fba09f89793936fcf75b93677",
+  "evidence_digest": "35197dd3799aaa781476d730c6d26579ff7462c1fc2a3de3ab459908e089d845",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2",
@@ -216,7 +216,7 @@
     "exit_code": 0,
     "independent": true,
     "verifier": "make epq",
-    "verification_digest": "532a7aa9672af0819284ff56e31afbddd2157b8227560ceac2938fda7a7fdf73"
+    "verification_digest": "7ffca3851ea29777675b5d614ef4183cc1c0756059ef878a3cd6e7f3ebcc36b9"
   },
   "work_package": "EPQ-02"
 }

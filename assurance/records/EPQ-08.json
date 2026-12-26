@@ -55,7 +55,7 @@
       "evidence_id": "EPQ-08-E06",
       "path": "docs/system-spec.md",
       "scope": "source",
-      "sha256": "cd35a729f1cebaf1e6388639b5300ef274da98fbb01211d4f988ef2d32323ad8"
+      "sha256": "d9638739a1207535a994332ad55f57daa27cfbee67feda9da26db7d6b487ee46"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -90,7 +90,7 @@
       "sha256": "b25893d77c651141e0cdf2a3677bded3b712270baaae0a63bce70f0283e80c82"
     }
   ],
-  "evidence_digest": "caf662309b79b8eb35540f85c5d7556fe023ecf1fd0d4a921ffe26320552c0cc",
+  "evidence_digest": "6f42ad58c536090478ae3d1e32d64b0e60047c220dfd1bee8303b39a4a28a399",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2",
@@ -168,7 +168,7 @@
     "exit_code": 0,
     "independent": true,
     "verifier": "make epq",
-    "verification_digest": "ee49ad963770395a1ce6b18038762466c1494ed949d675ef4ac1d22699fe079c"
+    "verification_digest": "6f6a057f2026e9ec18233badffa4725c511865542f68b7127d24809b9244434f"
   },
   "work_package": "EPQ-08"
 }
