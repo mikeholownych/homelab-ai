@@ -1,0 +1,13 @@
+<?xml version="1.0" standalone="no"?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<service-group>
+  <name replace-wildcards="yes">{{ nexus_discovery_service_name | e }}</name>
+  <service>
+    <type>{{ nexus_discovery_service_type | e }}</type>
+    <port>{{ nexus_discovery_port | int }}</port>
+    <txt-record>version=1</txt-record>
+    <txt-record>tls={{ nexus_discovery_tls | bool | string | lower }}</txt-record>
+    <txt-record>auth={{ nexus_discovery_auth_mode | e }}</txt-record>
+    <txt-record>manifest={{ nexus_discovery_manifest_path | e }}</txt-record>
+  </service>
+</service-group>

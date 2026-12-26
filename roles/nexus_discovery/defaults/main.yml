@@ -1,0 +1,10 @@
+---
+nexus_discovery_enabled: true
+nexus_discovery_service_name: "Homelab AI Orchestrator on %h"
+nexus_discovery_service_type: "_nexus-llm._tcp"
+nexus_discovery_port: "{{ orchestrator_gateway_remote_port | default(8443) }}"
+nexus_discovery_tls: true
+nexus_discovery_auth_mode: "bearer"
+nexus_discovery_manifest_path: "/.well-known/nexus-provider.json"
+nexus_discovery_allow_interfaces:
+  - "{{ ansible_facts.default_ipv4.interface }}"

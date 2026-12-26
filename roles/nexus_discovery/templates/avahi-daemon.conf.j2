@@ -1,0 +1,15 @@
+# {{ ansible_managed }}
+[server]
+allow-interfaces={{ nexus_discovery_allow_interfaces | join(',') }}
+deny-interfaces=docker0
+use-ipv4=yes
+use-ipv6=yes
+
+[wide-area]
+enable-wide-area=no
+
+[publish]
+publish-workstation=no
+
+[reflector]
+enable-reflector=no

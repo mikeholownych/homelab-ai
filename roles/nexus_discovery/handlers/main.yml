@@ -1,0 +1,10 @@
+---
+- name: Restart avahi-daemon
+  ansible.builtin.systemd:
+    name: avahi-daemon
+    state: restarted
+
+- name: Reload avahi-daemon
+  ansible.builtin.systemd:
+    name: avahi-daemon
+    state: reloaded

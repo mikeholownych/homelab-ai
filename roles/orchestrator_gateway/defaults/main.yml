@@ -7,6 +7,8 @@ orchestrator_gateway_host: 127.0.0.1
 orchestrator_gateway_local_listener_mode: local
 orchestrator_gateway_remote_host: ""
 orchestrator_gateway_remote_port: 8443
+orchestrator_gateway_first_token_timeout_ms: 45000
+orchestrator_gateway_stream_idle_timeout_ms: 15000
 orchestrator_gateway_remote_client_cidrs: []
 orchestrator_gateway_tls_cert: /etc/local-ai/orchestrator/tls/gateway.crt
 orchestrator_gateway_tls_key: /etc/local-ai/orchestrator/tls/gateway.key

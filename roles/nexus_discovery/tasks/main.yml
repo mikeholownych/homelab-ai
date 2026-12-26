@@ -1,0 +1,81 @@
+---
+- name: Validate discovery settings
+  ansible.builtin.assert:
+    that:
+      - nexus_discovery_allow_interfaces | length > 0
+      - nexus_discovery_allow_interfaces | select('match', '^(docker|br-)') | list | length == 0
+      - nexus_discovery_port | int > 0
+      - nexus_discovery_port | int <= 65535
+      - nexus_discovery_auth_mode in ['bearer', 'none']
+  when: nexus_discovery_enabled | bool
+
+- name: Install Avahi discovery packages
+  ansible.builtin.apt:
+    name:
+      - avahi-daemon
+      - avahi-utils
+    state: present
+    update_cache: false
+    policy_rc_d: 101
+  when: nexus_discovery_enabled | bool
+
+- name: Configure Avahi interfaces and disable reflection
+  ansible.builtin.template:
+    src: avahi-daemon.conf.j2
+    dest: /etc/avahi/avahi-daemon.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart avahi-daemon
+  when: nexus_discovery_enabled | bool
+
+- name: Advertise Nexus provider discovery
+  ansible.builtin.template:
+    src: nexus-llm.service.j2
+    dest: /etc/avahi/services/nexus-llm.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload avahi-daemon
+  when: nexus_discovery_enabled | bool
+
+- name: Remove Nexus advertisement when disabled
+  ansible.builtin.file:
+    path: /etc/avahi/services/nexus-llm.service
+    state: absent
+  when: not nexus_discovery_enabled | bool
+
+- name: Check whether UFW is installed
+  ansible.builtin.stat:
+    path: /usr/sbin/ufw
+  register: nexus_discovery_ufw
+  when: nexus_discovery_enabled | bool
+
+- name: Read UFW status
+  ansible.builtin.command:
+    argv: [/usr/sbin/ufw, status]
+  register: nexus_discovery_ufw_status
+  changed_when: false
+  when:
+    - nexus_discovery_enabled | bool
+    - nexus_discovery_ufw.stat.exists | default(false)
+
+- name: Allow mDNS on discovery interfaces when UFW is active
+  community.general.ufw:
+    rule: allow
+    direction: in
+    interface: "{{ item }}"
+    port: "5353"
+    proto: udp
+    comment: Nexus discovery mDNS
+  loop: "{{ nexus_discovery_allow_interfaces }}"
+  when:
+    - nexus_discovery_enabled | bool
+    - "'Status: active' in (nexus_discovery_ufw_status.stdout | default(''))"
+
+- name: Enable and start Avahi
+  ansible.builtin.systemd:
+    name: avahi-daemon
+    enabled: true
+    state: started
+  when: nexus_discovery_enabled | bool

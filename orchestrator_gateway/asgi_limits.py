@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import functools
+import hashlib
 import json
 import threading
 import time
@@ -17,7 +18,7 @@ class IngressError(Exception):
         self.status, self.message = status, message
 
 
-async def read_object(request, max_bytes, timeout, *, allow_array=False):
+async def read_object(request, max_bytes, timeout, *, allow_array=False, with_digest=False):
     async def read():
         body = bytearray()
         async for chunk in request.stream():
@@ -30,7 +31,7 @@ async def read_object(request, max_bytes, timeout, *, allow_array=False):
             raise IngressError(400, "invalid JSON") from None
         if not isinstance(value, dict) and not (allow_array and isinstance(value, list)):
             raise IngressError(400, "request body must be a JSON object")
-        return value
+        return (value, hashlib.sha256(body).digest()) if with_digest else value
     try:
         return await asyncio.wait_for(read(), timeout)
     except asyncio.TimeoutError:

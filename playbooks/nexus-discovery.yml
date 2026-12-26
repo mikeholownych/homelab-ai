@@ -1,0 +1,11 @@
+---
+- name: Converge Nexus provider discovery
+  hosts: inference
+  gather_facts: true
+  become: true
+  roles:
+    - role: nexus_discovery
+      when:
+        - capabilities.inference | default(false) | bool
+        - orchestrator_gateway_enabled | default(false) | bool
+      tags: [discovery]

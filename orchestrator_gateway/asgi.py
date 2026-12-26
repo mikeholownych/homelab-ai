@@ -33,6 +33,7 @@ from orchestrator_runtime.tracing import TraceContext
 from .asgi_limits import BoundedExecutor, ExecutionBusy, IngressError, read_object, watch_disconnect, GatewayMetricsMiddleware
 from .server import MONITORING_ROUTES, _is_local, _route_headers, cais_admin_call, host_addresses
 from . import responses
+from .idempotency import InMemoryIdempotencyStore, ReservedResponse, reservation_error
 from .chat_contract import (ChatContractError, execution_status_for, resolve_reasoning_profile,
                             observe_stream_delta, retryable_for, validate_chat_request)
 
@@ -54,9 +55,14 @@ _STATUS = {
 class GatewayStream(StreamingResponse):
     """Close the iterator even when cancellation happens inside ASGI send()."""
 
-    def __init__(self, *args: Any, cleanup: Callable[[], None], **kwargs: Any) -> None:
+    def __init__(self, *args: Any, cleanup: Callable[[], None], stream_state: dict | None = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.cleanup = cleanup
+        self.stream_state = {} if stream_state is None else stream_state
+
+    @property
+    def cache_success(self) -> bool:
+        return bool(self.stream_state.get("cache_success"))
 
     async def stream_response(self, send: Callable) -> None:
         try:
@@ -135,8 +141,8 @@ def create_asgi_gateway(
         client = get_client(request)
         return client is not None and "admin" in client.scopes
 
-    def is_monitoring_authorized(request: Request) -> bool:
-        if not require_monitoring_auth:
+    def is_monitoring_authorized(request: Request, *, force: bool = False) -> bool:
+        if not require_monitoring_auth and not force:
             return True
         presented = request.headers.get("Authorization", "")
         if monitoring_digest and presented.startswith("Bearer ") and \
@@ -343,7 +349,7 @@ def create_asgi_gateway(
         client_host = request.client.host if request.client else "127.0.0.1"
         if is_origin_refused(request, "metrics"):
             return refuse_origin_response(req_id, "metrics", client_host)
-        if not is_monitoring_authorized(request):
+        if not is_monitoring_authorized(request, force=True):
             return unauthorized_response(req_id, "metrics", "monitoring authentication required")
 
         body = runtime.metrics.render_prometheus_text()
@@ -425,11 +431,43 @@ def create_asgi_gateway(
         return JSONResponse(status_code=status_code, content=counted, headers={"X-Request-ID": req_id})
 
     async def handle_chat_completions(request: Request) -> Response:
-        response = await dispatch_chat(request)
-        if getattr(request.state, "auto_route", False):
-            response.headers.setdefault("X-AIHost-Routed-Model", "none")
-            response.headers.setdefault("X-AIHost-Route-Reason", "not_dispatched")
-        return response
+        key = request.headers.get("Idempotency-Key", "").strip()
+        store = app.state.idempotency_store
+        reservation = None
+        scoped_key = None
+        if key and store is not None:
+            route_name = "v1_responses" if request.url.path.startswith("/v1/responses") else "v1_chat_completions"
+            client = get_client(request)
+            # Preserve origin and authentication checks before reading or replaying any payload.
+            if is_origin_refused(request, route_name) or client is None or not client.scopes & {"workload", "qualification"}:
+                return await dispatch_chat(request)
+            if len(key) > 256:
+                return ingress_response(IngressError(400, "Idempotency-Key exceeds 256 characters"))
+            try:
+                body, digest = await read_object(request, max_body_bytes, body_timeout, with_digest=True)
+            except IngressError as error:
+                return ingress_response(error)
+            request.state.parsed_body = body
+            # Include current authorization policy so a changed policy cannot replay an older result.
+            identity = token_digest(request.headers["Authorization"].strip() + repr(client))
+            scoped_key = (identity, request.method, request.url.path, key)
+            state, reservation = await store.reserve(scoped_key, digest)
+            if state == "replay" and reservation is not None and reservation.response is not None:
+                return reservation.response.replay()
+            if state != "acquired" or reservation is None:
+                return reservation_error(state)
+        try:
+            response = await dispatch_chat(request)
+            if getattr(request.state, "auto_route", False):
+                response.headers.setdefault("X-AIHost-Routed-Model", "none")
+                response.headers.setdefault("X-AIHost-Route-Reason", "not_dispatched")
+            if reservation is not None and scoped_key is not None:
+                return ReservedResponse(response, store, scoped_key, reservation)
+            return response
+        except BaseException:
+            if reservation is not None and scoped_key is not None:
+                store.finish(scoped_key, reservation, None)
+            raise
 
     async def dispatch_chat(request: Request) -> Response:
         is_compact = request.url.path == "/v1/responses/compact"
@@ -449,7 +487,9 @@ def create_asgi_gateway(
         trace_context = TraceContext.from_headers(request.headers)
 
         try:
-            body = await parse_body(request)
+            body = getattr(request.state, "parsed_body", None)
+            if body is None:
+                body = await parse_body(request)
             request.state.auto_route = body.get("model") == "engineering/auto"
         except IngressError as error:
             return ingress_response(error)
@@ -629,6 +669,7 @@ def create_asgi_gateway(
                         if adapter:
                             for event in await asyncio.to_thread(list, adapter.finish(response)):
                                 yield event
+                            stream_state["cache_success"] = True
                             return
                         choice = (response.get("choices") or [{}])[0]
                         finish = {
@@ -643,6 +684,7 @@ def create_asgi_gateway(
                         finish["x_aihost"] = {"termination": (res.get("headers") or {}).get("X-AIHost-Termination")}
                         yield f"data: {json.dumps(finish, separators=(',', ':'))}\n\n".encode("utf-8")
                         yield b"data: [DONE]\n\n"
+                        stream_state["cache_success"] = True
                     else:
                         # Cancellation can originate upstream while the client is still connected.
                         # GatewayStream handles a disconnected transport during send.
@@ -704,7 +746,7 @@ def create_asgi_gateway(
                 **_route_headers(meta.get("route")),
                 **(meta.get("headers") or {}),
             }
-            return GatewayStream(sse_generator(), cleanup=cleanup_stream, media_type="text/event-stream", headers=hdrs)
+            return GatewayStream(sse_generator(), cleanup=cleanup_stream, stream_state=stream_state, media_type="text/event-stream", headers=hdrs)
 
         # Final chat messages omit reasoning. For explicit reasoning requests,
         # collect only policy-filtered deltas in the same dispatch.
@@ -1106,7 +1148,14 @@ def create_asgi_gateway(
         Route("/admin", handle_admin_ui, methods=["GET"]),
     ]
 
+    from fastapi import FastAPI
+    from .discovery import DISCOVERY_PATH, discovery_router
+
+    discovery_app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+    discovery_app.include_router(discovery_router(runtime, lambda: getattr(app.state, "idempotency_store", None)))
+    routes.append(Route(DISCOVERY_PATH, endpoint=discovery_app, methods=["GET", "HEAD"]))
     app = Starlette(routes=routes)
+    app.state.idempotency_store = InMemoryIdempotencyStore()
     app.add_middleware(GatewayMetricsMiddleware, runtime=runtime)
     return app
 
