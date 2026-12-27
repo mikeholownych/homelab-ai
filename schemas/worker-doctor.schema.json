@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.aihost.local/agent-worker/doctor-result/1.0.0",
+  "title": "Agent Execution Worker Doctor Result",
+  "description": "Structured, read-only output of the agent execution worker doctor. No secrets or private host data are emitted.",
+  "type": "object",
+  "required": ["schema_version", "worker_id", "environment", "checked_at", "expiry", "groups", "readiness"],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "worker_id": { "type": "string", "minLength": 1 },
+    "environment": { "type": "string", "enum": ["lab", "production"] },
+    "checked_at": { "type": "string", "format": "date-time" },
+    "expiry": { "type": "string", "format": "date-time" },
+    "desired": {
+      "type": "object",
+      "properties": {
+        "environment": { "type": "string" },
+        "hostname": { "type": ["string", "null"] }
+      }
+    },
+    "measured": {
+      "type": "object",
+      "properties": {
+        "os_release": { "type": "string" },
+        "os_codename": { "type": "string" },
+        "hostname": { "type": "string" }
+      }
+    },
+    "groups": {
+      "type": "object",
+      "required": ["identity", "tools", "resources", "confinement"],
+      "properties": {
+        "identity": { "$ref": "#/$defs/checkGroup" },
+        "tools": { "$ref": "#/$defs/checkGroup" },
+        "resources": { "$ref": "#/$defs/checkGroup" },
+        "confinement": { "$ref": "#/$defs/checkGroup" }
+      },
+      "additionalProperties": false
+    },
+    "readiness": {
+      "type": "object",
+      "required": ["overall", "ready", "summary"],
+      "properties": {
+        "overall": { "type": "string", "enum": ["ok", "warn", "fail", "skip"] },
+        "ready": { "type": "boolean" },
+        "summary": { "type": "string" },
+        "failure_reasons": { "type": "array", "items": { "type": "string" } },
+        "groups": {
+          "type": "object",
+          "properties": {
+            "identity": { "type": "string" },
+            "tools": { "type": "string" },
+            "resources": { "type": "string" },
+            "confinement": { "type": "string" }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "checkGroup": {
+      "type": "object",
+      "required": ["status", "detail"],
+      "properties": {
+        "status": { "type": "string", "enum": ["ok", "warn", "fail", "skip"] },
+        "detail": { "type": "string" },
+        "checks": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["status", "detail"],
+            "properties": {
+              "status": { "type": "string", "enum": ["ok", "warn", "fail", "skip"] },
+              "detail": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

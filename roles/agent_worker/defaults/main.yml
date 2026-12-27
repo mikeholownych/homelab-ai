@@ -1,0 +1,46 @@
+---
+# Agent execution worker — optional enrollment, opt-in default false.
+# This role is additive to the inference plane and never repurposes a
+# production or controller host. agent_worker_enabled must be set true on a
+# dedicated lab worker host before anything converges.
+agent_worker_enabled: false
+
+# Dedicated service identity for the execution worker (never the inference
+# runtime account). Unique SSH/worker identity, explicit ownership.
+agent_worker_user: "aihost-exec"
+agent_worker_group: "aihost-exec"
+agent_worker_home: "/var/lib/aihost-exec"
+
+# Read-only evidence produced by the worker doctor. Bounded retention, no
+# secrets. Written only on the managed node by Ansible.
+agent_worker_evidence_dir: "{{ local_ai_evidence_dir | default('/var/lib/local-ai/evidence') }}/agent-worker"
+agent_worker_doctor_path: "/usr/local/libexec/agent-worker-doctor"
+agent_worker_doctor_schema: "{{ playbook_dir }}/../schemas/worker-doctor.schema.json"
+
+# Doctor thresholds. These are observed minimums, not installation promises.
+# The doctor reports missing tools; it never installs them on agent request.
+agent_worker_min_memory_gib: 4
+agent_worker_min_disk_gib: 20
+agent_worker_supported_os:
+  - "24.04"
+  - "26.04"
+
+# Execution profiles (EW-02). Composability is explicit; base is the only
+# always-required profile. All others are opt-in.
+agent_worker_profiles:
+  base: true
+  engineering: false
+  browser: false
+  desktop: false
+  verification: false
+  research: false
+
+# Doctor result fields that are never emitted, even when present on the host.
+agent_worker_redact_keys:
+  - ssh_private_key
+  - vault_token
+  - client_secret
+  - password
+  - passphrase
+  - private_key
+  - credential

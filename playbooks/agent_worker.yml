@@ -1,0 +1,17 @@
+---
+- name: Enroll and observe agent execution workers (read-only worker doctor)
+  hosts: agent_execution
+  gather_facts: true
+  become: true
+  tags:
+    - agent_worker
+    - operations
+  vars:
+    agent_worker_evidence_dir: >-
+      {{ local_ai_evidence_dir | default('/var/lib/local-ai/evidence') }}/agent-worker
+
+  tasks:
+    - name: Run the read-only agent execution worker doctor
+      ansible.builtin.include_role:
+        name: agent_worker
+      tags: [agent_worker, operations]

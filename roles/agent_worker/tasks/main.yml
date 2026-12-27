@@ -1,0 +1,49 @@
+---
+- name: Validate agent worker settings
+  ansible.builtin.assert:
+    that:
+      - agent_worker_min_memory_gib | int > 0
+      - agent_worker_min_disk_gib | int > 0
+  when: agent_worker_enabled | bool
+  tags: [agent_worker, operations]
+
+- name: Install the read-only worker doctor on the managed node
+  ansible.builtin.copy:
+    src: agent_worker_doctor.py
+    dest: "{{ agent_worker_doctor_path }}"
+    owner: root
+    group: root
+    mode: "0755"
+  when: agent_worker_enabled | bool
+  tags: [agent_worker, operations]
+
+- name: Run the worker doctor (read-only, no host mutation)
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - "{{ agent_worker_doctor_path }}"
+      - --json
+      - --output
+      - "{{ agent_worker_evidence_dir }}/doctor-latest.json"
+  register: agent_worker_doctor_run
+  changed_when: false
+  failed_when: false
+  when: agent_worker_enabled | bool
+  tags: [agent_worker, operations]
+
+- name: Read the doctor result from the managed node
+  ansible.builtin.slurp:
+    src: "{{ agent_worker_evidence_dir }}/doctor-latest.json"
+  register: agent_worker_doctor_slurp
+  check_mode: false
+  failed_when: false
+  when: agent_worker_enabled | bool
+  tags: [agent_worker, operations]
+
+- name: Display the worker doctor summary
+  ansible.builtin.debug:
+    msg: >-
+      {{ (agent_worker_doctor_slurp.content | default('') | b64decode | from_json)
+         .readiness.summary | default('doctor completed', true) }}
+  when: agent_worker_enabled | bool
+  tags: [agent_worker, operations]

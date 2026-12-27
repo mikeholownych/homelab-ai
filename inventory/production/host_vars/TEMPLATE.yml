@@ -61,6 +61,7 @@ features:
   itsm_integration: false
   ray_enabled: false
   distributed_vllm_enabled: false
+  agent_execution: false
 
 network_endpoints:
   primary_bind_address: null

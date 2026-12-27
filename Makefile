@@ -34,6 +34,7 @@ PLAYBOOKS := \
 	playbooks/patch.yml \
 	playbooks/upgrade.yml \
 	playbooks/validate.yml \
+	playbooks/agent_worker.yml \
 	playbooks/benchmark.yml \
 	playbooks/facts-export.yml \
 	playbooks/reboot-verify.yml \
