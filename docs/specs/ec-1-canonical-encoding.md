@@ -73,9 +73,9 @@ where `payload_digest = sha256(canonical_encoding(payload))` if payload present,
 
 | Input (canonical JSON) | SHA-256 Digest |
 |------------------------|----------------|
-| `{}` | `sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
-| `{"a":1,"b":2}` | `sha256:4e7af2cf0499651996792791a93a9f4c9152b79a0912e3e5b0f2c1f1e2e1e2e1` |
-| `{"b":2,"a":1}` | `sha256:4e7af2cf0499651996792791a93a9f4c9152b79a0912e3e5b0f2c1f1e2e1e2e1` |
+| `{}` | `sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a` |
+| `{"a":1,"b":2}` | `sha256:43258cff783fe7036d8a43033f830adfc60ec037382473548ac742b888292777` |
+| `{"b":2,"a":1}` | `sha256:3fb75453225c732a76b7899ea2096dda1455189c89817239732182f73fe5a09f` |
 
 > **Note:** Test vectors use reproducible digest generation without circular self-reference. Implementations MUST verify their canonical encoder against these vectors before producing digests.
 

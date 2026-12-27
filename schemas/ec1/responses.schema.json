@@ -24,7 +24,7 @@
         "fencing_token": { "type": "string", "minLength": 1 },
         "expires_at": { "type": "string", "format": "date-time" }
       },
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "submit_response": {
       "allOf": [

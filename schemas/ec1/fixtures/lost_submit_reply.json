@@ -23,11 +23,14 @@
       "request": {
         "message_type": "submit_job",
         "protocol_version": "1.0.0",
+        "message_id": "msg-007-submit",
+        "timestamp": "2026-12-27T12:00:00+00:00",
         "worker_id": "worker-base-001",
         "client_id": "conformance-client",
         "client_scope": "workload",
         "operation": "run_shell_command",
         "profile": "base",
+        "request_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "candidate_manifest": {
           "manifest_digest": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
           "base_commit": "7777777777777777777777777777777777777777",
@@ -55,9 +58,12 @@
         "request": {
           "message_type": "query_status",
           "protocol_version": "1.0.0",
+          "message_id": "msg-007-status",
+          "timestamp": "2026-12-27T12:01:00+00:00",
           "worker_id": "worker-base-001",
           "client_id": "conformance-client",
           "client_scope": "workload",
+          "request_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
           "job_id": "job-lost-001"
         },
         "expected_response": {
