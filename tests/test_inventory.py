@@ -192,7 +192,11 @@ class InventoryContractTests(unittest.TestCase):
         inventory, stderr = run_ansible_inventory(PRODUCTION_INVENTORY)
         self.assertEqual("", stderr.strip())
 
-        self.assertEqual(["production", "inference", "gpu", "cluster", "monitoring", "agent_execution"], inventory["ai_hosts"]["children"])
+        self.assertEqual(["production", "inference", "gpu", "cluster", "monitoring"], inventory["ai_hosts"]["children"])
+        # agent_execution must NOT be under ai_hosts (separate convergence scope)
+        self.assertNotIn("agent_execution", inventory["ai_hosts"]["children"])
+        # agent_execution must be a top-level group under all
+        self.assertIn("agent_execution", inventory["all"]["children"])
         for group in ("production", "inference", "gpu", "cluster", "monitoring"):
             self.assertEqual(set(ACTIVE_PRODUCTION_HOSTS), set(inventory[group]["hosts"]))
             self.assertEqual(len(ACTIVE_PRODUCTION_HOSTS), len(inventory[group]["hosts"]))

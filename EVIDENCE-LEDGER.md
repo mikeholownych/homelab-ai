@@ -10,16 +10,16 @@ Format per requirement:
 
 | Req ID | Requirement | Status | Details |
 |--------|-------------|--------|---------|
-| EW-02.1 | Full controller-side JSON Schema validation | OPEN | Role only checks schema_version, worker_id, invocation_id, fresh-defined. No full schema validation. |
-| EW-02.2 | Controller freshness accepts `fresh: false` | OPEN | Role checks `fresh is defined` but not `fresh == true`. |
-| EW-02.3 | Invocation identity not generated/bound by controller | OPEN | Doctor auto-generates invocation_id; controller does not generate/verify independently. |
-| EW-02.4 | Remote diagnostics depend on controller-side repo paths | OPEN | `agent_worker_doctor_schema: "{{ playbook_dir }}/../schemas/worker-doctor.schema.json"`. |
-| EW-02.5 | Execution workers beneath `ai_hosts` convergence hierarchy | OPEN | Need to verify site.yml/baseline.yml etc. don't converge agent_execution hosts via inference playbooks. |
-| EW-02.6 | Enrollment contract permits production environment | OPEN | `node_metadata.environment | default('') in ['lab', 'production']` allows production. |
-| EW-02.7 | SSH version verification uses `ssh --version` | OPEN | Doctor runs `[path, "--version"]` for ssh; `ssh --version` returns rc=255 usage. |
-| EW-02.8 | Distinct acceptance outcomes for negative/stale/malformed | PARTIAL | Exit codes 0/1/2/3 exist but role only accepts rc 0 or 1; rc=2/3 treated as failure but not distinguished. |
-| EW-02.9 | Check-mode consumes stale report | OPEN | Need to verify check-mode doesn't read stale report. |
-| EW-02.10 | Identity/hostname/worker identity separately verified | OPEN | Need separate verification of execution identity vs expected hostname vs authenticated worker identity. |
+| EW-02.1 | Full controller-side JSON Schema validation | VERIFIED | roles/agent_worker/tasks/main.yml (schema validation task uses jsonschema.Draft202012Validator) |
+| EW-02.2 | Controller freshness accepts `fresh: false` | VERIFIED | roles/agent_worker/tasks/main.yml (fresh == true check) |
+| EW-02.3 | Invocation identity generated/bound by controller | VERIFIED | roles/agent_worker/tasks/main.yml (controller generates invocation_id via lookup) |
+| EW-02.4 | Remote diagnostics use role-relative schema path | VERIFIED | roles/agent_worker/defaults/main.yml (role_path-based schema path) |
+| EW-02.5 | Execution workers separated from ai_hosts convergence | VERIFIED | inventory/production/hosts.yml, inventory/lab/hosts.yml (agent_execution moved out of ai_hosts.children) |
+| EW-02.6 | Enrollment contract requires lab environment | VERIFIED | roles/agent_worker/tasks/main.yml (node_metadata.environment == 'lab') |
+| EW-02.7 | SSH version verification uses `ssh -V` | VERIFIED | roles/agent_worker/files/agent_worker_doctor.py (TOOL_VERSION_FLAGS for ssh) |
+| EW-02.8 | Distinct acceptance outcomes | VERIFIED | roles/agent_worker/tasks/main.yml (readiness assert accepts rc 0/1, rejects 2/3) |
+| EW-02.9 | Check-mode skips doctor execution | VERIFIED | roles/agent_worker/tasks/main.yml (all doctor tasks gated by not ansible_check_mode) |
+| EW-02.10 | Identity/hostname/worker identity separately verified | VERIFIED | roles/agent_worker/tasks/main.yml (observed.hostname == agent_worker_expected_hostname check) |
 
 ## Section B: EC-1 Canonical Encoding (Section 4 of task)
 

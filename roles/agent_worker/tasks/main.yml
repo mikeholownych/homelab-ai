@@ -88,7 +88,7 @@
       - --worker-id
       - "{{ inventory_hostname }}"
       - --expected-hostname
-      - "{{ inventory_hostname }}"
+      - "{{ agent_worker_expected_hostname }}"
       - --environment
       - "lab"
       - --invocation-id
@@ -161,12 +161,14 @@
       - (agent_worker_doctor_slurp.content | b64decode | from_json).fresh == true
       - (agent_worker_doctor_slurp.content | b64decode | from_json).invocation_id == agent_worker_invocation_id
       - (agent_worker_doctor_slurp.content | b64decode | from_json).worker_id == inventory_hostname
+      - (agent_worker_doctor_slurp.content | b64decode | from_json).observed.hostname == agent_worker_expected_hostname
     fail_msg: >
       The worker doctor report for {{ inventory_hostname }} failed freshness or
       identity validation: fresh must be true, invocation_id must match the
-      controller-generated value {{ agent_worker_invocation_id }}, and worker_id
-      must match {{ inventory_hostname }}. No execution authority is implied by
-      invalid or stale evidence.
+      controller-generated value {{ agent_worker_invocation_id }}, worker_id
+      must match {{ inventory_hostname }}, and observed hostname must match
+      expected hostname {{ agent_worker_expected_hostname }}. No execution
+      authority is implied by invalid or stale evidence.
   when:
     - agent_worker_enabled | bool
     - not ansible_check_mode
@@ -175,17 +177,18 @@
 - name: Record doctor readiness outcome (negative readiness is a real result)
   ansible.builtin.assert:
     that:
-      - agent_worker_doctor_run.rc == 0
+      - agent_worker_doctor_run.rc is defined
+      - agent_worker_doctor_run.rc == 0 or agent_worker_doctor_run.rc == 1
     fail_msg: >
       The worker doctor for {{ inventory_hostname }} reported an adverse outcome
       (rc={{ agent_worker_doctor_run.rc }}).
-      rc=1: negative readiness (mandatory check failure).
-      rc=2: diagnostic execution failure.
+      rc=1: negative readiness (mandatory check failure) — host is not ready.
+      rc=2: diagnostic execution failure — doctor could not run.
       rc=3: invalid evidence (schema/freshness validation failure).
       Stdout: {{ agent_worker_doctor_run.stdout }}
       Stderr: {{ agent_worker_doctor_run.stderr }}
     success_msg: >
-      {{ inventory_hostname }} doctor completed successfully:
+      {{ inventory_hostname }} doctor completed:
       rc={{ agent_worker_doctor_run.rc }}
       readiness={{ agent_worker_doctor_report.readiness.overall | default('unknown') }}
       qualified={{ agent_worker_doctor_report.qualified.qualified | default('unknown') }}

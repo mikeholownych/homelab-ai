@@ -26,6 +26,10 @@ agent_worker_doctor_schema: "{{ role_path }}/../../schemas/worker-doctor.schema.
 # Local copy of the schema on the managed node. The controller copies the schema
 # here so remote diagnosis never depends on controller-side repository paths.
 agent_worker_doctor_schema_local: "/usr/local/libexec/agent-worker-doctor.schema.json"
+# Expected OS hostname of the host, verified separately from worker identity.
+# Defaults to inventory_hostname but can be set independently to verify that
+# the host's actual hostname matches the expected value.
+agent_worker_expected_hostname: "{{ inventory_hostname }}"
 
 # Doctor thresholds. These are observed minimums, not installation promises.
 # The doctor reports missing/stale tools; it never installs them on agent request.
