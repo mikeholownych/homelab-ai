@@ -1,13 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.aihost.local/agent-worker/doctor-result/1.0.0",
+  "$id": "https://schemas.aihost.local/agent-worker/doctor-result/1.1.0",
   "title": "Agent Execution Worker Doctor Result",
-  "description": "Structured, read-only output of the agent execution worker doctor. The doctor reports host observations only; no diagnostic result grants execution authority. No secrets or private host data are emitted.",
+  "description": "Structured, read-only output of the agent execution worker doctor. The doctor reports host observations only; no diagnostic result grants execution authority. The `fresh` field is computed by the validator against a trusted clock, not self-declared by the report. No secrets or private host data are emitted.",
   "type": "object",
-  "required": ["schema_version", "worker_id", "environment", "checked_at", "expiry", "report_ttl_seconds", "fresh", "desired", "observed", "qualified", "readiness", "admission", "groups"],
+  "required": ["schema_version", "worker_id", "invocation_id", "environment", "checked_at", "expiry", "report_ttl_seconds", "desired", "observed", "qualified", "readiness", "admission", "groups"],
   "properties": {
-    "schema_version": { "type": "string", "const": "1.0.0" },
+    "schema_version": { "type": "string", "const": "1.1.0" },
     "worker_id": { "type": "string", "minLength": 1 },
+    "invocation_id": { "type": "string", "minLength": 1 },
     "environment": { "type": "string", "enum": ["lab", "production"] },
     "checked_at": { "type": "string", "format": "date-time" },
     "expiry": { "type": "string", "format": "date-time" },
@@ -22,10 +23,11 @@
     },
     "observed": {
       "type": "object",
-      "required": ["hostname", "uid", "os"],
+      "required": ["hostname", "uid", "euid", "os"],
       "properties": {
         "hostname": { "type": "string" },
         "uid": { "type": "integer" },
+        "euid": { "type": "integer" },
         "os": {
           "type": "object",
           "properties": {
@@ -43,12 +45,11 @@
     },
     "qualified": {
       "type": "object",
-      "required": ["os_supported", "tools_present", "resources_adequate", "overall"],
+      "required": ["qualified", "blocked_checks", "overall"],
       "properties": {
-        "os_supported": { "type": "boolean" },
-        "tools_present": { "type": "boolean" },
-        "resources_adequate": { "type": "boolean" },
-        "overall": { "type": "boolean" }
+        "qualified": { "type": "boolean" },
+        "overall": { "type": "boolean" },
+        "blocked_checks": { "type": "array", "items": { "type": "string" } }
       }
     },
     "readiness": {

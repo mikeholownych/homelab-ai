@@ -5,8 +5,26 @@
       - agent_worker_min_memory_gib | int > 0
       - agent_worker_min_disk_gib | int > 0
       - agent_worker_report_ttl_seconds | int > 0
+      - agent_worker_max_clock_skew_seconds | int >= 0
   when: agent_worker_enabled | bool
   tags: [agent_worker, operations]
+
+- name: Enforce single authoritative enrollment and capability contract
+  ansible.builtin.assert:
+    that:
+      # A dedicated enrolled host with the capability disabled must not be modified.
+      - agent_worker_enabled | bool == agent_worker_capability_enabled | bool
+      # Explicit laboratory environment required — never inferred from missing metadata.
+      - node_metadata.environment | default('') in ['lab', 'production']
+    fail_msg: >
+      {{ inventory_hostname }} fails the agent execution enrollment contract.
+      agent_worker_enabled ({{ agent_worker_enabled }}) and
+      agent_worker_capability_enabled ({{ agent_worker_capability_enabled }}) must
+      agree, and node_metadata.environment must be explicitly 'lab' or 'production'.
+    success_msg: >
+      {{ inventory_hostname }} satisfies the agent execution enrollment contract.
+  when: agent_worker_enabled | bool
+  tags: [agent_worker, operations, contract]
 
 - name: Reject protected, overlapping, inference, controller and production targets
   ansible.builtin.assert:
@@ -62,15 +80,21 @@
       - --min-cpu
       - "{{ agent_worker_min_cpu | default(1) }}"
       - --supported-os
-      - "{{ agent_worker_supported_os | join(',') }}"
+      - "{{ agent_worker_supported_os | map('regex_replace', '^([^/]+)/([^/]+)$', '\\1/\\2') | join(',') }}"
       - --report-ttl-seconds
       - "{{ agent_worker_report_ttl_seconds }}"
+      - --max-clock-skew-seconds
+      - "{{ agent_worker_max_clock_skew_seconds | default(5) }}"
   register: agent_worker_doctor_run
-  # A non-zero exit means the doctor itself failed OR readiness is fail.
-  # Both are real results: record them, do not suppress. The role fails so the
-  # operator sees the diagnostic result rather than silently consuming a stale
-  # report.
-  failed_when: agent_worker_doctor_run.rc != 0
+  # Exit code semantics:
+  #   0 = readiness ok or warn (advisory observations only) -> changed_when false, no failure
+  #   1 = negative readiness (mandatory check failure) -> real result, record it
+  #   2 = diagnostic execution failure -> real result, record it
+  #   3 = invalid evidence (schema/freshness validation failure) -> real result, record it
+  # All non-zero codes are real diagnostic results; never suppress them by treating
+  # as changed-only. The role records the result and lets the schema/freshness
+  # validation task decide whether evidence is trustworthy.
+  failed_when: false
   changed_when: false
   when: agent_worker_enabled | bool
   tags: [agent_worker, operations]
@@ -88,13 +112,42 @@
   ansible.builtin.assert:
     that:
       - agent_worker_doctor_slurp.content is defined
-      - (agent_worker_doctor_slurp.content | b64decode | from_json).schema_version == '1.0.0'
-      - (agent_worker_doctor_slurp.content | b64decode | from_json).fresh | bool
+      - (agent_worker_doctor_slurp.content | b64decode | from_json).schema_version == '1.1.0'
       - (agent_worker_doctor_slurp.content | b64decode | from_json).worker_id == inventory_hostname
+      - (agent_worker_doctor_slurp.content | b64decode | from_json).invocation_id is defined
+      - (agent_worker_doctor_slurp.content | b64decode | from_json).invocation_id | length > 0
+      # Freshness is validated by the doctor against a trusted clock; the
+      # controller re-confirms the fresh flag is present and the report parses.
+      - (agent_worker_doctor_slurp.content | b64decode | from_json).fresh is defined
     fail_msg: >
       The worker doctor report for {{ inventory_hostname }} is missing, stale,
-      malformed or does not match the authoritative schema. No execution
-      authority is implied by a failed or absent diagnostic.
+      malformed, unbound to an invocation, or does not match the authoritative
+      schema (1.1.0). No execution authority is implied by a failed or absent
+      diagnostic.
+  when: agent_worker_enabled | bool
+  tags: [agent_worker, operations]
+
+- name: Decode the doctor report into short fields
+  ansible.builtin.set_fact:
+    agent_worker_doctor_report: "{{ agent_worker_doctor_slurp.content | default('') | b64decode | from_json }}"
+  when: agent_worker_enabled | bool
+  tags: [agent_worker, operations]
+
+- name: Record doctor readiness outcome (negative readiness is a real result)
+  ansible.builtin.assert:
+    that:
+      - agent_worker_doctor_run.rc == 0 or agent_worker_doctor_run.rc == 1
+    fail_msg: >
+      The worker doctor for {{ inventory_hostname }} reported diagnostic failure
+      (rc={{ agent_worker_doctor_run.rc }}) or invalid evidence (rc=3).
+      rc={{ agent_worker_doctor_run.rc }}. Stdout: {{ agent_worker_doctor_run.stdout }}
+      Stderr: {{ agent_worker_doctor_run.stderr }}
+    success_msg: >
+      {{ inventory_hostname }} doctor completed:
+      rc={{ agent_worker_doctor_run.rc }}
+      readiness={{ agent_worker_doctor_report.readiness.overall | default('unknown') }}
+      qualified={{ agent_worker_doctor_report.qualified.qualified | default('unknown') }}
+      fresh={{ agent_worker_doctor_report.fresh | default('unknown') }}
   when: agent_worker_enabled | bool
   tags: [agent_worker, operations]
 

@@ -30,10 +30,15 @@ agent_worker_local_ai_evidence_dir: "/var/lib/local-ai/evidence"
 agent_worker_min_memory_gib: 4
 agent_worker_min_disk_gib: 20
 agent_worker_min_cpu: 1
+# Approved distribution/version combinations (distro/version). A distribution
+# family alone is insufficient; the pair must be explicitly approved.
 agent_worker_supported_os:
-  - "24.04"
-  - "26.04"
+  - "ubuntu/24.04"
+  - "ubuntu/26.04"
 agent_worker_report_ttl_seconds: 3600
+# Maximum allowed clock skew (seconds) between report timestamps and the
+# controller's trusted clock, used for freshness validation.
+agent_worker_max_clock_skew_seconds: 5
 
 # Doctor result fields that are never emitted, even when present on the host.
 agent_worker_redact_keys:

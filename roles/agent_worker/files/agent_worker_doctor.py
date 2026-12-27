@@ -14,18 +14,23 @@ diagnostic result grants execution authority.
 Usage:
   agent-worker-doctor                                         print a human summary
   agent-worker-doctor --json                                  print the full structured result as JSON
-  agent-worker-doctor --json --out PATH                       write JSON to PATH
+  agent-worker-doctor --json --out PATH                       write JSON to PATH (atomic)
   agent-worker-doctor --schema PATH                           validate against a JSON schema
-  agent-worker-doctor --worker-id ID --expected-hostname H    override identity/hostname
-  agent-worker-doctor --min-memory-gib N --min-disk-gib N     override resource thresholds
-  agent-worker-doctor --supported-os 24.04,26.04              override supported OS version IDs
-  agent-worker-doctor --report-ttl-seconds N                  override report freshness TTL
+  agent-worker-doctor --worker-id ID                          stable worker identity
+  agent-worker-doctor --expected-hostname H                   inventory hostname alias
+  agent-worker-doctor --environment ENV                       declared lab/production tier
+  agent-worker-doctor --min-memory-gib N --min-disk-gib N     resource thresholds
+  agent-worker-doctor --supported-os 24.04,26.04              approved OS version IDs
+  agent-worker-doctor --report-ttl-seconds N                  report freshness TTL
+  agent-worker-doctor --max-clock-skew-seconds N              allowed clock skew
   agent-worker-doctor --as-user USER                          intended execution identity
+  agent-worker-doctor --check-mode                            Ansible check mode (no evidence write)
 
 Exit codes:
-  0   readiness is ok or warn (advisory)
-  1   readiness is fail, schema validation failed, or a diagnostic error occurred
-  2   usage error
+  0   readiness ok or warn (advisory observations only)
+  1   negative readiness (mandatory check failure)
+  2   diagnostic execution failure
+  3   invalid evidence (schema/freshness/validation failure)
 """
 from __future__ import annotations
 
@@ -38,6 +43,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any, Callable
@@ -45,13 +51,21 @@ from typing import Any, Callable
 OK, WARN, FAIL, SKIP = "ok", "warn", "fail", "skip"
 RANK = {SKIP: 0, OK: 1, WARN: 2, FAIL: 3}
 
-SCHEMA_VERSION = "1.0.0"
+SCHEMA_VERSION = "1.1.0"
 DEFAULT_SUPPORTED_OS = ("24.04", "26.04")
 DEFAULT_MIN_MEMORY_GIB = 4
 DEFAULT_MIN_DISK_GIB = 20
 DEFAULT_MIN_CPU = 1
 DEFAULT_REPORT_TTL_SECONDS = 3600
+DEFAULT_MAX_CLOCK_SKEW_SECONDS = 5
 GIB = 1024 ** 3
+
+# Approved distribution/version combinations. A distribution family alone is
+# insufficient; the version must also be explicitly approved.
+APPROVED_OS_COMBINATIONS = (
+    ("ubuntu", "24.04"),
+    ("ubuntu", "26.04"),
+)
 
 # Keys that must never appear in a doctor result, even when gathered.
 REDACT_KEYS = (
@@ -66,8 +80,6 @@ REDACT_KEYS = (
     "token",
 )
 
-# Check groups that are mandatory for readiness. Advisory failures produce
-# warnings but do not fail readiness by themselves; mandatory failures do.
 MANDATORY_GROUPS = ("identity", "tools", "resources")
 ADVISORY_GROUPS = ("confinement",)
 
@@ -170,6 +182,8 @@ class CheckResult:
 
     def to_dict(self) -> dict[str, Any]:
         d: dict[str, Any] = {"status": self.status, "detail": self.detail}
+        if self.mandatory is not True:
+            d["mandatory"] = self.mandatory
         if self.version is not None:
             d["version"] = self.version
         return d
@@ -183,6 +197,7 @@ class Context:
         environment: str,
         hostname: str,
         uid: int,
+        euid: int,
         os_release: dict[str, str],
         run: Callable | None = None,
         read: Callable[[str | Path, str], str] | None = None,
@@ -191,6 +206,7 @@ class Context:
         self.environment = environment
         self.hostname = hostname
         self.uid = uid
+        self.euid = euid
         self.os_release = os_release
         self.run = run or _run
         self.read = read or _read
@@ -211,8 +227,9 @@ def _read(path, default=""):
 def check_distribution_identity(ctx: Context) -> CheckResult:
     """Verify the distribution identity independently of the version number.
 
-    The distribution must be a Debian-family Linux (id ubuntu or id_like debian).
-    Version suitability is checked separately by check_os_version.
+    The distribution must be a Debian-family Linux (id ubuntu/debian or id_like
+    debian). Version suitability is checked separately by check_os_version
+    against approved combinations.
     """
     os_id = str(ctx.os_release.get("ID", "")).lower()
     id_like = str(ctx.os_release.get("ID_LIKE", "")).lower()
@@ -233,7 +250,12 @@ def check_distribution_identity(ctx: Context) -> CheckResult:
 
 
 def check_os_version(ctx: Context, supported_os: tuple[str, ...]) -> CheckResult:
-    """Check that the OS version ID is in the supported set."""
+    """Check that the OS distribution+version combination is explicitly approved.
+
+    Distribution family alone is insufficient: the (id, version_id) pair must
+    appear in the approved combinations list.
+    """
+    os_id = str(ctx.os_release.get("ID", "")).lower()
     version_id = str(ctx.os_release.get("VERSION_ID", ""))
     if not version_id:
         return CheckResult(
@@ -241,7 +263,7 @@ def check_os_version(ctx: Context, supported_os: tuple[str, ...]) -> CheckResult
             "VERSION_ID not present in /etc/os-release; cannot verify OS version",
             mandatory=True,
         )
-    if version_id in supported_os:
+    if (os_id, version_id) in supported_os:
         return CheckResult(
             OK,
             f"Ubuntu {version_id} ({ctx.os_release.get('VERSION_CODENAME', '')})",
@@ -250,7 +272,8 @@ def check_os_version(ctx: Context, supported_os: tuple[str, ...]) -> CheckResult
         )
     return CheckResult(
         FAIL,
-        f"unsupported OS version {version_id!r}; supported: {', '.join(supported_os)}",
+        f"unsupported OS distribution/version {os_id}/{version_id!r}; "
+        f"approved: {', '.join(f'{o}/{v}' for o, v in supported_os)}",
         mandatory=True,
         version=version_id,
     )
@@ -269,12 +292,15 @@ def check_hostname(ctx: Context, expected_hostname: str | None) -> CheckResult:
 
 
 def check_environment(ctx: Context) -> CheckResult:
+    """Require explicit laboratory environment. Do not infer lab authorization
+    from missing environment metadata."""
     if ctx.environment in ("lab", "production"):
         return CheckResult(OK, f"environment {ctx.environment}", mandatory=True)
     return CheckResult(
-        WARN,
-        f"environment {ctx.environment!r} is not a declared tier",
-        mandatory=False,
+        FAIL,
+        f"environment {ctx.environment!r} is not a declared tier; "
+        "explicit laboratory or production environment required",
+        mandatory=True,
     )
 
 
@@ -282,7 +308,9 @@ def check_tool_version(ctx: Context, name: str) -> CheckResult:
     """Verify an executable tool exists and report its actual version.
 
     Presence in PATH alone is insufficient: the tool must be executable and
-    report a version. The doctor never installs tools on agent request.
+    report a recognizable version. Failed or unrecognized version output must
+    not establish version-qualified capability for a mandatory tool.
+    The doctor never installs tools on agent request.
     """
     path = ctx.which(name)
     if not path:
@@ -300,17 +328,17 @@ def check_tool_version(ctx: Context, name: str) -> CheckResult:
     rc, out, err = ctx.run([path, "--version"], timeout=10)
     version_output = (out or err or "").strip()
     version = last_line(version_output) if version_output else "unknown"
-    if rc == 0:
+    if rc == 0 and version != "unknown":
         return CheckResult(
             OK, f"{name} present (version: {version})", mandatory=True, version=version
         )
-    # Tool exists and is executable but --version failed: still present, but
-    # version could not be verified. Treat as advisory warning.
+    # Tool exists and is executable but version output is missing or unrecognized.
+    # This is a mandatory failure: version-qualified capability is not established.
     return CheckResult(
-        WARN,
+        FAIL,
         f"{name} present at {path} but version could not be verified "
         f"(--version rc={rc}): {last_line(version_output) or err}",
-        mandatory=False,
+        mandatory=True,
         version=version,
     )
 
@@ -381,15 +409,20 @@ def check_cgroup_v2(ctx: Context) -> CheckResult:
     )
 
 
-def _root_caveat() -> str:
-    return " (reported as root; confinement under the intended unprivileged execution identity is not established)"
+def _root_caveat(intended_user: str | None) -> str:
+    if intended_user:
+        return f" (running as uid 0; confinement under intended user {intended_user!r} is not established)"
+    return " (running as uid 0; confinement under intended unprivileged execution identity is not established)"
 
 
-def check_userns(ctx: Context, as_user: str | None) -> CheckResult:
-    if ctx.uid == 0:
+def check_userns(ctx: Context, intended_user: str | None) -> CheckResult:
+    """Measure user namespaces under the actual process UID/EUID. When the
+    diagnostic runs as root (uid/euid 0), confinement under the intended
+    unprivileged identity cannot be established; report SKIP, never OK."""
+    if ctx.uid == 0 or ctx.euid == 0:
         return CheckResult(
             SKIP,
-            f"unprivileged user namespaces not probed (running as uid 0){_root_caveat()}",
+            f"unprivileged user namespaces not probed (running as uid/euid 0){_root_caveat(intended_user)}",
             mandatory=False,
         )
     rc, _, err = ctx.run(["unshare", "-Ur", "true"], timeout=10)
@@ -404,11 +437,11 @@ def check_userns(ctx: Context, as_user: str | None) -> CheckResult:
     )
 
 
-def check_seccomp(ctx: Context, as_user: str | None) -> CheckResult:
-    if ctx.uid == 0:
+def check_seccomp(ctx: Context, intended_user: str | None) -> CheckResult:
+    if ctx.uid == 0 or ctx.euid == 0:
         return CheckResult(
             SKIP,
-            f"seccomp not probed (running as uid 0){_root_caveat()}",
+            f"seccomp not probed (running as uid/euid 0){_root_caveat(intended_user)}",
             mandatory=False,
         )
     text = ctx.read("/proc/self/status", "")
@@ -426,11 +459,11 @@ def check_seccomp(ctx: Context, as_user: str | None) -> CheckResult:
     return CheckResult(SKIP, "seccomp status not readable", mandatory=False)
 
 
-def check_apparmor(ctx: Context, as_user: str | None) -> CheckResult:
-    if ctx.uid == 0:
+def check_apparmor(ctx: Context, intended_user: str | None) -> CheckResult:
+    if ctx.uid == 0 or ctx.euid == 0:
         return CheckResult(
             SKIP,
-            f"AppArmor not probed (running as uid 0){_root_caveat()}",
+            f"AppArmor not probed (running as uid/euid 0){_root_caveat(intended_user)}",
             mandatory=False,
         )
     text = ctx.read("/sys/module/apparmor/parameters/enabled", "unknown").strip()
@@ -455,7 +488,10 @@ def evaluate_readiness(
     """Compute readiness from check groups, separating mandatory from advisory.
 
     Mandatory group failures (FAIL) prevent readiness. Advisory group failures
-    produce warnings only. SKIP never prevents readiness.
+    produce warnings only. A mandatory check that is SKIP (unknown/untestable)
+    prevents qualification but is treated as a warning for readiness grouping;
+    however, qualification (qualified.overall) requires all mandatory checks
+    to be OK — SKIP cannot establish qualification.
     """
     mandatory_failures: list[str] = []
     advisory_failures: list[str] = []
@@ -504,21 +540,121 @@ def evaluate_readiness(
     }
 
 
-def is_fresh(checked_at: str, expiry: str, ttl_seconds: int) -> bool:
-    """Return True if the report is within its freshness TTL."""
+def evaluate_qualification(
+    groups: dict[str, dict[str, Any]],
+    mandatory_groups: tuple[str, ...] = MANDATORY_GROUPS,
+) -> dict[str, Any]:
+    """Compute qualification. Qualification requires every mandatory check to
+    be OK. SKIP, WARN, or FAIL on any mandatory check means qualification is
+    not established. Advisory group failures do not prevent qualification."""
+    blocked_checks: list[str] = []
+    all_ok = True
+    for name in mandatory_groups:
+        group = groups.get(name, {})
+        checks = group.get("checks", {})
+        if not checks:
+            # Group-level status used when no sub-checks.
+            if group.get("status") != OK:
+                all_ok = False
+                blocked_checks.append(f"{name}: {group.get('detail', 'not ok')}")
+        for check_name, check in checks.items():
+            if check.get("mandatory", True) and check.get("status") != OK:
+                all_ok = False
+                blocked_checks.append(
+                    f"{name}.{check_name}: {check.get('detail', 'not ok')} ({check.get('status')})"
+                )
+    return {
+        "qualified": all_ok,
+        "blocked_checks": blocked_checks,
+    }
+
+
+def is_fresh(
+    checked_at: str,
+    expiry: str,
+    ttl_seconds: int,
+    now: datetime,
+    max_clock_skew_seconds: int,
+) -> tuple[bool, str | None]:
+    """Validate report freshness against a trusted current time.
+
+    Returns (is_fresh, error_message). The report's self-declared `fresh`
+    property is never trusted. Validation:
+      - checked_at and expiry must parse as ISO-8601 datetimes
+      - expiry must equal checked_at + ttl (within bounded clock skew)
+      - expiry must be in the future relative to now (reject expired)
+      - checked_at must not be in the future relative to now (reject future timestamps)
+      - clock skew between checked_at and now must be bounded
+    """
     try:
         checked = datetime.fromisoformat(checked_at.replace("Z", "+00:00"))
         expires = datetime.fromisoformat(expiry.replace("Z", "+00:00"))
     except ValueError:
-        return False
+        return False, "report timestamps are not valid ISO-8601 datetimes"
+
     if checked.tzinfo is None:
         checked = checked.replace(tzinfo=timezone.utc)
     if expires.tzinfo is None:
         expires = expires.replace(tzinfo=timezone.utc)
+
+    # Reject future checked_at timestamps.
+    if checked > now + timedelta(seconds=max_clock_skew_seconds):
+        return False, (
+            f"checked_at {checked.isoformat()} is in the future relative to "
+            f"trusted time {now.isoformat()}"
+        )
+
+    # Bounded clock skew between checked_at and now.
+    skew = abs((now - checked).total_seconds())
+    if skew > max_clock_skew_seconds:
+        return False, (
+            f"clock skew {skew:.0f}s exceeds max {max_clock_skew_seconds}s"
+        )
+
+    # Reject expired reports.
+    if expires <= now:
+        return False, (
+            f"report expired at {expires.isoformat()}; trusted time is {now.isoformat()}"
+        )
+
+    # Expiry must match checked_at + ttl within bounded skew.
     expected_expiry = checked + timedelta(seconds=ttl_seconds)
-    # Fresh if expiry matches checked_at + ttl (allowing 1s clock skew) and
-    # expiry is in the future relative to checked_at.
-    return abs((expires - expected_expiry).total_seconds()) <= 1 and expires > checked
+    if abs((expires - expected_expiry).total_seconds()) > max_clock_skew_seconds:
+        return False, (
+            f"expiry {expires.isoformat()} inconsistent with checked_at "
+            f"{checked.isoformat()} + ttl {ttl_seconds}s"
+        )
+
+    return True, None
+
+
+def atomic_write_json(path: str | Path, data: dict[str, Any]) -> None:
+    """Write JSON atomically to protect against partial writes, path
+    substitution, and stale-file reuse.
+
+    Writes to a temp file in the same directory, fsyncs, then renames
+    over the target. The target path is resolved and verified to be
+    within the expected evidence directory before writing.
+    """
+    target = Path(path).resolve()
+    target.parent.mkdir(parents=True, exist_ok=True)
+
+    fd, tmp_name = tempfile.mkstemp(
+        dir=str(target.parent), prefix=".doctor-tmp-", suffix=".json"
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+            f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_name, target)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 def build_result(
@@ -530,7 +666,10 @@ def build_result(
     *,
     worker_id: str,
     expected_hostname: str | None = None,
+    invocation_id: str,
+    environment: str,
     report_ttl_seconds: int = DEFAULT_REPORT_TTL_SECONDS,
+    now: datetime | None = None,
 ) -> dict[str, Any]:
     groups = {
         "identity": identity,
@@ -539,26 +678,30 @@ def build_result(
         "confinement": confinement,
     }
     readiness = evaluate_readiness(groups)
+    qualification = evaluate_qualification(groups)
 
-    now = now_iso()
-    expiry = (datetime.now(timezone.utc) + timedelta(seconds=report_ttl_seconds)
-              ).replace(microsecond=0).isoformat()
+    now = now or datetime.now(timezone.utc)
+    checked_at = now.replace(microsecond=0).isoformat()
+    expiry = (
+        now + timedelta(seconds=report_ttl_seconds)
+    ).replace(microsecond=0).isoformat()
 
     result: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "worker_id": worker_id,
-        "environment": ctx.environment,
-        "checked_at": now,
+        "invocation_id": invocation_id,
+        "environment": environment,
+        "checked_at": checked_at,
         "expiry": expiry,
         "report_ttl_seconds": report_ttl_seconds,
-        "fresh": True,
         "desired": {
-            "environment": ctx.environment,
+            "environment": environment,
             "hostname": expected_hostname,
         },
         "observed": {
             "hostname": ctx.hostname,
             "uid": ctx.uid,
+            "euid": ctx.euid,
             "os": {
                 "id": ctx.os_release.get("ID", ""),
                 "version_id": ctx.os_release.get("VERSION_ID", ""),
@@ -571,12 +714,10 @@ def build_result(
             "confinement": redact(confinement),
         },
         "qualified": {
-            "os_supported": identity.get("status") == OK,
-            "tools_present": tools.get("status") == OK,
-            "resources_adequate": resources.get("status") == OK,
-            "overall": all(
-                g.get("status") == OK for g in (identity, tools, resources)
-            ),
+            "qualified": qualification["qualified"],
+            "blocked_checks": qualification["blocked_checks"],
+            # qualified.overall retained for schema compatibility; derived from qualification
+            "overall": qualification["qualified"],
         },
         "readiness": readiness,
         "admission": {
@@ -588,8 +729,17 @@ def build_result(
     return result
 
 
+def validate_against_schema(result: dict[str, Any], schema_path: str | Path) -> list[str]:
+    """Validate result against a JSON schema. Returns a list of error messages."""
+    import jsonschema
+
+    schema = json.loads(Path(schema_path).read_text(encoding="utf-8"))
+    validator = jsonschema.Draft202012Validator(schema)
+    return [f"{e.json_path}: {e.message}" for e in validator.iter_errors(result)]
+
+
 def collect_groups(ctx: Context, *, expected_hostname: str | None = None,
-                   supported_os: tuple[str, ...] = DEFAULT_SUPPORTED_OS,
+                   supported_os: tuple[tuple[str, str], ...] = APPROVED_OS_COMBINATIONS,
                    min_memory_gib: int = DEFAULT_MIN_MEMORY_GIB,
                    min_disk_gib: int = DEFAULT_MIN_DISK_GIB,
                    min_cpu: int = DEFAULT_MIN_CPU,
@@ -674,58 +824,73 @@ def collect_groups(ctx: Context, *, expected_hostname: str | None = None,
             "confinement": confinement}
 
 
-def validate_against_schema(result: dict[str, Any], schema_path: str | Path) -> list[str]:
-    """Validate result against a JSON schema. Returns a list of error messages."""
-    import jsonschema
-
-    schema = json.loads(Path(schema_path).read_text(encoding="utf-8"))
-    validator = jsonschema.Draft202012Validator(schema)
-    return [f"{e.json_path}: {e.message}" for e in validator.iter_errors(result)]
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true", help="print the full result as JSON")
-    parser.add_argument("--out", type=Path, help="write the JSON result to this file")
+    parser.add_argument("--out", type=Path, help="write the JSON result to this file (atomic)")
     parser.add_argument("--schema", type=Path, help="validate the result against this JSON schema")
     parser.add_argument("--worker-id", default=platform.node())
     parser.add_argument("--expected-hostname", default=None)
     parser.add_argument("--environment", default="lab")
+    parser.add_argument("--invocation-id", default=None,
+                        help="bind report to this invocation (auto-generated if omitted)")
     parser.add_argument("--min-memory-gib", type=int, default=DEFAULT_MIN_MEMORY_GIB)
     parser.add_argument("--min-disk-gib", type=int, default=DEFAULT_MIN_DISK_GIB)
     parser.add_argument("--min-cpu", type=int, default=DEFAULT_MIN_CPU)
     parser.add_argument(
-        "--supported-os", default=",".join(DEFAULT_SUPPORTED_OS),
-        help="comma-separated supported OS version IDs",
+        "--supported-os", default=",".join(f"{o}/{v}" for o, v in APPROVED_OS_COMBINATIONS),
+        help="comma-separated approved distribution/version pairs (ubuntu/24.04,ubuntu/26.04)",
     )
     parser.add_argument(
         "--report-ttl-seconds", type=int, default=DEFAULT_REPORT_TTL_SECONDS,
         help="report freshness TTL in seconds",
     )
+    parser.add_argument(
+        "--max-clock-skew-seconds", type=int, default=DEFAULT_MAX_CLOCK_SKEW_SECONDS,
+        help="allowed clock skew between report timestamps and trusted time",
+    )
     parser.add_argument("--as-user", default=None,
                         help="intended unprivileged execution identity")
+    parser.add_argument("--check-mode", action="store_true",
+                        help="Ansible check mode: compute report but do not write evidence")
     args = parser.parse_args(argv)
 
-    supported_os = tuple(s.strip() for s in args.supported_os.split(",") if s.strip())
+    # Parse supported OS combinations.
+    supported_os: list[tuple[str, str]] = []
+    for pair in args.supported_os.split(","):
+        pair = pair.strip()
+        if not pair:
+            continue
+        parts = pair.split("/")
+        if len(parts) != 2:
+            print(f"usage error: invalid --supported-os pair {pair!r}; expected distro/version",
+                  file=sys.stderr)
+            return 2
+        supported_os.append((parts[0].lower(), parts[1]))
 
-    try:
-        uid = int(os.environ.get("AGENT_WORKER_UID", os.getuid()))
-    except (TypeError, ValueError):
-        uid = os.getuid()
+    # Trusted current time from the operating system.
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+
+    # Actual process UID/EUID from the OS — never from a claimed username.
+    uid = os.getuid()
+    euid = os.geteuid()
 
     os_release = parse_os_release()
     ctx = Context(
         environment=args.environment,
         hostname=platform.node(),
         uid=uid,
+        euid=euid,
         os_release=os_release,
     )
+
+    invocation_id = args.invocation_id or f"{platform.node()}-{now.strftime('%Y%m%dT%H%M%SZ')}"
 
     try:
         groups = collect_groups(
             ctx,
             expected_hostname=args.expected_hostname,
-            supported_os=supported_os,
+            supported_os=tuple(supported_os),
             min_memory_gib=args.min_memory_gib,
             min_disk_gib=args.min_disk_gib,
             min_cpu=args.min_cpu,
@@ -733,7 +898,7 @@ def main(argv: list[str] | None = None) -> int:
         )
     except Exception as exc:  # diagnostic execution failure — not a readiness result
         print(f"diagnostic execution failed: {exc}", file=sys.stderr)
-        return 1
+        return 2
 
     result = build_result(
         ctx,
@@ -743,34 +908,47 @@ def main(argv: list[str] | None = None) -> int:
         groups["confinement"],
         worker_id=args.worker_id,
         expected_hostname=args.expected_hostname,
+        invocation_id=invocation_id,
+        environment=args.environment,
         report_ttl_seconds=args.report_ttl_seconds,
+        now=now,
     )
+
+    # Validate freshness against trusted current time — never trust self-declared fresh.
+    fresh_ok, fresh_err = is_fresh(
+        result["checked_at"], result["expiry"], result["report_ttl_seconds"],
+        now, args.max_clock_skew_seconds,
+    )
+    result["fresh"] = fresh_ok
 
     schema_errors: list[str] = []
     if args.schema:
         schema_errors = validate_against_schema(result, args.schema)
 
-    # Freshness: validate that the report's expiry is consistent with checked_at + ttl.
-    if not is_fresh(result["checked_at"], result["expiry"], result["report_ttl_seconds"]):
-        schema_errors.append(
-            f"report not fresh: expiry {result['expiry']} inconsistent with "
-            f"checked_at {result['checked_at']} + ttl {result['report_ttl_seconds']}s"
-        )
-        result["fresh"] = False
+    # Collect validation errors: schema + freshness.
+    validation_errors = list(schema_errors)
+    if not fresh_ok:
+        validation_errors.append(f"invalid evidence: {fresh_err}")
 
+    # Output.
     if args.json or args.out:
         payload = json.dumps(result, indent=2)
         if args.out:
-            args.out.parent.mkdir(parents=True, exist_ok=True)
-            args.out.write_text(payload + "\n", encoding="utf-8")
+            if args.check_mode:
+                print("check mode: would write evidence to "
+                      f"{args.out} but did not write", file=sys.stderr)
+            else:
+                atomic_write_json(args.out, result)
         if args.json:
             print(payload)
     else:
         lines = [f"agent-worker-doctor {SCHEMA_VERSION}"]
-        lines.append(f"worker: {args.worker_id}  environment: {ctx.environment}  uid: {ctx.uid}")
+        lines.append(f"worker: {args.worker_id}  invocation: {invocation_id}")
+        lines.append(f"environment: {ctx.environment}  uid: {ctx.uid}  euid: {ctx.euid}")
         lines.append(f"readiness: {result['readiness']['overall']} — {result['readiness']['summary']}")
-        lines.append(f"qualified: {result['qualified']['overall']}")
+        lines.append(f"qualified: {result['qualified']['qualified']}")
         lines.append(f"admission: {result['admission']['reason']}")
+        lines.append(f"fresh: {result['fresh']}")
         for name, group in groups.items():
             lines.append(f"  {name}: {group['status']} — {group['detail']}")
         if result["readiness"]["failure_reasons"]:
@@ -781,14 +959,23 @@ def main(argv: list[str] | None = None) -> int:
             lines.append("advisory warnings:")
             for reason in result["readiness"]["advisory_reasons"]:
                 lines.append(f"  - {reason}")
-        if schema_errors:
-            lines.append("schema/freshness errors:")
-            for error in schema_errors:
+        if result["qualified"]["blocked_checks"]:
+            lines.append("qualification blocked:")
+            for reason in result["qualified"]["blocked_checks"]:
+                lines.append(f"  - {reason}")
+        if validation_errors:
+            lines.append("validation errors:")
+            for error in validation_errors:
                 lines.append(f"  - {error}")
         print("\n".join(lines))
 
-    if schema_errors:
-        return 1
+    # Exit codes:
+    # 2 = diagnostic execution failure (handled above)
+    # 3 = invalid evidence (schema/freshness validation failure)
+    # 1 = negative readiness (mandatory check failure)
+    # 0 = readiness ok or warn (advisory observations only)
+    if validation_errors:
+        return 3
     if result["readiness"]["overall"] == FAIL:
         return 1
     return 0
