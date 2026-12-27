@@ -158,20 +158,20 @@ CRITICAL_MUTATIONS = {
         ],
         "expected_failure": "enrollment contract|environment|production|rejected",
     },
-    # EWR3-07 #9: Permit unknown OS to pass readiness
-    "EW-02.9-unknown-os": {
-        "description": "Accept unsupported OS in doctor OS check",
+    # EWR3-07 #9: Permit incorrect hostname to pass readiness
+    "EW-02.9-hostname-bypass": {
+        "description": "Accept any hostname in doctor hostname check",
         "target_file": "roles/agent_worker/files/agent_worker_doctor.py",
-        "mutation_type": "remove_os_validation",
+        "mutation_type": "remove_hostname_check",
         "test_command": [
             ".venv/bin/python",
             "-m",
             "pytest",
-            "tests/integration/test_agent_worker_integration.py::TestDoctorDirect::test_doctor_unsupported_os_is_negative_readiness",
+            "tests/integration/test_agent_worker_integration.py::TestDoctorDirect::test_doctor_incorrect_hostname_is_negative_readiness",
             "-q",
             "--tb=short",
         ],
-        "expected_failure": "unsupported|rc=1|os",
+        "expected_failure": "hostname|rc=1|expected fail",
     },
     # EWR3-07 #10: Permit resource threshold override to pass
     "EW-02.10-resource-threshold": {
