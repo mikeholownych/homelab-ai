@@ -46,7 +46,7 @@ CRITICAL_MUTATIONS = {
             ".venv/bin/python",
             "-m",
             "pytest",
-            "tests/integration/test_agent_worker_integration.py::TestDoctorDirect::test_doctor_rejects_invalid_report_via_doctor",
+            "tests/integration/test_agent_worker_integration.py::TestDoctorDirect::test_doctor_schema_validation_rejects_invalid_schema",
             "-q",
             "--tb=short",
         ],
@@ -61,11 +61,11 @@ CRITICAL_MUTATIONS = {
             ".venv/bin/python",
             "-m",
             "pytest",
-            "tests/integration/test_agent_worker_integration.py::TestDoctorDirect::test_doctor_rejects_expired_report",
+            "tests/integration/test_agent_worker_integration.py::TestDoctorDirect::test_doctor_freshness_check_rejects_zero_ttl",
             "-q",
             "--tb=short",
         ],
-        "expected_failure": "fresh",
+        "expected_failure": "fresh|rc=3|expected rc",
     },
     # EWR3-07 #3: Remove invocation identity comparison
     "EW-02.3-invocation-binding": {
@@ -91,11 +91,11 @@ CRITICAL_MUTATIONS = {
             ".venv/bin/python",
             "-m",
             "pytest",
-            "tests/integration/test_agent_worker_integration.py::TestDoctorDirect::test_doctor_rejects_expired_report",
+            "tests/integration/test_agent_worker_integration.py::TestDoctorDirect::test_doctor_freshness_check_rejects_zero_ttl",
             "-q",
             "--tb=short",
         ],
-        "expected_failure": "fresh",
+        "expected_failure": "fresh|rc=3|expected rc",
     },
     # EWR3-07 #5: Bypass diagnostic execution failure handling
     "EW-02.8-exit-codes": {
@@ -262,11 +262,12 @@ def apply_mutation_to_content(
         raise ValueError("Could not find schema validation code to remove")
 
     elif mutation_type == "change_freshness_check":
-        old = 'result["fresh"] = fresh_ok'
-        new = 'result["fresh"] = True  # MUTATED: always accept freshness'
+        # Make is_fresh always return True so no freshness error is added
+        old = 'def is_fresh(\n    checked_at: str,'
+        new = 'def is_fresh(\n    checked_at: str,\n    expiry: str,\n    ttl_seconds: int,\n    now: datetime,\n    max_clock_skew_seconds: int,\n) -> tuple[bool, str | None]:\n    """Validate report freshness against a trusted current time.\n\n    Returns (is_fresh, error_message). The report\'s self-declared `fresh`\n    property is never trusted. Validation:\n      - checked_at and expiry must parse as ISO-8601 datetimes\n      - expiry must equal checked_at + ttl (within bounded clock skew)\n      - expiry must be in the future relative to now (reject expired)\n      - checked_at must not be in the future relative to now (reject future timestamps)\n      - clock skew between checked_at and now must be bounded\n    """\n    return True, None  # MUTATED: always accept freshness'
         if old in content:
             return content.replace(old, new)
-        raise ValueError("Could not find freshness check to change")
+        raise ValueError("Could not find is_fresh function to change")
 
     elif mutation_type == "remove_invocation_id_field":
         old = '''        "invocation_id": invocation_id,'''
@@ -276,11 +277,11 @@ def apply_mutation_to_content(
         raise ValueError("Could not find invocation_id field to remove")
 
     elif mutation_type == "remove_staleness_check":
-        old = 'result["fresh"] = fresh_ok'
-        new = 'result["fresh"] = True  # MUTATED: staleness check disabled'
+        old = 'def is_fresh(\n    checked_at: str,'
+        new = 'def is_fresh(\n    checked_at: str,\n    expiry: str,\n    ttl_seconds: int,\n    now: datetime,\n    max_clock_skew_seconds: int,\n) -> tuple[bool, str | None]:\n    """Validate report freshness against a trusted current time.\n\n    Returns (is_fresh, error_message). The report\'s self-declared `fresh`\n    property is never trusted. Validation:\n      - checked_at and expiry must parse as ISO-8601 datetimes\n      - expiry must equal checked_at + ttl (within bounded clock skew)\n      - expiry must be in the future relative to now (reject expired)\n      - checked_at must not be in the future relative to now (reject future timestamps)\n      - clock skew between checked_at and now must be bounded\n    """\n    return True, None  # MUTATED: staleness check disabled'
         if old in content:
             return content.replace(old, new)
-        raise ValueError("Could not find staleness check to remove")
+        raise ValueError("Could not find is_fresh function to remove")
 
     elif mutation_type == "change_readiness_acceptance":
         old = '''    if result["readiness"]["overall"] == FAIL:

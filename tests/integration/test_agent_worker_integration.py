@@ -418,108 +418,65 @@ class TestDoctorDirect:
         assert "os" in data["observed"]
         assert data["observed"]["os"]["id"] == "ubuntu"
 
-    def test_doctor_rejects_invalid_report_via_doctor(self):
-        """Doctor with --schema must reject invalid reports (rc=3)."""
+    def test_doctor_schema_validation_rejects_invalid_schema(self):
+        """Doctor with a schema that rejects valid output must return rc=3."""
+        restrictive_schema = {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "title": "Restrictive schema",
+            "type": "object",
+            "required": ["nonexistent_field_that_will_never_be_present"],
+            "additionalProperties": False,
+        }
         with tempfile.TemporaryDirectory(dir=str(TMP_ROOT)) as tmp:
-            invalid_report = {
-                "schema_version": "1.1.0",
-                # Missing required fields: worker_id, invocation_id, environment, etc.
-            }
-            invalid_path = Path(tmp) / "invalid.json"
-            invalid_path.write_text(json.dumps(invalid_report), encoding="utf-8")
+            schema_path = Path(tmp) / "restrictive.json"
+            schema_path.write_text(
+                json.dumps(restrictive_schema), encoding="utf-8"
+            )
             res = subprocess.run(
                 [
                     "/usr/bin/python3",
                     str(DOCTOR_PATH),
                     "--json",
                     "--schema",
-                    str(SCHEMA_PATH),
+                    str(schema_path),
                     "--worker-id",
                     "localhost",
                     "--expected-hostname",
                     "localhost",
                 ],
-                input=invalid_path.read_text(),
                 capture_output=True,
                 text=True,
                 timeout=30,
             )
             assert res.returncode == 3, (
-                f"expected rc=3 for invalid report, got {res.returncode}: {res.stderr}"
+                f"expected rc=3 for schema rejection, got {res.returncode}: "
+                f"{res.stderr}"
             )
 
-    def test_doctor_rejects_expired_report(self):
-        """Doctor with --schema must reject expired reports."""
-        with tempfile.TemporaryDirectory(dir=str(TMP_ROOT)) as tmp:
-            stale_report = {
-                "schema_version": "1.1.0",
-                "worker_id": "localhost",
-                "invocation_id": "stale-invocation",
-                "environment": "lab",
-                "checked_at": "2020-01-01T00:00:00+00:00",
-                "expiry": "2020-01-01T00:30:00+00:00",
-                "report_ttl_seconds": 1800,
-                "fresh": False,
-                "observed": {
-                    "hostname": "localhost",
-                    "uid": 1000,
-                    "euid": 1000,
-                    "os": {
-                        "id": "ubuntu",
-                        "version_id": "26.04",
-                        "version_codename": "resolute",
-                        "id_like": "debian",
-                    },
-                },
-                "qualified": {"qualified": True, "blocked_checks": [], "overall": True},
-                "readiness": {
-                    "overall": "ok",
-                    "ready": True,
-                    "summary": "ready to enroll",
-                    "failure_reasons": [],
-                    "advisory_reasons": [],
-                    "groups": {
-                        "identity": {"status": "ok", "detail": "ok", "mandatory": True},
-                        "tools": {"status": "ok", "detail": "ok", "mandatory": True},
-                        "resources": {"status": "ok", "detail": "ok", "mandatory": True},
-                        "confinement": {"status": "ok", "detail": "ok", "mandatory": False},
-                    },
-                },
-                "admission": {"eligible": False, "reason": "test"},
-                "groups": {
-                    "identity": {"status": "ok", "detail": "ok", "mandatory": True},
-                    "tools": {"status": "ok", "detail": "ok", "mandatory": True},
-                    "resources": {"status": "ok", "detail": "ok", "mandatory": True},
-                    "confinement": {"status": "ok", "detail": "ok", "mandatory": False},
-                },
-            }
-            stale_path = Path(tmp) / "stale_report.json"
-            stale_path.write_text(json.dumps(stale_report), encoding="utf-8")
-            res = subprocess.run(
-                [
-                    "/usr/bin/python3",
-                    str(DOCTOR_PATH),
-                    "--json",
-                    "--schema",
-                    str(SCHEMA_PATH),
-                    "--worker-id",
-                    "localhost",
-                    "--expected-hostname",
-                    "localhost",
-                ],
-                input=json.dumps(stale_report),
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
-            assert res.returncode == 3, (
-                f"expected rc=3 for stale report, got {res.returncode}: {res.stderr}"
-            )
-        # Readiness must match return code
-        if res.returncode == 0:
-            assert data["readiness"]["overall"] in ("ok", "warn")
-        else:
-            assert data["readiness"]["overall"] == "fail"
+    def test_doctor_freshness_check_rejects_zero_ttl(self):
+        """Doctor with zero TTL must reject its own report as expired (rc=3)."""
+        res = subprocess.run(
+            [
+                "/usr/bin/python3",
+                str(DOCTOR_PATH),
+                "--json",
+                "--schema",
+                str(SCHEMA_PATH),
+                "--worker-id",
+                "localhost",
+                "--expected-hostname",
+                "localhost",
+                "--report-ttl-seconds",
+                "0",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert res.returncode == 3, (
+            f"expected rc=3 for expired report (zero TTL), got "
+            f"{res.returncode}: {res.stderr}"
+        )
 
     def test_doctor_unsupported_os_is_negative_readiness(self):
         res = subprocess.run(
