@@ -252,6 +252,41 @@ class ToolVersionTests(unittest.TestCase):
         self.assertEqual(result.status, FAIL)
         self.assertTrue(result.mandatory)
 
+    def test_ssh_uses_minus_v_not_dash_version(self):
+        """ssh must use `-V` (not `--version`) to report its version.
+
+        `ssh --version` exits 255 with a usage message; `ssh -V` exits 0
+        with the OpenSSH version. The doctor must not deny ssh capability
+        merely because the wrong flag was used.
+        """
+        calls = []
+
+        def which(name):
+            return f"/usr/bin/{name}"
+
+        def run(cmd, **kw):
+            calls.append(list(cmd))
+            if cmd[0].endswith("ssh") and "-V" in cmd:
+                return (0, "OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024\n", "")
+            return (1, "", "unknown option")
+
+        ctx = _ctx(which=which, run=run)
+        result = doctor.check_tool_version(ctx, "ssh")
+        self.assertEqual(result.status, OK)
+        self.assertTrue(result.mandatory)
+        self.assertIn("9.6p1", result.version)
+        # Verify the doctor used `-V`, not `--version`.
+        self.assertTrue(any("-V" in c and "--version" not in c for c in calls),
+                        f"ssh should be probed with -V, got calls: {calls}")
+
+    def test_version_flags_for_tool_defaults_to_dash_version(self):
+        self.assertEqual(doctor.version_flags_for_tool("git"), ["--version"])
+        self.assertEqual(doctor.version_flags_for_tool("python3"), ["--version"])
+
+    def test_version_flags_for_tool_ssh_uses_minus_v(self):
+        self.assertEqual(doctor.version_flags_for_tool("ssh"), ["-V"])
+        self.assertEqual(doctor.version_flags_for_tool("sshd"), ["-V"])
+
 
 # ------------------------------------------------------------------
 # Resources

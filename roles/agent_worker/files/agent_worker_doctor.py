@@ -304,6 +304,29 @@ def check_environment(ctx: Context) -> CheckResult:
     )
 
 
+# Tool-specific version invocation overrides. Some tools do not support
+# `--version` (e.g. OpenSSH ssh uses `-V`; git uses `--version`). Using the
+# wrong flag produces a false failure and would deny version-qualified
+# capability for an otherwise healthy tool.
+TOOL_VERSION_FLAGS: dict[str, list[str]] = {
+    "ssh": ["-V"],
+    "sshd": ["-V"],
+    "git": ["--version"],
+    "python3": ["--version"],
+    "python": ["--version"],
+}
+
+
+def version_flags_for_tool(name: str) -> list[str]:
+    """Return the version-query argument list for a tool.
+
+    Defaults to ``--version`` for tools not explicitly listed. OpenSSH
+    ``ssh``/``sshd`` report their version via ``-V`` (``--version`` is
+    rejected with rc=255), so they are overridden here.
+    """
+    return TOOL_VERSION_FLAGS.get(name, ["--version"])
+
+
 def check_tool_version(ctx: Context, name: str) -> CheckResult:
     """Verify an executable tool exists and report its actual version.
 
@@ -325,7 +348,7 @@ def check_tool_version(ctx: Context, name: str) -> CheckResult:
             f"{name} found at {path} but is not executable",
             mandatory=True,
         )
-    rc, out, err = ctx.run([path, "--version"], timeout=10)
+    rc, out, err = ctx.run([path, *version_flags_for_tool(name)], timeout=10)
     version_output = (out or err or "").strip()
     version = last_line(version_output) if version_output else "unknown"
     if rc == 0 and version != "unknown":
@@ -337,7 +360,8 @@ def check_tool_version(ctx: Context, name: str) -> CheckResult:
     return CheckResult(
         FAIL,
         f"{name} present at {path} but version could not be verified "
-        f"(--version rc={rc}): {last_line(version_output) or err}",
+        f"({' '.join(version_flags_for_tool(name))} rc={rc}): "
+        f"{last_line(version_output) or err}",
         mandatory=True,
         version=version,
     )

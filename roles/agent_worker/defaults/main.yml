@@ -22,7 +22,10 @@ agent_worker_home: "/var/lib/aihost-exec"
 # report); that is intentional, bounded, and declared.
 agent_worker_evidence_dir: "{{ agent_worker_local_ai_evidence_dir }}/agent-worker"
 agent_worker_doctor_path: "/usr/local/libexec/agent-worker-doctor"
-agent_worker_doctor_schema: "{{ playbook_dir }}/../schemas/worker-doctor.schema.json"
+agent_worker_doctor_schema: "{{ role_path }}/../../schemas/worker-doctor.schema.json"
+# Local copy of the schema on the managed node. The controller copies the schema
+# here so remote diagnosis never depends on controller-side repository paths.
+agent_worker_doctor_schema_local: "/usr/local/libexec/agent-worker-doctor.schema.json"
 
 # Doctor thresholds. These are observed minimums, not installation promises.
 # The doctor reports missing/stale tools; it never installs them on agent request.

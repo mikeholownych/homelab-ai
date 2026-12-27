@@ -14,13 +14,14 @@
     that:
       # A dedicated enrolled host with the capability disabled must not be modified.
       - agent_worker_enabled | bool == agent_worker_capability_enabled | bool
-      # Explicit laboratory environment required — never inferred from missing metadata.
-      - node_metadata.environment | default('') in ['lab', 'production']
+      # Explicit laboratory environment required — never inferred from missing
+      # metadata, and never 'production' (execution workers are lab-only).
+      - node_metadata.environment | default('') == 'lab'
     fail_msg: >
       {{ inventory_hostname }} fails the agent execution enrollment contract.
       agent_worker_enabled ({{ agent_worker_enabled }}) and
       agent_worker_capability_enabled ({{ agent_worker_capability_enabled }}) must
-      agree, and node_metadata.environment must be explicitly 'lab' or 'production'.
+      agree, and node_metadata.environment must be explicitly 'lab'.
     success_msg: >
       {{ inventory_hostname }} satisfies the agent execution enrollment contract.
   when: agent_worker_enabled | bool
@@ -54,6 +55,23 @@
     owner: root
     group: root
     mode: "0755"
+  when: agent_worker_enabled | bool and not ansible_check_mode
+  tags: [agent_worker, operations]
+
+- name: Install the doctor JSON schema on the managed node
+  ansible.builtin.copy:
+    src: "{{ agent_worker_doctor_schema }}"
+    dest: "{{ agent_worker_doctor_schema_local }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: agent_worker_enabled | bool and not ansible_check_mode
+  tags: [agent_worker, operations]
+
+- name: Generate the doctor invocation identifier on the controller
+  ansible.builtin.set_fact:
+    agent_worker_invocation_id: >-
+      {{ inventory_hostname }}-{{ lookup('pipe', 'date +%s') }}
   when: agent_worker_enabled | bool
   tags: [agent_worker, operations]
 
@@ -66,13 +84,15 @@
       - --out
       - "{{ agent_worker_evidence_dir }}/doctor-latest.json"
       - --schema
-      - "{{ agent_worker_doctor_schema }}"
+      - "{{ agent_worker_doctor_schema_local }}"
       - --worker-id
       - "{{ inventory_hostname }}"
       - --expected-hostname
       - "{{ inventory_hostname }}"
       - --environment
-      - "{{ node_metadata.environment | default('lab') }}"
+      - "lab"
+      - --invocation-id
+      - "{{ agent_worker_invocation_id }}"
       - --min-memory-gib
       - "{{ agent_worker_min_memory_gib }}"
       - --min-disk-gib
@@ -86,17 +106,16 @@
       - --max-clock-skew-seconds
       - "{{ agent_worker_max_clock_skew_seconds | default(5) }}"
   register: agent_worker_doctor_run
-  # Exit code semantics:
-  #   0 = readiness ok or warn (advisory observations only) -> changed_when false, no failure
-  #   1 = negative readiness (mandatory check failure) -> real result, record it
-  #   2 = diagnostic execution failure -> real result, record it
-  #   3 = invalid evidence (schema/freshness validation failure) -> real result, record it
-  # All non-zero codes are real diagnostic results; never suppress them by treating
-  # as changed-only. The role records the result and lets the schema/freshness
-  # validation task decide whether evidence is trustworthy.
+  # Exit code semantics (all are real diagnostic results, never suppressed):
+  #   0 = readiness ok or warn (advisory observations only)
+  #   1 = negative readiness (mandatory check failure)
+  #   2 = diagnostic execution failure
+  #   3 = invalid evidence (schema/freshness/validation failure)
   failed_when: false
   changed_when: false
-  when: agent_worker_enabled | bool
+  when:
+    - agent_worker_enabled | bool
+    - not ansible_check_mode
   tags: [agent_worker, operations]
 
 - name: Read the doctor result from the managed node
@@ -105,50 +124,75 @@
   register: agent_worker_doctor_slurp
   check_mode: false
   failed_when: false
-  when: agent_worker_enabled | bool
+  when:
+    - agent_worker_enabled | bool
+    - not ansible_check_mode
   tags: [agent_worker, operations]
 
-- name: Validate the doctor report against the authoritative schema
+- name: Validate the doctor report against the authoritative schema (controller side)
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -c
+      - >
+        import json, jsonschema, sys;
+        schema = json.load(open('{{ agent_worker_doctor_schema_local }}'));
+        report = json.load(sys.stdin);
+        validator = jsonschema.Draft202012Validator(schema);
+        errors = [f"{e.json_path}: {e.message}" for e in validator.iter_errors(report)];
+        if errors:
+            print("\\n".join(errors), file=sys.stderr);
+            sys.exit(3);
+        print("schema validation OK")
+    stdin: "{{ agent_worker_doctor_slurp.content | default('') | b64decode }}"
+  register: agent_worker_doctor_schema_validate
+  changed_when: false
+  failed_when: agent_worker_doctor_schema_validate.rc != 0
+  when:
+    - agent_worker_enabled | bool
+    - not ansible_check_mode
+    - agent_worker_doctor_slurp.content is defined
+  tags: [agent_worker, operations]
+
+- name: Validate report freshness against controller trusted clock
   ansible.builtin.assert:
     that:
       - agent_worker_doctor_slurp.content is defined
-      - (agent_worker_doctor_slurp.content | b64decode | from_json).schema_version == '1.1.0'
+      - (agent_worker_doctor_slurp.content | b64decode | from_json).fresh == true
+      - (agent_worker_doctor_slurp.content | b64decode | from_json).invocation_id == agent_worker_invocation_id
       - (agent_worker_doctor_slurp.content | b64decode | from_json).worker_id == inventory_hostname
-      - (agent_worker_doctor_slurp.content | b64decode | from_json).invocation_id is defined
-      - (agent_worker_doctor_slurp.content | b64decode | from_json).invocation_id | length > 0
-      # Freshness is validated by the doctor against a trusted clock; the
-      # controller re-confirms the fresh flag is present and the report parses.
-      - (agent_worker_doctor_slurp.content | b64decode | from_json).fresh is defined
     fail_msg: >
-      The worker doctor report for {{ inventory_hostname }} is missing, stale,
-      malformed, unbound to an invocation, or does not match the authoritative
-      schema (1.1.0). No execution authority is implied by a failed or absent
-      diagnostic.
-  when: agent_worker_enabled | bool
-  tags: [agent_worker, operations]
-
-- name: Decode the doctor report into short fields
-  ansible.builtin.set_fact:
-    agent_worker_doctor_report: "{{ agent_worker_doctor_slurp.content | default('') | b64decode | from_json }}"
-  when: agent_worker_enabled | bool
+      The worker doctor report for {{ inventory_hostname }} failed freshness or
+      identity validation: fresh must be true, invocation_id must match the
+      controller-generated value {{ agent_worker_invocation_id }}, and worker_id
+      must match {{ inventory_hostname }}. No execution authority is implied by
+      invalid or stale evidence.
+  when:
+    - agent_worker_enabled | bool
+    - not ansible_check_mode
   tags: [agent_worker, operations]
 
 - name: Record doctor readiness outcome (negative readiness is a real result)
   ansible.builtin.assert:
     that:
-      - agent_worker_doctor_run.rc == 0 or agent_worker_doctor_run.rc == 1
+      - agent_worker_doctor_run.rc == 0
     fail_msg: >
-      The worker doctor for {{ inventory_hostname }} reported diagnostic failure
-      (rc={{ agent_worker_doctor_run.rc }}) or invalid evidence (rc=3).
-      rc={{ agent_worker_doctor_run.rc }}. Stdout: {{ agent_worker_doctor_run.stdout }}
+      The worker doctor for {{ inventory_hostname }} reported an adverse outcome
+      (rc={{ agent_worker_doctor_run.rc }}).
+      rc=1: negative readiness (mandatory check failure).
+      rc=2: diagnostic execution failure.
+      rc=3: invalid evidence (schema/freshness validation failure).
+      Stdout: {{ agent_worker_doctor_run.stdout }}
       Stderr: {{ agent_worker_doctor_run.stderr }}
     success_msg: >
-      {{ inventory_hostname }} doctor completed:
+      {{ inventory_hostname }} doctor completed successfully:
       rc={{ agent_worker_doctor_run.rc }}
       readiness={{ agent_worker_doctor_report.readiness.overall | default('unknown') }}
       qualified={{ agent_worker_doctor_report.qualified.qualified | default('unknown') }}
       fresh={{ agent_worker_doctor_report.fresh | default('unknown') }}
-  when: agent_worker_enabled | bool
+  when:
+    - agent_worker_enabled | bool
+    - not ansible_check_mode
   tags: [agent_worker, operations]
 
 - name: Display the worker doctor readiness summary
@@ -156,5 +200,7 @@
     msg: >-
       {{ (agent_worker_doctor_slurp.content | default('') | b64decode | from_json)
          .readiness.summary | default('doctor completed', true) }}
-  when: agent_worker_enabled | bool
+  when:
+    - agent_worker_enabled | bool
+    - not ansible_check_mode
   tags: [agent_worker, operations]
