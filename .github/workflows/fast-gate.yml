@@ -68,6 +68,10 @@ jobs:
           python scripts/assurance_case.py render-tracker
           git diff --exit-code -- assurance docs/assurance
 
+      - name: Run EPQ-1.0 mutation testing (critical mutation verification)
+        run: |
+          .venv/bin/python scripts/mutation_test.py --run-critical
+
       - name: Run top-level tests without hardware or container harnesses
         env:
           PYTHONHASHSEED: "0"

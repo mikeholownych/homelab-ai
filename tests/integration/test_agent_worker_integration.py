@@ -302,7 +302,9 @@ class TestCapabilityFlagMismatch:
             f"expected capability mismatch to fail:\n{res.stdout}\n{res.stderr}"
         )
         combined = res.stdout + res.stderr
-        assert "enrollment contract" in combined, f"expected 'enrollment contract':\n{combined}"
+        assert "environment must be explicitly" in combined, (
+            f"expected enrollment contract rejection: {combined}"
+        )
 
 
 class TestExplicitEnvironment:
@@ -351,7 +353,9 @@ class TestExplicitEnvironment:
             f"expected production environment to be rejected:\n{res.stdout}\n{res.stderr}"
         )
         combined = res.stdout + res.stderr
-        assert "enrollment contract" in combined, f"expected 'enrollment contract':\n{combined}"
+        assert "environment must be explicitly" in combined, (
+            f"expected enrollment contract rejection: {combined}"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -413,6 +417,104 @@ class TestDoctorDirect:
         assert data["admission"]["eligible"] is False
         assert "os" in data["observed"]
         assert data["observed"]["os"]["id"] == "ubuntu"
+
+    def test_doctor_rejects_invalid_report_via_doctor(self):
+        """Doctor with --schema must reject invalid reports (rc=3)."""
+        with tempfile.TemporaryDirectory(dir=str(TMP_ROOT)) as tmp:
+            invalid_report = {
+                "schema_version": "1.1.0",
+                # Missing required fields: worker_id, invocation_id, environment, etc.
+            }
+            invalid_path = Path(tmp) / "invalid.json"
+            invalid_path.write_text(json.dumps(invalid_report), encoding="utf-8")
+            res = subprocess.run(
+                [
+                    "/usr/bin/python3",
+                    str(DOCTOR_PATH),
+                    "--json",
+                    "--schema",
+                    str(SCHEMA_PATH),
+                    "--worker-id",
+                    "localhost",
+                    "--expected-hostname",
+                    "localhost",
+                ],
+                input=invalid_path.read_text(),
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            assert res.returncode == 3, (
+                f"expected rc=3 for invalid report, got {res.returncode}: {res.stderr}"
+            )
+
+    def test_doctor_rejects_expired_report(self):
+        """Doctor with --schema must reject expired reports."""
+        with tempfile.TemporaryDirectory(dir=str(TMP_ROOT)) as tmp:
+            stale_report = {
+                "schema_version": "1.1.0",
+                "worker_id": "localhost",
+                "invocation_id": "stale-invocation",
+                "environment": "lab",
+                "checked_at": "2020-01-01T00:00:00+00:00",
+                "expiry": "2020-01-01T00:30:00+00:00",
+                "report_ttl_seconds": 1800,
+                "fresh": False,
+                "observed": {
+                    "hostname": "localhost",
+                    "uid": 1000,
+                    "euid": 1000,
+                    "os": {
+                        "id": "ubuntu",
+                        "version_id": "26.04",
+                        "version_codename": "resolute",
+                        "id_like": "debian",
+                    },
+                },
+                "qualified": {"qualified": True, "blocked_checks": [], "overall": True},
+                "readiness": {
+                    "overall": "ok",
+                    "ready": True,
+                    "summary": "ready to enroll",
+                    "failure_reasons": [],
+                    "advisory_reasons": [],
+                    "groups": {
+                        "identity": {"status": "ok", "detail": "ok", "mandatory": True},
+                        "tools": {"status": "ok", "detail": "ok", "mandatory": True},
+                        "resources": {"status": "ok", "detail": "ok", "mandatory": True},
+                        "confinement": {"status": "ok", "detail": "ok", "mandatory": False},
+                    },
+                },
+                "admission": {"eligible": False, "reason": "test"},
+                "groups": {
+                    "identity": {"status": "ok", "detail": "ok", "mandatory": True},
+                    "tools": {"status": "ok", "detail": "ok", "mandatory": True},
+                    "resources": {"status": "ok", "detail": "ok", "mandatory": True},
+                    "confinement": {"status": "ok", "detail": "ok", "mandatory": False},
+                },
+            }
+            stale_path = Path(tmp) / "stale_report.json"
+            stale_path.write_text(json.dumps(stale_report), encoding="utf-8")
+            res = subprocess.run(
+                [
+                    "/usr/bin/python3",
+                    str(DOCTOR_PATH),
+                    "--json",
+                    "--schema",
+                    str(SCHEMA_PATH),
+                    "--worker-id",
+                    "localhost",
+                    "--expected-hostname",
+                    "localhost",
+                ],
+                input=json.dumps(stale_report),
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            assert res.returncode == 3, (
+                f"expected rc=3 for stale report, got {res.returncode}: {res.stderr}"
+            )
         # Readiness must match return code
         if res.returncode == 0:
             assert data["readiness"]["overall"] in ("ok", "warn")
