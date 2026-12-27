@@ -1,6 +1,6 @@
 # Design 08: agent execution plane (EW-01 .. EW-08)
 
-- **Status:** PROPOSED (EW-01 remediated and tested; EW-02..EW-08 planned, not implemented)
+- **Status:** PROPOSED (EW-01 remediated and tested through two review passes; EW-02..EW-08 planned, not implemented)
 - **Date:** 2026-12-27
 - **Branch:** `feat/agent-execution-ew01-remediation`
 - **Covers:** Homelab-AI agent execution plane, work packages EW-01 through EW-08, and the shared interoperability contract EC-1.
@@ -60,42 +60,45 @@ The t3os doctor explicitly lists `sandbox.snapshots`, `screen.agent-browser`, an
 ### Role: `agent_worker`
 - `roles/agent_worker/{defaults,meta,tasks}/main.yml` + `files/agent_worker_doctor.py`.
 - Opt-in default false (`agent_worker_enabled: false`); idempotent; check-mode safe.
+- **Single authoritative enrollment contract**: `agent_worker_enabled == agent_worker_capability_enabled` (both must agree); explicit `node_metadata.environment` in `lab`/`production` required (missing = FAIL, never inferred).
 - **Fence task**: rejects hosts not in `agent_execution` group, hosts overlapping with `inference`, `production`, `controller`, `itsm_controlplane`, `itsm_postgres`, `vault_servers`, or `uncommissioned_hosts`. Skipped when `agent_worker_enabled` is false.
-- Installs the read-only doctor to `/usr/local/libexec/agent-worker-doctor`, runs it with `--json --out --schema --worker-id --expected-hostname --environment --min-memory-gib --min-disk-gib --min-cpu --supported-os --report-ttl-seconds`, validates the report against the authoritative schema, and displays the readiness summary.
-- Does not suppress execution failures: `failed_when: agent_worker_doctor_run.rc != 0` so the operator sees diagnostic results.
-- Passes all configured thresholds, OS versions, worker identity, and expected hostname into the doctor.
-- **Host mutation is declared and bounded**: the role installs the doctor script and writes the diagnostic report to the evidence directory. This is intentional and limited to the evidence directory (documented in the role comments and this design).
+- Installs the read-only doctor to `/usr/local/libexec/agent-worker-doctor`, runs it with `--json --out --schema --worker-id --expected-hostname --environment --invocation-id --min-memory-gib --min-disk-gib --min-cpu --supported-os --report-ttl-seconds --max-clock-skew-seconds`, validates the report against the authoritative schema, and displays the readiness summary.
+- Does not suppress execution failures: `failed_when: false` with explicit rc handling; rc=0 ready ok/warn, rc=1 negative readiness, rc=2 diagnostic failure, rc=3 invalid evidence.
+- Passes all configured thresholds, OS versions, worker identity, invocation binding, and expected hostname into the doctor.
+- **Host mutation is declared and bounded**: the role installs the doctor script and writes the diagnostic report atomically (temp file + fsync + rename) to the evidence directory. This is intentional and limited to the evidence directory.
 
 ### Worker doctor (`agent_worker_doctor.py`)
 - Read-only stdlib-only script. Each measurement executes exactly once; all reported values derive from that single observation.
 - Check groups: `identity` (distribution identity, OS version, hostname, environment), `tools` (git/python3/ssh presence + actual version via `--version`), `resources` (memory/disk/CPU/cgroup v2), `confinement` (userns/seccomp/AppArmor, read-only, with root-user caveats).
-- **Distribution identity verified independently of version number**: checks /etc/os-release `ID`/`ID_LIKE` for Debian-family, then `VERSION_ID` against supported set.
-- **Tool version verification**: runs `<tool> --version` and reports actual version; presence in PATH alone is insufficient.
-- **Mandatory vs advisory**: identity, tools, resources are mandatory (failures prevent readiness). Confinement is advisory (warnings only). Root-user confinement checks report SKIP with "not established" caveat, never misleading OK.
-- **Report expiry with TTL**: expiry = checked_at + report_ttl_seconds (default 3600s); `fresh` field validates consistency.
-- **Result structure separates concerns**: `observed` (raw host data), `qualified` (profile qualification), `readiness` (enrollment readiness, mandatory vs advisory), `admission` (always `eligible: false` — doctor never grants execution authority).
+- **Distribution identity verified independently of version number**: checks `/etc/os-release` `ID`/`ID_LIKE` for Debian-family, then `VERSION_ID` against approved `(distro, version)` combinations (ubuntu/24.04, ubuntu/26.04).
+- **Tool version verification**: runs `<tool> --version`; rc!=0 or unrecognized output = FAIL for mandatory tools; presence in PATH alone is insufficient.
+- **Mandatory vs advisory**: identity, tools, resources are mandatory (failures prevent readiness and qualification). Confinement is advisory (warnings only). Root-user (uid/euid 0) confinement checks report SKIP with "not established" caveat, never misleading OK.
+- **Report expiry with TTL**: expiry = checked_at + report_ttl_seconds (default 3600s); `fresh` computed against a trusted clock (not self-declared); rejects expired, future-timestamped, malformed, clock-skew-exceeded, and TTL-inconsistent reports.
+- **Invocation binding**: every report carries `invocation_id`; stale reports cannot be mistaken for current measurements.
+- **Result structure separates concerns**: `observed` (raw host data incl. uid/euid), `qualified` (profile qualification, requires all mandatory checks OK), `readiness` (enrollment readiness, mandatory vs advisory), `admission` (always `eligible: false` — doctor never grants execution authority).
+- **Bounded atomic evidence writes**: `atomic_write_json()` writes temp file in same dir, fsyncs, atomic rename; protects against partial writes, path substitution, stale-file reuse.
 - Output schema `schemas/worker-doctor.schema.json` (Draft 2020-12) validates all result fields including `report_ttl_seconds`, `fresh`, `admission.eligible`.
-- CLI: `--json`, `--out`, `--schema`, `--worker-id`, `--expected-hostname`, `--environment`, `--min-memory-gib`, `--min-disk-gib`, `--min-cpu`, `--supported-os`, `--report-ttl-seconds`, `--as-user`.
+- CLI: `--json`, `--out`, `--schema`, `--worker-id`, `--expected-hostname`, `--environment`, `--invocation-id`, `--min-memory-gib`, `--min-disk-gib`, `--min-cpu`, `--supported-os`, `--report-ttl-seconds`, `--max-clock-skew-seconds`, `--as-user`, `--check-mode`.
 
 ### Playbook
 - `playbooks/agent_worker.yml` targets the `agent_execution` group (empty by default → converges nothing), includes the `agent_worker` role, tagged `agent_worker, operations`.
 - Added to `Makefile PLAYBOOKS` (syntax-checked by `make verify`).
 
 ### Tests
-- `tests/unit/test_agent_worker_doctor.py`: 45 unit tests, all pass (pure check functions with injected run/read/which; no host touched).
-- `tests/integration/test_agent_worker_integration.py`: 18 Ansible integration tests, all pass (real `ansible-playbook` invocations against localhost).
+- `tests/unit/test_agent_worker_doctor.py`: 60 unit tests, all pass (pure check functions with injected run/read/which; no host touched).
+- `tests/integration/test_agent_worker_integration.py`: 19 Ansible integration tests, all pass (real `ansible-playbook` invocations against localhost, behavior-driven, no test theater).
 - `tests/test_inventory.py`: updated `ai_hosts` children assertion to include `agent_execution`; still passes.
-- Total: 74 tests across unit + integration + inventory.
+- Total: 90 tests across unit + integration + inventory.
 
 ### Verification (EW-01, this slice)
-- .venv/bin/python -m pytest tests/unit/test_agent_worker_doctor.py -q --tb=short -> 45 passed.
-- .venv/bin/python -m pytest tests/integration/test_agent_worker_integration.py -q --tb=short -> 18 passed.
+- .venv/bin/python -m pytest tests/unit/test_agent_worker_doctor.py -q --tb=short -> 60 passed.
+- .venv/bin/python -m pytest tests/integration/test_agent_worker_integration.py -q --tb=short -> 19 passed.
 - .venv/bin/python -m pytest tests/test_inventory.py -q --tb=short -> 11 passed.
 - .venv/bin/yamllint . -> clean.
 - .venv/bin/ansible-lint roles/agent_worker/ playbooks/agent_worker.yml -> passed.
 - ansible-playbook ... agent_worker.yml --syntax-check (production + lab) -> OK.
 - scripts/system_spec.py validate + diff-inventory -> OK.
-- agent_worker_doctor.py --json --schema schemas/worker-doctor.schema.json -> schema-valid JSON; exit 0 on supported hosts, exit 1 on unsupported.
+- agent_worker_doctor.py --json --schema schemas/worker-doctor.schema.json -> schema-valid JSON; exit 0 on supported hosts, exit 1 on unsupported, exit 2 on diagnostic failure, exit 3 on invalid evidence.
 ## 5. EW-02 .. EW-08 (planned, not implemented)
 
 Summaries only; each is a separate slice with its own TDD tests and acceptance evidence.
@@ -131,7 +134,7 @@ Minimum conformance fixtures (both repos pass the same pinned fixtures): incompa
 
 Each gate reports VERIFIED / FAILED / BLOCKED / NOT ESTABLISHED with exact test/artifact link, commit SHA, environment scope, command/exit code, and unresolved limitation. Mocks/skipped tests/dry-runs are never presented as live passes.
 
-EW-01 gates for this slice: VERIFIED (74 unit+integration+inventory tests pass, lint/syntax/inventory clean, schema-valid doctor output, inventory group opt-in empty, protected-target fence enforced). Live host validation is BLOCKED pending explicit approval for a named lab worker (no lab worker currently approved/enrolled).
+EW-01 gates for this slice: VERIFIED (90 unit+integration+inventory tests pass, lint/syntax/inventory clean, schema-valid doctor output, inventory group opt-in empty, protected-target fence enforced, single authoritative enrollment contract enforced). Live host validation is BLOCKED pending explicit approval for a named lab worker (no lab worker currently approved/enrolled).
 
 No merge/tag/release or controller pin movement without owner approval. This branch is pushed for review only; it is not merged here.
 

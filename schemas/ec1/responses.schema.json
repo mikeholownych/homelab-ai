@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.aihost.local/ec1/responses/1.0.0",
+  "title": "EC-1 Response Schemas",
+  "description": "EC-1 response schemas: submit response, status response, cancel response, artifact, receipt, and error.",
+  "definitions": {
+    "base_response": {
+      "type": "object",
+      "required": ["protocol_version", "message_type", "message_id", "timestamp", "request_digest", "status"],
+      "properties": {
+        "protocol_version": { "type": "string", "const": "1.0.0" },
+        "message_type": { "type": "string" },
+        "message_id": { "type": "string", "minLength": 1 },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "invocation_id": { "type": "string", "minLength": 1 },
+        "correlation_id": { "type": "string", "minLength": 1 },
+        "request_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "status": { "type": "string", "enum": ["accepted", "rejected", "running", "completed", "failed", "cancelled", "deadline", "lost_unreachable", "effects_unknown", "partial"] },
+        "failure_class": { "type": "string" },
+        "http_status": { "type": "integer", "minimum": 100, "maximum": 599 },
+        "worker_id": { "type": "string", "minLength": 1 },
+        "lease_id": { "type": "string", "minLength": 1 },
+        "lease_epoch": { "type": "integer", "minimum": 0 },
+        "fencing_token": { "type": "string", "minLength": 1 },
+        "expires_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "submit_response": {
+      "allOf": [
+        { "$ref": "#/definitions/base_response" },
+        {
+          "required": ["job_id"],
+          "properties": {
+            "job_id": { "type": "string", "minLength": 1 },
+            "reserved_resources": {
+              "type": "object",
+              "properties": {
+                "cpu_seconds": { "type": "integer" },
+                "memory_gib": { "type": "integer" },
+                "storage_gib": { "type": "integer" },
+                "max_pids": { "type": "integer" },
+                "max_concurrency": { "type": "integer" }
+              }
+            },
+            "duplicate_of": { "type": "string", "minLength": 1 },
+            "cached_result": { "type": "boolean" }
+          }
+        }
+      ]
+    },
+    "status_response": {
+      "allOf": [
+        { "$ref": "#/definitions/base_response" },
+        {
+          "properties": {
+            "job_id": { "type": "string", "minLength": 1 },
+            "exit_code": { "type": "integer" },
+            "started_at": { "type": "string", "format": "date-time" },
+            "completed_at": { "type": "string", "format": "date-time" },
+            "output_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+            "output_truncated": { "type": "boolean" },
+            "receipt_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+            "events": { "type": "array" },
+            "next_cursor": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "cancel_response": {
+      "allOf": [
+        { "$ref": "#/definitions/base_response" },
+        {
+          "properties": {
+            "job_id": { "type": "string", "minLength": 1 },
+            "cleanup_verified": { "type": "boolean" },
+            "unresolved_effects": { "type": "boolean" },
+            "effects_description": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "artifact": {
+      "type": "object",
+      "required": ["artifact_id", "digest", "size_bytes", "transfer_token"],
+      "properties": {
+        "artifact_id": { "type": "string", "minLength": 1 },
+        "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "size_bytes": { "type": "integer", "minimum": 0 },
+        "transfer_token": { "type": "string", "minLength": 1 },
+        "expires_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "receipt": {
+      "type": "object",
+      "required": ["receipt_id", "job_id", "digest", "issued_at", "protocol_version"],
+      "properties": {
+        "receipt_id": { "type": "string", "minLength": 1 },
+        "job_id": { "type": "string", "minLength": 1 },
+        "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "issued_at": { "type": "string", "format": "date-time" },
+        "protocol_version": { "type": "string" },
+        "operation": { "type": "string" },
+        "profile": { "type": "string" },
+        "exit_code": { "type": "integer" },
+        "started_at": { "type": "string", "format": "date-time" },
+        "completed_at": { "type": "string", "format": "date-time" },
+        "output_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "candidate_manifest_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "lease_id": { "type": "string", "minLength": 1 },
+        "fencing_token": { "type": "string", "minLength": 1 },
+        "limits": { "type": "object" },
+        "signature": { "type": "string" },
+        "signature_algorithm": { "type": "string" },
+        "signature_key_id": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "error_response": {
+      "allOf": [
+        { "$ref": "#/definitions/base_response" },
+        {
+          "required": ["failure_class"],
+          "properties": {
+            "failure_class": { "type": "string", "minLength": 1 },
+            "message": { "type": "string", "minLength": 1 },
+            "details": { "type": "object" },
+            "retryable": { "type": "boolean", "default": false },
+            "retry_after_seconds": { "type": "integer", "minimum": 0 }
+          }
+        }
+      ]
+    }
+  }
+}

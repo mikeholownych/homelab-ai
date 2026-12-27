@@ -1,0 +1,85 @@
+{
+  "fixture_id": "ec1-fx-007-lost_submit_reply",
+  "name": "Lost submit reply requires status reconciliation, not replay",
+  "category": "lost_submit_reply",
+  "contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
+  "client_commit": "0000000000000000000000000000000000000000",
+  "server_commit": "0000000000000000000000000000000000000000",
+  "worker_profile": "base",
+  "wire_contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
+  "initial_state": {
+    "worker_id": "worker-base-001",
+    "client_id": "conformance-client",
+    "client_scope": "workload",
+    "environment": "lab",
+    "submit_response_lost": true,
+    "job_id": "job-lost-001",
+    "job_status": "unknown"
+  },
+  "operation_sequence": [
+    {
+      "step": 1,
+      "operation": "submit_job",
+      "request": {
+        "message_type": "submit_job",
+        "protocol_version": "1.0.0",
+        "worker_id": "worker-base-001",
+        "client_id": "conformance-client",
+        "client_scope": "workload",
+        "operation": "run_shell_command",
+        "profile": "base",
+        "candidate_manifest": {
+          "manifest_digest": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+          "base_commit": "7777777777777777777777777777777777777777",
+          "source_digest": "sha256:8888888888888888888888888888888888888888888888888888888888888888"
+        },
+        "limits": {
+          "cpu_seconds": 60,
+          "memory_gib": 2,
+          "storage_gib": 1,
+          "max_pids": 100,
+          "max_concurrency": 1,
+          "deadline_seconds": 120,
+          "network_egress": "none"
+        },
+        "idempotency_key": "key-007",
+        "read_only": false
+      },
+      "expected_response": {
+        "status": "effects_unknown",
+        "http_status": 504,
+        "action": "query_status_before_retry"
+      },
+      "follow_up": {
+        "operation": "query_status",
+        "request": {
+          "message_type": "query_status",
+          "protocol_version": "1.0.0",
+          "worker_id": "worker-base-001",
+          "client_id": "conformance-client",
+          "client_scope": "workload",
+          "job_id": "job-lost-001"
+        },
+        "expected_response": {
+          "status": "effects_unknown",
+          "http_status": 503
+        }
+      }
+    }
+  ],
+  "fault_injection": null,
+  "expected_final_state": {
+    "no_automatic_replay": true,
+    "status_queried_before_retry": true,
+    "effects_unknown_recorded": true
+  },
+  "side_effect_assertions": {
+    "no_automatic_replay_of_uncertain_mutation": true
+  },
+  "assertions": [
+    "lost submit reply must not trigger automatic replay",
+    "client must query status and reconcile before deciding",
+    "effects_unknown status recorded when outcome cannot be determined"
+  ],
+  "fail_closed": true
+}

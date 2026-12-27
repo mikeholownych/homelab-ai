@@ -1,0 +1,53 @@
+{
+  "fixture_id": "ec1-fx-010-output_truncation",
+  "name": "Output truncation includes marker",
+  "category": "output_truncation",
+  "contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
+  "client_commit": "0000000000000000000000000000000000000000",
+  "server_commit": "0000000000000000000000000000000000000000",
+  "worker_profile": "base",
+  "wire_contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
+  "initial_state": {
+    "worker_id": "worker-base-001",
+    "client_id": "conformance-client",
+    "client_scope": "workload",
+    "environment": "lab",
+    "job_id": "job-trunc-001",
+    "output_exceeds_bound": true
+  },
+  "operation_sequence": [
+    {
+      "step": 1,
+      "operation": "fetch_artifact",
+      "request": {
+        "message_type": "fetch_artifact",
+        "protocol_version": "1.0.0",
+        "worker_id": "worker-base-001",
+        "client_id": "conformance-client",
+        "client_scope": "workload",
+        "job_id": "job-trunc-001",
+        "max_bytes": 1024
+      },
+      "expected_response": {
+        "status": "partial",
+        "truncated": true,
+        "truncation_marker": true,
+        "http_status": 200
+      }
+    }
+  ],
+  "fault_injection": null,
+  "expected_final_state": {
+    "output_truncated": true,
+    "truncation_marker_present": true,
+    "client_knows_data_incomplete": true
+  },
+  "side_effect_assertions": {
+    "truncation_marker_included": true
+  },
+  "assertions": [
+    "output exceeding the bound must include a truncation marker",
+    "client knows data is incomplete"
+  ],
+  "fail_closed": false
+}

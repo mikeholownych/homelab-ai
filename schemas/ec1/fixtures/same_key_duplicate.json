@@ -1,0 +1,73 @@
+{
+  "fixture_id": "ec1-fx-005-same_key_duplicate",
+  "name": "Same-key idempotency duplicate returns cached result",
+  "category": "same_key_duplicate",
+  "contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
+  "client_commit": "0000000000000000000000000000000000000000",
+  "server_commit": "0000000000000000000000000000000000000000",
+  "worker_profile": "base",
+  "wire_contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
+  "initial_state": {
+    "worker_id": "worker-base-001",
+    "client_id": "conformance-client",
+    "client_scope": "workload",
+    "environment": "lab",
+    "previous_submission": {
+      "idempotency_key": "key-005",
+      "request_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "job_id": "job-previous-001",
+      "status": "completed"
+    }
+  },
+  "operation_sequence": [
+    {
+      "step": 1,
+      "operation": "submit_job",
+      "request": {
+        "message_type": "submit_job",
+        "protocol_version": "1.0.0",
+        "worker_id": "worker-base-001",
+        "client_id": "conformance-client",
+        "client_scope": "workload",
+        "operation": "run_shell_command",
+        "profile": "base",
+        "candidate_manifest": {
+          "manifest_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "base_commit": "2222222222222222222222222222222222222222",
+          "source_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+        },
+        "limits": {
+          "cpu_seconds": 60,
+          "memory_gib": 2,
+          "storage_gib": 1,
+          "max_pids": 100,
+          "max_concurrency": 1,
+          "deadline_seconds": 120,
+          "network_egress": "none"
+        },
+        "idempotency_key": "key-005",
+        "read_only": false
+      },
+      "expected_response": {
+        "status": "accepted",
+        "duplicate_of": "job-previous-001",
+        "cached_result": true
+      }
+    }
+  ],
+  "fault_injection": null,
+  "expected_final_state": {
+    "duplicate_detected": true,
+    "cached_result_returned": true,
+    "no_re_execution": true
+  },
+  "side_effect_assertions": {
+    "no_new_job_created": true,
+    "no_new_lease_issued": true
+  },
+  "assertions": [
+    "same idempotency key with identical content returns cached result",
+    "no re-execution of the operation"
+  ],
+  "fail_closed": false
+}

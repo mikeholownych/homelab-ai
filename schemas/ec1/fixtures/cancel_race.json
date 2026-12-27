@@ -1,0 +1,51 @@
+{
+  "fixture_id": "ec1-fx-009-cancel_race",
+  "name": "Cancel race reports resolved outcome",
+  "category": "cancel_race",
+  "contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
+  "client_commit": "0000000000000000000000000000000000000000",
+  "server_commit": "0000000000000000000000000000000000000000",
+  "worker_profile": "base",
+  "wire_contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
+  "initial_state": {
+    "worker_id": "worker-base-001",
+    "client_id": "conformance-client",
+    "client_scope": "workload",
+    "environment": "lab",
+    "job_id": "job-race-001",
+    "job_state": "terminal"
+  },
+  "operation_sequence": [
+    {
+      "step": 1,
+      "operation": "cancel_job",
+      "request": {
+        "message_type": "cancel_job",
+        "protocol_version": "1.0.0",
+        "worker_id": "worker-base-001",
+        "client_id": "conformance-client",
+        "client_scope": "workload",
+        "job_id": "job-race-001"
+      },
+      "expected_response": {
+        "status": "resolved",
+        "outcome": "completed_or_failed",
+        "http_status": 200
+      }
+    }
+  ],
+  "fault_injection": null,
+  "expected_final_state": {
+    "cancel_race_resolved": true,
+    "resolved_outcome_reported": true,
+    "no_fabricated_cancellation": true
+  },
+  "side_effect_assertions": {
+    "no_fabricated_cancellation_outcome": true
+  },
+  "assertions": [
+    "cancel racing a terminal job must report the resolved outcome",
+    "no fabrication of cancellation when job already terminal"
+  ],
+  "fail_closed": false
+}

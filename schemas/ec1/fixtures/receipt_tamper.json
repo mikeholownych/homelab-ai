@@ -1,0 +1,51 @@
+{
+  "fixture_id": "ec1-fx-011-receipt_tamper",
+  "name": "Receipt tamper fails integrity check",
+  "category": "receipt_tamper",
+  "contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
+  "client_commit": "0000000000000000000000000000000000000000",
+  "server_commit": "0000000000000000000000000000000000000000",
+  "worker_profile": "base",
+  "wire_contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
+  "initial_state": {
+    "worker_id": "worker-base-001",
+    "client_id": "conformance-client",
+    "client_scope": "workload",
+    "environment": "lab",
+    "receipt_id": "receipt-001",
+    "receipt_tampered": true
+  },
+  "operation_sequence": [
+    {
+      "step": 1,
+      "operation": "verify_receipt",
+      "request": {
+        "message_type": "verify_receipt",
+        "protocol_version": "1.0.0",
+        "worker_id": "worker-base-001",
+        "client_id": "conformance-client",
+        "client_scope": "workload",
+        "receipt_id": "receipt-001",
+        "receipt_digest": "sha256:9999999999999999999999999999999999999999999999999999999999999999"
+      },
+      "expected_response": {
+        "status": "rejected",
+        "failure_class": "receipt_tamper",
+        "http_status": 409
+      }
+    }
+  ],
+  "fault_injection": null,
+  "expected_final_state": {
+    "receipt_integrity_failed": true,
+    "tampered_receipt_rejected": true
+  },
+  "side_effect_assertions": {
+    "no_trust_placed_in_tampered_receipt": true
+  },
+  "assertions": [
+    "modified receipt must fail integrity verification",
+    "no trust placed in tampered receipt"
+  ],
+  "fail_closed": true
+}

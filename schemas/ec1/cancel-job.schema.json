@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.aihost.local/ec1/cancel-job/1.0.0",
+  "title": "EC-1 Cancel Job Request/Response",
+  "description": "Job cancellation. Cancellation stops the intended process tree, bounds shutdown, and reports verified cleanup or unresolved effects.",
+  "type": "object",
+  "required": ["protocol_version", "message_type", "message_id", "timestamp", "worker_id", "client_id", "client_scope", "request_digest", "job_id"],
+  "properties": {
+    "protocol_version": { "type": "string", "const": "1.0.0" },
+    "message_type": { "type": "string", "const": "cancel_job" },
+    "message_id": { "type": "string", "minLength": 1 },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "invocation_id": { "type": "string", "minLength": 1 },
+    "worker_id": { "type": "string", "minLength": 1 },
+    "client_id": { "type": "string", "minLength": 1 },
+    "client_scope": { "type": "string", "enum": ["workload", "qualification", "admin", "monitoring"] },
+    "request_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "tenant_id": { "type": "string", "minLength": 1 },
+    "trust_domain": { "type": "string", "minLength": 1 },
+    "job_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "grace_seconds": { "type": "integer", "minimum": 0, "default": 30 },
+    "force": { "type": "boolean", "default": false }
+  },
+  "additionalProperties": false
+}

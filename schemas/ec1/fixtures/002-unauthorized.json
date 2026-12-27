@@ -1,0 +1,68 @@
+{
+  "fixture_id": "ec1-fx-002-unauthorized",
+  "name": "Unauthorized request is rejected",
+  "category": "unauthorized",
+  "contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
+  "client_commit": "0000000000000000000000000000000000000000",
+  "server_commit": "0000000000000000000000000000000000000000",
+  "worker_profile": "base",
+  "wire_contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
+  "initial_state": {
+    "worker_id": "worker-base-001",
+    "client_id": "monitoring-client",
+    "client_scope": "monitoring",
+    "environment": "lab",
+    "worker_protocol_version": "1.0.0"
+  },
+  "operation_sequence": [
+    {
+      "step": 1,
+      "operation": "submit_job",
+      "request": {
+        "message_type": "submit_job",
+        "protocol_version": "1.0.0",
+        "worker_id": "worker-base-001",
+        "client_id": "monitoring-client",
+        "client_scope": "monitoring",
+        "operation": "run_shell_command",
+        "profile": "base",
+        "candidate_manifest": {
+          "manifest_digest": "sha256:aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111",
+          "base_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "source_digest": "sha256:bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222"
+        },
+        "limits": {
+          "cpu_seconds": 60,
+          "memory_gib": 2,
+          "storage_gib": 1,
+          "max_pids": 100,
+          "max_concurrency": 1,
+          "deadline_seconds": 120,
+          "network_egress": "none"
+        },
+        "idempotency_key": "key-002",
+        "read_only": false
+      },
+      "expected_response": {
+        "status": "rejected",
+        "failure_class": "unauthorized_request",
+        "http_status": 403
+      }
+    }
+  ],
+  "fault_injection": null,
+  "expected_final_state": {
+    "submission_rejected": true,
+    "no_job_created": true
+  },
+  "side_effect_assertions": {
+    "no_job_created": true,
+    "no_lease_issued": true
+  },
+  "assertions": [
+    "caller with monitoring scope must not be authorized to submit jobs",
+    "request rejected with unauthorized_request",
+    "http_status 403"
+  ],
+  "fail_closed": true
+}

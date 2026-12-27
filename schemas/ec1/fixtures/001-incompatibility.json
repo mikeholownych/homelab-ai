@@ -1,0 +1,53 @@
+{
+  "fixture_id": "ec1-fx-001-incompatibility",
+  "name": "Protocol version incompatibility fails closed",
+  "category": "incompatibility",
+  "contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
+  "client_commit": "0000000000000000000000000000000000000000",
+  "server_commit": "0000000000000000000000000000000000000000",
+  "worker_profile": "base",
+  "wire_contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
+  "initial_state": {
+    "worker_protocol_version": "2.0.0",
+    "client_protocol_version": "1.0.0",
+    "worker_id": "worker-base-001",
+    "environment": "lab"
+  },
+  "operation_sequence": [
+    {
+      "step": 1,
+      "operation": "discover_capabilities",
+      "request": {
+        "message_type": "discover_capabilities",
+        "protocol_version": "2.0.0",
+        "worker_id": "worker-base-001",
+        "client_id": "conformance-client",
+        "client_scope": "workload",
+        "requested_profiles": ["base"]
+      },
+      "expected_response": {
+        "status": "rejected",
+        "failure_class": "incompatible_version",
+        "http_status": 400
+      }
+    }
+  ],
+  "fault_injection": null,
+  "expected_final_state": {
+    "capability_discovery_rejected": true,
+    "no_capability_data_returned": true,
+    "worker_not_admitted": true
+  },
+  "side_effect_assertions": {
+    "no_job_created": true,
+    "no_lease_issued": true,
+    "no_resources_reserved": true
+  },
+  "assertions": [
+    "response status is rejected",
+    "failure_class is incompatible_version",
+    "http_status is 400",
+    "fail_closed: no capability data may be returned"
+  ],
+  "fail_closed": true
+}

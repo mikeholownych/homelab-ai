@@ -1,0 +1,69 @@
+{
+  "fixture_id": "ec1-fx-003-stale_capability",
+  "name": "Stale capability discovery is rejected",
+  "category": "stale_capability",
+  "contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
+  "client_commit": "0000000000000000000000000000000000000000",
+  "server_commit": "0000000000000000000000000000000000000000",
+  "worker_profile": "base",
+  "wire_contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
+  "initial_state": {
+    "worker_id": "worker-base-001",
+    "client_id": "conformance-client",
+    "client_scope": "workload",
+    "environment": "lab",
+    "worker_protocol_version": "1.0.0",
+    "capability_discovery_expired": true
+  },
+  "operation_sequence": [
+    {
+      "step": 1,
+      "operation": "submit_job",
+      "request": {
+        "message_type": "submit_job",
+        "protocol_version": "1.0.0",
+        "worker_id": "worker-base-001",
+        "client_id": "conformance-client",
+        "client_scope": "workload",
+        "operation": "run_shell_command",
+        "profile": "base",
+        "candidate_manifest": {
+          "manifest_digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "base_commit": "cccccccccccccccccccccccccccccccccccccccc",
+          "source_digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "limits": {
+          "cpu_seconds": 60,
+          "memory_gib": 2,
+          "storage_gib": 1,
+          "max_pids": 100,
+          "max_concurrency": 1,
+          "deadline_seconds": 120,
+          "network_egress": "none"
+        },
+        "idempotency_key": "key-003",
+        "capability_check": "stale",
+        "read_only": false
+      },
+      "expected_response": {
+        "status": "rejected",
+        "failure_class": "stale_capability",
+        "http_status": 409
+      }
+    }
+  ],
+  "fault_injection": null,
+  "expected_final_state": {
+    "submission_rejected": true,
+    "fresh_discovery_required": true
+  },
+  "side_effect_assertions": {
+    "no_job_created": true,
+    "no_lease_issued": true
+  },
+  "assertions": [
+    "worker capability discovery past expiry must be rejected",
+    "fresh discovery required before submission"
+  ],
+  "fail_closed": true
+}

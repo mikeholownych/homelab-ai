@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.aihost.local/ec1/event/1.0.0",
+  "title": "EC-1 Event Schema",
+  "description": "EC-1 event schema for bounded, cursor-semantic event streams. Events are idempotent and durably retained with bounded retention.",
+  "type": "object",
+  "required": ["event_id", "event_type", "timestamp", "job_id", "worker_id", "sequence", "digest"],
+  "properties": {
+    "event_id": { "type": "string", "minLength": 1 },
+    "event_type": { "type": "string", "enum": ["job_submitted", "job_admitted", "job_started", "job_completed", "job_failed", "job_cancelled", "job_deadline", "job_lost", "lease_issued", "lease_expired", "lease_fenced", "artifact_transferred", "receipt_issued", "admission_denied", "isolation_denied", "unknown_effects"] },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "job_id": { "type": "string", "minLength": 1 },
+    "worker_id": { "type": "string", "minLength": 1 },
+    "sequence": { "type": "integer", "minimum": 0 },
+    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "previous_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "payload": { "type": "object" },
+    "cursor": { "type": "string", "minLength": 1 },
+    "tenant_id": { "type": "string", "minLength": 1 }
+  },
+  "additionalProperties": false
+}

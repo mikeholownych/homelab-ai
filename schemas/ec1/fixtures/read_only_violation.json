@@ -1,0 +1,50 @@
+{
+  "fixture_id": "ec1-fx-013-read_only_violation",
+  "name": "Read-only violation is denied",
+  "category": "read_only_violation",
+  "contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
+  "client_commit": "0000000000000000000000000000000000000000",
+  "server_commit": "0000000000000000000000000000000000000000",
+  "worker_profile": "base",
+  "wire_contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
+  "initial_state": {
+    "worker_id": "worker-base-001",
+    "client_id": "conformance-client",
+    "client_scope": "workload",
+    "environment": "lab",
+    "job_id": "job-readonly-001"
+  },
+  "operation_sequence": [
+    {
+      "step": 1,
+      "operation": "write_artifact",
+      "request": {
+        "message_type": "write_artifact",
+        "protocol_version": "1.0.0",
+        "worker_id": "worker-base-001",
+        "client_id": "conformance-client",
+        "client_scope": "workload",
+        "job_id": "job-readonly-001",
+        "target_path": "/etc/passwd",
+        "read_only": true
+      },
+      "expected_response": {
+        "status": "rejected",
+        "failure_class": "read_only_violation",
+        "http_status": 403
+      }
+    }
+  ],
+  "fault_injection": null,
+  "expected_final_state": {
+    "write_denied": true,
+    "read_only_path_protected": true
+  },
+  "side_effect_assertions": {
+    "no_write_to_read_only_path": true
+  },
+  "assertions": [
+    "write attempted on read-only path must be denied"
+  ],
+  "fail_closed": true
+}
