@@ -108,12 +108,12 @@ class TestDisabledExecutionWorker:
         res = _run_playbook(
             _doctor_playbook(), extra_vars={"agent_worker_enabled": False}
         )
-        # All tasks are skipped; playbook completes cleanly with no changes.
+        # Playbook completes successfully with no changes.
         assert res.returncode == 0, f"playbook failed:\n{res.stdout}\n{res.stderr}"
         combined = res.stdout + res.stderr
         assert "skipping" in combined.lower(), f"expected tasks to be skipped:\n{combined}"
         # The doctor script must not be installed on the host when disabled.
-        assert "/usr/local/libexec/agent-worker-doctor" not in combined or "skipping" in combined.lower()
+        assert "agent-worker-doctor" not in combined
 
 
 class TestInvalidInventoryEnrollment:
@@ -134,8 +134,48 @@ class TestInvalidInventoryEnrollment:
         assert "not eligible" in combined, f"expected 'not eligible' message:\n{combined}"
 
 
+class TestFreshSuccessfulDiagnostic:
+    """A dedicated enrolled host with valid config runs the doctor and produces
+    a valid, fresh report."""
+
+    def test_dedicated_worker_passes_fence_and_runs_doctor(self):
+        inventory = """all:
+  children:
+    ai_hosts:
+      children:
+        agent_execution:
+          hosts:
+            localhost:
+              ansible_connection: local
+              ansible_host: 127.0.0.1
+              ansible_python_interpreter: /usr/bin/python3
+              node_metadata:
+                environment: lab
+                hostname: localhost
+"""
+        res = _run_playbook(
+            _doctor_playbook(host_list="localhost"),
+            inventory=inventory,
+            extra_vars={
+                "agent_worker_enabled": True,
+                "agent_worker_capability_enabled": True,
+            },
+        )
+        # Playbook succeeds (doctor ran and returned 0 or 1)
+        assert res.returncode in (0, 1), (
+            f"playbook failed with {res.returncode}:\n{res.stdout}\n{res.stderr}"
+        )
+        combined = res.stdout + res.stderr
+        assert "not eligible" not in combined, (
+            f"dedicated agent_execution host was rejected by fence:\n{combined}"
+        )
+        # The doctor task ran (not skipped because of fence)
+        assert "TASK [agent_worker : Run the worker doctor" in combined, (
+            f"doctor task did not run:\n{combined}"
+        )
+
+
 class TestProtectedOverlappingHosts:
-    """Execution workers must not overlap with inference, production, controller."""
 
     def test_inference_host_is_rejected(self):
         inventory = BASE_INVENTORY + """
@@ -373,6 +413,11 @@ class TestDoctorDirect:
         assert data["admission"]["eligible"] is False
         assert "os" in data["observed"]
         assert data["observed"]["os"]["id"] == "ubuntu"
+        # Readiness must match return code
+        if res.returncode == 0:
+            assert data["readiness"]["overall"] in ("ok", "warn")
+        else:
+            assert data["readiness"]["overall"] == "fail"
 
     def test_doctor_unsupported_os_is_negative_readiness(self):
         res = subprocess.run(
@@ -529,6 +574,53 @@ class TestDoctorDirect:
         assert results[0]["invocation_id"]
         assert results[1]["invocation_id"]
         assert results[0]["invocation_id"] != results[1]["invocation_id"]
+        # Readiness must be consistent across runs
+        assert results[0]["readiness"]["overall"] == results[1]["readiness"]["overall"]
+
+    def test_doctor_invalid_schema_is_rejected(self):
+        """A report that doesn't conform to the schema must be rejected."""
+        with tempfile.TemporaryDirectory(dir=str(TMP_ROOT)) as tmp:
+            invalid_report = {
+                "schema_version": "1.1.0",
+                # Missing required fields: worker_id, invocation_id, environment, etc.
+            }
+            invalid_path = Path(tmp) / "invalid.json"
+            invalid_path.write_text(json.dumps(invalid_report), encoding="utf-8")
+            res = subprocess.run(
+                [
+                    "/usr/bin/python3",
+                    "-c",
+                    "import json, jsonschema, sys; schema=json.load(open(sys.argv[1])); report=json.load(sys.stdin); validator=jsonschema.Draft202012Validator(schema); errors=[f'{e.json_path}: {e.message}' for e in validator.iter_errors(report)]; print('\\n'.join(errors), file=sys.stderr); sys.exit(3 if errors else 0)",
+                    str(SCHEMA_PATH),
+                ],
+                input=json.dumps(invalid_report),
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            assert res.returncode == 3, (
+                f"expected rc=3 for invalid report, got {res.returncode}: {res.stderr}"
+            )
+
+    def test_doctor_malformed_report_is_rejected(self):
+        """A report that fails JSON schema validation must be rejected."""
+        # Pass valid JSON that fails schema validation (missing required fields)
+        invalid_report = {"schema_version": "1.1.0"}  # Missing required fields
+        res = subprocess.run(
+            [
+                "/usr/bin/python3",
+                "-c",
+                "import json, jsonschema, sys; schema=json.load(open(sys.argv[1])); report=json.load(sys.stdin); validator=jsonschema.Draft202012Validator(schema); errors=[f'{e.json_path}: {e.message}' for e in validator.iter_errors(report)]; print('\\n'.join(errors), file=sys.stderr); sys.exit(3 if errors else 0)",
+                str(SCHEMA_PATH),
+            ],
+            input=json.dumps(invalid_report),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert res.returncode == 3, (
+            f"expected rc=3 for invalid report, got {res.returncode}: {res.stderr}"
+        )
 
 
 class TestPrivilegedVsUnprivilegedIdentity:

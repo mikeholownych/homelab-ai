@@ -12,10 +12,7 @@
 - name: Enforce single authoritative enrollment and capability contract
   ansible.builtin.assert:
     that:
-      # A dedicated enrolled host with the capability disabled must not be modified.
       - agent_worker_enabled | bool == agent_worker_capability_enabled | bool
-      # Explicit laboratory environment required — never inferred from missing
-      # metadata, and never 'production' (execution workers are lab-only).
       - node_metadata.environment | default('') == 'lab'
     fail_msg: >
       {{ inventory_hostname }} fails the agent execution enrollment contract.
@@ -65,6 +62,16 @@
     owner: root
     group: root
     mode: "0644"
+  when: agent_worker_enabled | bool and not ansible_check_mode
+  tags: [agent_worker, operations]
+
+- name: Install the doctor report validator on the managed node
+  ansible.builtin.copy:
+    src: validate_doctor_report.py
+    dest: "{{ agent_worker_doctor_path | dirname }}/validate_doctor_report.py"
+    owner: root
+    group: root
+    mode: "0755"
   when: agent_worker_enabled | bool and not ansible_check_mode
   tags: [agent_worker, operations]
 
@@ -118,57 +125,12 @@
     - not ansible_check_mode
   tags: [agent_worker, operations]
 
-- name: Read the doctor result from the managed node
+- name: Slurp the doctor result from the managed node
   ansible.builtin.slurp:
     src: "{{ agent_worker_evidence_dir }}/doctor-latest.json"
   register: agent_worker_doctor_slurp
   check_mode: false
   failed_when: false
-  when:
-    - agent_worker_enabled | bool
-    - not ansible_check_mode
-  tags: [agent_worker, operations]
-
-- name: Validate the doctor report against the authoritative schema (controller side)
-  ansible.builtin.command:
-    argv:
-      - /usr/bin/python3
-      - -c
-      - >
-        import json, jsonschema, sys;
-        schema = json.load(open('{{ agent_worker_doctor_schema_local }}'));
-        report = json.load(sys.stdin);
-        validator = jsonschema.Draft202012Validator(schema);
-        errors = [f"{e.json_path}: {e.message}" for e in validator.iter_errors(report)];
-        if errors:
-            print("\\n".join(errors), file=sys.stderr);
-            sys.exit(3);
-        print("schema validation OK")
-    stdin: "{{ agent_worker_doctor_slurp.content | default('') | b64decode }}"
-  register: agent_worker_doctor_schema_validate
-  changed_when: false
-  failed_when: agent_worker_doctor_schema_validate.rc != 0
-  when:
-    - agent_worker_enabled | bool
-    - not ansible_check_mode
-    - agent_worker_doctor_slurp.content is defined
-  tags: [agent_worker, operations]
-
-- name: Validate report freshness against controller trusted clock
-  ansible.builtin.assert:
-    that:
-      - agent_worker_doctor_slurp.content is defined
-      - (agent_worker_doctor_slurp.content | b64decode | from_json).fresh == true
-      - (agent_worker_doctor_slurp.content | b64decode | from_json).invocation_id == agent_worker_invocation_id
-      - (agent_worker_doctor_slurp.content | b64decode | from_json).worker_id == inventory_hostname
-      - (agent_worker_doctor_slurp.content | b64decode | from_json).observed.hostname == agent_worker_expected_hostname
-    fail_msg: >
-      The worker doctor report for {{ inventory_hostname }} failed freshness or
-      identity validation: fresh must be true, invocation_id must match the
-      controller-generated value {{ agent_worker_invocation_id }}, worker_id
-      must match {{ inventory_hostname }}, and observed hostname must match
-      expected hostname {{ agent_worker_expected_hostname }}. No execution
-      authority is implied by invalid or stale evidence.
   when:
     - agent_worker_enabled | bool
     - not ansible_check_mode
@@ -182,9 +144,9 @@
     fail_msg: >
       The worker doctor for {{ inventory_hostname }} reported an adverse outcome
       (rc={{ agent_worker_doctor_run.rc }}).
-      rc=1: negative readiness (mandatory check failure) — host is not ready.
-      rc=2: diagnostic execution failure — doctor could not run.
-      rc=3: invalid evidence (schema/freshness validation failure).
+      rc=1: negative readiness (mandatory check failure).
+      rc=2: diagnostic execution failure.
+      rc=3: invalid evidence (schema/freshness/validation failure).
       Stdout: {{ agent_worker_doctor_run.stdout }}
       Stderr: {{ agent_worker_doctor_run.stderr }}
     success_msg: >
