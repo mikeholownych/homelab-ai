@@ -1,8 +1,8 @@
 # Design 08: agent execution plane (EW-01 .. EW-08)
 
-- **Status:** PROPOSED (EW-01 implemented and tested; EW-02..EW-08 planned, not implemented)
+- **Status:** PROPOSED (EW-01 remediated and tested; EW-02..EW-08 planned, not implemented)
 - **Date:** 2026-12-27
-- **Branch:** `feat/agent-execution-plane-ew01` (commit pending)
+- **Branch:** `feat/agent-execution-ew01-remediation`
 - **Covers:** Homelab-AI agent execution plane, work packages EW-01 through EW-08, and the shared interoperability contract EC-1.
 - **Companion:** Nexus Code remote execution integration (separate repository; not edited here).
 
@@ -51,40 +51,51 @@ Inspected: `bin/t3os-doctor`, `tests/test_doctor.py`, `stick/root/usr/local/bin/
 
 The t3os doctor explicitly lists `sandbox.snapshots`, `screen.agent-browser`, and `jobs.runner` as **not yet built** (matching the prior review). Distinguishing documented intent from implemented/tested behavior is carried into EW-08 evidence tiers (no higher-tier claim from lower-tier tests).
 
-## 4. EW-01: enrollment, desired state, observed capabilities (IMPLEMENTED)
+## 4. EW-01: enrollment, desired state, observed capabilities (REMEDIATED, TESTED)
 
 ### Inventory
 - New `agent_execution` child group under `ai_hosts` in `inventory/production/hosts.yml` and `inventory/lab/hosts.yml`. Empty by default: no host is enrolled, no existing host is repurposed, and no production/controller host is a member.
-- Capability flag `agent_execution: false` (opt-in default) in `inventory/production/group_vars/all.yml`, `inventory/lab/group_vars/all.yml`, and documented in `inventory/production/host_vars/TEMPLATE.yml`. Separate from the inference `features.*` blocks (which use Ansible hash `replace`, so a group-level `features.` default would be lost on hosts that define `features` in host_vars); the enrollment role is gated by its own `agent_worker_enabled: false` default.
+- Capability flag `agent_worker_capability_enabled: false` (opt-in default) in `roles/agent_worker/defaults/main.yml` (role-default naming convention), plus inventory-level `agent_execution: false` in group_vars/all.yml (production + lab). `inventory/production/host_vars/TEMPLATE.yml` documents `agent_execution: false` for new hosts.
 
 ### Role: `agent_worker`
 - `roles/agent_worker/{defaults,meta,tasks}/main.yml` + `files/agent_worker_doctor.py`.
-- Opt-in default false; idempotent; check-mode safe (doctor write guarded by `not ansible_check_mode`).
-- Installs the read-only doctor to `/usr/local/libexec/agent-worker-doctor`, runs it with `--json --out`, slurps the result, and displays the readiness summary.
-- Never installs tools, never mutates the host, never emits secrets (`REDACT_KEYS`).
+- Opt-in default false (`agent_worker_enabled: false`); idempotent; check-mode safe.
+- **Fence task**: rejects hosts not in `agent_execution` group, hosts overlapping with `inference`, `production`, `controller`, `itsm_controlplane`, `itsm_postgres`, `vault_servers`, or `uncommissioned_hosts`. Skipped when `agent_worker_enabled` is false.
+- Installs the read-only doctor to `/usr/local/libexec/agent-worker-doctor`, runs it with `--json --out --schema --worker-id --expected-hostname --environment --min-memory-gib --min-disk-gib --min-cpu --supported-os --report-ttl-seconds`, validates the report against the authoritative schema, and displays the readiness summary.
+- Does not suppress execution failures: `failed_when: agent_worker_doctor_run.rc != 0` so the operator sees diagnostic results.
+- Passes all configured thresholds, OS versions, worker identity, and expected hostname into the doctor.
+- **Host mutation is declared and bounded**: the role installs the doctor script and writes the diagnostic report to the evidence directory. This is intentional and limited to the evidence directory (documented in the role comments and this design).
 
 ### Worker doctor (`agent_worker_doctor.py`)
-- Read-only stdlib-only script. Check groups: `identity` (OS/hostname/environment), `tools` (git/python3/ssh presence, versions only), `resources` (memory/disk/CPU/cgroup v2), `confinement` (userns/seccomp/AppArmor, read-only), `readiness` (overall, ready, summary, failure reasons).
-- Output schema `schemas/worker-doctor.schema.json` (Draft 2020-12) validates `schema_version`, `worker_id`, `environment`, `checked_at`, `expiry`, `groups`, `readiness`.
-- Distinguishes desired vs. measured state; reports missing/stale/unsupported; no secrets or private host data in output.
-- Distinguishes desired / measured / qualified / admitted at the readiness block (qualified/admitted are asserted by the enrollment controller in later slices; the doctor reports measured + readiness).
+- Read-only stdlib-only script. Each measurement executes exactly once; all reported values derive from that single observation.
+- Check groups: `identity` (distribution identity, OS version, hostname, environment), `tools` (git/python3/ssh presence + actual version via `--version`), `resources` (memory/disk/CPU/cgroup v2), `confinement` (userns/seccomp/AppArmor, read-only, with root-user caveats).
+- **Distribution identity verified independently of version number**: checks /etc/os-release `ID`/`ID_LIKE` for Debian-family, then `VERSION_ID` against supported set.
+- **Tool version verification**: runs `<tool> --version` and reports actual version; presence in PATH alone is insufficient.
+- **Mandatory vs advisory**: identity, tools, resources are mandatory (failures prevent readiness). Confinement is advisory (warnings only). Root-user confinement checks report SKIP with "not established" caveat, never misleading OK.
+- **Report expiry with TTL**: expiry = checked_at + report_ttl_seconds (default 3600s); `fresh` field validates consistency.
+- **Result structure separates concerns**: `observed` (raw host data), `qualified` (profile qualification), `readiness` (enrollment readiness, mandatory vs advisory), `admission` (always `eligible: false` — doctor never grants execution authority).
+- Output schema `schemas/worker-doctor.schema.json` (Draft 2020-12) validates all result fields including `report_ttl_seconds`, `fresh`, `admission.eligible`.
+- CLI: `--json`, `--out`, `--schema`, `--worker-id`, `--expected-hostname`, `--environment`, `--min-memory-gib`, `--min-disk-gib`, `--min-cpu`, `--supported-os`, `--report-ttl-seconds`, `--as-user`.
 
 ### Playbook
 - `playbooks/agent_worker.yml` targets the `agent_execution` group (empty by default → converges nothing), includes the `agent_worker` role, tagged `agent_worker, operations`.
 - Added to `Makefile PLAYBOOKS` (syntax-checked by `make verify`).
 
 ### Tests
-- `tests/unit/test_agent_worker_doctor.py`: 28 tests, all pass (pure check functions with injected run/read/which; no host touched).
-- `tests/test_inventory.py`: updated `ai_hosts` children assertion to include `agent_execution`; still passes (39 total across both files).
+- `tests/unit/test_agent_worker_doctor.py`: 45 unit tests, all pass (pure check functions with injected run/read/which; no host touched).
+- `tests/integration/test_agent_worker_integration.py`: 18 Ansible integration tests, all pass (real `ansible-playbook` invocations against localhost).
+- `tests/test_inventory.py`: updated `ai_hosts` children assertion to include `agent_execution`; still passes.
+- Total: 74 tests across unit + integration + inventory.
 
 ### Verification (EW-01, this slice)
-- `.venv/bin/python -m pytest tests/unit/test_agent_worker_doctor.py -q --tb=short` → 28 passed.
-- `.venv/bin/python -m pytest tests/test_inventory.py -q --tb=short` → 11 passed.
-- `.venv/bin/yamllint .` → clean.
-- `.venv/bin/ansible-lint roles/agent_worker/ playbooks/agent_worker.yml` → passed.
-- `ansible-playbook ... agent_worker.yml --syntax-check` (production + lab) → OK.
-- `agent_worker_doctor.py --json --schema schemas/worker-doctor.schema.json` → schema-valid JSON; exit 0 on this dev box (readiness `warn` because the dev box OS is not Ubuntu 24.04/26.04 — correct fail-safe behavior).
-
+- .venv/bin/python -m pytest tests/unit/test_agent_worker_doctor.py -q --tb=short -> 45 passed.
+- .venv/bin/python -m pytest tests/integration/test_agent_worker_integration.py -q --tb=short -> 18 passed.
+- .venv/bin/python -m pytest tests/test_inventory.py -q --tb=short -> 11 passed.
+- .venv/bin/yamllint . -> clean.
+- .venv/bin/ansible-lint roles/agent_worker/ playbooks/agent_worker.yml -> passed.
+- ansible-playbook ... agent_worker.yml --syntax-check (production + lab) -> OK.
+- scripts/system_spec.py validate + diff-inventory -> OK.
+- agent_worker_doctor.py --json --schema schemas/worker-doctor.schema.json -> schema-valid JSON; exit 0 on supported hosts, exit 1 on unsupported.
 ## 5. EW-02 .. EW-08 (planned, not implemented)
 
 Summaries only; each is a separate slice with its own TDD tests and acceptance evidence.
@@ -113,19 +124,20 @@ Minimum conformance fixtures (both repos pass the same pinned fixtures): incompa
 - No privileged jobs by default. Host filesystem, control sockets, management network, Vault/admin tokens, SSH agents and other workspaces protected from jobs.
 - No shared administrative credentials; no admin tokens in job environment; secret redaction in logs/metrics.
 - No curl-pipe-shell, no floating latest, no ambient host mutation.
-- Read-only doctor never installs tools and never emits secrets.
+- Read-only doctor never installs tools and never emits secrets. The Ansible role performs bounded host mutation (installs doctor script, writes evidence report) limited to the evidence directory — declared, not hidden.
 - mTLS or justified equivalent for controller/client/worker auth; explicit authorization of caller, operation, target, args, workspace, network, artifacts.
 
 ## 8. Release gates / Definition of Done (per slice)
 
 Each gate reports VERIFIED / FAILED / BLOCKED / NOT ESTABLISHED with exact test/artifact link, commit SHA, environment scope, command/exit code, and unresolved limitation. Mocks/skipped tests/dry-runs are never presented as live passes.
 
-EW-01 gates for this slice: VERIFIED (tests pass, lint/syntax/inventory clean, schema-valid doctor output, inventory group opt-in empty). Live host validation is BLOCKED pending explicit approval for a named lab worker (no lab worker currently approved/enrolled).
+EW-01 gates for this slice: VERIFIED (74 unit+integration+inventory tests pass, lint/syntax/inventory clean, schema-valid doctor output, inventory group opt-in empty, protected-target fence enforced). Live host validation is BLOCKED pending explicit approval for a named lab worker (no lab worker currently approved/enrolled).
 
 No merge/tag/release or controller pin movement without owner approval. This branch is pushed for review only; it is not merged here.
 
 ## 9. Review (this slice)
 
 - Independently implemented against t3os/reference patterns with required notices; no t3os installer executed.
-- All checks are read-only; no production or controller inventory touched.
+- All doctor checks are read-only; the Ansible role performs bounded, declared host mutation (installs doctor script, writes evidence report) limited to the evidence directory.
+- No production or controller inventory touched.
 - Self-reviewed; independent reviewer gate NOT ESTABLISHED (no second reviewer available in this session).

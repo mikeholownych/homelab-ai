@@ -8,7 +8,7 @@
     - operations
   vars:
     agent_worker_evidence_dir: >-
-      {{ local_ai_evidence_dir | default('/var/lib/local-ai/evidence') }}/agent-worker
+      {{ agent_worker_local_ai_evidence_dir | default('/var/lib/local-ai/evidence') }}/agent-worker
 
   tasks:
     - name: Run the read-only agent execution worker doctor

@@ -1,0 +1,23 @@
+{
+  "fixture_id": "ec1-fixture-009-cancel_race",
+  "name": "Cancel race reports resolved outcome",
+  "category": "cancel_race",
+  "request": {
+    "operation": "cancel_job",
+    "protocol_version": "1.0.0",
+    "job_id": "job-002",
+    "job_state": "terminal"
+  },
+  "expected_response": {
+    "status": "resolved",
+    "outcome": "completed_or_failed",
+    "http_status": 200
+  },
+  "expected_behavior": "Cancel racing a terminal job must report the resolved outcome, not fabricate cancellation.",
+  "fail_closed": false,
+  "contract_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "client_commit": "0000000000000000000000000000000000000000",
+  "server_commit": "0000000000000000000000000000000000000000",
+  "worker_profile": "base",
+  "wire_contract_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+}

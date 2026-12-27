@@ -1,0 +1,24 @@
+{
+  "fixture_id": "ec1-fixture-006-changed_key_payload",
+  "name": "Changed-key payload is rejected",
+  "category": "changed_key_payload",
+  "request": {
+    "operation": "submit_job",
+    "protocol_version": "1.0.0",
+    "worker_id": "test-worker-001",
+    "idempotency_key": "key-001",
+    "payload_hash": "sha256:different456"
+  },
+  "expected_response": {
+    "status": "rejected",
+    "failure_class": "changed_key_payload",
+    "http_status": 409
+  },
+  "expected_behavior": "Same idempotency key with different content must be rejected; idempotency key binds to content.",
+  "fail_closed": true,
+  "contract_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "client_commit": "0000000000000000000000000000000000000000",
+  "server_commit": "0000000000000000000000000000000000000000",
+  "worker_profile": "base",
+  "wire_contract_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+}

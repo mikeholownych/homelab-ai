@@ -1,0 +1,24 @@
+{
+  "fixture_id": "ec1-fixture-010-output_truncation",
+  "name": "Output truncation includes marker",
+  "category": "output_truncation",
+  "request": {
+    "operation": "fetch_artifact",
+    "protocol_version": "1.0.0",
+    "job_id": "job-003",
+    "max_bytes": 1024
+  },
+  "expected_response": {
+    "status": "partial",
+    "truncated": true,
+    "truncation_marker": true,
+    "http_status": 200
+  },
+  "expected_behavior": "Output exceeding the bound must include a truncation marker; client knows data is incomplete.",
+  "fail_closed": false,
+  "contract_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "client_commit": "0000000000000000000000000000000000000000",
+  "server_commit": "0000000000000000000000000000000000000000",
+  "worker_profile": "base",
+  "wire_contract_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+}

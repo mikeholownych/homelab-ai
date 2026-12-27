@@ -2,15 +2,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.aihost.local/agent-worker/doctor-result/1.0.0",
   "title": "Agent Execution Worker Doctor Result",
-  "description": "Structured, read-only output of the agent execution worker doctor. No secrets or private host data are emitted.",
+  "description": "Structured, read-only output of the agent execution worker doctor. The doctor reports host observations only; no diagnostic result grants execution authority. No secrets or private host data are emitted.",
   "type": "object",
-  "required": ["schema_version", "worker_id", "environment", "checked_at", "expiry", "groups", "readiness"],
+  "required": ["schema_version", "worker_id", "environment", "checked_at", "expiry", "report_ttl_seconds", "fresh", "desired", "observed", "qualified", "readiness", "admission", "groups"],
   "properties": {
     "schema_version": { "type": "string", "const": "1.0.0" },
     "worker_id": { "type": "string", "minLength": 1 },
     "environment": { "type": "string", "enum": ["lab", "production"] },
     "checked_at": { "type": "string", "format": "date-time" },
     "expiry": { "type": "string", "format": "date-time" },
+    "report_ttl_seconds": { "type": "integer", "minimum": 1 },
+    "fresh": { "type": "boolean" },
     "desired": {
       "type": "object",
       "properties": {
@@ -18,12 +20,63 @@
         "hostname": { "type": ["string", "null"] }
       }
     },
-    "measured": {
+    "observed": {
       "type": "object",
+      "required": ["hostname", "uid", "os"],
       "properties": {
-        "os_release": { "type": "string" },
-        "os_codename": { "type": "string" },
-        "hostname": { "type": "string" }
+        "hostname": { "type": "string" },
+        "uid": { "type": "integer" },
+        "os": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string" },
+            "version_id": { "type": "string" },
+            "version_codename": { "type": "string" },
+            "id_like": { "type": "string" }
+          }
+        },
+        "identity": { "$ref": "#/$defs/checkGroup" },
+        "tools": { "$ref": "#/$defs/checkGroup" },
+        "resources": { "$ref": "#/$defs/checkGroup" },
+        "confinement": { "$ref": "#/$defs/checkGroup" }
+      }
+    },
+    "qualified": {
+      "type": "object",
+      "required": ["os_supported", "tools_present", "resources_adequate", "overall"],
+      "properties": {
+        "os_supported": { "type": "boolean" },
+        "tools_present": { "type": "boolean" },
+        "resources_adequate": { "type": "boolean" },
+        "overall": { "type": "boolean" }
+      }
+    },
+    "readiness": {
+      "type": "object",
+      "required": ["overall", "ready", "summary", "failure_reasons", "advisory_reasons", "groups"],
+      "properties": {
+        "overall": { "type": "string", "enum": ["ok", "warn", "fail", "skip"] },
+        "ready": { "type": "boolean" },
+        "summary": { "type": "string" },
+        "failure_reasons": { "type": "array", "items": { "type": "string" } },
+        "advisory_reasons": { "type": "array", "items": { "type": "string" } },
+        "groups": {
+          "type": "object",
+          "properties": {
+            "identity": { "type": "string" },
+            "tools": { "type": "string" },
+            "resources": { "type": "string" },
+            "confinement": { "type": "string" }
+          }
+        }
+      }
+    },
+    "admission": {
+      "type": "object",
+      "required": ["eligible", "reason"],
+      "properties": {
+        "eligible": { "type": "boolean" },
+        "reason": { "type": "string" }
       }
     },
     "groups": {
@@ -36,34 +89,17 @@
         "confinement": { "$ref": "#/$defs/checkGroup" }
       },
       "additionalProperties": false
-    },
-    "readiness": {
-      "type": "object",
-      "required": ["overall", "ready", "summary"],
-      "properties": {
-        "overall": { "type": "string", "enum": ["ok", "warn", "fail", "skip"] },
-        "ready": { "type": "boolean" },
-        "summary": { "type": "string" },
-        "failure_reasons": { "type": "array", "items": { "type": "string" } },
-        "groups": {
-          "type": "object",
-          "properties": {
-            "identity": { "type": "string" },
-            "tools": { "type": "string" },
-            "resources": { "type": "string" },
-            "confinement": { "type": "string" }
-          }
-        }
-      }
     }
   },
   "$defs": {
     "checkGroup": {
       "type": "object",
-      "required": ["status", "detail"],
+      "required": ["status", "detail", "mandatory"],
       "properties": {
         "status": { "type": "string", "enum": ["ok", "warn", "fail", "skip"] },
         "detail": { "type": "string" },
+        "mandatory": { "type": "boolean" },
+        "version": { "type": "string" },
         "checks": {
           "type": "object",
           "additionalProperties": {
@@ -71,7 +107,9 @@
             "required": ["status", "detail"],
             "properties": {
               "status": { "type": "string", "enum": ["ok", "warn", "fail", "skip"] },
-              "detail": { "type": "string" }
+              "detail": { "type": "string" },
+              "mandatory": { "type": "boolean" },
+              "version": { "type": "string" }
             }
           }
         }

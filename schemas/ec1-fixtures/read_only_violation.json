@@ -1,0 +1,24 @@
+{
+  "fixture_id": "ec1-fixture-013-read_only_violation",
+  "name": "Read-only violation is denied",
+  "category": "read_only_violation",
+  "request": {
+    "operation": "write_artifact",
+    "protocol_version": "1.0.0",
+    "job_id": "job-004",
+    "target_path": "/etc/passwd",
+    "read_only": true
+  },
+  "expected_response": {
+    "status": "rejected",
+    "failure_class": "read_only_violation",
+    "http_status": 403
+  },
+  "expected_behavior": "Write attempted on read-only path must be denied.",
+  "fail_closed": true,
+  "contract_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "client_commit": "0000000000000000000000000000000000000000",
+  "server_commit": "0000000000000000000000000000000000000000",
+  "worker_profile": "base",
+  "wire_contract_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+}

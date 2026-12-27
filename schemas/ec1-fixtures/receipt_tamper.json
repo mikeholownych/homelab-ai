@@ -1,0 +1,23 @@
+{
+  "fixture_id": "ec1-fixture-011-receipt_tamper",
+  "name": "Receipt tamper fails integrity check",
+  "category": "receipt_tamper",
+  "request": {
+    "operation": "verify_receipt",
+    "protocol_version": "1.0.0",
+    "receipt_id": "receipt-001",
+    "receipt_digest": "sha256:tampered"
+  },
+  "expected_response": {
+    "status": "rejected",
+    "failure_class": "receipt_tamper",
+    "http_status": 409
+  },
+  "expected_behavior": "Modified receipt must fail integrity verification; no trust placed in tampered receipt.",
+  "fail_closed": true,
+  "contract_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "client_commit": "0000000000000000000000000000000000000000",
+  "server_commit": "0000000000000000000000000000000000000000",
+  "worker_profile": "base",
+  "wire_contract_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+}

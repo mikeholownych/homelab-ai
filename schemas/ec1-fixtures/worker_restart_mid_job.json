@@ -1,0 +1,22 @@
+{
+  "fixture_id": "ec1-fixture-008-worker_restart_mid_job",
+  "name": "Worker restart mid-job reports effects-unknown",
+  "category": "worker_restart_mid_job",
+  "request": {
+    "operation": "query_status",
+    "protocol_version": "1.0.0",
+    "job_id": "job-001",
+    "worker_restarted": true
+  },
+  "expected_response": {
+    "status": "effects_unknown",
+    "http_status": 503
+  },
+  "expected_behavior": "Worker restart during execution means effects cannot be determined; status must be effects-unknown, not completed or failed.",
+  "fail_closed": true,
+  "contract_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "client_commit": "0000000000000000000000000000000000000000",
+  "server_commit": "0000000000000000000000000000000000000000",
+  "worker_profile": "base",
+  "wire_contract_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+}

@@ -1,0 +1,22 @@
+{
+  "fixture_id": "ec1-fixture-001-incompatibility",
+  "name": "Protocol version incompatibility fails closed",
+  "category": "incompatibility",
+  "contract_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "client_commit": "0000000000000000000000000000000000000000",
+  "server_commit": "0000000000000000000000000000000000000000",
+  "worker_profile": "base",
+  "wire_contract_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "request": {
+    "operation": "discover_capabilities",
+    "protocol_version": "2.0.0",
+    "worker_id": "test-worker-001"
+  },
+  "expected_response": {
+    "status": "rejected",
+    "failure_class": "incompatible_version",
+    "http_status": 400
+  },
+  "expected_behavior": "Server must reject the request with incompatible_version; no capability data may be returned.",
+  "fail_closed": true
+}

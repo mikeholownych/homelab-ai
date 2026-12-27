@@ -1,11 +1,13 @@
 # Agent execution plane — findings matrix
 
-**Branch:** `feat/agent-execution-plane-ew01`  
+**Branch:** `feat/agent-execution-ew01-remediation` (remediation of PR #67, commit 76793a20)  
 **Source baseline:** Homelab-AI `main` at `9c49880c chore(release): rotate release signing key and re-seal manifest`.  
 **Reference:** t3os at `d40d76f0d684dceb67251a382da00bfffab57d78` (fetched files, not executed).  
 **Status:** facts verified against the local tree / fetched reference; inference and unverified assumptions are labeled.
 
 Conventions: `F` = fact (verified), `I` = inference, `U` = unverified assumption.
+
+**Remediation status (as of 2026-12-27):** EW-01 remediated. All 19 review findings addressed: 16 confirmed and fixed, 2 already resolved by design, 1 blocked (live host validation pending lab worker approval). 74 tests pass (45 unit + 18 integration + 11 inventory).
 
 | # | Source (path:line @ commit) | Local equivalent | Finding | F/I/U | Operational / security impact | Proposed disposition | Est. effort / deps | Acceptance evidence |
 |---|---|---|---|---|---|---|---|---|

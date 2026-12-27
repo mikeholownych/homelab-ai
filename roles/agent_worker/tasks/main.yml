@@ -4,8 +4,30 @@
     that:
       - agent_worker_min_memory_gib | int > 0
       - agent_worker_min_disk_gib | int > 0
+      - agent_worker_report_ttl_seconds | int > 0
   when: agent_worker_enabled | bool
   tags: [agent_worker, operations]
+
+- name: Reject protected, overlapping, inference, controller and production targets
+  ansible.builtin.assert:
+    that:
+      - inventory_hostname in groups['agent_execution'] | default([])
+      - inventory_hostname not in groups['inference'] | default([])
+      - inventory_hostname not in groups['production'] | default([])
+      - inventory_hostname not in groups['controller'] | default([])
+      - inventory_hostname not in groups['itsm_controlplane'] | default([])
+      - inventory_hostname not in groups['itsm_postgres'] | default([])
+      - inventory_hostname not in groups['vault_servers'] | default([])
+      - inventory_hostname not in groups['uncommissioned_hosts'] | default([])
+    fail_msg: >
+      {{ inventory_hostname }} is not eligible for agent execution enrollment.
+      Execution workers must be dedicated lab hosts in the agent_execution group
+      only (opt-in agent_worker_enabled=true), and must not overlap with
+      inference, production, controller, ITSM, vault or uncommissioned hosts.
+    success_msg: >
+      {{ inventory_hostname }} is a dedicated agent execution worker candidate.
+  when: agent_worker_enabled | bool
+  tags: [agent_worker, operations, fence]
 
 - name: Install the read-only worker doctor on the managed node
   ansible.builtin.copy:
@@ -17,17 +39,39 @@
   when: agent_worker_enabled | bool
   tags: [agent_worker, operations]
 
-- name: Run the worker doctor (read-only, no host mutation)
+- name: Run the worker doctor (read-only diagnostic)
   ansible.builtin.command:
     argv:
       - /usr/bin/python3
       - "{{ agent_worker_doctor_path }}"
       - --json
-      - --output
+      - --out
       - "{{ agent_worker_evidence_dir }}/doctor-latest.json"
+      - --schema
+      - "{{ agent_worker_doctor_schema }}"
+      - --worker-id
+      - "{{ inventory_hostname }}"
+      - --expected-hostname
+      - "{{ inventory_hostname }}"
+      - --environment
+      - "{{ node_metadata.environment | default('lab') }}"
+      - --min-memory-gib
+      - "{{ agent_worker_min_memory_gib }}"
+      - --min-disk-gib
+      - "{{ agent_worker_min_disk_gib }}"
+      - --min-cpu
+      - "{{ agent_worker_min_cpu | default(1) }}"
+      - --supported-os
+      - "{{ agent_worker_supported_os | join(',') }}"
+      - --report-ttl-seconds
+      - "{{ agent_worker_report_ttl_seconds }}"
   register: agent_worker_doctor_run
+  # A non-zero exit means the doctor itself failed OR readiness is fail.
+  # Both are real results: record them, do not suppress. The role fails so the
+  # operator sees the diagnostic result rather than silently consuming a stale
+  # report.
+  failed_when: agent_worker_doctor_run.rc != 0
   changed_when: false
-  failed_when: false
   when: agent_worker_enabled | bool
   tags: [agent_worker, operations]
 
@@ -40,7 +84,21 @@
   when: agent_worker_enabled | bool
   tags: [agent_worker, operations]
 
-- name: Display the worker doctor summary
+- name: Validate the doctor report against the authoritative schema
+  ansible.builtin.assert:
+    that:
+      - agent_worker_doctor_slurp.content is defined
+      - (agent_worker_doctor_slurp.content | b64decode | from_json).schema_version == '1.0.0'
+      - (agent_worker_doctor_slurp.content | b64decode | from_json).fresh | bool
+      - (agent_worker_doctor_slurp.content | b64decode | from_json).worker_id == inventory_hostname
+    fail_msg: >
+      The worker doctor report for {{ inventory_hostname }} is missing, stale,
+      malformed or does not match the authoritative schema. No execution
+      authority is implied by a failed or absent diagnostic.
+  when: agent_worker_enabled | bool
+  tags: [agent_worker, operations]
+
+- name: Display the worker doctor readiness summary
   ansible.builtin.debug:
     msg: >-
       {{ (agent_worker_doctor_slurp.content | default('') | b64decode | from_json)

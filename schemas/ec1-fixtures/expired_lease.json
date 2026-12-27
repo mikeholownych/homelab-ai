@@ -1,0 +1,24 @@
+{
+  "fixture_id": "ec1-fixture-004-expired_lease",
+  "name": "Expired lease is rejected",
+  "category": "expired_lease",
+  "request": {
+    "operation": "submit_job",
+    "protocol_version": "1.0.0",
+    "worker_id": "test-worker-001",
+    "lease_epoch": "expired",
+    "fencing_token": "token-001"
+  },
+  "expected_response": {
+    "status": "rejected",
+    "failure_class": "expired_lease",
+    "http_status": 410
+  },
+  "expected_behavior": "Expired lease fencing token must be rejected; no execution permitted.",
+  "fail_closed": true,
+  "contract_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "client_commit": "0000000000000000000000000000000000000000",
+  "server_commit": "0000000000000000000000000000000000000000",
+  "worker_profile": "base",
+  "wire_contract_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+}
