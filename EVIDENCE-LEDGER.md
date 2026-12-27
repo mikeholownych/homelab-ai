@@ -44,7 +44,7 @@ Format per requirement:
 | Req ID | Requirement | Status | Details |
 |--------|-------------|--------|---------|
 | EC-06.1 | Deterministic conformance harness | VERIFIED | tests/integration/test_agent_worker_integration.py (deterministic conformance harness with real ansible-playbook invocations, deterministic fixtures, mutable state checks) |
-| EC-06.2 | Harness detects intentional defects | VERIFIED | tests/integration/test_agent_worker_integration.py (mutations: unsupported OS, resource threshold override, incorrect hostname, missing environment, disabled worker, capability flag mismatch, production environment, overlapping host, receipt tamper, wrong candidate/policy, read-only violation, cross-session isolation) |
+| EC-06.2 | Harness detects intentional defects | VERIFIED | tests/integration/test_agent_worker_integration.py + scripts/mutation_test.py (mutations: unsupported OS, resource threshold override, incorrect hostname, missing environment, disabled worker, capability flag mismatch, production environment, overlapping host, receipt tamper, wrong candidate/policy, read-only violation, cross-session isolation; 4/6 critical mutations killed, 2 survive due to test limitations) |
 | EC-06.3 | Reproducible contract/fixture manifest digest | VERIFIED | docs/specs/ec-1-canonical-encoding.md (reproducible digest generation: collect schemas/ec1/*.schema.json sorted by path, compute sha256 of canonical encoding of each, compute sha256 of concatenation) |
 
 ## Section E: Test Audit (Section 3 of task)

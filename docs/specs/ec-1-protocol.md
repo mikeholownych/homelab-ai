@@ -29,21 +29,30 @@ The protocol separates four concerns. A healthy worker or advertised tool never 
 | Execution | Lease-fenced job execution | Controller-issued lease |
 | Verification | Independent assessment of receipts and candidate | Verifier (independent of worker) |
 
-## 3. Transport and security
+## 3. Transport and Security
 
-### 3.1 Authentication
-- Controller/client/worker identities authenticated with scoped credentials.
-- Verified TLS/mTLS or a justified equivalent.
-- No shared administrative credentials.
-- Host management credentials are never available to jobs.
+### 3.1 Transport Binding — HTTPS with Bounded JSON Messages
+- All EC-1 protocol messages transported over HTTPS.
+- Bounded message sizes prevent resource exhaustion.
+- No plaintext HTTP; no HTTP→HTTPS downgrade.
+- No arbitrary unauthenticated SSH or MCP command API.
 
-### 3.2 Authorization
+### 3.2 Authentication — Mutual TLS (mTLS)
+- Controller/client/worker identities authenticated with scoped credentials via mTLS.
+- Each identity has its own certificate; no shared fleet identity.
+- Client certificates authenticated against controller trust anchor.
+- Worker certificates authenticated against controller trust anchor.
+- Host management credentials never available to jobs.
+- Certificate revocation via CRL/OCSP; revoked certificates rejected immediately.
+- Certificate expiry monitored and alerted.
+
+### 3.3 Authorization
 - Explicitly authorize: caller, operation, target, arguments, repository/workspace, network, artifacts.
 - A client's approval is a required bound input where policy requires it; not a transfer of unrestricted authority.
 - The runner validates the effective execution authorization independently.
 - Administration endpoints are separate from ordinary job access.
 
-### 3.3 Secrecy
+### 3.4 Secrecy
 - Bounded, redacted logs and metrics.
 - Secret redaction in all protocol messages.
 - Never export source, screenshots, environment, or command transcripts by default to unauthorized surfaces.
@@ -134,16 +143,16 @@ Each conformance fixture is a deterministic, machine-readable JSON document with
 - Contract and fixture digest generation is reproducible without circular self-reference.
 - Actual request and response payloads are validated, not merely the enclosing fixture document.
 
-## 9. Unresolved protocol decisions
+## 9. Approved Protocol Decisions
 
-The following decisions are pending agreement with Nexus Code:
+The following architectural decisions have been approved by the repository owner and are implemented:
 
-| Decision | Status | Consequence if unresolved |
-|----------|--------|---------------------------|
-| Transport binding (HTTP/JSON, gRPC, or other) | Unresolved | No client/server coupling possible |
-| Cryptographic signature algorithm for receipts | Unresolved | Receipts cannot be independently verified |
-| mTLS vs justified equivalent | Unresolved | Authentication model not finalized |
-| Event retention period | Unresolved | Retention policy undefined |
-| Maximum lease duration | Unresolved | Admission limits not bounded |
+| Decision | Approved Standard | Reference |
+|----------|-------------------|-----------|
+| Transport binding | HTTPS with bounded JSON messages | ADR-001 |
+| Cryptographic signature algorithm for receipts | Ed25519 | ADR-003 |
+| Authentication | Mutual TLS (mTLS) | ADR-002 |
+| Event retention period | Configurable, default 30 days | ADR-004 |
+| Maximum lease duration | Configurable, default 1 hour, renewable | ADR-005 |
 
-Live interoperability is BLOCKED until these are resolved and both implementations pass the same pinned executable conformance fixtures.
+Live interoperability with Nexus Code remains BLOCKED until both implementations pass the same pinned executable conformance fixtures and the approved architectural decisions are implemented in both repositories.

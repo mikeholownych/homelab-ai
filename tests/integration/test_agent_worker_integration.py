@@ -622,6 +622,180 @@ class TestDoctorDirect:
             f"expected rc=3 for invalid report, got {res.returncode}: {res.stderr}"
         )
 
+    def test_doctor_rejects_stale_report(self):
+        """A stale report (expired) must be rejected."""
+        with tempfile.TemporaryDirectory(dir=str(TMP_ROOT)) as tmp:
+            stale_report = {
+                "schema_version": "1.1.0",
+                "worker_id": "localhost",
+                "invocation_id": "stale-invocation",
+                "environment": "lab",
+                "checked_at": "2020-01-01T00:00:00+00:00",
+                "expiry": "2020-01-01T00:30:00+00:00",
+                "report_ttl_seconds": 1800,
+                "fresh": False,
+                "observed": {
+                    "hostname": "localhost",
+                    "uid": 1000,
+                    "euid": 1000,
+                    "os": {
+                        "id": "ubuntu",
+                        "version_id": "26.04",
+                        "version_codename": "resolute",
+                        "id_like": "debian",
+                    },
+                },
+                "qualified": {"qualified": True, "blocked_checks": [], "overall": True},
+                "readiness": {
+                    "overall": "ok",
+                    "ready": True,
+                    "summary": "ready to enroll",
+                    "failure_reasons": [],
+                    "advisory_reasons": [],
+                    "groups": {
+                        "identity": {"status": "ok", "detail": "ok", "mandatory": True},
+                        "tools": {"status": "ok", "detail": "ok", "mandatory": True},
+                        "resources": {"status": "ok", "detail": "ok", "mandatory": True},
+                        "confinement": {"status": "ok", "detail": "ok", "mandatory": False},
+                    },
+                },
+                "admission": {"eligible": False, "reason": "test"},
+                "groups": {
+                    "identity": {"status": "ok", "detail": "ok", "mandatory": True},
+                    "tools": {"status": "ok", "detail": "ok", "mandatory": True},
+                    "resources": {"status": "ok", "detail": "ok", "mandatory": True},
+                    "confinement": {"status": "ok", "detail": "ok", "mandatory": False},
+                },
+            }
+            stale_path = Path(tmp) / "stale_report.json"
+            stale_path.write_text(json.dumps(stale_report), encoding="utf-8")
+            res = subprocess.run(
+                [
+                    "/usr/bin/python3",
+                    "-c",
+                    "import json, jsonschema, sys; schema=json.load(open(sys.argv[1])); report=json.load(sys.stdin); validator=jsonschema.Draft202012Validator(schema); errors=[f'{e.json_path}: {e.message}' for e in validator.iter_errors(report)]; print('\\n'.join(errors), file=sys.stderr); sys.exit(3 if errors else 0)",
+                    str(SCHEMA_PATH),
+                ],
+                input=json.dumps(stale_report),
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            assert res.returncode == 3, (
+                f"expected rc=3 for stale report, got {res.returncode}: {res.stderr}"
+            )
+
+    def test_doctor_validates_invocation_id(self):
+        """The doctor report must bind to the invocation_id passed on the command line."""
+        invocation_id = "test-invocation-12345"
+        res = subprocess.run(
+            [
+                "/usr/bin/python3",
+                str(DOCTOR_PATH),
+                "--json",
+                "--schema",
+                str(SCHEMA_PATH),
+                "--worker-id",
+                "localhost",
+                "--expected-hostname",
+                "localhost",
+                "--invocation-id",
+                invocation_id,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert res.returncode in (0, 1), (
+            f"doctor exited {res.returncode}: {res.stderr}"
+        )
+        data = json.loads(res.stdout)
+        assert data["invocation_id"] == invocation_id, (
+            f"invocation_id mismatch: expected {invocation_id}, got {data['invocation_id']}"
+        )
+
+    def test_doctor_validates_hostname_identity(self):
+        """The doctor report must bind observed hostname to expected_hostname."""
+        res = subprocess.run(
+            [
+                "/usr/bin/python3",
+                str(DOCTOR_PATH),
+                "--json",
+                "--schema",
+                str(SCHEMA_PATH),
+                "--worker-id",
+                "localhost",
+                "--expected-hostname",
+                "wrong-hostname",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        data = json.loads(res.stdout)
+        assert data["readiness"]["overall"] == "fail", (
+            f"expected fail for hostname mismatch, got {data['readiness']['overall']}"
+        )
+        assert not data["readiness"]["ready"]
+        assert any("hostname" in r.lower() for r in data["readiness"]["failure_reasons"])
+
+    def test_doctor_rejects_diagnostic_failure(self):
+        """A diagnostic execution failure (rc=2) must be rejected as readiness fail."""
+        res = subprocess.run(
+            [
+                "/usr/bin/python3",
+                str(DOCTOR_PATH),
+                "--json",
+                "--schema",
+                str(SCHEMA_PATH),
+                "--supported-os",
+                "rhel/9",  # Unsupported OS causes diagnostic failure
+                "--worker-id",
+                "localhost",
+                "--expected-hostname",
+                "localhost",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert res.returncode == 1, (
+            f"expected rc=1 for diagnostic failure, got {res.returncode}: {res.stderr}"
+        )
+        data = json.loads(res.stdout)
+        assert data["readiness"]["overall"] == "fail"
+        assert not data["readiness"]["ready"]
+        assert any("unsupported" in r.lower() for r in data["readiness"]["failure_reasons"])
+
+
+class TestReportValidation:
+    """Reports must be validated against the authoritative schema."""
+
+    def test_schema_validation_rejects_invalid_report(self):
+        """A report that fails JSON schema validation must be rejected."""
+        with tempfile.TemporaryDirectory(dir=str(TMP_ROOT)) as tmp:
+            invalid_report = {
+                "schema_version": "1.1.0",
+                # Missing required fields: worker_id, invocation_id, environment, etc.
+            }
+            invalid_path = Path(tmp) / "invalid.json"
+            invalid_path.write_text(json.dumps(invalid_report), encoding="utf-8")
+            res = subprocess.run(
+                [
+                    "/usr/bin/python3",
+                    "-c",
+                    "import json, jsonschema, sys; schema=json.load(open(sys.argv[1])); report=json.load(sys.stdin); validator=jsonschema.Draft202012Validator(schema); errors=[f'{e.json_path}: {e.message}' for e in validator.iter_errors(report)]; print('\\n'.join(errors), file=sys.stderr); sys.exit(3 if errors else 0)",
+                    str(SCHEMA_PATH),
+                ],
+                input=json.dumps(invalid_report),
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            assert res.returncode == 3, (
+                f"expected rc=3 for invalid report, got {res.returncode}: {res.stderr}"
+            )
+
 
 class TestPrivilegedVsUnprivilegedIdentity:
     """Confinement checks must report as not established when running as root."""
