@@ -872,7 +872,7 @@ for name, old, new, test, invariant in [
      "test_error_lifecycle_invariant", "HARNESS_LIFECYCLE"),
     ("cleanup", '\n    result["mutation_killed"] = result["classification"] == "KILLED" and result.get("snapshot_cleaned", False)\n',
      '\n    result["mutation_killed"] = True\n', "test_cleanup_failure_cannot_be_killed", "HARNESS_CLEANUP_FAIL_CLOSED"),
-    ("bytecode", '    env["PYTHONDONTWRITEBYTECODE"] = "1"', '    pass',
+    ("bytecode", '\n    env["PYTHONDONTWRITEBYTECODE"] = "1"\n', '\n    pass\n',
      "test_restored_source_ignores_mutant_bytecode", "HARNESS_BYTECODE_ISOLATION"),
     ("hidden-source", 'if any(entry[0].islower() or entry[0] == "S" for entry in entries.split("\\0") if entry):',
      'if False:', "test_hidden_source_invariant", "HARNESS_HIDDEN_SOURCE"),
