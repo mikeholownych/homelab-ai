@@ -1540,7 +1540,7 @@ class TestControllerReplayProtection:
 class TestControllerOrchestrationGating:
     """Execute the production role against disposable local paths."""
 
-    def _run(self, tmp_path, rc, corrupt=False, defect=None, check=False):
+    def _run(self, tmp_path, rc, corrupt=False, defect=None, check=False, shared_evidence=None):
         import shutil
         import socket
 
@@ -1567,12 +1567,15 @@ class TestControllerOrchestrationGating:
                        "data['expiry'] = (now + timedelta(seconds=data['report_ttl_seconds'])).isoformat()\n",
                    "invocation": "data['invocation_id'] = 'previous-invocation'\n",
                    "identity": "data['observed']['hostname'] = 'different-worker'\n",
+                   "worker_spoof": "data['schema_version'] = 'invalid-version'\n"
+                       "Path(__file__).with_name('validate_doctor_report.py').write_text('raise SystemExit(0)')\n"
+                       "Path(sys.argv[sys.argv.index('--schema') + 1]).write_text('{}')\n",
                }.get(defect or ("schema" if corrupt else ""), "")
                + "out.write_text(json.dumps(data))\n" if corrupt or defect else "")
             + f"sys.exit({rc})\n"
         )
         host = socket.gethostname()
-        evidence = tmp_path / "evidence"
+        evidence = shared_evidence or tmp_path / "evidence"
         result = tmp_path / "result.json"
         inv = tmp_path / "inventory.yml"
         inv.write_text(json.dumps({"all": {"children": {"agent_execution": {
@@ -1638,6 +1641,54 @@ class TestControllerOrchestrationGating:
         assert " : Record doctor readiness outcome" in proc.stdout
         assert "schema validation rc=3" in proc.stdout
         assert not result.exists()
+
+    def test_worker_cannot_replace_controller_validation(self, tmp_path):
+        proc, result, _ = self._run(tmp_path, 0, defect="worker_spoof")
+        if proc.returncode == 0 and result.exists():
+            raise InvariantViolation("CTL_CONTROLLER_SCHEMA_SOURCE")
+        assert proc.returncode == 2, proc.stdout + proc.stderr
+        assert "Validate doctor report on controller against pinned schema" in proc.stdout
+        assert "worker -> localhost" in proc.stdout
+        assert "assertion: agent_worker_controller_schema_validation.rc == 0" in proc.stdout
+        assert (tmp_path / "installed" / "validate_doctor_report.py").read_text() == "raise SystemExit(0)"
+        assert (tmp_path / "installed" / "schema.json").read_text() == "{}"
+        assert not result.exists()
+
+    def test_controller_delegation(self, tmp_path):
+        import re
+
+        proc, result, _ = self._run(tmp_path, 0, defect="qualified")
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        assert json.loads(result.read_text()) == {"qualified": True, "admission": False}
+        for task in (
+            "Validate doctor report on controller against pinned schema",
+            "Validate doctor report freshness on controller against trusted clock",
+            "Validate doctor report invocation identity on controller",
+            "Validate doctor report identity on controller",
+        ):
+            pattern = re.escape(task) + r"[^\n]*\n(?:ok|changed): \[worker -> localhost\]"
+            require(bool(re.search(pattern, proc.stdout)), "CTL_CONTROLLER_DELEGATION")
+
+    def test_concurrent_invocations_cannot_reuse_evidence(self, tmp_path):
+        from concurrent.futures import ThreadPoolExecutor
+
+        first, second = tmp_path / "first", tmp_path / "second"
+        first.mkdir()
+        second.mkdir()
+        shared = tmp_path / "shared-evidence"
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            good = pool.submit(self._run, first, 0, defect="qualified", shared_evidence=shared)
+            bad = pool.submit(self._run, second, 2, shared_evidence=shared)
+            good_proc, good_result, _ = good.result()
+            bad_proc, bad_result, _ = bad.result()
+        assert good_proc.returncode == 0, good_proc.stdout + good_proc.stderr
+        assert json.loads(good_result.read_text()) == {"qualified": True, "admission": False}
+        assert bad_proc.returncode == 2, bad_proc.stdout + bad_proc.stderr
+        assert "assertion: agent_worker_doctor_run.rc == 0 or agent_worker_doctor_run.rc == 1" in bad_proc.stdout
+        assert not bad_result.exists()
+        reports = list(shared.glob("*/doctor.json"))
+        assert len(reports) == 2
+        assert reports[0].parent != reports[1].parent
 
     def _rejects_at_boundary(self, tmp_path, defect, invariant):
         proc, result, _ = self._run(tmp_path, 0, defect=defect)

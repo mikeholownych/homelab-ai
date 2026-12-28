@@ -715,6 +715,29 @@ for name, old, new, invariant in [
         "expected_exit_code": 1,
     }
 
+for name, old, new, test, invariant in [
+    ("controller-schema-source",
+     '      - "{{ agent_worker_doctor_schema }}"',
+     '      - "{{ agent_worker_doctor_schema_local }}"',
+     "test_worker_cannot_replace_controller_validation", "CTL_CONTROLLER_SCHEMA_SOURCE"),
+    ("controller-delegation",
+     "- name: Validate doctor report on controller against pinned schema\n  delegate_to: localhost",
+     "- name: Validate doctor report on controller against pinned schema",
+     "test_controller_delegation", "CTL_CONTROLLER_DELEGATION"),
+]:
+    CRITICAL_MUTATIONS["CTL-" + name] = {
+        "description": "Bypass " + name + " authority in production role",
+        "target_file": "roles/agent_worker/tasks/main.yml",
+        "mutation_type": "replace_exact",
+        "mutation_value": {"old": old, "new": new},
+        "test_command": [str(REPO_ROOT / ".venv/bin/python"), "-m", "pytest",
+            "tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::" + test,
+            "-q", "--tb=short"],
+        "invariant_marker": invariant,
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
+
 
 class MutationSnapshot:
     """An isolated git worktree snapshot for one mutation test.
