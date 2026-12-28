@@ -660,7 +660,8 @@ _CONTRACT_MUTATIONS = [
     ("rules.py", "if supplied_identity != bound_identity:", "if False:", "cancellation_fence", "EC_CANCEL_FENCE"),
     ("rules.py", "now < expires_at", "now <= expires_at", "lease", "EC_LEASE_FENCE"),
     ("rules.py", 'else "conflict"', 'else "cached"', "idempotency", "EC_IDEMPOTENCY"),
-    ("rules.py", 'if state in {"completed", "failed", "cancelled"}:', 'if False:', "cancel", "EC_CANCEL_ORDER"),
+    ("rules.py", 'def cancellation_result(state, cancel_won):\n    if state in {"completed", "failed", "cancelled"}:',
+     'def cancellation_result(state, cancel_won):\n    if False:', "cancel", "EC_CANCEL_ORDER"),
     ("rules.py", 'def retry_after_missing_history():\n    return "effects_unknown"', 'def retry_after_missing_history():\n    return "new"', "unknown_effects", "EC_UNKNOWN_EFFECTS"),
 ]
 for filename, old, new, test, invariant in _CONTRACT_MUTATIONS:

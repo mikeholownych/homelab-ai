@@ -1587,6 +1587,9 @@ class TestControllerOrchestrationGating:
             "agent_worker_doctor_schema_local": str(tmp_path / "installed" / "schema.json"),
             "agent_worker_doctor_schema": str(SCHEMA_PATH),
             "agent_worker_evidence_dir": str(evidence),
+            # Allow for elapsed time between the local Ansible task processes.
+            # Stale fixtures remain two days old and must still be rejected.
+            "agent_worker_max_clock_skew_seconds": 60,
         }
         (tmp_path / "installed").mkdir()
         play = [{"hosts": "worker", "gather_facts": False, "become": True,
@@ -1611,6 +1614,7 @@ class TestControllerOrchestrationGating:
             raise InvariantViolation("CTL06_DIAGNOSTIC_RC_REJECTED")
         assert proc.returncode == 2
         assert " : Record doctor readiness outcome" in proc.stdout
+        assert "assertion: agent_worker_doctor_run.rc == 0 or agent_worker_doctor_run.rc == 1" in proc.stdout
         assert "rc=2" in proc.stdout
         assert not result.exists()
         assert len(list(evidence.glob("*/doctor.json"))) == 1
@@ -1641,6 +1645,7 @@ class TestControllerOrchestrationGating:
             raise InvariantViolation(invariant)
         assert proc.returncode == 2, proc.stdout + proc.stderr
         assert " : Record doctor readiness outcome" in proc.stdout
+        assert "assertion: agent_worker_controller_" + defect + "_validation.rc == 0" in proc.stdout
         assert "Controller-side " + defect + " validation rc=3" in proc.stdout
         assert not result.exists()
 
