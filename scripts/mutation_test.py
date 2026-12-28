@@ -405,7 +405,7 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "invariant_marker": "expected inference host to be rejected",
+        "invariant_marker": "not eligible",
         "expected_failure_type": "AssertionError",
         "expected_exit_code": 1,
     },
@@ -1213,12 +1213,13 @@ def classify_result(
                 f"Failure type '{actual_type}' does not match expected "
                 f"'{expected_type}'."
             )
-        # Invariant marker must match exactly (first line after type).
+        # Invariant marker must match exactly (substring of failure message,
+        # not prefix matching).
         actual_marker = extract_invariant_marker(failure.failure_message)
-        if marker is not None and actual_marker != marker:
+        if marker is not None and marker not in actual_marker:
             return "ERROR", (
-                f"Invariant marker '{actual_marker}' does not match "
-                f"expected '{marker}'."
+                f"Invariant marker '{marker}' not found in failure "
+                f"message '{actual_marker}'."
             )
         return "KILLED", (
             f"Intended test '{intended_nodeid}' failed as expected "

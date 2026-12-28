@@ -1589,6 +1589,9 @@ class TestControllerOrchestrationGating:
   hosts: localhost
   gather_facts: true
   become: true
+  vars:
+    agent_worker_enabled: true
+    agent_worker_capability_enabled: true
   tasks:
     - name: Set failing invocation ID
       ansible.builtin.set_fact:
