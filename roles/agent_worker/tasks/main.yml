@@ -150,6 +150,7 @@
   ansible.builtin.command:
     argv:
       - "{{ ansible_playbook_python }}"
+      - -I
       - "{{ role_path }}/files/validate_doctor_report_controller.py"
       - "{{ agent_worker_doctor_schema }}"
     stdin: "{{ agent_worker_doctor_slurp.content | default('') }}"
@@ -168,6 +169,7 @@
   ansible.builtin.command:
     argv:
       - "{{ ansible_playbook_python }}"
+      - -I
       - "{{ role_path }}/files/validate_doctor_freshness_controller.py"
       - "{{ agent_worker_max_clock_skew_seconds | default(5) }}"
       - "{{ agent_worker_report_ttl_seconds }}"
@@ -187,6 +189,7 @@
   ansible.builtin.command:
     argv:
       - "{{ ansible_playbook_python }}"
+      - -I
       - "{{ role_path }}/files/validate_doctor_invocation_controller.py"
       - "{{ agent_worker_invocation_id }}"
     stdin: "{{ agent_worker_doctor_slurp.content | default('') }}"
@@ -205,6 +208,7 @@
   ansible.builtin.command:
     argv:
       - "{{ ansible_playbook_python }}"
+      - -I
       - "{{ role_path }}/files/validate_doctor_identity_controller.py"
       - "{{ agent_worker_expected_hostname }}"
       - "{{ inventory_hostname }}"

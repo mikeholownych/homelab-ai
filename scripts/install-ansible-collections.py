@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Retry transient Galaxy outages while retaining the pinned requirements."""
+from pathlib import Path
 import subprocess
 import sys
 import time
 
 
 def main():
-    command = [".venv/bin/ansible-galaxy", "collection", "install", "--no-cache", "-r", "requirements.yml"]
+    command = [str(Path(sys.executable).parent / "ansible-galaxy"), "collection", "install", "--no-cache", "-r", "requirements.yml"]
     for attempt in range(3):
         try:
             result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

@@ -29,8 +29,10 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.metadata
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -143,8 +145,12 @@ def nodeids_match(a: str, b: str) -> bool:
 
 def run_isolated_process(cmd: list[str], cwd: Path, timeout: int) -> subprocess.CompletedProcess:
     """Reap the entire test process group before restoring its source."""
+    env = os.environ.copy()
+    for name in ("PYTHONPATH", "PYTHONHOME", "PYTEST_ADDOPTS", "PYTEST_PLUGINS"):
+        env.pop(name, None)
+    env["PYTHONNOUSERSITE"] = "1"
     proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            text=True, start_new_session=True)
+                            text=True, start_new_session=True, env=env)
     try:
         stdout, stderr = proc.communicate(timeout=timeout)
         return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
@@ -168,7 +174,39 @@ def require_clean_source(root: Path) -> str:
     )
     if status:
         raise RuntimeError("Qualification requires a clean committed source tree")
-    return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+    revision = subprocess.check_output(
+        ["git", "rev-parse", "--verify", "HEAD^{commit}"], cwd=root, text=True
+    ).strip()
+    status = subprocess.check_output(
+        ["git", "status", "--porcelain=v1", "--untracked-files=all"], cwd=root, text=True
+    )
+    after = subprocess.check_output(
+        ["git", "rev-parse", "--verify", "HEAD^{commit}"], cwd=root, text=True
+    ).strip()
+    if status or revision != after:
+        raise RuntimeError("Qualification requires a clean committed source tree")
+    return revision
+
+
+def dependency_binding(revision: str) -> dict[str, Any]:
+    """Bind the tested tree and the interpreter environment used by all phases."""
+    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError("A full immutable commit ID is required")
+    inputs = {}
+    for path in ("requirements.txt", "requirements-quality.lock", "requirements.yml", "ansible.cfg"):
+        data = subprocess.check_output(["git", "show", f"{revision}:{path}"], cwd=REPO_ROOT)
+        inputs[path] = hashlib.sha256(data).hexdigest()
+    packages = sorted((d.metadata["Name"].lower(), d.version)
+                      for d in importlib.metadata.distributions() if d.metadata["Name"])
+    return {
+        "tree": subprocess.check_output(
+            ["git", "rev-parse", f"{revision}^{{tree}}"], cwd=REPO_ROOT, text=True
+        ).strip(),
+        "inputs": inputs,
+        "python": sys.version,
+        "interpreter_sha256": hashlib.sha256(Path(sys.executable).read_bytes()).hexdigest(),
+        "packages_sha256": hashlib.sha256(json.dumps(packages).encode()).hexdigest(),
+    }
 
 
 def run_pytest_structured(
@@ -325,7 +363,7 @@ CRITICAL_MUTATIONS = {
         "target_file": "roles/agent_worker/files/agent_worker_doctor.py",
         "mutation_type": "remove_schema_validation",
         "test_command": [
-            str(REPO_ROOT / ".venv/bin/python"),
+            sys.executable,
             "-m",
             "pytest",
             "tests/integration/test_agent_worker_integration.py::TestDoctorDirect::test_doctor_schema_validation_rejects_invalid_schema",
@@ -342,7 +380,7 @@ CRITICAL_MUTATIONS = {
         "target_file": "roles/agent_worker/files/agent_worker_doctor.py",
         "mutation_type": "change_freshness_check",
         "test_command": [
-            str(REPO_ROOT / ".venv/bin/python"),
+            sys.executable,
             "-m",
             "pytest",
             "tests/unit/test_agent_worker_doctor.py::FreshnessTests::test_expired_report_is_rejected",
@@ -359,7 +397,7 @@ CRITICAL_MUTATIONS = {
         "target_file": "roles/agent_worker/files/agent_worker_doctor.py",
         "mutation_type": "remove_invocation_id_field",
         "test_command": [
-            str(REPO_ROOT / ".venv/bin/python"),
+            sys.executable,
             "-m",
             "pytest",
             "tests/integration/test_agent_worker_integration.py::TestDoctorDirect::test_doctor_validates_invocation_id",
@@ -376,7 +414,7 @@ CRITICAL_MUTATIONS = {
         "target_file": "roles/agent_worker/files/agent_worker_doctor.py",
         "mutation_type": "remove_staleness_check",
         "test_command": [
-            str(REPO_ROOT / ".venv/bin/python"),
+            sys.executable,
             "-m",
             "pytest",
             "tests/unit/test_agent_worker_doctor.py::FreshnessTests::test_expired_report_is_rejected",
@@ -393,7 +431,7 @@ CRITICAL_MUTATIONS = {
         "target_file": "roles/agent_worker/files/agent_worker_doctor.py",
         "mutation_type": "change_readiness_acceptance",
         "test_command": [
-            str(REPO_ROOT / ".venv/bin/python"),
+            sys.executable,
             "-m",
             "pytest",
             "tests/integration/test_agent_worker_integration.py::TestDoctorDirect::test_doctor_rejects_diagnostic_failure",
@@ -411,7 +449,7 @@ CRITICAL_MUTATIONS = {
         "mutation_type": "change_function",
         "mutation_value": "version_flags_for_tool ssh returns --version instead of -V",
         "test_command": [
-            str(REPO_ROOT / ".venv/bin/python"),
+            sys.executable,
             "-m",
             "pytest",
             "tests/unit/test_agent_worker_doctor.py::ToolVersionTests::test_ssh_uses_minus_v_not_dash_version",
@@ -428,7 +466,7 @@ CRITICAL_MUTATIONS = {
         "target_file": "roles/agent_worker/tasks/main.yml",
         "mutation_type": "remove_fencing",
         "test_command": [
-            str(REPO_ROOT / ".venv/bin/python"),
+            sys.executable,
             "-m",
             "pytest",
             "tests/integration/test_agent_worker_integration.py::TestProtectedOverlappingHosts::test_inference_host_is_rejected",
@@ -445,7 +483,7 @@ CRITICAL_MUTATIONS = {
         "target_file": "roles/agent_worker/tasks/main.yml",
         "mutation_type": "remove_enrollment_optin",
         "test_command": [
-            str(REPO_ROOT / ".venv/bin/python"),
+            sys.executable,
             "-m",
             "pytest",
             "tests/integration/test_agent_worker_integration.py::TestExplicitEnvironment::test_production_environment_is_rejected",
@@ -462,7 +500,7 @@ CRITICAL_MUTATIONS = {
         "target_file": "roles/agent_worker/files/agent_worker_doctor.py",
         "mutation_type": "remove_hostname_check",
         "test_command": [
-            str(REPO_ROOT / ".venv/bin/python"),
+            sys.executable,
             "-m",
             "pytest",
             "tests/integration/test_agent_worker_integration.py::TestDoctorDirect::test_doctor_validates_hostname_identity",
@@ -479,7 +517,7 @@ CRITICAL_MUTATIONS = {
         "target_file": "roles/agent_worker/files/agent_worker_doctor.py",
         "mutation_type": "remove_resource_check",
         "test_command": [
-            str(REPO_ROOT / ".venv/bin/python"),
+            sys.executable,
             "-m",
             "pytest",
             "tests/integration/test_agent_worker_integration.py::TestDoctorDirect::test_doctor_resource_threshold_override_is_negative_readiness",
@@ -496,7 +534,7 @@ CRITICAL_MUTATIONS = {
         "target_file": "roles/agent_worker/files/agent_worker_doctor.py",
         "mutation_type": "mandatory_skip_pass",
         "test_command": [
-            str(REPO_ROOT / ".venv/bin/python"),
+            sys.executable,
             "-m",
             "pytest",
             "tests/unit/test_agent_worker_doctor.py::ReadinessQualificationTests::test_skip_on_mandatory_check_blocks_qualification",
@@ -513,7 +551,7 @@ CRITICAL_MUTATIONS = {
         "target_file": "roles/agent_worker/files/agent_worker_doctor.py",
         "mutation_type": "remove_hostname_check",
         "test_command": [
-            str(REPO_ROOT / ".venv/bin/python"),
+            sys.executable,
             "-m",
             "pytest",
             "tests/integration/test_agent_worker_integration.py::TestDoctorDirect::test_doctor_validates_hostname_identity",
@@ -530,7 +568,7 @@ CRITICAL_MUTATIONS = {
         "target_file": "roles/agent_worker/files/validate_doctor_report_controller.py",
         "mutation_type": "remove_controller_schema_validation",
         "test_command": [
-            str(REPO_ROOT / ".venv/bin/python"),
+            sys.executable,
             "-m",
             "pytest",
             "tests/integration/test_agent_worker_integration.py::TestControllerSchemaValidation::test_controller_rejects_invalid_evidence",
@@ -547,7 +585,7 @@ CRITICAL_MUTATIONS = {
         "target_file": "roles/agent_worker/files/validate_doctor_freshness_controller.py",
         "mutation_type": "remove_controller_freshness_validation",
         "test_command": [
-            str(REPO_ROOT / ".venv/bin/python"),
+            sys.executable,
             "-m",
             "pytest",
             "tests/integration/test_agent_worker_integration.py::TestControllerFreshnessValidation::test_controller_rejects_at_expiration_boundary",
@@ -564,7 +602,7 @@ CRITICAL_MUTATIONS = {
         "target_file": "roles/agent_worker/files/validate_doctor_invocation_controller.py",
         "mutation_type": "remove_controller_invocation_validation",
         "test_command": [
-            str(REPO_ROOT / ".venv/bin/python"),
+            sys.executable,
             "-m",
             "pytest",
             "tests/integration/test_agent_worker_integration.py::TestControllerInvocationValidation::test_controller_rejects_incorrect_invocation_id",
@@ -581,7 +619,7 @@ CRITICAL_MUTATIONS = {
         "target_file": "roles/agent_worker/files/validate_doctor_identity_controller.py",
         "mutation_type": "remove_controller_identity_validation",
         "test_command": [
-            str(REPO_ROOT / ".venv/bin/python"),
+            sys.executable,
             "-m",
             "pytest",
             "tests/integration/test_agent_worker_integration.py::TestControllerIdentityValidation::test_controller_rejects_hostname_mismatch",
@@ -598,7 +636,7 @@ CRITICAL_MUTATIONS = {
         "target_file": "roles/agent_worker/files/validate_doctor_invocation_controller.py",
         "mutation_type": "remove_controller_replay_protection",
         "test_command": [
-            str(REPO_ROOT / ".venv/bin/python"),
+            sys.executable,
             "-m",
             "pytest",
             "tests/integration/test_agent_worker_integration.py::TestControllerReplayProtection::test_controller_rejects_evidence_from_previous_invocation",
@@ -615,7 +653,7 @@ CRITICAL_MUTATIONS = {
         "target_file": "roles/agent_worker/tasks/main.yml",
         "mutation_type": "remove_orchestration_failure_gating",
         "test_command": [
-            str(REPO_ROOT / ".venv/bin/python"),
+            sys.executable,
             "-m",
             "pytest",
             "tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::test_controller_rejects_diagnostic_execution_failure",
@@ -630,7 +668,7 @@ CRITICAL_MUTATIONS = {
         "description": "Bypass schema result in the production role",
         "target_file": "roles/agent_worker/tasks/main.yml",
         "mutation_type": "bypass_schema_orchestration",
-        "test_command": [str(REPO_ROOT / ".venv/bin/python"), "-m", "pytest",
+        "test_command": [sys.executable, "-m", "pytest",
             "tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::test_schema_boundary",
             "-q", "--tb=short"],
         "invariant_marker": "CTL_SCHEMA_ORCHESTRATION",
@@ -641,7 +679,7 @@ CRITICAL_MUTATIONS = {
         "description": "Bypass freshness result in the production role",
         "target_file": "roles/agent_worker/tasks/main.yml",
         "mutation_type": "bypass_freshness_orchestration",
-        "test_command": [str(REPO_ROOT / ".venv/bin/python"), "-m", "pytest",
+        "test_command": [sys.executable, "-m", "pytest",
             "tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::test_freshness_boundary",
             "-q", "--tb=short"],
         "invariant_marker": "CTL_FRESHNESS_ORCHESTRATION",
@@ -652,7 +690,7 @@ CRITICAL_MUTATIONS = {
         "description": "Bypass invocation result in the production role",
         "target_file": "roles/agent_worker/tasks/main.yml",
         "mutation_type": "bypass_invocation_orchestration",
-        "test_command": [str(REPO_ROOT / ".venv/bin/python"), "-m", "pytest",
+        "test_command": [sys.executable, "-m", "pytest",
             "tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::test_invocation_boundary",
             "-q", "--tb=short"],
         "invariant_marker": "CTL_INVOCATION_ORCHESTRATION",
@@ -663,7 +701,7 @@ CRITICAL_MUTATIONS = {
         "description": "Bypass identity result in the production role",
         "target_file": "roles/agent_worker/tasks/main.yml",
         "mutation_type": "bypass_identity_orchestration",
-        "test_command": [str(REPO_ROOT / ".venv/bin/python"), "-m", "pytest",
+        "test_command": [sys.executable, "-m", "pytest",
             "tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::test_identity_boundary",
             "-q", "--tb=short"],
         "invariant_marker": "CTL_IDENTITY_ORCHESTRATION",
@@ -705,13 +743,73 @@ for filename, old, new, test, invariant in _CONTRACT_MUTATIONS:
         "target_file": target,
         "mutation_type": "replace_exact",
         "mutation_value": {"old": old, "new": new},
-        "test_command": [str(REPO_ROOT / ".venv/bin/python"), "-m", "pytest",
+        "test_command": [sys.executable, "-m", "pytest",
                          "tests/unit/test_ec1_contract.py::test_" + test + "_invariant",
                          "-q", "--tb=short"],
         "invariant_marker": invariant,
         "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     }
+
+
+# Behavioural provider and workflow boundaries.
+for name, target, old, new, test, invariant, test_file in [
+    ("provider-identity", "tools/ec1/provider.py",
+     'request["worker_id"] != principal.worker', 'False',
+     "test_provider_identity_invariant", "EC_PROVIDER_IDENTITY", "test_ec1_provider.py"),
+    ("provider-expiry", "tools/ec1/provider.py",
+     'if self.clock() >= grant["expires"]:', 'if False:',
+     "test_provider_lease_invariant", "EC_PROVIDER_EXPIRY", "test_ec1_provider.py"),
+    ("provider-signature", "tools/ec1/provider.py",
+     'trust.key.verify(signature, preimage)', 'pass',
+     "test_provider_receipt_invariant", "EC_PROVIDER_SIGNATURE", "test_ec1_provider.py"),
+    ("provider-session", "tools/ec1/provider.py",
+     'row["owner"] != principal.owner() or row["job"] != job', 'False',
+     "test_provider_session_invariant", "EC_PROVIDER_SESSION", "test_ec1_provider.py"),
+    ("provider-cancel", "tools/ec1/provider.py",
+     'or grant["epoch"] != fence["lease_epoch"]\n                    or not hmac.compare_digest(grant["token"], fence["fencing_token"])', 'or False\n                    or not hmac.compare_digest(grant["token"], fence["fencing_token"])',
+     "test_provider_cancel_fence_invariant", "EC_PROVIDER_CANCEL_FENCE", "test_ec1_provider.py"),
+    ("provider-idempotency", "tools/ec1/provider.py",
+     'if previous["digest"] != fingerprint:', 'if False:',
+     "test_provider_idempotency_invariant", "EC_PROVIDER_IDEMPOTENCY", "test_ec1_provider.py"),
+    ("provider-artifact", "tools/ec1/provider.py",
+     'len(data) != size or sha(data) != digest', 'False',
+     "test_provider_artifact_integrity_invariant", "EC_PROVIDER_ARTIFACT", "test_ec1_provider.py"),
+    ("behavioral-outcome", "tools/ec1/scenarios.py",
+     'if observed != expected:', 'if False:',
+     "test_fixture_outcome_invariant", "EC_BEHAVIORAL_OUTCOME", "test_ec1_provider.py"),
+    ("independent-job", ".github/workflows/fast-gate.yml",
+     '  critical-mutations:\n', '  critical-mutations:\n    needs: [fast]\n',
+     "test_independent_mutation_job_invariant", "CI_INDEPENDENT_MUTATIONS", "test_offline_custody_controls.py"),
+    ("pinned-revision", "scripts/mutation_test.py",
+     'for mutation_id in CRITICAL_MUTATIONS:\n        result = run_mutation_test(mutation_id, revision)', 'for mutation_id in CRITICAL_MUTATIONS:\n        result = run_mutation_test(mutation_id, "b" * 40)',
+     "test_pinned_revision_invariant", "HARNESS_PINNED_REVISION", "test_offline_custody_controls.py"),
+]:
+    CRITICAL_MUTATIONS["CLOSURE-" + name] = {
+        "description": "Production boundary " + invariant, "target_file": target,
+        "mutation_type": "replace_exact", "mutation_value": {"old": old, "new": new},
+        "test_command": [sys.executable, "-m", "pytest", "tests/unit/" + test_file + "::" + test,
+                         "-q", "--tb=short"],
+        "invariant_marker": invariant, "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
+
+
+CRITICAL_MUTATIONS["CTL-controller-interpreter-isolation"] = {
+    "description": "Controller validation must ignore untrusted Python import paths",
+    "target_file": "roles/agent_worker/tasks/main.yml",
+    "mutation_type": "replace_exact",
+    "mutation_value": {
+        "old": '      - -I\n      - "{{ role_path }}/files/validate_doctor_report_controller.py"',
+        "new": '      - "{{ role_path }}/files/validate_doctor_report_controller.py"',
+    },
+    "test_command": [sys.executable, "-m", "pytest",
+        "tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::test_controller_interpreter_isolation",
+        "-q", "--tb=short"],
+    "invariant_marker": "CTL_CONTROLLER_INTERPRETER",
+    "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+    "expected_exit_code": 1,
+}
 
 
 for name, old, new, test, invariant in [
@@ -729,7 +827,7 @@ for name, old, new, test, invariant in [
         "target_file": "scripts/mutation_test.py",
         "mutation_type": "replace_exact",
         "mutation_value": {"old": old, "new": new},
-        "test_command": [str(REPO_ROOT / ".venv/bin/python"), "-m", "pytest",
+        "test_command": [sys.executable, "-m", "pytest",
                          "tests/unit/test_offline_custody_controls.py::" + test, "-q", "--tb=short"],
         "invariant_marker": invariant,
         "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
@@ -760,7 +858,7 @@ for name, old, new, invariant in [
         "target_file": "roles/agent_worker/tasks/main.yml",
         "mutation_type": "replace_exact",
         "mutation_value": {"old": old, "new": new},
-        "test_command": [str(REPO_ROOT / ".venv/bin/python"), "-m", "pytest",
+        "test_command": [sys.executable, "-m", "pytest",
             "tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::test_" + name + "_boundary",
             "-q", "--tb=short"],
         "invariant_marker": invariant,
@@ -783,7 +881,7 @@ for name, old, new, test, invariant in [
         "target_file": "roles/agent_worker/tasks/main.yml",
         "mutation_type": "replace_exact",
         "mutation_value": {"old": old, "new": new},
-        "test_command": [str(REPO_ROOT / ".venv/bin/python"), "-m", "pytest",
+        "test_command": [sys.executable, "-m", "pytest",
             "tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::" + test,
             "-q", "--tb=short"],
         "invariant_marker": invariant,
@@ -801,8 +899,11 @@ class MutationSnapshot:
     cleaned up when the object is closed or garbage collected.
     """
 
-    def __init__(self, repo_root: Path):
+    def __init__(self, repo_root: Path, revision: str | None = None):
         self.root = repo_root
+        self.revision = revision or require_clean_source(repo_root)
+        if not re.fullmatch(r"[0-9a-f]{40}", self.revision):
+            raise ValueError("A full immutable commit ID is required")
         self.tmp_dir: Path | None = None
         self.worktree_dir: Path | None = None
         self.worktree_name: str | None = None
@@ -811,7 +912,7 @@ class MutationSnapshot:
     def __enter__(self) -> "MutationSnapshot":
         import time
 
-        revision = require_clean_source(self.root)
+        revision = self.revision
         self.worktree_name = f"mutation-{os.getpid()}-{int(time.time() * 1000)}"
         self.tmp_dir = Path(tempfile.mkdtemp(prefix="mutation-"))
         self.worktree_dir = self.tmp_dir / self.worktree_name
@@ -832,13 +933,22 @@ class MutationSnapshot:
             timeout=30,
         )
         if result.returncode != 0:
+            shutil.rmtree(self.tmp_dir, ignore_errors=True)
             raise RuntimeError(
                 f"Failed to create git worktree: {result.stderr}"
             )
 
-        # Symlink .venv from REPO_ROOT into the snapshot so that tests can
+        actual = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=self.worktree_dir, text=True
+        ).strip()
+        if actual != revision:
+            self.cleanup()
+            raise RuntimeError("Mutation snapshot revision mismatch")
+
+        # Symlink the configured environment into the snapshot so that tests can
         # find ansible-playbook and other tools installed in the venv.
-        venv_src = REPO_ROOT / ".venv"
+        venv_src = Path(sys.prefix).resolve() if sys.prefix != sys.base_prefix else Path(
+            os.environ.get("AIHOST_VENV_DIR", REPO_ROOT / ".venv")).resolve()
         venv_dst = self.worktree_dir / ".venv"
         if venv_src.exists() and not venv_dst.exists():
             venv_dst.symlink_to(venv_src, target_is_directory=True)
@@ -1427,7 +1537,7 @@ def _validate_mutation_definition(mutation_id: str, mutation: dict[str, Any]) ->
         )
 
 
-def run_mutation_test(mutation_id: str) -> dict[str, Any]:
+def run_mutation_test(mutation_id: str, revision: str | None = None) -> dict[str, Any]:
     """Run a single mutation test in an isolated snapshot.
 
     Follows the Nexus lifecycle: baseline → mutate → run → restore → run.
@@ -1469,7 +1579,9 @@ def run_mutation_test(mutation_id: str) -> dict[str, Any]:
     snapshot: MutationSnapshot | None = None
 
     try:
-        with MutationSnapshot(REPO_ROOT) as snap:
+        revision = revision or require_clean_source(REPO_ROOT)
+        result["source_revision"] = revision
+        with MutationSnapshot(REPO_ROOT, revision) as snap:
             snapshot = snap
 
             # Step 1: Verify baseline passes (unmodified snapshot)
@@ -1564,18 +1676,24 @@ def run_mutation_test(mutation_id: str) -> dict[str, Any]:
 
 def run_all_mutations() -> dict[str, Any]:
     """Run all critical mutations and return summary."""
+    revision = require_clean_source(REPO_ROOT)
+    binding = dependency_binding(revision)
     results: dict[str, Any] = {}
     all_killed = True
 
     for mutation_id in CRITICAL_MUTATIONS:
-        result = run_mutation_test(mutation_id)
+        result = run_mutation_test(mutation_id, revision)
         results[mutation_id] = result
         if not result["mutation_killed"] or result["classification"] != "KILLED":
             all_killed = False
 
-    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip()
+    binding_verified = dependency_binding(revision) == binding
+    if not binding_verified:
+        all_killed = False
     return {
         "source_revision": revision,
+        "dependency_binding": binding,
+        "dependency_binding_verified": binding_verified,
         "test_identities": {key: extract_test_nodeid(value["test_command"])
                             for key, value in CRITICAL_MUTATIONS.items()},
         "total_mutations": len(results),
@@ -1685,7 +1803,7 @@ def self_test() -> dict[str, Any]:
 
     mutation = {
         "test_command": [
-            str(REPO_ROOT / ".venv/bin/python"),
+            sys.executable,
             "-m", "pytest",
             intended,
             "-q", "--tb=short",

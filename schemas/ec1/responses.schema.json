@@ -248,6 +248,10 @@
         },
         "truncated": {
           "type": "boolean"
+        },
+        "artifact_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
         }
       },
       "additionalProperties": false,
@@ -255,22 +259,32 @@
         "content_base64url": [
           "content_digest",
           "total_size_bytes",
-          "truncated"
+          "truncated",
+          "artifact_digest"
         ],
         "content_digest": [
           "content_base64url",
           "total_size_bytes",
-          "truncated"
+          "truncated",
+          "artifact_digest"
         ],
         "total_size_bytes": [
           "content_base64url",
           "content_digest",
-          "truncated"
+          "truncated",
+          "artifact_digest"
         ],
         "truncated": [
           "content_base64url",
           "content_digest",
-          "total_size_bytes"
+          "total_size_bytes",
+          "artifact_digest"
+        ],
+        "artifact_digest": [
+          "content_base64url",
+          "content_digest",
+          "total_size_bytes",
+          "truncated"
         ]
       }
     },

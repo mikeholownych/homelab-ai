@@ -1,0 +1,42 @@
+# Proposed EW-01 lab qualification
+
+Status BLOCKED pending explicit owner authorization. Proposed name
+`ew01-lab-qualification-01` is a placeholder for owner-approved dedicated lab
+inventory. No host is provisioned, enrolled or contacted by this plan.
+
+## Prerequisites
+
+The owner must approve the named host, network boundary, resource budget and
+maintenance window. Ansible from mike-dev must manage all changes. Confirm
+that the host is absent from inference, production, controller, vault and
+ITSM groups. Require explicit lab metadata and both enrollment opt-ins.
+Use an isolated identity and disposable evidence directory. Keep admission
+false and remote routing disabled. Require passing offline gates and a
+separately reviewed exact revision before any live qualification.
+
+## Bounded procedure
+
+1. Review the inventory diff and use `ansible-inventory -i <approved-inventory>
+   --host ew01-lab-qualification-01` to inspect the approved target.
+2. With separate authorization, run `ansible-playbook -i <approved-inventory>
+   playbooks/agent_worker.yml --limit ew01-lab-qualification-01 --check`.
+   Confirm no evidence or qualification is written.
+3. With separate authorization for installation, run the same command without
+   `--check` once. Require the current invocation ID, controller validation,
+   fresh report, correct host and admission disabled.
+4. Repeat once with a deliberately invalid disposable report through an
+   approved isolated test mechanism. Require rejection at the intended
+   controller boundary. Do not change production role code on the host.
+
+Limit scope to one host, one diagnostic at a time, no inference or execution
+jobs, and the role's configured resource checks. Stop on unexpected changes,
+identity mismatch or failed cleanup. Preserve sanitized evidence and report
+negative readiness without granting qualification.
+
+## Rollback and cleanup
+
+Use the reviewed Ansible rollback for only the approved lab host. Remove only
+the run's disposable evidence and installed test files after recording their
+digests. Disable both opt-ins, verify admission remains disabled, and return the
+inventory to its approved state. Decommissioning and any infrastructure
+changes require the owner's separate authorization.

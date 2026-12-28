@@ -58,19 +58,11 @@ jobs:
 
       - name: Verify EPQ-1.0 release integrity and assurance state
         run: |
-          bundle=$(find evidence/releases -mindepth 1 -maxdepth 1 -type d | head -n 1)
-          test -n "$bundle"
-          python scripts/release-bundle.py verify-bundle --bundle "$bundle"
-          python scripts/release-bundle.py verify-release-pin --bundle "$bundle"
           python scripts/verify-release-manifest.py
           python scripts/assurance_case.py validate
           python scripts/assurance_case.py verify
           python scripts/assurance_case.py render-tracker
           git diff --exit-code -- assurance docs/assurance
-
-      - name: Run EPQ-1.0 mutation testing (critical mutation verification)
-        run: |
-          .venv/bin/python scripts/mutation_test.py --run-critical
 
       - name: Run top-level tests without hardware or container harnesses
         env:
@@ -78,6 +70,27 @@ jobs:
         run: |
           pytest tests/test_*.py -q --tb=short -m 'not hardware and not integration and not slow' \
             -k 'not test_docker_users_group_transition_probe_passes'
+
+  critical-mutations:
+    name: Critical mutation qualification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out exact source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - name: Install locked qualification dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --require-hashes -r requirements.txt -r requirements-quality.lock
+      - name: Qualify critical mutations independently of release authorization
+        run: .venv/bin/python scripts/mutation_test.py --run-critical --report "$RUNNER_TEMP/critical.json"
 
   release-candidate:
     name: Release candidate SBOM and provenance

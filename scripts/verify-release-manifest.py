@@ -29,7 +29,7 @@ def sha256_file(path: Path) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
-    parser.add_argument("--bundle", type=Path, help="release bundle directory (default: latest)")
+    parser.add_argument("--bundle", type=Path, help="release bundle directory (default: explicitly bound release)")
     parser.add_argument("--public-key", type=Path, default=None)
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--output", type=Path, help="optional JSON receipt output")
@@ -41,11 +41,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.bundle:
         bundle = args.bundle.resolve()
     else:
-        manifests = sorted((root / "evidence/releases").glob("*/release-manifest.json"))
-        if not manifests:
-            print("verify-release-manifest: no release manifest", file=sys.stderr)
+        try:
+            bundle = ac.latest_manifest(root).parent
+        except ac.AssuranceError as exc:
+            print(str(exc), file=sys.stderr)
             return 1
-        bundle = manifests[-1].parent
+
     errors = rb.verify_bundle_errors(bundle, trust_key, root)
     manifest = json.loads((bundle / "release-manifest.json").read_text(encoding="utf-8"))
     payload_digest = manifest.get("signature", {}).get("signed_payload_sha256")

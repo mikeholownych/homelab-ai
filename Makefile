@@ -1,6 +1,7 @@
 VENV_DIR ?= .venv
 PYTHON_BIN ?= python3
-export PATH := $(CURDIR)/$(VENV_DIR)/bin:$(PATH)
+export AIHOST_VENV_DIR := $(abspath $(VENV_DIR))
+export PATH := $(abspath $(VENV_DIR))/bin:$(PATH)
 VENV_PYTHON := $(VENV_DIR)/bin/python
 PIP := $(VENV_PYTHON) -m pip
 ANSIBLE_PLAYBOOK := $(VENV_DIR)/bin/ansible-playbook
@@ -8,7 +9,7 @@ ANSIBLE_LINT := $(VENV_DIR)/bin/ansible-lint
 ANSIBLE_GALAXY := $(VENV_DIR)/bin/ansible-galaxy
 PYTEST := PYTHONHASHSEED=0 PY_COLORS=0 $(VENV_DIR)/bin/pytest
 YAMLLINT := $(VENV_DIR)/bin/yamllint
-GATEWAY_TEST_PYTHON ?= $(CURDIR)/$(VENV_DIR)-gateway-test/bin/python
+GATEWAY_TEST_PYTHON ?= $(abspath $(VENV_DIR))-gateway-test/bin/python
 GATEWAY_PRODUCTION_PYTHON ?= python3.14
 GITLEAKS ?= gitleaks
 PROMTOOL ?= promtool

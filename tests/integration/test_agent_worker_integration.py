@@ -20,6 +20,7 @@ from scripts.invariant_evidence import InvariantViolation, require
 import json
 import os
 import socket
+import sys
 import subprocess
 import tempfile
 import time
@@ -28,7 +29,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-ANSIBLE_PLAYBOOK = REPO_ROOT / ".venv" / "bin" / "ansible-playbook"
+ANSIBLE_PLAYBOOK = Path(sys.executable).parent / "ansible-playbook"
 DOCTOR_PATH = REPO_ROOT / "roles" / "agent_worker" / "files" / "agent_worker_doctor.py"
 SCHEMA_PATH = REPO_ROOT / "schemas" / "worker-doctor.schema.json"
 
@@ -81,7 +82,7 @@ def _run_playbook(
         overrides.update({
             "agent_worker_doctor_path": str(tmp_path / "installed/doctor.py"),
             "agent_worker_doctor_schema_local": str(tmp_path / "installed/schema.json"),
-            "agent_worker_evidence_dir": str(tmp_path / "evidence"),
+            "agent_worker_evidence_dir": overrides.get("agent_worker_evidence_dir", str(tmp_path / "evidence")),
         })
         (tmp_path / "installed").mkdir()
         cmd.extend(["-e", json.dumps(overrides)])
@@ -1572,7 +1573,8 @@ class TestControllerReplayProtection:
 class TestControllerOrchestrationGating:
     """Execute the production role against disposable local paths."""
 
-    def _run(self, tmp_path, rc, corrupt=False, defect=None, check=False, shared_evidence=None):
+    def _run(self, tmp_path, rc, corrupt=False, defect=None, check=False, shared_evidence=None,
+             polluted_controller=False):
         import shutil
         import socket
 
@@ -1612,11 +1614,25 @@ class TestControllerOrchestrationGating:
                      "content": "{{ {'qualified': agent_worker_qualified, 'admission': agent_worker_admission_enabled} | to_json }}"},
                    "delegate_to": "localhost", "connection": "local", "become": False}]}]
         if check:
-            play[0].pop("post_tasks")
+            play[0]["post_tasks"] = [{
+                "name": "Check that check mode grants no qualification",
+                "ansible.builtin.assert": {"that": [
+                    "not (agent_worker_qualified | default(false) | bool)",
+                    "not (agent_worker_admission_enabled | default(false) | bool)",
+                ]},
+            }]
         pb = tmp_path / "play.yml"
         pb.write_text(json.dumps(play))
         env = os.environ.copy()
         env["ANSIBLE_CONFIG"] = str(REPO_ROOT / "ansible.cfg")
+        if polluted_controller:
+            shadow = tmp_path / "shadow"
+            shadow.mkdir()
+            (shadow / "jsonschema.py").write_text(
+                "class Draft202012Validator:\n"
+                "    def __init__(self, schema): pass\n"
+                "    def iter_errors(self, report): return []\n")
+            env["PYTHONPATH"] = str(shadow) + os.pathsep + env.get("PYTHONPATH", "")
         proc = subprocess.run([str(ANSIBLE_PLAYBOOK), "-i", str(inv), str(pb)] + (["--check"] if check else []),
                               env=env, capture_output=True, text=True, timeout=60)
         return proc, result, evidence
@@ -1713,6 +1729,14 @@ class TestControllerOrchestrationGating:
     def test_schema_boundary(self, tmp_path):
         self._rejects_at_boundary(tmp_path, "schema", "CTL_SCHEMA_ORCHESTRATION")
 
+    def test_controller_interpreter_isolation(self, tmp_path):
+        proc, result, _ = self._run(tmp_path, 0, defect="schema", polluted_controller=True)
+        if proc.returncode == 0 and result.exists():
+            raise InvariantViolation("CTL_CONTROLLER_INTERPRETER")
+        assert proc.returncode == 2, proc.stdout + proc.stderr
+        assert "Controller-side schema validation rc=3" in proc.stdout
+        assert not result.exists()
+
     def test_freshness_boundary(self, tmp_path):
         self._rejects_at_boundary(tmp_path, "freshness", "CTL_FRESHNESS_ORCHESTRATION")
 
@@ -1731,9 +1755,14 @@ class TestControllerOrchestrationGating:
         assert outcome["admission"] is False
 
     def test_check_mode_boundary(self, tmp_path):
-        proc, result, evidence = self._run(tmp_path, 0, check=True)
+        evidence = tmp_path / "evidence"
+        evidence.mkdir()
+        stale = evidence / "doctor-latest.json"
+        original = b'{"qualified":{"qualified":true},"checked_at":"2020-01-01T00:00:00Z"}'
+        stale.write_bytes(original)
+        proc, result, _ = self._run(tmp_path, 0, check=True, shared_evidence=evidence)
         assert proc.returncode == 0, proc.stdout + proc.stderr
-        if (tmp_path / "installed" / "doctor.py").exists():
+        if ((tmp_path / "installed" / "doctor.py").exists()
+                or list(evidence.iterdir()) != [stale] or stale.read_bytes() != original):
             raise InvariantViolation("CTL_CHECK_MODE")
-        assert not evidence.exists()
         assert not result.exists()

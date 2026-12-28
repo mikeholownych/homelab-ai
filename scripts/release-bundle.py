@@ -413,7 +413,7 @@ def build_bundle(args: argparse.Namespace) -> int:
     return 0
 
 
-def verify_bundle_errors(bundle: Path, trust_key: Path, root: Path) -> list[str]:
+def verify_bundle_errors(bundle: Path, trust_key: Path, root: Path, *, historical: bool = False) -> list[str]:
     errors = validate_manifest(load_json(bundle / "release-manifest.json"))
     if errors:
         return errors
@@ -445,35 +445,36 @@ def verify_bundle_errors(bundle: Path, trust_key: Path, root: Path) -> list[str]
             public_key.verify(signature_bytes, payload)
         except (InvalidSignature, ValueError, TypeError):
             errors.append("detached signature verification failed")
-    spec_path = root / "spec/aihost-system.spec.yml"
-    if not spec_path.is_file():
-        errors.append("system spec is missing")
-    else:
-        spec = load_spec(spec_path)
-        # Both digests are release-stable: the circular release-binding field is
-        # normalized to null before hashing so binding a manifest cannot drift it.
-        stable_spec_digest = sha256_bytes(normalized_spec_bytes(spec))
-        if stable_spec_digest != manifest["system_spec"]["sha256"]:
-            errors.append("system spec digest does not match manifest")
-        if stable_spec_digest != manifest["system_spec"]["normalized_sha256"]:
-            errors.append("normalized system spec digest does not match manifest")
-        bound = spec.get("release_binding", {}).get("release_manifest_digest")
-        if bound is not None and bound != manifest["signature"]["signed_payload_sha256"]:
-            errors.append("system spec is bound to a different release manifest")
-        inventory_drift = []
-        for host_name, host in spec.get("hosts", {}).items():
-            if host.get("lifecycle") != "active_production":
-                continue
-            release_id = host.get("gateway", {}).get("release_id")
-            if not release_id or not re.fullmatch(r"[a-z0-9-]+-sha256-[a-f0-9]{64}", release_id):
-                inventory_drift.append(f"{host_name}: invalid gateway release id")
-                continue
-            host_vars = root / f"inventory/production/host_vars/{host_name}.yml"
-            if host_vars.is_file():
-                text = host_vars.read_text(encoding="utf-8")
-                if f"orchestrator_gateway_release_id: {release_id}" not in text:
-                    inventory_drift.append(f"{host_name}: inventory release id drift")
-        errors.extend(inventory_drift)
+    if not historical:
+        spec_path = root / "spec/aihost-system.spec.yml"
+        if not spec_path.is_file():
+            errors.append("system spec is missing")
+        else:
+            spec = load_spec(spec_path)
+            # Both digests are release-stable: the circular release-binding field is
+            # normalized to null before hashing so binding a manifest cannot drift it.
+            stable_spec_digest = sha256_bytes(normalized_spec_bytes(spec))
+            if stable_spec_digest != manifest["system_spec"]["sha256"]:
+                errors.append("system spec digest does not match manifest")
+            if stable_spec_digest != manifest["system_spec"]["normalized_sha256"]:
+                errors.append("normalized system spec digest does not match manifest")
+            bound = spec.get("release_binding", {}).get("release_manifest_digest")
+            if bound != manifest["signature"]["signed_payload_sha256"]:
+                errors.append("system spec is bound to a different release manifest")
+            inventory_drift = []
+            for host_name, host in spec.get("hosts", {}).items():
+                if host.get("lifecycle") != "active_production":
+                    continue
+                release_id = host.get("gateway", {}).get("release_id")
+                if not release_id or not re.fullmatch(r"[a-z0-9-]+-sha256-[a-f0-9]{64}", release_id):
+                    inventory_drift.append(f"{host_name}: invalid gateway release id")
+                    continue
+                host_vars = root / f"inventory/production/host_vars/{host_name}.yml"
+                if host_vars.is_file():
+                    text = host_vars.read_text(encoding="utf-8")
+                    if f"orchestrator_gateway_release_id: {release_id}" not in text:
+                        inventory_drift.append(f"{host_name}: inventory release id drift")
+            errors.extend(inventory_drift)
     sbom_path = bundle / manifest["sbom"]["path"]
     if not sbom_path.is_file():
         errors.append("SBOM file is missing")
@@ -482,7 +483,7 @@ def verify_bundle_errors(bundle: Path, trust_key: Path, root: Path) -> list[str]
     if sha256_bytes(canonical_json(load_json(bundle / "attestations.json"))) != canonical_attestation_digest(manifest):
         errors.append("attestation index does not match manifest")
     subject_digests = {subject["sha256"] for subject in manifest["subjects"]}
-    for subject in manifest["subjects"]:
+    for subject in ([] if historical else manifest["subjects"]):
         if subject["kind"] not in LOCAL_KINDS:
             continue
         path = root / subject["path_or_ref"]
@@ -515,6 +516,23 @@ def verify_bundle(args: argparse.Namespace) -> int:
         print("\n".join(errors), file=sys.stderr)
     else:
         print("verify-bundle: OK")
+    return 1 if errors else 0
+
+
+def verify_historical(args: argparse.Namespace) -> int:
+    """Verify archived bundle bytes and signature under the explicitly trusted key.
+
+    This grants no current artifact, release or deployment authorization.
+    """
+    errors = verify_bundle_errors(Path(args.bundle).resolve(), Path(args.public_key),
+                                  ROOT if args.root is None else Path(args.root).resolve(),
+                                  historical=True)
+    if args.json:
+        print(json.dumps({"authentic": not errors, "deployment_eligible": False, "errors": errors}, sort_keys=True))
+    elif errors:
+        print("\n".join(errors), file=sys.stderr)
+    else:
+        print("verify-historical: authentic; deployment eligibility not established")
     return 1 if errors else 0
 
 
@@ -577,6 +595,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     for name, func, help_text in (
         ("verify-bundle", verify_bundle, "verify schema, signature, SBOM and subjects"),
+        ("verify-historical", verify_historical, "verify archived bundle bytes without deployment authorization"),
         ("verify-target", verify_target, "verify bundle plus observed deployed artifact digests"),
         ("verify-release-pin", verify_release_pin, "verify the system spec release binding"),
     ):

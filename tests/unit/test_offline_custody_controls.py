@@ -23,7 +23,7 @@ def test_cleanup_failure_cannot_be_killed(tmp_path, monkeypatch):
         path = tmp_path
         attempts = 0
 
-        def __init__(self, root):
+        def __init__(self, root, revision=None):
             pass
 
         def __enter__(self):
@@ -118,3 +118,45 @@ def test_error_lifecycle_invariant():
     require(not mt.lifecycle_qualified(result), "HARNESS_LIFECYCLE")
     result.update(classification="KILLED")
     assert mt.lifecycle_qualified(result)
+
+
+def test_independent_mutation_job_invariant():
+    import yaml
+    workflow = yaml.load((ROOT / ".github/workflows/fast-gate.yml").read_text(), Loader=yaml.BaseLoader)
+    jobs = workflow["jobs"]
+    critical = jobs["critical-mutations"]
+    # A dependency on the EPQ-containing fast job would skip critical testing
+    # after its failure. Both EPQ and mutation jobs remain required separately.
+    require(not critical.get("needs") and not critical.get("if")
+            and any("--run-critical" in s.get("run", "") for s in critical["steps"]),
+            "CI_INDEPENDENT_MUTATIONS")
+    require(any("assurance_case.py verify" in s.get("run", "") for s in jobs["fast"]["steps"]),
+            "CI_EPQ_REQUIRED")
+
+
+def test_pinned_revision_invariant(monkeypatch):
+    calls = []
+    revision = "a" * 40
+    monkeypatch.setattr(mt, "require_clean_source", lambda root: revision)
+    monkeypatch.setattr(mt, "dependency_binding", lambda rev: {"revision": rev})
+    def run(mid, rev):
+        calls.append(rev)
+        return {"mutation_killed": True, "classification": "KILLED"}
+    monkeypatch.setattr(mt, "run_mutation_test", run)
+    result = mt.run_all_mutations()
+    require(calls == [revision] * len(mt.CRITICAL_MUTATIONS)
+            and result["source_revision"] == revision, "HARNESS_PINNED_REVISION")
+
+
+def test_virtual_environment_galaxy(tmp_path):
+    env = tmp_path / "alternative-venv"
+    subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(env)], check=True)
+    executable = env / "bin/ansible-galaxy"
+    marker = tmp_path / "arguments"
+    executable.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{marker}"\nexit 0\n')
+    executable.chmod(0o755)
+    command = [str(env / "bin/python"), str(ROOT / "scripts/install-ansible-collections.py")]
+    assert subprocess.run(command, cwd=ROOT).returncode == 0
+    assert marker.read_text().splitlines() == ["collection", "install", "--no-cache", "-r", "requirements.yml"]
+    executable.write_text("#!/bin/sh\necho 'invalid dependency'\nexit 2\n")
+    assert subprocess.run(command, cwd=ROOT).returncode == 2
