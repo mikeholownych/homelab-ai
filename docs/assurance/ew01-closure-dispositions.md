@@ -49,3 +49,23 @@ The loopback HTTPS adapter exercises synthetic submissions with disposable
 mutual TLS and controller-owned certificate identity mapping. Its test is
 separate from receipt signature verification. Other transport operations and
 live interoperability remain unqualified.
+
+## Additional independent CI and snapshot review
+
+The CI review identified job-level skip conditions and filtered pull-request
+triggers that could preserve the checked steps while skipping qualification.
+The workflow guards now reject these conditions and failure masking, with
+separate critical mutations. External required-check enforcement is still
+necessary because workflow and test files can be edited together.
+
+The 71e98a66 catalogue run found one surviving source-cleanliness mutation
+and one detached-cleanup error. The source mutation had removed a redundant
+check, leaving a second check active. The shared check now has a single
+enforcement point. The detached-child test inherited output pipes and timed
+out when subreaper protection was removed. The test now adopts and reaps an
+escaped child and closes its output pipes. The intended behavioural assertion
+then detects the mutation. A separate review found hidden Git index flags
+could conceal changed tracked files. Qualification now rejects
+assume-unchanged and skip-worktree entries, with a targeted regression and
+mutation. The initial failed catalogue is retained in
+`assurance/evidence/ew01-critical-71e9-incomplete.json`.

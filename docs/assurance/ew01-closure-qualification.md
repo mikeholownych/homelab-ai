@@ -5,8 +5,10 @@
 The PR head branch is `feat/agent-execution-ew01-remediation`. The local
 review branch was `ew01-remediation-review`. The starting PR revision was
 `49dfec6ba4cdb94760020d1d9845c4c67ea3f884`. The source qualification
-revision is `71e98a6694cd220457ddb4ceb000b329f5f93353`. Subsequent
-evidence and documentation commits do not change the tested implementation.
+revision for the complete critical catalogue is
+`44aa2f0311d5ef8c8514d39445b03d40957782c8`. Subsequent evidence and
+documentation commits do not change the tested implementation. The source
+checks and EPQ requalification below identify their earlier exact revision.
 The hosted PR merge candidate must be qualified separately.
 
 No infrastructure, execution admission, routing, certificate, signing
@@ -113,3 +115,37 @@ eligibility are separate decisions.
 | EPQ-10 | `c0a0dc5ddc041abef925e0da1a0e25d4c1162571e4a2e3a17d0bf45cb923f0ce` | `b4f5ba89b2619930703a3e832a48155e22ce6c877715a15fbf72cc9d6f80447e` | `ed344e806e5be890cfe07467ee9223beed7dca9c5dc6f2eed0b0de9dccac87df` | `a91cbe1bb4988d6bec363f7ea08cfec64d184c536a85f7d94d0e834da19a06e6` |
 | EPQ-13 | `64694a95c2da230e141a312f11c26649e0486ae2cb0e756341aff917e23adfc7` | `eea0e6679b22d3aea2e655e622a487b4b2df2e3be84f39141735444de9437902` | `5e1eee600c0446e14dc19d051ba0df0f0caa0212b915e7ec6bdca92f826c6138` | `232f6cc8286365ef68d45f30bd740936c57d2c89d02ce5f37b94553985da64d5` |
 | EPQ-16 | `cd686ab99db27bf4df467e84345ae69f95adc45ffd2c68bbc069f3abbfd846ff` | `17734acca1fdd8f190ca5bb92b07d6eab44d377c21147116bc4db76868b130af` | `f19adeca67b3f18beb5cfde3d232ab29f282964d38e6b48fd9987546f284ea15` | `e83908f05cba5de728ae40d826bc8989010783b3b17d7381e1c7947fef0269c4` |
+
+## Critical catalogue and verification results
+
+The full catalogue at 44aa2f03 killed 74/74 mutations. Every result had a
+passing baseline, the intended structured behavioural failure, verified
+restoration and snapshot cleanup. The dependency binding was verified.
+The full classifications and exact test identities are in
+`assurance/evidence/ew01-critical-44aa.json`. Its original report digest and
+per-stream digests identify the unabridged output. The harness self-test
+passed and is recorded in `assurance/evidence/ew01-harness-self-test-44aa.json`.
+The failed 71e98a66 run remains recorded for comparison.
+
+| Command | Result |
+|---|---|
+| `.venv/bin/python scripts/mutation_test.py --self-test` | PASS |
+| `.venv/bin/python scripts/mutation_test.py --run-critical --report <report>` | PASS, 74 KILLED |
+| `.venv/bin/python -m pytest tests/integration/test_agent_worker_integration.py -q --tb=short` | PASS, 67 tests |
+| `.venv/bin/ansible-lint .` | PASS, 976 files processed |
+| `.venv/bin/yamllint .` | PASS |
+| `ansible-playbook --syntax-check` for each Makefile playbook | PASS, 23 playbooks |
+| `.venv/bin/python -O tools/ec1/qualify.py` | PASS |
+| `.venv/bin/python -O tools/ec1/manifest.py --check` | PASS |
+| `node --experimental-strip-types tools/ec1/canonical.ts tools/ec1/vectors.json tools/ec1/receipt-vector.json` | PASS |
+| `.venv/bin/python scripts/assurance_case.py verify` | PASS after evidence refresh, 10/16 |
+| `.venv/bin/python scripts/assurance_case.py gate` | FAIL, 10/16 |
+| `.venv/bin/python scripts/verify-release-manifest.py` | FAIL, 10/16 |
+
+Exact individual source commands and outputs at 71e98a66 are in
+`assurance/evidence/ew01-source-checks-71e9.json`. The pre-refresh EPQ
+verification and assurance test failures are preserved there. The post-refresh
+assurance test passed 8/8. Integration, lint and syntax results and their tested
+revisions are in `assurance/evidence/ew01-integration-lint-results.json`.
+The later changes to the mutation harness do not alter the role, contract,
+release artifacts or linted YAML.
