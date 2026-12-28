@@ -208,7 +208,12 @@ def run_pytest_structured(
                     error = testcase.find("error")
                     skipped = testcase.find("skipped")
 
-                    if failure is not None:
+                    if error is not None:
+                        outcome = "error"
+                        setup_ok = False
+                        teardown_ok = False
+                        failure_message = error.get("message", "")
+                    elif failure is not None:
                         outcome = "failed"
                         failure_message = failure.get("message")
                         failure_type = failure.get("type")
@@ -593,7 +598,7 @@ CRITICAL_MUTATIONS = {
             "--tb=short",
         ],
         "invariant_marker": "CTL06_DIAGNOSTIC_RC_REJECTED",
-        "expected_failure_type": "InvariantViolation",
+        "expected_failure_type": "test_agent_worker_integration.InvariantViolation",
         "expected_exit_code": 1,
     },
 }
@@ -1075,7 +1080,7 @@ def is_healthy(outcome: PytestOutcome, intended_nodeid: str | None) -> bool:
     """
     if outcome.exit_code != 0:
         return False
-    if outcome.interrupted or outcome.usage_error or outcome.internal_error:
+    if outcome.interrupted or outcome.usage_error or outcome.internal_error or outcome.no_tests_collected:
         return False
     if not outcome.collection_ok or not outcome.setup_ok or not outcome.teardown_ok:
         return False
@@ -1135,7 +1140,7 @@ def classify_result(
         )
 
     # 2. Mutant timeout or interruption → BLOCKED.
-    if mutant_outcome.interrupted:
+    if mutant_outcome.interrupted or mutant_outcome.usage_error or mutant_outcome.internal_error or mutant_outcome.no_tests_collected:
         return "BLOCKED", (
             f"Mutant run interrupted (rc={mutant_outcome.exit_code}); "
             "incomplete execution evidence."
@@ -1177,7 +1182,7 @@ def classify_result(
         )
 
     # 6. KILLED requires exact failure attribution.
-    failures = [t for t in mutant_outcome.tests if t.outcome == "failed"]
+    failures = [t for t in mutant_outcome.tests if t.outcome in ("failed", "error")]
     if (
         mutant_outcome.exit_code == expected_exit
         and len(failures) == 1
@@ -1186,6 +1191,8 @@ def classify_result(
         failure = failures[0]
         target = target_events[0]
         # Failure must be on the intended test node.
+        if failure.setup_error or failure.teardown_error or failure.outcome != "failed":
+            return "ERROR", "Failure occurred outside the behavioural phase."
         if not nodeids_match(failure.nodeid, intended_nodeid):
             return "ERROR", (
                 f"Failure on '{failure.nodeid}' is not the intended "
