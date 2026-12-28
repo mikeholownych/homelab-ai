@@ -27,7 +27,7 @@
     },
     {
       "path": "docs/specs/ec-1-protocol.md",
-      "sha256": "2792811284141120573c5f4f6968d97a37769b3a225b197ea01bb165744281ed"
+      "sha256": "3e6c01bbddd6b83f87c166792cc303ba94e91ab2a174e2ec96bbf9b5f82becf6"
     },
     {
       "path": "schemas/ec1/artifact-receipt.schema.json",
@@ -111,7 +111,7 @@
     },
     {
       "path": "schemas/ec1/protocol-envelope.schema.json",
-      "sha256": "b7d683c9005d29b932706c8fef9630ce3e4843149c4d7fe95bc99d1d891e7d60"
+      "sha256": "1d11d2ebf70c026ab49898d9c76f6698d03451c858a5eb1d4d0dc060d1294ff3"
     },
     {
       "path": "schemas/ec1/query-status.schema.json",
@@ -139,7 +139,7 @@
     },
     {
       "path": "tools/ec1/qualify.py",
-      "sha256": "5ce65aab63e548879cda90c989bf3d72f701a148c311d0aa01a5bde70777bdc9"
+      "sha256": "135bd8bd9f003243f15bfac962a038dda448422e0f98d441db4819efd45d6bf5"
     },
     {
       "path": "tools/ec1/receipt-vector.json",
@@ -154,5 +154,5 @@
       "sha256": "e46536771f49709baf98daed48debb402892be9b95055dd5584a34166db19e5e"
     }
   ],
-  "digest": "sha256:27f3816969945168ce8d0ba9ec7c1fdb75df4024fdd4876e3134f5a03b11ff3d"
+  "digest": "sha256:d18c91102b0da7526c9ab67d907e12a108cdd9a23532292c6f299bc6bad3f526"
 }

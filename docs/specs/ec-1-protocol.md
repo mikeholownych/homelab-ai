@@ -19,7 +19,9 @@ before parsing or execution. Never expose management credentials to jobs.
 
 The operation mapping in tools/ec1/qualify.py is authoritative for requests.
 Each request is validated with JSON Schema 2020-12 and date-time format checks.
-The envelope fields are composed by the operation schemas. The artifact and
+Validate the common header against protocol-envelope.schema.json and the full
+request against its closed operation schema. The header operation enum must
+equal the request mapping. Responses and events have separate schemas. The artifact and
 receipt schemas describe bounded references and verification requests.
 A write to a read-only target is denied. An artifact reference is scoped to
 the authenticated session and job. Verify its size and SHA-256 before use.

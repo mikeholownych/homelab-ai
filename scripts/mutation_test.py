@@ -656,6 +656,8 @@ _CONTRACT_MUTATIONS = [
     ("../schemas/ec1/submit-job.schema.json", '\n  "additionalProperties": false\n}', '\n  "additionalProperties": true\n}', "unknown_security", "EC_UNKNOWN_FIELD"),
     ("../schemas/ec1/submit-job.schema.json", '"max_pids": {\n          "type": "integer",\n          "minimum": 1', '"max_pids": {\n          "type": "integer",\n          "minimum": 0', "constraint", "EC_LIMIT_BOUND"),
     ("qualify.py", '"submit_job": "submit-job"', '"submit_job": "query-status"', "mapping", "EC_MAPPING"),
+    ("../schemas/ec1/protocol-envelope.schema.json", '"write_artifact", "verify_receipt"',
+     '"write_artifact", "fetch_receipt"', "envelope_mapping", "EC_ENVELOPE_MAPPING"),
     ("../schemas/ec1/fixtures/replayed_lease.json", '"category": "replayed_lease"', '"category": "expired_lease"', "scenarios", "EC_REPLAY_SCENARIO"),
     ("rules.py", "if supplied_identity != bound_identity:", "if False:", "cancellation_fence", "EC_CANCEL_FENCE"),
     ("rules.py", "now < expires_at", "now <= expires_at", "lease", "EC_LEASE_FENCE"),

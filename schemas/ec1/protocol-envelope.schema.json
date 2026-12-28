@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.aihost.local/ec1/protocol/1.0.0",
-  "title": "EC-1 Protocol Message Schemas",
-  "description": "Versioned request, response, event, and receipt schemas for the EC-1 agent execution interoperability contract. All digests are SHA-256. All timestamps are ISO-8601 UTC.",
+  "title": "EC-1 Request Envelope",
+  "description": "Common request header. Validate the complete request against its operation schema as well. Responses and events use their own schemas.",
   "type": "object",
   "required": ["protocol_version", "message_type", "message_id", "timestamp"],
   "properties": {
     "protocol_version": { "type": "string", "const": "1.0.0" },
-    "message_type": { "type": "string", "enum": ["discover_capabilities", "submit_job", "query_status", "cancel_job", "fetch_artifact", "fetch_receipt", "error"] },
+    "message_type": { "type": "string", "enum": ["discover_capabilities", "submit_job", "query_status", "cancel_job", "fetch_artifact", "write_artifact", "verify_receipt"] },
     "message_id": { "type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9_-]{1,128}$" },
     "timestamp": { "type": "string", "format": "date-time" },
     "invocation_id": { "type": "string", "minLength": 1 },

@@ -38,6 +38,9 @@ def qualify():
         Draft202012Validator.check_schema(load(path))
     count = 0
     categories = set()
+    envelope = schema("protocol-envelope")
+    assert set(envelope["properties"]["message_type"]["enum"]) == set(MAP)
+    header_validator = Draft202012Validator(envelope, format_checker=FormatChecker())
     for path in sorted((BASE / "fixtures").glob("*.json")):
         fixture = load(path)
         Draft202012Validator(schema("conformance-fixture")).validate(fixture)
@@ -46,10 +49,14 @@ def qualify():
             for item in [step] + ([step["follow_up"]] if "follow_up" in step else []):
                 op, request = item["operation"], item["request"]
                 errors = validate_request(op, request)
+                header = {k: v for k, v in request.items() if k in envelope["properties"]}
+                header_errors = list(header_validator.iter_errors(header))
                 if fixture["category"] == "incompatibility":
                     assert len(errors) == 1 and errors[0].validator == "const" and list(errors[0].path) == ["protocol_version"], errors
+                    assert len(header_errors) == 1 and list(header_errors[0].path) == ["protocol_version"]
                 else:
                     assert not errors, (path, op, [e.message for e in errors])
+                    assert not header_errors, (path, op, [e.message for e in header_errors])
                 assert request["request_digest"] == request_digest(request), (path, op)
                 if op == "submit_job":
                     assert request["candidate_manifest"]["manifest_digest"] == manifest_digest(request["candidate_manifest"])

@@ -113,6 +113,11 @@ def test_mapping_invariant():
             "EC_MAPPING")
 
 
+def test_envelope_mapping_invariant():
+    require(set(schema("protocol-envelope")["properties"]["message_type"]["enum"]) == set(MAP),
+            "EC_ENVELOPE_MAPPING")
+
+
 def test_scenarios_invariant():
     categories = {json.loads(p.read_text())["category"] for p in (ROOT / "schemas/ec1/fixtures").glob("*.json")}
     require("replayed_lease" in categories, "EC_REPLAY_SCENARIO")
