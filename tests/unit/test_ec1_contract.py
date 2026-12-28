@@ -51,7 +51,7 @@ def test_mandatory_operations():
     assert set(MAP) == {"discover_capabilities", "submit_job", "query_status", "cancel_job",
                         "fetch_artifact", "write_artifact", "verify_receipt"}
     required = {"incompatibility", "unauthorized", "stale_capability", "expired_lease",
-                "replayed_lease", "same_key_duplicate", "changed_key_payload", "lost_submit_reply",
+                "replayed_lease", "stale_lease_epoch", "same_key_duplicate", "changed_key_payload", "lost_submit_reply",
                 "worker_restart_mid_job", "cancel_race", "output_truncation", "receipt_tamper",
                 "wrong_candidate_or_policy", "read_only_violation", "cross_session_artifact_isolation"}
     found = {json.loads(p.read_text())["category"] for p in (ROOT / "schemas/ec1/fixtures").glob("*.json")}
@@ -176,3 +176,15 @@ def test_artifact_integrity_invariant():
             and not artifact_current("s", "s", "j", "j", data + b"x", len(data), checksum)
             and not artifact_current("s", "s", "j", "j", data, len(data) + 1, checksum),
             "EC_ARTIFACT_INTEGRITY")
+
+
+def test_stale_epoch_invariant():
+    require(not lease_current(9, 10, 1, 2), "EC_STALE_EPOCH")
+
+
+def test_artifact_token_invariant():
+    fixture = json.loads((ROOT / "schemas/ec1/fixtures/output_truncation.json").read_text())
+    request = fixture["operation_sequence"][0]["request"]
+    require(not validate_request("fetch_artifact", request)
+            and bool(validate_request("fetch_artifact", {k: v for k, v in request.items() if k != "transfer_token"})),
+            "EC_ARTIFACT_TOKEN")

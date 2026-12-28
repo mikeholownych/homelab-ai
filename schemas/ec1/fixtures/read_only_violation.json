@@ -25,7 +25,10 @@
         "read_only": true,
         "message_id": "ec1-fx-013-read_only_violation-write_artifact",
         "timestamp": "2026-12-27T12:00:00Z",
-        "request_digest": "sha256:ca0d057c2a957720a0c7d23996ed60796944cb3b23c64aa8f50ea9d9398594dc"
+        "request_digest": "sha256:45c02a9dbc630d8f0e3afe6ccf742baf10eddca100b86f679229717fe1a8bee8",
+        "content_base64url": "Zml4dHVyZQ",
+        "content_digest": "sha256:f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+        "size_bytes": 7
       },
       "expected_response": {
         "status": "rejected",

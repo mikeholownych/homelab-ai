@@ -24,10 +24,11 @@
         "client_scope": "workload",
         "job_id": "job-isolation-001",
         "session_id": "session-B",
-        "artifact_owner_session": "session-A",
         "message_id": "ec1-fx-014-cross_session_artifact_isolation-fetch_artifact",
         "timestamp": "2026-12-27T12:00:00Z",
-        "request_digest": "sha256:efff7e24531bbe16345fc968e76bca7902253be57fa0391646e5b8edd0b85574"
+        "request_digest": "sha256:3a2109e3bf20aa5782cd39a3d758fef4c13eb7d88e2f19d7412e474b767bae7c",
+        "artifact_id": "fixture-artifact-001",
+        "transfer_token": "fixture-opaque-token"
       },
       "expected_response": {
         "status": "rejected",

@@ -29,3 +29,11 @@ The incompatibility fixture intentionally sends an unsupported protocol version.
 | Immutable agreement | Confirmed absent. Manifest is a proposal pending independent verification of identical bytes by Nexus | `tools/ec1/contract-manifest.json`, `tools/ec1/manifest.py --check` |
 
 These checks qualify specifications, schemas and fixtures. Provider runtime behavior, live interoperability and publication remain unqualified.
+
+The subsequent Nexus reconciliation at PR 1681 head
+`4bf3fa47fde1c3c605964aca08b1f55bf8af2604` was checked against the provider
+proposal. The follow-up adds a distinct stale-epoch fixture, requires issued
+artifact IDs and transfer tokens on fetch, binds bounded write content to
+its digest and size, and specifies authenticated durable receipt association.
+The earlier proposal digest is superseded. Independent re-verification and
+joint agreement remain pending.

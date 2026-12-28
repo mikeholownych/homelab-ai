@@ -27,11 +27,11 @@
     },
     {
       "path": "docs/specs/ec-1-protocol.md",
-      "sha256": "467887be16cfc5274d577e3ae5fe9ebc477564263978e9f2a5fe9590cc7600cf"
+      "sha256": "0909af2af20fd8a24ef6004ebc473a46810749517953369d7ac442dd9b999b61"
     },
     {
       "path": "schemas/ec1/artifact-receipt.schema.json",
-      "sha256": "5176cecef3b953e1e53defe9812fa1585bfa41c7969f6ae2d828e8cc3d73eb64"
+      "sha256": "c63f05e88e20d5e4047642c7a84c82afa7567e95e49b06ff389d345397c213da"
     },
     {
       "path": "schemas/ec1/cancel-job.schema.json",
@@ -39,7 +39,7 @@
     },
     {
       "path": "schemas/ec1/conformance-fixture.schema.json",
-      "sha256": "3c13962a8dcefbd9cb068b900b53781ba919eb369a1ee8b6f408a2e95b256e76"
+      "sha256": "cfd0ac9d2b37826d89d9917a0693630d5d74dda41d7cd1f067a76e07108466af"
     },
     {
       "path": "schemas/ec1/discover-capabilities.schema.json",
@@ -67,7 +67,7 @@
     },
     {
       "path": "schemas/ec1/fixtures/cross_session_artifact_isolation.json",
-      "sha256": "fc655dc9e6bde7a7406cead95c5180a33725504ce6af5c83fabbdeb5d31e42b0"
+      "sha256": "d635e3ce4ea37a654cd122035b8b1d04e3caa622603a0d1d7fbf8ad9d1a35d16"
     },
     {
       "path": "schemas/ec1/fixtures/expired_lease.json",
@@ -79,11 +79,11 @@
     },
     {
       "path": "schemas/ec1/fixtures/output_truncation.json",
-      "sha256": "e7e8ceb00237983b19b40d09228d9177bdb643425167a59b2e416f048beef7dd"
+      "sha256": "515040a0e8d9bb1575b0d3618839a8d0709578cac2189a359268e885981dfbcf"
     },
     {
       "path": "schemas/ec1/fixtures/read_only_violation.json",
-      "sha256": "eba94020d4f6f49074eeb747783cfd67fae0cadcc9399eed855960df28e30229"
+      "sha256": "c0dea943a86a5dcd372d19e89ad62ba05039f195abc6c878064c63b495641f6f"
     },
     {
       "path": "schemas/ec1/fixtures/receipt_tamper.json",
@@ -100,6 +100,10 @@
     {
       "path": "schemas/ec1/fixtures/stale_capability.json",
       "sha256": "26b2f9433da5f1e3169899311297d5f04ba6fb3109814660f1be86c797c8e1f5"
+    },
+    {
+      "path": "schemas/ec1/fixtures/stale_lease_epoch.json",
+      "sha256": "381251751777694e74fc2281d9374617a67095a53756edefad6ffb6b06af737b"
     },
     {
       "path": "schemas/ec1/fixtures/worker_restart_mid_job.json",
@@ -139,7 +143,7 @@
     },
     {
       "path": "tools/ec1/qualify.py",
-      "sha256": "e71c9881aa18fc70d5735ae4001c4bf4b06725b3e6f89cdca485dc13f5525c4f"
+      "sha256": "bc018fda468b894ebc8cc471ce43f72e9f2acc317ae5f1874c44a554ccf8ca44"
     },
     {
       "path": "tools/ec1/receipt-vector.json",
@@ -154,5 +158,5 @@
       "sha256": "e46536771f49709baf98daed48debb402892be9b95055dd5584a34166db19e5e"
     }
   ],
-  "digest": "sha256:edf5797b8583e8631e8ade2ec2b718ebf991b3754de1b1451fa284c828cab6f2"
+  "digest": "sha256:2d26fa4823eba15daba3852cde0f725f3a7d8ee9414e89872051405074e7aa0a"
 }

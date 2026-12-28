@@ -41,7 +41,8 @@
         "receipt_tamper",
         "wrong_candidate_or_policy",
         "read_only_violation",
-        "cross_session_artifact_isolation"
+        "cross_session_artifact_isolation",
+        "stale_lease_epoch"
       ]
     },
     "worker_profile": {

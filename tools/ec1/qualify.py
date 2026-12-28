@@ -92,6 +92,25 @@ def qualify():
                     require(not errors, (path, op, [e.message for e in errors]))
                     require(not header_errors, (path, op, [e.message for e in header_errors]))
                 require(request['request_digest'] == request_digest(request), (path, op))
+                if op == "write_artifact":
+                    import base64
+                    import hashlib
+                    encoded = request["content_base64url"]
+                    content = base64.b64decode(encoded + "=" * (-len(encoded) % 4),
+                                               altchars=b"-_", validate=True)
+                    require(base64.urlsafe_b64encode(content).decode().rstrip("=") == encoded
+                            and len(content) == request["size_bytes"]
+                            and "sha256:" + hashlib.sha256(content).hexdigest() == request["content_digest"],
+                            "artifact content binding")
+                if fixture["category"] == "stale_lease_epoch":
+                    state = fixture["initial_state"]
+                    require(not state["lease_expired"] and not state["lease_consumed"]
+                            and request["admission_fence"]["lease_epoch"] < state["current_lease_epoch"],
+                            "stale epoch must be independent of expiry and consumption")
+                if fixture["category"] == "replayed_lease":
+                    state = fixture["initial_state"]
+                    require(not state["lease_expired"] and state["lease_consumed"],
+                            "consumed fence must be unexpired")
                 if op == "submit_job":
                     require(request['candidate_manifest']['manifest_digest'] == manifest_digest(request['candidate_manifest']), 'check at line 96')
                     previous = fixture["initial_state"].get("previous_submission")

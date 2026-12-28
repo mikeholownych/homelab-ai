@@ -26,7 +26,15 @@ equal the request mapping. Responses and events have separate schemas. The artif
 receipt schemas describe bounded references and verification requests.
 A write to a read-only target is denied. An artifact reference is scoped to
 the authenticated session and job. Verify its size and SHA-256 before use.
-Transfer tokens are scoped, expiring capabilities and must not be logged.
+A fetch request presents the issued artifact_id and opaque transfer_token
+in the JSON body over mutually authenticated HTTPS. Never place tokens in URLs
+or logs. The controller resolves the token to its issued artifact, authenticated
+client, tenant, trust domain, session, worker, job, size and expiry. Reject
+mismatches and expired tokens before returning bytes. A caller-supplied
+session_id cannot establish ownership. Writes carry bounded unpadded base64url
+content, its byte count and SHA-256 digest. Verify all three before any write
+and enforce the effective read-only policy. No filesystem path may escape the
+authorized artifact root.
 For fetch_artifact, write_artifact and verify_receipt select
 artifact-receipt.schema.json#/$defs/<operation> for full validation.
 Response definitions are in responses.schema.json. Event records are in
@@ -81,7 +89,10 @@ and trust domain. Reject unknown, revoked, expired or out-of-scope keys.
 Validate observation and execution timestamps with bounded clock skew.
 Retain historical public keys with their validity intervals for historical
 verification. Verify signature, digest, limits, candidate and fence binding
-before trusting a receipt. Key revocation invalidates affected receipts.
+before trusting a receipt. Resolve job_id through the authenticated durable job
+record and verify worker, tenant, trust domain, attempt, policy and fence
+association against the approved admission. Reject an absent or ambiguous
+association. Key revocation invalidates affected receipts.
 
 ## Inventory and publication
 

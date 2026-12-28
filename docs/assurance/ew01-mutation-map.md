@@ -38,6 +38,8 @@ The executable registry in `scripts/mutation_test.py` is authoritative. A row id
 | `EC-event_chain` | `EC_EVENT_CHAIN` | `tools/ec1/rules.py` | `tests/unit/test_ec1_contract.py::test_event_chain_invariant` |
 | `EC-artifact_integrity` | `EC_ARTIFACT_INTEGRITY` | `tools/ec1/rules.py` | `tests/unit/test_ec1_contract.py::test_artifact_integrity_invariant` |
 | `EC-consumed_lease` | `EC_LEASE_CONSUMED` | `tools/ec1/rules.py` | `tests/unit/test_ec1_contract.py::test_consumed_lease_invariant` |
+| `EC-stale_epoch` | `EC_STALE_EPOCH` | `tools/ec1/rules.py` | `tests/unit/test_ec1_contract.py::test_stale_epoch_invariant` |
+| `EC-artifact_token` | `EC_ARTIFACT_TOKEN` | `schemas/ec1/artifact-receipt.schema.json` | `tests/unit/test_ec1_contract.py::test_artifact_token_invariant` |
 | `EC-lease` | `EC_LEASE_FENCE` | `tools/ec1/rules.py` | `tests/unit/test_ec1_contract.py::test_lease_invariant` |
 | `EC-idempotency` | `EC_IDEMPOTENCY` | `tools/ec1/rules.py` | `tests/unit/test_ec1_contract.py::test_idempotency_invariant` |
 | `EC-cancel` | `EC_CANCEL_ORDER` | `tools/ec1/rules.py` | `tests/unit/test_ec1_contract.py::test_cancel_invariant` |

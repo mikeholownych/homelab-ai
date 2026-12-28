@@ -13,7 +13,9 @@
         "client_id",
         "client_scope",
         "request_digest",
-        "job_id"
+        "job_id",
+        "artifact_id",
+        "transfer_token"
       ],
       "properties": {
         "protocol_version": {
@@ -60,10 +62,6 @@
           "type": "string",
           "minLength": 1
         },
-        "artifact_owner_session": {
-          "type": "string",
-          "minLength": 1
-        },
         "max_bytes": {
           "type": "integer",
           "minimum": 1,
@@ -84,6 +82,16 @@
         "trust_domain": {
           "type": "string",
           "minLength": 1
+        },
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "transfer_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
         }
       },
       "additionalProperties": false
@@ -101,7 +109,10 @@
         "request_digest",
         "job_id",
         "target_path",
-        "read_only"
+        "read_only",
+        "content_base64url",
+        "content_digest",
+        "size_bytes"
       ],
       "properties": {
         "protocol_version": {
@@ -166,6 +177,20 @@
         "trust_domain": {
           "type": "string",
           "minLength": 1
+        },
+        "content_base64url": {
+          "type": "string",
+          "maxLength": 1398102,
+          "pattern": "^[A-Za-z0-9_-]*(?![\\s\\S])"
+        },
+        "content_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1048576
         }
       },
       "additionalProperties": false
