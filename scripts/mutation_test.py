@@ -581,37 +581,47 @@ def verify_baseline(
 def classify_result(
     mutation: dict[str, Any],
     result: subprocess.CompletedProcess,
-) -> tuple[bool, str]:
+) -> tuple[str, str]:
     """Classify a mutation test result.
 
-    Returns (killed, reason).
-    A mutation is KILLED when the test fails after mutation (baseline passed,
-    mutated test failed). The expected_failure_pattern is used for diagnostic
-    detail but is not required for KILLED classification.
+    Returns (classification, reason).
+    Classification is one of: KILLED, SURVIVED, ERROR.
+
+    KILLED: the test failed (nonzero exit) AND the intended failure
+        assertion (expected_failure pattern) is present in the output.
+        Only an intended behavioural assertion detecting the designated
+        defect establishes KILLED.
+    SURVIVED: the test passed (zero exit) despite the mutation.
+    ERROR: the test failed but the intended failure assertion is absent.
+        This covers syntax errors, import failures, missing dependencies,
+        invalid selectors, collection failures, unexpected exceptions,
+        unrelated assertion failures, and timeouts. An arbitrary nonzero
+        subprocess exit must never independently establish KILLED.
     """
     combined = result.stdout + result.stderr
     combined_lower = combined.lower()
     expected_lower = mutation["expected_failure"].lower()
 
+    # expected_failure may contain pipe-separated alternatives
+    # (e.g. "AssertionError|fresh|expired"). Any matching alternative
+    # establishes KILLED.
+    alternatives = [a.strip() for a in expected_lower.split("|") if a.strip()]
+    matched = any(alt in combined_lower for alt in alternatives)
+
     if result.returncode != 0:
-        # Test failed - mutation changed behavior
-        if expected_lower in combined_lower:
-            return True, (
+        if matched:
+            return "KILLED", (
                 f"Test failed as expected (rc={result.returncode}): "
-                f"matched expected pattern '{expected_lower}'"
+                f"matched intended assertion '{expected_lower}'"
             )
         else:
-            # Test failed but expected pattern not in output.
-            # Still KILLED because baseline passed and mutated test failed,
-            # proving the mutation changed behavior.
-            return True, (
-                f"Test failed (rc={result.returncode}) but expected "
-                f"pattern '{expected_lower}' not found. Mutation changed "
-                f"behavior - test assertion failed."
+            return "ERROR", (
+                f"Test failed (rc={result.returncode}) but intended "
+                f"assertion '{expected_lower}' not found. Unrelated "
+                f"execution or assertion failure, not mutation detection."
             )
     else:
-        # Test passed - mutation survived
-        return False, "Test passed despite mutation"
+        return "SURVIVED", "Test passed despite mutation"
 
 
 def run_mutation_test(mutation_id: str) -> dict[str, Any]:
@@ -692,9 +702,9 @@ def run_mutation_test(mutation_id: str) -> dict[str, Any]:
             result["test_stderr"] = test_proc.stderr
 
             # Step 4: Classify result
-            killed, reason = classify_result(mutation, test_proc)
-            result["mutation_killed"] = killed
-            result["classification"] = "KILLED" if killed else "SURVIVED"
+            classification, reason = classify_result(mutation, test_proc)
+            result["classification"] = classification
+            result["mutation_killed"] = classification == "KILLED"
             result["classification_reason"] = reason
 
     except ValueError as exc:
