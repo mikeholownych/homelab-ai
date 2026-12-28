@@ -1632,14 +1632,18 @@ class TestControllerOrchestrationGating:
         report_json = json.dumps(valid_report)
 
         inventory = """all:
-  hosts:
-    localhost:
-      ansible_connection: local
-      ansible_host: 127.0.0.1
-      ansible_python_interpreter: /usr/bin/python3
-      node_metadata:
-        environment: lab
-        hostname: localhost
+  children:
+    ai_hosts:
+      children:
+        agent_execution:
+          hosts:
+            localhost:
+              ansible_connection: local
+              ansible_host: 127.0.0.1
+              ansible_python_interpreter: /usr/bin/python3
+              node_metadata:
+                environment: lab
+                hostname: localhost
 """
         playbook = f"""---
 - name: Agent worker orchestration gating test
