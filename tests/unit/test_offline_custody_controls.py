@@ -132,12 +132,15 @@ def test_independent_mutation_job_invariant():
         ".venv/bin/python scripts/mutation_test.py --self-test\n"
         '.venv/bin/python scripts/mutation_test.py --run-critical --report "$RUNNER_TEMP/critical.json"'
     )
-    require(not critical.get("needs") and not critical.get("if")
+    require("pull_request" in workflow.get("on", {})
+            and workflow["on"]["pull_request"] in ("", {})
+            and not critical.get("needs") and not critical.get("if")
             and not critical.get("continue-on-error")
             and len(steps) == 1 and not steps[0].get("if")
             and not steps[0].get("continue-on-error") and not steps[0].get("shell")
             and steps[0]["run"].strip() == expected
-            and not workflow.get("defaults") and not critical.get("defaults"),
+            and not workflow.get("defaults") and not workflow.get("env")
+            and not critical.get("defaults") and not critical.get("env"),
             "CI_INDEPENDENT_MUTATIONS")
     require(any("assurance_case.py verify" in s.get("run", "") for s in jobs["fast"]["steps"]),
             "CI_EPQ_REQUIRED")
@@ -156,7 +159,9 @@ def test_workflow_dependency_states():
     require(len(epq_steps) == 1 and not epq_steps[0].get("if")
             and not epq_steps[0].get("continue-on-error")
             and not epq_steps[0].get("shell") and epq_steps[0]["run"].strip() == expected
-            and not jobs["fast"].get("defaults") and not workflow.get("defaults")
+            and not jobs["fast"].get("if") and not jobs["fast"].get("needs")
+            and not jobs["fast"].get("defaults") and not jobs["fast"].get("env")
+            and not workflow.get("defaults") and not workflow.get("env")
             and not jobs["fast"].get("continue-on-error"), "CI_EPQ_REQUIRED")
     for epq_passes in (False, True):
         outcomes = {"fast": epq_passes}
