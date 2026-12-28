@@ -90,6 +90,24 @@ def test_hidden_source_invariant(tmp_path):
         require(False, "HARNESS_HIDDEN_SOURCE")
 
 
+def test_restored_source_ignores_mutant_bytecode(tmp_path, monkeypatch):
+    import os
+    import sys
+    monkeypatch.delenv("PYTHONDONTWRITEBYTECODE", raising=False)
+    source = tmp_path / "probe.py"
+    timestamp = 1700000000000000000
+    values = []
+    for value in (1, 2):
+        source.write_text(f"VALUE = {value}")
+        os.utime(source, ns=(timestamp, timestamp))
+        result = mt.run_isolated_process(
+            [sys.executable, "-c", "import probe; print(probe.VALUE)"], tmp_path, 10
+        )
+        values.append(result.stdout.strip())
+    require(values == ["1", "2"] and not (tmp_path / "__pycache__").exists(),
+            "HARNESS_BYTECODE_ISOLATION")
+
+
 def test_timeout_reaps_descendants(tmp_path):
     pid_file = tmp_path / "child.pid"
     child = "import time; time.sleep(60)"

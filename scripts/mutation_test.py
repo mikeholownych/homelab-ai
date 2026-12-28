@@ -150,16 +150,19 @@ def nodeids_match(a: str, b: str) -> bool:
 def run_isolated_process(cmd: list[str], cwd: Path, timeout: int) -> subprocess.CompletedProcess:
     """Run through a dedicated Linux subreaper, including detached descendants."""
     env = os.environ.copy()
-    for name in ("PYTHONPATH", "PYTHONHOME", "PYTEST_ADDOPTS", "PYTEST_PLUGINS"):
+    for name in ("PYTHONPATH", "PYTHONHOME", "PYTHONPYCACHEPREFIX", "PYTHONOPTIMIZE",
+                 "PYTHONINSPECT", "PYTEST_ADDOPTS", "PYTEST_PLUGINS"):
         env.pop(name, None)
     env["PYTHONNOUSERSITE"] = "1"
+    # Restored source may share a timestamp and size with the mutant.
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
     if "scripts.pytest_invariant_plugin" in cmd:
         plugin_root = cwd if (cwd / "scripts/pytest_invariant_plugin.py").is_file() else REPO_ROOT
         env["PYTHONPATH"] = str(plugin_root)
     supervisor = cwd / "scripts/mutation_supervisor.py"
     if not supervisor.is_file():
         supervisor = REPO_ROOT / "scripts/mutation_supervisor.py"
-    proc = subprocess.Popen([sys.executable, "-I", str(supervisor), str(timeout), *cmd],
+    proc = subprocess.Popen([sys.executable, "-I", "-B", str(supervisor), str(timeout), *cmd],
                             cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             text=True, start_new_session=True, env=env)
     try:
@@ -869,6 +872,8 @@ for name, old, new, test, invariant in [
      "test_error_lifecycle_invariant", "HARNESS_LIFECYCLE"),
     ("cleanup", '\n    result["mutation_killed"] = result["classification"] == "KILLED" and result.get("snapshot_cleaned", False)\n',
      '\n    result["mutation_killed"] = True\n', "test_cleanup_failure_cannot_be_killed", "HARNESS_CLEANUP_FAIL_CLOSED"),
+    ("bytecode", '    env["PYTHONDONTWRITEBYTECODE"] = "1"', '    pass',
+     "test_restored_source_ignores_mutant_bytecode", "HARNESS_BYTECODE_ISOLATION"),
     ("hidden-source", 'if any(entry[0].islower() or entry[0] == "S" for entry in entries.split("\\0") if entry):',
      'if False:', "test_hidden_source_invariant", "HARNESS_HIDDEN_SOURCE"),
     ("source", '    if status:\n        raise RuntimeError("Qualification requires a clean committed source tree")',
