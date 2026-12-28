@@ -19,6 +19,7 @@ from scripts.invariant_evidence import InvariantViolation, require
 
 import json
 import os
+import socket
 import subprocess
 import tempfile
 import time
@@ -76,6 +77,7 @@ def _run_playbook(
         if check_mode:
             cmd.append("--check")
         overrides = dict(extra_vars or {})
+        overrides.setdefault("agent_worker_expected_hostname", socket.gethostname())
         overrides.update({
             "agent_worker_doctor_path": str(tmp_path / "installed/doctor.py"),
             "agent_worker_doctor_schema_local": str(tmp_path / "installed/schema.json"),
@@ -84,7 +86,18 @@ def _run_playbook(
         (tmp_path / "installed").mkdir()
         cmd.extend(["-e", json.dumps(overrides)])
 
-        return subprocess.run(cmd, env=env, capture_output=True, text=True)
+        try:
+            return subprocess.run(cmd, env=env, capture_output=True, text=True)
+        finally:
+            # The production role runs as root and creates the evidence directory.
+            # Remove only this invocation's disposable directory before tempfile
+            # cleans up the remaining user-owned files.
+            evidence = tmp_path / "evidence"
+            if evidence.exists():
+                cleanup = ["/usr/bin/rm", "-rf", "--", str(evidence)]
+                if os.geteuid() != 0 and evidence.stat().st_uid != os.geteuid():
+                    cleanup = ["/usr/bin/sudo", "-n", *cleanup]
+                subprocess.run(cleanup, check=True, timeout=30)
 
 
 def _doctor_playbook(check_mode: bool = False, host_list: str = "localhost") -> str:
@@ -168,8 +181,8 @@ class TestFreshSuccessfulDiagnostic:
                 "agent_worker_capability_enabled": True,
             },
         )
-        # Playbook succeeds (doctor ran and returned 0 or 1)
-        assert res.returncode in (0, 1), (
+        # The role accepts doctor exit codes 0 and 1 and itself succeeds.
+        assert res.returncode == 0, (
             f"playbook failed with {res.returncode}:\n{res.stdout}\n{res.stderr}"
         )
         combined = res.stdout + res.stderr
@@ -180,6 +193,9 @@ class TestFreshSuccessfulDiagnostic:
         assert "TASK [agent_worker : Run the worker doctor" in combined, (
             f"doctor task did not run:\n{combined}"
         )
+        assert "ok: [localhost]" in combined.split(
+            "TASK [agent_worker : Run the worker doctor", 1
+        )[1].split("TASK [", 1)[0]
 
 
 class TestProtectedOverlappingHosts:
@@ -286,6 +302,8 @@ class TestProtectedOverlappingHosts:
             },
         )
         combined = res.stdout + res.stderr
+        assert res.returncode == 0, f"dedicated worker failed:\n{combined}"
+        assert "TASK [agent_worker : Run the worker doctor" in combined
         assert "not eligible" not in combined, (
             f"dedicated agent_execution host was rejected by fence:\n{combined}"
         )
