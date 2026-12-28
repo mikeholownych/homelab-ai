@@ -2,12 +2,14 @@
 import hashlib
 from http.server import BaseHTTPRequestHandler
 import json
+import time
 
 from canonical import canonical
 from provider import Denied
 from qualify import unique_object, reject_constant
 
 MAX_BODY = 2 * 1024 * 1024
+REQUEST_TIMEOUT = 5
 
 
 def decode_request(data):
@@ -24,6 +26,10 @@ def decode_request(data):
 def handler_for(provider, identities, admission_context):
     """Bind peer certificate SHA-256 to controller-owned identity and admission policy."""
     class Handler(BaseHTTPRequestHandler):
+        def setup(self):
+            self.request.settimeout(REQUEST_TIMEOUT)
+            super().setup()
+
         def log_message(self, *_args):
             pass
 
@@ -43,7 +49,20 @@ def handler_for(provider, identities, admission_context):
                 length = int(lengths[0])
                 if length > MAX_BODY:
                     raise Denied("request_too_large", 413)
-                data = self.rfile.read(length)
+                deadline = time.monotonic() + REQUEST_TIMEOUT
+                chunks = []
+                remaining = length
+                while remaining:
+                    budget = deadline - time.monotonic()
+                    if budget <= 0:
+                        raise TimeoutError()
+                    self.connection.settimeout(budget)
+                    chunk = self.rfile.read1(min(remaining, 65536))
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                    remaining -= len(chunk)
+                data = b"".join(chunks)
                 if len(data) != length:
                     raise Denied("invalid_request", 400)
                 request = decode_request(data)
@@ -51,6 +70,8 @@ def handler_for(provider, identities, admission_context):
                 status, response = 200, {"job_id": row["id"], "state": row["state"], "cached": cached}
             except Denied as exc:
                 status, response = exc.status, {"failure_class": exc.reason}
+            except TimeoutError:
+                status, response = 408, {"failure_class": "request_timeout"}
             except (TypeError, KeyError, ValueError):
                 status, response = 400, {"failure_class": "invalid_request"}
             body = json.dumps(response, separators=(",", ":")).encode()
