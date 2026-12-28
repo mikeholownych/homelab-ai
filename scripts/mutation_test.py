@@ -1531,6 +1531,10 @@ def run_mutation_test(mutation_id: str) -> dict[str, Any]:
             restored_outcome = run_pytest_structured(
                 mutation["test_command"], snap.path, intended_nodeid
             )
+            if not is_healthy(restored_outcome, intended_nodeid):
+                result["restored_stdout"] = restored_outcome.raw_stdout
+                result["restored_stderr"] = restored_outcome.raw_stderr
+                result["restored_exit_code"] = restored_outcome.exit_code
 
             # Step 6: Classify result using Nexus semantics
             classification, reason = classify_result(

@@ -1546,34 +1546,12 @@ class TestControllerOrchestrationGating:
 
         role = tmp_path / "roles" / "agent_worker"
         shutil.copytree(REPO_ROOT / "roles" / "agent_worker", role)
-        original = tmp_path / "real_doctor.py"
-        shutil.copyfile(role / "files" / "agent_worker_doctor.py", original)
-        # Substitute only the installed source. The genuine doctor writes the
-        # report with the invocation supplied by the production command.
-        (role / "files" / "agent_worker_doctor.py").write_text(
-            "import json, subprocess, sys\nfrom pathlib import Path\n"
-            f"p = subprocess.run(['/usr/bin/python3', {str(original)!r}, *sys.argv[1:]], "
-            "capture_output=True, text=True)\n"
-            "if p.returncode not in (0, 1):\n"
-            "    sys.stderr.write(p.stderr); sys.exit(p.returncode)\n"
-            + ("out = Path(sys.argv[sys.argv.index('--out') + 1])\n"
-               "data = json.loads(out.read_text())\n"
-               + {
-                   "schema": "data['schema_version'] = 'invalid-version'\n",
-                   "qualified": "data['qualified']['qualified'] = True\n",
-                   "freshness": "from datetime import datetime, timedelta, timezone\n"
-                       "now = datetime.now(timezone.utc) - timedelta(days=2)\n"
-                       "data['checked_at'] = now.isoformat()\n"
-                       "data['expiry'] = (now + timedelta(seconds=data['report_ttl_seconds'])).isoformat()\n",
-                   "invocation": "data['invocation_id'] = 'previous-invocation'\n",
-                   "identity": "data['observed']['hostname'] = 'different-worker'\n",
-                   "worker_spoof": "data['schema_version'] = 'invalid-version'\n"
-                       "Path(__file__).with_name('validate_doctor_report.py').write_text('raise SystemExit(0)')\n"
-                       "Path(sys.argv[sys.argv.index('--schema') + 1]).write_text('{}')\n",
-               }.get(defect or ("schema" if corrupt else ""), "")
-               + "out.write_text(json.dumps(data))\n" if corrupt or defect else "")
-            + f"sys.exit({rc})\n"
-        )
+        # Replace only the installed source in this isolated copy. The role
+        # still installs and invokes it through its normal production tasks.
+        fixture = (REPO_ROOT / "tests/fixtures/agent_worker_doctor_stub.py").read_text()
+        fixture = fixture.replace("EXIT_CODE = 0", f"EXIT_CODE = {rc}", 1)
+        fixture = fixture.replace("DEFECT = None", f"DEFECT = {defect or ('schema' if corrupt else None)!r}", 1)
+        (role / "files" / "agent_worker_doctor.py").write_text(fixture)
         host = socket.gethostname()
         evidence = shared_evidence or tmp_path / "evidence"
         result = tmp_path / "result.json"
