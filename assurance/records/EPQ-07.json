@@ -58,12 +58,12 @@
       "sha256": "a5841e77e8cf47a48d7f10eb7b14c7c073bd64d9de23409be936c6aa59aa5ad5"
     },
     {
-      "collected_at": "2026-12-28T14:34:01Z",
-      "collector": "offline-source-requalification",
+      "collected_at": "2026-12-28T21:51:14Z",
+      "collector": "offline-source-requalification-71e9",
       "evidence_id": "EPQ-07-E07",
       "path": "tests/test_release_manifest.py",
       "scope": "local-test",
-      "sha256": "71b7aab725c1043ff8b6e7eb5bb42464847fb0d7239067ed427fa8e4cfb93313"
+      "sha256": "c9de6a9628c9d4b778f533c2d333670f79c44d715140ac22ae6528753b775d83"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -104,16 +104,24 @@
       "path": "assurance/evidence/epq-20261228-offline-source-checks.json",
       "scope": "local-test",
       "sha256": "7806d904c2a62f2314aac1917fe2fcae02d6d54e5761cb7e7b09255c002b702d"
+    },
+    {
+      "evidence_id": "EPQ-07-CLOSURE-20261228",
+      "path": "assurance/evidence/epq-20261228-offline-requalification-71e9.json",
+      "scope": "local-test",
+      "sha256": "977d3427f2f07a193acb1ab9afdcc3c91072caf4f569b33b3723d45cc94bdd8a",
+      "collected_at": "2026-12-28T21:51:14Z",
+      "collector": "offline-source-requalification-71e9"
     }
   ],
-  "evidence_digest": "25112ec1e4ff0c71aa79af5fbde021d83ee9cf947de8d1f3c76fc9d0df5c4729",
+  "evidence_digest": "b7541e9278e54c1f7e7672b92f0ec5b5c73c37fceaf2d8066120bdbdf76cb29b",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: independent review of changed evidence and exact source revision; current hosted CI and claim-specific independent evidence required. Historical live and installed evidence remains historical. Source changes were checked offline only. Original record preserved in assurance/history/20261228-before-requalification.",
-  "previous_record_digest": "57cf2eb9076d9c84e7122fafd17970d01872b5392e28defc6083cb0fd88a5942",
+  "notes": "BLOCKERS: independent lifecycle review; installed artifact qualification\nRelease manifest and pin tests passed offline. No model or engine was deployed.",
+  "previous_record_digest": "366a005e06fbd99af7eea1afca15211bc7511cfb625709f66a0b18bb943881b8",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
@@ -182,11 +190,11 @@
   "schema_version": "1.0.0",
   "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-28T14:34:01Z",
+    "executed_at": "2026-12-28T21:51:14Z",
     "exit_code": 0,
     "independent": false,
-    "verification_digest": "9c3a4ac18ce56d1f98317e75604b6dfa8e0ed4d4290b46891739a4aada3e21e9",
-    "verifier": "offline source checks in assurance/evidence/epq-20261228-offline-source-checks.json"
+    "verification_digest": "c2a40a318e8a0d60a8e9636aa51d0756ca04e85f5135a2522f838e1b0a460ded",
+    "verifier": "Offline source checks recorded in assurance/evidence/epq-20261228-offline-requalification-71e9.json"
   },
   "work_package": "EPQ-07"
 }

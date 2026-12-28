@@ -120,16 +120,24 @@
       "path": "assurance/evidence/epq-20261228-offline-source-checks.json",
       "scope": "local-test",
       "sha256": "7806d904c2a62f2314aac1917fe2fcae02d6d54e5761cb7e7b09255c002b702d"
+    },
+    {
+      "evidence_id": "EPQ-05-CLOSURE-20261228",
+      "path": "assurance/evidence/epq-20261228-offline-requalification-71e9.json",
+      "scope": "local-test",
+      "sha256": "977d3427f2f07a193acb1ab9afdcc3c91072caf4f569b33b3723d45cc94bdd8a",
+      "collected_at": "2026-12-28T21:51:14Z",
+      "collector": "offline-source-requalification-71e9"
     }
   ],
-  "evidence_digest": "3e80b36d11ef3ddb74ae1ef83e34e36ff052c3b753c68ff0d4114d9eb1f02a28",
+  "evidence_digest": "28f227db515b79b93395f65eb701309c3ab0065febd94807884fe897949a53b2",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: independent review of changed evidence and exact source revision; current hosted CI and claim-specific independent evidence required. Historical live and installed evidence remains historical. Source changes were checked offline only. Original record preserved in assurance/history/20261228-before-requalification.",
-  "previous_record_digest": "cc2e7e0b68e1465fe9169ef304d958a88d3f49d5daf86ad1fd7317d418731944",
+  "notes": "BLOCKERS: independent access-control review; installed identity and isolation evidence\nOffline RBAC and gateway tests passed. Live enforcement remains unqualified.",
+  "previous_record_digest": "33246cc334bc214d76097f22aba09e0b3fa23f358245a4756c518ce8d9924423",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
@@ -200,11 +208,11 @@
   "schema_version": "1.0.0",
   "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-28T14:34:01Z",
+    "executed_at": "2026-12-28T21:51:14Z",
     "exit_code": 0,
     "independent": false,
-    "verification_digest": "73cfe2dd6ae67810f47e40d7b33916be7727818b173de96f6dcca24828bae2ca",
-    "verifier": "offline source checks in assurance/evidence/epq-20261228-offline-source-checks.json"
+    "verification_digest": "7208b6101288494fa4e77e0602f53ddc8035f096afc2a3a6311ebfb572670453",
+    "verifier": "Offline source checks recorded in assurance/evidence/epq-20261228-offline-requalification-71e9.json"
   },
   "work_package": "EPQ-05"
 }

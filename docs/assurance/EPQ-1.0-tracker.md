@@ -13,18 +13,18 @@ from `assurance/records/EPQ-*.json` by `scripts/assurance_case.py render-tracker
 | Work package | State | Blockers |
 |---|---|---|
 | EPQ-01 | `VERIFIED` | — |
-| EPQ-02 | `STALE` | `independent review of changed evidence and exact source revision`, `current hosted CI and claim-specific independent evidence required. Historical live and installed evidence remains historical. Source changes were checked offline only. Original record preserved in assurance/history/20261228-before-requalification.` |
+| EPQ-02 | `STALE` | `independent release-bound review`, `authorized current release` |
 | EPQ-03 | `VERIFIED` | — |
 | EPQ-04 | `VERIFIED` | — |
-| EPQ-05 | `STALE` | `independent review of changed evidence and exact source revision`, `current hosted CI and claim-specific independent evidence required. Historical live and installed evidence remains historical. Source changes were checked offline only. Original record preserved in assurance/history/20261228-before-requalification.` |
+| EPQ-05 | `STALE` | `independent access-control review`, `installed identity and isolation evidence` |
 | EPQ-06 | `VERIFIED` | — |
-| EPQ-07 | `STALE` | `independent review of changed evidence and exact source revision`, `current hosted CI and claim-specific independent evidence required. Historical live and installed evidence remains historical. Source changes were checked offline only. Original record preserved in assurance/history/20261228-before-requalification.` |
+| EPQ-07 | `STALE` | `independent lifecycle review`, `installed artifact qualification` |
 | EPQ-08 | `VERIFIED` | — |
 | EPQ-09 | `VERIFIED` | — |
-| EPQ-10 | `STALE` | `independent review of changed evidence and exact source revision`, `current hosted CI and claim-specific independent evidence required. Historical live and installed evidence remains historical. Source changes were checked offline only. Original record preserved in assurance/history/20261228-before-requalification.` |
+| EPQ-10 | `STALE` | `independent observability review`, `live telemetry evidence` |
 | EPQ-11 | `VERIFIED` | — |
 | EPQ-12 | `VERIFIED` | — |
-| EPQ-13 | `STALE` | `independent review of changed evidence and exact source revision`, `current hosted CI and claim-specific independent evidence required. Historical live and installed evidence remains historical. Source changes were checked offline only. Original record preserved in assurance/history/20261228-before-requalification.` |
+| EPQ-13 | `STALE` | `hosted exact-revision CI`, `independent release-bound review` |
 | EPQ-14 | `VERIFIED` | — |
 | EPQ-15 | `VERIFIED` | — |
-| EPQ-16 | `STALE` | `independent review of regenerated tracker and changed source evidence`, `current hosted acceptance required. Historical record preserved in assurance/history/20261228-before-requalification.` |
+| EPQ-16 | `STALE` | `independent assurance review`, `complete release-bound evidence` |

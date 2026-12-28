@@ -1,0 +1,211 @@
+{
+  "source_revision": "71e98a6694cd220457ddb4ceb000b329f5f93353",
+  "scope": "Offline source requalification only. Historical release remains unchanged. No independent, live or installed qualification.",
+  "started_at": "2026-12-28T21:49:25.112418+00:00",
+  "checks": [
+    {
+      "command": [
+        ".venv/bin/python",
+        "scripts/release-bundle.py",
+        "verify-historical",
+        "--bundle",
+        "evidence/releases/aihost-release-sha256-dfef999bfbcb6c58072cf887cd5a766936d120df259266193e7f7e91e8fca428",
+        "--json"
+      ],
+      "exit_code": 0,
+      "output": "{\"authentic\": true, \"deployment_eligible\": false, \"errors\": []}\n",
+      "output_sha256": "929a13e71a123643c584faaa26b368afd3404c51de17646375511596e654f0d7",
+      "executed_at": "2026-12-28T21:49:25.523713+00:00"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "scripts/release-bundle.py",
+        "verify-release-pin",
+        "--bundle",
+        "evidence/releases/aihost-release-sha256-dfef999bfbcb6c58072cf887cd5a766936d120df259266193e7f7e91e8fca428",
+        "--json"
+      ],
+      "exit_code": 0,
+      "output": "{\"errors\": [], \"ok\": true}\n",
+      "output_sha256": "ed1f933d66460fc077334ec025f04e234767e080756eff283db34fdb56dab31d",
+      "executed_at": "2026-12-28T21:49:26.441330+00:00"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/test_release_manifest.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": "................                                                         [100%]\n16 passed in 20.99s\n",
+      "output_sha256": "f95e57caf977ba9a52bdbd530b8248fc1dafa068ee540fc4ecf073642536eba4",
+      "executed_at": "2026-12-28T21:49:48.184279+00:00"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/test_wave2_rbac.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": "...............                                                          [100%]\n15 passed in 3.63s\n",
+      "output_sha256": "81fc89e0cdcfe0a400c381a8643d1720f9b81ddd8fd6f1cc7595c19da5e9af23",
+      "executed_at": "2026-12-28T21:49:52.807252+00:00"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/test_gateway_auth_hardening.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": ".......................                                                  [100%]\n23 passed in 7.15s\n",
+      "output_sha256": "7309ad9272e3685988637488c2d41650d5781986db60587d86aefd2d82658d9d",
+      "executed_at": "2026-12-28T21:50:01.104318+00:00"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/test_observability_as_code.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": "..............................                                           [100%]\n30 passed in 29.79s\n",
+      "output_sha256": "079e3f521b03ad4e753841b3852855290bf88e32936e70400a156497bbd812c3",
+      "executed_at": "2026-12-28T21:50:32.009573+00:00"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/test_scheduling_contract.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": "..........                                                               [100%]\n10 passed in 0.40s\n",
+      "output_sha256": "23849c5e240392777ef8b7745677026181e086440b3a31b4918e24ac293220cd",
+      "executed_at": "2026-12-28T21:50:33.432558+00:00"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/test_assurance_case.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 1,
+      "output": "F.......                                                                 [100%]\n=================================== FAILURES ===================================\n__________ test_committed_records_are_evidence_bound_and_gate_refuses __________\ntests/test_assurance_case.py:86: in test_committed_records_are_evidence_bound_and_gate_refuses\n    assert ac.main([\"verify\"]) == 0\nE   AssertionError: assert 1 == 0\nE    +  where 1 = <function main at 0x7e4f2cfc5e40>(['verify'])\nE    +    where <function main at 0x7e4f2cfc5e40> = ac.main\n----------------------------- Captured stdout call -----------------------------\nvalidate: OK (16 records, 10/16 VERIFIED)\nvalidate: OK (16 records, 10/16 VERIFIED)\n----------------------------- Captured stderr call -----------------------------\nEPQ-02: evidence digest mismatch: scripts/release-bundle.py\nEPQ-02: evidence digest mismatch: scripts/verify-release-manifest.py\nEPQ-02: evidence digest mismatch: tests/test_release_manifest.py\nEPQ-07: evidence digest mismatch: tests/test_release_manifest.py\nEPQ-10: evidence digest mismatch: .github/workflows/fast-gate.yml\nEPQ-13: evidence digest mismatch: .github/workflows/fast-gate.yml\nEPQ-13: evidence digest mismatch: Makefile\nEPQ-13: evidence digest mismatch: scripts/verify-release-manifest.py\nEPQ-16: evidence digest mismatch: scripts/assurance_case.py\n=========================== short test summary info ============================\nFAILED tests/test_assurance_case.py::test_committed_records_are_evidence_bound_and_gate_refuses\n1 failed, 7 passed in 11.34s\n",
+      "output_sha256": "b0febaf62cb13400e8f53bec76ab3105a750561380015e59e34a69a2741bf1d9",
+      "executed_at": "2026-12-28T21:50:45.668602+00:00"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/test_inventory.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": "...........                                                            [100%]\n11 passed, 2 subtests passed in 6.93s\n",
+      "output_sha256": "79f5ff2808367937ebd6071b8e7916fb13f7f5c00b0b858e9b8cc65680d85a53",
+      "executed_at": "2026-12-28T21:50:53.241452+00:00"
+    },
+    {
+      "command": [
+        "promtool",
+        "check",
+        "rules",
+        "observability/prometheus/rules/aihost.rules.yml"
+      ],
+      "exit_code": 0,
+      "output": "Checking observability/prometheus/rules/aihost.rules.yml\n  SUCCESS: 82 rules found\n\n",
+      "output_sha256": "41cb2f72e138861e50ba4f68f4f5c79d4e010f857a367fae068d70c2e9fd8be9",
+      "executed_at": "2026-12-28T21:50:53.399166+00:00"
+    },
+    {
+      "command": [
+        "promtool",
+        "test",
+        "rules",
+        "observability/prometheus/tests/aihost.rules.test.yml"
+      ],
+      "exit_code": 0,
+      "output": "  SUCCESS\n\n",
+      "output_sha256": "8289a4919870ab5b28f5e90a86b4af3cdbd8c244516c02fca90d6e3f289a6711",
+      "executed_at": "2026-12-28T21:51:01.986345+00:00"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "scripts/system_spec.py",
+        "validate"
+      ],
+      "exit_code": 0,
+      "output": "validate: OK\n",
+      "output_sha256": "12ca74086bb12b155a06bf138e5c804ccf9d9a7826eb350fe4f067578588f832",
+      "executed_at": "2026-12-28T21:51:02.719989+00:00"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "scripts/system_spec.py",
+        "diff-inventory"
+      ],
+      "exit_code": 0,
+      "output": "diff-inventory: OK\n",
+      "output_sha256": "11582927ac2212e8264c8ed8596a6746693d37cc92b0c4cbeb41872851490c0b",
+      "executed_at": "2026-12-28T21:51:03.368353+00:00"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "scripts/assurance_case.py",
+        "validate"
+      ],
+      "exit_code": 0,
+      "output": "validate: OK (16 records, 10/16 VERIFIED)\n",
+      "output_sha256": "bbc4dc35c64e19e9c4f5b3a622b01c4c1505c46626bef5f71ef8f6f4482773f4",
+      "executed_at": "2026-12-28T21:51:03.895950+00:00"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "scripts/assurance_case.py",
+        "verify"
+      ],
+      "exit_code": 1,
+      "output": "validate: OK (16 records, 10/16 VERIFIED)\nEPQ-02: evidence digest mismatch: scripts/release-bundle.py\nEPQ-02: evidence digest mismatch: scripts/verify-release-manifest.py\nEPQ-02: evidence digest mismatch: tests/test_release_manifest.py\nEPQ-07: evidence digest mismatch: tests/test_release_manifest.py\nEPQ-10: evidence digest mismatch: .github/workflows/fast-gate.yml\nEPQ-13: evidence digest mismatch: .github/workflows/fast-gate.yml\nEPQ-13: evidence digest mismatch: Makefile\nEPQ-13: evidence digest mismatch: scripts/verify-release-manifest.py\nEPQ-16: evidence digest mismatch: scripts/assurance_case.py\n",
+      "output_sha256": "30adcba294a9f7565fd6679683f413b4ff689806bc33519f77e0350d74e9e217",
+      "executed_at": "2026-12-28T21:51:05.278982+00:00"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "scripts/verify-release-manifest.py"
+      ],
+      "exit_code": 1,
+      "output": "assurance verification failed\ntracker is not 16/16 (10/16)\n",
+      "output_sha256": "e9a1e411012f560801715a19ed5e8c3a40bf908e288ef3a41637a0719545af3f",
+      "executed_at": "2026-12-28T21:51:07.486972+00:00"
+    }
+  ]
+}

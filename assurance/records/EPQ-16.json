@@ -42,28 +42,28 @@
       "sha256": "ef4db8840c354fd4e39d3378f7c98fbb9f9900eac3b4928773bd16e21ebf0be5"
     },
     {
-      "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave4-evidence-bound",
+      "collected_at": "2026-12-28T21:51:14Z",
+      "collector": "offline-source-requalification-71e9",
       "evidence_id": "EPQ-16-E05",
       "path": "scripts/assurance_case.py",
       "scope": "source",
-      "sha256": "ee8d2e1c1e81a57a9a7ddeae2adbd2d149ef998849174e22495f1b8a601be163"
+      "sha256": "2294b418c5d182f1dec6172a77a3d9572cbdb265fd2065d6b603a993359d4d6b"
     },
     {
-      "collected_at": "2026-12-28T14:34:29Z",
-      "collector": "offline-source-requalification",
+      "collected_at": "2026-12-28T21:52:22Z",
+      "collector": "rendered-offline-tracker-71e9",
       "evidence_id": "EPQ-16-E06",
       "path": "assurance/EPQ-1.0-tracker.json",
       "scope": "source",
-      "sha256": "e3b738c727214909270a78df8e4fa1adcf0fef2a6b0959ca685bd87901d3ded8"
+      "sha256": "354f987b0e2a1bcfd5e0e949fc18e30c6555a2dc22f3318bbad053ef6a0b110d"
     },
     {
-      "collected_at": "2026-12-28T14:34:29Z",
-      "collector": "offline-source-requalification",
+      "collected_at": "2026-12-28T21:52:22Z",
+      "collector": "rendered-offline-tracker-71e9",
       "evidence_id": "EPQ-16-E07",
       "path": "docs/assurance/EPQ-1.0-tracker.md",
       "scope": "source",
-      "sha256": "7aea0cd3b4cb151e0f2aa8be07fcf78aca33c8489ab6d129a3c899f7f2ef70eb"
+      "sha256": "538be35b6b4866e8f1593657612e14336ee1e473f6056261cf8f33348a3b92e0"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -80,16 +80,24 @@
       "path": "tests/test_assurance_case.py",
       "scope": "local-test",
       "sha256": "69404d39fd2cbd2cb20bd247811bb4d748019598f96614cafc75fd4518e9dde0"
+    },
+    {
+      "evidence_id": "EPQ-16-CLOSURE-20261228",
+      "path": "assurance/evidence/epq-20261228-offline-requalification-71e9.json",
+      "scope": "local-test",
+      "sha256": "977d3427f2f07a193acb1ab9afdcc3c91072caf4f569b33b3723d45cc94bdd8a",
+      "collected_at": "2026-12-28T21:51:14Z",
+      "collector": "offline-source-requalification-71e9"
     }
   ],
-  "evidence_digest": "cd686ab99db27bf4df467e84345ae69f95adc45ffd2c68bbc069f3abbfd846ff",
+  "evidence_digest": "17734acca1fdd8f190ca5bb92b07d6eab44d377c21147116bc4db76868b130af",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: independent review of regenerated tracker and changed source evidence; current hosted acceptance required. Historical record preserved in assurance/history/20261228-before-requalification.",
-  "previous_record_digest": "f1daa2c6a3bf002a9c98e80a37aa68b7dc49381544467544ed26a29d72c2bba7",
+  "notes": "BLOCKERS: independent assurance review; complete release-bound evidence\nTracker and evidence verification were repeated. Release authorization remains blocked at 10/16.",
+  "previous_record_digest": "c65a2228acdf51f6e7e9212154503c901a71e1b78980d97df62750516437bd30",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
@@ -157,11 +165,11 @@
   "schema_version": "1.0.0",
   "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-28T14:38:21Z",
+    "executed_at": "2026-12-28T21:51:14Z",
     "exit_code": 0,
     "independent": false,
-    "verification_digest": "f19adeca67b3f18beb5cfde3d232ab29f282964d38e6b48fd9987546f284ea15",
-    "verifier": "assurance_case.py render-tracker and verify"
+    "verification_digest": "e83908f05cba5de728ae40d826bc8989010783b3b17d7381e1c7947fef0269c4",
+    "verifier": "Offline source checks recorded in assurance/evidence/epq-20261228-offline-requalification-71e9.json"
   },
   "work_package": "EPQ-16"
 }

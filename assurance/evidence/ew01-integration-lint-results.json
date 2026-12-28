@@ -1,0 +1,41 @@
+{
+  "scope": "Offline checks; syntax and lint source unchanged between the listed revisions and 71e9",
+  "checks": [
+    {
+      "name": "Ansible role integration",
+      "source_revision": "71e98a6694cd220457ddb4ceb000b329f5f93353",
+      "command": ".venv/bin/python -m pytest tests/integration/test_agent_worker_integration.py -q --tb=short",
+      "exit_code": 0,
+      "completed_at": "2026-12-28T21:53:50.077304+00:00",
+      "output": "...................................................................      [100%]\n67 passed in 270.53s (0:04:30)\n",
+      "stored_output_sha256": "f72686b04cfebecff6e143c5ffcf0d085c07e32e07cbac9cce464bf4ee932c8f"
+    },
+    {
+      "name": "Ansible lint",
+      "source_revision": "ce24f7d26f8ae96d0027155f2e63958108398177",
+      "command": "timeout 900 .venv/bin/ansible-lint .",
+      "exit_code": 0,
+      "completed_at": "2026-12-28T21:47:58.443125+00:00",
+      "output": "WARNING: PATH altered to include <repo>/.venv/bin, <repo>/.venv/bin :: This is usually a sign of broken local setup, which can cause unexpected behaviors.\n\nPassed: 0 failure(s), 0 warning(s) in 976 files processed of 1701 encountered. Last profile that met the validation criteria was 'production'.\nA new release of ansible-lint is available: 26.8.0 \u2192 26.11.1 Upgrade by running: pip install --upgrade ansible-lint\n",
+      "stored_output_sha256": "5f39a8b3e59bc8f200b0f788c83ca23f2e1e8589d9cf43b8ac7200e737c4794c"
+    },
+    {
+      "name": "YAML lint",
+      "source_revision": "ce24f7d26f8ae96d0027155f2e63958108398177",
+      "command": ".venv/bin/yamllint .",
+      "exit_code": 0,
+      "completed_at": "2026-12-28T21:40:35.328760+00:00",
+      "output": "",
+      "stored_output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "Playbook syntax",
+      "source_revision": "ce24f7d26f8ae96d0027155f2e63958108398177",
+      "command": "ansible-playbook --syntax-check <each Makefile playbook>",
+      "exit_code": 0,
+      "completed_at": "2026-12-28T21:42:36.711780+00:00",
+      "output": "0 playbooks/bootstrap.yml \nplaybook: playbooks/bootstrap.yml\n\n0 playbooks/baseline.yml \nplaybook: playbooks/baseline.yml\n\n0 playbooks/site.yml \nplaybook: playbooks/site.yml\n\n0 playbooks/drift-check.yml \nplaybook: playbooks/drift-check.yml\n\n0 playbooks/patch.yml \nplaybook: playbooks/patch.yml\n\n0 playbooks/upgrade.yml \nplaybook: playbooks/upgrade.yml\n\n0 playbooks/validate.yml \nplaybook: playbooks/validate.yml\n\n0 playbooks/agent_worker.yml \nplaybook: playbooks/agent_worker.yml\n\n0 playbooks/benchmark.yml \nplaybook: playbooks/benchmark.yml\n\n0 playbooks/facts-export.yml \nplaybook: playbooks/facts-export.yml\n\n0 playbooks/reboot-verify.yml \nplaybook: playbooks/reboot-verify.yml\n\n0 playbooks/commission.yml \nplaybook: playbooks/commission.yml\n\n0 playbooks/inference.yml \nplaybook: playbooks/inference.yml\n\n0 playbooks/gateway_telemetry.yml \nplaybook: playbooks/gateway_telemetry.yml\n\n0 playbooks/candidate.yml \nplaybook: playbooks/candidate.yml\n\n0 playbooks/controller_candidate_transaction.yml \nplaybook: playbooks/controller_candidate_transaction.yml\n\n0 playbooks/qualification_recovery_contract.yml \nplaybook: playbooks/qualification_recovery_contract.yml\n\n0 playbooks/verify_candidate_restoration.yml \nplaybook: playbooks/verify_candidate_restoration.yml\n\n0 playbooks/candidate_drill_barrier.yml \nplaybook: playbooks/candidate_drill_barrier.yml\n\n0 playbooks/vault-backup-controller.yml \nplaybook: playbooks/vault-backup-controller.yml\n\n0 playbooks/vault-platform-credentials.yml \nplaybook: playbooks/vault-platform-credentials.yml\n\n0 playbooks/vault-post-init.yml \nplaybook: playbooks/vault-post-init.yml\n\n0 playbooks/vault-server.yml \nplaybook: playbooks/vault-server.yml\n\nPLAYBOOKS 23\n",
+      "stored_output_sha256": "ac422eca517b478693d997099d5405e4df36e9ada77a8b8e6528e95fa652733a"
+    }
+  ]
+}

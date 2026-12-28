@@ -146,12 +146,12 @@
       "sha256": "343522c13387b08bdb721bf57ccccdce1b075e6e0c45f95878aa4a361fb47b26"
     },
     {
-      "collected_at": "2026-12-28T14:34:01Z",
-      "collector": "offline-source-requalification",
+      "collected_at": "2026-12-28T21:51:14Z",
+      "collector": "offline-source-requalification-71e9",
       "evidence_id": "EPQ-10-E18",
       "path": ".github/workflows/fast-gate.yml",
       "scope": "ci",
-      "sha256": "e755f08c4d2b2f1b7aef5bd73e6944b957105711e971155615b38be6e3e6de2b"
+      "sha256": "cceb47494b57785559c3692c4e60156fb87ba6fd8fc05e9a63fd62d7a31fc622"
     },
     {
       "collected_at": "2026-12-28T14:34:01Z",
@@ -160,16 +160,24 @@
       "path": "assurance/evidence/epq-20261228-offline-source-checks.json",
       "scope": "local-test",
       "sha256": "7806d904c2a62f2314aac1917fe2fcae02d6d54e5761cb7e7b09255c002b702d"
+    },
+    {
+      "evidence_id": "EPQ-10-CLOSURE-20261228",
+      "path": "assurance/evidence/epq-20261228-offline-requalification-71e9.json",
+      "scope": "local-test",
+      "sha256": "977d3427f2f07a193acb1ab9afdcc3c91072caf4f569b33b3723d45cc94bdd8a",
+      "collected_at": "2026-12-28T21:51:14Z",
+      "collector": "offline-source-requalification-71e9"
     }
   ],
-  "evidence_digest": "c0a0dc5ddc041abef925e0da1a0e25d4c1162571e4a2e3a17d0bf45cb923f0ce",
+  "evidence_digest": "b4f5ba89b2619930703a3e832a48155e22ce6c877715a15fbf72cc9d6f80447e",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: independent review of changed evidence and exact source revision; current hosted CI and claim-specific independent evidence required. Historical live and installed evidence remains historical. Source changes were checked offline only. Original record preserved in assurance/history/20261228-before-requalification.",
-  "previous_record_digest": "b990e2493892fc7e13401d800aab33d92514992cdf7df673c04ab200f0552332",
+  "notes": "BLOCKERS: independent observability review; live telemetry evidence\nDashboard, scheduling and Prometheus checks passed offline. Live telemetry remains unqualified.",
+  "previous_record_digest": "2534af8b42af164adf3d6396e42a8d45921015183c8b56bedaf6c530e0dd4d21",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
@@ -239,11 +247,11 @@
   "schema_version": "1.0.0",
   "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-28T14:34:01Z",
+    "executed_at": "2026-12-28T21:51:14Z",
     "exit_code": 0,
     "independent": false,
-    "verification_digest": "ed344e806e5be890cfe07467ee9223beed7dca9c5dc6f2eed0b0de9dccac87df",
-    "verifier": "offline source checks in assurance/evidence/epq-20261228-offline-source-checks.json"
+    "verification_digest": "a91cbe1bb4988d6bec363f7ea08cfec64d184c536a85f7d94d0e834da19a06e6",
+    "verifier": "Offline source checks recorded in assurance/evidence/epq-20261228-offline-requalification-71e9.json"
   },
   "work_package": "EPQ-10"
 }

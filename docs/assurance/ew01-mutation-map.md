@@ -73,3 +73,7 @@ The executable registry in `scripts/mutation_test.py` is authoritative. Each row
 | `CLOSURE-tls-duplicates` | `EC_TLS_DUPLICATE` | `tools/ec1/transport.py` | `tests/integration/test_ec1_https.py::test_https_identity_invariant` |
 | `CLOSURE-tls-deadline` | `EC_TLS_TIMEOUT` | `tools/ec1/transport.py` | `tests/integration/test_ec1_https.py::test_https_identity_invariant` |
 | `CLOSURE-tls-header-deadline` | `EC_TLS_HEADER_DEADLINE` | `tools/ec1/transport.py` | `tests/integration/test_ec1_https.py::test_https_identity_invariant` |
+| `CLOSURE-critical-error-mask` | `CI_INDEPENDENT_MUTATIONS` | `.github/workflows/fast-gate.yml` | `tests/unit/test_offline_custody_controls.py::test_independent_mutation_job_invariant` |
+| `CLOSURE-epq-error-mask` | `CI_EPQ_REQUIRED` | `.github/workflows/fast-gate.yml` | `tests/unit/test_offline_custody_controls.py::test_workflow_dependency_states` |
+| `CLOSURE-epq-job-skip` | `CI_EPQ_REQUIRED` | `.github/workflows/fast-gate.yml` | `tests/unit/test_offline_custody_controls.py::test_workflow_dependency_states` |
+| `CLOSURE-mutation-trigger` | `CI_INDEPENDENT_MUTATIONS` | `.github/workflows/fast-gate.yml` | `tests/unit/test_offline_custody_controls.py::test_independent_mutation_job_invariant` |

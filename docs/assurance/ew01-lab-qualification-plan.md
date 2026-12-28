@@ -33,6 +33,17 @@ jobs, and the role's configured resource checks. Stop on unexpected changes,
 identity mismatch or failed cleanup. Preserve sanitized evidence and report
 negative readiness without granting qualification.
 
+The proposed host must meet the existing minimums of one CPU, 4 GiB memory
+and 20 GiB free disk. These are admission observations, not permission to
+allocate resources. Use the existing 3,600-second report TTL and 5-second
+clock-skew limit. Run `TestControllerOrchestrationGating` and
+`test_ec1_https.py` offline first. The live exercise requires separate
+approval for the exact inventory, revision, evidence path and window.
+The check-mode run must leave evidence unchanged. The normal run must record
+the current invocation and leave admission disabled. A subsequent run must
+reject any previous invocation's report. Stop if a role task attempts to
+enable routing or admission.
+
 ## Rollback and cleanup
 
 Use the reviewed Ansible rollback for only the approved lab host. Remove only
