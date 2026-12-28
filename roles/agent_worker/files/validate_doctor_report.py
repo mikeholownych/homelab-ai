@@ -12,7 +12,11 @@ import jsonschema
 def main() -> int:
     schema_path = sys.argv[1]
     schema = json.load(open(schema_path, encoding="utf-8"))
-    report = json.load(sys.stdin)
+    try:
+        report = json.load(sys.stdin)
+    except (ValueError, UnicodeError):
+        print("Invalid report JSON", file=sys.stderr)
+        return 3
     validator = jsonschema.Draft202012Validator(schema)
     errors = [f"{e.json_path}: {e.message}" for e in validator.iter_errors(report)]
     if errors:

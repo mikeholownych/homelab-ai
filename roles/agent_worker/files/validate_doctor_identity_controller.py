@@ -38,12 +38,18 @@ def main() -> int:
 
     encoded = sys.stdin.read()
     try:
-        report = json.loads(base64.b64decode(encoded))
+        report = json.loads(base64.b64decode(encoded.strip(), validate=True))
+        if not isinstance(report, dict):
+            raise ValueError("report must be an object")
     except Exception as exc:  # pragma: no cover - defensive
         print(f"error: cannot decode report: {exc}", file=sys.stderr)
         return 3
 
-    observed_hostname = report.get("observed", {}).get("hostname")
+    observed = report.get("observed")
+    if not isinstance(observed, dict):
+        print("CTL-04 IDENTITY FAILED: invalid observed object", file=sys.stderr)
+        return 3
+    observed_hostname = observed.get("hostname")
     if not observed_hostname:
         print(
             "CTL-04 IDENTITY FAILED: observed hostname is missing from evidence",

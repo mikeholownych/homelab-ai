@@ -8,6 +8,9 @@ TDD discipline: tests define behavior; implementation follows.
 """
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from scripts.invariant_evidence import InvariantViolation, require
 
 import importlib.machinery
@@ -593,7 +596,7 @@ class FreshnessTests(unittest.TestCase):
         expiry = "2026-12-27T12:00:00+00:00"
         fresh, err = doctor.is_fresh(checked, expiry, 600, self.now, 5)
         self.assertFalse(fresh)
-        self.assertIn("clock skew", err)
+        self.assertIn("expired", err)
 
 
 # ------------------------------------------------------------------

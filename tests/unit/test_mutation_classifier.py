@@ -346,7 +346,7 @@ def test_passing_test_is_survived():
 # Baseline enforcement through the orchestration path
 # ---------------------------------------------------------------------------
 
-def test_failing_baseline_prevents_mutation_qualification():
+def test_failing_baseline_prevents_mutation_qualification(monkeypatch):
     """A failing unmodified baseline must prevent mutation qualification.
 
     Tests through run_mutation_test so baseline enforcement is verified
@@ -367,6 +367,12 @@ def test_failing_baseline_prevents_mutation_qualification():
         "expected_exit_code": 1,
     }
 
+    # This test intentionally exercises a committed worktree while the test
+    # runner itself may be editing sources. Source cleanliness is tested separately.
+    import mutation_test
+    monkeypatch.setattr(mutation_test, "require_clean_source",
+                        lambda root: __import__("subprocess").check_output(
+                            ["git", "rev-parse", "HEAD"], cwd=root, text=True).strip())
     CRITICAL_MUTATIONS["EW-99.9-failing-baseline"] = bad_mutation
     try:
         result = run_mutation_test("EW-99.9-failing-baseline")

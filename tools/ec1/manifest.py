@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from canonical import digest
+from qualify import unique_object
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "tools/ec1/contract-manifest.json"
@@ -30,7 +31,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     expected = inventory()
     if args.check:
-        assert json.loads(OUT.read_text()) == expected, "contract inventory mismatch"
+        if json.loads(OUT.read_text(), object_pairs_hook=unique_object) != expected:
+            raise ValueError("contract inventory mismatch")
     else:
         OUT.write_text(json.dumps(expected, indent=2) + "\n")
     print(expected["digest"])

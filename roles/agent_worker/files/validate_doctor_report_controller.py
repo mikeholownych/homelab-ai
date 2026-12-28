@@ -33,7 +33,11 @@ def main() -> int:
         schema = json.load(f)
 
     encoded = sys.stdin.read()
-    report = json.loads(base64.b64decode(encoded))
+    try:
+        report = json.loads(base64.b64decode(encoded.strip(), validate=True))
+    except (ValueError, UnicodeError):
+        print("Invalid report encoding", file=sys.stderr)
+        return 3
 
     validator = jsonschema.Draft202012Validator(schema)
     errors = [f"{e.json_path}: {e.message}" for e in validator.iter_errors(report)]

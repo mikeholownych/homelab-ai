@@ -9,7 +9,7 @@
     "client_scope": "workload",
     "environment": "lab",
     "worker_protocol_version": "1.0.0",
-    "lease_expired": true,
+    "lease_expired": false,
     "lease_consumed": true
   },
   "operation_sequence": [
@@ -42,9 +42,9 @@
         },
         "idempotency_key": "key-004",
         "read_only": false,
-        "message_id": "ec1-fx-004-expired_lease-submit_job",
+        "message_id": "ec1-fx-015-replayed-lease",
         "timestamp": "2026-12-27T12:00:00Z",
-        "request_digest": "sha256:67d5e406e474d6794bf1d13d8f0c1404cd5e569b81011f9c3d04b3596159d19b",
+        "request_digest": "sha256:b63f95b7c6864475f31827333f0ae928701a8056e40ee85d430c75003d8db170",
         "attempt_id": "attempt-ec1-fx-015-replayed_lease",
         "endpoint_id": "test-endpoint",
         "admission_fence": {
@@ -55,8 +55,8 @@
       },
       "expected_response": {
         "status": "rejected",
-        "failure_class": "expired_lease",
-        "http_status": 410
+        "failure_class": "replayed_lease",
+        "http_status": 409
       }
     }
   ],

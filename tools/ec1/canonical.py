@@ -1,12 +1,17 @@
 """EC-1 RFC 8785 subset: Unicode scalar strings and safe integer numbers."""
 import hashlib
 import json
+import math
 
 
 def canonical(value):
     def encode(v):
         if v is None or type(v) is bool:
             return json.dumps(v)
+        if type(v) is float:
+            if not math.isfinite(v) or not v.is_integer():
+                raise ValueError("nonintegral or nonfinite number")
+            v = int(v)
         if type(v) is int:
             if abs(v) > 9007199254740991:
                 raise ValueError("integer outside interoperable range")
@@ -55,3 +60,8 @@ def content_digest(request):
               "operation", "profile", "attempt_id", "endpoint_id", "admission_fence",
               "candidate_manifest", "limits", "read_only", "lease_duration_seconds"}
     return digest({k: v for k, v in request.items() if k in fields})
+
+
+def event_digest(event):
+    """Bind all event content except its digest and transport cursor."""
+    return digest({key: value for key, value in event.items() if key not in {"digest", "cursor"}})

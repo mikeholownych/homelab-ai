@@ -16,10 +16,10 @@ agent_worker_user: "aihost-exec"
 agent_worker_group: "aihost-exec"
 agent_worker_home: "/var/lib/aihost-exec"
 
-# Read-only evidence produced by the worker doctor. Bounded retention, no
+# Read-only evidence produced by the worker doctor. Retention is operator-managed, no
 # secrets. Written only on the managed node by Ansible. This role does mutate
 # the evidence directory (installs the doctor script and writes the diagnostic
-# report); that is intentional, bounded, and declared.
+# report); that is intentional and declared.
 agent_worker_evidence_dir: "{{ agent_worker_local_ai_evidence_dir }}/agent-worker"
 agent_worker_doctor_path: "/usr/local/libexec/agent-worker-doctor"
 agent_worker_doctor_schema: "{{ role_path }}/../../schemas/worker-doctor.schema.json"

@@ -32,6 +32,7 @@ import hashlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -140,6 +141,36 @@ def nodeids_match(a: str, b: str) -> bool:
     return normalize_nodeid(a) == normalize_nodeid(b)
 
 
+def run_isolated_process(cmd: list[str], cwd: Path, timeout: int) -> subprocess.CompletedProcess:
+    """Reap the entire test process group before restoring its source."""
+    proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            text=True, start_new_session=True)
+    try:
+        stdout, stderr = proc.communicate(timeout=timeout)
+        return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
+    finally:
+        # A test may leave descendants behind even when pytest exits normally.
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.wait(timeout=10)
+        if proc.stdout:
+            proc.stdout.close()
+        if proc.stderr:
+            proc.stderr.close()
+
+
+def require_clean_source(root: Path) -> str:
+    """Only qualify the exact committed snapshot used by git worktree."""
+    status = subprocess.check_output(
+        ["git", "status", "--porcelain=v1", "--untracked-files=all"], cwd=root, text=True
+    )
+    if status:
+        raise RuntimeError("Qualification requires a clean committed source tree")
+    return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+
+
 def run_pytest_structured(
     test_command: list[str],
     cwd: Path,
@@ -162,13 +193,7 @@ def run_pytest_structured(
         cmd = list(test_command) + ["--junitxml", junit_path]
 
         try:
-            proc = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=120,
-                cwd=str(cwd),
-            )
+            proc = run_isolated_process(cmd, cwd, timeout=120)
         except subprocess.TimeoutExpired:
             return PytestOutcome(
                 exit_code=-1,
@@ -660,6 +685,9 @@ _CONTRACT_MUTATIONS = [
      '"write_artifact", "fetch_receipt"', "envelope_mapping", "EC_ENVELOPE_MAPPING"),
     ("../schemas/ec1/fixtures/replayed_lease.json", '"category": "replayed_lease"', '"category": "expired_lease"', "scenarios", "EC_REPLAY_SCENARIO"),
     ("rules.py", "if supplied_identity != bound_identity:", "if False:", "cancellation_fence", "EC_CANCEL_FENCE"),
+    ("rules.py", 'if event["sequence"] != expected_sequence:', "if False:", "event_chain", "EC_EVENT_CHAIN"),
+    ("rules.py", "and len(data) == size", "and True", "artifact_integrity", "EC_ARTIFACT_INTEGRITY"),
+    ("rules.py", "and not consumed", "and True", "consumed_lease", "EC_LEASE_CONSUMED"),
     ("rules.py", "now < expires_at", "now <= expires_at", "lease", "EC_LEASE_FENCE"),
     ("rules.py", 'else "conflict"', 'else "cached"', "idempotency", "EC_IDEMPOTENCY"),
     ("rules.py", 'def cancellation_result(state, cancel_won):\n    if state in {"completed", "failed", "cancelled"}:',
@@ -682,6 +710,28 @@ for filename, old, new, test, invariant in _CONTRACT_MUTATIONS:
         "expected_exit_code": 1,
     }
 
+
+for name, old, new, test, invariant in [
+    ("lifecycle", 'and result["classification"] == "KILLED"\n        and result["mutation_killed"] is True',
+     'and result["classification"] in ("KILLED", "ERROR")\n        and result["mutation_killed"] is True',
+     "test_error_lifecycle_invariant", "HARNESS_LIFECYCLE"),
+    ("cleanup", '\n    result["mutation_killed"] = result["classification"] == "KILLED" and result.get("snapshot_cleaned", False)\n',
+     '\n    result["mutation_killed"] = True\n', "test_cleanup_failure_cannot_be_killed", "HARNESS_CLEANUP_FAIL_CLOSED"),
+    ("source", '    if status:\n        raise RuntimeError("Qualification requires a clean committed source tree")',
+     '    if False:\n        raise RuntimeError("Qualification requires a clean committed source tree")',
+     "test_dirty_source_invariant", "HARNESS_EXACT_SOURCE"),
+]:
+    CRITICAL_MUTATIONS["HARNESS-" + name] = {
+        "description": "Harness enforcement " + name,
+        "target_file": "scripts/mutation_test.py",
+        "mutation_type": "replace_exact",
+        "mutation_value": {"old": old, "new": new},
+        "test_command": [str(REPO_ROOT / ".venv/bin/python"), "-m", "pytest",
+                         "tests/unit/test_offline_custody_controls.py::" + test, "-q", "--tb=short"],
+        "invariant_marker": invariant,
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
 
 for name, old, new, invariant in [
     ("qualification", """    agent_worker_qualified: >-
@@ -758,6 +808,7 @@ class MutationSnapshot:
     def __enter__(self) -> "MutationSnapshot":
         import time
 
+        revision = require_clean_source(self.root)
         self.worktree_name = f"mutation-{os.getpid()}-{int(time.time() * 1000)}"
         self.tmp_dir = Path(tempfile.mkdtemp(prefix="mutation-"))
         self.worktree_dir = self.tmp_dir / self.worktree_name
@@ -771,7 +822,7 @@ class MutationSnapshot:
                 "add",
                 "--detach",
                 str(self.worktree_dir),
-                "HEAD",
+                revision,
             ],
             capture_output=True,
             text=True,
@@ -867,75 +918,12 @@ def apply_mutation_to_content(
         raise ValueError("Could not find schema validation code to remove")
 
     elif mutation_type == "change_freshness_check":
-        old = '''def is_fresh(
-    checked_at: str,
-    expiry: str,
-    ttl_seconds: int,
-    now: datetime,
-    max_clock_skew_seconds: int,
-) -> tuple[bool, str | None]:
-    """Validate report freshness against a trusted current time.
-
-    Returns (is_fresh, error_message). The report's self-declared `fresh`
-    property is never trusted. Validation:
-      - checked_at and expiry must parse as ISO-8601 datetimes
-      - expiry must equal checked_at + ttl (within bounded clock skew)
-      - expiry must be in the future relative to now (reject expired)
-      - checked_at must not be in the future relative to now (reject future timestamps)
-      - clock skew between checked_at and now must be bounded
-    """
-    try:
-        checked = datetime.fromisoformat(checked_at.replace("Z", "+00:00"))
-        expires = datetime.fromisoformat(expiry.replace("Z", "+00:00"))
-    except ValueError:
-        return False, "report timestamps are not valid ISO-8601 datetimes"
-
-    if checked.tzinfo is None:
-        checked = checked.replace(tzinfo=timezone.utc)
-    if expires.tzinfo is None:
-        expires = expires.replace(tzinfo=timezone.utc)
-
-    # Reject future checked_at timestamps.
-    if checked > now + timedelta(seconds=max_clock_skew_seconds):
-        return False, (
-            f"checked_at {checked.isoformat()} is in the future relative to "
-            f"trusted time {now.isoformat()}"
-        )
-
-    # Bounded clock skew between checked_at and now.
-    skew = abs((now - checked).total_seconds())
-    if skew > max_clock_skew_seconds:
-        return False, (
-            f"clock skew {skew:.0f}s exceeds max {max_clock_skew_seconds}s"
-        )
-
-    # Reject expired reports.
-    if expires <= now:
-        return False, (
-            f"report expired at {expires.isoformat()}; trusted time is {now.isoformat()}"
-        )
-
-    # Expiry must match checked_at + ttl within bounded skew.
-    expected_expiry = checked + timedelta(seconds=ttl_seconds)
-    if abs((expires - expected_expiry).total_seconds()) > max_clock_skew_seconds:
-        return False, (
-            f"expiry {expires.isoformat()} inconsistent with checked_at "
-            f"{checked.isoformat()} + ttl {ttl_seconds}s"
-        )
-
-    return True, None'''
-        new = '''def is_fresh(
-    checked_at: str,
-    expiry: str,
-    ttl_seconds: int,
-    now: datetime,
-    max_clock_skew_seconds: int,
-) -> tuple[bool, str | None]:
-    """Validate report freshness against a trusted current time."""
-    return True, None  # MUTATED: always fresh'''
-        if old in content:
-            return content.replace(old, new)
-        raise ValueError("Could not find freshness check to change")
+        start = content.index("def is_fresh(")
+        end = content.index("\ndef atomic_write_json(", start)
+        replacement = """def is_fresh(checked_at, expiry, ttl_seconds, now, max_clock_skew_seconds):
+    return True, None  # MUTATED: always fresh
+"""
+        return content[:start] + replacement + content[end:]
 
     elif mutation_type == "remove_invocation_id_field":
         old = '''        "invocation_id": invocation_id,'''
@@ -1567,6 +1555,7 @@ def run_mutation_test(mutation_id: str) -> dict[str, Any]:
                 result["mutation_killed"] = False
                 result["classification_reason"] = f"Snapshot cleanup failed: {exc}"
 
+    result["mutation_killed"] = result["classification"] == "KILLED" and result.get("snapshot_cleaned", False)
     return result
 
 
@@ -1578,7 +1567,7 @@ def run_all_mutations() -> dict[str, Any]:
     for mutation_id in CRITICAL_MUTATIONS:
         result = run_mutation_test(mutation_id)
         results[mutation_id] = result
-        if not result["mutation_killed"]:
+        if not result["mutation_killed"] or result["classification"] != "KILLED":
             all_killed = False
 
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip()
@@ -1588,7 +1577,7 @@ def run_all_mutations() -> dict[str, Any]:
                             for key, value in CRITICAL_MUTATIONS.items()},
         "total_mutations": len(results),
         "mutations_killed": sum(
-            1 for r in results.values() if r["mutation_killed"]
+            1 for r in results.values() if r["mutation_killed"] and r["classification"] == "KILLED"
         ),
         "mutations_survived": sum(
             1 for r in results.values() if not r["mutation_killed"]
@@ -1601,6 +1590,17 @@ def run_all_mutations() -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 # Self-tests
 # ---------------------------------------------------------------------------
+
+def lifecycle_qualified(result: dict[str, Any]) -> bool:
+    return (
+        result["baseline_passed"]
+        and result["source_restored"]
+        and result["restoration_verified"]
+        and result.get("snapshot_cleaned") is True
+        and result["classification"] == "KILLED"
+        and result["mutation_killed"] is True
+    )
+
 
 def self_test() -> dict[str, Any]:
     """Run self-tests demonstrating isolation, restoration, and classification correctness.
@@ -1976,12 +1976,7 @@ def self_test() -> dict[str, Any]:
     # Lifecycle: baseline → mutate → kill → restore → verify
     try:
         result = run_mutation_test("EW-02.1-schema-validation")
-        lifecycle_ok = (
-            result["baseline_passed"]
-            and result["source_restored"]
-            and result["restoration_verified"]
-            and result["classification"] in ("KILLED", "ERROR")
-        )
+        lifecycle_ok = lifecycle_qualified(result)
         results["lifecycle"] = {
             "passed": lifecycle_ok,
             "reason": (

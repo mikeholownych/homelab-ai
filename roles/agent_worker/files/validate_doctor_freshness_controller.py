@@ -28,15 +28,18 @@ from datetime import datetime, timezone, timedelta
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
+    if len(sys.argv) != 3:
         print(
-            "usage: validate_doctor_freshness_controller.py <max_clock_skew_seconds>",
+            "usage: validate_doctor_freshness_controller.py <max_clock_skew_seconds> <expected_ttl_seconds>",
             file=sys.stderr,
         )
         return 2
 
     try:
         max_clock_skew_seconds = int(sys.argv[1])
+        expected_ttl = int(sys.argv[2])
+        if max_clock_skew_seconds < 0 or expected_ttl <= 0:
+            raise ValueError("invalid bounds")
     except ValueError:
         print(
             "error: max_clock_skew_seconds must be an integer",
@@ -46,7 +49,9 @@ def main() -> int:
 
     encoded = sys.stdin.read()
     try:
-        report = json.loads(base64.b64decode(encoded))
+        report = json.loads(base64.b64decode(encoded.strip(), validate=True))
+        if not isinstance(report, dict):
+            raise ValueError("report must be an object")
     except Exception as exc:  # pragma: no cover - defensive
         print(f"error: cannot decode report: {exc}", file=sys.stderr)
         return 3
@@ -80,16 +85,6 @@ def main() -> int:
         )
         return 3
 
-    # Bounded clock skew between checked_at and now.
-    skew = abs((now - checked).total_seconds())
-    if skew > max_clock_skew_seconds:
-        print(
-            "CTL-02 FRESHNESS FAILED: clock skew "
-            f"{skew:.0f}s exceeds max {max_clock_skew_seconds}s",
-            file=sys.stderr,
-        )
-        return 3
-
     # Reject expired reports.
     if expires <= now:
         print(
@@ -101,6 +96,9 @@ def main() -> int:
 
     # Expiry must match checked_at + ttl within bounded skew.
     ttl_seconds = report.get("report_ttl_seconds", 0)
+    if type(ttl_seconds) is not int or ttl_seconds != expected_ttl:
+        print("CTL-02 FRESHNESS FAILED: unexpected TTL", file=sys.stderr)
+        return 3
     expected_expiry = checked + timedelta(seconds=ttl_seconds)
     if abs((expires - expected_expiry).total_seconds()) > max_clock_skew_seconds:
         print(

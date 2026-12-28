@@ -97,7 +97,13 @@ def build_signed_bundle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tupl
         "--created-at", CREATED_AT,
         "--public-key", str(public),
     ]) == 0
-    assert rb.main(["sign", "--bundle", str(bundle), "--private-key", str(private)]) == 0
+    # Only disposable test keys are used here. The production CLI cannot sign.
+    key = serialization.load_pem_private_key(private.read_bytes(), password=None)
+    payload = (bundle / "release-manifest.payload.json").read_bytes()
+    (bundle / "release-manifest.sig").write_text(json.dumps({
+        "algorithm": "ed25519", "signature": key.sign(payload).hex(),
+        "key_fingerprint": rb.key_fingerprint(key.public_key()),
+    }, sort_keys=True) + "\n")
     return root, bundle, public
 
 
@@ -109,28 +115,21 @@ def save_manifest(bundle: Path, manifest: dict) -> None:
     (bundle / "release-manifest.json").write_text(rb.canonical_json(manifest).decode() + "\n")
 
 
-def test_build_prunes_superseded_evidence_bundles(tmp_path, monkeypatch):
+def test_build_preserves_published_evidence(tmp_path, monkeypatch):
     root = synthetic_repo(tmp_path, monkeypatch)
     releases = root / "evidence/releases"
     old = releases / ("aihost-wave0-old-sha256-" + "0" * 64)
     old.mkdir(parents=True)
     (old / "release-manifest.json").write_text("{}\n")
-    unrelated = releases / "notes"
-    unrelated.mkdir()
-    (unrelated / "README.txt").write_text("keep\n")
-    _private, public = write_ed25519_pair(tmp_path)
-    new_bundle = releases / RELEASE_ID
-    assert rb.main([
-        "--root", str(root), "build",
-        "--output", str(new_bundle),
-        "--release-id", RELEASE_ID,
-        "--created-at", CREATED_AT,
-        "--public-key", str(public),
-    ]) == 0
-    assert not old.exists()
-    assert unrelated.is_dir()
-    assert (new_bundle / "release-manifest.json").is_file()
-    assert list(releases.glob("*/release-manifest.json")) == [new_bundle / "release-manifest.json"]
+    _, public = write_ed25519_pair(tmp_path)
+    args = ["--root", str(root), "build", "--release-id", RELEASE_ID,
+            "--created-at", CREATED_AT, "--public-key", str(public)]
+    assert rb.main([*args, "--output", str(releases / RELEASE_ID)]) != 0
+    assert (old / "release-manifest.json").read_text() == "{}\n"
+    output = tmp_path / "unsigned"
+    assert rb.main([*args, "--output", str(output)]) == 0
+    assert (old / "release-manifest.json").read_text() == "{}\n"
+    assert (output / "release-manifest.json").is_file()
 
 
 def test_manifest_schema_validation_and_required_fields():

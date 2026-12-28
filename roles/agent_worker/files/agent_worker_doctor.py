@@ -608,7 +608,7 @@ def is_fresh(
       - expiry must equal checked_at + ttl (within bounded clock skew)
       - expiry must be in the future relative to now (reject expired)
       - checked_at must not be in the future relative to now (reject future timestamps)
-      - clock skew between checked_at and now must be bounded
+      - future checked_at is bounded by skew; elapsed time is bounded by TTL
     """
     try:
         checked = datetime.fromisoformat(checked_at.replace("Z", "+00:00"))
@@ -626,13 +626,6 @@ def is_fresh(
         return False, (
             f"checked_at {checked.isoformat()} is in the future relative to "
             f"trusted time {now.isoformat()}"
-        )
-
-    # Bounded clock skew between checked_at and now.
-    skew = abs((now - checked).total_seconds())
-    if skew > max_clock_skew_seconds:
-        return False, (
-            f"clock skew {skew:.0f}s exceeds max {max_clock_skew_seconds}s"
         )
 
     # Reject expired reports.

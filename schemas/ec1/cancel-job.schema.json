@@ -58,7 +58,7 @@
     },
     "request_digest": {
       "type": "string",
-      "pattern": "^sha256:[0-9a-f]{64}$"
+      "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
     },
     "tenant_id": {
       "type": "string",

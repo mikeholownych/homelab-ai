@@ -50,14 +50,14 @@ Applies to all execution event records produced by Homelab-AI execution infrastr
 ## Failure Modes
 - Clock skew → retention boundaries validated with bounded skew
 - Expired cursor → rejected (client must re-query)
-- Expired idempotency record → duplicate submission allowed (new submission)
+- Expired idempotency record → reconcile uncertain effects before any new submission
 - Cleanup interruption → partial cleanup; retry on next cycle
 - Active jobs → retention does not affect active operations
 - Restart → retention state persisted; resume on restart
 
 ## Compatibility Consequences
 - Nexus Code client must handle expired events gracefully
-- Nexus Code must handle expired idempotency records (new submission allowed)
+- Nexus Code must reconcile uncertain effects after idempotency history expires
 - Nexus Code must handle expired cursors (re-query required)
 - Nexus Code must not assume historical event availability
 
@@ -65,7 +65,7 @@ Applies to all execution event records produced by Homelab-AI execution infrastr
 - [ ] Event retention configurable (default 30 days)
 - [ ] Expired events automatically purged
 - [ ] Expired events cannot be used for replay or re-submission
-- [ ] Expired idempotency records do not block new submissions
+- [ ] Expired idempotency records cannot authorize an unreconciled replay
 - [ ] Expired cursors rejected (client must re-query)
 - [ ] Active jobs not affected by retention
 - [ ] Restart preserves retention state

@@ -62,6 +62,7 @@ def test_lease_boundary():
     assert lease_current(9, 10, 2, 2)
     assert not lease_current(10, 10, 2, 2)
     assert not lease_current(9, 10, 1, 2)
+    assert not lease_current(9, 10, 2, 2, consumed=True)
 
 
 def test_idempotency_and_cancellation():
@@ -124,7 +125,11 @@ def test_scenarios_invariant():
 
 
 def test_lease_invariant():
-    require(not lease_current(10, 10, 2, 2) and not lease_current(9, 10, 1, 2), "EC_LEASE_FENCE")
+    require(not lease_current(10, 10, 2, 2), "EC_LEASE_FENCE")
+
+
+def test_consumed_lease_invariant():
+    require(not lease_current(9, 10, 2, 2, consumed=True), "EC_LEASE_CONSUMED")
 
 
 def test_idempotency_invariant():
@@ -148,3 +153,25 @@ def test_cancellation_fence_invariant():
             and attempt_transition("cancelled", identity, identity, "admit") == "cancelled"
             and attempt_transition("pending", identity, stale, "cancel") == "rejected",
             "EC_CANCEL_FENCE")
+
+
+def test_event_chain_invariant():
+    from rules import event_chain_current
+    from canonical import event_digest
+    first = {"sequence": 0, "payload": {"a": 1}}
+    previous = event_digest(first)
+    require(event_chain_current(first, 0, None)
+            and not event_chain_current({"sequence": 1, "previous_digest": "wrong"}, 1, previous)
+            and not event_chain_current({"sequence": 2, "previous_digest": previous}, 1, previous)
+            and event_digest({**first, "payload": {"a": 2}}) != previous,
+            "EC_EVENT_CHAIN")
+
+
+def test_artifact_integrity_invariant():
+    from rules import artifact_current
+    data = b"artifact"
+    checksum = hashlib.sha256(data).hexdigest()
+    require(artifact_current("s", "s", "j", "j", data, len(data), checksum)
+            and not artifact_current("other", "s", "j", "j", data, len(data), checksum)
+            and not artifact_current("s", "s", "j", "j", data + b"x", len(data), checksum),
+            "EC_ARTIFACT_INTEGRITY")

@@ -3,7 +3,7 @@
 
 The private signing key is never read from or written to this repository.  The
 builder emits a canonical unsigned payload; an operator signs that payload
-offline with Ed25519; ``sign`` stores only the detached signature.  Verification
+using a separately controlled offline signing system.  Verification
 loads the public key from ``trust/release-signing.pub`` and refuses to proceed
 on any mismatch, missing file, or malformed trust anchor.
 """
@@ -14,7 +14,6 @@ import copy
 import hashlib
 import json
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -24,7 +23,7 @@ import jsonschema
 import yaml
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_SCHEMA = ROOT / "schemas/release-manifest.schema.json"
@@ -345,35 +344,11 @@ def predicate_without_envelope(predicate: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def prune_superseded_bundles(root: Path, output: Path) -> list[str]:
-    """Remove older bundles when publishing a new bundle under evidence/releases.
-
-    The repository keeps exactly one active signed bundle. Earlier bundles fail
-    verification as soon as the system spec release binding advances, so a new
-    build removes superseded sibling bundles automatically instead of leaving
-    stale evidence that breaks repository quality gates.
-    """
-    releases_dir = (root / "evidence/releases").resolve()
-    output = output.resolve()
-    if output.parent != releases_dir:
-        return []
-    removed: list[str] = []
-    for child in sorted(releases_dir.iterdir(), key=lambda path: path.name):
-        if child.name == output.name or child.is_symlink() or not child.is_dir():
-            continue
-        if not any(
-            (child / name).is_file()
-            for name in ("release-manifest.json", "release-manifest.payload.json", "SHA256SUMS")
-        ):
-            continue
-        shutil.rmtree(child)
-        removed.append(child.name)
-    return removed
-
-
 def build_bundle(args: argparse.Namespace) -> int:
     root = ROOT if args.root is None else Path(args.root).resolve()
     output = Path(args.output).resolve()
+    if output.is_relative_to((root / "evidence/releases").resolve()) or output.is_relative_to((root / "trust").resolve()):
+        raise ReleaseError("build output must be outside published releases and trust storage")
     if output.exists() and any(output.iterdir()):
         raise ReleaseError(f"release output directory must be empty: {output}")
     output.mkdir(parents=True, exist_ok=True)
@@ -428,7 +403,6 @@ def build_bundle(args: argparse.Namespace) -> int:
     (output / "SHA256SUMS").write_text(
         "".join(f"{digest}  {name}\n" for name, digest in hashes.items()), encoding="utf-8"
     )
-    prune_superseded_bundles(root, output)
     print(json.dumps({
         "release_id": args.release_id,
         "signed_payload_sha256": manifest["signature"]["signed_payload_sha256"],
@@ -436,27 +410,6 @@ def build_bundle(args: argparse.Namespace) -> int:
         "attestations": len(attestations),
         "next": "sign the payload offline, then place release-manifest.sig in the bundle",
     }, sort_keys=True))
-    return 0
-
-
-def sign_bundle(args: argparse.Namespace) -> int:
-    bundle = Path(args.bundle).resolve()
-    private_key_data = Path(args.private_key).read_bytes()
-    private_key = serialization.load_pem_private_key(private_key_data, password=None)
-    if not isinstance(private_key, Ed25519PrivateKey):
-        raise ReleaseError("release signing key must be Ed25519")
-    payload_path = bundle / "release-manifest.payload.json"
-    if not payload_path.is_file():
-        raise ReleaseError("unsigned payload is missing from the bundle")
-    payload = payload_path.read_bytes()
-    signature = private_key.sign(payload)
-    fingerprint = key_fingerprint(private_key.public_key())
-    (bundle / "release-manifest.sig").write_text(json.dumps({
-        "algorithm": "ed25519",
-        "signature": signature.hex(),
-        "key_fingerprint": fingerprint,
-    }, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"signed payload with key {fingerprint}")
     return 0
 
 
@@ -621,11 +574,6 @@ def build_parser() -> argparse.ArgumentParser:
     build.add_argument("--observer", default="offline-release-builder")
     build.add_argument("--public-key", default=str(DEFAULT_TRUST_KEY))
     build.set_defaults(func=build_bundle)
-
-    sign = sub.add_parser("sign", help="sign the bundle payload with an offline Ed25519 key")
-    sign.add_argument("--bundle", required=True)
-    sign.add_argument("--private-key", required=True)
-    sign.set_defaults(func=sign_bundle)
 
     for name, func, help_text in (
         ("verify-bundle", verify_bundle, "verify schema, signature, SBOM and subjects"),

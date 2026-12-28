@@ -4,8 +4,8 @@ These functions do not implement a provider or grant execution authority.
 """
 
 
-def lease_current(now, expires_at, supplied_epoch, current_epoch):
-    return now < expires_at and supplied_epoch == current_epoch
+def lease_current(now, expires_at, supplied_epoch, current_epoch, consumed=False):
+    return now < expires_at and supplied_epoch == current_epoch and not consumed
 
 
 def idempotency_result(previous_digest, incoming_digest):
@@ -35,3 +35,18 @@ def attempt_transition(state, bound_identity, supplied_identity, action):
     if action == "admit" and state == "pending":
         return "admitted"
     return "effects_unknown"
+
+
+def event_chain_current(event, expected_sequence, previous_digest):
+    """Check sequence and predecessor before accepting an event."""
+    if event["sequence"] != expected_sequence:
+        return False
+    if expected_sequence == 0:
+        return "previous_digest" not in event
+    return event.get("previous_digest") == previous_digest
+
+
+def artifact_current(actual_session, expected_session, actual_job, expected_job, data, size, digest_hex):
+    import hashlib
+    return (actual_session == expected_session and actual_job == expected_job
+            and len(data) == size and hashlib.sha256(data).hexdigest() == digest_hex)

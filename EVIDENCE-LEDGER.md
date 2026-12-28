@@ -29,7 +29,7 @@ PR: https://github.com/mikeholownych/homelab-ai/pull/68
 
 | Req ID | Requirement | Status | Details |
 |--------|-------------|--------|---------|
-| EC-04.1 | Canonical digest vectors | NEEDS FIX | Previous digests for `{"a":1,"b":2}` and `{"b":2,"a":1}` were IDENTICAL - equivalent objects must produce DIFFERENT digests under canonical ordering |
+| EC-04.1 | Canonical digest vectors | NEEDS FIX | Previous digests for `{"a":1,"b":2}` and `{"b":2,"a":1}` were IDENTICAL - equivalent objects must produce IDENTICAL digests under canonical ordering |
 | EC-04.2 | RFC 8785 compliance claim | OPEN | Doc claims RFC 8785 but no executable canonical encoding implementation exists |
 | EC-04.3 | Reproducible cross-language test vectors | OPEN | Only 3 vectors, missing Unicode, object ordering, escaping, numbers, invalid input, duplicate keys |
 

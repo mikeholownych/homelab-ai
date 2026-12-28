@@ -9,7 +9,7 @@
     "client_scope": "workload",
     "environment": "lab",
     "job_id": "job-race-001",
-    "job_state": "terminal"
+    "job_state": "completed"
   },
   "operation_sequence": [
     {
@@ -35,8 +35,8 @@
         "operation": "run_shell_command"
       },
       "expected_response": {
-        "status": "resolved",
-        "outcome": "completed_or_failed",
+        "status": "completed",
+        "outcome": "completed",
         "http_status": 200
       }
     }

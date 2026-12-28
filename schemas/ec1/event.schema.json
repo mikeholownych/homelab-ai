@@ -12,8 +12,8 @@
     "job_id": { "type": "string", "minLength": 1 },
     "worker_id": { "type": "string", "minLength": 1 },
     "sequence": { "type": "integer", "minimum": 0 },
-    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
-    "previous_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])" },
+    "previous_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])" },
     "payload": { "type": "object" },
     "cursor": { "type": "string", "minLength": 1 },
     "tenant_id": { "type": "string", "minLength": 1 }

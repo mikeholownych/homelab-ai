@@ -50,7 +50,7 @@
         },
         "request_digest": {
           "type": "string",
-          "pattern": "^sha256:[0-9a-f]{64}$"
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
         },
         "job_id": {
           "type": "string",
@@ -68,6 +68,22 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 1048576
+        },
+        "invocation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "correlation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "trust_domain": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": false
@@ -122,7 +138,7 @@
         },
         "request_digest": {
           "type": "string",
-          "pattern": "^sha256:[0-9a-f]{64}$"
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
         },
         "job_id": {
           "type": "string",
@@ -134,6 +150,22 @@
         },
         "read_only": {
           "type": "boolean"
+        },
+        "invocation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "correlation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "trust_domain": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": false
@@ -187,7 +219,7 @@
         },
         "request_digest": {
           "type": "string",
-          "pattern": "^sha256:[0-9a-f]{64}$"
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
         },
         "receipt_id": {
           "type": "string",
@@ -195,7 +227,23 @@
         },
         "receipt_digest": {
           "type": "string",
-          "pattern": "^sha256:[0-9a-f]{64}$"
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "invocation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "correlation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "trust_domain": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": false

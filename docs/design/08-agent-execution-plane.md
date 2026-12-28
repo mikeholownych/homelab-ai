@@ -54,7 +54,7 @@ The t3os doctor explicitly lists `sandbox.snapshots`, `screen.agent-browser`, an
 ## 4. EW-01: enrollment, desired state, observed capabilities (REMEDIATED, TESTED)
 
 ### Inventory
-- New `agent_execution` child group under `ai_hosts` in `inventory/production/hosts.yml` and `inventory/lab/hosts.yml`. Empty by default: no host is enrolled, no existing host is repurposed, and no production/controller host is a member.
+- New separate `agent_execution` group in `inventory/production/hosts.yml` and `inventory/lab/hosts.yml`. Empty by default: no host is enrolled, no existing host is repurposed, and no production/controller host is a member.
 - Capability flag `agent_worker_capability_enabled: false` (opt-in default) in `roles/agent_worker/defaults/main.yml` (role-default naming convention), plus inventory-level `agent_execution: false` in group_vars/all.yml (production + lab). `inventory/production/host_vars/TEMPLATE.yml` documents `agent_execution: false` for new hosts.
 
 ### Role: `agent_worker`

@@ -149,10 +149,10 @@
   become: false
   ansible.builtin.command:
     argv:
-      - /usr/bin/python3
+      - "{{ ansible_playbook_python }}"
       - "{{ role_path }}/files/validate_doctor_report_controller.py"
       - "{{ agent_worker_doctor_schema }}"
-    stdin: "{{ agent_worker_doctor_slurp.content }}"
+    stdin: "{{ agent_worker_doctor_slurp.content | default('') }}"
   register: agent_worker_controller_schema_validation
   changed_when: false
   failed_when: false
@@ -167,10 +167,11 @@
   become: false
   ansible.builtin.command:
     argv:
-      - /usr/bin/python3
+      - "{{ ansible_playbook_python }}"
       - "{{ role_path }}/files/validate_doctor_freshness_controller.py"
       - "{{ agent_worker_max_clock_skew_seconds | default(5) }}"
-    stdin: "{{ agent_worker_doctor_slurp.content }}"
+      - "{{ agent_worker_report_ttl_seconds }}"
+    stdin: "{{ agent_worker_doctor_slurp.content | default('') }}"
   register: agent_worker_controller_freshness_validation
   changed_when: false
   failed_when: false
@@ -185,10 +186,10 @@
   become: false
   ansible.builtin.command:
     argv:
-      - /usr/bin/python3
+      - "{{ ansible_playbook_python }}"
       - "{{ role_path }}/files/validate_doctor_invocation_controller.py"
       - "{{ agent_worker_invocation_id }}"
-    stdin: "{{ agent_worker_doctor_slurp.content }}"
+    stdin: "{{ agent_worker_doctor_slurp.content | default('') }}"
   register: agent_worker_controller_invocation_validation
   changed_when: false
   failed_when: false
@@ -203,11 +204,11 @@
   become: false
   ansible.builtin.command:
     argv:
-      - /usr/bin/python3
+      - "{{ ansible_playbook_python }}"
       - "{{ role_path }}/files/validate_doctor_identity_controller.py"
       - "{{ agent_worker_expected_hostname }}"
       - "{{ inventory_hostname }}"
-    stdin: "{{ agent_worker_doctor_slurp.content }}"
+    stdin: "{{ agent_worker_doctor_slurp.content | default('') }}"
   register: agent_worker_controller_identity_validation
   changed_when: false
   failed_when: false
@@ -244,9 +245,10 @@
     success_msg: >
       {{ inventory_hostname }} doctor completed:
       rc={{ agent_worker_doctor_run.rc }}
-      readiness={{ agent_worker_doctor_report.readiness.overall | default('unknown') }}
-      qualified={{ agent_worker_doctor_report.qualified.qualified | default('unknown') }}
-      fresh={{ agent_worker_doctor_report.fresh | default('unknown') }}
+      readiness={{ (agent_worker_doctor_slurp.content | b64decode | from_json).readiness.overall | default('unknown') }}
+      qualified={{ (agent_worker_doctor_slurp.content | b64decode | from_json).qualified.qualified
+        | default('unknown') }}
+      fresh={{ (agent_worker_doctor_slurp.content | b64decode | from_json).fresh | default('unknown') }}
       controller_schema_valid={{ agent_worker_controller_schema_validation.rc == 0 }}
       controller_freshness_valid={{ agent_worker_controller_freshness_validation.rc == 0 }}
       controller_invocation_valid={{ agent_worker_controller_invocation_validation.rc == 0 }}

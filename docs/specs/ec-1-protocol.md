@@ -19,13 +19,16 @@ before parsing or execution. Never expose management credentials to jobs.
 
 The operation mapping in tools/ec1/qualify.py is authoritative for requests.
 Each request is validated with JSON Schema 2020-12 and date-time format checks.
-Validate the common header against protocol-envelope.schema.json and the full
+Select only properties declared by protocol-envelope.schema.json from the flat
+request to validate the common header. Validate the full
 request against its closed operation schema. The header operation enum must
 equal the request mapping. Responses and events have separate schemas. The artifact and
 receipt schemas describe bounded references and verification requests.
 A write to a read-only target is denied. An artifact reference is scoped to
 the authenticated session and job. Verify its size and SHA-256 before use.
 Transfer tokens are scoped, expiring capabilities and must not be logged.
+For fetch_artifact, write_artifact and verify_receipt select
+artifact-receipt.schema.json#/$defs/<operation> for full validation.
 Response definitions are in responses.schema.json. Event records are in
 event.schema.json. Fixture expected_response objects describe outcomes and
 are not complete wire responses.
@@ -62,6 +65,9 @@ effects_unknown until independently reconciled. Missing retained history never
 proves that an operation did not execute.
 
 Events have monotonic per-job sequence numbers and chained previous digests.
+The event digest covers the canonical event object excluding digest and cursor.
+Sequence zero omits previous_digest; subsequent events include the preceding
+event digest in previous_digest. The digest uses the standard sha256 prefix.
 Reject gaps, duplicate sequence conflicts and invalid chains. Retain events
 for a configurable period, default 30 days. Expired cursors return an
 explicit expiry outcome and preserve uncertainty. Durable idempotency and

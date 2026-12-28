@@ -31,9 +31,8 @@ ANSIBLE_PLAYBOOK = REPO_ROOT / ".venv" / "bin" / "ansible-playbook"
 DOCTOR_PATH = REPO_ROOT / "roles" / "agent_worker" / "files" / "agent_worker_doctor.py"
 SCHEMA_PATH = REPO_ROOT / "schemas" / "worker-doctor.schema.json"
 
-# All temporary paths live under /tmp/opencode — never under real controller paths.
-TMP_ROOT = Path(os.environ.get("TMPDIR", "/tmp/opencode")) / "agent-worker-integration"
-TMP_ROOT.mkdir(parents=True, exist_ok=True)
+# Each invocation owns its temporary paths. No shared host paths are used.
+TMP_ROOT = None
 
 # Base inventory: localhost as a dedicated agent_execution lab host.
 BASE_INVENTORY = """all:
@@ -59,7 +58,7 @@ def _run_playbook(
     All temporary files are isolated under /tmp/opencode. No real controller
     paths are touched.
     """
-    with tempfile.TemporaryDirectory(prefix="agent-worker-", dir=str(TMP_ROOT)) as tmp:
+    with tempfile.TemporaryDirectory(prefix="agent-worker-", dir=TMP_ROOT) as tmp:
         tmp_path = Path(tmp)
         pb_path = tmp_path / "test.yml"
         pb_path.write_text(playbook_content, encoding="utf-8")
@@ -76,8 +75,14 @@ def _run_playbook(
         ]
         if check_mode:
             cmd.append("--check")
-        if extra_vars:
-            cmd.extend(["-e", json.dumps(extra_vars)])
+        overrides = dict(extra_vars or {})
+        overrides.update({
+            "agent_worker_doctor_path": str(tmp_path / "installed/doctor.py"),
+            "agent_worker_doctor_schema_local": str(tmp_path / "installed/schema.json"),
+            "agent_worker_evidence_dir": str(tmp_path / "evidence"),
+        })
+        (tmp_path / "installed").mkdir()
+        cmd.extend(["-e", json.dumps(overrides)])
 
         return subprocess.run(cmd, env=env, capture_output=True, text=True)
 
@@ -427,7 +432,7 @@ class TestDoctorDirect:
             "required": ["nonexistent_field_that_will_never_be_present"],
             "additionalProperties": False,
         }
-        with tempfile.TemporaryDirectory(dir=str(TMP_ROOT)) as tmp:
+        with tempfile.TemporaryDirectory(dir=TMP_ROOT) as tmp:
             schema_path = Path(tmp) / "restrictive.json"
             schema_path.write_text(
                 json.dumps(restrictive_schema), encoding="utf-8"
@@ -636,7 +641,7 @@ class TestDoctorDirect:
 
     def test_doctor_invalid_schema_is_rejected(self):
         """A report that doesn't conform to the schema must be rejected."""
-        with tempfile.TemporaryDirectory(dir=str(TMP_ROOT)) as tmp:
+        with tempfile.TemporaryDirectory(dir=TMP_ROOT) as tmp:
             invalid_report = {
                 "schema_version": "1.1.0",
                 # Missing required fields: worker_id, invocation_id, environment, etc.
@@ -681,7 +686,7 @@ class TestDoctorDirect:
 
     def test_doctor_rejects_stale_report(self):
         """A stale report (expired) must be rejected."""
-        with tempfile.TemporaryDirectory(dir=str(TMP_ROOT)) as tmp:
+        with tempfile.TemporaryDirectory(dir=TMP_ROOT) as tmp:
             stale_report = {
                 "schema_version": "1.1.0",
                 "worker_id": "localhost",
@@ -786,9 +791,9 @@ class TestDoctorDirect:
             timeout=30,
         )
         data = json.loads(res.stdout)
-        require(data["readiness"]["overall"] == "fail", "EW02_HOSTNAME")
+        require(any("hostname" in r.lower() for r in data["readiness"]["failure_reasons"]), "EW02_HOSTNAME")
+        assert data["readiness"]["overall"] == "fail"
         assert not data["readiness"]["ready"]
-        assert any("hostname" in r.lower() for r in data["readiness"]["failure_reasons"])
 
     def test_doctor_rejects_diagnostic_failure(self):
         """A diagnostic execution failure (rc=2) must be rejected as readiness fail."""
@@ -822,7 +827,7 @@ class TestReportValidation:
 
     def test_schema_validation_rejects_invalid_report(self):
         """A report that fails JSON schema validation must be rejected."""
-        with tempfile.TemporaryDirectory(dir=str(TMP_ROOT)) as tmp:
+        with tempfile.TemporaryDirectory(dir=TMP_ROOT) as tmp:
             invalid_report = {
                 "schema_version": "1.1.0",
                 # Missing required fields: worker_id, invocation_id, environment, etc.
@@ -980,7 +985,7 @@ class TestCheckMode:
             },
         }
 
-        with tempfile.TemporaryDirectory(dir=str(TMP_ROOT)) as tmp:
+        with tempfile.TemporaryDirectory(dir=TMP_ROOT) as tmp:
             stale_path = Path(tmp) / "doctor-latest.json"
             stale_path.write_text(json.dumps(stale_report), encoding="utf-8")
 
@@ -1189,6 +1194,7 @@ class TestControllerFreshnessValidation:
                 "/usr/bin/python3",
                 str(self.VALIDATOR_PATH),
                 str(max_clock_skew_seconds),
+                "600",
             ],
             input=b64,
             capture_output=True,
@@ -1204,6 +1210,16 @@ class TestControllerFreshnessValidation:
             f"{res.stderr}"
         )
         assert "Controller-side freshness validation OK" in res.stdout
+
+    def test_diagnostic_elapsed_time_is_not_clock_skew(self):
+        import datetime
+        report = self._make_valid_report()
+        checked = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=30)
+        report["checked_at"] = checked.isoformat()
+        report["expiry"] = (checked + datetime.timedelta(seconds=600)).isoformat()
+        assert self._run_validator(report).returncode == 0
+        report["report_ttl_seconds"] = 3600
+        assert self._run_validator(report).returncode == 3
 
     def test_controller_rejects_expired_evidence(self):
         """Expired evidence (expiry in the past) fails controller validation."""
@@ -1255,9 +1271,8 @@ class TestControllerFreshnessValidation:
 
         now = datetime.datetime.now(datetime.timezone.utc)
         at_expiry = self._make_valid_report()
-        at_expiry["checked_at"] = (now - datetime.timedelta(seconds=1)).isoformat()
+        at_expiry["checked_at"] = (now - datetime.timedelta(seconds=600)).isoformat()
         at_expiry["expiry"] = now.isoformat()
-        at_expiry["report_ttl_seconds"] = 1
         res = self._run_validator(at_expiry)
         require(res.returncode == 3, "CTL02_FRESHNESS")
         assert "CTL-02 FRESHNESS FAILED" in res.stderr

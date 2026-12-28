@@ -1,5 +1,7 @@
 """Offline EC-1 schema, fixture and canonical-vector qualification."""
 import json
+import re
+from datetime import datetime
 from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker
 from canonical import canonical, digest, request_digest, manifest_digest, content_digest
@@ -17,8 +19,40 @@ MAP = {
 }
 
 
+def unique_object(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError("duplicate JSON key: " + key)
+        obj[key] = value
+    return obj
+
+
 def load(path):
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(), object_pairs_hook=unique_object,
+                      parse_constant=lambda value: reject_constant(value))
+
+
+def reject_constant(value):
+    raise ValueError("invalid JSON constant: " + value)
+
+
+FORMAT = FormatChecker()
+
+
+@FORMAT.checks("date-time", raises=(ValueError, TypeError))
+def check_datetime(value):
+    if not isinstance(value, str):
+        return True
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})", value):
+        return False
+    datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return True
+
+
+def require(condition, detail):
+    if not condition:
+        raise ValueError(f"EC-1 qualification failed: {detail}")
 
 
 def schema(name):
@@ -29,7 +63,7 @@ def validate_request(operation, request):
     doc = schema(MAP[operation])
     if MAP[operation] == "artifact-receipt":
         doc = {**doc, "$ref": "#/$defs/" + operation}
-    return sorted(Draft202012Validator(doc, format_checker=FormatChecker()).iter_errors(request),
+    return sorted(Draft202012Validator(doc, format_checker=FORMAT).iter_errors(request),
                   key=lambda e: str(e.path))
 
 
@@ -39,8 +73,8 @@ def qualify():
     count = 0
     categories = set()
     envelope = schema("protocol-envelope")
-    assert set(envelope["properties"]["message_type"]["enum"]) == set(MAP)
-    header_validator = Draft202012Validator(envelope, format_checker=FormatChecker())
+    require(set(envelope['properties']['message_type']['enum']) == set(MAP), 'check at line 76')
+    header_validator = Draft202012Validator(envelope, format_checker=FORMAT)
     for path in sorted((BASE / "fixtures").glob("*.json")):
         fixture = load(path)
         Draft202012Validator(schema("conformance-fixture")).validate(fixture)
@@ -52,24 +86,24 @@ def qualify():
                 header = {k: v for k, v in request.items() if k in envelope["properties"]}
                 header_errors = list(header_validator.iter_errors(header))
                 if fixture["category"] == "incompatibility":
-                    assert len(errors) == 1 and errors[0].validator == "const" and list(errors[0].path) == ["protocol_version"], errors
-                    assert len(header_errors) == 1 and list(header_errors[0].path) == ["protocol_version"]
+                    require(len(errors) == 1 and errors[0].validator == 'const' and (list(errors[0].path) == ['protocol_version']), errors)
+                    require(len(header_errors) == 1 and list(header_errors[0].path) == ['protocol_version'], 'check at line 90')
                 else:
-                    assert not errors, (path, op, [e.message for e in errors])
-                    assert not header_errors, (path, op, [e.message for e in header_errors])
-                assert request["request_digest"] == request_digest(request), (path, op)
+                    require(not errors, (path, op, [e.message for e in errors]))
+                    require(not header_errors, (path, op, [e.message for e in header_errors]))
+                require(request['request_digest'] == request_digest(request), (path, op))
                 if op == "submit_job":
-                    assert request["candidate_manifest"]["manifest_digest"] == manifest_digest(request["candidate_manifest"])
+                    require(request['candidate_manifest']['manifest_digest'] == manifest_digest(request['candidate_manifest']), 'check at line 96')
                     previous = fixture["initial_state"].get("previous_submission")
                     if previous and fixture["category"] in {"same_key_duplicate", "changed_key_payload"}:
-                        assert (previous["content_digest"] == content_digest(request)) == (fixture["category"] == "same_key_duplicate")
+                        require((previous['content_digest'] == content_digest(request)) == (fixture['category'] == 'same_key_duplicate'), 'check at line 99')
                 count += 1
     required = set(schema("conformance-fixture")["properties"]["category"]["enum"])
-    assert categories == required, (required - categories, categories - required)
+    require(categories == required, (required - categories, categories - required))
     vectors = load(ROOT / "tools/ec1/vectors.json")
     for vector in vectors:
-        assert canonical(vector["input"]).hex() == vector["hex"]
-        assert digest(vector["input"]) == vector["digest"]
+        require(canonical(vector['input']).hex() == vector['hex'], 'check at line 105')
+        require(digest(vector['input']) == vector['digest'], 'check at line 106')
     import base64
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
     from canonical import receipt_preimage
@@ -77,12 +111,12 @@ def qualify():
     receipt = vector["receipt"]
     Draft202012Validator(
         {"$ref": "#/definitions/receipt", "definitions": schema("responses")["definitions"]},
-        format_checker=FormatChecker(),
+        format_checker=FORMAT,
     ).validate(receipt)
     preimage = receipt_preimage(receipt)
-    assert preimage.hex() == vector["preimage_hex"]
+    require(preimage.hex() == vector['preimage_hex'], 'check at line 117')
     import hashlib
-    assert "sha256:" + hashlib.sha256(preimage).hexdigest() == receipt["digest"]
+    require('sha256:' + hashlib.sha256(preimage).hexdigest() == receipt['digest'], 'check at line 119')
     signature = base64.urlsafe_b64decode(receipt["signature"] + "==")
     Ed25519PublicKey.from_public_bytes(bytes.fromhex(vector["public_key_hex"])).verify(signature, preimage)
     return count

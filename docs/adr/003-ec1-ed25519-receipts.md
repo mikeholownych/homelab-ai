@@ -33,7 +33,7 @@ Receipts sign the canonical encoding of:
 - receipt_id, job_id, protocol_version, operation, profile
 - exit_code, started_at, completed_at, output_digest
 - candidate_manifest_digest, lease_id, fencing_token
-- Effective execution limits, relevant observation timestamps
+- Effective execution limits, observed_at, issued_at, signature_algorithm and signature_key_id
 
 ## Excluded from Signature (Mutable/Unsigned Fields)
 - Receipt transmission metadata (transport timestamp, delivery agent)
@@ -48,7 +48,7 @@ Receipts sign the canonical encoding of:
 
 ## Operational Requirements
 - Signing keys stored in Vault/HSM (not on disk in plaintext)
-- Signing performed by controller or worker signing service
+- Signing performed by the authorized scoped signing service
 - Verification performed by Nexus Code client using published public keys
 - Key rotation schedule: annual or on compromise
 - Historical signatures verifiable with archived public keys
