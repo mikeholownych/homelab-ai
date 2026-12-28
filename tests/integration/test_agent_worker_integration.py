@@ -1570,7 +1570,7 @@ class TestControllerOrchestrationGating:
     controller validation fails or cannot execute.
     """
 
-    def test_controller_rejects_diagnostic_execution_failure(self):
+    def test_controller_rejects_diagnostic_execution_failure(self, snapshot_path: str = str(REPO_ROOT)):
         """The role rejects qualification when the doctor returns rc=2
         (diagnostic execution failure).
 
@@ -1628,6 +1628,12 @@ class TestControllerOrchestrationGating:
         }
         report_json = json.dumps(valid_report)
 
+        # Use absolute paths based on snapshot_path so the playbook works
+        # when run from an isolated worktree snapshot.
+        role_files = f"{snapshot_path}/roles/agent_worker/files"
+        schema_path = f"{snapshot_path}/schemas/worker-doctor.schema.json"
+        evidence_dir = f"{snapshot_path}/tmp/agent-worker-evidence"
+
         inventory = """all:
   hosts:
     localhost:
@@ -1648,6 +1654,8 @@ class TestControllerOrchestrationGating:
   vars:
     agent_worker_enabled: true
     agent_worker_capability_enabled: true
+    agent_worker_evidence_dir: "{evidence_dir}"
+    agent_worker_doctor_schema: "{schema_path}"
   tasks:
     - name: Ensure evidence directory exists
       ansible.builtin.file:
@@ -1680,8 +1688,8 @@ class TestControllerOrchestrationGating:
       ansible.builtin.command:
         argv:
           - /usr/bin/python3
-          - "{{ role_path }}/files/validate_doctor_report_controller.py"
-          - "{{ agent_worker_doctor_schema }}"
+          - "{role_files}/validate_doctor_report_controller.py"
+          - "{schema_path}"
         stdin: "{{ agent_worker_doctor_slurp.content }}"
       register: agent_worker_controller_schema_validation
       changed_when: false
@@ -1691,7 +1699,7 @@ class TestControllerOrchestrationGating:
       ansible.builtin.command:
         argv:
           - /usr/bin/python3
-          - "{{ role_path }}/files/validate_doctor_freshness_controller.py"
+          - "{role_files}/validate_doctor_freshness_controller.py"
           - "5"
         stdin: "{{ agent_worker_doctor_slurp.content }}"
       register: agent_worker_controller_freshness_validation
@@ -1702,7 +1710,7 @@ class TestControllerOrchestrationGating:
       ansible.builtin.command:
         argv:
           - /usr/bin/python3
-          - "{{ role_path }}/files/validate_doctor_invocation_controller.py"
+          - "{role_files}/validate_doctor_invocation_controller.py"
           - "test-invocation-001"
         stdin: "{{ agent_worker_doctor_slurp.content }}"
       register: agent_worker_controller_invocation_validation
@@ -1713,7 +1721,7 @@ class TestControllerOrchestrationGating:
       ansible.builtin.command:
         argv:
           - /usr/bin/python3
-          - "{{ role_path }}/files/validate_doctor_identity_controller.py"
+          - "{role_files}/validate_doctor_identity_controller.py"
           - "localhost"
           - "localhost"
         stdin: "{{ agent_worker_doctor_slurp.content }}"
