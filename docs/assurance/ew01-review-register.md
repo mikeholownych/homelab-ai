@@ -74,3 +74,36 @@ Source is the PR review-thread inventory retrieved for this remediation. All ent
 | [Review](https://github.com/mikeholownych/homelab-ai/pull/68#discussion_r5074122880) | Specify the artifact operation schema references. | `docs/specs/ec-1-protocol.md` | `tests/unit/test_ec1_contract.py; tools/ec1/qualify.py` | no |
 | [Review](https://github.com/mikeholownych/homelab-ai/pull/68#discussion_r5074122888) | Make the header pattern consistent across validators. | `schemas/ec1/protocol-envelope.schema.json` | `tests/unit/test_ec1_contract.py; tools/ec1/qualify.py` | no |
 | [Review](https://github.com/mikeholownych/homelab-ai/pull/68#discussion_r5074122898) | Clear `mutation_killed` when cleanup changes the classification to ERROR. | `scripts/mutation_test.py` | `tests/unit/test_offline_custody_controls.py; tests/unit/test_mutation_classifier.py` | no |
+
+## Detailed dispositions for the latest review rounds
+
+These are source dispositions pending independent confirmation. No GitHub
+thread was resolved. The linked threads remain the source of the findings.
+
+| Thread | Disposition and verification |
+|---|---|
+| 5073883271 | Corrected the signed field list and preimage in the canonical specification and receipt vector. Python and TypeScript verify the same signature. |
+| 5073883277, 5073883288 | Expired idempotency records require reconciliation before a new submission. See the protocol and EC idempotency tests. |
+| 5073883294 | Artifact fetch uses the issued transfer token and artifact ID, scoped to the authenticated job. See the artifact schemas and fixtures. |
+| 5073883303, 5073883311 | Defined the event preimage and canonical object ordering. The cross-language vectors and event-chain tests cover these rules. |
+| 5073883317 | Updated the inventory hierarchy in the worker documentation against the actual inventory. |
+| 5073883320 | Controller freshness validation bounds future timestamps by skew and elapsed age by TTL. See the freshness validator and boundary tests. |
+| 5073883326, 5073883337 | Controller validators reject malformed or incorrectly typed reports with the invalid-evidence exit code. |
+| 5073883341 | Removed the inaccurate bounded-retention claim. Evidence retention is operator-managed, as stated in the role defaults. No automatic deletion was introduced. |
+| 5073883347 | All controller validators use `ansible_playbook_python`; managed-node commands retain their separate interpreter. |
+| 5073883358 | Missing slurp content becomes an empty input to each controller validator, which rejects it. The production outcome assertion remains authoritative. |
+| 5073883365 | The outcome reads the validated slurped report directly. |
+| 5073883374, 5073883386 | Closed operation schemas retain common fields and consistent job-ID bounds. Mapped requests and negative schema tests exercise them. |
+| 5073883382 | The consumed-lease test uses an unexpired lease, and tests the consumed flag independently of expiry. |
+| 5073883394 | Timeout handling terminates the process group before snapshot cleanup. The lifecycle controls verify restoration. |
+| 5073883399 | Mutation replacements use unique source predicates. The critical registry verifies application and restoration. |
+| 5073883406 | Dirty tracked and untracked source is rejected before snapshot qualification. |
+| 5073883420, 5074122898 | The lifecycle positive control requires KILLED. The final classification and cleanup status determine the kill flag. Cleanup failure and all-ERROR controls are covered by the harness tests. |
+| 5073883429, 5073883436 | Integration paths are invocation-local, root-owned evidence is cleaned up within that directory, and the positive test uses the actual hostname. Both positive tests require playbook success and doctor execution. |
+| 5073883441 | The hostname-specific reason carries the exact invariant marker. The critical hostname mutation exercises it. |
+| 5073883447 | Direct execution inserts the repository root before importing the invariant helper. The standalone unit test runs with PYTHONPATH unset. |
+| 5073883452 | Canonical encoding normalizes equivalent safe integers. Cross-language vectors exercise the representation. |
+| 5073883461, 5073883465 | JSON loading rejects duplicate keys and the qualifier registers its date-time checker explicitly. Unit tests cover malformed inputs. |
+| 5073883471 | Qualification and manifest checks use explicit errors under optimized Python. Optimized execution and mutation controls exercise them. |
+| 5074122873, 5074122880 | The protocol defines the common-header projection and the exact artifact operation definition references. |
+| 5074122888 | Schema patterns use a cross-engine end-of-string check. Regression tests reject trailing newlines. |
