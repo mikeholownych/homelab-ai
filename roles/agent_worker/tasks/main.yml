@@ -89,7 +89,7 @@
       - "{{ agent_worker_doctor_path }}"
       - --json
       - --out
-      - "{{ agent_worker_evidence_dir }}/doctor-latest.json"
+      - "{{ agent_worker_evidence_dir }}/{{ agent_worker_invocation_id }}/doctor.json"
       - --schema
       - "{{ agent_worker_doctor_schema_local }}"
       - --worker-id
@@ -127,7 +127,7 @@
 
 - name: Slurp the doctor result from the managed node
   ansible.builtin.slurp:
-    src: "{{ agent_worker_evidence_dir }}/doctor-latest.json"
+    src: "{{ agent_worker_evidence_dir }}/{{ agent_worker_invocation_id }}/doctor.json"
   register: agent_worker_doctor_slurp
   check_mode: false
   failed_when: false
@@ -137,6 +137,9 @@
   tags: [agent_worker, operations]
 
 - name: Validate doctor report on controller against pinned schema
+  delegate_to: localhost
+  connection: local
+  become: false
   ansible.builtin.command:
     argv:
       - /usr/bin/python3
@@ -152,6 +155,9 @@
   tags: [agent_worker, operations, schema]
 
 - name: Validate doctor report freshness on controller against trusted clock
+  delegate_to: localhost
+  connection: local
+  become: false
   ansible.builtin.command:
     argv:
       - /usr/bin/python3
@@ -167,6 +173,9 @@
   tags: [agent_worker, operations, freshness]
 
 - name: Validate doctor report invocation identity on controller
+  delegate_to: localhost
+  connection: local
+  become: false
   ansible.builtin.command:
     argv:
       - /usr/bin/python3
@@ -182,6 +191,9 @@
   tags: [agent_worker, operations, invocation]
 
 - name: Validate doctor report identity on controller
+  delegate_to: localhost
+  connection: local
+  become: false
   ansible.builtin.command:
     argv:
       - /usr/bin/python3
@@ -232,6 +244,17 @@
       controller_freshness_valid={{ agent_worker_controller_freshness_validation.rc == 0 }}
       controller_invocation_valid={{ agent_worker_controller_invocation_validation.rc == 0 }}
       controller_identity_valid={{ agent_worker_controller_identity_validation.rc == 0 }}
+  when:
+    - agent_worker_enabled | bool
+    - not ansible_check_mode
+  tags: [agent_worker, operations]
+
+- name: Record validated qualification without granting admission
+  ansible.builtin.set_fact:
+    agent_worker_qualified: >-
+      {{ agent_worker_doctor_run.rc == 0 and
+         (agent_worker_doctor_slurp.content | b64decode | from_json).qualified.qualified | bool }}
+    agent_worker_admission_enabled: false
   when:
     - agent_worker_enabled | bool
     - not ansible_check_mode

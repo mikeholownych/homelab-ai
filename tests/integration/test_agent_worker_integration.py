@@ -1558,143 +1558,92 @@ class TestControllerReplayProtection:
         )
 
 
-# ---------------------------------------------------------------------------
-# Controller-side orchestration failure propagation tests (CTL-06)
-# ---------------------------------------------------------------------------
+class InvariantViolation(AssertionError):
+    """A behavioral invariant identifier emitted only at its enforcement test."""
 
 
 class TestControllerOrchestrationGating:
-    """Controller-owned orchestration failure propagation (CTL-06).
+    """Execute the production role against disposable local paths."""
 
-    Demonstrates that the actual Ansible role rejects qualification when
-    controller validation fails or cannot execute.
-    """
+    def _run(self, tmp_path, rc, corrupt=False):
+        import shutil
+        import socket
 
-    def test_controller_rejects_diagnostic_execution_failure(self):
-        """The role rejects qualification when the doctor returns rc=2
-        (diagnostic execution failure).
-
-        Includes the agent_worker role but overrides the doctor path to
-        point to a stub script that writes valid evidence and exits rc=2.
-        Without the mutation, the assert condition (rc == 0 or rc == 1)
-        rejects rc=2, and the playbook fails.
-        With the mutation (rc=2 accepted), the assert condition passes,
-        and the playbook succeeds.
-        """
-        import datetime, json
-
-        snapshot_path = str(REPO_ROOT)
-
-        now = datetime.datetime.now(datetime.timezone.utc)
-        valid_report = {
-            "schema_version": "1.1.0",
-            "worker_id": "localhost",
-            "invocation_id": "test-invocation-001",
-            "environment": "lab",
-            "checked_at": (now - datetime.timedelta(seconds=1)).isoformat(),
-            "expiry": (now + datetime.timedelta(seconds=599)).isoformat(),
-            "report_ttl_seconds": 600,
-            "fresh": True,
-            "desired": {"environment": "lab", "hostname": "localhost"},
-            "observed": {
-                "hostname": "localhost",
-                "uid": 1000,
-                "euid": 1000,
-                "os": {
-                    "id": "ubuntu",
-                    "version_id": "26.04",
-                    "version_codename": "resolute",
-                    "id_like": "debian",
-                },
-            },
-            "qualified": {"qualified": True, "blocked_checks": [], "overall": True},
-            "readiness": {
-                "overall": "ok",
-                "ready": True,
-                "summary": "ready to enroll",
-                "failure_reasons": [],
-                "advisory_reasons": [],
-                "groups": {
-                    "identity": "ok",
-                    "tools": "ok",
-                    "resources": "ok",
-                    "confinement": "ok",
-                },
-            },
-            "admission": {"eligible": True, "reason": "test"},
-            "groups": {
-                "identity": {"status": "ok", "detail": "ok", "mandatory": True},
-                "tools": {"status": "ok", "detail": "ok", "mandatory": True},
-                "resources": {"status": "ok", "detail": "ok", "mandatory": True},
-                "confinement": {"status": "ok", "detail": "ok", "mandatory": False},
-            },
+        role = tmp_path / "roles" / "agent_worker"
+        shutil.copytree(REPO_ROOT / "roles" / "agent_worker", role)
+        original = tmp_path / "real_doctor.py"
+        shutil.copyfile(role / "files" / "agent_worker_doctor.py", original)
+        # Substitute only the installed source. The genuine doctor writes the
+        # report with the invocation supplied by the production command.
+        (role / "files" / "agent_worker_doctor.py").write_text(
+            "import json, subprocess, sys\nfrom pathlib import Path\n"
+            f"p = subprocess.run(['/usr/bin/python3', {str(original)!r}, *sys.argv[1:]], "
+            "capture_output=True, text=True)\n"
+            "if p.returncode not in (0, 1):\n"
+            "    sys.stderr.write(p.stderr); sys.exit(p.returncode)\n"
+            + ("out = Path(sys.argv[sys.argv.index('--out') + 1])\n"
+               "data = json.loads(out.read_text()); data.pop('worker_id'); "
+               "out.write_text(json.dumps(data))\n" if corrupt else "")
+            + f"sys.exit({rc})\n"
+        )
+        host = socket.gethostname()
+        evidence = tmp_path / "evidence"
+        result = tmp_path / "result.json"
+        inv = tmp_path / "inventory.yml"
+        inv.write_text(json.dumps({"all": {"children": {"agent_execution": {
+            "hosts": {"worker": {"ansible_connection": "local",
+            "ansible_python_interpreter": "/usr/bin/python3",
+            "node_metadata": {"environment": "lab"}}}}}}}))
+        variables = {
+            "agent_worker_enabled": True,
+            "agent_worker_capability_enabled": True,
+            "agent_worker_expected_hostname": host,
+            "agent_worker_doctor_path": str(tmp_path / "installed" / "doctor.py"),
+            "agent_worker_doctor_schema_local": str(tmp_path / "installed" / "schema.json"),
+            "agent_worker_doctor_schema": str(SCHEMA_PATH),
+            "agent_worker_evidence_dir": str(evidence),
         }
-        report_json = json.dumps(valid_report)
+        (tmp_path / "installed").mkdir()
+        play = [{"hosts": "worker", "gather_facts": False, "become": True,
+                 "vars": variables, "roles": [str(role)],
+                 "post_tasks": [{"name": "Record isolated outcome",
+                   "ansible.builtin.copy": {"dest": str(result),
+                     "content": "{{ {'qualified': agent_worker_qualified, 'admission': agent_worker_admission_enabled} | to_json }}"},
+                   "delegate_to": "localhost", "connection": "local", "become": False}]}]
+        pb = tmp_path / "play.yml"
+        pb.write_text(json.dumps(play))
+        env = os.environ.copy()
+        env["ANSIBLE_CONFIG"] = str(REPO_ROOT / "ansible.cfg")
+        proc = subprocess.run([str(ANSIBLE_PLAYBOOK), "-i", str(inv), str(pb)],
+                              env=env, capture_output=True, text=True, timeout=60)
+        return proc, result, evidence
 
-        inventory = """all:
-  children:
-    ai_hosts:
-      children:
-        agent_execution:
-          hosts:
-            localhost:
-              ansible_connection: local
-              ansible_host: 127.0.0.1
-              ansible_python_interpreter: /usr/bin/python3
-              node_metadata:
-                environment: lab
-                hostname: localhost
-"""
-        playbook = f"""---
-- name: Agent worker orchestration gating test
-  hosts: localhost
-  gather_facts: true
-  become: true
-  vars:
-    agent_worker_enabled: true
-    agent_worker_capability_enabled: true
-    agent_worker_evidence_dir: "{snapshot_path}/tmp/agent-worker-evidence"
-    agent_worker_doctor_schema: "{snapshot_path}/schemas/worker-doctor.schema.json"
-    agent_worker_doctor_path: "{snapshot_path}/roles/agent_worker/files/failing_doctor_stub.py"
-  tasks:
-    - name: Include agent_worker role
-      ansible.builtin.include_role:
-        name: agent_worker
-"""
-        with tempfile.TemporaryDirectory(prefix="agent-worker-", dir=str(TMP_ROOT)) as tmp:
-            tmp_path = Path(tmp)
-            # Create failing doctor stub
-            stub_path = tmp_path / "failing_doctor_stub.py"
-            stub_content = f'''#!/usr/bin/env python3
-import json, sys, os
-report = {json.dumps(valid_report)}
-evidence_dir = os.environ.get("AGENT_WORKER_EVIDENCE_DIR", "{snapshot_path}/tmp/agent-worker-evidence")
-os.makedirs(evidence_dir, exist_ok=True)
-with open(os.path.join(evidence_dir, "doctor-latest.json"), "w") as f:
-    f.write(json.dumps(report))
-sys.exit(2)
-'''
-            stub_path.write_text(stub_content)
-            stub_path.chmod(0o755)
+    def test_controller_rejects_diagnostic_execution_failure(self, tmp_path):
+        proc, result, evidence = self._run(tmp_path, 2)
+        if proc.returncode == 0:
+            raise InvariantViolation("CTL06_DIAGNOSTIC_RC_REJECTED")
+        assert proc.returncode == 2
+        assert " : Record doctor readiness outcome" in proc.stdout
+        assert "rc=2" in proc.stdout
+        assert not result.exists()
+        assert len(list(evidence.glob("*/doctor.json"))) == 1
 
-            pb_path = tmp_path / "test.yml"
-            pb_path.write_text(playbook, encoding="utf-8")
-            inv_path = tmp_path / "inventory.yml"
-            inv_path.write_text(inventory, encoding="utf-8")
+    @pytest.mark.parametrize("rc", [3, 7])
+    def test_rejects_other_diagnostic_errors(self, tmp_path, rc):
+        proc, result, _ = self._run(tmp_path, rc)
+        assert proc.returncode == 2
+        assert " : Record doctor readiness outcome" in proc.stdout
+        assert f"rc={rc}" in proc.stdout
+        assert not result.exists()
 
-            env = os.environ.copy()
-            env["ANSIBLE_CONFIG"] = str(REPO_ROOT / "ansible.cfg")
-            env["AGENT_WORKER_EVIDENCE_DIR"] = f"{snapshot_path}/tmp/agent-worker-evidence"
-            cmd = [
-                str(ANSIBLE_PLAYBOOK if ANSIBLE_PLAYBOOK.exists() else "ansible-playbook"),
-                "-i",
-                str(inv_path),
-                str(pb_path),
-            ]
-            res = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=60)
-            # The playbook must FAIL because the doctor returned rc=2
-            # and the orchestration gating rejects diagnostic execution failure
-            assert res.returncode != 0, (
-                f"playbook accepted diagnostic execution failure (rc={res.returncode}): "
-                f"{res.stdout}"
-            )
+    def test_negative_readiness_never_qualifies(self, tmp_path):
+        proc, result, _ = self._run(tmp_path, 1)
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        assert json.loads(result.read_text()) == {"qualified": False, "admission": False}
+
+    def test_zero_cannot_bypass_schema(self, tmp_path):
+        proc, result, _ = self._run(tmp_path, 0, corrupt=True)
+        assert proc.returncode == 2
+        assert " : Record doctor readiness outcome" in proc.stdout
+        assert "schema validation rc=3" in proc.stdout
+        assert not result.exists()

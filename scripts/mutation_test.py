@@ -592,8 +592,8 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "invariant_marker": "playbook accepted diagnostic execution failure (rc=0)",
-        "expected_failure_type": "AssertionError",
+        "invariant_marker": "CTL06_DIAGNOSTIC_RC_REJECTED",
+        "expected_failure_type": "InvariantViolation",
         "expected_exit_code": 1,
     },
 }
@@ -1207,7 +1207,7 @@ def classify_result(
         # Invariant marker must match exactly (substring of failure message,
         # not prefix matching).
         actual_marker = extract_invariant_marker(failure.failure_message)
-        if marker is not None and marker not in actual_marker:
+        if marker is None or actual_marker != marker:
             return "ERROR", (
                 f"Invariant marker '{marker}' not found in failure "
                 f"message '{actual_marker}'."
