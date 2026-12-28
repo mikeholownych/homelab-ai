@@ -127,8 +127,17 @@ def test_independent_mutation_job_invariant():
     critical = jobs["critical-mutations"]
     # A dependency on the EPQ-containing fast job would skip critical testing
     # after its failure. Both EPQ and mutation jobs remain required separately.
+    steps = [s for s in critical["steps"] if "--run-critical" in s.get("run", "")]
+    expected = (
+        ".venv/bin/python scripts/mutation_test.py --self-test\n"
+        '.venv/bin/python scripts/mutation_test.py --run-critical --report "$RUNNER_TEMP/critical.json"'
+    )
     require(not critical.get("needs") and not critical.get("if")
-            and any("--run-critical" in s.get("run", "") for s in critical["steps"]),
+            and not critical.get("continue-on-error")
+            and len(steps) == 1 and not steps[0].get("if")
+            and not steps[0].get("continue-on-error") and not steps[0].get("shell")
+            and steps[0]["run"].strip() == expected
+            and not workflow.get("defaults") and not critical.get("defaults"),
             "CI_INDEPENDENT_MUTATIONS")
     require(any("assurance_case.py verify" in s.get("run", "") for s in jobs["fast"]["steps"]),
             "CI_EPQ_REQUIRED")
@@ -136,10 +145,18 @@ def test_independent_mutation_job_invariant():
 
 def test_workflow_dependency_states():
     import yaml
-    jobs = yaml.load((ROOT / ".github/workflows/fast-gate.yml").read_text(), Loader=yaml.BaseLoader)["jobs"]
+    workflow = yaml.load((ROOT / ".github/workflows/fast-gate.yml").read_text(), Loader=yaml.BaseLoader)
+    jobs = workflow["jobs"]
     epq_steps = [s for s in jobs["fast"]["steps"] if "assurance_case.py verify" in s.get("run", "")]
+    expected = ("python scripts/verify-release-manifest.py\n"
+                "python scripts/assurance_case.py validate\n"
+                "python scripts/assurance_case.py verify\n"
+                "python scripts/assurance_case.py render-tracker\n"
+                "git diff --exit-code -- assurance docs/assurance")
     require(len(epq_steps) == 1 and not epq_steps[0].get("if")
             and not epq_steps[0].get("continue-on-error")
+            and not epq_steps[0].get("shell") and epq_steps[0]["run"].strip() == expected
+            and not jobs["fast"].get("defaults") and not workflow.get("defaults")
             and not jobs["fast"].get("continue-on-error"), "CI_EPQ_REQUIRED")
     for epq_passes in (False, True):
         outcomes = {"fast": epq_passes}
