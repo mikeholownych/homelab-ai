@@ -1,6 +1,6 @@
-# EW-01 critical invariant registry
+# Critical invariant registry
 
-The executable registry in `scripts/mutation_test.py` is authoritative. A row identifies the exact behavioural test and mutation target. Results require a healthy baseline, intended structured failure and verified restoration.
+The executable registry in `scripts/mutation_test.py` is authoritative. Each row requires a passing baseline, the exact structured behavioral failure, and verified restoration.
 
 | Mutation | Invariant | Target | Test |
 |---|---|---|---|
@@ -44,6 +44,20 @@ The executable registry in `scripts/mutation_test.py` is authoritative. A row id
 | `EC-idempotency` | `EC_IDEMPOTENCY` | `tools/ec1/rules.py` | `tests/unit/test_ec1_contract.py::test_idempotency_invariant` |
 | `EC-cancel` | `EC_CANCEL_ORDER` | `tools/ec1/rules.py` | `tests/unit/test_ec1_contract.py::test_cancel_invariant` |
 | `EC-unknown_effects` | `EC_UNKNOWN_EFFECTS` | `tools/ec1/rules.py` | `tests/unit/test_ec1_contract.py::test_unknown_effects_invariant` |
+| `CLOSURE-provider-identity` | `EC_PROVIDER_IDENTITY` | `tools/ec1/provider.py` | `tests/unit/test_ec1_provider.py::test_provider_identity_invariant` |
+| `CLOSURE-provider-expiry` | `EC_PROVIDER_EXPIRY` | `tools/ec1/provider.py` | `tests/unit/test_ec1_provider.py::test_provider_lease_invariant` |
+| `CLOSURE-provider-signature` | `EC_PROVIDER_SIGNATURE` | `tools/ec1/provider.py` | `tests/unit/test_ec1_provider.py::test_provider_receipt_invariant` |
+| `CLOSURE-provider-session` | `EC_PROVIDER_SESSION` | `tools/ec1/provider.py` | `tests/unit/test_ec1_provider.py::test_provider_session_invariant` |
+| `CLOSURE-provider-cancel` | `EC_PROVIDER_CANCEL_FENCE` | `tools/ec1/provider.py` | `tests/unit/test_ec1_provider.py::test_provider_cancel_fence_invariant` |
+| `CLOSURE-provider-idempotency` | `EC_PROVIDER_IDEMPOTENCY` | `tools/ec1/provider.py` | `tests/unit/test_ec1_provider.py::test_provider_idempotency_invariant` |
+| `CLOSURE-provider-artifact` | `EC_PROVIDER_ARTIFACT` | `tools/ec1/provider.py` | `tests/unit/test_ec1_provider.py::test_provider_artifact_integrity_invariant` |
+| `CLOSURE-behavioral-outcome` | `EC_BEHAVIORAL_OUTCOME` | `tools/ec1/scenarios.py` | `tests/unit/test_ec1_provider.py::test_fixture_outcome_invariant` |
+| `CLOSURE-independent-job` | `CI_INDEPENDENT_MUTATIONS` | `.github/workflows/fast-gate.yml` | `tests/unit/test_offline_custody_controls.py::test_independent_mutation_job_invariant` |
+| `CLOSURE-pinned-revision` | `HARNESS_PINNED_REVISION` | `scripts/mutation_test.py` | `tests/unit/test_offline_custody_controls.py::test_pinned_revision_invariant` |
+| `CTL-controller-interpreter-isolation` | `CTL_CONTROLLER_INTERPRETER` | `roles/agent_worker/tasks/main.yml` | `tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::test_controller_interpreter_isolation` |
+| `HARNESS-invariant-id` | `HARNESS_ATTRIBUTION` | `scripts/mutation_test.py` | `tests/unit/test_mutation_classifier.py::test_invariant_attribution_rejects_collisions_and_other_phases` |
+| `HARNESS-invariant-phase` | `HARNESS_ATTRIBUTION` | `scripts/mutation_test.py` | `tests/unit/test_mutation_classifier.py::test_invariant_attribution_rejects_collisions_and_other_phases` |
+| `HARNESS-invariant-node` | `HARNESS_ATTRIBUTION` | `scripts/mutation_test.py` | `tests/unit/test_mutation_classifier.py::test_invariant_attribution_rejects_collisions_and_other_phases` |
 | `HARNESS-lifecycle` | `HARNESS_LIFECYCLE` | `scripts/mutation_test.py` | `tests/unit/test_offline_custody_controls.py::test_error_lifecycle_invariant` |
 | `HARNESS-cleanup` | `HARNESS_CLEANUP_FAIL_CLOSED` | `scripts/mutation_test.py` | `tests/unit/test_offline_custody_controls.py::test_cleanup_failure_cannot_be_killed` |
 | `HARNESS-source` | `HARNESS_EXACT_SOURCE` | `scripts/mutation_test.py` | `tests/unit/test_offline_custody_controls.py::test_dirty_source_invariant` |

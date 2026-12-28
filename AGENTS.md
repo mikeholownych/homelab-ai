@@ -98,6 +98,10 @@ For every designated critical mutation:
 5. Restore the original implementation.
 6. Confirm that the restored implementation passes.
 
+Pin one clean source revision for the entire run, including restoration and
+evidence collection. Bind failures to the exact test node, invariant identifier,
+exception type and behavioral phase. Cleanup failures prevent a KILLED result.
+
 Do not count unrelated compilation errors, fixture initialization failures, infrastructure failures or unrelated timeouts as successful detection.
 
 Do not run intentionally weakened code against real infrastructure.
@@ -132,6 +136,8 @@ Support:
 - Deterministic restoration.
 
 Prevent ordinary changes from silently disabling or weakening mutation gates.
+Run critical mutations independently of release authorization checks. A failed
+authorization check must still block release and promotion.
 
 A critical gate that cannot run must be marked BLOCKED or NOT ESTABLISHED, not VERIFIED.
 
