@@ -177,23 +177,25 @@ def run_isolated_process(cmd: list[str], cwd: Path, timeout: int) -> subprocess.
             proc.stderr.close()
 
 
-def require_clean_source(root: Path) -> str:
-    """Only qualify the exact committed snapshot used by git worktree."""
+def require_clean_status(root: Path) -> None:
     status = subprocess.check_output(
         ["git", "status", "--porcelain=v1", "--untracked-files=all"], cwd=root, text=True
     )
     if status:
         raise RuntimeError("Qualification requires a clean committed source tree")
+
+
+def require_clean_source(root: Path) -> str:
+    """Only qualify the exact committed snapshot used by git worktree."""
+    require_clean_status(root)
     revision = subprocess.check_output(
         ["git", "rev-parse", "--verify", "HEAD^{commit}"], cwd=root, text=True
     ).strip()
-    status = subprocess.check_output(
-        ["git", "status", "--porcelain=v1", "--untracked-files=all"], cwd=root, text=True
-    )
+    require_clean_status(root)
     after = subprocess.check_output(
         ["git", "rev-parse", "--verify", "HEAD^{commit}"], cwd=root, text=True
     ).strip()
-    if status or revision != after:
+    if revision != after:
         raise RuntimeError("Qualification requires a clean committed source tree")
     return revision
 

@@ -176,13 +176,20 @@ def test_workflow_dependency_states():
 
 
 def test_detached_descendant_cleanup(tmp_path):
+    import ctypes
     import os
     import signal
     import sys
+    # Adopt an escaped child if the supervisor is deliberately weakened.
+    libc = ctypes.CDLL(None, use_errno=True)
+    previous = ctypes.c_int()
+    assert libc.prctl(37, ctypes.byref(previous), 0, 0, 0) == 0
+    assert libc.prctl(36, 1, 0, 0, 0) == 0
     pidfile = tmp_path / "child.pid"
     child = "import time; time.sleep(30)  # " + str(pidfile)
     parent = ("import subprocess,sys; from pathlib import Path; "
-              "p=subprocess.Popen([sys.executable,'-c',sys.argv[2]],start_new_session=True); "
+              "p=subprocess.Popen([sys.executable,'-c',sys.argv[2]],start_new_session=True,"
+              "stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); "
               "Path(sys.argv[1]).write_text(str(p.pid))")
     try:
         result = mt.run_isolated_process([sys.executable, "-c", parent, str(pidfile), child], tmp_path, 10)
@@ -190,13 +197,19 @@ def test_detached_descendant_cleanup(tmp_path):
         pid = int(pidfile.read_text())
         require(not Path(f"/proc/{pid}").exists(), "HARNESS_DETACHED_CLEANUP")
     finally:
-        if pidfile.exists():
-            try:
+        try:
+            if pidfile.exists():
                 pid = int(pidfile.read_text())
                 if str(pidfile).encode() in Path(f"/proc/{pid}/cmdline").read_bytes():
                     os.kill(pid, signal.SIGKILL)
-            except (ProcessLookupError, FileNotFoundError):
-                pass
+                    try:
+                        os.waitpid(pid, 0)
+                    except ChildProcessError:
+                        pass
+        except (ProcessLookupError, FileNotFoundError):
+            pass
+        finally:
+            libc.prctl(36, previous.value, 0, 0, 0)
 
 
 def test_pinned_revision_invariant(monkeypatch):
