@@ -72,3 +72,4 @@ The executable registry in `scripts/mutation_test.py` is authoritative. Each row
 | `CLOSURE-tls-identity` | `EC_TLS_IDENTITY` | `tools/ec1/transport.py` | `tests/integration/test_ec1_https.py::test_https_identity_invariant` |
 | `CLOSURE-tls-duplicates` | `EC_TLS_DUPLICATE` | `tools/ec1/transport.py` | `tests/integration/test_ec1_https.py::test_https_identity_invariant` |
 | `CLOSURE-tls-deadline` | `EC_TLS_TIMEOUT` | `tools/ec1/transport.py` | `tests/integration/test_ec1_https.py::test_https_identity_invariant` |
+| `CLOSURE-tls-header-deadline` | `EC_TLS_HEADER_DEADLINE` | `tools/ec1/transport.py` | `tests/integration/test_ec1_https.py::test_https_identity_invariant` |

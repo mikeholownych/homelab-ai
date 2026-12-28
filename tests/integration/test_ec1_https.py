@@ -10,6 +10,7 @@ import ssl
 import socket
 import sys
 import threading
+import time
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -106,6 +107,18 @@ def test_https_identity_invariant(tmp_path, monkeypatch):
                 except TimeoutError:
                     response = b""
                 require(b" 408 " in response, "EC_TLS_TIMEOUT")
+        with socket.create_connection(("127.0.0.1", server.server_port), timeout=3) as raw:
+            with client.wrap_socket(raw, server_hostname="127.0.0.1") as tls:
+                started = time.monotonic()
+                closed = False
+                for chunk in [b"POST /ec1/submit_job HTTP/1.0\r\n", *([b"X"] * 12)]:
+                    try:
+                        tls.sendall(chunk)
+                    except OSError:
+                        closed = True
+                        break
+                    time.sleep(0.06)
+                require(closed and time.monotonic() - started < 0.65, "EC_TLS_HEADER_DEADLINE")
     finally:
         server.shutdown()
         server.server_close()

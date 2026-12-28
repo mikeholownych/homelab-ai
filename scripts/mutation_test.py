@@ -1057,6 +1057,8 @@ for name, target, old, new, test, invariant in [
      "tests/integration/test_ec1_https.py::test_https_identity_invariant", "EC_TLS_DUPLICATE"),
     ("tls-deadline", "tools/ec1/transport.py", "deadline = time.monotonic() + REQUEST_TIMEOUT",
      "deadline = time.monotonic() + 60", "tests/integration/test_ec1_https.py::test_https_identity_invariant", "EC_TLS_TIMEOUT"),
+    ("tls-header-deadline", "tools/ec1/transport.py", "self.header_deadline.start()",
+     "pass", "tests/integration/test_ec1_https.py::test_https_identity_invariant", "EC_TLS_HEADER_DEADLINE"),
 ]:
     CRITICAL_MUTATIONS["CLOSURE-" + name] = {
         "description": "Qualification enforcement " + name, "target_file": target,
