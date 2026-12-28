@@ -1572,7 +1572,62 @@ class TestControllerOrchestrationGating:
 
     def test_controller_rejects_diagnostic_execution_failure(self):
         """The role rejects qualification when the doctor returns rc=2
-        (diagnostic execution failure)."""
+        (diagnostic execution failure).
+
+        The doctor stub writes valid evidence but exits with rc=2.
+        Without the mutation, the assert condition (rc == 0 or rc == 1)
+        rejects rc=2, and the playbook fails.
+        With the mutation (accept rc=2), the assert condition passes,
+        and the playbook succeeds.
+        """
+        import datetime, json
+
+        now = datetime.datetime.now(datetime.timezone.utc)
+        valid_report = {
+            "schema_version": "1.1.0",
+            "worker_id": "localhost",
+            "invocation_id": "test-invocation-001",
+            "environment": "lab",
+            "checked_at": (now - datetime.timedelta(seconds=1)).isoformat(),
+            "expiry": (now + datetime.timedelta(seconds=599)).isoformat(),
+            "report_ttl_seconds": 600,
+            "fresh": True,
+            "desired": {"environment": "lab", "hostname": "localhost"},
+            "observed": {
+                "hostname": "localhost",
+                "uid": 1000,
+                "euid": 1000,
+                "os": {
+                    "id": "ubuntu",
+                    "version_id": "26.04",
+                    "version_codename": "resolute",
+                    "id_like": "debian",
+                },
+            },
+            "qualified": {"qualified": True, "blocked_checks": [], "overall": True},
+            "readiness": {
+                "overall": "ok",
+                "ready": True,
+                "summary": "ready to enroll",
+                "failure_reasons": [],
+                "advisory_reasons": [],
+                "groups": {
+                    "identity": "ok",
+                    "tools": "ok",
+                    "resources": "ok",
+                    "confinement": "ok",
+                },
+            },
+            "admission": {"eligible": True, "reason": "test"},
+            "groups": {
+                "identity": {"status": "ok", "detail": "ok", "mandatory": True},
+                "tools": {"status": "ok", "detail": "ok", "mandatory": True},
+                "resources": {"status": "ok", "detail": "ok", "mandatory": True},
+                "confinement": {"status": "ok", "detail": "ok", "mandatory": False},
+            },
+        }
+        report_json = json.dumps(valid_report)
+
         inventory = """all:
   hosts:
     localhost:
@@ -1584,7 +1639,8 @@ class TestControllerOrchestrationGating:
         hostname: localhost
 """
         # Use a modified playbook that replaces the doctor with a failing stub
-        playbook = """---
+        # that still writes valid evidence.
+        playbook = f"""---
 - name: Agent worker orchestration gating test
   hosts: localhost
   gather_facts: true
@@ -1593,34 +1649,40 @@ class TestControllerOrchestrationGating:
     agent_worker_enabled: true
     agent_worker_capability_enabled: true
   tasks:
+    - name: Ensure evidence directory exists
+      ansible.builtin.file:
+        path: "{{ agent_worker_evidence_dir }}"
+        state: directory
+        mode: "0755"
+
     - name: Set failing invocation ID
       ansible.builtin.set_fact:
         agent_worker_invocation_id: "test-invocation-001"
 
-    - name: Run failing doctor stub
+    - name: Run failing doctor stub (writes valid evidence, exits rc=2)
       ansible.builtin.command:
         argv:
           - /bin/sh
           - -c
-          - "exit 2"
+          - "echo {json.dumps(report_json)} > {{ agent_worker_evidence_dir }}/doctor-latest.json && exit 2"
       register: agent_worker_doctor_run
       failed_when: false
       changed_when: false
 
-    - name: Slurp nonexistent evidence
+    - name: Slurp doctor evidence
       ansible.builtin.slurp:
-        src: "/tmp/nonexistent-doctor-latest.json"
+        src: "{{ agent_worker_evidence_dir }}/doctor-latest.json"
       register: agent_worker_doctor_slurp
       check_mode: false
       failed_when: false
 
-    - name: Validate schema (will fail on missing/invalid evidence)
+    - name: Validate schema
       ansible.builtin.command:
         argv:
           - /usr/bin/python3
           - "{{ role_path }}/files/validate_doctor_report_controller.py"
           - "{{ agent_worker_doctor_schema }}"
-        stdin: "{{ agent_worker_doctor_slurp.content | default('') }}"
+        stdin: "{{ agent_worker_doctor_slurp.content }}"
       register: agent_worker_controller_schema_validation
       changed_when: false
       failed_when: false
@@ -1631,7 +1693,7 @@ class TestControllerOrchestrationGating:
           - /usr/bin/python3
           - "{{ role_path }}/files/validate_doctor_freshness_controller.py"
           - "5"
-        stdin: "{{ agent_worker_doctor_slurp.content | default('') }}"
+        stdin: "{{ agent_worker_doctor_slurp.content }}"
       register: agent_worker_controller_freshness_validation
       changed_when: false
       failed_when: false
@@ -1642,7 +1704,7 @@ class TestControllerOrchestrationGating:
           - /usr/bin/python3
           - "{{ role_path }}/files/validate_doctor_invocation_controller.py"
           - "test-invocation-001"
-        stdin: "{{ agent_worker_doctor_slurp.content | default('') }}"
+        stdin: "{{ agent_worker_doctor_slurp.content }}"
       register: agent_worker_controller_invocation_validation
       changed_when: false
       failed_when: false
@@ -1654,7 +1716,7 @@ class TestControllerOrchestrationGating:
           - "{{ role_path }}/files/validate_doctor_identity_controller.py"
           - "localhost"
           - "localhost"
-        stdin: "{{ agent_worker_doctor_slurp.content | default('') }}"
+        stdin: "{{ agent_worker_doctor_slurp.content }}"
       register: agent_worker_controller_identity_validation
       changed_when: false
       failed_when: false
