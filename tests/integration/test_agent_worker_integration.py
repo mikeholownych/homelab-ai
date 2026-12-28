@@ -198,11 +198,10 @@ class TestProtectedOverlappingHosts:
                 "agent_worker_enabled": True,
                 "agent_worker_capability_enabled": True,
             },
+            check_mode=True,
         )
-        assert res.returncode != 0, (
-            f"expected inference host to be rejected:\n{res.stdout}\n{res.stderr}"
-        )
-        require("not eligible" in res.stdout + res.stderr, "EW02_PROTECTED_HOST")
+        require(res.returncode != 0 and "not eligible" in res.stdout + res.stderr,
+                "EW02_PROTECTED_HOST")
 
     def test_production_host_is_rejected(self):
         inventory = BASE_INVENTORY + """

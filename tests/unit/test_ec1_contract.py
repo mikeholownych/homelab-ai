@@ -173,5 +173,6 @@ def test_artifact_integrity_invariant():
     checksum = hashlib.sha256(data).hexdigest()
     require(artifact_current("s", "s", "j", "j", data, len(data), checksum)
             and not artifact_current("other", "s", "j", "j", data, len(data), checksum)
-            and not artifact_current("s", "s", "j", "j", data + b"x", len(data), checksum),
+            and not artifact_current("s", "s", "j", "j", data + b"x", len(data), checksum)
+            and not artifact_current("s", "s", "j", "j", data, len(data) + 1, checksum),
             "EC_ARTIFACT_INTEGRITY")
