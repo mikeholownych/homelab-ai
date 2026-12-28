@@ -137,12 +137,16 @@ def test_independent_mutation_job_invariant():
 def test_workflow_dependency_states():
     import yaml
     jobs = yaml.load((ROOT / ".github/workflows/fast-gate.yml").read_text(), Loader=yaml.BaseLoader)["jobs"]
+    epq_steps = [s for s in jobs["fast"]["steps"] if "assurance_case.py verify" in s.get("run", "")]
+    require(len(epq_steps) == 1 and not epq_steps[0].get("if")
+            and not epq_steps[0].get("continue-on-error")
+            and not jobs["fast"].get("continue-on-error"), "CI_EPQ_REQUIRED")
     for epq_passes in (False, True):
         outcomes = {"fast": epq_passes}
         for job in ("critical-mutations", "release-candidate"):
             needs = jobs[job].get("needs", [])
             needs = [needs] if isinstance(needs, str) else needs
-            outcomes[job] = all(outcomes.get(dependency, False) for dependency in needs)
+            outcomes[job] = not jobs[job].get("if") and all(outcomes.get(dependency, False) for dependency in needs)
         require(outcomes["critical-mutations"], "CI_INDEPENDENT_MUTATIONS")
         # A candidate is unsigned and cannot be promoted when the fast gate fails.
         acceptance = outcomes["fast"] and outcomes["critical-mutations"]

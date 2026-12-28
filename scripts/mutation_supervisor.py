@@ -33,18 +33,23 @@ def cleanup():
         children = descendants()
         for pid in children:
             try:
-                os.kill(pid, signal.SIGKILL)
+                fd = os.pidfd_open(pid)
+            except ProcessLookupError:
+                continue
+            try:
+                if pid in descendants():
+                    signal.pidfd_send_signal(fd, signal.SIGKILL)
             except ProcessLookupError:
                 pass
+            finally:
+                os.close(fd)
         while True:
             try:
                 pid, _ = os.waitpid(-1, os.WNOHANG)
                 if not pid:
                     break
             except ChildProcessError:
-                break
-        if not descendants():
-            return True
+                return True
         time.sleep(0.02)
     return False
 
@@ -53,6 +58,14 @@ def main():
     libc = ctypes.CDLL(None, use_errno=True)
     if not sys.platform.startswith("linux") or libc.prctl(36, 1, 0, 0, 0) != 0:
         print("Mutation process containment unavailable", file=sys.stderr)
+        return 125
+    try:
+        fd = os.pidfd_open(os.getpid())
+        os.close(fd)
+        if not hasattr(signal, "pidfd_send_signal"):
+            raise OSError("pidfd signaling unavailable")
+    except (OSError, AttributeError) as exc:
+        print(str(exc), file=sys.stderr)
         return 125
     def interrupt(_sig, _frame):
         raise InterruptedError("supervisor interrupted")

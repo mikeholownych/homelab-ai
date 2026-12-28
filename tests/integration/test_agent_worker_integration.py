@@ -50,19 +50,34 @@ BASE_INVENTORY = """all:
 
 
 def isolated_ansible_env(tmp_path):
-    env = os.environ.copy()
+    env = {"PATH": str(Path(sys.executable).parent) + os.pathsep + "/usr/bin:/bin",
+           "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"}
+    if sys.prefix != sys.base_prefix:
+        env["VIRTUAL_ENV"] = sys.prefix
     env["ANSIBLE_CONFIG"] = str(REPO_ROOT / "ansible.cfg")
     for name, relative in {
         "HOME": "home", "XDG_CACHE_HOME": "cache", "XDG_CONFIG_HOME": "config",
         "XDG_DATA_HOME": "data", "ANSIBLE_HOME": "ansible",
         "ANSIBLE_LOCAL_TEMP": "local-tmp", "ANSIBLE_REMOTE_TEMP": "remote-tmp",
         "ANSIBLE_CACHE_PLUGIN_CONNECTION": "facts",
+        "ANSIBLE_LOG_PATH": "ansible.log",
     }.items():
         directory = tmp_path / relative
-        directory.mkdir(exist_ok=True)
+        if name != "ANSIBLE_LOG_PATH":
+            directory.mkdir(exist_ok=True)
         env[name] = str(directory)
     env["PYTHONNOUSERSITE"] = "1"
     return env
+
+
+def test_ansible_environment_confined(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANSIBLE_LOG_PATH", "/untrusted/log")
+    monkeypatch.setenv("ANSIBLE_CACHE_PLUGIN_CONNECTION", "/untrusted/facts")
+    monkeypatch.setenv("PYTHONPATH", "/untrusted/modules")
+    env = isolated_ansible_env(tmp_path)
+    assert Path(env["ANSIBLE_LOG_PATH"]).is_relative_to(tmp_path)
+    assert Path(env["ANSIBLE_CACHE_PLUGIN_CONNECTION"]).is_relative_to(tmp_path)
+    assert "PYTHONPATH" not in env
 
 
 def _run_playbook(

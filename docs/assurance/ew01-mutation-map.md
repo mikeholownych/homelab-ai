@@ -71,3 +71,4 @@ The executable registry in `scripts/mutation_test.py` is authoritative. Each row
 | `CLOSURE-detached-cleanup` | `HARNESS_DETACHED_CLEANUP` | `scripts/mutation_supervisor.py` | `tests/unit/test_offline_custody_controls.py::test_detached_descendant_cleanup` |
 | `CLOSURE-tls-identity` | `EC_TLS_IDENTITY` | `tools/ec1/transport.py` | `tests/integration/test_ec1_https.py::test_https_identity_invariant` |
 | `CLOSURE-tls-duplicates` | `EC_TLS_DUPLICATE` | `tools/ec1/transport.py` | `tests/integration/test_ec1_https.py::test_https_identity_invariant` |
+| `CLOSURE-tls-deadline` | `EC_TLS_TIMEOUT` | `tools/ec1/transport.py` | `tests/integration/test_ec1_https.py::test_https_identity_invariant` |

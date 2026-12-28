@@ -7,6 +7,7 @@ import ipaddress
 import json
 from pathlib import Path
 import ssl
+import socket
 import sys
 import threading
 
@@ -21,10 +22,11 @@ sys.path.insert(0, str(ROOT / "tools/ec1"))
 from canonical import request_digest
 from provider import Principal, Provider
 from transport import handler_for
+import transport
 from scripts.invariant_evidence import require
 
 
-def test_https_identity_invariant(tmp_path):
+def test_https_identity_invariant(tmp_path, monkeypatch):
     now = datetime.now(timezone.utc)
     def key():
         return ec.generate_private_key(ec.SECP256R1())
@@ -93,6 +95,17 @@ def test_https_identity_invariant(tmp_path):
         require(send(other_cert, other_key)[0] == 403, "EC_TLS_IDENTITY")
         duplicate = json.dumps(request)[:-1] + ', "worker_id": ' + json.dumps(request["worker_id"]) + '}'
         require(send(client_cert, client_key, duplicate)[0] == 400, "EC_TLS_DUPLICATE")
+        monkeypatch.setattr(transport, "REQUEST_TIMEOUT", 0.2)
+        client = ssl.create_default_context(cafile=ca_path)
+        client.load_cert_chain(client_cert, client_key)
+        with socket.create_connection(("127.0.0.1", server.server_port), timeout=3) as raw:
+            with client.wrap_socket(raw, server_hostname="127.0.0.1") as tls:
+                tls.sendall(b"POST /ec1/submit_job HTTP/1.0\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{")
+                try:
+                    response = tls.recv(1024)
+                except TimeoutError:
+                    response = b""
+                require(b" 408 " in response, "EC_TLS_TIMEOUT")
     finally:
         server.shutdown()
         server.server_close()
