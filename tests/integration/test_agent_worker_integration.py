@@ -1009,3 +1009,146 @@ class TestCheckMode:
             assert res.returncode == 0, (
                 f"check mode failed with {res.returncode}:\n{res.stdout}\n{res.stderr}"
             )
+
+
+# ---------------------------------------------------------------------------
+# Controller-side schema validation tests
+# ---------------------------------------------------------------------------
+
+
+class TestControllerSchemaValidation:
+    """Controller-owned validation of worker doctor evidence against the
+    pinned JSON schema. These tests exercise the actual production validator
+    script (validate_doctor_report_controller.py) that the Ansible role
+    invokes on the controller."""
+
+    VALID_REPORT = {
+        "schema_version": "1.1.0",
+        "worker_id": "localhost",
+        "invocation_id": "test-invocation-123",
+        "environment": "lab",
+        "checked_at": "2026-12-27T12:00:00+00:00",
+        "expiry": "2026-12-27T13:00:00+00:00",
+        "report_ttl_seconds": 3600,
+        "fresh": True,
+        "desired": {"environment": "lab", "hostname": "localhost"},
+        "observed": {
+            "hostname": "localhost",
+            "uid": 1000,
+            "euid": 1000,
+            "os": {
+                "id": "ubuntu",
+                "version_id": "26.04",
+                "version_codename": "resolute",
+                "id_like": "debian",
+            },
+        },
+        "qualified": {"qualified": True, "blocked_checks": [], "overall": True},
+        "readiness": {
+            "overall": "ok",
+            "ready": True,
+            "summary": "ready to enroll",
+            "failure_reasons": [],
+            "advisory_reasons": [],
+            "groups": {
+                "identity": "ok",
+                "tools": "ok",
+                "resources": "ok",
+                "confinement": "ok",
+            },
+        },
+        "admission": {"eligible": True, "reason": "test"},
+        "groups": {
+            "identity": {"status": "ok", "detail": "ok", "mandatory": True},
+            "tools": {"status": "ok", "detail": "ok", "mandatory": True},
+            "resources": {"status": "ok", "detail": "ok", "mandatory": True},
+            "confinement": {"status": "ok", "detail": "ok", "mandatory": False},
+        },
+    }
+
+    VALIDATOR_PATH = (
+        REPO_ROOT / "roles" / "agent_worker" / "files"
+        / "validate_doctor_report_controller.py"
+    )
+
+    def _run_validator(self, report: dict) -> subprocess.CompletedProcess:
+        """Run the controller-side validator against a report dict."""
+        encoded = json.dumps(report).encode()
+        import base64
+        b64 = base64.b64encode(encoded).decode()
+        return subprocess.run(
+            [
+                "/usr/bin/python3",
+                str(self.VALIDATOR_PATH),
+                str(SCHEMA_PATH),
+            ],
+            input=b64,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+
+    def test_controller_accepts_valid_evidence(self):
+        """Valid worker evidence must pass controller-side schema validation."""
+        res = self._run_validator(self.VALID_REPORT)
+        assert res.returncode == 0, (
+            f"valid evidence rejected by controller (rc={res.returncode}): "
+            f"{res.stderr}"
+        )
+        assert "Controller-side schema validation OK" in res.stdout
+
+    def test_controller_rejects_invalid_evidence(self):
+        """Invalid worker evidence must fail controller-side schema validation."""
+        invalid_report = dict(self.VALID_REPORT)
+        # Remove required field: invocation_id
+        del invalid_report["invocation_id"]
+        res = self._run_validator(invalid_report)
+        assert res.returncode == 3, (
+            f"invalid evidence accepted by controller (rc={res.returncode}): "
+            f"{res.stdout}"
+        )
+        assert "CONTROLLER-SIDE SCHEMA VALIDATION FAILED" in res.stderr
+
+    def test_controller_rejects_missing_required_fields(self):
+        """Missing required report fields must fail controller validation."""
+        incomplete = {
+            "schema_version": "1.1.0",
+            "worker_id": "localhost",
+            # Missing invocation_id, environment, checked_at, expiry, etc.
+        }
+        res = self._run_validator(incomplete)
+        assert res.returncode == 3, (
+            f"incomplete evidence accepted by controller (rc={res.returncode})"
+        )
+        assert "CONTROLLER-SIDE SCHEMA VALIDATION FAILED" in res.stderr
+
+    def test_controller_rejects_malformed_evidence(self):
+        """Malformed/contradictory evidence must fail controller validation."""
+        malformed = dict(self.VALID_REPORT)
+        # Contradiction: fresh=True but report_ttl_seconds=0 (violates minimum: 1)
+        malformed["report_ttl_seconds"] = 0
+        res = self._run_validator(malformed)
+        assert res.returncode == 3, (
+            f"malformed evidence accepted by controller (rc={res.returncode})"
+        )
+        assert "CONTROLLER-SIDE SCHEMA VALIDATION FAILED" in res.stderr
+
+    def test_execution_failure_cannot_establish_qualification(self):
+        """A known execution failure (validator crash) cannot produce
+        a successful validation result."""
+        # Pass garbage input that is not valid base64/JSON
+        res = subprocess.run(
+            [
+                "/usr/bin/python3",
+                str(self.VALIDATOR_PATH),
+                str(SCHEMA_PATH),
+            ],
+            input="not-valid-base64!!!\n",
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        # The validator must not exit 0 on malformed input.
+        assert res.returncode != 0, (
+            f"malformed input produced rc=0 (should fail): {res.stdout}"
+        )

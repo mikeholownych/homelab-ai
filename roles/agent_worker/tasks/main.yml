@@ -136,17 +136,35 @@
     - not ansible_check_mode
   tags: [agent_worker, operations]
 
+- name: Validate doctor report on controller against pinned schema
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - "{{ role_path }}/files/validate_doctor_report_controller.py"
+      - "{{ agent_worker_doctor_schema }}"
+    stdin: "{{ agent_worker_doctor_slurp.content }}"
+  register: agent_worker_controller_schema_validation
+  changed_when: false
+  failed_when: false
+  when:
+    - agent_worker_enabled | bool
+    - not ansible_check_mode
+  tags: [agent_worker, operations, schema]
+
 - name: Record doctor readiness outcome (negative readiness is a real result)
   ansible.builtin.assert:
     that:
       - agent_worker_doctor_run.rc is defined
       - agent_worker_doctor_run.rc == 0 or agent_worker_doctor_run.rc == 1
+      - agent_worker_controller_schema_validation.rc == 0
     fail_msg: >
       The worker doctor for {{ inventory_hostname }} reported an adverse outcome
       (rc={{ agent_worker_doctor_run.rc }}).
       rc=1: negative readiness (mandatory check failure).
       rc=2: diagnostic execution failure.
       rc=3: invalid evidence (schema/freshness/validation failure).
+      Controller-side schema validation rc={{
+        agent_worker_controller_schema_validation.rc }}.
       Stdout: {{ agent_worker_doctor_run.stdout }}
       Stderr: {{ agent_worker_doctor_run.stderr }}
     success_msg: >
@@ -155,6 +173,7 @@
       readiness={{ agent_worker_doctor_report.readiness.overall | default('unknown') }}
       qualified={{ agent_worker_doctor_report.qualified.qualified | default('unknown') }}
       fresh={{ agent_worker_doctor_report.fresh | default('unknown') }}
+      controller_schema_valid={{ agent_worker_controller_schema_validation.rc == 0 }}
   when:
     - agent_worker_enabled | bool
     - not ansible_check_mode

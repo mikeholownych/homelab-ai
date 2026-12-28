@@ -353,7 +353,7 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "invariant_marker": "'expired' not found in 'expiry",
+        "invariant_marker": "'expired' not found in 'expiry 2026-12-27T11:59:59+00:00 inconsistent with checked_at 2026-12-27T11:59:56+00:00 + ttl 600s'",
         "expected_failure_type": "AssertionError",
         "expected_exit_code": 1,
     },
@@ -457,7 +457,7 @@ CRITICAL_MUTATIONS = {
             "--tb=short",
         ],
         "invariant_marker": "assert False",
-        "expected_failure_type": None,
+        "expected_failure_type": "AssertionError",
         "expected_exit_code": 1,
     },
     # EWR3-07 #11: Permit mandatory skipped checks to establish qualification
@@ -491,6 +491,23 @@ CRITICAL_MUTATIONS = {
             "--tb=short",
         ],
         "invariant_marker": "expected fail for hostname mismatch, got warn",
+        "expected_failure_type": "AssertionError",
+        "expected_exit_code": 1,
+    },
+    # CTL-01: Bypass controller-side report schema validation
+    "CTL-01-controller-schema-validation": {
+        "description": "Disable controller-side schema validation of worker doctor evidence",
+        "target_file": "roles/agent_worker/files/validate_doctor_report_controller.py",
+        "mutation_type": "remove_controller_schema_validation",
+        "test_command": [
+            str(REPO_ROOT / ".venv/bin/python"),
+            "-m",
+            "pytest",
+            "tests/integration/test_agent_worker_integration.py::TestControllerSchemaValidation::test_controller_rejects_invalid_evidence",
+            "-q",
+            "--tb=short",
+        ],
+        "invariant_marker": "invalid evidence accepted by controller (rc=0)",
         "expected_failure_type": "AssertionError",
         "expected_exit_code": 1,
     },
@@ -802,6 +819,19 @@ def apply_mutation_to_content(
             return content.replace(old, new)
         raise ValueError("Could not find resource check code to remove")
 
+    elif mutation_type == "remove_controller_schema_validation":
+        old = '''    if errors:
+        print("CONTROLLER-SIDE SCHEMA VALIDATION FAILED:", file=sys.stderr)
+        print("\\n".join(errors), file=sys.stderr)
+        return 3'''
+        new = '''    if errors:
+        print("CONTROLLER-SIDE SCHEMA VALIDATION FAILED:", file=sys.stderr)
+        print("\\n".join(errors), file=sys.stderr)
+        return 0  # MUTATED: controller-side schema validation bypassed'''
+        if old in content:
+            return content.replace(old, new)
+        raise ValueError("Could not find controller-side schema validation to bypass")
+
     raise ValueError(f"Unknown mutation type: {mutation_type}")
 
 
@@ -857,11 +887,20 @@ def extract_failure_type(failure_message: str | None) -> str | None:
 
     Pytest junitxml failure messages begin with the exception type,
     e.g. "AssertionError: True is not false". Returns the type portion
-    or None if no message is available.
+    or None if no message is available. For bare assert statements
+    (e.g. "assert False" with no type prefix), returns "AssertionError".
     """
     if not failure_message:
         return None
-    return failure_message.split(":", 1)[0].strip()
+    first_line = failure_message.split("\n", 1)[0]
+    parts = first_line.split(":", 1)
+    if len(parts) >= 2:
+        return parts[0].strip()
+    # No type prefix; check for bare assert statements.
+    stripped = first_line.strip()
+    if stripped.startswith("assert"):
+        return "AssertionError"
+    return None
 
 
 def extract_invariant_marker(failure_message: str | None) -> str | None:
@@ -981,8 +1020,19 @@ def classify_result(
             "did not execute."
         )
 
+    # 5b. Mutant collection/setup/teardown failures → ERROR (not KILLED).
+    if (
+        not mutant_outcome.collection_ok
+        or not mutant_outcome.setup_ok
+        or not mutant_outcome.teardown_ok
+    ):
+        return "ERROR", (
+            f"Mutant run had collection/setup/teardown failure for "
+            f"'{intended_nodeid}'; infrastructure failure, not mutation detection."
+        )
+
     # 6. KILLED requires exact failure attribution.
-    failures = [t for t in mutant_outcome.tests if t.outcome in ("failed", "error")]
+    failures = [t for t in mutant_outcome.tests if t.outcome == "failed"]
     if (
         mutant_outcome.exit_code == expected_exit
         and len(failures) == 1
@@ -996,20 +1046,24 @@ def classify_result(
                 f"Failure on '{failure.nodeid}' is not the intended "
                 f"test '{intended_nodeid}'."
             )
-        # Failure type must match expected.
+        # Failure type must match expected (mandatory nonempty type).
+        expected_type = mutation.get("expected_failure_type")
+        if not expected_type:
+            return "ERROR", (
+                f"Mutation definition missing expected_failure_type for "
+                f"'{intended_nodeid}'."
+            )
         actual_type = extract_failure_type(failure.failure_message)
-        if expected_type is not None and actual_type != expected_type:
+        if actual_type != expected_type:
             return "ERROR", (
                 f"Failure type '{actual_type}' does not match expected "
                 f"'{expected_type}'."
             )
-        # Invariant marker must match (prefix of first line after type).
+        # Invariant marker must match exactly (first line after type).
         actual_marker = extract_invariant_marker(failure.failure_message)
-        if marker is not None and not (
-            actual_marker is not None and actual_marker.startswith(marker)
-        ):
+        if marker is not None and actual_marker != marker:
             return "ERROR", (
-                f"Invariant marker '{actual_marker}' does not start with "
+                f"Invariant marker '{actual_marker}' does not match "
                 f"expected '{marker}'."
             )
         return "KILLED", (
@@ -1023,6 +1077,53 @@ def classify_result(
         f"{len(failures)} failure(s), {len(target_events)} target event(s)) "
         f"did not meet KILLED criteria for '{intended_nodeid}'."
     )
+
+
+def _validate_mutation_definition(mutation_id: str, mutation: dict[str, Any]) -> None:
+    """Validate a mutation definition before execution.
+
+    Rejects malformed or incomplete mutation definitions:
+    - Missing target_file, mutation_type, test_command
+    - Missing or empty expected_failure_type
+    - Missing or empty invariant_marker
+    - Missing expected_exit_code
+    """
+    required_fields = [
+        "target_file", "mutation_type", "test_command",
+        "expected_failure_type", "invariant_marker", "expected_exit_code",
+    ]
+    for field_name in required_fields:
+        if field_name not in mutation:
+            raise ValueError(
+                f"Mutation '{mutation_id}' missing required field '{field_name}'."
+            )
+        value = mutation[field_name]
+        if value is None or (isinstance(value, str) and not value.strip()):
+            raise ValueError(
+                f"Mutation '{mutation_id}' has empty required field '{field_name}'."
+            )
+
+    # expected_failure_type must be a nonempty string.
+    expected_type = mutation["expected_failure_type"]
+    if not isinstance(expected_type, str) or not expected_type.strip():
+        raise ValueError(
+            f"Mutation '{mutation_id}' expected_failure_type must be a "
+            f"nonempty string."
+        )
+
+    # invariant_marker must be a nonempty string.
+    marker = mutation["invariant_marker"]
+    if not isinstance(marker, str) or not marker.strip():
+        raise ValueError(
+            f"Mutation '{mutation_id}' invariant_marker must be a nonempty string."
+        )
+
+    # expected_exit_code must be an integer.
+    expected_exit = mutation["expected_exit_code"]
+    if not isinstance(expected_exit, int):
+        raise ValueError(
+            f"Mutation '{mutation_id}' expected_exit_code must be an integer."
+        )
 
 
 def run_mutation_test(mutation_id: str) -> dict[str, Any]:
@@ -1047,6 +1148,9 @@ def run_mutation_test(mutation_id: str) -> dict[str, Any]:
         raise ValueError(f"Unknown mutation: {mutation_id}")
 
     mutation = CRITICAL_MUTATIONS[mutation_id]
+
+    # Validate mutation definition before execution (reject malformed/incomplete).
+    _validate_mutation_definition(mutation_id, mutation)
 
     result: dict[str, Any] = {
         "mutation_id": mutation_id,
