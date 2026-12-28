@@ -1574,11 +1574,63 @@ class TestControllerOrchestrationGating:
         """The role rejects qualification when the doctor returns rc=2
         (diagnostic execution failure).
 
-        Sets agent_worker_doctor_run.rc=2 and all validation rc values to 0,
-        then runs the assert condition. Without the mutation, rc=2 is not
-        accepted and the playbook fails. With the mutation (rc=2 accepted),
-        the assert passes and the playbook succeeds.
+        Includes the agent_worker role but overrides the doctor path to
+        point to a stub script that writes valid evidence and exits rc=2.
+        Without the mutation, the assert condition (rc == 0 or rc == 1)
+        rejects rc=2, and the playbook fails.
+        With the mutation (rc=2 accepted), the assert condition passes,
+        and the playbook succeeds.
         """
+        import datetime, json
+
+        snapshot_path = str(REPO_ROOT)
+
+        now = datetime.datetime.now(datetime.timezone.utc)
+        valid_report = {
+            "schema_version": "1.1.0",
+            "worker_id": "localhost",
+            "invocation_id": "test-invocation-001",
+            "environment": "lab",
+            "checked_at": (now - datetime.timedelta(seconds=1)).isoformat(),
+            "expiry": (now + datetime.timedelta(seconds=599)).isoformat(),
+            "report_ttl_seconds": 600,
+            "fresh": True,
+            "desired": {"environment": "lab", "hostname": "localhost"},
+            "observed": {
+                "hostname": "localhost",
+                "uid": 1000,
+                "euid": 1000,
+                "os": {
+                    "id": "ubuntu",
+                    "version_id": "26.04",
+                    "version_codename": "resolute",
+                    "id_like": "debian",
+                },
+            },
+            "qualified": {"qualified": True, "blocked_checks": [], "overall": True},
+            "readiness": {
+                "overall": "ok",
+                "ready": True,
+                "summary": "ready to enroll",
+                "failure_reasons": [],
+                "advisory_reasons": [],
+                "groups": {
+                    "identity": "ok",
+                    "tools": "ok",
+                    "resources": "ok",
+                    "confinement": "ok",
+                },
+            },
+            "admission": {"eligible": True, "reason": "test"},
+            "groups": {
+                "identity": {"status": "ok", "detail": "ok", "mandatory": True},
+                "tools": {"status": "ok", "detail": "ok", "mandatory": True},
+                "resources": {"status": "ok", "detail": "ok", "mandatory": True},
+                "confinement": {"status": "ok", "detail": "ok", "mandatory": False},
+            },
+        }
+        report_json = json.dumps(valid_report)
+
         inventory = """all:
   hosts:
     localhost:
@@ -1592,37 +1644,35 @@ class TestControllerOrchestrationGating:
         playbook = f"""---
 - name: Agent worker orchestration gating test
   hosts: localhost
-  gather_facts: false
-  become: false
+  gather_facts: true
+  become: true
   vars:
     agent_worker_enabled: true
     agent_worker_capability_enabled: true
+    agent_worker_evidence_dir: "{snapshot_path}/tmp/agent-worker-evidence"
+    agent_worker_doctor_schema: "{snapshot_path}/schemas/worker-doctor.schema.json"
+    agent_worker_doctor_path: "{snapshot_path}/roles/agent_worker/files/failing_doctor_stub.py"
   tasks:
-    - name: Simulate doctor diagnostic execution failure (rc=2)
-      ansible.builtin.set_fact:
-        agent_worker_doctor_run:
-          rc: 2
-        agent_worker_controller_schema_validation:
-          rc: 0
-        agent_worker_controller_freshness_validation:
-          rc: 0
-        agent_worker_controller_invocation_validation:
-          rc: 0
-        agent_worker_controller_identity_validation:
-          rc: 0
-
-    - name: Assert all validations pass
-      ansible.builtin.assert:
-        that:
-          - agent_worker_doctor_run.rc == 0 or agent_worker_doctor_run.rc == 1
-          - agent_worker_controller_schema_validation.rc == 0
-          - agent_worker_controller_freshness_validation.rc == 0
-          - agent_worker_controller_invocation_validation.rc == 0
-          - agent_worker_controller_identity_validation.rc == 0
-      failed_when: true
+    - name: Include agent_worker role
+      ansible.builtin.include_role:
+        name: agent_worker
 """
         with tempfile.TemporaryDirectory(prefix="agent-worker-", dir=str(TMP_ROOT)) as tmp:
             tmp_path = Path(tmp)
+            # Create failing doctor stub
+            stub_path = tmp_path / "failing_doctor_stub.py"
+            stub_content = f'''#!/usr/bin/env python3
+import json, sys, os
+report = {json.dumps(valid_report)}
+evidence_dir = os.environ.get("AGENT_WORKER_EVIDENCE_DIR", "{snapshot_path}/tmp/agent-worker-evidence")
+os.makedirs(evidence_dir, exist_ok=True)
+with open(os.path.join(evidence_dir, "doctor-latest.json"), "w") as f:
+    f.write(json.dumps(report))
+sys.exit(2)
+'''
+            stub_path.write_text(stub_content)
+            stub_path.chmod(0o755)
+
             pb_path = tmp_path / "test.yml"
             pb_path.write_text(playbook, encoding="utf-8")
             inv_path = tmp_path / "inventory.yml"
@@ -1630,6 +1680,7 @@ class TestControllerOrchestrationGating:
 
             env = os.environ.copy()
             env["ANSIBLE_CONFIG"] = str(REPO_ROOT / "ansible.cfg")
+            env["AGENT_WORKER_EVIDENCE_DIR"] = f"{snapshot_path}/tmp/agent-worker-evidence"
             cmd = [
                 str(ANSIBLE_PLAYBOOK if ANSIBLE_PLAYBOOK.exists() else "ansible-playbook"),
                 "-i",
