@@ -178,6 +178,9 @@ def run_isolated_process(cmd: list[str], cwd: Path, timeout: int) -> subprocess.
 
 
 def require_clean_status(root: Path) -> None:
+    entries = subprocess.check_output(["git", "ls-files", "-v", "-z"], cwd=root, text=True)
+    if any(entry[0].islower() or entry[0] == "S" for entry in entries.split("\0") if entry):
+        raise RuntimeError("Qualification forbids hidden tracked worktree changes")
     status = subprocess.check_output(
         ["git", "status", "--porcelain=v1", "--untracked-files=all"], cwd=root, text=True
     )
@@ -866,6 +869,8 @@ for name, old, new, test, invariant in [
      "test_error_lifecycle_invariant", "HARNESS_LIFECYCLE"),
     ("cleanup", '\n    result["mutation_killed"] = result["classification"] == "KILLED" and result.get("snapshot_cleaned", False)\n',
      '\n    result["mutation_killed"] = True\n', "test_cleanup_failure_cannot_be_killed", "HARNESS_CLEANUP_FAIL_CLOSED"),
+    ("hidden-source", 'if any(entry[0].islower() or entry[0] == "S" for entry in entries.split("\\0") if entry):',
+     'if False:', "test_hidden_source_invariant", "HARNESS_HIDDEN_SOURCE"),
     ("source", '    if status:\n        raise RuntimeError("Qualification requires a clean committed source tree")',
      '    if False:\n        raise RuntimeError("Qualification requires a clean committed source tree")',
      "test_dirty_source_invariant", "HARNESS_EXACT_SOURCE"),

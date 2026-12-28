@@ -72,6 +72,24 @@ def test_dirty_source_invariant(tmp_path):
     require(False, "HARNESS_EXACT_SOURCE")
 
 
+def test_hidden_source_invariant(tmp_path):
+    for flag in ("--assume-unchanged", "--skip-worktree"):
+        repo = tmp_path / flag.removeprefix("--")
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        source = repo / "source.py"
+        source.write_text("original")
+        subprocess.run(["git", "add", "source.py"], cwd=repo, check=True)
+        subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                        "commit", "-qm", "fixture"], cwd=repo, check=True)
+        subprocess.run(["git", "update-index", flag, "source.py"], cwd=repo, check=True)
+        source.write_text("changed")
+        try:
+            mt.require_clean_source(repo)
+        except RuntimeError:
+            continue
+        require(False, "HARNESS_HIDDEN_SOURCE")
+
+
 def test_timeout_reaps_descendants(tmp_path):
     pid_file = tmp_path / "child.pid"
     child = "import time; time.sleep(60)"
