@@ -971,17 +971,8 @@ def apply_mutation_to_content(
         raise ValueError("Could not find controller replay protection to bypass")
 
     elif mutation_type == "remove_orchestration_failure_gating":
-        old = '''      - agent_worker_doctor_run.rc == 0 or agent_worker_doctor_run.rc == 1
-      - agent_worker_controller_schema_validation.rc == 0
-      - agent_worker_controller_freshness_validation.rc == 0
-      - agent_worker_controller_invocation_validation.rc == 0
-      - agent_worker_controller_identity_validation.rc == 0'''
-        new = '''      - agent_worker_doctor_run.rc == 0 or agent_worker_doctor_run.rc == 1
-      - agent_worker_doctor_run.rc == 2  # MUTATED: accept diagnostic execution failure as success
-      - agent_worker_controller_schema_validation.rc == 0
-      - agent_worker_controller_freshness_validation.rc == 0
-      - agent_worker_controller_invocation_validation.rc == 0
-      - agent_worker_controller_identity_validation.rc == 0'''
+        old = '''      - agent_worker_doctor_run.rc == 0 or agent_worker_doctor_run.rc == 1'''
+        new = '''      - agent_worker_doctor_run.rc == 0 or agent_worker_doctor_run.rc == 1 or agent_worker_doctor_run.rc == 2  # MUTATED: accept diagnostic execution failure'''
         if old in content:
             return content.replace(old, new)
         raise ValueError("Could not find orchestration failure gating to bypass")
