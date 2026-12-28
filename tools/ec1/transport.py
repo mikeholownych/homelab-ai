@@ -2,6 +2,8 @@
 import hashlib
 from http.server import BaseHTTPRequestHandler
 import json
+import socket
+import threading
 import time
 
 from canonical import canonical
@@ -29,6 +31,28 @@ def handler_for(provider, identities, admission_context):
         def setup(self):
             self.request.settimeout(REQUEST_TIMEOUT)
             super().setup()
+
+        def handle_one_request(self):
+            def expire():
+                try:
+                    self.connection.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+            self.header_deadline = threading.Timer(REQUEST_TIMEOUT, expire)
+            self.header_deadline.daemon = True
+            self.header_deadline.start()
+            try:
+                super().handle_one_request()
+            except OSError:
+                self.close_connection = True
+            finally:
+                self.header_deadline.cancel()
+
+        def parse_request(self):
+            try:
+                return super().parse_request()
+            finally:
+                self.header_deadline.cancel()
 
         def log_message(self, *_args):
             pass
