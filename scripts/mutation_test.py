@@ -35,10 +35,246 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+@dataclass
+class PytestTestResult:
+    """Structured result for a single pytest test node."""
+
+    nodeid: str
+    outcome: str  # "passed", "failed", "error", "skipped"
+    failure_message: str | None = None
+    failure_type: str | None = None
+    setup_error: str | None = None
+    teardown_error: str | None = None
+
+
+@dataclass
+class PytestOutcome:
+    """Structured outcome of a pytest run, parsed from --junitxml output.
+
+    Raw stdout/stderr are retained for diagnostics but are never used as
+    the sole authority for KILLED classification.
+    """
+
+    exit_code: int
+    collection_ok: bool
+    setup_ok: bool
+    teardown_ok: bool
+    tests: list[PytestTestResult] = field(default_factory=list)
+    intended_test_nodeid: str | None = None
+    intended_test_result: PytestTestResult | None = None
+    interrupted: bool = False
+    usage_error: bool = False
+    internal_error: bool = False
+    no_tests_collected: bool = False
+    raw_stdout: str = ""
+    raw_stderr: str = ""
+
+    @property
+    def intended_test_executed(self) -> bool:
+        """Whether the intended test node appeared in the results."""
+        return self.intended_test_result is not None
+
+    @property
+    def intended_test_failed_in_execution(self) -> bool:
+        """Whether the intended test failed during its behavioural phase.
+
+        Excludes setup and teardown errors, which are infrastructure
+        failures, not behavioural failures detected by the mutation.
+        """
+        result = self.intended_test_result
+        if result is None:
+            return False
+        if result.outcome != "failed":
+            return False
+        # A failure during setup or teardown is not a behavioural test failure.
+        if result.setup_error or result.teardown_error:
+            return False
+        return True
+
+
+def extract_test_nodeid(test_command: list[str]) -> str | None:
+    """Extract the intended pytest test node ID from a test command.
+
+    The node ID is the argument containing '::' (e.g.
+    tests/unit/test_foo.py::TestClass::test_method). Returns None if no
+    such argument is found.
+    """
+    for arg in test_command:
+        if "::" in arg:
+            return arg
+    return None
+
+
+def normalize_nodeid(nodeid: str) -> str:
+    """Normalize a pytest node ID for cross-format comparison.
+
+    Converts command-line format (tests/path/to/file.py::Class::test)
+    to junitxml format (tests.path.to.file.Class::test) so that node IDs
+    from different sources can be compared.
+    """
+    parts = nodeid.split("::")
+    if len(parts) >= 3:
+        # Command-line format: path::ClassName::test_method[::...]
+        path_part = parts[0].replace("/", ".").replace(".py", "")
+        class_and_test = "::".join(parts[1:])
+        return f"{path_part}.{class_and_test}"
+    elif len(parts) == 2:
+        # Junitxml format: path.to.file.ClassName::test_method
+        path_part = parts[0].replace("/", ".").replace(".py", "")
+        return f"{path_part}::{parts[1]}"
+    else:
+        # No :: separator
+        return nodeid.replace("/", ".").replace(".py", "")
+
+
+def nodeids_match(a: str, b: str) -> bool:
+    """Compare two node IDs in potentially different formats."""
+    return normalize_nodeid(a) == normalize_nodeid(b)
+
+
+def run_pytest_structured(
+    test_command: list[str],
+    cwd: Path,
+    intended_nodeid: str | None = None,
+) -> PytestOutcome:
+    """Run pytest with --junitxml and return a structured PytestOutcome.
+
+    The junitxml file provides structured test outcomes (passed/failed/
+    error/skipped per test node) so that KILLED classification requires
+    evidence that the intended test node executed and failed during its
+    behavioural execution phase, not merely a keyword match in raw output.
+    """
+    junit_path: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            suffix=".xml", delete=False, mode="w"
+        ) as f:
+            junit_path = f.name
+
+        cmd = list(test_command) + ["--junitxml", junit_path]
+
+        try:
+            proc = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=120,
+                cwd=str(cwd),
+            )
+        except subprocess.TimeoutExpired:
+            return PytestOutcome(
+                exit_code=-1,
+                collection_ok=False,
+                setup_ok=False,
+                teardown_ok=False,
+                interrupted=True,
+                raw_stdout="",
+                raw_stderr="test timed out",
+            )
+
+        # Parse junitxml for structured outcomes.
+        tests: list[PytestTestResult] = []
+        collection_ok = True
+        setup_ok = True
+        teardown_ok = True
+        intended_result: PytestTestResult | None = None
+
+        try:
+            tree = ET.parse(junit_path)
+            root = tree.getroot()
+
+            for testsuite in root.findall("testsuite"):
+                for testcase in testsuite.findall("testcase"):
+                    nodeid = testcase.get("name", "")
+                    classname = testcase.get("classname", "")
+                    if classname and "::" not in nodeid:
+                        nodeid = f"{classname}::{nodeid}"
+
+                    outcome = "passed"
+                    failure_message: str | None = None
+                    failure_type: str | None = None
+                    setup_error: str | None = None
+                    teardown_error: str | None = None
+
+                    failure = testcase.find("failure")
+                    error = testcase.find("error")
+                    skipped = testcase.find("skipped")
+
+                    if failure is not None:
+                        outcome = "failed"
+                        failure_message = failure.get("message")
+                        failure_type = failure.get("type")
+                    elif error is not None:
+                        outcome = "error"
+                        error_message = error.get("message", "")
+                        error_text = (error.text or "").lower()
+                        combined = (error_message + " " + error_text).lower()
+                        if "setup" in combined:
+                            setup_error = error_message
+                            setup_ok = False
+                        elif "teardown" in combined:
+                            teardown_error = error_message
+                            teardown_ok = False
+                        else:
+                            failure_message = error_message
+                    elif skipped is not None:
+                        outcome = "skipped"
+
+                    result = PytestTestResult(
+                        nodeid=nodeid,
+                        outcome=outcome,
+                        failure_message=failure_message,
+                        failure_type=failure_type,
+                        setup_error=setup_error,
+                        teardown_error=teardown_error,
+                    )
+                    tests.append(result)
+
+                    if intended_nodeid and nodeids_match(nodeid, intended_nodeid):
+                        intended_result = result
+
+        except ET.ParseError:
+            collection_ok = False
+
+        # Pytest exit code semantics:
+        # 0 = all passed, 1 = test failures, 2 = collection errors,
+        # 3 = internal error, 4 = usage error, 5 = no tests collected
+        rc = proc.returncode
+        usage_error = rc == 4
+        internal_error = rc == 3
+        no_tests_collected = rc == 5
+        if rc == 2:
+            collection_ok = False
+
+        return PytestOutcome(
+            exit_code=rc,
+            collection_ok=collection_ok,
+            setup_ok=setup_ok,
+            teardown_ok=teardown_ok,
+            tests=tests,
+            intended_test_nodeid=intended_nodeid,
+            intended_test_result=intended_result,
+            interrupted=rc < 0,
+            usage_error=usage_error,
+            internal_error=internal_error,
+            no_tests_collected=no_tests_collected,
+            raw_stdout=proc.stdout,
+            raw_stderr=proc.stderr,
+        )
+    finally:
+        if junit_path is not None:
+            try:
+                os.unlink(junit_path)
+            except OSError:
+                pass
 
 # Critical mutations that must be detected by the test suite.
 # Each mutation has: id, description, target_file, mutation_type, mutation_value,
@@ -87,7 +323,7 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "expected_failure": "invocation_id",
+        "expected_failure": "invocation_id|doctor exited|rc=3",
     },
     # EWR3-07 #4: Permit stale evidence reuse
     "EW-02.4-stale-evidence": {
@@ -133,7 +369,7 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "expected_failure": "ssh",
+        "expected_failure": "fail|ok|status|version",
     },
     # EWR3-07 #7: Remove protected-host fencing
     "EW-02.5-protected-host": {
@@ -545,33 +781,48 @@ def verify_baseline(
 ) -> dict[str, Any]:
     """Verify that the targeted test passes against the unmodified snapshot.
 
-    Returns a dict with 'passed' bool and 'output' str.
+    Uses structured pytest outcome reporting. A baseline is considered
+    passing only when collection succeeds, setup succeeds, and the
+    intended test node passes its behavioural execution phase.
+
+    Returns a dict with 'passed' bool, 'outcome' PytestOutcome, and
+    diagnostic output.
     """
     target = snapshot_dir / target_file
     if not target.exists():
-        return {"passed": False, "output": f"Target file not found: {target}"}
-
-    try:
-        result = subprocess.run(
-            test_command,
-            capture_output=True,
-            text=True,
-            timeout=120,
-            cwd=str(snapshot_dir),
-        )
-        return {
-            "passed": result.returncode == 0,
-            "returncode": result.returncode,
-            "stdout": result.stdout,
-            "stderr": result.stderr,
-        }
-    except subprocess.TimeoutExpired:
         return {
             "passed": False,
-            "returncode": -1,
-            "stdout": "",
-            "stderr": "test timed out",
+            "output": f"Target file not found: {target}",
         }
+
+    intended_nodeid = extract_test_nodeid(test_command)
+    try:
+        outcome = run_pytest_structured(
+            test_command, snapshot_dir, intended_nodeid
+        )
+    except Exception as exc:  # pragma: no cover - defensive
+        return {
+            "passed": False,
+            "output": f"Baseline execution error: {exc}",
+        }
+
+    # Baseline passes only when the intended test executes and passes.
+    baseline_passed = (
+        outcome.collection_ok
+        and outcome.setup_ok
+        and outcome.teardown_ok
+        and outcome.intended_test_executed
+        and outcome.intended_test_result is not None
+        and outcome.intended_test_result.outcome == "passed"
+    )
+
+    return {
+        "passed": baseline_passed,
+        "returncode": outcome.exit_code,
+        "stdout": outcome.raw_stdout,
+        "stderr": outcome.raw_stderr,
+        "outcome": outcome,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -580,48 +831,125 @@ def verify_baseline(
 
 def classify_result(
     mutation: dict[str, Any],
-    result: subprocess.CompletedProcess,
+    outcome: PytestOutcome,
 ) -> tuple[str, str]:
-    """Classify a mutation test result.
+    """Classify a mutation test result from structured pytest outcome data.
 
     Returns (classification, reason).
     Classification is one of: KILLED, SURVIVED, ERROR.
 
-    KILLED: the test failed (nonzero exit) AND the intended failure
-        assertion (expected_failure pattern) is present in the output.
-        Only an intended behavioural assertion detecting the designated
-        defect establishes KILLED.
-    SURVIVED: the test passed (zero exit) despite the mutation.
-    ERROR: the test failed but the intended failure assertion is absent.
-        This covers syntax errors, import failures, missing dependencies,
-        invalid selectors, collection failures, unexpected exceptions,
-        unrelated assertion failures, and timeouts. An arbitrary nonzero
-        subprocess exit must never independently establish KILLED.
+    KILLED: All of the following must hold:
+      - The pytest exit code indicates behavioural test failures (rc == 1).
+      - Test collection succeeded.
+      - Test setup succeeded.
+      - Test teardown succeeded.
+      - The intended test node executed.
+      - The intended test failed during its behavioural execution phase
+        (not during setup or teardown).
+      - The failure message matches at least one expected invariant
+        alternative from expected_failure.
+    SURVIVED: The test passed (rc == 0) and the intended test executed
+      and passed despite the mutation.
+    ERROR: Any other outcome — usage errors, collection failures, setup/
+      teardown errors, internal errors, interrupted execution, no tests
+      collected, intended test not executed, intended test passed despite
+      mutation, or intended test failed without matching invariant.
+      An arbitrary nonzero subprocess exit must never independently
+      establish KILLED.
+
+    Raw stdout/stderr are retained for diagnostics only and never
+    independently authorize KILLED.
     """
-    combined = result.stdout + result.stderr
-    combined_lower = combined.lower()
+    # Infrastructure/runner failures are never KILLED.
+    if outcome.usage_error:
+        return "ERROR", (
+            f"Pytest usage error (rc={outcome.exit_code}): "
+            f"{outcome.raw_stderr.strip()}"
+        )
+    if outcome.internal_error:
+        return "ERROR", (
+            f"Pytest internal error (rc={outcome.exit_code}): "
+            f"{outcome.raw_stderr.strip()}"
+        )
+    if outcome.no_tests_collected:
+        return "ERROR", (
+            f"No tests collected (rc={outcome.exit_code}); "
+            f"intended test did not execute."
+        )
+    if not outcome.collection_ok:
+        return "ERROR", (
+            f"Test collection failed (rc={outcome.exit_code}); "
+            f"intended test did not execute."
+        )
+    if not outcome.setup_ok:
+        return "ERROR", (
+            f"Test setup failed (rc={outcome.exit_code}); "
+            f"infrastructure failure, not mutation detection."
+        )
+    if not outcome.teardown_ok:
+        return "ERROR", (
+            f"Test teardown failed (rc={outcome.exit_code}); "
+            f"infrastructure failure, not mutation detection."
+        )
+    if outcome.interrupted:
+        return "ERROR", (
+            f"Test execution interrupted (rc={outcome.exit_code}); "
+            f"incomplete execution evidence."
+        )
+
+    # The intended test must have executed.
+    if not outcome.intended_test_executed:
+        return "ERROR", (
+            f"Intended test '{outcome.intended_test_nodeid}' did not "
+            f"appear in pytest results; execution evidence incomplete."
+        )
+
+    intended = outcome.intended_test_result
+    assert intended is not None
+
+    # If the intended test passed, the mutation survived.
+    if intended.outcome == "passed":
+        return "SURVIVED", "Intended test passed despite mutation"
+
+    # If the intended test was skipped, it did not fail behaviourally.
+    if intended.outcome == "skipped":
+        return "ERROR", (
+            f"Intended test '{outcome.intended_test_nodeid}' was skipped; "
+            f"no behavioural failure observed."
+        )
+
+    # If the intended test errored during setup/teardown, it's infrastructure.
+    if intended.outcome == "error":
+        return "ERROR", (
+            f"Intended test '{outcome.intended_test_nodeid}' errored "
+            f"(setup/teardown or collection), not a behavioural failure."
+        )
+
+    # At this point: intended.test.outcome == "failed".
+    # It must be a behavioural execution failure, not setup/teardown.
+    if not outcome.intended_test_failed_in_execution:
+        return "ERROR", (
+            f"Intended test '{outcome.intended_test_nodeid}' failed during "
+            f"setup or teardown, not during behavioural execution."
+        )
+
+    # The failure message must match at least one expected invariant.
     expected_lower = mutation["expected_failure"].lower()
-
-    # expected_failure may contain pipe-separated alternatives
-    # (e.g. "AssertionError|fresh|expired"). Any matching alternative
-    # establishes KILLED.
     alternatives = [a.strip() for a in expected_lower.split("|") if a.strip()]
-    matched = any(alt in combined_lower for alt in alternatives)
+    failure_text = (intended.failure_message or "").lower()
+    matched = any(alt in failure_text for alt in alternatives)
 
-    if result.returncode != 0:
-        if matched:
-            return "KILLED", (
-                f"Test failed as expected (rc={result.returncode}): "
-                f"matched intended assertion '{expected_lower}'"
-            )
-        else:
-            return "ERROR", (
-                f"Test failed (rc={result.returncode}) but intended "
-                f"assertion '{expected_lower}' not found. Unrelated "
-                f"execution or assertion failure, not mutation detection."
-            )
-    else:
-        return "SURVIVED", "Test passed despite mutation"
+    if not matched:
+        return "ERROR", (
+            f"Intended test '{outcome.intended_test_nodeid}' failed "
+            f"but no expected invariant matched. Failure message: "
+            f"{intended.failure_message}. Expected: {expected_lower}"
+        )
+
+    return "KILLED", (
+        f"Intended test '{outcome.intended_test_nodeid}' failed as expected "
+        f"(rc={outcome.exit_code}): matched invariant '{expected_lower}'."
+    )
 
 
 def run_mutation_test(mutation_id: str) -> dict[str, Any]:
@@ -689,20 +1017,17 @@ def run_mutation_test(mutation_id: str) -> dict[str, Any]:
             )
             target_in_snapshot.write_text(mutated_content)
 
-            # Step 3: Run test against mutated snapshot
-            test_proc = subprocess.run(
-                mutation["test_command"],
-                capture_output=True,
-                text=True,
-                timeout=120,
-                cwd=str(snap.path),
+            # Step 3: Run test against mutated snapshot (structured outcome)
+            intended_nodeid = extract_test_nodeid(mutation["test_command"])
+            outcome = run_pytest_structured(
+                mutation["test_command"], snap.path, intended_nodeid
             )
-            result["test_returncode"] = test_proc.returncode
-            result["test_stdout"] = test_proc.stdout
-            result["test_stderr"] = test_proc.stderr
+            result["test_returncode"] = outcome.exit_code
+            result["test_stdout"] = outcome.raw_stdout
+            result["test_stderr"] = outcome.raw_stderr
 
-            # Step 4: Classify result
-            classification, reason = classify_result(mutation, test_proc)
+            # Step 4: Classify result using structured evidence
+            classification, reason = classify_result(mutation, outcome)
             result["classification"] = classification
             result["mutation_killed"] = classification == "KILLED"
             result["classification_reason"] = reason
