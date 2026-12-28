@@ -56,6 +56,10 @@ class PytestTestResult:
     failure_type: str | None = None
     setup_error: str | None = None
     teardown_error: str | None = None
+    invariant_id: str | None = None
+    failure_phase: str | None = None
+    invariant_nodeid: str | None = None
+    exception_type: str | None = None
 
 
 @dataclass
@@ -149,6 +153,9 @@ def run_isolated_process(cmd: list[str], cwd: Path, timeout: int) -> subprocess.
     for name in ("PYTHONPATH", "PYTHONHOME", "PYTEST_ADDOPTS", "PYTEST_PLUGINS"):
         env.pop(name, None)
     env["PYTHONNOUSERSITE"] = "1"
+    if "scripts.pytest_invariant_plugin" in cmd:
+        plugin_root = cwd if (cwd / "scripts/pytest_invariant_plugin.py").is_file() else REPO_ROOT
+        env["PYTHONPATH"] = str(plugin_root)
     proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             text=True, start_new_session=True, env=env)
     try:
@@ -228,7 +235,7 @@ def run_pytest_structured(
         ) as f:
             junit_path = f.name
 
-        cmd = list(test_command) + ["--junitxml", junit_path]
+        cmd = list(test_command) + ["-p", "scripts.pytest_invariant_plugin", "--junitxml", junit_path]
 
         try:
             proc = run_isolated_process(cmd, cwd, timeout=120)
@@ -296,6 +303,7 @@ def run_pytest_structured(
                     elif skipped is not None:
                         outcome = "skipped"
 
+                    props = {p.get("name"): p.get("value") for p in testcase.findall("./properties/property")}
                     result = PytestTestResult(
                         nodeid=nodeid,
                         outcome=outcome,
@@ -303,6 +311,10 @@ def run_pytest_structured(
                         failure_type=failure_type,
                         setup_error=setup_error,
                         teardown_error=teardown_error,
+                        invariant_id=props.get("qualification.invariant_id"),
+                        failure_phase=props.get("qualification.phase"),
+                        invariant_nodeid=props.get("qualification.nodeid"),
+                        exception_type=props.get("qualification.exception"),
                     )
                     tests.append(result)
 
@@ -810,6 +822,23 @@ CRITICAL_MUTATIONS["CTL-controller-interpreter-isolation"] = {
     "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
     "expected_exit_code": 1,
 }
+
+for name, old, new in [
+    ("invariant-id", "                or failure.invariant_id != marker\n", "                or False\n"),
+    ("invariant-phase", '                or failure.failure_phase != "call"\n', "                or False\n"),
+    ("invariant-node", '                or not nodeids_match(failure.invariant_nodeid, intended_nodeid)):\n            return "ERROR", "Structured behavioural invariant attribution does not match."', '                or False):\n            return "ERROR", "Structured behavioural invariant attribution does not match."'),
+]:
+    CRITICAL_MUTATIONS["HARNESS-" + name] = {
+        "description": "Structured behavioural attribution " + name,
+        "target_file": "scripts/mutation_test.py", "mutation_type": "replace_exact",
+        "mutation_value": {"old": old, "new": new},
+        "test_command": [sys.executable, "-m", "pytest",
+            "tests/unit/test_mutation_classifier.py::test_invariant_attribution_rejects_collisions_and_other_phases",
+            "-q", "--tb=short"],
+        "invariant_marker": "HARNESS_ATTRIBUTION",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
 
 
 for name, old, new, test, invariant in [
@@ -1463,20 +1492,13 @@ def classify_result(
                 f"Mutation definition missing expected_failure_type for "
                 f"'{intended_nodeid}'."
             )
-        actual_type = extract_failure_type(failure.failure_message)
-        if actual_type != expected_type:
-            return "ERROR", (
-                f"Failure type '{actual_type}' does not match expected "
-                f"'{expected_type}'."
-            )
-        # Invariant marker must match exactly (substring of failure message,
-        # not prefix matching).
-        actual_marker = extract_invariant_marker(failure.failure_message)
-        if marker is None or actual_marker != marker or failure.failure_message != f"{expected_type}: {marker}":
-            return "ERROR", (
-                f"Invariant marker '{marker}' not found in failure "
-                f"message '{actual_marker}'."
-            )
+        if (expected_type != "scripts.invariant_evidence.InvariantViolation"
+                or failure.exception_type != expected_type
+                or failure.invariant_id != marker
+                or failure.failure_phase != "call"
+                or not failure.invariant_nodeid
+                or not nodeids_match(failure.invariant_nodeid, intended_nodeid)):
+            return "ERROR", "Structured behavioural invariant attribution does not match."
         return "KILLED", (
             f"Intended test '{intended_nodeid}' failed as expected "
             f"(rc={mutant_outcome.exit_code}): invariant '{marker}'."
@@ -1786,6 +1808,10 @@ def self_test() -> dict[str, Any]:
             outcome="failed",
             failure_message=message,
             failure_type=ftype,
+            invariant_id="INTENDED_INVARIANT" if message == "InvariantViolation: INTENDED_INVARIANT" else None,
+            failure_phase="call" if message == "InvariantViolation: INTENDED_INVARIANT" else None,
+            invariant_nodeid=intended if message == "InvariantViolation: INTENDED_INVARIANT" else None,
+            exception_type="scripts.invariant_evidence.InvariantViolation" if message == "InvariantViolation: INTENDED_INVARIANT" else None,
         )
 
     def _errored(
@@ -1808,8 +1834,8 @@ def self_test() -> dict[str, Any]:
             intended,
             "-q", "--tb=short",
         ],
-        "invariant_marker": "intended invariant violated",
-        "expected_failure_type": "AssertionError",
+        "invariant_marker": "INTENDED_INVARIANT",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     }
 
@@ -1825,7 +1851,7 @@ def self_test() -> dict[str, Any]:
             "baseline": _outcome(tests=[_passed()]),
             "mutant": _outcome(
                 exit_code=1,
-                tests=[_failed("AssertionError: intended invariant violated")],
+                tests=[_failed("InvariantViolation: INTENDED_INVARIANT")],
             ),
             "restored": _outcome(tests=[_passed()]),
         },

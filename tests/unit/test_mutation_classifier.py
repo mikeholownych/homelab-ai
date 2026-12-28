@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 import sys
+from scripts.invariant_evidence import require
 
 # Make scripts/ importable for mutation_test
 SCRIPTS_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "scripts")
@@ -316,16 +317,14 @@ def test_unexpected_exception_during_intended_test_is_error():
 # ---------------------------------------------------------------------------
 
 def test_intended_assertion_failure_is_killed():
-    """A genuine intended assertion failure must be KILLED."""
-    mut = _mutation(invariant_marker="intended invariant violated")
+    mut = _mutation("CTL_EXAMPLE", "scripts.invariant_evidence.InvariantViolation")
     baseline = _outcome(tests=[_passed()])
-    mutant = _outcome(
-        exit_code=1,
-        tests=[_failed(message="AssertionError: intended invariant violated")],
-    )
-    restored = _outcome(tests=[_passed()])
-    classification, reason = _classify(baseline, mutant, restored, mut)
-    assert classification == "KILLED", f"Expected KILLED, got {classification}: {reason}"
+    failure = PytestTestResult(nodeid="tests/foo.py::test_bar", outcome="failed",
+        failure_message="human diagnostic", invariant_id="CTL_EXAMPLE", failure_phase="call",
+        invariant_nodeid="tests/foo.py::test_bar",
+        exception_type="scripts.invariant_evidence.InvariantViolation")
+    mutant = _outcome(exit_code=1, tests=[failure])
+    assert classify_result(baseline, mutant, baseline, mut)[0] == "KILLED"
 
 
 # ---------------------------------------------------------------------------
@@ -388,26 +387,26 @@ def test_failing_baseline_prevents_mutation_qualification(monkeypatch):
 
 
 def test_invariant_attribution_rejects_collisions_and_other_phases():
-    mut = _mutation("CTL06_DIAGNOSTIC_RC_REJECTED", "test_project.InvariantViolation")
+    from dataclasses import replace
+    kind = "scripts.invariant_evidence.InvariantViolation"
+    marker = "CTL06_DIAGNOSTIC_RC_REJECTED"
+    mut = _mutation(marker, kind)
     baseline = _outcome(tests=[_passed()])
-    restored = baseline
-    marker = mut["invariant_marker"]
-    for message in (
-        f"AssertionError: unrelated {marker}",
-        f"test_project.InvariantViolation: prefix{marker}",
-        f"test_project.InvariantViolation: {marker}_SUFFIX",
-        f"test_project.InvariantViolation: LONG_{marker}",
-        f"RuntimeError: {marker}",
+    good = PytestTestResult(nodeid="tests/foo.py::test_bar", outcome="failed",
+        failure_message="diagnostic", invariant_id=marker, failure_phase="call",
+        invariant_nodeid="tests/foo.py::test_bar", exception_type=kind)
+    for failure in (
+        replace(good, invariant_id="PREFIX_" + marker),
+        replace(good, invariant_id=marker + "_SUFFIX"),
+        replace(good, invariant_id="LONG_" + marker),
+        replace(good, invariant_id=None, failure_message=kind + ": " + marker),
+        replace(good, exception_type="builtins.RuntimeError"),
+        replace(good, invariant_nodeid="tests/other.py::test_other"),
+        replace(good, failure_phase="setup"),
+        replace(good, failure_phase="teardown"),
+        replace(good, teardown_error="failed"),
     ):
-        mutant = _outcome(exit_code=1, tests=[_failed(message=message)])
-        assert classify_result(baseline, mutant, restored, mut)[0] == "ERROR"
-    message = f"test_project.InvariantViolation: {marker}"
-    for failure, setup, teardown in (
-        (_failed(nodeid="tests/other.py::test_other", message=message), True, True),
-        (_failed(message=message), False, True),
-        (_failed(message=message), True, False),
-    ):
-        mutant = _outcome(exit_code=1, tests=[failure], setup_ok=setup, teardown_ok=teardown)
-        assert classify_result(baseline, mutant, restored, mut)[0] == "ERROR"
-    mutant = _outcome(exit_code=1, tests=[_failed(message=message)])
-    assert classify_result(baseline, mutant, restored, mut)[0] == "KILLED"
+        mutant = _outcome(exit_code=1, tests=[failure])
+        require(classify_result(baseline, mutant, baseline, mut)[0] == "ERROR", "HARNESS_ATTRIBUTION")
+    mutant = _outcome(exit_code=1, tests=[good])
+    assert classify_result(baseline, mutant, baseline, mut)[0] == "KILLED"
