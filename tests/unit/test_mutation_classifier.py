@@ -1,17 +1,12 @@
 """Mutation classifier qualification tests.
 
-TDD discipline: these tests define the correct classification behaviour.
-They must pass against the corrected classifier.
+TDD discipline: these tests define the correct classification behaviour
+against the Nexus-inspired classify_result signature:
 
-The bug that motivated these tests: classify_result treated arbitrary
-keyword matches in raw stdout/stderr as sufficient for KILLED, even when
-the failure was a collection error, usage error, unrelated assertion, or
-interrupted execution. A KILLED classification requires structured pytest
-outcome evidence that the intended test node executed and failed during
-its behavioural execution phase due to the designated mutation.
+    classify_result(baseline_outcome, mutant_outcome, restored_outcome, mutation)
 
-Synthetic subprocess fixtures are used here for unit-level classification
-tests. Real pytest subprocess integration lives in
+All tests use structured PytestOutcome objects (no synthetic subprocess
+fixtures). Real subprocess integration lives in
 tests/unit/test_mutation_classifier_integration.py.
 """
 
@@ -30,28 +25,52 @@ from mutation_test import (  # noqa: E402
     PytestOutcome,
     PytestTestResult,
     classify_result,
+    is_healthy,
+    extract_test_nodeid,
+    run_pytest_structured,
+    CRITICAL_MUTATIONS,
+    run_mutation_test,
+    REPO_ROOT,
 )
 
 
-def _mutation(expected_failure: str = "intended_assertion") -> dict:
-    return {"expected_failure": expected_failure}
+def _mutation(
+    invariant_marker: str = "intended invariant violated",
+    expected_failure_type: str = "AssertionError",
+    expected_exit_code: int = 1,
+    test_selector: str = "tests/foo.py::test_bar",
+) -> dict:
+    return {
+        "test_command": [
+            str(REPO_ROOT / ".venv/bin/python"),
+            "-m", "pytest",
+            test_selector,
+            "-q", "--tb=short",
+        ],
+        "invariant_marker": invariant_marker,
+        "expected_failure_type": expected_failure_type,
+        "expected_exit_code": expected_exit_code,
+    }
 
 
 def _outcome(
-    exit_code: int = 1,
+    exit_code: int = 0,
     collection_ok: bool = True,
     setup_ok: bool = True,
     teardown_ok: bool = True,
     interrupted: bool = False,
     usage_error: bool = False,
     internal_error: bool = False,
-    no_tests_collected: bool = False,
     tests: list[PytestTestResult] | None = None,
-    intended_nodeid: str | None = None,
-    intended_result: PytestTestResult | None = None,
+    intended_nodeid: str = "tests/foo.py::test_bar",
     raw_stdout: str = "",
     raw_stderr: str = "",
+    no_tests_collected: bool = False,
 ) -> PytestOutcome:
+    intended = next(
+        (t for t in (tests or []) if t.nodeid == intended_nodeid),
+        None,
+    )
     return PytestOutcome(
         exit_code=exit_code,
         collection_ok=collection_ok,
@@ -59,7 +78,7 @@ def _outcome(
         teardown_ok=teardown_ok,
         tests=tests or [],
         intended_test_nodeid=intended_nodeid,
-        intended_test_result=intended_result,
+        intended_test_result=intended,
         interrupted=interrupted,
         usage_error=usage_error,
         internal_error=internal_error,
@@ -69,140 +88,98 @@ def _outcome(
     )
 
 
-def _failed_test(
+def _passed(nodeid: str = "tests/foo.py::test_bar") -> PytestTestResult:
+    return PytestTestResult(nodeid=nodeid, outcome="passed")
+
+
+def _failed(
     nodeid: str = "tests/foo.py::test_bar",
-    failure_message: str = "AssertionError: intended invariant failed",
-    failure_type: str = "AssertionError",
+    message: str = "AssertionError: intended invariant violated",
 ) -> PytestTestResult:
     return PytestTestResult(
         nodeid=nodeid,
         outcome="failed",
-        failure_message=failure_message,
-        failure_type=failure_type,
+        failure_message=message,
     )
 
 
-def _passed_test(nodeid: str = "tests/foo.py::test_bar") -> PytestTestResult:
-    return PytestTestResult(nodeid=nodeid, outcome="passed")
-
-
-def _skipped_test(nodeid: str = "tests/foo.py::test_bar") -> PytestTestResult:
-    return PytestTestResult(nodeid=nodeid, outcome="skipped")
-
-
-def _error_test(
+def _errored(
     nodeid: str = "tests/foo.py::test_bar",
+    message: str = "Error: boom",
     setup_error: str | None = None,
     teardown_error: str | None = None,
 ) -> PytestTestResult:
     return PytestTestResult(
         nodeid=nodeid,
         outcome="error",
+        failure_message=message,
         setup_error=setup_error,
         teardown_error=teardown_error,
     )
+
+
+def _classify(
+    baseline: PytestOutcome,
+    mutant: PytestOutcome,
+    restored: PytestOutcome,
+    mut: dict,
+) -> tuple[str, str]:
+    return classify_result(baseline, mutant, restored, mut)
 
 
 # ---------------------------------------------------------------------------
 # Five reproduced false-positive cases (must NOT be KILLED)
 # ---------------------------------------------------------------------------
 
-def test_collection_failure_mentioning_schema_is_error():
-    """Collection failure mentioning 'schema' must be ERROR, not KILLED."""
-    outcome = _outcome(
-        exit_code=2,
-        collection_ok=False,
-        raw_stderr="ERROR: No module named 'schema'\n",
-    )
-    classification, reason = classify_result(_mutation("schema"), outcome)
-    assert classification == "ERROR", f"Expected ERROR, got {classification}: {reason}"
-
-
-def test_invalid_test_selector_containing_hostname_is_error():
-    """Invalid selector containing 'hostname' must be ERROR, not KILLED."""
-    outcome = _outcome(
-        exit_code=4,
-        usage_error=True,
-        collection_ok=False,
-        raw_stderr="ERROR: file or directory not found: tests/hostname_test.py\n",
-    )
-    classification, reason = classify_result(_mutation("hostname"), outcome)
-    assert classification == "ERROR", f"Expected ERROR, got {classification}: {reason}"
-
-
-def test_unrelated_assertion_failure_with_hostname_test_name_is_error():
-    """Unrelated assertion failure mentioning hostname must be ERROR when
-    the expected invariant identifier is specific ('expected_hostname')
-    and does not match the generic word 'hostname' in an unrelated
-    assertion message."""
-    outcome = _outcome(
+def test_runtime_error_mentioning_schema_is_error():
+    """RuntimeError mentioning 'schema' must be ERROR, not KILLED."""
+    mut = _mutation(invariant_marker="schema")
+    baseline = _outcome(tests=[_passed()])
+    mutant = _outcome(
         exit_code=1,
-        tests=[
-            PytestTestResult(
-                nodeid="tests/...::test_doctor_validates_hostname_identity",
-                outcome="failed",
-                failure_message=(
-                    "AssertionError: unrelated assertion about hostname"
-                ),
-                failure_type="AssertionError",
-            )
-        ],
-        intended_nodeid="tests/...::test_doctor_validates_hostname_identity",
-        intended_result=PytestTestResult(
-            nodeid="tests/...::test_doctor_validates_hostname_identity",
-            outcome="failed",
-            failure_message=(
-                "AssertionError: unrelated assertion about hostname"
-            ),
-            failure_type="AssertionError",
-        ),
+        tests=[_failed(message="RuntimeError: schema validation failed")],
     )
-    # "expected_hostname" is NOT in "unrelated assertion about hostname"
-    classification, reason = classify_result(_mutation("expected_hostname"), outcome)
+    restored = _outcome(tests=[_passed()])
+    classification, reason = _classify(baseline, mutant, restored, mut)
     assert classification == "ERROR", f"Expected ERROR, got {classification}: {reason}"
 
 
-def test_unrelated_assertion_exception_is_error():
-    """Unrelated AssertionError must be ERROR when the expected invariant
-    identifier is specific ('report expired') and does not match the
-    generic word 'fresh' in an unrelated assertion message."""
-    outcome = _outcome(
+def test_unrelated_assertion_error_is_error():
+    """Unrelated AssertionError must be ERROR, not KILLED."""
+    mut = _mutation(invariant_marker="intended invariant violated")
+    baseline = _outcome(tests=[_passed()])
+    mutant = _outcome(
         exit_code=1,
-        tests=[
-            PytestTestResult(
-                nodeid="tests/...::test_unrelated",
-                outcome="failed",
-                failure_message=(
-                    "AssertionError: fresh check failed for unrelated reason"
-                ),
-                failure_type="AssertionError",
-            )
-        ],
-        intended_nodeid="tests/...::test_unrelated",
-        intended_result=PytestTestResult(
-            nodeid="tests/...::test_unrelated",
-            outcome="failed",
-            failure_message=(
-                "AssertionError: fresh check failed for unrelated reason"
-            ),
-            failure_type="AssertionError",
-        ),
+        tests=[_failed(message="AssertionError: completely different message")],
     )
-    # "report expired" is NOT in "fresh check failed for unrelated reason"
-    classification, reason = classify_result(
-        _mutation("report expired"), outcome
-    )
+    restored = _outcome(tests=[_passed()])
+    classification, reason = _classify(baseline, mutant, restored, mut)
     assert classification == "ERROR", f"Expected ERROR, got {classification}: {reason}"
 
 
-def test_interrupted_subprocess_mentioning_freshness_is_error():
-    """Interrupted subprocess mentioning freshness must be ERROR."""
-    outcome = _outcome(
-        exit_code=-9,
-        interrupted=True,
-        raw_stdout="...freshness check interrupted...\n",
+def test_unrelated_assertion_mentioning_version_is_error():
+    """Unrelated assertion mentioning 'version' must be ERROR, not KILLED."""
+    mut = _mutation(invariant_marker="version check failed")
+    baseline = _outcome(tests=[_passed()])
+    mutant = _outcome(
+        exit_code=1,
+        tests=[_failed(message="AssertionError: version is 2.0")],
     )
-    classification, reason = classify_result(_mutation("fresh"), outcome)
+    restored = _outcome(tests=[_passed()])
+    classification, reason = _classify(baseline, mutant, restored, mut)
+    assert classification == "ERROR", f"Expected ERROR, got {classification}: {reason}"
+
+
+def test_unknown_positive_exit_code_is_error():
+    """Unknown positive exit code must be ERROR, not KILLED."""
+    mut = _mutation()
+    baseline = _outcome(tests=[_passed()])
+    mutant = _outcome(
+        exit_code=99,
+        tests=[_failed(message="AssertionError: intended invariant violated")],
+    )
+    restored = _outcome(tests=[_passed()])
+    classification, reason = _classify(baseline, mutant, restored, mut)
     assert classification == "ERROR", f"Expected ERROR, got {classification}: {reason}"
 
 
@@ -210,239 +187,144 @@ def test_interrupted_subprocess_mentioning_freshness_is_error():
 # Additional negative controls
 # ---------------------------------------------------------------------------
 
-def test_pytest_usage_error_containing_keyword_is_error():
-    """Pytest usage error containing an expected keyword is ERROR."""
-    outcome = _outcome(
-        exit_code=4,
-        usage_error=True,
+def test_collection_failure_is_error():
+    """Collection failure must be ERROR, not KILLED."""
+    mut = _mutation()
+    baseline = _outcome(tests=[_passed()])
+    mutant = _outcome(
+        exit_code=2,
         collection_ok=False,
-        raw_stderr="ERROR: unknown option: --freshness\n",
+        raw_stderr="ImportError: no module named 'missing'\n",
     )
-    classification, reason = classify_result(_mutation("freshness"), outcome)
+    restored = _outcome(tests=[_passed()])
+    classification, reason = _classify(baseline, mutant, restored, mut)
     assert classification == "ERROR", f"Expected ERROR, got {classification}: {reason}"
 
 
-def test_pytest_internal_error_containing_keyword_is_error():
-    """Pytest internal error containing an expected keyword is ERROR."""
-    outcome = _outcome(
-        exit_code=3,
-        internal_error=True,
-        raw_stderr="InternalError: something went wrong with freshness\n",
+def test_setup_failure_is_error():
+    """Setup failure must be ERROR, not KILLED."""
+    mut = _mutation()
+    baseline = _outcome(tests=[_passed()])
+    mutant = _outcome(
+        exit_code=1,
+        setup_ok=False,
+        tests=[_errored(message="Error: setup boom", setup_error="setup boom")],
     )
-    classification, reason = classify_result(_mutation("freshness"), outcome)
+    restored = _outcome(tests=[_passed()])
+    classification, reason = _classify(baseline, mutant, restored, mut)
+    assert classification == "ERROR", f"Expected ERROR, got {classification}: {reason}"
+
+
+def test_teardown_failure_is_error():
+    """Teardown failure must be ERROR, not KILLED."""
+    mut = _mutation()
+    baseline = _outcome(tests=[_passed()])
+    mutant = _outcome(
+        exit_code=1,
+        teardown_ok=False,
+        tests=[
+            _errored(message="Error: teardown boom", teardown_error="teardown boom")
+        ],
+    )
+    restored = _outcome(tests=[_passed()])
+    classification, reason = _classify(baseline, mutant, restored, mut)
+    assert classification == "ERROR", f"Expected ERROR, got {classification}: {reason}"
+
+
+def test_interrupted_process_is_blocked():
+    """Interrupted process must be BLOCKED, not KILLED."""
+    mut = _mutation()
+    baseline = _outcome(tests=[_passed()])
+    mutant = _outcome(exit_code=-1, interrupted=True)
+    restored = _outcome(tests=[_passed()])
+    classification, reason = _classify(baseline, mutant, restored, mut)
+    assert classification == "BLOCKED", f"Expected BLOCKED, got {classification}: {reason}"
+
+
+def test_invalid_selector_is_error():
+    """Invalid selector (usage error) must be ERROR, not KILLED."""
+    mut = _mutation()
+    baseline = _outcome(tests=[_passed()])
+    mutant = _outcome(
+        exit_code=4,
+        usage_error=True,
+        collection_ok=False,
+        raw_stderr="ERROR: file or directory not found\n",
+    )
+    restored = _outcome(tests=[_passed()])
+    classification, reason = _classify(baseline, mutant, restored, mut)
     assert classification == "ERROR", f"Expected ERROR, got {classification}: {reason}"
 
 
 def test_no_tests_collected_is_error():
     """No tests collected must be ERROR, not KILLED."""
-    outcome = _outcome(
-        exit_code=5,
-        no_tests_collected=True,
-        collection_ok=False,
-    )
-    classification, reason = classify_result(_mutation("anything"), outcome)
-    assert classification == "ERROR", f"Expected ERROR, got {classification}: {reason}"
-
-
-def test_collection_failure_containing_intended_test_name_is_error():
-    """Collection failure mentioning the intended test name is ERROR."""
-    outcome = _outcome(
-        exit_code=2,
-        collection_ok=False,
-        raw_stderr=(
-            "ERROR: tests/unit/test_agent_worker_doctor.py::"
-            "FreshnessTests::test_expired_report_is_rejected - "
-            "ImportError: cannot import name\n"
-        ),
-    )
-    classification, reason = classify_result(_mutation("expired_report"), outcome)
-    assert classification == "ERROR", f"Expected ERROR, got {classification}: {reason}"
-
-
-def test_setup_failure_containing_assertion_id_is_error():
-    """Setup failure containing the intended assertion identifier is ERROR."""
-    outcome = _outcome(
-        exit_code=1,
-        setup_ok=False,
-        tests=[
-            _error_test(
-                nodeid="tests/...::test_expired_report_is_rejected",
-                setup_error="AssertionError: fresh",
-            )
-        ],
-        intended_nodeid="tests/...::test_expired_report_is_rejected",
-        intended_result=_error_test(
-            nodeid="tests/...::test_expired_report_is_rejected",
-            setup_error="AssertionError: fresh",
-        ),
-    )
-    classification, reason = classify_result(_mutation("fresh"), outcome)
-    assert classification == "ERROR", f"Expected ERROR, got {classification}: {reason}"
-
-
-def test_teardown_failure_containing_assertion_id_is_error():
-    """Teardown failure containing the intended assertion identifier is ERROR."""
-    outcome = _outcome(
-        exit_code=1,
-        teardown_ok=False,
-        tests=[
-            _error_test(
-                nodeid="tests/...::test_expired_report_is_rejected",
-                teardown_error="AssertionError: expired",
-            )
-        ],
-        intended_nodeid="tests/...::test_expired_report_is_rejected",
-        intended_result=_error_test(
-            nodeid="tests/...::test_expired_report_is_rejected",
-            teardown_error="AssertionError: expired",
-        ),
-    )
-    classification, reason = classify_result(_mutation("expired"), outcome)
-    assert classification == "ERROR", f"Expected ERROR, got {classification}: {reason}"
-
-
-def test_skipped_target_test_is_not_killed():
-    """A skipped target test must not be KILLED."""
-    outcome = _outcome(
-        exit_code=0,
-        tests=[_skipped_test()],
-        intended_nodeid="tests/...::test_expired_report_is_rejected",
-        intended_result=_skipped_test(),
-    )
-    classification, reason = classify_result(_mutation("fresh"), outcome)
-    assert classification != "KILLED", f"Expected not-KILLED, got {classification}: {reason}"
-
-
-def test_unexpected_exception_during_intended_test_is_error():
-    """Unexpected exception during the intended test is ERROR, not KILLED."""
-    outcome = _outcome(
-        exit_code=1,
-        tests=[
-            PytestTestResult(
-                nodeid="tests/...::test_expired_report_is_rejected",
-                outcome="failed",
-                failure_message="RuntimeError: unexpected crash",
-                failure_type="RuntimeError",
-            )
-        ],
-        intended_nodeid="tests/...::test_expired_report_is_rejected",
-        intended_result=PytestTestResult(
-            nodeid="tests/...::test_expired_report_is_rejected",
-            outcome="failed",
-            failure_message="RuntimeError: unexpected crash",
-            failure_type="RuntimeError",
-        ),
-    )
-    classification, reason = classify_result(_mutation("fresh"), outcome)
+    mut = _mutation()
+    baseline = _outcome(tests=[_passed()])
+    mutant = _outcome(exit_code=5, collection_ok=False, no_tests_collected=True)
+    restored = _outcome(tests=[_passed()])
+    classification, reason = _classify(baseline, mutant, restored, mut)
     assert classification == "ERROR", f"Expected ERROR, got {classification}: {reason}"
 
 
 def test_failure_in_different_test_is_error():
     """Failure in a different test must be ERROR, not KILLED."""
-    outcome = _outcome(
+    mut = _mutation()
+    baseline = _outcome(tests=[_passed()])
+    mutant = _outcome(
         exit_code=1,
         tests=[
             PytestTestResult(
-                nodeid="tests/...::test_unrelated_test",
+                nodeid="tests/other.py::test_other",
                 outcome="failed",
-                failure_message="AssertionError: fresh",
-                failure_type="AssertionError",
+                failure_message="AssertionError: intended invariant violated",
             )
         ],
-        intended_nodeid="tests/...::test_expired_report_is_rejected",
-        intended_result=None,
     )
-    classification, reason = classify_result(_mutation("fresh"), outcome)
+    restored = _outcome(tests=[_passed()])
+    classification, reason = _classify(baseline, mutant, restored, mut)
     assert classification == "ERROR", f"Expected ERROR, got {classification}: {reason}"
 
 
-def test_unrelated_assertion_in_intended_test_is_error():
-    """Failure at an unrelated assertion in the intended test is ERROR."""
-    outcome = _outcome(
-        exit_code=1,
-        tests=[
-            PytestTestResult(
-                nodeid="tests/...::test_expired_report_is_rejected",
-                outcome="failed",
-                failure_message="AssertionError: something else entirely",
-                failure_type="AssertionError",
-            )
-        ],
-        intended_nodeid="tests/...::test_expired_report_is_rejected",
-        intended_result=PytestTestResult(
-            nodeid="tests/...::test_expired_report_is_rejected",
-            outcome="failed",
-            failure_message="AssertionError: something else entirely",
-            failure_type="AssertionError",
-        ),
+def test_skipped_target_test_is_not_killed():
+    """Skipped target test must not be KILLED."""
+    mut = _mutation()
+    baseline = _outcome(tests=[_passed()])
+    skipped = PytestTestResult(
+        nodeid="tests/foo.py::test_bar", outcome="skipped"
     )
-    classification, reason = classify_result(_mutation("fresh"), outcome)
+    mutant = _outcome(exit_code=0, tests=[skipped])
+    restored = _outcome(tests=[_passed()])
+    classification, reason = _classify(baseline, mutant, restored, mut)
+    assert classification != "KILLED", f"Expected not-KILLED, got {classification}: {reason}"
+
+
+def test_unexpected_exception_during_intended_test_is_error():
+    """Unexpected exception during intended test must be ERROR, not KILLED."""
+    mut = _mutation()
+    baseline = _outcome(tests=[_passed()])
+    mutant = _outcome(
+        exit_code=1,
+        tests=[_failed(message="RuntimeError: unexpected crash")],
+    )
+    restored = _outcome(tests=[_passed()])
+    classification, reason = _classify(baseline, mutant, restored, mut)
     assert classification == "ERROR", f"Expected ERROR, got {classification}: {reason}"
 
 
 # ---------------------------------------------------------------------------
-# Positive controls: genuine intended behavioural failure is KILLED
+# Positive controls: genuine intended assertion failure is KILLED
 # ---------------------------------------------------------------------------
 
 def test_intended_assertion_failure_is_killed():
     """A genuine intended assertion failure must be KILLED."""
-    outcome = _outcome(
+    mut = _mutation(invariant_marker="intended invariant violated")
+    baseline = _outcome(tests=[_passed()])
+    mutant = _outcome(
         exit_code=1,
-        tests=[
-            PytestTestResult(
-                nodeid=(
-                    "tests/integration/test_agent_worker_integration.py::"
-                    "TestDoctorDirect::test_doctor_validates_invocation_id"
-                ),
-                outcome="failed",
-                failure_message="AssertionError: invocation_id not bound",
-                failure_type="AssertionError",
-            )
-        ],
-        intended_nodeid=(
-            "tests/integration/test_agent_worker_integration.py::"
-            "TestDoctorDirect::test_doctor_validates_invocation_id"
-        ),
-        intended_result=PytestTestResult(
-            nodeid=(
-                "tests/integration/test_agent_worker_integration.py::"
-                "TestDoctorDirect::test_doctor_validates_invocation_id"
-            ),
-            outcome="failed",
-            failure_message="AssertionError: invocation_id not bound",
-            failure_type="AssertionError",
-        ),
+        tests=[_failed(message="AssertionError: intended invariant violated")],
     )
-    classification, reason = classify_result(_mutation("invocation_id"), outcome)
-    assert classification == "KILLED", f"Expected KILLED, got {classification}: {reason}"
-
-
-def test_intended_assertion_failure_in_stderr_is_killed():
-    """A genuine intended assertion failure in stderr is KILLED."""
-    # When using structured outcomes, stderr content doesn't matter;
-    # the junitxml failure message is the authority.
-    outcome = _outcome(
-        exit_code=1,
-        tests=[
-            PytestTestResult(
-                nodeid="tests/foo.py::test_schema",
-                outcome="failed",
-                failure_message="AssertionError: expected rc=3 for schema rejection, got 1",
-                failure_type="AssertionError",
-            )
-        ],
-        intended_nodeid="tests/foo.py::test_schema",
-        intended_result=PytestTestResult(
-            nodeid="tests/foo.py::test_schema",
-            outcome="failed",
-            failure_message="AssertionError: expected rc=3 for schema rejection, got 1",
-            failure_type="AssertionError",
-        ),
-        raw_stderr=(
-            "AssertionError: expected rc=3 for schema rejection, got 1\n"
-        ),
-    )
-    classification, reason = classify_result(_mutation("schema"), outcome)
+    restored = _outcome(tests=[_passed()])
+    classification, reason = _classify(baseline, mutant, restored, mut)
     assert classification == "KILLED", f"Expected KILLED, got {classification}: {reason}"
 
 
@@ -452,36 +334,26 @@ def test_intended_assertion_failure_in_stderr_is_killed():
 
 def test_passing_test_is_survived():
     """A surviving mutation (test passes) must be SURVIVED."""
-    outcome = _outcome(
-        exit_code=0,
-        tests=[_passed_test()],
-        intended_nodeid="tests/foo.py::test_bar",
-        intended_result=_passed_test(),
-    )
-    classification, reason = classify_result(_mutation("anything"), outcome)
+    mut = _mutation()
+    baseline = _outcome(tests=[_passed()])
+    mutant = _outcome(tests=[_passed()])
+    restored = _outcome(tests=[_passed()])
+    classification, reason = _classify(baseline, mutant, restored, mut)
     assert classification == "SURVIVED", f"Expected SURVIVED, got {classification}: {reason}"
 
 
 # ---------------------------------------------------------------------------
-# Baseline failure must never produce KILLED (through orchestration path)
+# Baseline enforcement through the orchestration path
 # ---------------------------------------------------------------------------
 
 def test_failing_baseline_prevents_mutation_qualification():
     """A failing unmodified baseline must prevent mutation qualification.
 
     Tests through run_mutation_test so baseline enforcement is verified
-    at the orchestration level, not merely in the standalone classifier.
+    at the orchestration level. With Nexus semantics, a failed baseline
+    produces BLOCKED (not INVALID).
     """
-    from mutation_test import (  # noqa: F811
-        CRITICAL_MUTATIONS,
-        REPO_ROOT,
-        run_mutation_test,
-    )
-
-    # Create a mutation entry whose baseline test will fail
     bad_mutation = {
-        "mutation_id": "EW-99.9-failing-baseline",
-        "description": "Baseline failure test",
         "target_file": "roles/agent_worker/files/agent_worker_doctor.py",
         "mutation_type": "remove_schema_validation",
         "test_command": [
@@ -490,15 +362,16 @@ def test_failing_baseline_prevents_mutation_qualification():
             "tests/nonexistent/test_does_not_exist.py",
             "-q", "--tb=short",
         ],
-        "expected_failure": "anything",
+        "invariant_marker": "anything",
+        "expected_failure_type": "AssertionError",
+        "expected_exit_code": 1,
     }
 
-    # Temporarily register it
     CRITICAL_MUTATIONS["EW-99.9-failing-baseline"] = bad_mutation
     try:
         result = run_mutation_test("EW-99.9-failing-baseline")
-        assert result["classification"] == "INVALID", (
-            f"Expected INVALID for failing baseline, got "
+        assert result["classification"] == "BLOCKED", (
+            f"Expected BLOCKED for failing baseline, got "
             f"{result['classification']}: {result['classification_reason']}"
         )
         assert not result["mutation_killed"], (

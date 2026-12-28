@@ -4,8 +4,8 @@ These tests create disposable pytest projects in temporary directories and run
 them through the actual mutation execution and classification path
 (run_pytest_structured + classify_result), not synthetic fixtures.
 
-This validates that structured pytest outcome reporting correctly distinguishes
-KILLED from ERROR across real-world failure modes.
+Each test creates three versions of the test file (baseline, mutant, restored)
+to exercise the complete baseline → mutate → restore → verify lifecycle.
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ if SCRIPTS_DIR not in sys.path:
 
 from mutation_test import (  # noqa: E402
     PytestOutcome,
+    PytestTestResult,
     classify_result,
     extract_test_nodeid,
     run_pytest_structured,
@@ -32,73 +33,110 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 VENV_PYTHON = str(REPO_ROOT / ".venv/bin/python")
 
 
-def _make_mutation(expected_failure: str = "intended_invariant") -> dict:
-    return {"expected_failure": expected_failure}
+def _make_mutation(
+    invariant_marker: str = "intended invariant",
+    expected_failure_type: str = "AssertionError",
+    expected_exit_code: int = 1,
+    test_selector: str = "test_project.py::test_thing",
+    target_file: str = "test_project.py",
+    mutation_type: str = "change_assertion",
+) -> dict:
+    return {
+        "target_file": target_file,
+        "mutation_type": mutation_type,
+        "test_command": [
+            VENV_PYTHON,
+            "-m", "pytest",
+            test_selector,
+            "-q", "--tb=short",
+        ],
+        "invariant_marker": invariant_marker,
+        "expected_failure_type": expected_failure_type,
+        "expected_exit_code": expected_exit_code,
+    }
 
 
 def _write(path: Path, content: str) -> None:
     path.write_text(content)
 
 
-# ---------------------------------------------------------------------------
-# Disposable pytest project fixtures
-# ---------------------------------------------------------------------------
-
-def _create_pytest_project(tmpdir: Path, files: dict[str, str]) -> Path:
-    """Create a disposable pytest project with the given files."""
+def _create_project(tmpdir: Path, test_content: str) -> Path:
+    """Create a disposable pytest project with the given test content."""
     project_dir = tmpdir / "pytest_project"
     project_dir.mkdir(parents=True, exist_ok=True)
-    for rel_path, content in files.items():
-        target = project_dir / rel_path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        _write(target, content)
-    # Add __init__.py to make it a package
+    test_file = project_dir / "test_project.py"
+    test_file.write_text(test_content)
     (project_dir / "__init__.py").write_text("")
-    # Add conftest.py
     (project_dir / "conftest.py").write_text("")
-    return project_dir
+    return project_dir, test_file
 
 
-def _run_project_test(
-    project_dir: Path,
-    test_selector: str,
-    expected_failure: str = "intended_invariant",
-) -> tuple[str, str, PytestOutcome]:
-    """Run a test in the project dir and return (classification, reason, outcome)."""
+def _run_pytest_on_project(
+    project_dir: Path, test_selector: str
+) -> PytestOutcome:
+    """Run pytest on the project and return a structured outcome."""
     test_command = [
         VENV_PYTHON,
-        "-m",
-        "pytest",
+        "-m", "pytest",
         test_selector,
-        "-q",
-        "--tb=short",
+        "-q", "--tb=short",
     ]
     nodeid = extract_test_nodeid(test_command)
-    outcome = run_pytest_structured(test_command, project_dir, nodeid)
-    classification, reason = classify_result(_make_mutation(expected_failure), outcome)
-    return classification, reason, outcome
+    return run_pytest_structured(test_command, project_dir, nodeid)
+
+
+def _classify_three_way(
+    baseline_content: str,
+    mutant_content: str,
+    restored_content: str,
+    mut: dict,
+    tmpdir: Path,
+) -> tuple[str, str]:
+    """Run baseline → mutant → restored and classify.
+
+    Each content variant is written to the same test file path in sequence.
+    """
+    project_dir, test_file = _create_project(tmpdir, baseline_content)
+
+    # Extract the test selector from the mutation's test command
+    test_selector = None
+    for arg in mut["test_command"]:
+        if "::" in arg:
+            test_selector = arg
+            break
+    assert test_selector is not None, "No test selector in mutation command"
+
+    # Run baseline
+    baseline = _run_pytest_on_project(project_dir, test_selector)
+
+    # Apply mutant content
+    test_file.write_text(mutant_content)
+    mutant = _run_pytest_on_project(project_dir, test_selector)
+
+    # Restore
+    test_file.write_text(restored_content)
+    restored = _run_pytest_on_project(project_dir, test_selector)
+
+    classification, reason = classify_result(
+        baseline, mutant, restored, mut
+    )
+    return classification, reason
 
 
 # ---------------------------------------------------------------------------
-# 1. Genuine passing baseline → SURVIVED
+# 1. Genuine passing baseline → SURVIVED (mutation doesn't change behaviour)
 # ---------------------------------------------------------------------------
 
 def test_genuine_passing_baseline_is_survived():
-    """A passing test in a disposable project must be SURVIVED."""
+    """A passing test with a non-affecting mutation must be SURVIVED."""
     with tempfile.TemporaryDirectory() as tmp:
-        project_dir = _create_pytest_project(
-            Path(tmp),
-            {
-                "test_baseline.py": (
-                    "def test_passes():\n"
-                    "    assert 1 + 1 == 2\n"
-                ),
-            },
+        passing = "def test_passes():\n    assert 1 + 1 == 2\n"
+        mut = _make_mutation(
+            test_selector="test_project.py::test_passes",
+            invariant_marker="nothing",
         )
-        classification, reason, _ = _run_project_test(
-            project_dir,
-            "test_baseline.py::test_passes",
-            expected_failure="nothing",
+        classification, reason = _classify_three_way(
+            passing, passing, passing, mut, Path(tmp)
         )
         assert classification == "SURVIVED", (
             f"Expected SURVIVED, got {classification}: {reason}"
@@ -110,21 +148,23 @@ def test_genuine_passing_baseline_is_survived():
 # ---------------------------------------------------------------------------
 
 def test_genuine_intended_failure_is_killed():
-    """A test that fails on its intended assertion must be KILLED."""
+    """A test that passes in baseline but fails with intended invariant when mutated → KILLED."""
     with tempfile.TemporaryDirectory() as tmp:
-        project_dir = _create_pytest_project(
-            Path(tmp),
-            {
-                "test_failure.py": (
-                    "def test_invariant_check():\n"
-                    "    assert False, 'intended_invariant violated'\n"
-                ),
-            },
+        baseline_content = (
+            "def test_invariant_check():\n"
+            "    assert 1 + 1 == 2\n"
         )
-        classification, reason, _ = _run_project_test(
-            project_dir,
-            "test_failure.py::test_invariant_check",
-            expected_failure="intended_invariant",
+        mutant_content = (
+            "def test_invariant_check():\n"
+            "    assert False, 'intended invariant violated'\n"
+        )
+        restored_content = baseline_content
+        mut = _make_mutation(
+            test_selector="test_project.py::test_invariant_check",
+            invariant_marker="intended invariant violated",
+        )
+        classification, reason = _classify_three_way(
+            baseline_content, mutant_content, restored_content, mut, Path(tmp)
         )
         assert classification == "KILLED", (
             f"Expected KILLED, got {classification}: {reason}"
@@ -138,19 +178,21 @@ def test_genuine_intended_failure_is_killed():
 def test_unrelated_assertion_failure_is_error():
     """A test failing on an unrelated assertion must be ERROR, not KILLED."""
     with tempfile.TemporaryDirectory() as tmp:
-        project_dir = _create_pytest_project(
-            Path(tmp),
-            {
-                "test_unrelated.py": (
-                    "def test_unrelated_check():\n"
-                    "    assert False, 'something completely different'\n"
-                ),
-            },
+        baseline_content = (
+            "def test_unrelated_check():\n"
+            "    assert 1 + 1 == 2\n"
         )
-        classification, reason, _ = _run_project_test(
-            project_dir,
-            "test_unrelated.py::test_unrelated_check",
-            expected_failure="intended_invariant",
+        mutant_content = (
+            "def test_unrelated_check():\n"
+            "    assert False, 'something completely different'\n"
+        )
+        restored_content = baseline_content
+        mut = _make_mutation(
+            test_selector="test_project.py::test_unrelated_check",
+            invariant_marker="intended invariant",
+        )
+        classification, reason = _classify_three_way(
+            baseline_content, mutant_content, restored_content, mut, Path(tmp)
         )
         assert classification == "ERROR", (
             f"Expected ERROR, got {classification}: {reason}"
@@ -164,21 +206,22 @@ def test_unrelated_assertion_failure_is_error():
 def test_import_error_collection_is_error():
     """A test module that fails to import must be ERROR, not KILLED."""
     with tempfile.TemporaryDirectory() as tmp:
-        project_dir = _create_pytest_project(
-            Path(tmp),
-            {
-                "test_broken_import.py": (
-                    "import nonexistent_module_that_does_not_exist_xyz\n"
-                    "\n"
-                    "def test_thing():\n"
-                    "    pass\n"
-                ),
-            },
+        baseline_content = (
+            "def test_thing():\n    pass\n"
         )
-        classification, reason, _ = _run_project_test(
-            project_dir,
-            "test_broken_import.py::test_thing",
-            expected_failure="intended_invariant",
+        mutant_content = (
+            "import nonexistent_module_that_does_not_exist_xyz\n"
+            "\n"
+            "def test_thing():\n"
+            "    pass\n"
+        )
+        restored_content = baseline_content
+        mut = _make_mutation(
+            test_selector="test_project.py::test_thing",
+            invariant_marker="intended invariant",
+        )
+        classification, reason = _classify_three_way(
+            baseline_content, mutant_content, restored_content, mut, Path(tmp)
         )
         assert classification == "ERROR", (
             f"Expected ERROR, got {classification}: {reason}"
@@ -190,21 +233,27 @@ def test_import_error_collection_is_error():
 # ---------------------------------------------------------------------------
 
 def test_syntax_error_test_is_error():
-    """A syntactically invalid test file must be ERROR, not KILLED."""
+    """A syntactically invalid test file must be ERROR, not KILLED.
+
+    Baseline has a valid test with the same name. Mutant introduces
+    a syntax error. Restored reverts to valid.
+    """
     with tempfile.TemporaryDirectory() as tmp:
-        project_dir = _create_pytest_project(
-            Path(tmp),
-            {
-                "test_syntax_error.py": (
-                    "def test_broken(:\n"
-                    "    pass\n"
-                ),
-            },
+        baseline_content = (
+            "def test_broken():\n"
+            "    pass\n"
         )
-        classification, reason, _ = _run_project_test(
-            project_dir,
-            "test_syntax_error.py::test_broken",
-            expected_failure="intended_invariant",
+        mutant_content = (
+            "def test_broken(:\n"
+            "    pass\n"
+        )
+        restored_content = baseline_content
+        mut = _make_mutation(
+            test_selector="test_project.py::test_broken",
+            invariant_marker="intended invariant",
+        )
+        classification, reason = _classify_three_way(
+            baseline_content, mutant_content, restored_content, mut, Path(tmp)
         )
         assert classification == "ERROR", (
             f"Expected ERROR, got {classification}: {reason}"
@@ -218,26 +267,52 @@ def test_syntax_error_test_is_error():
 def test_broken_fixture_is_error():
     """A test with a broken fixture must be ERROR, not KILLED."""
     with tempfile.TemporaryDirectory() as tmp:
-        project_dir = _create_pytest_project(
-            Path(tmp),
-            {
-                "conftest.py": (
-                    "import pytest\n"
-                    "\n"
-                    "@pytest.fixture\n"
-                    "def broken_fixture():\n"
-                    "    raise RuntimeError('fixture is broken')\n"
-                ),
-                "test_with_fixture.py": (
-                    "def test_uses_broken_fixture(broken_fixture):\n"
-                    "    assert broken_fixture is not None\n"
-                ),
-            },
+        baseline_content = (
+            "def test_uses_fixture():\n    assert True\n"
         )
-        classification, reason, _ = _run_project_test(
-            project_dir,
-            "test_with_fixture.py::test_uses_broken_fixture",
-            expected_failure="intended_invariant",
+        project_dir = Path(tmp) / "pytest_project"
+        project_dir.mkdir(parents=True, exist_ok=True)
+        test_file = project_dir / "test_project.py"
+        test_file.write_text(baseline_content)
+        (project_dir / "__init__.py").write_text("")
+        (project_dir / "conftest.py").write_text("")
+
+        # Run baseline
+        test_selector = "test_project.py::test_uses_fixture"
+        test_command = [
+            VENV_PYTHON, "-m", "pytest",
+            test_selector,
+            "-q", "--tb=short",
+        ]
+        nodeid = extract_test_nodeid(test_command)
+        baseline = run_pytest_structured(test_command, project_dir, nodeid)
+
+        # Mutant: broken conftest
+        (project_dir / "conftest.py").write_text(
+            "import pytest\n"
+            "\n"
+            "@pytest.fixture\n"
+            "def broken_fixture():\n"
+            "    raise RuntimeError('fixture is broken')\n"
+        )
+        # Update test to use the fixture
+        test_file.write_text(
+            "def test_uses_fixture(broken_fixture):\n"
+            "    assert broken_fixture is not None\n"
+        )
+        mutant = run_pytest_structured(test_command, project_dir, nodeid)
+
+        # Restored
+        test_file.write_text(baseline_content)
+        (project_dir / "conftest.py").write_text("")
+        restored = run_pytest_structured(test_command, project_dir, nodeid)
+
+        mut = _make_mutation(
+            test_selector=test_selector,
+            invariant_marker="intended invariant",
+        )
+        classification, reason = classify_result(
+            baseline, mutant, restored, mut
         )
         assert classification == "ERROR", (
             f"Expected ERROR, got {classification}: {reason}"
@@ -249,33 +324,25 @@ def test_broken_fixture_is_error():
 # ---------------------------------------------------------------------------
 
 def test_invalid_test_selector_is_error():
-    """An invalid test selector must be ERROR, not KILLED."""
+    """An invalid test selector cannot establish KILLED.
+
+    With an invalid selector, the baseline itself cannot run, so the
+    result is BLOCKED (not KILLED). This is correct Nexus semantics:
+    a mutation cannot be qualified if the baseline cannot execute.
+    """
     with tempfile.TemporaryDirectory() as tmp:
-        project_dir = _create_pytest_project(
-            Path(tmp),
-            {
-                "test_real.py": (
-                    "def test_real():\n"
-                    "    pass\n"
-                ),
-            },
+        baseline_content = (
+            "def test_real():\n    assert True\n"
         )
-        # Use a selector that doesn't match any test
-        test_command = [
-            VENV_PYTHON,
-            "-m",
-            "pytest",
-            "test_nonexistent.py::test_does_not_exist",
-            "-q",
-            "--tb=short",
-        ]
-        nodeid = extract_test_nodeid(test_command)
-        outcome = run_pytest_structured(test_command, project_dir, nodeid)
-        classification, reason = classify_result(
-            _make_mutation("intended_invariant"), outcome
+        mut = _make_mutation(
+            test_selector="test_nonexistent.py::test_does_not_exist",
+            invariant_marker="intended invariant",
         )
-        assert classification == "ERROR", (
-            f"Expected ERROR, got {classification}: {reason}"
+        classification, reason = _classify_three_way(
+            baseline_content, baseline_content, baseline_content, mut, Path(tmp)
+        )
+        assert classification == "BLOCKED", (
+            f"Expected BLOCKED for invalid selector, got {classification}: {reason}"
         )
 
 
@@ -286,19 +353,16 @@ def test_invalid_test_selector_is_error():
 def test_mutation_not_affecting_test_is_survived():
     """A mutation that doesn't cause the intended test to fail is SURVIVED."""
     with tempfile.TemporaryDirectory() as tmp:
-        project_dir = _create_pytest_project(
-            Path(tmp),
-            {
-                "test_unaffected.py": (
-                    "def test_unaffected_by_mutation():\n"
-                    "    assert 2 + 2 == 4\n"
-                ),
-            },
+        baseline_content = (
+            "def test_unaffected_by_mutation():\n"
+            "    assert 2 + 2 == 4\n"
         )
-        classification, reason, _ = _run_project_test(
-            project_dir,
-            "test_unaffected.py::test_unaffected_by_mutation",
-            expected_failure="intended_invariant",
+        mut = _make_mutation(
+            test_selector="test_project.py::test_unaffected_by_mutation",
+            invariant_marker="intended invariant",
+        )
+        classification, reason = _classify_three_way(
+            baseline_content, baseline_content, baseline_content, mut, Path(tmp)
         )
         assert classification == "SURVIVED", (
             f"Expected SURVIVED, got {classification}: {reason}"
