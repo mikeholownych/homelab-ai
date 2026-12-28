@@ -682,8 +682,10 @@ for filename, old, new, test, invariant in _CONTRACT_MUTATIONS:
 
 
 for name, old, new, invariant in [
-    ("qualification", "agent_worker_doctor_run.rc == 0 and",
-     "true and", "CTL_QUALIFICATION_GATE"),
+    ("qualification", """    agent_worker_qualified: >-
+      {{ agent_worker_doctor_run.rc == 0 and""",
+     """    agent_worker_qualified: >-
+      {{ true and""", "CTL_QUALIFICATION_GATE"),
     ("check_mode", """    mode: "0755"
   when: agent_worker_enabled | bool and not ansible_check_mode""",
      """    mode: "0755"
