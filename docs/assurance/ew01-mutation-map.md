@@ -78,3 +78,4 @@ The executable registry in `scripts/mutation_test.py` is authoritative. Each row
 | `CLOSURE-epq-job-skip` | `CI_EPQ_REQUIRED` | `.github/workflows/fast-gate.yml` | `tests/unit/test_offline_custody_controls.py::test_workflow_dependency_states` |
 | `CLOSURE-mutation-trigger` | `CI_INDEPENDENT_MUTATIONS` | `.github/workflows/fast-gate.yml` | `tests/unit/test_offline_custody_controls.py::test_independent_mutation_job_invariant` |
 | `HARNESS-hidden-source` | `HARNESS_HIDDEN_SOURCE` | `scripts/mutation_test.py` | `tests/unit/test_offline_custody_controls.py::test_hidden_source_invariant` |
+| `HARNESS-bytecode` | `HARNESS_BYTECODE_ISOLATION` | `scripts/mutation_test.py` | `tests/unit/test_offline_custody_controls.py::test_restored_source_ignores_mutant_bytecode` |

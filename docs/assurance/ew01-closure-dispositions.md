@@ -69,3 +69,14 @@ could conceal changed tracked files. Qualification now rejects
 assume-unchanged and skip-worktree entries, with a targeted regression and
 mutation. The initial failed catalogue is retained in
 `assurance/evidence/ew01-critical-71e9-incomplete.json`.
+
+## Hosted restoration failure
+
+The hosted run at adf96cc6 classified CLOSURE-pinned-revision as ERROR after
+its restored baseline failed. A same-size, same-timestamp Python source change
+can reuse stale bytecode, and a controlled reproduction demonstrated this.
+The hosted artifact does not conclusively establish that cause. Supervised
+commands now disable bytecode writes and clear Python cache and optimization
+overrides. HARNESS-bytecode exercises restoration with an intentionally
+controlled timestamp. Its targeted mutation and the full 75-mutation catalogue
+passed at 2c0a7b60. Independent reviews found no new concrete defects.

@@ -6,7 +6,7 @@ The PR head branch is `feat/agent-execution-ew01-remediation`. The local
 review branch was `ew01-remediation-review`. The starting PR revision was
 `49dfec6ba4cdb94760020d1d9845c4c67ea3f884`. The source qualification
 revision for the complete critical catalogue is
-`44aa2f0311d5ef8c8514d39445b03d40957782c8`. Subsequent evidence and
+`2c0a7b603a6f01ce65d5a56710ee42d2a519ce00`. Subsequent evidence and
 documentation commits do not change the tested implementation. The source
 checks and EPQ requalification below identify their earlier exact revision.
 The hosted PR merge candidate must be qualified separately.
@@ -118,19 +118,19 @@ eligibility are separate decisions.
 
 ## Critical catalogue and verification results
 
-The full catalogue at 44aa2f03 killed 74/74 mutations. Every result had a
+The full catalogue at 2c0a7b60 killed 75/75 mutations. Every result had a
 passing baseline, the intended structured behavioural failure, verified
 restoration and snapshot cleanup. The dependency binding was verified.
 The full classifications and exact test identities are in
-`assurance/evidence/ew01-critical-44aa.json`. Its original report digest and
+`assurance/evidence/ew01-critical-2c0a.json`. Its original report digest and
 per-stream digests identify the unabridged output. The harness self-test
-passed and is recorded in `assurance/evidence/ew01-harness-self-test-44aa.json`.
+passed and is recorded in `assurance/evidence/ew01-harness-self-test-2c0a.json`.
 The failed 71e98a66 run remains recorded for comparison.
 
 | Command | Result |
 |---|---|
 | `.venv/bin/python scripts/mutation_test.py --self-test` | PASS |
-| `.venv/bin/python scripts/mutation_test.py --run-critical --report <report>` | PASS, 74 KILLED |
+| `.venv/bin/python scripts/mutation_test.py --run-critical --report <report>` | PASS, 75 KILLED |
 | `.venv/bin/python -m pytest tests/integration/test_agent_worker_integration.py -q --tb=short` | PASS, 67 tests |
 | `.venv/bin/ansible-lint .` | PASS, 976 files processed |
 | `.venv/bin/yamllint .` | PASS |
@@ -149,3 +149,10 @@ assurance test passed 8/8. Integration, lint and syntax results and their tested
 revisions are in `assurance/evidence/ew01-integration-lint-results.json`.
 The later changes to the mutation harness do not alter the role, contract,
 release artifacts or linted YAML.
+
+The earlier hosted merge candidate adf96cc6 produced 73 KILLED and one ERROR.
+Its report is preserved in `assurance/evidence/ew01-hosted-critical-adf96-incomplete.json`.
+The new run disables Python bytecode writes in supervised test processes and
+includes the bytecode isolation mutation. The 74/74 result at 44aa2f03 remains
+recorded as an earlier result. Hosted qualification of the pushed revision is
+separate from this local result.
