@@ -2,11 +2,7 @@
   "fixture_id": "ec1-fx-006-changed_key_payload",
   "name": "Changed-key payload is rejected",
   "category": "changed_key_payload",
-  "contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
-  "client_commit": "0000000000000000000000000000000000000000",
-  "server_commit": "0000000000000000000000000000000000000000",
   "worker_profile": "base",
-  "wire_contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
   "initial_state": {
     "worker_id": "worker-base-001",
     "client_id": "conformance-client",
@@ -32,7 +28,8 @@
         "candidate_manifest": {
           "manifest_digest": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
           "base_commit": "5555555555555555555555555555555555555555",
-          "source_digest": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+          "source_digest": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+          "policy_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
         },
         "limits": {
           "cpu_seconds": 60,
@@ -44,7 +41,10 @@
           "network_egress": "none"
         },
         "idempotency_key": "key-006",
-        "read_only": false
+        "read_only": false,
+        "message_id": "ec1-fx-006-changed_key_payload-submit_job",
+        "timestamp": "2026-12-27T12:00:00Z",
+        "request_digest": "sha256:91eefc09d5029c8d9ba392c837088e3d3c5b33ecf98dd2541b3e26bb6a2a5a28"
       },
       "expected_response": {
         "status": "rejected",
@@ -66,5 +66,6 @@
     "same idempotency key with different content must be rejected",
     "idempotency key binds to request content digest"
   ],
-  "fail_closed": true
+  "fail_closed": true,
+  "contract_ref": "EC-1/1.0.0"
 }

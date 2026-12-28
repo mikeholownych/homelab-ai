@@ -15,6 +15,8 @@ error.
 """
 from __future__ import annotations
 
+from scripts.invariant_evidence import InvariantViolation, require
+
 import json
 import os
 import subprocess
@@ -195,7 +197,7 @@ class TestProtectedOverlappingHosts:
         assert res.returncode != 0, (
             f"expected inference host to be rejected:\n{res.stdout}\n{res.stderr}"
         )
-        assert "not eligible" in res.stdout + res.stderr
+        require("not eligible" in res.stdout + res.stderr, "EW02_PROTECTED_HOST")
 
     def test_production_host_is_rejected(self):
         inventory = BASE_INVENTORY + """
@@ -353,9 +355,7 @@ class TestExplicitEnvironment:
             f"expected production environment to be rejected:\n{res.stdout}\n{res.stderr}"
         )
         combined = res.stdout + res.stderr
-        assert "environment must be explicitly" in combined, (
-            f"expected enrollment contract rejection: {combined}"
-        )
+        require("environment must be explicitly" in combined, "EW02_ENROLLMENT")
 
 
 # ---------------------------------------------------------------------------
@@ -448,10 +448,7 @@ class TestDoctorDirect:
                 text=True,
                 timeout=30,
             )
-            assert res.returncode == 3, (
-                f"expected rc=3 for schema rejection, got {res.returncode}: "
-                f"{res.stderr}"
-            )
+            require(res.returncode == 3, "EW02_SCHEMA")
 
     def test_doctor_freshness_check_rejects_zero_ttl(self):
         """Doctor with zero TTL must reject its own report as expired (rc=3)."""
@@ -527,7 +524,7 @@ class TestDoctorDirect:
             f"expected fail (rc=1) for resource threshold, got {res.returncode}"
         )
         data = json.loads(res.stdout)
-        assert data["readiness"]["overall"] == "fail"
+        require(data["readiness"]["overall"] == "fail", "EW02_RESOURCE")
         assert any("memory" in r.lower() for r in data["readiness"]["failure_reasons"])
 
     def test_doctor_incorrect_hostname_is_negative_readiness(self):
@@ -769,9 +766,7 @@ class TestDoctorDirect:
             f"doctor exited {res.returncode}: {res.stderr}"
         )
         data = json.loads(res.stdout)
-        assert data["invocation_id"] == invocation_id, (
-            f"invocation_id mismatch: expected {invocation_id}, got {data['invocation_id']}"
-        )
+        require(data["invocation_id"] == invocation_id, "EW02_INVOCATION")
 
     def test_doctor_validates_hostname_identity(self):
         """The doctor report must bind observed hostname to expected_hostname."""
@@ -792,9 +787,7 @@ class TestDoctorDirect:
             timeout=30,
         )
         data = json.loads(res.stdout)
-        assert data["readiness"]["overall"] == "fail", (
-            f"expected fail for hostname mismatch, got {data['readiness']['overall']}"
-        )
+        require(data["readiness"]["overall"] == "fail", "EW02_HOSTNAME")
         assert not data["readiness"]["ready"]
         assert any("hostname" in r.lower() for r in data["readiness"]["failure_reasons"])
 
@@ -818,9 +811,7 @@ class TestDoctorDirect:
             text=True,
             timeout=30,
         )
-        assert res.returncode == 1, (
-            f"expected rc=1 for diagnostic failure, got {res.returncode}: {res.stderr}"
-        )
+        require(res.returncode == 1, "EW02_DIAGNOSTIC")
         data = json.loads(res.stdout)
         assert data["readiness"]["overall"] == "fail"
         assert not data["readiness"]["ready"]
@@ -1103,10 +1094,7 @@ class TestControllerSchemaValidation:
         # Remove required field: invocation_id
         del invalid_report["invocation_id"]
         res = self._run_validator(invalid_report)
-        assert res.returncode == 3, (
-            f"invalid evidence accepted by controller (rc={res.returncode}): "
-            f"{res.stdout}"
-        )
+        require(res.returncode == 3, "CTL01_SCHEMA")
         assert "CONTROLLER-SIDE SCHEMA VALIDATION FAILED" in res.stderr
 
     def test_controller_rejects_missing_required_fields(self):
@@ -1272,9 +1260,7 @@ class TestControllerFreshnessValidation:
         at_expiry["expiry"] = now.isoformat()
         at_expiry["report_ttl_seconds"] = 1
         res = self._run_validator(at_expiry)
-        assert res.returncode == 3, (
-            f"expired-at-boundary evidence accepted by controller (rc={res.returncode})"
-        )
+        require(res.returncode == 3, "CTL02_FRESHNESS")
         assert "CTL-02 FRESHNESS FAILED" in res.stderr
 
 
@@ -1344,9 +1330,7 @@ class TestControllerInvocationValidation:
     def test_controller_rejects_incorrect_invocation_id(self):
         """Incorrect invocation_id fails controller validation."""
         res = self._run_validator(self.VALID_REPORT, "wrong-invocation-id")
-        assert res.returncode == 3, (
-            f"incorrect invocation_id accepted (rc={res.returncode})"
-        )
+        require(res.returncode == 3, "CTL03_INVOCATION")
         assert "CTL-03 INVOCATION FAILED" in res.stderr
 
     def test_controller_rejects_previous_invocation_id(self):
@@ -1438,9 +1422,7 @@ class TestControllerIdentityValidation:
         mismatch["observed"] = dict(self.VALID_REPORT["observed"])
         mismatch["observed"]["hostname"] = "wrong-host"
         res = self._run_validator(mismatch, "localhost", "worker-localhost")
-        assert res.returncode == 3, (
-            f"hostname mismatch accepted (rc={res.returncode})"
-        )
+        require(res.returncode == 3, "CTL04_IDENTITY")
         assert "CTL-04 IDENTITY FAILED" in res.stderr
 
     def test_controller_rejects_worker_id_mismatch(self):
@@ -1515,9 +1497,7 @@ class TestControllerReplayProtection:
         res = self._run_validator(
             previous_invocation, "current-invocation-002"
         )
-        assert res.returncode == 3, (
-            f"previous invocation evidence accepted (rc={res.returncode})"
-        )
+        require(res.returncode == 3, "CTL05_REPLAY")
         assert "CTL-03 INVOCATION FAILED" in res.stderr
 
     def test_controller_rejects_evidence_substitution_between_workers(self):
@@ -1558,14 +1538,10 @@ class TestControllerReplayProtection:
         )
 
 
-class InvariantViolation(AssertionError):
-    """A behavioral invariant identifier emitted only at its enforcement test."""
-
-
 class TestControllerOrchestrationGating:
     """Execute the production role against disposable local paths."""
 
-    def _run(self, tmp_path, rc, corrupt=False):
+    def _run(self, tmp_path, rc, corrupt=False, defect=None, check=False):
         import shutil
         import socket
 
@@ -1582,8 +1558,18 @@ class TestControllerOrchestrationGating:
             "if p.returncode not in (0, 1):\n"
             "    sys.stderr.write(p.stderr); sys.exit(p.returncode)\n"
             + ("out = Path(sys.argv[sys.argv.index('--out') + 1])\n"
-               "data = json.loads(out.read_text()); data.pop('worker_id'); "
-               "out.write_text(json.dumps(data))\n" if corrupt else "")
+               "data = json.loads(out.read_text())\n"
+               + {
+                   "schema": "data.pop('worker_id')\n",
+                   "qualified": "data['qualified']['qualified'] = True\n",
+                   "freshness": "from datetime import datetime, timedelta, timezone\n"
+                       "now = datetime.now(timezone.utc) - timedelta(days=2)\n"
+                       "data['checked_at'] = now.isoformat()\n"
+                       "data['expiry'] = (now + timedelta(seconds=data['report_ttl_seconds'])).isoformat()\n",
+                   "invocation": "data['invocation_id'] = 'previous-invocation'\n",
+                   "identity": "data['observed']['hostname'] = 'different-worker'\n",
+               }.get(defect or ("schema" if corrupt else ""), "")
+               + "out.write_text(json.dumps(data))\n" if corrupt or defect else "")
             + f"sys.exit({rc})\n"
         )
         host = socket.gethostname()
@@ -1610,11 +1596,13 @@ class TestControllerOrchestrationGating:
                    "ansible.builtin.copy": {"dest": str(result),
                      "content": "{{ {'qualified': agent_worker_qualified, 'admission': agent_worker_admission_enabled} | to_json }}"},
                    "delegate_to": "localhost", "connection": "local", "become": False}]}]
+        if check:
+            play[0].pop("post_tasks")
         pb = tmp_path / "play.yml"
         pb.write_text(json.dumps(play))
         env = os.environ.copy()
         env["ANSIBLE_CONFIG"] = str(REPO_ROOT / "ansible.cfg")
-        proc = subprocess.run([str(ANSIBLE_PLAYBOOK), "-i", str(inv), str(pb)],
+        proc = subprocess.run([str(ANSIBLE_PLAYBOOK), "-i", str(inv), str(pb)] + (["--check"] if check else []),
                               env=env, capture_output=True, text=True, timeout=60)
         return proc, result, evidence
 
@@ -1646,4 +1634,41 @@ class TestControllerOrchestrationGating:
         assert proc.returncode == 2
         assert " : Record doctor readiness outcome" in proc.stdout
         assert "schema validation rc=3" in proc.stdout
+        assert not result.exists()
+
+    def _rejects_at_boundary(self, tmp_path, defect, invariant):
+        proc, result, _ = self._run(tmp_path, 0, defect=defect)
+        if proc.returncode == 0 and result.exists():
+            raise InvariantViolation(invariant)
+        assert proc.returncode == 2, proc.stdout + proc.stderr
+        assert " : Record doctor readiness outcome" in proc.stdout
+        assert "Controller-side " + defect + " validation rc=3" in proc.stdout
+        assert not result.exists()
+
+    def test_schema_boundary(self, tmp_path):
+        self._rejects_at_boundary(tmp_path, "schema", "CTL_SCHEMA_ORCHESTRATION")
+
+    def test_freshness_boundary(self, tmp_path):
+        self._rejects_at_boundary(tmp_path, "freshness", "CTL_FRESHNESS_ORCHESTRATION")
+
+    def test_invocation_boundary(self, tmp_path):
+        self._rejects_at_boundary(tmp_path, "invocation", "CTL_INVOCATION_ORCHESTRATION")
+
+    def test_identity_boundary(self, tmp_path):
+        self._rejects_at_boundary(tmp_path, "identity", "CTL_IDENTITY_ORCHESTRATION")
+
+    def test_qualification_boundary(self, tmp_path):
+        proc, result, _ = self._run(tmp_path, 1, defect="qualified")
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        outcome = json.loads(result.read_text())
+        if outcome["qualified"]:
+            raise InvariantViolation("CTL_QUALIFICATION_GATE")
+        assert outcome["admission"] is False
+
+    def test_check_mode_boundary(self, tmp_path):
+        proc, result, evidence = self._run(tmp_path, 0, check=True)
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        if (tmp_path / "installed" / "doctor.py").exists():
+            raise InvariantViolation("CTL_CHECK_MODE")
+        assert not evidence.exists()
         assert not result.exists()

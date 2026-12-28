@@ -2,11 +2,7 @@
   "fixture_id": "ec1-fx-009-cancel_race",
   "name": "Cancel race reports resolved outcome",
   "category": "cancel_race",
-  "contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
-  "client_commit": "0000000000000000000000000000000000000000",
-  "server_commit": "0000000000000000000000000000000000000000",
   "worker_profile": "base",
-  "wire_contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
   "initial_state": {
     "worker_id": "worker-base-001",
     "client_id": "conformance-client",
@@ -25,7 +21,10 @@
         "worker_id": "worker-base-001",
         "client_id": "conformance-client",
         "client_scope": "workload",
-        "job_id": "job-race-001"
+        "job_id": "job-race-001",
+        "message_id": "ec1-fx-009-cancel_race-cancel_job",
+        "timestamp": "2026-12-27T12:00:00Z",
+        "request_digest": "sha256:8929745f9d01c20adba4bf14a95532b85ea4b230dab55b439420ceae59d7ac83"
       },
       "expected_response": {
         "status": "resolved",
@@ -47,5 +46,6 @@
     "cancel racing a terminal job must report the resolved outcome",
     "no fabrication of cancellation when job already terminal"
   ],
-  "fail_closed": false
+  "fail_closed": false,
+  "contract_ref": "EC-1/1.0.0"
 }

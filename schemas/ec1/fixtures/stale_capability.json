@@ -2,11 +2,7 @@
   "fixture_id": "ec1-fx-003-stale_capability",
   "name": "Stale capability discovery is rejected",
   "category": "stale_capability",
-  "contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
-  "client_commit": "0000000000000000000000000000000000000000",
-  "server_commit": "0000000000000000000000000000000000000000",
   "worker_profile": "base",
-  "wire_contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
   "initial_state": {
     "worker_id": "worker-base-001",
     "client_id": "conformance-client",
@@ -30,7 +26,8 @@
         "candidate_manifest": {
           "manifest_digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
           "base_commit": "cccccccccccccccccccccccccccccccccccccccc",
-          "source_digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          "source_digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "policy_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
         },
         "limits": {
           "cpu_seconds": 60,
@@ -42,8 +39,10 @@
           "network_egress": "none"
         },
         "idempotency_key": "key-003",
-        "capability_check": "stale",
-        "read_only": false
+        "read_only": false,
+        "message_id": "ec1-fx-003-stale_capability-submit_job",
+        "timestamp": "2026-12-27T12:00:00Z",
+        "request_digest": "sha256:1a280d265affc06739759b348ea32c12070194b16db3e6a8422235dbc7ddbd01"
       },
       "expected_response": {
         "status": "rejected",
@@ -65,5 +64,6 @@
     "worker capability discovery past expiry must be rejected",
     "fresh discovery required before submission"
   ],
-  "fail_closed": true
+  "fail_closed": true,
+  "contract_ref": "EC-1/1.0.0"
 }

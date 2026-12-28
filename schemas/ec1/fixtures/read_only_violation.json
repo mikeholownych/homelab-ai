@@ -2,11 +2,7 @@
   "fixture_id": "ec1-fx-013-read_only_violation",
   "name": "Read-only violation is denied",
   "category": "read_only_violation",
-  "contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
-  "client_commit": "0000000000000000000000000000000000000000",
-  "server_commit": "0000000000000000000000000000000000000000",
   "worker_profile": "base",
-  "wire_contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
   "initial_state": {
     "worker_id": "worker-base-001",
     "client_id": "conformance-client",
@@ -25,8 +21,11 @@
         "client_id": "conformance-client",
         "client_scope": "workload",
         "job_id": "job-readonly-001",
-        "target_path": "/etc/passwd",
-        "read_only": true
+        "target_path": "protected/file",
+        "read_only": true,
+        "message_id": "ec1-fx-013-read_only_violation-write_artifact",
+        "timestamp": "2026-12-27T12:00:00Z",
+        "request_digest": "sha256:ca0d057c2a957720a0c7d23996ed60796944cb3b23c64aa8f50ea9d9398594dc"
       },
       "expected_response": {
         "status": "rejected",
@@ -46,5 +45,6 @@
   "assertions": [
     "write attempted on read-only path must be denied"
   ],
-  "fail_closed": true
+  "fail_closed": true,
+  "contract_ref": "EC-1/1.0.0"
 }

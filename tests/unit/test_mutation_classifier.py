@@ -379,3 +379,29 @@ def test_failing_baseline_prevents_mutation_qualification():
         )
     finally:
         del CRITICAL_MUTATIONS["EW-99.9-failing-baseline"]
+
+
+def test_invariant_attribution_rejects_collisions_and_other_phases():
+    mut = _mutation("CTL06_DIAGNOSTIC_RC_REJECTED", "test_project.InvariantViolation")
+    baseline = _outcome(tests=[_passed()])
+    restored = baseline
+    marker = mut["invariant_marker"]
+    for message in (
+        f"AssertionError: unrelated {marker}",
+        f"test_project.InvariantViolation: prefix{marker}",
+        f"test_project.InvariantViolation: {marker}_SUFFIX",
+        f"test_project.InvariantViolation: LONG_{marker}",
+        f"RuntimeError: {marker}",
+    ):
+        mutant = _outcome(exit_code=1, tests=[_failed(message=message)])
+        assert classify_result(baseline, mutant, restored, mut)[0] == "ERROR"
+    message = f"test_project.InvariantViolation: {marker}"
+    for failure, setup, teardown in (
+        (_failed(nodeid="tests/other.py::test_other", message=message), True, True),
+        (_failed(message=message), False, True),
+        (_failed(message=message), True, False),
+    ):
+        mutant = _outcome(exit_code=1, tests=[failure], setup_ok=setup, teardown_ok=teardown)
+        assert classify_result(baseline, mutant, restored, mut)[0] == "ERROR"
+    mutant = _outcome(exit_code=1, tests=[_failed(message=message)])
+    assert classify_result(baseline, mutant, restored, mut)[0] == "KILLED"

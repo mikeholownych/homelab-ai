@@ -2,11 +2,7 @@
   "fixture_id": "ec1-fx-008-worker_restart_mid_job",
   "name": "Worker restart mid-job reports effects-unknown",
   "category": "worker_restart_mid_job",
-  "contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
-  "client_commit": "0000000000000000000000000000000000000000",
-  "server_commit": "0000000000000000000000000000000000000000",
   "worker_profile": "base",
-  "wire_contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
   "initial_state": {
     "worker_id": "worker-base-001",
     "client_id": "conformance-client",
@@ -26,7 +22,10 @@
         "worker_id": "worker-base-001",
         "client_id": "conformance-client",
         "client_scope": "workload",
-        "job_id": "job-restart-001"
+        "job_id": "job-restart-001",
+        "message_id": "ec1-fx-008-worker_restart_mid_job-query_status",
+        "timestamp": "2026-12-27T12:00:00Z",
+        "request_digest": "sha256:97e089e802c963e3c0f23af71992b1fd9794beef87602ec0bf175ab059334a6f"
       },
       "expected_response": {
         "status": "effects_unknown",
@@ -47,5 +46,6 @@
     "worker restart during execution means effects cannot be determined",
     "status must be effects-unknown, not completed or failed"
   ],
-  "fail_closed": true
+  "fail_closed": true,
+  "contract_ref": "EC-1/1.0.0"
 }

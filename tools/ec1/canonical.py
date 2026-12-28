@@ -1,0 +1,46 @@
+"""EC-1 RFC 8785 subset: Unicode scalar strings and safe integer numbers."""
+import hashlib
+import json
+
+
+def canonical(value):
+    def encode(v):
+        if v is None or type(v) is bool:
+            return json.dumps(v)
+        if type(v) is int:
+            if abs(v) > 9007199254740991:
+                raise ValueError("integer outside interoperable range")
+            return str(v)
+        if type(v) is str:
+            v.encode("utf-8", errors="strict")
+            return json.dumps(v, ensure_ascii=False, separators=(",", ":"))
+        if type(v) is list:
+            return "[" + ",".join(map(encode, v)) + "]"
+        if type(v) is dict:
+            if any(type(k) is not str for k in v):
+                raise ValueError("object keys must be strings")
+            keys = sorted(v, key=lambda k: k.encode("utf-16-be", errors="strict"))
+            return "{" + ",".join(encode(k) + ":" + encode(v[k]) for k in keys) + "}"
+        raise ValueError("unsupported EC-1 JSON value")
+    return encode(value).encode("utf-8")
+
+
+def digest(value):
+    return "sha256:" + hashlib.sha256(canonical(value)).hexdigest()
+
+
+def request_digest(request):
+    return digest({k: v for k, v in request.items()
+                   if k not in {"request_digest", "invocation_id", "correlation_id"}})
+
+
+RECEIPT_FIELDS = frozenset({
+    "receipt_id", "job_id", "protocol_version", "operation", "profile",
+    "exit_code", "started_at", "completed_at", "output_digest",
+    "candidate_manifest_digest", "lease_id", "fencing_token", "limits",
+    "observed_at", "issued_at", "signature_algorithm", "signature_key_id",
+})
+
+
+def receipt_preimage(receipt):
+    return canonical({key: receipt[key] for key in RECEIPT_FIELDS})

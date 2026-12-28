@@ -2,11 +2,7 @@
   "fixture_id": "ec1-fx-010-output_truncation",
   "name": "Output truncation includes marker",
   "category": "output_truncation",
-  "contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
-  "client_commit": "0000000000000000000000000000000000000000",
-  "server_commit": "0000000000000000000000000000000000000000",
   "worker_profile": "base",
-  "wire_contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
   "initial_state": {
     "worker_id": "worker-base-001",
     "client_id": "conformance-client",
@@ -26,7 +22,10 @@
         "client_id": "conformance-client",
         "client_scope": "workload",
         "job_id": "job-trunc-001",
-        "max_bytes": 1024
+        "max_bytes": 1024,
+        "message_id": "ec1-fx-010-output_truncation-fetch_artifact",
+        "timestamp": "2026-12-27T12:00:00Z",
+        "request_digest": "sha256:f7c252cf0ee668f3480a604c5e5d61a2ae228ba81599f4ba7271176d836b1fab"
       },
       "expected_response": {
         "status": "partial",
@@ -49,5 +48,6 @@
     "output exceeding the bound must include a truncation marker",
     "client knows data is incomplete"
   ],
-  "fail_closed": false
+  "fail_closed": false,
+  "contract_ref": "EC-1/1.0.0"
 }

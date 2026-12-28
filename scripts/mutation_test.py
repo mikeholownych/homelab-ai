@@ -307,8 +307,8 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "invariant_marker": "expected rc=3 for schema rejection, got 1",
-        "expected_failure_type": "AssertionError",
+        "invariant_marker": "EW02_SCHEMA",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     },
     # EWR3-07 #2: Remove freshness check (always return fresh)
@@ -324,8 +324,8 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "invariant_marker": "True is not false",
-        "expected_failure_type": "AssertionError",
+        "invariant_marker": "EW02_EXPIRED",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     },
     # EWR3-07 #3: Remove invocation ID binding
@@ -341,8 +341,8 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "invariant_marker": "doctor exited 3",
-        "expected_failure_type": "AssertionError",
+        "invariant_marker": "EW02_INVOCATION",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     },
     # EWR3-07 #4: Permit stale evidence reuse
@@ -358,8 +358,8 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "invariant_marker": "'expired' not found in 'expiry 2026-12-27T11:59:59+00:00 inconsistent with checked_at 2026-12-27T11:59:56+00:00 + ttl 600s'",
-        "expected_failure_type": "AssertionError",
+        "invariant_marker": "EW02_EXPIRED",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     },
     # EWR3-07 #5: Bypass diagnostic execution failure handling
@@ -375,8 +375,8 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "invariant_marker": "expected rc=1 for diagnostic failure, got 0",
-        "expected_failure_type": "AssertionError",
+        "invariant_marker": "EW02_DIAGNOSTIC",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     },
     # EWR3-07 #6: Restore incorrect SSH version invocation
@@ -393,8 +393,8 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "invariant_marker": "'fail' != 'ok'",
-        "expected_failure_type": "AssertionError",
+        "invariant_marker": "EW02_SSH_VERSION",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     },
     # EWR3-07 #7: Remove protected-host fencing
@@ -410,8 +410,8 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "invariant_marker": "not eligible",
-        "expected_failure_type": "AssertionError",
+        "invariant_marker": "EW02_PROTECTED_HOST",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     },
     # EWR3-07 #8: Remove enrollment opt-in
@@ -427,8 +427,8 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "invariant_marker": "expected enrollment contract rejection",
-        "expected_failure_type": "AssertionError",
+        "invariant_marker": "EW02_ENROLLMENT",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     },
     # EWR3-07 #9: Permit incorrect hostname to pass readiness
@@ -444,8 +444,8 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "invariant_marker": "expected fail for hostname mismatch, got warn",
-        "expected_failure_type": "AssertionError",
+        "invariant_marker": "EW02_HOSTNAME",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     },
     # EWR3-07 #10: Permit resource threshold override to pass
@@ -461,8 +461,8 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "invariant_marker": "assert False",
-        "expected_failure_type": "AssertionError",
+        "invariant_marker": "EW02_RESOURCE",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     },
     # EWR3-07 #11: Permit mandatory skipped checks to establish qualification
@@ -478,8 +478,8 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "invariant_marker": "True is not false",
-        "expected_failure_type": "AssertionError",
+        "invariant_marker": "EW02_MANDATORY_SKIP",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     },
     # EWR3-07 #12: Remove observed identity checks
@@ -495,8 +495,8 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "invariant_marker": "expected fail for hostname mismatch, got warn",
-        "expected_failure_type": "AssertionError",
+        "invariant_marker": "EW02_HOSTNAME",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     },
     # CTL-01: Bypass controller-side report schema validation
@@ -512,8 +512,8 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "invariant_marker": "invalid evidence accepted by controller (rc=0)",
-        "expected_failure_type": "AssertionError",
+        "invariant_marker": "CTL01_SCHEMA",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     },
     # CTL-02: Bypass controller freshness enforcement (trust worker's fresh field)
@@ -529,8 +529,8 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "invariant_marker": "expired-at-boundary evidence accepted by controller (rc=0)",
-        "expected_failure_type": "AssertionError",
+        "invariant_marker": "CTL02_FRESHNESS",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     },
     # CTL-03: Bypass controller invocation identity comparison
@@ -546,8 +546,8 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "invariant_marker": "incorrect invocation_id accepted (rc=0)",
-        "expected_failure_type": "AssertionError",
+        "invariant_marker": "CTL03_INVOCATION",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     },
     # CTL-04: Bypass controller worker identity comparison
@@ -563,8 +563,8 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "invariant_marker": "hostname mismatch accepted (rc=0)",
-        "expected_failure_type": "AssertionError",
+        "invariant_marker": "CTL04_IDENTITY",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     },
     # CTL-05: Reuse evidence from prior invocation (replay protection bypass)
@@ -580,8 +580,8 @@ CRITICAL_MUTATIONS = {
             "-q",
             "--tb=short",
         ],
-        "invariant_marker": "previous invocation evidence accepted (rc=0)",
-        "expected_failure_type": "AssertionError",
+        "invariant_marker": "CTL05_REPLAY",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     },
     # CTL-06: Suppress diagnostic execution failure (orchestration gating bypass)
@@ -598,10 +598,116 @@ CRITICAL_MUTATIONS = {
             "--tb=short",
         ],
         "invariant_marker": "CTL06_DIAGNOSTIC_RC_REJECTED",
-        "expected_failure_type": "test_agent_worker_integration.InvariantViolation",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    },
+    "CTL-schema-orchestration": {
+        "description": "Bypass schema result in the production role",
+        "target_file": "roles/agent_worker/tasks/main.yml",
+        "mutation_type": "bypass_schema_orchestration",
+        "test_command": [str(REPO_ROOT / ".venv/bin/python"), "-m", "pytest",
+            "tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::test_schema_boundary",
+            "-q", "--tb=short"],
+        "invariant_marker": "CTL_SCHEMA_ORCHESTRATION",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    },
+    "CTL-freshness-orchestration": {
+        "description": "Bypass freshness result in the production role",
+        "target_file": "roles/agent_worker/tasks/main.yml",
+        "mutation_type": "bypass_freshness_orchestration",
+        "test_command": [str(REPO_ROOT / ".venv/bin/python"), "-m", "pytest",
+            "tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::test_freshness_boundary",
+            "-q", "--tb=short"],
+        "invariant_marker": "CTL_FRESHNESS_ORCHESTRATION",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    },
+    "CTL-invocation-orchestration": {
+        "description": "Bypass invocation result in the production role",
+        "target_file": "roles/agent_worker/tasks/main.yml",
+        "mutation_type": "bypass_invocation_orchestration",
+        "test_command": [str(REPO_ROOT / ".venv/bin/python"), "-m", "pytest",
+            "tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::test_invocation_boundary",
+            "-q", "--tb=short"],
+        "invariant_marker": "CTL_INVOCATION_ORCHESTRATION",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    },
+    "CTL-identity-orchestration": {
+        "description": "Bypass identity result in the production role",
+        "target_file": "roles/agent_worker/tasks/main.yml",
+        "mutation_type": "bypass_identity_orchestration",
+        "test_command": [str(REPO_ROOT / ".venv/bin/python"), "-m", "pytest",
+            "tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::test_identity_boundary",
+            "-q", "--tb=short"],
+        "invariant_marker": "CTL_IDENTITY_ORCHESTRATION",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     },
 }
+
+
+# Specification-only mutations. Each is bound to a behavioral contract test.
+_CONTRACT_MUTATIONS = [
+    ("canonical.py", 'sorted(v, key=lambda k: k.encode("utf-16-be", errors="strict"))', 'sorted(v)', "sort", "EC_CANON_SORT"),
+    ("canonical.py", 'hashlib.sha256(canonical(value))', 'hashlib.sha256(b"")', "digest", "EC_DIGEST"),
+    ("../schemas/ec1/submit-job.schema.json", '"limits",', '"unused_limits",', "required_security", "EC_REQUIRED_LIMITS"),
+    ("../schemas/ec1/submit-job.schema.json", '\n  "additionalProperties": false\n}', '\n  "additionalProperties": true\n}', "unknown_security", "EC_UNKNOWN_FIELD"),
+    ("../schemas/ec1/submit-job.schema.json", '"max_pids": {\n          "type": "integer",\n          "minimum": 1', '"max_pids": {\n          "type": "integer",\n          "minimum": 0', "constraint", "EC_LIMIT_BOUND"),
+    ("qualify.py", '"submit_job": "submit-job"', '"submit_job": "query-status"', "mapping", "EC_MAPPING"),
+    ("../schemas/ec1/fixtures/replayed_lease.json", '"category": "replayed_lease"', '"category": "expired_lease"', "scenarios", "EC_REPLAY_SCENARIO"),
+    ("rules.py", "now < expires_at", "now <= expires_at", "lease", "EC_LEASE_FENCE"),
+    ("rules.py", 'else "conflict"', 'else "cached"', "idempotency", "EC_IDEMPOTENCY"),
+    ("rules.py", 'if state in {"completed", "failed", "cancelled"}:', 'if False:', "cancel", "EC_CANCEL_ORDER"),
+    ("rules.py", 'def retry_after_missing_history():\n    return "effects_unknown"', 'def retry_after_missing_history():\n    return "new"', "unknown_effects", "EC_UNKNOWN_EFFECTS"),
+]
+for filename, old, new, test, invariant in _CONTRACT_MUTATIONS:
+    target = ("schemas/ec1/" + filename.removeprefix("../schemas/ec1/")
+              if filename.startswith("../schemas/ec1/") else "tools/ec1/" + filename)
+    CRITICAL_MUTATIONS["EC-" + test] = {
+        "description": "Contract invariant " + invariant,
+        "target_file": target,
+        "mutation_type": "replace_exact",
+        "mutation_value": {"old": old, "new": new},
+        "test_command": [str(REPO_ROOT / ".venv/bin/python"), "-m", "pytest",
+                         "tests/unit/test_ec1_contract.py::test_" + test + "_invariant",
+                         "-q", "--tb=short"],
+        "invariant_marker": invariant,
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
+
+
+for name, old, new, invariant in [
+    ("qualification", "agent_worker_doctor_run.rc == 0 and",
+     "true and", "CTL_QUALIFICATION_GATE"),
+    ("check_mode", """    mode: "0755"
+  when: agent_worker_enabled | bool and not ansible_check_mode""",
+     """    mode: "0755"
+  check_mode: false
+  when: agent_worker_enabled | bool""", "CTL_CHECK_MODE"),
+]:
+    # Check-mode mutation is scoped to the first doctor installation task.
+    if name == "check_mode":
+        old = """    dest: "{{ agent_worker_doctor_path }}"
+    owner: root
+    group: root
+    mode: "0755"
+  when: agent_worker_enabled | bool and not ansible_check_mode"""
+        new = old.replace("  when:", "  check_mode: false\n  when:").replace(" and not ansible_check_mode", "")
+    CRITICAL_MUTATIONS["CTL-" + name + "-orchestration"] = {
+        "description": "Bypass " + name + " in production role",
+        "target_file": "roles/agent_worker/tasks/main.yml",
+        "mutation_type": "replace_exact",
+        "mutation_value": {"old": old, "new": new},
+        "test_command": [str(REPO_ROOT / ".venv/bin/python"), "-m", "pytest",
+            "tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::test_" + name + "_boundary",
+            "-q", "--tb=short"],
+        "invariant_marker": invariant,
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
 
 
 class MutationSnapshot:
@@ -700,12 +806,20 @@ class MutationSnapshot:
 def apply_mutation_to_content(
     content: str,
     mutation_type: str,
-    mutation_value: str | None = None,
+    mutation_value: str | dict | None = None,
 ) -> str:
     """Apply a mutation to file content string.
 
     Raises ValueError if the mutation pattern is not found (INVALID).
     """
+    if mutation_type == "replace_exact":
+        if not isinstance(mutation_value, dict):
+            raise ValueError("Missing exact replacement")
+        old, new = mutation_value["old"], mutation_value["new"]
+        if content.count(old) != 1 or old == new:
+            raise ValueError("Exact mutation does not uniquely apply")
+        return content.replace(old, new, 1)
+
     if mutation_type == "remove_schema_validation":
         old = '''    schema_errors: list[str] = []
     if args.schema:
@@ -975,6 +1089,16 @@ def apply_mutation_to_content(
             return content.replace(old, new)
         raise ValueError("Could not find controller replay protection to bypass")
 
+    elif mutation_type in {
+        "bypass_schema_orchestration", "bypass_freshness_orchestration",
+        "bypass_invocation_orchestration", "bypass_identity_orchestration",
+    }:
+        field = mutation_type.split("_")[1]
+        old = f"      - agent_worker_controller_{field}_validation.rc == 0"
+        if content.count(old) != 1:
+            raise ValueError(f"Expected exactly one {field} enforcement")
+        return content.replace(old, f"      - true  # MUTATED: bypass {field} result")
+
     elif mutation_type == "remove_orchestration_failure_gating":
         old = '''      - agent_worker_doctor_run.rc == 0 or agent_worker_doctor_run.rc == 1'''
         new = '''      - agent_worker_doctor_run.rc == 0 or agent_worker_doctor_run.rc == 1 or agent_worker_doctor_run.rc == 2  # MUTATED: accept diagnostic execution failure'''
@@ -1140,7 +1264,9 @@ def classify_result(
         )
 
     # 2. Mutant timeout or interruption → BLOCKED.
-    if mutant_outcome.interrupted or mutant_outcome.usage_error or mutant_outcome.internal_error or mutant_outcome.no_tests_collected:
+    if mutant_outcome.usage_error or mutant_outcome.internal_error or mutant_outcome.no_tests_collected:
+        return "ERROR", "Pytest usage, collection or internal error."
+    if mutant_outcome.interrupted:
         return "BLOCKED", (
             f"Mutant run interrupted (rc={mutant_outcome.exit_code}); "
             "incomplete execution evidence."
@@ -1214,7 +1340,7 @@ def classify_result(
         # Invariant marker must match exactly (substring of failure message,
         # not prefix matching).
         actual_marker = extract_invariant_marker(failure.failure_message)
-        if marker is None or actual_marker != marker:
+        if marker is None or actual_marker != marker or failure.failure_message != f"{expected_type}: {marker}":
             return "ERROR", (
                 f"Invariant marker '{marker}' not found in failure "
                 f"message '{actual_marker}'."

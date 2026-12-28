@@ -8,6 +8,8 @@ TDD discipline: tests define behavior; implementation follows.
 """
 from __future__ import annotations
 
+from scripts.invariant_evidence import InvariantViolation, require
+
 import importlib.machinery
 import importlib.util
 import json
@@ -272,7 +274,7 @@ class ToolVersionTests(unittest.TestCase):
 
         ctx = _ctx(which=which, run=run)
         result = doctor.check_tool_version(ctx, "ssh")
-        self.assertEqual(result.status, OK)
+        require((result.status) == (OK), "EW02_SSH_VERSION")
         self.assertTrue(result.mandatory)
         self.assertIn("9.6p1", result.version)
         # Verify the doctor used `-V`, not `--version`.
@@ -500,7 +502,7 @@ class ReadinessQualificationTests(unittest.TestCase):
                             "checks": {}},
         }
         qual = doctor.evaluate_qualification(groups)
-        self.assertFalse(qual["qualified"])
+        require(not (qual["qualified"]), "EW02_MANDATORY_SKIP")
         self.assertTrue(len(qual["blocked_checks"]) > 0)
         self.assertIn("identity.os", qual["blocked_checks"][0])
 
@@ -552,7 +554,7 @@ class FreshnessTests(unittest.TestCase):
         checked = "2026-12-27T11:59:56+00:00"
         expiry = "2026-12-27T11:59:59+00:00"  # expired 1s before now
         fresh, err = doctor.is_fresh(checked, expiry, 600, self.now, 5)
-        self.assertFalse(fresh)
+        require(not (fresh), "EW02_EXPIRED")
         self.assertIn("expired", err)
 
     def test_future_checked_at_is_rejected(self):

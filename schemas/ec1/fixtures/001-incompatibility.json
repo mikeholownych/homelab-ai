@@ -2,11 +2,7 @@
   "fixture_id": "ec1-fx-001-incompatibility",
   "name": "Protocol version incompatibility fails closed",
   "category": "incompatibility",
-  "contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
-  "client_commit": "0000000000000000000000000000000000000000",
-  "server_commit": "0000000000000000000000000000000000000000",
   "worker_profile": "base",
-  "wire_contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
   "initial_state": {
     "worker_protocol_version": "2.0.0",
     "client_protocol_version": "1.0.0",
@@ -23,7 +19,12 @@
         "worker_id": "worker-base-001",
         "client_id": "conformance-client",
         "client_scope": "workload",
-        "requested_profiles": ["base"]
+        "requested_profiles": [
+          "base"
+        ],
+        "message_id": "ec1-fx-001-incompatibility-discover_capabilities",
+        "timestamp": "2026-12-27T12:00:00Z",
+        "request_digest": "sha256:bfdb8aef3bbe8b273f989930210df49becadee9430ac2b44488d59e5b69ce853"
       },
       "expected_response": {
         "status": "rejected",
@@ -49,5 +50,6 @@
     "http_status is 400",
     "fail_closed: no capability data may be returned"
   ],
-  "fail_closed": true
+  "fail_closed": true,
+  "contract_ref": "EC-1/1.0.0"
 }

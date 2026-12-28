@@ -2,11 +2,7 @@
   "fixture_id": "ec1-fx-005-same_key_duplicate",
   "name": "Same-key idempotency duplicate returns cached result",
   "category": "same_key_duplicate",
-  "contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
-  "client_commit": "0000000000000000000000000000000000000000",
-  "server_commit": "0000000000000000000000000000000000000000",
   "worker_profile": "base",
-  "wire_contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
   "initial_state": {
     "worker_id": "worker-base-001",
     "client_id": "conformance-client",
@@ -34,7 +30,8 @@
         "candidate_manifest": {
           "manifest_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
           "base_commit": "2222222222222222222222222222222222222222",
-          "source_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+          "source_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+          "policy_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
         },
         "limits": {
           "cpu_seconds": 60,
@@ -46,7 +43,10 @@
           "network_egress": "none"
         },
         "idempotency_key": "key-005",
-        "read_only": false
+        "read_only": false,
+        "message_id": "ec1-fx-005-same_key_duplicate-submit_job",
+        "timestamp": "2026-12-27T12:00:00Z",
+        "request_digest": "sha256:b0475f1c5c55ee78d5b7e883947aaa3565db4ab266a21e0e76f20b5be3cbfb83"
       },
       "expected_response": {
         "status": "accepted",
@@ -69,5 +69,6 @@
     "same idempotency key with identical content returns cached result",
     "no re-execution of the operation"
   ],
-  "fail_closed": false
+  "fail_closed": false,
+  "contract_ref": "EC-1/1.0.0"
 }

@@ -2,11 +2,7 @@
   "fixture_id": "ec1-fx-007-lost_submit_reply",
   "name": "Lost submit reply requires status reconciliation, not replay",
   "category": "lost_submit_reply",
-  "contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
-  "client_commit": "0000000000000000000000000000000000000000",
-  "server_commit": "0000000000000000000000000000000000000000",
   "worker_profile": "base",
-  "wire_contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
   "initial_state": {
     "worker_id": "worker-base-001",
     "client_id": "conformance-client",
@@ -30,11 +26,11 @@
         "client_scope": "workload",
         "operation": "run_shell_command",
         "profile": "base",
-        "request_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "candidate_manifest": {
           "manifest_digest": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
           "base_commit": "7777777777777777777777777777777777777777",
-          "source_digest": "sha256:8888888888888888888888888888888888888888888888888888888888888888"
+          "source_digest": "sha256:8888888888888888888888888888888888888888888888888888888888888888",
+          "policy_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
         },
         "limits": {
           "cpu_seconds": 60,
@@ -46,7 +42,8 @@
           "network_egress": "none"
         },
         "idempotency_key": "key-007",
-        "read_only": false
+        "read_only": false,
+        "request_digest": "sha256:48e5ef67c800dd78b99d3ce626ec3a9333289b27eead0d286a62d9146780240a"
       },
       "expected_response": {
         "status": "effects_unknown",
@@ -63,8 +60,8 @@
           "worker_id": "worker-base-001",
           "client_id": "conformance-client",
           "client_scope": "workload",
-          "request_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-          "job_id": "job-lost-001"
+          "job_id": "job-lost-001",
+          "request_digest": "sha256:72b8bee15052d4d538434a2e4a7219d71bb817242927c09382d5330f06c09efd"
         },
         "expected_response": {
           "status": "effects_unknown",
@@ -87,5 +84,6 @@
     "client must query status and reconcile before deciding",
     "effects_unknown status recorded when outcome cannot be determined"
   ],
-  "fail_closed": true
+  "fail_closed": true,
+  "contract_ref": "EC-1/1.0.0"
 }

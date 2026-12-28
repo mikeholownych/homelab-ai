@@ -1,0 +1,158 @@
+{
+  "format": "EC-1-byte-inventory-v1",
+  "files": [
+    {
+      "path": "docs/adr/001-ec1-transport-https.md",
+      "sha256": "7b482a8d35b227835ebc06e293fbfc3eb5d397fb2df033f62483b4efba213ac6"
+    },
+    {
+      "path": "docs/adr/002-ec1-mtls-auth.md",
+      "sha256": "5f9c79b1b82afa146a429ca19dfe36d289c0f7ddd9876cd7a72c2b7892ab05e3"
+    },
+    {
+      "path": "docs/adr/003-ec1-ed25519-receipts.md",
+      "sha256": "acddd385fd98368b0f8bdf78f657366580c57a8b73a31f88de8a5c692b936baf"
+    },
+    {
+      "path": "docs/adr/004-ec1-event-retention.md",
+      "sha256": "d30fd328c1bc585c5b033aa5cd084ba9f167edbddafc4d77609272964721f07a"
+    },
+    {
+      "path": "docs/adr/005-ec1-lease-duration.md",
+      "sha256": "c18560d71c484b5d87e06ac1ea444063d7e2016e9f2c3b59a23d6729e9336c96"
+    },
+    {
+      "path": "docs/specs/ec-1-canonical-encoding.md",
+      "sha256": "5af32309c89947c0d032ac0992c33b9d1988a4af737d27d57cf6e808d474918d"
+    },
+    {
+      "path": "docs/specs/ec-1-protocol.md",
+      "sha256": "63d1df5f4d2662c47c882a3a37e1ebdc3fbcedd35b920a1dcc31410af8ae2711"
+    },
+    {
+      "path": "schemas/ec1/artifact-receipt.schema.json",
+      "sha256": "6c44053d7c914675079077873bb92c6cf670e875c9bc90be207785808b872139"
+    },
+    {
+      "path": "schemas/ec1/cancel-job.schema.json",
+      "sha256": "661c9f294c3e4aadef936cdeb76cc080ded40cc38a0bc279e6f6b0bbf5d29bb5"
+    },
+    {
+      "path": "schemas/ec1/conformance-fixture.schema.json",
+      "sha256": "3c13962a8dcefbd9cb068b900b53781ba919eb369a1ee8b6f408a2e95b256e76"
+    },
+    {
+      "path": "schemas/ec1/discover-capabilities.schema.json",
+      "sha256": "8e3703d06d7895139fd16bbba67332e9c6a29e80eb6dfc33799407d58bd1c947"
+    },
+    {
+      "path": "schemas/ec1/event.schema.json",
+      "sha256": "bd2718145b27de4dac4fe8314b8439cbdf706f316a4e55a072e4cdc022c2b709"
+    },
+    {
+      "path": "schemas/ec1/fixtures/001-incompatibility.json",
+      "sha256": "52e10f8ce5ecf4a7c5abe37ad901d887df8b21d6a775f8c888bb35c7e31a6590"
+    },
+    {
+      "path": "schemas/ec1/fixtures/002-unauthorized.json",
+      "sha256": "01a0301f6b398f77c4d594bf3c785e234e586523787f0e089b0ac8bc5081d355"
+    },
+    {
+      "path": "schemas/ec1/fixtures/cancel_race.json",
+      "sha256": "776db1bf146380b809aee2893662e4533cf8a679806c4243210e3bec6508d889"
+    },
+    {
+      "path": "schemas/ec1/fixtures/changed_key_payload.json",
+      "sha256": "931867ce8d9e030788c2999e2ad734e81b1c2a0c74afd32db65a960037656586"
+    },
+    {
+      "path": "schemas/ec1/fixtures/cross_session_artifact_isolation.json",
+      "sha256": "fc655dc9e6bde7a7406cead95c5180a33725504ce6af5c83fabbdeb5d31e42b0"
+    },
+    {
+      "path": "schemas/ec1/fixtures/expired_lease.json",
+      "sha256": "b9a6fce675b0f329e0035e4e739b80dd7293fbe0ed1dc12305f65345f0054d04"
+    },
+    {
+      "path": "schemas/ec1/fixtures/lost_submit_reply.json",
+      "sha256": "2b5c8590dbdd56d00de48c6a0c75bba59382c5ab8790653fd3a9e93366166d9b"
+    },
+    {
+      "path": "schemas/ec1/fixtures/output_truncation.json",
+      "sha256": "e7e8ceb00237983b19b40d09228d9177bdb643425167a59b2e416f048beef7dd"
+    },
+    {
+      "path": "schemas/ec1/fixtures/read_only_violation.json",
+      "sha256": "eba94020d4f6f49074eeb747783cfd67fae0cadcc9399eed855960df28e30229"
+    },
+    {
+      "path": "schemas/ec1/fixtures/receipt_tamper.json",
+      "sha256": "39baf2966f32bcb193845592f10b5d4096ea20ec341a3dc6eb3283456c0add8b"
+    },
+    {
+      "path": "schemas/ec1/fixtures/replayed_lease.json",
+      "sha256": "2becb89c3402a2890dc827d3c8def022323699b83036f4baa0d8d472a6f0884f"
+    },
+    {
+      "path": "schemas/ec1/fixtures/same_key_duplicate.json",
+      "sha256": "9132e991b5a3411500597cf0f9dbc98068859f8b9baaa3431a19ed962979fca9"
+    },
+    {
+      "path": "schemas/ec1/fixtures/stale_capability.json",
+      "sha256": "4b52b7e6ea7cfcc9a7db885af039b729c7a5fc26ba9f86abcb2e37d4360d6a27"
+    },
+    {
+      "path": "schemas/ec1/fixtures/worker_restart_mid_job.json",
+      "sha256": "8c9ce5a56a5b15249030de1743e939eb161b83fe7ba87a90932ce69ae5adae73"
+    },
+    {
+      "path": "schemas/ec1/fixtures/wrong_candidate_or_policy.json",
+      "sha256": "788dcc93d89d5d146f7eed46cbf31f3979938d8d400f09b5b1a44e0f97216e35"
+    },
+    {
+      "path": "schemas/ec1/protocol-envelope.schema.json",
+      "sha256": "b7d683c9005d29b932706c8fef9630ce3e4843149c4d7fe95bc99d1d891e7d60"
+    },
+    {
+      "path": "schemas/ec1/query-status.schema.json",
+      "sha256": "9b7900d900f923fb3a88905f5ec463ee54df209159c11c777ed25e66c06c97b6"
+    },
+    {
+      "path": "schemas/ec1/responses.schema.json",
+      "sha256": "cdc0b28d51dc8eb3b590fe7c1b0a6b42f1e482964986040c56e9b63bd03a7a46"
+    },
+    {
+      "path": "schemas/ec1/submit-job.schema.json",
+      "sha256": "0f6601ba0462d0e401f158b28e38f2e95cbef504ce8563173d0556a63aa7c03f"
+    },
+    {
+      "path": "tools/ec1/canonical.py",
+      "sha256": "6a97f6a3582437e5866ca48caec6fbbaeff1b3eaca176b676bac66aa4eb9b0ce"
+    },
+    {
+      "path": "tools/ec1/canonical.ts",
+      "sha256": "7eb8eaedca2567850183866f1fff9d4e476c3d652bbb44d9a476ba0665160fcf"
+    },
+    {
+      "path": "tools/ec1/manifest.py",
+      "sha256": "a4daff843bce5d03e2c1c298ae3e601c1faae1ed2eadfd8870da883788bd11bd"
+    },
+    {
+      "path": "tools/ec1/qualify.py",
+      "sha256": "0035fbeca5977f7eb8c8e62f3849bf08a42f81bd18260be0f094505fb0c97e06"
+    },
+    {
+      "path": "tools/ec1/receipt-vector.json",
+      "sha256": "3a5894c7a319f3fb87b23a93cb568ef498be5741c35da0c290391b85f287db0e"
+    },
+    {
+      "path": "tools/ec1/rules.py",
+      "sha256": "7523263d537191a0b05a08faccda0e16bdf122c0e7a58ea88f9f001e022cf044"
+    },
+    {
+      "path": "tools/ec1/vectors.json",
+      "sha256": "e46536771f49709baf98daed48debb402892be9b95055dd5584a34166db19e5e"
+    }
+  ],
+  "digest": "sha256:579c207fe6fb184351a668e935874001bac5efa4c04bd053b4fd8b24c9ff2af6"
+}

@@ -2,11 +2,7 @@
   "fixture_id": "ec1-fx-002-unauthorized",
   "name": "Unauthorized request is rejected",
   "category": "unauthorized",
-  "contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
-  "client_commit": "0000000000000000000000000000000000000000",
-  "server_commit": "0000000000000000000000000000000000000000",
   "worker_profile": "base",
-  "wire_contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
   "initial_state": {
     "worker_id": "worker-base-001",
     "client_id": "monitoring-client",
@@ -29,7 +25,8 @@
         "candidate_manifest": {
           "manifest_digest": "sha256:aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111",
           "base_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "source_digest": "sha256:bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222"
+          "source_digest": "sha256:bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222",
+          "policy_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
         },
         "limits": {
           "cpu_seconds": 60,
@@ -41,7 +38,10 @@
           "network_egress": "none"
         },
         "idempotency_key": "key-002",
-        "read_only": false
+        "read_only": false,
+        "message_id": "ec1-fx-002-unauthorized-submit_job",
+        "timestamp": "2026-12-27T12:00:00Z",
+        "request_digest": "sha256:750d626911f555b4c112166aa487475116525a6162b63e189c9448ae8497f14a"
       },
       "expected_response": {
         "status": "rejected",
@@ -64,5 +64,6 @@
     "request rejected with unauthorized_request",
     "http_status 403"
   ],
-  "fail_closed": true
+  "fail_closed": true,
+  "contract_ref": "EC-1/1.0.0"
 }

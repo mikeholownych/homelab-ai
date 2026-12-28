@@ -1,0 +1,80 @@
+"""Offline EC-1 schema, fixture and canonical-vector qualification."""
+import json
+from pathlib import Path
+from jsonschema import Draft202012Validator, FormatChecker
+from canonical import canonical, digest, request_digest
+
+ROOT = Path(__file__).resolve().parents[2]
+BASE = ROOT / "schemas/ec1"
+MAP = {
+    "discover_capabilities": "discover-capabilities",
+    "submit_job": "submit-job",
+    "query_status": "query-status",
+    "cancel_job": "cancel-job",
+    "fetch_artifact": "artifact-receipt",
+    "write_artifact": "artifact-receipt",
+    "verify_receipt": "artifact-receipt",
+}
+
+
+def load(path):
+    return json.loads(path.read_text())
+
+
+def schema(name):
+    return load(BASE / (name + ".schema.json"))
+
+
+def validate_request(operation, request):
+    doc = schema(MAP[operation])
+    if MAP[operation] == "artifact-receipt":
+        doc = {**doc, "$ref": "#/$defs/" + operation}
+    return sorted(Draft202012Validator(doc, format_checker=FormatChecker()).iter_errors(request),
+                  key=lambda e: str(e.path))
+
+
+def qualify():
+    for path in sorted(BASE.glob("*.schema.json")):
+        Draft202012Validator.check_schema(load(path))
+    count = 0
+    categories = set()
+    for path in sorted((BASE / "fixtures").glob("*.json")):
+        fixture = load(path)
+        Draft202012Validator(schema("conformance-fixture")).validate(fixture)
+        categories.add(fixture["category"])
+        for step in fixture["operation_sequence"]:
+            for item in [step] + ([step["follow_up"]] if "follow_up" in step else []):
+                op, request = item["operation"], item["request"]
+                errors = validate_request(op, request)
+                if fixture["category"] == "incompatibility":
+                    assert len(errors) == 1 and errors[0].validator == "const" and list(errors[0].path) == ["protocol_version"], errors
+                else:
+                    assert not errors, (path, op, [e.message for e in errors])
+                assert request["request_digest"] == request_digest(request), (path, op)
+                count += 1
+    required = set(schema("conformance-fixture")["properties"]["category"]["enum"])
+    assert categories == required, (required - categories, categories - required)
+    vectors = load(ROOT / "tools/ec1/vectors.json")
+    for vector in vectors:
+        assert canonical(vector["input"]).hex() == vector["hex"]
+        assert digest(vector["input"]) == vector["digest"]
+    import base64
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    from canonical import receipt_preimage
+    vector = load(ROOT / "tools/ec1/receipt-vector.json")
+    receipt = vector["receipt"]
+    Draft202012Validator(
+        {"$ref": "#/definitions/receipt", "definitions": schema("responses")["definitions"]},
+        format_checker=FormatChecker(),
+    ).validate(receipt)
+    preimage = receipt_preimage(receipt)
+    assert preimage.hex() == vector["preimage_hex"]
+    import hashlib
+    assert "sha256:" + hashlib.sha256(preimage).hexdigest() == receipt["digest"]
+    signature = base64.urlsafe_b64decode(receipt["signature"] + "==")
+    Ed25519PublicKey.from_public_bytes(bytes.fromhex(vector["public_key_hex"])).verify(signature, preimage)
+    return count
+
+
+if __name__ == "__main__":
+    print(f"{qualify()} mapped requests and canonical vectors passed")

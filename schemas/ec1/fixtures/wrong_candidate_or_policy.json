@@ -2,16 +2,14 @@
   "fixture_id": "ec1-fx-012-wrong_candidate_or_policy",
   "name": "Wrong candidate or policy digest is rejected",
   "category": "wrong_candidate_or_policy",
-  "contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
-  "client_commit": "0000000000000000000000000000000000000000",
-  "server_commit": "0000000000000000000000000000000000000000",
   "worker_profile": "base",
-  "wire_contract_digest": "sha256:826e56c4c37e87c91a76ac719b6c467c554da13ff57a5995cc634a02ae12b550",
   "initial_state": {
     "worker_id": "worker-base-001",
     "client_id": "conformance-client",
     "client_scope": "workload",
-    "environment": "lab"
+    "environment": "lab",
+    "expected_manifest_digest": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+    "expected_policy_digest": "sha256:8888888888888888888888888888888888888888888888888888888888888888"
   },
   "operation_sequence": [
     {
@@ -26,9 +24,10 @@
         "operation": "run_shell_command",
         "profile": "base",
         "candidate_manifest": {
-          "manifest_digest": "sha256:wrong-candidate-digest",
-          "base_commit": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-          "source_digest": "sha256:wrong-policy-digest"
+          "manifest_digest": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+          "base_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "source_digest": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+          "policy_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
         },
         "limits": {
           "cpu_seconds": 60,
@@ -40,7 +39,10 @@
           "network_egress": "none"
         },
         "idempotency_key": "key-012",
-        "read_only": false
+        "read_only": false,
+        "message_id": "ec1-fx-012-wrong_candidate_or_policy-submit_job",
+        "timestamp": "2026-12-27T12:00:00Z",
+        "request_digest": "sha256:4ec33c2a203c5895bcbdaaeb6a72deb85bba7834a051a6a404468b6cd63e377b"
       },
       "expected_response": {
         "status": "rejected",
@@ -61,5 +63,6 @@
   "assertions": [
     "candidate or policy digest mismatch must be rejected before execution"
   ],
-  "fail_closed": true
+  "fail_closed": true,
+  "contract_ref": "EC-1/1.0.0"
 }
