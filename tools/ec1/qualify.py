@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker
-from canonical import canonical, digest, request_digest
+from canonical import canonical, digest, request_digest, manifest_digest, content_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE = ROOT / "schemas/ec1"
@@ -51,6 +51,11 @@ def qualify():
                 else:
                     assert not errors, (path, op, [e.message for e in errors])
                 assert request["request_digest"] == request_digest(request), (path, op)
+                if op == "submit_job":
+                    assert request["candidate_manifest"]["manifest_digest"] == manifest_digest(request["candidate_manifest"])
+                    previous = fixture["initial_state"].get("previous_submission")
+                    if previous and fixture["category"] in {"same_key_duplicate", "changed_key_payload"}:
+                        assert (previous["content_digest"] == content_digest(request)) == (fixture["category"] == "same_key_duplicate")
                 count += 1
     required = set(schema("conformance-fixture")["properties"]["category"]["enum"])
     assert categories == required, (required - categories, categories - required)

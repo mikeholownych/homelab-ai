@@ -23,11 +23,11 @@
     },
     {
       "path": "docs/specs/ec-1-canonical-encoding.md",
-      "sha256": "5af32309c89947c0d032ac0992c33b9d1988a4af737d27d57cf6e808d474918d"
+      "sha256": "a4495da685336486792abfc04def5cfeb013a1f486777c53a3308eb7fa39d8ea"
     },
     {
       "path": "docs/specs/ec-1-protocol.md",
-      "sha256": "63d1df5f4d2662c47c882a3a37e1ebdc3fbcedd35b920a1dcc31410af8ae2711"
+      "sha256": "2792811284141120573c5f4f6968d97a37769b3a225b197ea01bb165744281ed"
     },
     {
       "path": "schemas/ec1/artifact-receipt.schema.json",
@@ -35,7 +35,7 @@
     },
     {
       "path": "schemas/ec1/cancel-job.schema.json",
-      "sha256": "661c9f294c3e4aadef936cdeb76cc080ded40cc38a0bc279e6f6b0bbf5d29bb5"
+      "sha256": "61fae118c8ef89179cb835f0e66450244d74cf2fe0d55a60af9f8faf25cd7d01"
     },
     {
       "path": "schemas/ec1/conformance-fixture.schema.json",
@@ -55,15 +55,15 @@
     },
     {
       "path": "schemas/ec1/fixtures/002-unauthorized.json",
-      "sha256": "01a0301f6b398f77c4d594bf3c785e234e586523787f0e089b0ac8bc5081d355"
+      "sha256": "5496b3424df78144fd1f20b63835b81c73dcd5964c0f1698265bdba21d4369ed"
     },
     {
       "path": "schemas/ec1/fixtures/cancel_race.json",
-      "sha256": "776db1bf146380b809aee2893662e4533cf8a679806c4243210e3bec6508d889"
+      "sha256": "1731979a9b17a2f3200db7ddc57c5dd2f7b1cd841968f75a8a7e8c8e7907d252"
     },
     {
       "path": "schemas/ec1/fixtures/changed_key_payload.json",
-      "sha256": "931867ce8d9e030788c2999e2ad734e81b1c2a0c74afd32db65a960037656586"
+      "sha256": "318636e056394391861b8ff279df153d9bccba4d34967ef7ed034032e8e359d1"
     },
     {
       "path": "schemas/ec1/fixtures/cross_session_artifact_isolation.json",
@@ -71,11 +71,11 @@
     },
     {
       "path": "schemas/ec1/fixtures/expired_lease.json",
-      "sha256": "b9a6fce675b0f329e0035e4e739b80dd7293fbe0ed1dc12305f65345f0054d04"
+      "sha256": "4dc91a2bfc47bc9bf9af0914161c49f1dfba1df92a2d5ca0a867fae50f7e449b"
     },
     {
       "path": "schemas/ec1/fixtures/lost_submit_reply.json",
-      "sha256": "2b5c8590dbdd56d00de48c6a0c75bba59382c5ab8790653fd3a9e93366166d9b"
+      "sha256": "e3a33c96be2187803d4dba972d2f8defcb871eb57e206ddaf4821d17f22fa3e2"
     },
     {
       "path": "schemas/ec1/fixtures/output_truncation.json",
@@ -91,23 +91,23 @@
     },
     {
       "path": "schemas/ec1/fixtures/replayed_lease.json",
-      "sha256": "2becb89c3402a2890dc827d3c8def022323699b83036f4baa0d8d472a6f0884f"
+      "sha256": "3e32f76a2ff4b35344237a690092571ae708ca6906f07ad949617ada77247337"
     },
     {
       "path": "schemas/ec1/fixtures/same_key_duplicate.json",
-      "sha256": "9132e991b5a3411500597cf0f9dbc98068859f8b9baaa3431a19ed962979fca9"
+      "sha256": "1048a6807c8e959bdaab32fd4aec50b6b807d6678eba08e20c62875057ace274"
     },
     {
       "path": "schemas/ec1/fixtures/stale_capability.json",
-      "sha256": "4b52b7e6ea7cfcc9a7db885af039b729c7a5fc26ba9f86abcb2e37d4360d6a27"
+      "sha256": "26b2f9433da5f1e3169899311297d5f04ba6fb3109814660f1be86c797c8e1f5"
     },
     {
       "path": "schemas/ec1/fixtures/worker_restart_mid_job.json",
-      "sha256": "8c9ce5a56a5b15249030de1743e939eb161b83fe7ba87a90932ce69ae5adae73"
+      "sha256": "3e6c797f31a122dcdcfc19b435514da2e2fbe59dfd139c6cef4cd39c1f2c08b8"
     },
     {
       "path": "schemas/ec1/fixtures/wrong_candidate_or_policy.json",
-      "sha256": "788dcc93d89d5d146f7eed46cbf31f3979938d8d400f09b5b1a44e0f97216e35"
+      "sha256": "7f4b80bf5ea8c8cbb54d55d168a6629ad1c821c11d6c99d6d3d94a06be73cc6a"
     },
     {
       "path": "schemas/ec1/protocol-envelope.schema.json",
@@ -115,7 +115,7 @@
     },
     {
       "path": "schemas/ec1/query-status.schema.json",
-      "sha256": "9b7900d900f923fb3a88905f5ec463ee54df209159c11c777ed25e66c06c97b6"
+      "sha256": "cca973a3f62f34ab28d2c9c96321b4896af604d7ce6d99b8c15bbac54544046c"
     },
     {
       "path": "schemas/ec1/responses.schema.json",
@@ -123,11 +123,11 @@
     },
     {
       "path": "schemas/ec1/submit-job.schema.json",
-      "sha256": "0f6601ba0462d0e401f158b28e38f2e95cbef504ce8563173d0556a63aa7c03f"
+      "sha256": "355557b02a2a7a01238b420eb2556d39e0ce24b134b4dacf5b084061b27c0903"
     },
     {
       "path": "tools/ec1/canonical.py",
-      "sha256": "6a97f6a3582437e5866ca48caec6fbbaeff1b3eaca176b676bac66aa4eb9b0ce"
+      "sha256": "36469759096d2a3b294341288a638c5d7e9c9fe0ef95370c2f41d84a865a0578"
     },
     {
       "path": "tools/ec1/canonical.ts",
@@ -139,7 +139,7 @@
     },
     {
       "path": "tools/ec1/qualify.py",
-      "sha256": "0035fbeca5977f7eb8c8e62f3849bf08a42f81bd18260be0f094505fb0c97e06"
+      "sha256": "5ce65aab63e548879cda90c989bf3d72f701a148c311d0aa01a5bde70777bdc9"
     },
     {
       "path": "tools/ec1/receipt-vector.json",
@@ -147,12 +147,12 @@
     },
     {
       "path": "tools/ec1/rules.py",
-      "sha256": "7523263d537191a0b05a08faccda0e16bdf122c0e7a58ea88f9f001e022cf044"
+      "sha256": "f5cd71e4fd6c263609dcae2a7890b9a4c1642d6589a4f64102d694f947cb18e5"
     },
     {
       "path": "tools/ec1/vectors.json",
       "sha256": "e46536771f49709baf98daed48debb402892be9b95055dd5584a34166db19e5e"
     }
   ],
-  "digest": "sha256:579c207fe6fb184351a668e935874001bac5efa4c04bd053b4fd8b24c9ff2af6"
+  "digest": "sha256:27f3816969945168ce8d0ba9ec7c1fdb75df4024fdd4876e3134f5a03b11ff3d"
 }

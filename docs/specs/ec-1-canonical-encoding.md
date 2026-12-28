@@ -13,10 +13,15 @@ Request digests cover every request property except request_digest,
 invocation_id and correlation_id. The latter two are transport correlation
 only. Idempotency compares a separate content digest covering worker_id,
 client_id, client_scope, tenant_id and trust_domain when present, operation,
-profile, candidate_manifest, limits, read_only when present, and
+profile, attempt_id, endpoint_id, admission_fence, candidate_manifest, limits, read_only when present, and
 lease_duration_seconds when present. Scope keys by authenticated client,
 tenant and trust domain. Transport message identifiers and timestamps do not
 participate in this comparison.
+
+The candidate manifest digest covers every manifest property except
+manifest_digest itself. The input digest binds the immutable input snapshot.
+The policy digest binds the effective approved policy. The provider must
+verify these bindings before admission.
 
 Receipt digest and Ed25519 signature both cover the canonical object consisting
 exactly of receipt_id, job_id, protocol_version, operation, profile, exit_code,

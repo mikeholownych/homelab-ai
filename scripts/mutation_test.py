@@ -652,11 +652,12 @@ CRITICAL_MUTATIONS = {
 _CONTRACT_MUTATIONS = [
     ("canonical.py", 'sorted(v, key=lambda k: k.encode("utf-16-be", errors="strict"))', 'sorted(v)', "sort", "EC_CANON_SORT"),
     ("canonical.py", 'hashlib.sha256(canonical(value))', 'hashlib.sha256(b"")', "digest", "EC_DIGEST"),
-    ("../schemas/ec1/submit-job.schema.json", '"limits",', '"unused_limits",', "required_security", "EC_REQUIRED_LIMITS"),
+    ("../schemas/ec1/submit-job.schema.json", '"limits",', '', "required_security", "EC_REQUIRED_LIMITS"),
     ("../schemas/ec1/submit-job.schema.json", '\n  "additionalProperties": false\n}', '\n  "additionalProperties": true\n}', "unknown_security", "EC_UNKNOWN_FIELD"),
     ("../schemas/ec1/submit-job.schema.json", '"max_pids": {\n          "type": "integer",\n          "minimum": 1', '"max_pids": {\n          "type": "integer",\n          "minimum": 0', "constraint", "EC_LIMIT_BOUND"),
     ("qualify.py", '"submit_job": "submit-job"', '"submit_job": "query-status"', "mapping", "EC_MAPPING"),
     ("../schemas/ec1/fixtures/replayed_lease.json", '"category": "replayed_lease"', '"category": "expired_lease"', "scenarios", "EC_REPLAY_SCENARIO"),
+    ("rules.py", "if supplied_identity != bound_identity:", "if False:", "cancellation_fence", "EC_CANCEL_FENCE"),
     ("rules.py", "now < expires_at", "now <= expires_at", "lease", "EC_LEASE_FENCE"),
     ("rules.py", 'else "conflict"', 'else "cached"', "idempotency", "EC_IDEMPOTENCY"),
     ("rules.py", 'if state in {"completed", "failed", "cancelled"}:', 'if False:', "cancel", "EC_CANCEL_ORDER"),
@@ -773,7 +774,7 @@ class MutationSnapshot:
         """
         if not self._cleaned:
             if self.worktree_dir is not None and self.root is not None:
-                subprocess.run(
+                removal = subprocess.run(
                     [
                         "git",
                         "-C",
@@ -787,6 +788,8 @@ class MutationSnapshot:
                     text=True,
                     timeout=30,
                 )
+                if removal.returncode != 0 or self.worktree_dir.exists():
+                    raise RuntimeError("Mutation worktree cleanup failed: " + removal.stderr)
             if self.tmp_dir is not None:
                 shutil.rmtree(self.tmp_dir, ignore_errors=True)
             self._cleaned = True
@@ -1474,7 +1477,13 @@ def run_mutation_test(mutation_id: str) -> dict[str, Any]:
                 mutation["mutation_type"],
                 mutation.get("mutation_value"),
             )
+            if mutated_content == content:
+                raise ValueError("Mutation did not change target bytes")
             target_in_snapshot.write_text(mutated_content)
+            if target_in_snapshot.read_text() != mutated_content:
+                raise ValueError("Mutation write verification failed")
+            result["original_sha256"] = hashlib.sha256(content.encode()).hexdigest()
+            result["mutated_sha256"] = hashlib.sha256(mutated_content.encode()).hexdigest()
 
             # Step 3: Run test against mutated snapshot (structured outcome)
             intended_nodeid = extract_test_nodeid(mutation["test_command"])
@@ -1487,6 +1496,8 @@ def run_mutation_test(mutation_id: str) -> dict[str, Any]:
 
             # Step 4: Restore original source
             target_in_snapshot.write_text(content)
+            if target_in_snapshot.read_text() != content:
+                raise ValueError("Source restoration verification failed")
 
             # Step 5: Run test against restored snapshot
             restored_outcome = run_pytest_structured(
@@ -1515,8 +1526,14 @@ def run_mutation_test(mutation_id: str) -> dict[str, Any]:
         result["classification_reason"] = f"Harness error: {exc}"
     finally:
         if snapshot is not None:
-            snapshot.cleanup()
-            result["snapshot_cleaned"] = True
+            try:
+                snapshot.cleanup()
+                result["snapshot_cleaned"] = True
+            except Exception as exc:
+                result["snapshot_cleaned"] = False
+                result["classification"] = "ERROR"
+                result["mutation_killed"] = False
+                result["classification_reason"] = f"Snapshot cleanup failed: {exc}"
 
     return result
 
@@ -1532,7 +1549,11 @@ def run_all_mutations() -> dict[str, Any]:
         if not result["mutation_killed"]:
             all_killed = False
 
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip()
     return {
+        "source_revision": revision,
+        "test_identities": {key: extract_test_nodeid(value["test_command"])
+                            for key, value in CRITICAL_MUTATIONS.items()},
         "total_mutations": len(results),
         "mutations_killed": sum(
             1 for r in results.values() if r["mutation_killed"]

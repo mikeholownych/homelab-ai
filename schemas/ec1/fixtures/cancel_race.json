@@ -24,7 +24,15 @@
         "job_id": "job-race-001",
         "message_id": "ec1-fx-009-cancel_race-cancel_job",
         "timestamp": "2026-12-27T12:00:00Z",
-        "request_digest": "sha256:8929745f9d01c20adba4bf14a95532b85ea4b230dab55b439420ceae59d7ac83"
+        "request_digest": "sha256:0b1c07399845340a64d80fddfa5013ca8382ffefc801f522d316881adda86304",
+        "attempt_id": "attempt-ec1-fx-009-cancel_race",
+        "endpoint_id": "test-endpoint",
+        "admission_fence": {
+          "lease_id": "test-admission-lease",
+          "lease_epoch": 1,
+          "fencing_token": "test-admission-fence"
+        },
+        "operation": "run_shell_command"
       },
       "expected_response": {
         "status": "resolved",

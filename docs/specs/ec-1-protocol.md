@@ -32,8 +32,11 @@ are not complete wire responses.
 
 Validate identity, authorization, candidate and policy digests, resource
 limits and scope before reserving capacity. Submission reserves capacity
-without starting execution. Persist the idempotency binding and lease
-atomically with admission. A duplicate with identical content returns the
+without starting execution. Before submission, issue a scoped admission lease and fence for the
+operation, attempt ID and endpoint. Bind the authenticated client, worker,
+tenant, trust domain, candidate snapshot and input and policy digests to
+that attempt. Persist the idempotency binding and lease atomically with
+admission. A duplicate with identical content returns the
 stored result, and a changed payload is rejected. Never execute a duplicate.
 
 Each individual lease has a configurable renewable duration, default one hour.
@@ -43,7 +46,12 @@ Persist the monotonic fence across restart. A stale or consumed fence cannot
 commit effects or authorize new work. Release reservations only after verified
 cleanup or explicit reconciliation.
 
-Cancellation and admission serialize against the same durable job and fence.
+Cancellation and admission serialize against the same durable operation,
+attempt, endpoint and lease fence, including before a job ID exists. Persist
+a cancellation tombstone for that binding. Reject stale or mismatched
+cancellation without affecting another attempt. Duplicate cancellation
+returns the durable outcome. A status query may use the bound attempt ID
+when a submit acknowledgement was lost.
 Persist cancellation before acknowledging it. A cancellation that wins
 prevents subsequent admission or start using the old fence. If completion wins,
 return the durable terminal outcome. Lost acknowledgements require status

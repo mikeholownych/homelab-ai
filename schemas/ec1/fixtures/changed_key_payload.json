@@ -10,7 +10,7 @@
     "environment": "lab",
     "previous_submission": {
       "idempotency_key": "key-006",
-      "request_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+      "content_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     }
   },
   "operation_sequence": [
@@ -26,10 +26,11 @@
         "operation": "run_shell_command",
         "profile": "base",
         "candidate_manifest": {
-          "manifest_digest": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+          "manifest_digest": "sha256:e18dce564aa6c3a3b3c97124d4a4751b2ed6c75568df79d3c34a4caf65a1f522",
           "base_commit": "5555555555555555555555555555555555555555",
           "source_digest": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
-          "policy_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+          "policy_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+          "input_digest": "sha256:9999999999999999999999999999999999999999999999999999999999999999"
         },
         "limits": {
           "cpu_seconds": 60,
@@ -44,7 +45,14 @@
         "read_only": false,
         "message_id": "ec1-fx-006-changed_key_payload-submit_job",
         "timestamp": "2026-12-27T12:00:00Z",
-        "request_digest": "sha256:91eefc09d5029c8d9ba392c837088e3d3c5b33ecf98dd2541b3e26bb6a2a5a28"
+        "request_digest": "sha256:a42d9b547229348c1f39d8ff56804553947daa9dff5b0be0fadfc3ba5e8db16e",
+        "attempt_id": "attempt-ec1-fx-006-changed_key_payload",
+        "endpoint_id": "test-endpoint",
+        "admission_fence": {
+          "lease_id": "test-admission-lease",
+          "lease_epoch": 1,
+          "fencing_token": "test-admission-fence"
+        }
       },
       "expected_response": {
         "status": "rejected",

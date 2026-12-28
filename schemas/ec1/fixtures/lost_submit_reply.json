@@ -27,10 +27,11 @@
         "operation": "run_shell_command",
         "profile": "base",
         "candidate_manifest": {
-          "manifest_digest": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+          "manifest_digest": "sha256:ddd0e09b6a650c7d9f37ffb1e0604e021986678a02dc38ae7d03a10905231f0c",
           "base_commit": "7777777777777777777777777777777777777777",
           "source_digest": "sha256:8888888888888888888888888888888888888888888888888888888888888888",
-          "policy_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+          "policy_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+          "input_digest": "sha256:9999999999999999999999999999999999999999999999999999999999999999"
         },
         "limits": {
           "cpu_seconds": 60,
@@ -43,7 +44,14 @@
         },
         "idempotency_key": "key-007",
         "read_only": false,
-        "request_digest": "sha256:48e5ef67c800dd78b99d3ce626ec3a9333289b27eead0d286a62d9146780240a"
+        "request_digest": "sha256:68af6deeb1701eced111404111caf4d003c59ee4ccdf207d3a1b1d2c80d2bc96",
+        "attempt_id": "attempt-ec1-fx-007-lost_submit_reply",
+        "endpoint_id": "test-endpoint",
+        "admission_fence": {
+          "lease_id": "test-admission-lease",
+          "lease_epoch": 1,
+          "fencing_token": "test-admission-fence"
+        }
       },
       "expected_response": {
         "status": "effects_unknown",
@@ -60,8 +68,9 @@
           "worker_id": "worker-base-001",
           "client_id": "conformance-client",
           "client_scope": "workload",
-          "job_id": "job-lost-001",
-          "request_digest": "sha256:72b8bee15052d4d538434a2e4a7219d71bb817242927c09382d5330f06c09efd"
+          "request_digest": "sha256:62e355f1de60fb47a4e2ef7768556d0ff27989aebf3095bd22514b8deeb39a73",
+          "attempt_id": "attempt-ec1-fx-007-lost_submit_reply",
+          "endpoint_id": "test-endpoint"
         },
         "expected_response": {
           "status": "effects_unknown",

@@ -553,7 +553,7 @@ class FreshnessTests(unittest.TestCase):
         # expiry is in the past relative to now
         checked = "2026-12-27T11:59:56+00:00"
         expiry = "2026-12-27T11:59:59+00:00"  # expired 1s before now
-        fresh, err = doctor.is_fresh(checked, expiry, 600, self.now, 5)
+        fresh, err = doctor.is_fresh(checked, expiry, 3, self.now, 5)
         require(not (fresh), "EW02_EXPIRED")
         self.assertIn("expired", err)
 

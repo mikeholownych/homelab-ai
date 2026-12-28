@@ -17,7 +17,10 @@
     "profile",
     "candidate_manifest",
     "limits",
-    "idempotency_key"
+    "idempotency_key",
+    "attempt_id",
+    "endpoint_id",
+    "admission_fence"
   ],
   "properties": {
     "protocol_version": {
@@ -95,7 +98,8 @@
         "manifest_digest",
         "base_commit",
         "source_digest",
-        "policy_digest"
+        "policy_digest",
+        "input_digest"
       ],
       "properties": {
         "manifest_digest": {
@@ -121,6 +125,10 @@
           }
         },
         "policy_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "input_digest": {
           "type": "string",
           "pattern": "^sha256:[0-9a-f]{64}$"
         }
@@ -191,6 +199,41 @@
     "read_only": {
       "type": "boolean",
       "default": false
+    },
+    "attempt_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "endpoint_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "admission_fence": {
+      "type": "object",
+      "required": [
+        "lease_id",
+        "lease_epoch",
+        "fencing_token"
+      ],
+      "properties": {
+        "lease_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "lease_epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fencing_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false

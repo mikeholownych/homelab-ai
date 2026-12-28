@@ -10,9 +10,9 @@
     "environment": "lab",
     "previous_submission": {
       "idempotency_key": "key-005",
-      "request_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
       "job_id": "job-previous-001",
-      "status": "completed"
+      "status": "completed",
+      "content_digest": "sha256:d7d9259086ad155a044019106fb7c3f648a6b1b439de31f8cb90e6bb024efda2"
     }
   },
   "operation_sequence": [
@@ -28,10 +28,11 @@
         "operation": "run_shell_command",
         "profile": "base",
         "candidate_manifest": {
-          "manifest_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "manifest_digest": "sha256:a5a29e8e714258ffe46248836cc3a7f746a8a17269c48c1344971151efed3eae",
           "base_commit": "2222222222222222222222222222222222222222",
           "source_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
-          "policy_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+          "policy_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+          "input_digest": "sha256:9999999999999999999999999999999999999999999999999999999999999999"
         },
         "limits": {
           "cpu_seconds": 60,
@@ -46,7 +47,14 @@
         "read_only": false,
         "message_id": "ec1-fx-005-same_key_duplicate-submit_job",
         "timestamp": "2026-12-27T12:00:00Z",
-        "request_digest": "sha256:b0475f1c5c55ee78d5b7e883947aaa3565db4ab266a21e0e76f20b5be3cbfb83"
+        "request_digest": "sha256:7384955f4d051594a91a99a1e09e59e99a6baa73e3bf82697a3cacce230ef47b",
+        "attempt_id": "attempt-ec1-fx-005-same_key_duplicate",
+        "endpoint_id": "test-endpoint",
+        "admission_fence": {
+          "lease_id": "test-admission-lease",
+          "lease_epoch": 1,
+          "fencing_token": "test-admission-fence"
+        }
       },
       "expected_response": {
         "status": "accepted",

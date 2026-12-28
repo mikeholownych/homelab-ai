@@ -23,10 +23,11 @@
         "operation": "run_shell_command",
         "profile": "base",
         "candidate_manifest": {
-          "manifest_digest": "sha256:aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111",
+          "manifest_digest": "sha256:a064740744acaf2e7ae39efb21b417887d40eaba727f5369171bc7bcf7366e47",
           "base_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "source_digest": "sha256:bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222",
-          "policy_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+          "policy_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+          "input_digest": "sha256:9999999999999999999999999999999999999999999999999999999999999999"
         },
         "limits": {
           "cpu_seconds": 60,
@@ -41,7 +42,14 @@
         "read_only": false,
         "message_id": "ec1-fx-002-unauthorized-submit_job",
         "timestamp": "2026-12-27T12:00:00Z",
-        "request_digest": "sha256:750d626911f555b4c112166aa487475116525a6162b63e189c9448ae8497f14a"
+        "request_digest": "sha256:17d9f68ff754bd13bbc0859f88d14906a504ed0db74bee8f2c9caf327df4ba01",
+        "attempt_id": "attempt-ec1-fx-002-unauthorized",
+        "endpoint_id": "test-endpoint",
+        "admission_fence": {
+          "lease_id": "test-admission-lease",
+          "lease_epoch": 1,
+          "fencing_token": "test-admission-fence"
+        }
       },
       "expected_response": {
         "status": "rejected",

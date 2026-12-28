@@ -4,22 +4,124 @@
   "title": "EC-1 Cancel Job Request/Response",
   "description": "Job cancellation. Cancellation stops the intended process tree, bounds shutdown, and reports verified cleanup or unresolved effects.",
   "type": "object",
-  "required": ["protocol_version", "message_type", "message_id", "timestamp", "worker_id", "client_id", "client_scope", "request_digest", "job_id"],
+  "required": [
+    "protocol_version",
+    "message_type",
+    "message_id",
+    "timestamp",
+    "worker_id",
+    "client_id",
+    "client_scope",
+    "request_digest",
+    "attempt_id",
+    "endpoint_id",
+    "admission_fence",
+    "operation"
+  ],
   "properties": {
-    "protocol_version": { "type": "string", "const": "1.0.0" },
-    "message_type": { "type": "string", "const": "cancel_job" },
-    "message_id": { "type": "string", "minLength": 1 },
-    "timestamp": { "type": "string", "format": "date-time" },
-    "invocation_id": { "type": "string", "minLength": 1 },
-    "worker_id": { "type": "string", "minLength": 1 },
-    "client_id": { "type": "string", "minLength": 1 },
-    "client_scope": { "type": "string", "enum": ["workload", "qualification", "admin", "monitoring"] },
-    "request_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
-    "tenant_id": { "type": "string", "minLength": 1 },
-    "trust_domain": { "type": "string", "minLength": 1 },
-    "job_id": { "type": "string", "minLength": 1, "maxLength": 128 },
-    "grace_seconds": { "type": "integer", "minimum": 0, "default": 30 },
-    "force": { "type": "boolean", "default": false }
+    "protocol_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "message_type": {
+      "type": "string",
+      "const": "cancel_job"
+    },
+    "message_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "invocation_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "worker_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "client_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "client_scope": {
+      "type": "string",
+      "enum": [
+        "workload",
+        "qualification",
+        "admin",
+        "monitoring"
+      ]
+    },
+    "request_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "tenant_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "trust_domain": {
+      "type": "string",
+      "minLength": 1
+    },
+    "job_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "grace_seconds": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 30
+    },
+    "force": {
+      "type": "boolean",
+      "default": false
+    },
+    "attempt_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "endpoint_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "admission_fence": {
+      "type": "object",
+      "required": [
+        "lease_id",
+        "lease_epoch",
+        "fencing_token"
+      ],
+      "properties": {
+        "lease_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "lease_epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fencing_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "additionalProperties": false
+    },
+    "operation": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    }
   },
   "additionalProperties": false
 }

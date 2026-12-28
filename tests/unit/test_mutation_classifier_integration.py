@@ -155,13 +155,16 @@ def test_genuine_intended_failure_is_killed():
             "    assert 1 + 1 == 2\n"
         )
         mutant_content = (
+            f"import sys\nsys.path.insert(0, {str(REPO_ROOT)!r})\n"
+            "from scripts.invariant_evidence import InvariantViolation\n"
             "def test_invariant_check():\n"
-            "    assert False, 'intended invariant violated'\n"
+            "    raise InvariantViolation('INTENDED_INVARIANT')\n"
         )
         restored_content = baseline_content
         mut = _make_mutation(
             test_selector="test_project.py::test_invariant_check",
-            invariant_marker="intended invariant violated",
+            invariant_marker="INTENDED_INVARIANT",
+            expected_failure_type="scripts.invariant_evidence.InvariantViolation",
         )
         classification, reason = _classify_three_way(
             baseline_content, mutant_content, restored_content, mut, Path(tmp)

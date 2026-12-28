@@ -44,3 +44,14 @@ RECEIPT_FIELDS = frozenset({
 
 def receipt_preimage(receipt):
     return canonical({key: receipt[key] for key in RECEIPT_FIELDS})
+
+
+def manifest_digest(manifest):
+    return digest({k: v for k, v in manifest.items() if k != "manifest_digest"})
+
+
+def content_digest(request):
+    fields = {"worker_id", "client_id", "client_scope", "tenant_id", "trust_domain",
+              "operation", "profile", "attempt_id", "endpoint_id", "admission_fence",
+              "candidate_manifest", "limits", "read_only", "lease_duration_seconds"}
+    return digest({k: v for k, v in request.items() if k in fields})

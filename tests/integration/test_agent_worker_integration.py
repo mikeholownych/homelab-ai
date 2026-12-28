@@ -524,7 +524,8 @@ class TestDoctorDirect:
             f"expected fail (rc=1) for resource threshold, got {res.returncode}"
         )
         data = json.loads(res.stdout)
-        require(data["readiness"]["overall"] == "fail", "EW02_RESOURCE")
+        require(data["groups"]["resources"]["checks"]["memory"]["status"] == "fail",
+                "EW02_RESOURCE")
         assert any("memory" in r.lower() for r in data["readiness"]["failure_reasons"])
 
     def test_doctor_incorrect_hostname_is_negative_readiness(self):
@@ -762,11 +763,9 @@ class TestDoctorDirect:
             text=True,
             timeout=30,
         )
-        assert res.returncode in (0, 1), (
-            f"doctor exited {res.returncode}: {res.stderr}"
-        )
         data = json.loads(res.stdout)
-        require(data["invocation_id"] == invocation_id, "EW02_INVOCATION")
+        require(res.returncode in (0, 1) and data.get("invocation_id") == invocation_id,
+                "EW02_INVOCATION")
 
     def test_doctor_validates_hostname_identity(self):
         """The doctor report must bind observed hostname to expected_hostname."""
@@ -1560,7 +1559,7 @@ class TestControllerOrchestrationGating:
             + ("out = Path(sys.argv[sys.argv.index('--out') + 1])\n"
                "data = json.loads(out.read_text())\n"
                + {
-                   "schema": "data.pop('worker_id')\n",
+                   "schema": "data['schema_version'] = 'invalid-version'\n",
                    "qualified": "data['qualified']['qualified'] = True\n",
                    "freshness": "from datetime import datetime, timedelta, timezone\n"
                        "now = datetime.now(timezone.utc) - timedelta(days=2)\n"

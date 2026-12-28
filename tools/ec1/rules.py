@@ -22,3 +22,16 @@ def cancellation_result(state, cancel_won):
 
 def retry_after_missing_history():
     return "effects_unknown"
+
+
+def attempt_transition(state, bound_identity, supplied_identity, action):
+    """Reference ordering for one durably bound admission attempt."""
+    if supplied_identity != bound_identity:
+        return "rejected"
+    if state in {"completed", "failed", "cancelled"}:
+        return state
+    if action == "cancel":
+        return "cancelled"
+    if action == "admit" and state == "pending":
+        return "admitted"
+    return "effects_unknown"

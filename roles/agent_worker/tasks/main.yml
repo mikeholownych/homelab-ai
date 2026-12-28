@@ -1,4 +1,11 @@
 ---
+- name: Clear any previous qualification for this host
+  ansible.builtin.set_fact:
+    agent_worker_qualified: false
+    agent_worker_qualified_invocation_id: ""
+    agent_worker_admission_enabled: false
+  tags: [agent_worker, operations]
+
 - name: Validate agent worker settings
   ansible.builtin.assert:
     that:
@@ -254,6 +261,9 @@
     agent_worker_qualified: >-
       {{ agent_worker_doctor_run.rc == 0 and
          (agent_worker_doctor_slurp.content | b64decode | from_json).qualified.qualified | bool }}
+    agent_worker_qualified_invocation_id: >-
+      {{ agent_worker_invocation_id if agent_worker_doctor_run.rc == 0 and
+         (agent_worker_doctor_slurp.content | b64decode | from_json).qualified.qualified | bool else '' }}
     agent_worker_admission_enabled: false
   when:
     - agent_worker_enabled | bool

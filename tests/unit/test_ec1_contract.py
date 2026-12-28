@@ -133,3 +133,13 @@ def test_cancel_invariant():
 
 def test_unknown_effects_invariant():
     require(retry_after_missing_history() == "effects_unknown", "EC_UNKNOWN_EFFECTS")
+
+
+def test_cancellation_fence_invariant():
+    from rules import attempt_transition
+    identity = ("operation", "attempt", "endpoint", "lease", 1)
+    stale = ("operation", "attempt", "endpoint", "lease", 0)
+    require(attempt_transition("pending", identity, identity, "cancel") == "cancelled"
+            and attempt_transition("cancelled", identity, identity, "admit") == "cancelled"
+            and attempt_transition("pending", identity, stale, "cancel") == "rejected",
+            "EC_CANCEL_FENCE")
