@@ -1257,13 +1257,20 @@ class TestControllerFreshnessValidation:
         assert "CTL-02 FRESHNESS FAILED" in res.stderr
 
     def test_controller_rejects_at_expiration_boundary(self):
-        """Evidence at its expiration boundary (expiry == now) is rejected."""
+        """Evidence at its expiration boundary (expiry == now) is rejected.
+
+        This test uses checked_at within skew of now and expiry == now,
+        so the TTL consistency check passes. Only the explicit expired
+        check (expires <= now) catches this case. This makes it suitable
+        for mutation testing of the freshness enforcement.
+        """
         import datetime
 
         now = datetime.datetime.now(datetime.timezone.utc)
         at_expiry = self._make_valid_report()
-        at_expiry["checked_at"] = (now - datetime.timedelta(hours=2)).isoformat()
-        at_expiry["expiry"] = (now - datetime.timedelta(hours=1)).isoformat()
+        at_expiry["checked_at"] = (now - datetime.timedelta(seconds=1)).isoformat()
+        at_expiry["expiry"] = now.isoformat()
+        at_expiry["report_ttl_seconds"] = 1
         res = self._run_validator(at_expiry)
         assert res.returncode == 3, (
             f"expired-at-boundary evidence accepted by controller (rc={res.returncode})"
