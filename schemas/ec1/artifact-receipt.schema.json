@@ -15,7 +15,10 @@
         "request_digest",
         "job_id",
         "artifact_id",
-        "transfer_token"
+        "transfer_token",
+        "session_id",
+        "tenant_id",
+        "trust_domain"
       ],
       "properties": {
         "protocol_version": {
@@ -35,11 +38,13 @@
         },
         "worker_id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256
         },
         "client_id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256
         },
         "client_scope": {
           "type": "string",
@@ -56,11 +61,13 @@
         },
         "job_id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256
         },
         "session_id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256
         },
         "max_bytes": {
           "type": "integer",
@@ -77,11 +84,13 @@
         },
         "tenant_id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256
         },
         "trust_domain": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256
         },
         "artifact_id": {
           "type": "string",
@@ -112,7 +121,9 @@
         "read_only",
         "content_base64url",
         "content_digest",
-        "size_bytes"
+        "size_bytes",
+        "tenant_id",
+        "trust_domain"
       ],
       "properties": {
         "protocol_version": {
@@ -132,11 +143,13 @@
         },
         "worker_id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256
         },
         "client_id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256
         },
         "client_scope": {
           "type": "string",
@@ -153,11 +166,13 @@
         },
         "job_id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256
         },
         "target_path": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 1024
         },
         "read_only": {
           "type": "boolean"
@@ -172,11 +187,13 @@
         },
         "tenant_id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256
         },
         "trust_domain": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256
         },
         "content_base64url": {
           "type": "string",
@@ -191,6 +208,11 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 1048576
+        },
+        "session_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
         }
       },
       "additionalProperties": false
@@ -227,11 +249,13 @@
         },
         "worker_id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256
         },
         "client_id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256
         },
         "client_scope": {
           "type": "string",
@@ -264,11 +288,13 @@
         },
         "tenant_id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256
         },
         "trust_domain": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256
         }
       },
       "additionalProperties": false

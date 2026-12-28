@@ -25,9 +25,12 @@
         "max_bytes": 1024,
         "message_id": "ec1-fx-010-output_truncation-fetch_artifact",
         "timestamp": "2026-12-27T12:00:00Z",
-        "request_digest": "sha256:3b7c279173af0a668dc79f42d0e0fe3a42959538b8f0480d2d1c3ba8d7b36c6f",
+        "request_digest": "sha256:84182e59ac2a8f365cf7aab9e30656ae3f951aa269549d43fddeef6a9a569bb1",
         "artifact_id": "fixture-artifact-001",
-        "transfer_token": "fixture-opaque-token"
+        "transfer_token": "fixture-opaque-token",
+        "session_id": "session-A",
+        "tenant_id": "tenant",
+        "trust_domain": "domain"
       },
       "expected_response": {
         "status": "partial",

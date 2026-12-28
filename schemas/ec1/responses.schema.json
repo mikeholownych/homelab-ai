@@ -211,7 +211,8 @@
       "properties": {
         "artifact_id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256
         },
         "digest": {
           "type": "string",
@@ -219,18 +220,59 @@
         },
         "size_bytes": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 1048576
         },
         "transfer_token": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 4096
         },
         "expires_at": {
           "type": "string",
           "format": "date-time"
+        },
+        "content_base64url": {
+          "type": "string",
+          "maxLength": 1398102,
+          "pattern": "^[A-Za-z0-9_-]*(?![\\s\\S])"
+        },
+        "content_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "total_size_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1048576
+        },
+        "truncated": {
+          "type": "boolean"
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "dependentRequired": {
+        "content_base64url": [
+          "content_digest",
+          "total_size_bytes",
+          "truncated"
+        ],
+        "content_digest": [
+          "content_base64url",
+          "total_size_bytes",
+          "truncated"
+        ],
+        "total_size_bytes": [
+          "content_base64url",
+          "content_digest",
+          "truncated"
+        ],
+        "truncated": [
+          "content_base64url",
+          "content_digest",
+          "total_size_bytes"
+        ]
+      }
     },
     "receipt": {
       "type": "object",

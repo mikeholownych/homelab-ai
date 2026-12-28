@@ -71,12 +71,14 @@ def qualify():
     for path in sorted(BASE.glob("*.schema.json")):
         Draft202012Validator.check_schema(load(path))
     count = 0
+    fixtures = []
     categories = set()
     envelope = schema("protocol-envelope")
     require(set(envelope['properties']['message_type']['enum']) == set(MAP), 'check at line 76')
     header_validator = Draft202012Validator(envelope, format_checker=FORMAT)
     for path in sorted((BASE / "fixtures").glob("*.json")):
         fixture = load(path)
+        fixtures.append(fixture)
         Draft202012Validator(schema("conformance-fixture")).validate(fixture)
         categories.add(fixture["category"])
         for step in fixture["operation_sequence"]:
@@ -138,6 +140,8 @@ def qualify():
     require('sha256:' + hashlib.sha256(preimage).hexdigest() == receipt['digest'], 'check at line 119')
     signature = base64.urlsafe_b64decode(receipt["signature"] + "==")
     Ed25519PublicKey.from_public_bytes(bytes.fromhex(vector["public_key_hex"])).verify(signature, preimage)
+    from scenarios import qualify_scenarios
+    qualify_scenarios(fixtures)
     return count
 
 

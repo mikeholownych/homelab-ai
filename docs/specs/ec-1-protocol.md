@@ -109,3 +109,32 @@ Run tools/ec1/qualify.py and the TypeScript canonical vector program for
 offline schema and vector evidence. These checks do not establish provider
 runtime enforcement. Both repositories must independently verify identical
 bytes and explicitly record agreement before coupling or live interoperability.
+
+## Offline reference qualification
+
+The synthetic state machine in tools/ec1/provider.py serializes admission,
+idempotency, lease changes, cancellation and event writes in SQLite. It launches
+no processes and exposes no listener. Principals, candidate expectations,
+capability expiry and grant issuance are trusted controller inputs. A future
+transport must establish these from authenticated policy and trusted clocks.
+The reference implementation does not qualify operating-system confinement,
+real execution, mTLS identity mapping, transport security or live interoperability.
+
+Artifact content uses unpadded base64url. A partial fetch includes the digest
+and byte length of the returned bytes, the total byte length and the original
+artifact digest. The truncation flag is true exactly when the returned byte
+length is smaller than the total. Clients must verify both the returned content
+and, when complete, the original artifact digest. Tokens are random opaque
+values, stored hashed, bound to the authenticated session and job, and expire
+at the exclusive deadline. Identity strings are bounded to 256 characters and
+tokens to 4096 characters. The maximum artifact is 1 MiB. Path writes require
+a trusted root and read-only policy enforcement in any filesystem adapter.
+The reference store uses opaque identifiers and has no filesystem path adapter.
+
+The fixture runner executes synthetic state transitions and compares observed
+responses to declared outcomes. It does not establish live transport behavior.
+The manifest v2 digest covers the canonical object excluding its digest field.
+Its provider source commit identifies the prior committed provider and scenario
+implementation, whose bytes are checked against Git. The publication commit
+is recorded outside the manifest to avoid a circular dependency. Agreement
+requires an explicit two-repository record.

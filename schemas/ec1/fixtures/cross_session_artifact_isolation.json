@@ -26,9 +26,11 @@
         "session_id": "session-B",
         "message_id": "ec1-fx-014-cross_session_artifact_isolation-fetch_artifact",
         "timestamp": "2026-12-27T12:00:00Z",
-        "request_digest": "sha256:3a2109e3bf20aa5782cd39a3d758fef4c13eb7d88e2f19d7412e474b767bae7c",
+        "request_digest": "sha256:a67d0489f26b57567ac5cd977caaa725d9c1a38c937dd0410048dc97417df035",
         "artifact_id": "fixture-artifact-001",
-        "transfer_token": "fixture-opaque-token"
+        "transfer_token": "fixture-opaque-token",
+        "tenant_id": "tenant",
+        "trust_domain": "domain"
       },
       "expected_response": {
         "status": "rejected",
