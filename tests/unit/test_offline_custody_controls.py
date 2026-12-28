@@ -134,6 +134,45 @@ def test_independent_mutation_job_invariant():
             "CI_EPQ_REQUIRED")
 
 
+def test_workflow_dependency_states():
+    import yaml
+    jobs = yaml.load((ROOT / ".github/workflows/fast-gate.yml").read_text(), Loader=yaml.BaseLoader)["jobs"]
+    for epq_passes in (False, True):
+        outcomes = {"fast": epq_passes}
+        for job in ("critical-mutations", "release-candidate"):
+            needs = jobs[job].get("needs", [])
+            needs = [needs] if isinstance(needs, str) else needs
+            outcomes[job] = all(outcomes.get(dependency, False) for dependency in needs)
+        require(outcomes["critical-mutations"], "CI_INDEPENDENT_MUTATIONS")
+        # A candidate is unsigned and cannot be promoted when the fast gate fails.
+        acceptance = outcomes["fast"] and outcomes["critical-mutations"]
+        require(acceptance == epq_passes, "CI_EPQ_REQUIRED")
+
+
+def test_detached_descendant_cleanup(tmp_path):
+    import os
+    import signal
+    import sys
+    pidfile = tmp_path / "child.pid"
+    child = "import time; time.sleep(30)  # " + str(pidfile)
+    parent = ("import subprocess,sys; from pathlib import Path; "
+              "p=subprocess.Popen([sys.executable,'-c',sys.argv[2]],start_new_session=True); "
+              "Path(sys.argv[1]).write_text(str(p.pid))")
+    try:
+        result = mt.run_isolated_process([sys.executable, "-c", parent, str(pidfile), child], tmp_path, 10)
+        assert result.returncode == 0
+        pid = int(pidfile.read_text())
+        require(not Path(f"/proc/{pid}").exists(), "HARNESS_DETACHED_CLEANUP")
+    finally:
+        if pidfile.exists():
+            try:
+                pid = int(pidfile.read_text())
+                if str(pidfile).encode() in Path(f"/proc/{pid}/cmdline").read_bytes():
+                    os.kill(pid, signal.SIGKILL)
+            except (ProcessLookupError, FileNotFoundError):
+                pass
+
+
 def test_pinned_revision_invariant(monkeypatch):
     calls = []
     revision = "a" * 40

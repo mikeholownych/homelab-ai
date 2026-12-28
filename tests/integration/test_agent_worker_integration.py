@@ -49,6 +49,22 @@ BASE_INVENTORY = """all:
 """
 
 
+def isolated_ansible_env(tmp_path):
+    env = os.environ.copy()
+    env["ANSIBLE_CONFIG"] = str(REPO_ROOT / "ansible.cfg")
+    for name, relative in {
+        "HOME": "home", "XDG_CACHE_HOME": "cache", "XDG_CONFIG_HOME": "config",
+        "XDG_DATA_HOME": "data", "ANSIBLE_HOME": "ansible",
+        "ANSIBLE_LOCAL_TEMP": "local-tmp", "ANSIBLE_REMOTE_TEMP": "remote-tmp",
+        "ANSIBLE_CACHE_PLUGIN_CONNECTION": "facts",
+    }.items():
+        directory = tmp_path / relative
+        directory.mkdir(exist_ok=True)
+        env[name] = str(directory)
+    env["PYTHONNOUSERSITE"] = "1"
+    return env
+
+
 def _run_playbook(
     playbook_content: str,
     inventory: str = BASE_INVENTORY,
@@ -67,8 +83,7 @@ def _run_playbook(
         inv_path = tmp_path / "inventory.yml"
         inv_path.write_text(inventory, encoding="utf-8")
 
-        env = os.environ.copy()
-        env["ANSIBLE_CONFIG"] = str(REPO_ROOT / "ansible.cfg")
+        env = isolated_ansible_env(tmp_path)
         cmd = [
             str(ANSIBLE_PLAYBOOK if ANSIBLE_PLAYBOOK.exists() else "ansible-playbook"),
             "-i",
@@ -1623,8 +1638,7 @@ class TestControllerOrchestrationGating:
             }]
         pb = tmp_path / "play.yml"
         pb.write_text(json.dumps(play))
-        env = os.environ.copy()
-        env["ANSIBLE_CONFIG"] = str(REPO_ROOT / "ansible.cfg")
+        env = isolated_ansible_env(tmp_path)
         if polluted_controller:
             shadow = tmp_path / "shadow"
             shadow.mkdir()

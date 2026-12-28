@@ -65,3 +65,9 @@ The executable registry in `scripts/mutation_test.py` is authoritative. Each row
 | `CTL-check_mode-orchestration` | `CTL_CHECK_MODE` | `roles/agent_worker/tasks/main.yml` | `tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::test_check_mode_boundary` |
 | `CTL-controller-schema-source` | `CTL_CONTROLLER_SCHEMA_SOURCE` | `roles/agent_worker/tasks/main.yml` | `tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::test_worker_cannot_replace_controller_validation` |
 | `CTL-controller-delegation` | `CTL_CONTROLLER_DELEGATION` | `roles/agent_worker/tasks/main.yml` | `tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::test_controller_delegation` |
+| `CLOSURE-receipt-context` | `EC_RECEIPT_CONTEXT` | `tools/ec1/provider.py` | `tests/unit/test_ec1_provider.py::test_receipt_context_invariant` |
+| `CLOSURE-grant-replacement` | `EC_GRANT_REPLACEMENT` | `tools/ec1/provider.py` | `tests/unit/test_ec1_provider.py::test_consumed_grant_replacement_invariant` |
+| `CLOSURE-cancel-attempt` | `EC_CANCEL_ATTEMPT` | `tools/ec1/provider.py` | `tests/unit/test_ec1_provider.py::test_cancel_by_attempt_invariant` |
+| `CLOSURE-detached-cleanup` | `HARNESS_DETACHED_CLEANUP` | `scripts/mutation_supervisor.py` | `tests/unit/test_offline_custody_controls.py::test_detached_descendant_cleanup` |
+| `CLOSURE-tls-identity` | `EC_TLS_IDENTITY` | `tools/ec1/transport.py` | `tests/integration/test_ec1_https.py::test_https_identity_invariant` |
+| `CLOSURE-tls-duplicates` | `EC_TLS_DUPLICATE` | `tools/ec1/transport.py` | `tests/integration/test_ec1_https.py::test_https_identity_invariant` |

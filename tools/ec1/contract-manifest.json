@@ -2,7 +2,7 @@
   "format": "EC-1-byte-inventory-v2",
   "protocol_version": "1.0.0",
   "digest_algorithm": "sha256",
-  "provider_source_commit": "807985549a9e4af794c5ec58f404ded6f3571953",
+  "provider_source_commit": "dc14f71c99b95abbe40e9aa774f1ec8ee608bf79",
   "files": [
     {
       "path": "docs/adr/001-ec1-transport-https.md",
@@ -36,8 +36,8 @@
     },
     {
       "path": "docs/specs/ec-1-protocol.md",
-      "bytes": 8579,
-      "sha256": "693ee4e2e331e7668353c7dff122363e57134505e0868927f6451a88947d7a83"
+      "bytes": 8975,
+      "sha256": "3ce476811d60b2df4c65088423adf0bf3bafa7b469210e18ba4074bc14bccebc"
     },
     {
       "path": "schemas/ec1/artifact-receipt.schema.json",
@@ -176,13 +176,13 @@
     },
     {
       "path": "tools/ec1/manifest.py",
-      "bytes": 3457,
-      "sha256": "fa7976ca51ec3439537a820c449403e323bbd8f6cca8898e0416e6d41f77db21"
+      "bytes": 3473,
+      "sha256": "c8e6c89e30b1a729fa2a2d4fdc1320677522fb6451e934b4f2cdccf87d53cdfd"
     },
     {
       "path": "tools/ec1/provider.py",
-      "bytes": 17283,
-      "sha256": "8446263a93209b168b3b0ef942abd31919f4cb73df0ca92a72d8295c1efe177b"
+      "bytes": 18923,
+      "sha256": "b12de0459dafc67c1a1deaf064207b8d67c58ff05a972a93439d1d4bc0f69025"
     },
     {
       "path": "tools/ec1/qualify.py",
@@ -201,8 +201,13 @@
     },
     {
       "path": "tools/ec1/scenarios.py",
-      "bytes": 7991,
-      "sha256": "b587eb244b6591a03562d1e3846977b77967219baca9da02ff050d50c68864aa"
+      "bytes": 8193,
+      "sha256": "309d863b40faf17906ca765ab25728b7fa85e721e86f421601467d7d9c3aec95"
+    },
+    {
+      "path": "tools/ec1/transport.py",
+      "bytes": 2840,
+      "sha256": "acf3e05bb66d38b6ba2f5ab0fc2ec0edbca2a824f93ef1d988b0a6645bf56dd1"
     },
     {
       "path": "tools/ec1/vectors.json",
@@ -305,5 +310,5 @@
     "docs/adr/004-ec1-event-retention.md",
     "docs/adr/005-ec1-lease-duration.md"
   ],
-  "digest": "sha256:8bd747c952312c56a937166619ec04531cee577304b8a7bae3a9d5f9e0a857dd"
+  "digest": "sha256:84b9d71c9802cff4fca82bc0e99db03a09b3ca585b94b75c8c65802bd7ab1f64"
 }

@@ -148,7 +148,7 @@ def nodeids_match(a: str, b: str) -> bool:
 
 
 def run_isolated_process(cmd: list[str], cwd: Path, timeout: int) -> subprocess.CompletedProcess:
-    """Reap the entire test process group before restoring its source."""
+    """Run through a dedicated Linux subreaper, including detached descendants."""
     env = os.environ.copy()
     for name in ("PYTHONPATH", "PYTHONHOME", "PYTEST_ADDOPTS", "PYTEST_PLUGINS"):
         env.pop(name, None)
@@ -156,18 +156,21 @@ def run_isolated_process(cmd: list[str], cwd: Path, timeout: int) -> subprocess.
     if "scripts.pytest_invariant_plugin" in cmd:
         plugin_root = cwd if (cwd / "scripts/pytest_invariant_plugin.py").is_file() else REPO_ROOT
         env["PYTHONPATH"] = str(plugin_root)
-    proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    supervisor = cwd / "scripts/mutation_supervisor.py"
+    if not supervisor.is_file():
+        supervisor = REPO_ROOT / "scripts/mutation_supervisor.py"
+    proc = subprocess.Popen([sys.executable, "-I", str(supervisor), str(timeout), *cmd],
+                            cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             text=True, start_new_session=True, env=env)
     try:
-        stdout, stderr = proc.communicate(timeout=timeout)
+        stdout, stderr = proc.communicate(timeout=timeout + 15)
+        if proc.returncode == 124:
+            raise subprocess.TimeoutExpired(cmd, timeout, stdout, stderr)
         return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
     finally:
-        # A test may leave descendants behind even when pytest exits normally.
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        proc.wait(timeout=10)
+        if proc.poll() is None:
+            proc.terminate()
+            proc.wait(timeout=12)
         if proc.stdout:
             proc.stdout.close()
         if proc.stderr:
@@ -1025,6 +1028,41 @@ class MutationSnapshot:
     def target_path(self, relative: str) -> Path:
         """Path to a target file within the snapshot."""
         return self.path / relative
+
+
+for name, old, new, test, invariant in [
+    ("receipt-context", 'if set(expected) != required_context or any(receipt[k] != expected[k] for k in required_context):',
+     'if False:', "test_receipt_context_invariant", "EC_RECEIPT_CONTEXT"),
+    ("grant-replacement", 'if old and old["consumed"]:', 'if False:',
+     "test_consumed_grant_replacement_invariant", "EC_GRANT_REPLACEMENT"),
+    ("cancel-attempt", 'if matches:\n                    job = matches[0]["id"]',
+     'if False:\n                    job = matches[0]["id"]',
+     "test_cancel_by_attempt_invariant", "EC_CANCEL_ATTEMPT"),
+]:
+    CRITICAL_MUTATIONS["CLOSURE-" + name] = {
+        "description": "Provider enforcement " + name, "target_file": "tools/ec1/provider.py",
+        "mutation_type": "replace_exact", "mutation_value": {"old": old, "new": new},
+        "test_command": [sys.executable, "-m", "pytest", "tests/unit/test_ec1_provider.py::" + test, "-q", "--tb=short"],
+        "invariant_marker": invariant, "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
+
+
+for name, target, old, new, test, invariant in [
+    ("detached-cleanup", "scripts/mutation_supervisor.py", "libc.prctl(36, 1, 0, 0, 0) != 0", "False",
+     "tests/unit/test_offline_custody_controls.py::test_detached_descendant_cleanup", "HARNESS_DETACHED_CLEANUP"),
+    ("tls-identity", "tools/ec1/transport.py", "identities.get(hashlib.sha256(cert).hexdigest())",
+     "next(iter(identities.values()))", "tests/integration/test_ec1_https.py::test_https_identity_invariant", "EC_TLS_IDENTITY"),
+    ("tls-duplicates", "tools/ec1/transport.py", "object_pairs_hook=unique_object", "object_pairs_hook=dict",
+     "tests/integration/test_ec1_https.py::test_https_identity_invariant", "EC_TLS_DUPLICATE"),
+]:
+    CRITICAL_MUTATIONS["CLOSURE-" + name] = {
+        "description": "Qualification enforcement " + name, "target_file": target,
+        "mutation_type": "replace_exact", "mutation_value": {"old": old, "new": new},
+        "test_command": [sys.executable, "-m", "pytest", test, "-q", "--tb=short"],
+        "invariant_marker": invariant, "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
 
 
 def apply_mutation_to_content(

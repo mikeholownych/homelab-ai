@@ -90,7 +90,17 @@ jobs:
           python -m venv .venv
           .venv/bin/python -m pip install --require-hashes -r requirements.txt -r requirements-quality.lock
       - name: Qualify critical mutations independently of release authorization
-        run: .venv/bin/python scripts/mutation_test.py --run-critical --report "$RUNNER_TEMP/critical.json"
+        run: |
+          .venv/bin/python scripts/mutation_test.py --self-test
+          .venv/bin/python scripts/mutation_test.py --run-critical --report "$RUNNER_TEMP/critical.json"
+      - name: Retain critical mutation evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: critical-mutations-${{ github.sha }}
+          path: ${{ runner.temp }}/critical.json
+          if-no-files-found: error
+          retention-days: 30
 
   release-candidate:
     name: Release candidate SBOM and provenance

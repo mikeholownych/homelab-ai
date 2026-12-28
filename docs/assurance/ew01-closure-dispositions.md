@@ -20,3 +20,32 @@ The historical register retains outdated locations for traceability. Each
 critical mutation must pass its baseline, produce the exact designated
 behavioural failure and pass after restoration. Independent exact-head review
 and hosted qualification remain separate gates.
+
+## Independent review of 6759301cf453f946e9d033807ae66fb88bc24619
+
+The provider review identified consumed-grant replacement, cancellation by
+attempt leaving an existing job running, and signed receipts lacking trusted
+admission-context comparison. The provider now rejects consumed grant reuse,
+resolves cancellation within its transaction, and validates receipt schema,
+timestamp ordering and independently supplied context. The corresponding
+EC_GRANT_REPLACEMENT, EC_CANCEL_ATTEMPT and EC_RECEIPT_CONTEXT mutations
+exercise these behaviours.
+
+The assurance review identified detached descendants escaping process-group
+cleanup and missing hosted report retention. A dedicated Linux subreaper
+supervises each command, and the critical job retains its report. Unsupported
+containment fails closed. Independent-review labels in EPQ records remain
+source-editable and require externally enforced approval and authenticated
+attestation before they can establish independent authorization.
+
+The Ansible review identified unconfined default cache and temporary paths.
+The integration fixture now confines its Ansible and user directories to its
+temporary tree. The production role authenticates report contents and binding;
+it cannot independently attest a malicious root-controlled worker. This trust
+assumption remains a limitation of offline qualification. No live worker was
+qualified.
+
+The loopback HTTPS adapter exercises synthetic submissions with disposable
+mutual TLS and controller-owned certificate identity mapping. Its test is
+separate from receipt signature verification. Other transport operations and
+live interoperability remain unqualified.

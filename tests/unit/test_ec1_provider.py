@@ -106,6 +106,11 @@ def test_session_artifact_isolation(setup_provider):
     denied("cross_session_artifact_isolation", lambda: p.fetch_artifact(who, job["id"], artifact, token))
 
 
+def receipt_context(fields):
+    return {k: fields[k] for k in ("operation", "profile", "candidate_manifest_digest",
+                                  "lease_id", "fencing_token", "limits")}
+
+
 def test_receipt_authentication():
     from canonical import RECEIPT_FIELDS
     vector = json.loads((ROOT / "tools/ec1/receipt-vector.json").read_text())["receipt"]
@@ -115,11 +120,41 @@ def test_receipt_authentication():
     who = Principal("tenant", "domain", "client", "worker", "session", "workload")
     policy = ReceiptTrust(key.public_key(), who.tenant, who.domain, who.worker, 0, 4102444800)
     trust = {fields["signature_key_id"]: policy}
-    assert verify_receipt(receipt, trust, who, receipt["job_id"])
-    assert not verify_receipt({**receipt, "job_id": "tampered"}, trust, who, receipt["job_id"])
-    assert not verify_receipt(receipt, {}, who, receipt["job_id"])
+    assert verify_receipt(receipt, trust, who, receipt["job_id"], receipt_context(fields))
+    assert not verify_receipt({**receipt, "job_id": "tampered"}, trust, who, receipt["job_id"], receipt_context(fields))
+    assert not verify_receipt(receipt, {}, who, receipt["job_id"], receipt_context(fields))
     from dataclasses import replace
-    assert not verify_receipt(receipt, {fields["signature_key_id"]: replace(policy, revoked=True)}, who, receipt["job_id"])
+    assert not verify_receipt(receipt, {fields["signature_key_id"]: replace(policy, revoked=True)}, who, receipt["job_id"], receipt_context(fields))
+
+
+def test_receipt_context_invariant():
+    key = Ed25519PrivateKey.generate()
+    vector = json.loads((ROOT / "tools/ec1/receipt-vector.json").read_text())["receipt"]
+    from canonical import RECEIPT_FIELDS
+    fields = {k: vector[k] for k in RECEIPT_FIELDS}
+    who = Principal("tenant", "domain", "client", "worker", "session", "workload")
+    trust = {fields["signature_key_id"]: ReceiptTrust(key.public_key(), who.tenant, who.domain, who.worker, 0, 4102444800)}
+    wrong = sign_receipt({**fields, "lease_id": "other-lease"}, key)
+    require(not verify_receipt(wrong, trust, who, fields["job_id"], receipt_context(fields)), "EC_RECEIPT_CONTEXT")
+
+
+def test_consumed_grant_replacement_invariant(setup_provider):
+    p, who, request, options, _ = setup_provider
+    p.submit(who, request, **options)
+    try:
+        p.grant(who, "admission", request)
+    except Denied as exc:
+        require(exc.reason == "replayed_lease", "EC_GRANT_REPLACEMENT")
+    else:
+        require(False, "EC_GRANT_REPLACEMENT")
+
+
+def test_cancel_by_attempt_invariant(setup_provider):
+    p, who, request, options, _ = setup_provider
+    job, _ = p.submit(who, request, **options)
+    p.transition(who, job["id"], job["epoch"], job["token"], "running")
+    result = p.cancel(who, request["attempt_id"], request["admission_fence"])
+    require(result == "effects_unknown" and p.status(who, job["id"]) == "effects_unknown", "EC_CANCEL_ATTEMPT")
 
 
 def test_provider_identity_invariant(setup_provider):
@@ -155,7 +190,7 @@ def test_provider_receipt_invariant():
     who = Principal("tenant", "domain", "client", "worker", "session", "workload")
     trust = ReceiptTrust(key.public_key(), who.tenant, who.domain, who.worker, 0, 4102444800)
     require(not verify_receipt({**signed, "signature": encode(bytes(64))},
-                               {fields["signature_key_id"]: trust}, who, signed["job_id"]), "EC_PROVIDER_SIGNATURE")
+                               {fields["signature_key_id"]: trust}, who, signed["job_id"], receipt_context(fields)), "EC_PROVIDER_SIGNATURE")
 
 
 def test_provider_session_invariant(setup_provider):
