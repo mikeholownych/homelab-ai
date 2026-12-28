@@ -511,6 +511,91 @@ CRITICAL_MUTATIONS = {
         "expected_failure_type": "AssertionError",
         "expected_exit_code": 1,
     },
+    # CTL-02: Bypass controller freshness enforcement (trust worker's fresh field)
+    "CTL-02-freshness-enforcement": {
+        "description": "Bypass controller freshness enforcement - trust worker's self-declared fresh field",
+        "target_file": "roles/agent_worker/files/validate_doctor_freshness_controller.py",
+        "mutation_type": "remove_controller_freshness_validation",
+        "test_command": [
+            str(REPO_ROOT / ".venv/bin/python"),
+            "-m",
+            "pytest",
+            "tests/integration/test_agent_worker_integration.py::TestControllerFreshnessValidation::test_controller_rejects_expired_evidence",
+            "-q",
+            "--tb=short",
+        ],
+        "invariant_marker": "CTL-02 FRESHNESS FAILED: report expired at",
+        "expected_failure_type": "AssertionError",
+        "expected_exit_code": 1,
+    },
+    # CTL-03: Bypass controller invocation identity comparison
+    "CTL-03-invocation-binding": {
+        "description": "Disable controller invocation identity comparison - accept any invocation ID",
+        "target_file": "roles/agent_worker/files/validate_doctor_invocation_controller.py",
+        "mutation_type": "remove_controller_invocation_validation",
+        "test_command": [
+            str(REPO_ROOT / ".venv/bin/python"),
+            "-m",
+            "pytest",
+            "tests/integration/test_agent_worker_integration.py::TestControllerInvocationValidation::test_controller_rejects_incorrect_invocation_id",
+            "-q",
+            "--tb=short",
+        ],
+        "invariant_marker": "CTL-03 INVOCATION FAILED: invocation_id mismatch",
+        "expected_failure_type": "AssertionError",
+        "expected_exit_code": 1,
+    },
+    # CTL-04: Bypass controller worker identity comparison
+    "CTL-04-identity-binding": {
+        "description": "Disable controller worker identity comparison - accept any hostname",
+        "target_file": "roles/agent_worker/files/validate_doctor_identity_controller.py",
+        "mutation_type": "remove_controller_identity_validation",
+        "test_command": [
+            str(REPO_ROOT / ".venv/bin/python"),
+            "-m",
+            "pytest",
+            "tests/integration/test_agent_worker_integration.py::TestControllerIdentityValidation::test_controller_rejects_hostname_mismatch",
+            "-q",
+            "--tb=short",
+        ],
+        "invariant_marker": "CTL-04 IDENTITY FAILED: hostname mismatch",
+        "expected_failure_type": "AssertionError",
+        "expected_exit_code": 1,
+    },
+    # CTL-05: Reuse evidence from prior invocation (replay protection bypass)
+    "CTL-05-replay-protection": {
+        "description": "Bypass controller replay protection - accept evidence from prior invocation",
+        "target_file": "roles/agent_worker/files/validate_doctor_invocation_controller.py",
+        "mutation_type": "remove_controller_replay_protection",
+        "test_command": [
+            str(REPO_ROOT / ".venv/bin/python"),
+            "-m",
+            "pytest",
+            "tests/integration/test_agent_worker_integration.py::TestControllerReplayProtection::test_controller_rejects_evidence_from_previous_invocation",
+            "-q",
+            "--tb=short",
+        ],
+        "invariant_marker": "CTL-03 INVOCATION FAILED: invocation_id mismatch",
+        "expected_failure_type": "AssertionError",
+        "expected_exit_code": 1,
+    },
+    # CTL-06: Suppress diagnostic execution failure (orchestration gating bypass)
+    "CTL-06-orchestration-gating": {
+        "description": "Bypass controller orchestration gating - suppress diagnostic execution failure",
+        "target_file": "roles/agent_worker/tasks/main.yml",
+        "mutation_type": "remove_orchestration_failure_gating",
+        "test_command": [
+            str(REPO_ROOT / ".venv/bin/python"),
+            "-m",
+            "pytest",
+            "tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::test_controller_rejects_diagnostic_execution_failure",
+            "-q",
+            "--tb=short",
+        ],
+        "invariant_marker": "diagnostic execution failure",
+        "expected_failure_type": "AssertionError",
+        "expected_exit_code": 1,
+    },
 }
 
 
@@ -831,6 +916,75 @@ def apply_mutation_to_content(
         if old in content:
             return content.replace(old, new)
         raise ValueError("Could not find controller-side schema validation to bypass")
+
+    elif mutation_type == "remove_controller_freshness_validation":
+        old = '''    # Reject expired reports.
+    if expires <= now:
+        print(
+            f"CTL-02 FRESHNESS FAILED: report expired at "
+            f"{expires.isoformat()}; trusted time is {now.isoformat()}",
+            file=sys.stderr,
+        )
+        return 3'''
+        new = '''    # MUTATED: controller freshness enforcement bypassed - trust worker's fresh field'''
+        if old in content:
+            return content.replace(old, new)
+        raise ValueError("Could not find controller freshness enforcement to bypass")
+
+    elif mutation_type == "remove_controller_invocation_validation":
+        old = '''    if invocation_id != expected_invocation_id:
+        print(
+            "CTL-03 INVOCATION FAILED: invocation_id mismatch: "
+            f"expected '{expected_invocation_id}', got '{invocation_id}'",
+            file=sys.stderr,
+        )
+        return 3'''
+        new = '''    # MUTATED: controller invocation identity comparison bypassed'''
+        if old in content:
+            return content.replace(old, new)
+        raise ValueError("Could not find controller invocation validation to bypass")
+
+    elif mutation_type == "remove_controller_identity_validation":
+        old = '''    if observed_hostname != expected_hostname:
+        print(
+            "CTL-04 IDENTITY FAILED: hostname mismatch: "
+            f"expected '{expected_hostname}', got '{observed_hostname}'",
+            file=sys.stderr,
+        )
+        return 3'''
+        new = '''    # MUTATED: controller worker identity comparison bypassed'''
+        if old in content:
+            return content.replace(old, new)
+        raise ValueError("Could not find controller identity validation to bypass")
+
+    elif mutation_type == "remove_controller_replay_protection":
+        old = '''    if invocation_id != expected_invocation_id:
+        print(
+            "CTL-03 INVOCATION FAILED: invocation_id mismatch: "
+            f"expected '{expected_invocation_id}', got '{invocation_id}'",
+            file=sys.stderr,
+        )
+        return 3'''
+        new = '''    # MUTATED: controller replay protection bypassed - accept evidence from prior invocation'''
+        if old in content:
+            return content.replace(old, new)
+        raise ValueError("Could not find controller replay protection to bypass")
+
+    elif mutation_type == "remove_orchestration_failure_gating":
+        old = '''      - agent_worker_doctor_run.rc == 0 or agent_worker_doctor_run.rc == 1
+      - agent_worker_controller_schema_validation.rc == 0
+      - agent_worker_controller_freshness_validation.rc == 0
+      - agent_worker_controller_invocation_validation.rc == 0
+      - agent_worker_controller_identity_validation.rc == 0'''
+        new = '''      - agent_worker_doctor_run.rc == 0 or agent_worker_doctor_run.rc == 1
+      - agent_worker_doctor_run.rc == 2  # MUTATED: accept diagnostic execution failure as success
+      - agent_worker_controller_schema_validation.rc == 0
+      - agent_worker_controller_freshness_validation.rc == 0
+      - agent_worker_controller_invocation_validation.rc == 0
+      - agent_worker_controller_identity_validation.rc == 0'''
+        if old in content:
+            return content.replace(old, new)
+        raise ValueError("Could not find orchestration failure gating to bypass")
 
     raise ValueError(f"Unknown mutation type: {mutation_type}")
 

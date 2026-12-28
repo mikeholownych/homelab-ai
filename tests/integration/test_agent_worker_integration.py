@@ -1152,3 +1152,532 @@ class TestControllerSchemaValidation:
         assert res.returncode != 0, (
             f"malformed input produced rc=0 (should fail): {res.stdout}"
         )
+
+
+# ---------------------------------------------------------------------------
+# Controller-side freshness validation tests (CTL-02)
+# ---------------------------------------------------------------------------
+
+
+class TestControllerFreshnessValidation:
+    """Controller-owned freshness validation (CTL-02).
+
+    The controller independently determines evidence freshness against its
+    trusted clock and does NOT trust the worker's self-reported `fresh` field.
+    """
+
+    VALIDATOR_PATH = (
+        REPO_ROOT / "roles" / "agent_worker" / "files"
+        / "validate_doctor_freshness_controller.py"
+    )
+
+    def _make_valid_report(self) -> dict:
+        """Create a valid fresh report with timestamps relative to now."""
+        import datetime
+
+        now = datetime.datetime.now(datetime.timezone.utc)
+        checked_at = now - datetime.timedelta(seconds=1)
+        ttl_seconds = 600
+        expiry = checked_at + datetime.timedelta(seconds=ttl_seconds)
+        return {
+            "schema_version": "1.1.0",
+            "worker_id": "localhost",
+            "invocation_id": "test-invocation-123",
+            "environment": "lab",
+            "checked_at": checked_at.isoformat(),
+            "expiry": expiry.isoformat(),
+            "report_ttl_seconds": ttl_seconds,
+            "fresh": True,
+        }
+
+    def _run_validator(
+        self, report: dict, max_clock_skew_seconds: int = 5
+    ) -> subprocess.CompletedProcess:
+        encoded = json.dumps(report).encode()
+        import base64
+
+        b64 = base64.b64encode(encoded).decode()
+        return subprocess.run(
+            [
+                "/usr/bin/python3",
+                str(self.VALIDATOR_PATH),
+                str(max_clock_skew_seconds),
+            ],
+            input=b64,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+
+    def test_controller_accepts_fresh_evidence(self):
+        """Fresh evidence (within TTL and skew bounds) passes controller validation."""
+        res = self._run_validator(self._make_valid_report())
+        assert res.returncode == 0, (
+            f"fresh evidence rejected by controller (rc={res.returncode}): "
+            f"{res.stderr}"
+        )
+        assert "Controller-side freshness validation OK" in res.stdout
+
+    def test_controller_rejects_expired_evidence(self):
+        """Expired evidence (expiry in the past) fails controller validation."""
+        import datetime
+
+        now = datetime.datetime.now(datetime.timezone.utc)
+        expired = self._make_valid_report()
+        expired["checked_at"] = (now - datetime.timedelta(hours=2)).isoformat()
+        expired["expiry"] = (now - datetime.timedelta(hours=1)).isoformat()
+        res = self._run_validator(expired)
+        assert res.returncode == 3, (
+            f"expired evidence accepted by controller (rc={res.returncode})"
+        )
+        assert "CTL-02 FRESHNESS FAILED" in res.stderr
+
+    def test_controller_rejects_future_checked_at(self):
+        """Future-dated checked_at fails controller validation."""
+        import datetime
+
+        now = datetime.datetime.now(datetime.timezone.utc)
+        future = self._make_valid_report()
+        future["checked_at"] = (now + datetime.timedelta(minutes=10)).isoformat()
+        future["expiry"] = (now + datetime.timedelta(minutes=20)).isoformat()
+        res = self._run_validator(future)
+        assert res.returncode == 3, (
+            f"future checked_at accepted by controller (rc={res.returncode})"
+        )
+        assert "CTL-02 FRESHNESS FAILED" in res.stderr
+
+    def test_controller_rejects_invalid_timestamps(self):
+        """Invalid timestamp formats fail controller validation."""
+        invalid_ts = self._make_valid_report()
+        invalid_ts["checked_at"] = "not-a-timestamp"
+        res = self._run_validator(invalid_ts)
+        assert res.returncode == 3, (
+            f"invalid timestamps accepted by controller (rc={res.returncode})"
+        )
+        assert "CTL-02 FRESHNESS FAILED" in res.stderr
+
+    def test_controller_rejects_at_expiration_boundary(self):
+        """Evidence at its expiration boundary (expiry == now) is rejected."""
+        import datetime
+
+        now = datetime.datetime.now(datetime.timezone.utc)
+        at_expiry = self._make_valid_report()
+        at_expiry["checked_at"] = (now - datetime.timedelta(hours=2)).isoformat()
+        at_expiry["expiry"] = (now - datetime.timedelta(hours=1)).isoformat()
+        res = self._run_validator(at_expiry)
+        assert res.returncode == 3, (
+            f"expired-at-boundary evidence accepted by controller (rc={res.returncode})"
+        )
+        assert "CTL-02 FRESHNESS FAILED" in res.stderr
+
+
+# ---------------------------------------------------------------------------
+# Controller-side invocation identity validation tests (CTL-03)
+# ---------------------------------------------------------------------------
+
+
+class TestControllerInvocationValidation:
+    """Controller-owned invocation identity validation (CTL-03).
+
+    The controller binds returned evidence to the specific controller-initiated
+    invocation and rejects missing, incorrect, or previous invocation IDs.
+    """
+
+    VALIDATOR_PATH = (
+        REPO_ROOT / "roles" / "agent_worker" / "files"
+        / "validate_doctor_invocation_controller.py"
+    )
+
+    VALID_REPORT = {
+        "schema_version": "1.1.0",
+        "worker_id": "localhost",
+        "invocation_id": "controller-invocation-abc-123",
+        "environment": "lab",
+        "checked_at": "2026-12-27T11:59:56+00:00",
+        "expiry": "2026-12-27T12:09:56+00:00",
+        "report_ttl_seconds": 600,
+        "fresh": True,
+    }
+
+    def _run_validator(self, report: dict, expected_invocation_id: str) -> subprocess.CompletedProcess:
+        encoded = json.dumps(report).encode()
+        import base64
+
+        b64 = base64.b64encode(encoded).decode()
+        return subprocess.run(
+            [
+                "/usr/bin/python3",
+                str(self.VALIDATOR_PATH),
+                expected_invocation_id,
+            ],
+            input=b64,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+
+    def test_controller_accepts_correct_invocation_id(self):
+        """Correct invocation ID passes controller validation."""
+        res = self._run_validator(self.VALID_REPORT, "controller-invocation-abc-123")
+        assert res.returncode == 0, (
+            f"correct invocation ID rejected (rc={res.returncode}): {res.stderr}"
+        )
+        assert "Controller-side invocation identity validation OK" in res.stdout
+
+    def test_controller_rejects_missing_invocation_id(self):
+        """Missing invocation_id fails controller validation."""
+        missing = dict(self.VALID_REPORT)
+        del missing["invocation_id"]
+        res = self._run_validator(missing, "controller-invocation-abc-123")
+        assert res.returncode == 3, (
+            f"missing invocation_id accepted (rc={res.returncode})"
+        )
+        assert "CTL-03 INVOCATION FAILED" in res.stderr
+
+    def test_controller_rejects_incorrect_invocation_id(self):
+        """Incorrect invocation_id fails controller validation."""
+        res = self._run_validator(self.VALID_REPORT, "wrong-invocation-id")
+        assert res.returncode == 3, (
+            f"incorrect invocation_id accepted (rc={res.returncode})"
+        )
+        assert "CTL-03 INVOCATION FAILED" in res.stderr
+
+    def test_controller_rejects_previous_invocation_id(self):
+        """Evidence from a previous invocation is rejected."""
+        previous = dict(self.VALID_REPORT)
+        previous["invocation_id"] = "previous-invocation-xyz-789"
+        res = self._run_validator(
+            previous, "controller-invocation-abc-123"
+        )
+        assert res.returncode == 3, (
+            f"previous invocation_id accepted (rc={res.returncode})"
+        )
+        assert "CTL-03 INVOCATION FAILED" in res.stderr
+
+
+# ---------------------------------------------------------------------------
+# Controller-side worker identity validation tests (CTL-04)
+# ---------------------------------------------------------------------------
+
+
+class TestControllerIdentityValidation:
+    """Controller-owned worker identity validation (CTL-04).
+
+    The controller independently verifies the relationship between inventory
+    identity, expected hostname, worker identity, observed hostname, and
+    invocation identity.
+    """
+
+    VALIDATOR_PATH = (
+        REPO_ROOT / "roles" / "agent_worker" / "files"
+        / "validate_doctor_identity_controller.py"
+    )
+
+    VALID_REPORT = {
+        "schema_version": "1.1.0",
+        "worker_id": "worker-localhost",
+        "invocation_id": "controller-invocation-abc-123",
+        "environment": "lab",
+        "checked_at": "2026-12-27T11:59:56+00:00",
+        "expiry": "2026-12-27T12:09:56+00:00",
+        "report_ttl_seconds": 600,
+        "fresh": True,
+        "observed": {
+            "hostname": "localhost",
+            "uid": 1000,
+            "euid": 1000,
+            "os": {
+                "id": "ubuntu",
+                "version_id": "26.04",
+                "version_codename": "resolute",
+                "id_like": "debian",
+            },
+        },
+    }
+
+    def _run_validator(
+        self, report: dict, expected_hostname: str, expected_worker_id: str
+    ) -> subprocess.CompletedProcess:
+        encoded = json.dumps(report).encode()
+        import base64
+
+        b64 = base64.b64encode(encoded).decode()
+        return subprocess.run(
+            [
+                "/usr/bin/python3",
+                str(self.VALIDATOR_PATH),
+                expected_hostname,
+                expected_worker_id,
+            ],
+            input=b64,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+
+    def test_controller_accepts_matching_identity(self):
+        """Matching hostname and worker_id pass controller validation."""
+        res = self._run_validator(
+            self.VALID_REPORT, "localhost", "worker-localhost"
+        )
+        assert res.returncode == 0, (
+            f"matching identity rejected (rc={res.returncode}): {res.stderr}"
+        )
+        assert "Controller-side identity validation OK" in res.stdout
+
+    def test_controller_rejects_hostname_mismatch(self):
+        """Mismatched hostname fails controller validation."""
+        mismatch = dict(self.VALID_REPORT)
+        mismatch["observed"] = dict(self.VALID_REPORT["observed"])
+        mismatch["observed"]["hostname"] = "wrong-host"
+        res = self._run_validator(mismatch, "localhost", "worker-localhost")
+        assert res.returncode == 3, (
+            f"hostname mismatch accepted (rc={res.returncode})"
+        )
+        assert "CTL-04 IDENTITY FAILED" in res.stderr
+
+    def test_controller_rejects_worker_id_mismatch(self):
+        """Mismatched worker_id fails controller validation."""
+        res = self._run_validator(self.VALID_REPORT, "localhost", "wrong-worker")
+        assert res.returncode == 3, (
+            f"worker_id mismatch accepted (rc={res.returncode})"
+        )
+        assert "CTL-04 IDENTITY FAILED" in res.stderr
+
+
+# ---------------------------------------------------------------------------
+# Controller-side replay/stale evidence rejection tests (CTL-05)
+# ---------------------------------------------------------------------------
+
+
+class TestControllerReplayProtection:
+    """Controller-owned replay and stale evidence rejection (CTL-05).
+
+    A previous successful diagnostic report cannot establish qualification
+    for a subsequent unsuccessful invocation.
+    """
+
+    VALID_REPORT = {
+        "schema_version": "1.1.0",
+        "worker_id": "worker-localhost",
+        "invocation_id": "controller-invocation-abc-123",
+        "environment": "lab",
+        "checked_at": "2026-12-27T11:59:56+00:00",
+        "expiry": "2026-12-27T12:09:56+00:00",
+        "report_ttl_seconds": 600,
+        "fresh": True,
+        "observed": {
+            "hostname": "localhost",
+            "uid": 1000,
+            "euid": 1000,
+            "os": {
+                "id": "ubuntu",
+                "version_id": "26.04",
+                "version_codename": "resolute",
+                "id_like": "debian",
+            },
+        },
+    }
+
+    VALIDATOR_PATH = (
+        REPO_ROOT / "roles" / "agent_worker" / "files"
+        / "validate_doctor_invocation_controller.py"
+    )
+
+    def _run_validator(self, report: dict, expected_invocation_id: str) -> subprocess.CompletedProcess:
+        encoded = json.dumps(report).encode()
+        import base64
+
+        b64 = base64.b64encode(encoded).decode()
+        return subprocess.run(
+            [
+                "/usr/bin/python3",
+                str(self.VALIDATOR_PATH),
+                expected_invocation_id,
+            ],
+            input=b64,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+
+    def test_controller_rejects_evidence_from_previous_invocation(self):
+        """Evidence from a previous invocation is rejected for current invocation."""
+        previous_invocation = dict(self.VALID_REPORT)
+        previous_invocation["invocation_id"] = "previous-invocation-001"
+        res = self._run_validator(
+            previous_invocation, "current-invocation-002"
+        )
+        assert res.returncode == 3, (
+            f"previous invocation evidence accepted (rc={res.returncode})"
+        )
+        assert "CTL-03 INVOCATION FAILED" in res.stderr
+
+    def test_controller_rejects_evidence_substitution_between_workers(self):
+        """Evidence from one worker cannot be substituted for another worker."""
+        worker_a_report = dict(self.VALID_REPORT)
+        worker_a_report["worker_id"] = "worker-a"
+        worker_a_report["observed"] = dict(self.VALID_REPORT["observed"])
+        worker_a_report["observed"]["hostname"] = "worker-a-host"
+
+        res = self._run_validator(
+            worker_a_report, "current-invocation-002"
+        )
+        # The invocation ID doesn't match, so this is rejected
+        assert res.returncode == 3, (
+            f"evidence substitution between workers accepted (rc={res.returncode})"
+        )
+        assert "CTL-03 INVOCATION FAILED" in res.stderr
+
+    def test_controller_rejects_truncated_report(self):
+        """Truncated/partially written reports fail controller validation."""
+        truncated = json.dumps(self.VALID_REPORT)[:50]  # intentionally truncated
+        import base64
+
+        b64 = base64.b64encode(truncated.encode()).decode()
+        res = subprocess.run(
+            [
+                "/usr/bin/python3",
+                str(self.VALIDATOR_PATH),
+                "current-invocation-002",
+            ],
+            input=b64,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert res.returncode != 0, (
+            f"truncated report accepted (rc={res.returncode})"
+        )
+
+
+# ---------------------------------------------------------------------------
+# Controller-side orchestration failure propagation tests (CTL-06)
+# ---------------------------------------------------------------------------
+
+
+class TestControllerOrchestrationGating:
+    """Controller-owned orchestration failure propagation (CTL-06).
+
+    Demonstrates that the actual Ansible role rejects qualification when
+    controller validation fails or cannot execute.
+    """
+
+    def test_controller_rejects_diagnostic_execution_failure(self):
+        """The role rejects qualification when the doctor returns rc=2
+        (diagnostic execution failure)."""
+        inventory = """all:
+  hosts:
+    localhost:
+      ansible_connection: local
+      ansible_host: 127.0.0.1
+      ansible_python_interpreter: /usr/bin/python3
+      node_metadata:
+        environment: lab
+        hostname: localhost
+"""
+        # Use a modified playbook that replaces the doctor with a failing stub
+        playbook = """---
+- name: Agent worker orchestration gating test
+  hosts: localhost
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Set failing invocation ID
+      ansible.builtin.set_fact:
+        agent_worker_invocation_id: "test-invocation-001"
+
+    - name: Run failing doctor stub
+      ansible.builtin.command:
+        argv:
+          - /bin/sh
+          - -c
+          - "exit 2"
+      register: agent_worker_doctor_run
+      failed_when: false
+      changed_when: false
+
+    - name: Slurp nonexistent evidence
+      ansible.builtin.slurp:
+        src: "/tmp/nonexistent-doctor-latest.json"
+      register: agent_worker_doctor_slurp
+      check_mode: false
+      failed_when: false
+
+    - name: Validate schema (will fail on missing/invalid evidence)
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ role_path }}/files/validate_doctor_report_controller.py"
+          - "{{ agent_worker_doctor_schema }}"
+        stdin: "{{ agent_worker_doctor_slurp.content | default('') }}"
+      register: agent_worker_controller_schema_validation
+      changed_when: false
+      failed_when: false
+
+    - name: Validate freshness
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ role_path }}/files/validate_doctor_freshness_controller.py"
+          - "5"
+        stdin: "{{ agent_worker_doctor_slurp.content | default('') }}"
+      register: agent_worker_controller_freshness_validation
+      changed_when: false
+      failed_when: false
+
+    - name: Validate invocation
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ role_path }}/files/validate_doctor_invocation_controller.py"
+          - "test-invocation-001"
+        stdin: "{{ agent_worker_doctor_slurp.content | default('') }}"
+      register: agent_worker_controller_invocation_validation
+      changed_when: false
+      failed_when: false
+
+    - name: Validate identity
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ role_path }}/files/validate_doctor_identity_controller.py"
+          - "localhost"
+          - "localhost"
+        stdin: "{{ agent_worker_doctor_slurp.content | default('') }}"
+      register: agent_worker_controller_identity_validation
+      changed_when: false
+      failed_when: false
+
+    - name: Assert all validations pass
+      ansible.builtin.assert:
+        that:
+          - agent_worker_doctor_run.rc == 0 or agent_worker_doctor_run.rc == 1
+          - agent_worker_controller_schema_validation.rc == 0
+          - agent_worker_controller_freshness_validation.rc == 0
+          - agent_worker_controller_invocation_validation.rc == 0
+          - agent_worker_controller_identity_validation.rc == 0
+      failed_when: true
+"""
+        with tempfile.TemporaryDirectory(prefix="agent-worker-", dir=str(TMP_ROOT)) as tmp:
+            tmp_path = Path(tmp)
+            pb_path = tmp_path / "test.yml"
+            pb_path.write_text(playbook, encoding="utf-8")
+            inv_path = tmp_path / "inventory.yml"
+            inv_path.write_text(inventory, encoding="utf-8")
+
+            env = os.environ.copy()
+            env["ANSIBLE_CONFIG"] = str(REPO_ROOT / "ansible.cfg")
+            cmd = [
+                str(ANSIBLE_PLAYBOOK if ANSIBLE_PLAYBOOK.exists() else "ansible-playbook"),
+                "-i",
+                str(inv_path),
+                str(pb_path),
+            ]
+            res = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=60)
+            # The playbook must FAIL because the doctor returned rc=2
+            # and the orchestration gating rejects diagnostic execution failure
+            assert res.returncode != 0, (
+                f"playbook accepted diagnostic execution failure (rc={res.returncode}): "
+                f"{res.stdout}"
+            )

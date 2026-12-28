@@ -78,7 +78,7 @@
 - name: Generate the doctor invocation identifier on the controller
   ansible.builtin.set_fact:
     agent_worker_invocation_id: >-
-      {{ inventory_hostname }}-{{ lookup('pipe', 'date +%s') }}
+      {{ inventory_hostname }}-{{ lookup('pipe', 'python3 -c "import uuid; print(str(uuid.uuid4()))"') }}
   when: agent_worker_enabled | bool
   tags: [agent_worker, operations]
 
@@ -151,12 +151,61 @@
     - not ansible_check_mode
   tags: [agent_worker, operations, schema]
 
+- name: Validate doctor report freshness on controller against trusted clock
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - "{{ role_path }}/files/validate_doctor_freshness_controller.py"
+      - "{{ agent_worker_max_clock_skew_seconds | default(5) }}"
+    stdin: "{{ agent_worker_doctor_slurp.content }}"
+  register: agent_worker_controller_freshness_validation
+  changed_when: false
+  failed_when: false
+  when:
+    - agent_worker_enabled | bool
+    - not ansible_check_mode
+  tags: [agent_worker, operations, freshness]
+
+- name: Validate doctor report invocation identity on controller
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - "{{ role_path }}/files/validate_doctor_invocation_controller.py"
+      - "{{ agent_worker_invocation_id }}"
+    stdin: "{{ agent_worker_doctor_slurp.content }}"
+  register: agent_worker_controller_invocation_validation
+  changed_when: false
+  failed_when: false
+  when:
+    - agent_worker_enabled | bool
+    - not ansible_check_mode
+  tags: [agent_worker, operations, invocation]
+
+- name: Validate doctor report identity on controller
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - "{{ role_path }}/files/validate_doctor_identity_controller.py"
+      - "{{ agent_worker_expected_hostname }}"
+      - "{{ inventory_hostname }}"
+    stdin: "{{ agent_worker_doctor_slurp.content }}"
+  register: agent_worker_controller_identity_validation
+  changed_when: false
+  failed_when: false
+  when:
+    - agent_worker_enabled | bool
+    - not ansible_check_mode
+  tags: [agent_worker, operations, identity]
+
 - name: Record doctor readiness outcome (negative readiness is a real result)
   ansible.builtin.assert:
     that:
       - agent_worker_doctor_run.rc is defined
       - agent_worker_doctor_run.rc == 0 or agent_worker_doctor_run.rc == 1
       - agent_worker_controller_schema_validation.rc == 0
+      - agent_worker_controller_freshness_validation.rc == 0
+      - agent_worker_controller_invocation_validation.rc == 0
+      - agent_worker_controller_identity_validation.rc == 0
     fail_msg: >
       The worker doctor for {{ inventory_hostname }} reported an adverse outcome
       (rc={{ agent_worker_doctor_run.rc }}).
@@ -165,6 +214,12 @@
       rc=3: invalid evidence (schema/freshness/validation failure).
       Controller-side schema validation rc={{
         agent_worker_controller_schema_validation.rc }}.
+      Controller-side freshness validation rc={{
+        agent_worker_controller_freshness_validation.rc }}.
+      Controller-side invocation validation rc={{
+        agent_worker_controller_invocation_validation.rc }}.
+      Controller-side identity validation rc={{
+        agent_worker_controller_identity_validation.rc }}.
       Stdout: {{ agent_worker_doctor_run.stdout }}
       Stderr: {{ agent_worker_doctor_run.stderr }}
     success_msg: >
@@ -174,6 +229,9 @@
       qualified={{ agent_worker_doctor_report.qualified.qualified | default('unknown') }}
       fresh={{ agent_worker_doctor_report.fresh | default('unknown') }}
       controller_schema_valid={{ agent_worker_controller_schema_validation.rc == 0 }}
+      controller_freshness_valid={{ agent_worker_controller_freshness_validation.rc == 0 }}
+      controller_invocation_valid={{ agent_worker_controller_invocation_validation.rc == 0 }}
+      controller_identity_valid={{ agent_worker_controller_identity_validation.rc == 0 }}
   when:
     - agent_worker_enabled | bool
     - not ansible_check_mode
