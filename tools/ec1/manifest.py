@@ -18,7 +18,7 @@ def inventory(source_commit):
         raise ValueError("full provider source commit required")
     subprocess.run(["git", "merge-base", "--is-ancestor", source_commit, "HEAD"], cwd=ROOT, check=True)
     # The source commit identifies the independently reviewable implementation.
-    for name in ("provider.py", "scenarios.py"):
+    for name in ("provider.py", "scenarios.py", "transport.py"):
         path = "tools/ec1/" + name
         committed = subprocess.check_output(["git", "show", source_commit + ":" + path], cwd=ROOT)
         if committed != (ROOT / path).read_bytes():

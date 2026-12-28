@@ -94,6 +94,13 @@ record and verify worker, tenant, trust domain, attempt, policy and fence
 association against the approved admission. Reject an absent or ambiguous
 association. Key revocation invalidates affected receipts.
 
+The verifier requires independently supplied admission expectations for
+operation, profile, candidate digest, lease ID, fencing token and limits.
+Validate the receipt schema and ordered timestamps before signature acceptance.
+Reusing a consumed grant ID is prohibited. Cancellation by attempt resolves an
+existing job under the same transaction and fence, including when no job ID
+was supplied.
+
 ## Inventory and publication
 
 The inventory is tools/ec1/contract-manifest.json. Its files list contains

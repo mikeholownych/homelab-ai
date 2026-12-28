@@ -1,0 +1,62 @@
+"""Offline HTTPS adapter for synthetic submissions. No listener or execution entry point."""
+import hashlib
+from http.server import BaseHTTPRequestHandler
+import json
+
+from canonical import canonical
+from provider import Denied
+from qualify import unique_object, reject_constant
+
+MAX_BODY = 2 * 1024 * 1024
+
+
+def decode_request(data):
+    if len(data) > MAX_BODY:
+        raise Denied("request_too_large", 413)
+    try:
+        obj = json.loads(data.decode("utf-8"), object_pairs_hook=unique_object, parse_constant=reject_constant)
+        canonical(obj)
+        return obj
+    except (ValueError, UnicodeError, RecursionError) as exc:
+        raise Denied("invalid_request", 400) from exc
+
+
+def handler_for(provider, identities, admission_context):
+    """Bind peer certificate SHA-256 to controller-owned identity and admission policy."""
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_args):
+            pass
+
+        def do_POST(self):
+            try:
+                cert = self.connection.getpeercert(binary_form=True)
+                principal = identities.get(hashlib.sha256(cert).hexdigest()) if cert else None
+                if principal is None:
+                    raise Denied("unauthorized_request", 403)
+                if self.path != "/ec1/submit_job":
+                    raise Denied("unsupported_operation", 404)
+                if self.headers.get("Transfer-Encoding") or self.headers.get_content_type() != "application/json":
+                    raise Denied("invalid_request", 400)
+                lengths = self.headers.get_all("Content-Length", [])
+                if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit():
+                    raise Denied("invalid_request", 400)
+                length = int(lengths[0])
+                if length > MAX_BODY:
+                    raise Denied("request_too_large", 413)
+                data = self.rfile.read(length)
+                if len(data) != length:
+                    raise Denied("invalid_request", 400)
+                request = decode_request(data)
+                row, cached = provider.submit(principal, request, **admission_context)
+                status, response = 200, {"job_id": row["id"], "state": row["state"], "cached": cached}
+            except Denied as exc:
+                status, response = exc.status, {"failure_class": exc.reason}
+            except (TypeError, KeyError, ValueError):
+                status, response = 400, {"failure_class": "invalid_request"}
+            body = json.dumps(response, separators=(",", ":")).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+    return Handler

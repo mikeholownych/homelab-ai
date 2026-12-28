@@ -14,7 +14,8 @@ import secrets
 import sqlite3
 
 from canonical import canonical, content_digest, manifest_digest, receipt_preimage, request_digest
-from qualify import validate_request
+from qualify import FORMAT, schema, validate_request
+from jsonschema import Draft202012Validator
 
 MAX_ARTIFACT = 1048576
 MAX_LEASE = 3600
@@ -132,6 +133,8 @@ class Provider:
             old = db.execute("SELECT * FROM grants WHERE id=?", (grant_id,)).fetchone()
             if old and old["owner"] != principal.owner():
                 raise Denied("unauthorized_request", 403)
+            if old and old["consumed"]:
+                raise Denied("replayed_lease", 409)
             epoch = old["epoch"] + 1 if old else 1
             token = secrets.token_hex(32)
             db.execute("INSERT OR REPLACE INTO grants VALUES (?,?,?,?,?,0,?)",
@@ -245,9 +248,18 @@ class Provider:
                     or not hmac.compare_digest(grant["token"], fence["fencing_token"])
                     or json.loads(grant["binding"])["attempt"] != attempt or self.clock() >= grant["expires"]):
                 raise Denied("stale_lease_epoch", 409)
+            if job is None:
+                matches = db.execute("SELECT id FROM jobs WHERE owner=? AND attempt=?",
+                                     (principal.owner(), attempt)).fetchall()
+                if len(matches) > 1:
+                    raise Denied("identity_mismatch", 409)
+                if matches:
+                    job = matches[0]["id"]
             if job:
                 row = self._job(db, principal, job)
-                if row["attempt"] != attempt or row["grant_id"] != fence["lease_id"]:
+                if (row["attempt"] != attempt or row["grant_id"] != fence["lease_id"]
+                        or row["epoch"] != fence["lease_epoch"]
+                        or not hmac.compare_digest(row["token"], fence["fencing_token"])):
                     raise Denied("identity_mismatch", 409)
                 if row["state"] in {"completed", "failed", "cancelled", "effects_unknown"}:
                     return row["state"]
@@ -319,12 +331,28 @@ class ReceiptTrust:
     revoked: bool = False
 
 
-def verify_receipt(receipt, trusted_keys, principal, job):
+def verify_receipt(receipt, trusted_keys, principal, job, expected):
+    """Verify against trusted admission context, never values taken from the receipt."""
     try:
+        receipt_schema = {"$ref": "#/definitions/receipt",
+                          "definitions": schema("responses")["definitions"]}
+        if not Draft202012Validator(receipt_schema, format_checker=FORMAT).is_valid(receipt):
+            return False
+        required_context = {"operation", "profile", "candidate_manifest_digest",
+                            "lease_id", "fencing_token", "limits"}
+        if set(expected) != required_context or any(receipt[k] != expected[k] for k in required_context):
+            return False
+        if receipt["protocol_version"] != "1.0.0":
+            return False
         if receipt["signature_algorithm"] != "Ed25519":
             return False
         trust = trusted_keys[receipt["signature_key_id"]]
         issued = datetime.fromisoformat(receipt["issued_at"].replace("Z", "+00:00"))
+        started, completed, observed = (
+            datetime.fromisoformat(receipt[k].replace("Z", "+00:00"))
+            for k in ("started_at", "completed_at", "observed_at"))
+        if not started <= completed <= observed <= issued:
+            return False
         if (issued.tzinfo is None or trust.revoked or receipt["job_id"] != job
                 or (trust.tenant, trust.domain, trust.worker) != (principal.tenant, principal.domain, principal.worker)
                 or not trust.valid_from <= issued.timestamp() < trust.valid_until):

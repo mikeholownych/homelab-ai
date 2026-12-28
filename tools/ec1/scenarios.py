@@ -115,7 +115,9 @@ def execute(fixture):
                 signed = sign_receipt({k: vector[k] for k in RECEIPT_FIELDS}, key)
                 signed["job_id"] += "-tampered"
                 trust = ReceiptTrust(key.public_key(), who.tenant, who.domain, who.worker, 0, 4102444800)
-                if not verify_receipt(signed, {signed["signature_key_id"]: trust}, who, signed["job_id"]):
+                context = {k: vector[k] for k in ("operation", "profile", "candidate_manifest_digest",
+                                                  "lease_id", "fencing_token", "limits")}
+                if not verify_receipt(signed, {signed["signature_key_id"]: trust}, who, signed["job_id"], context):
                     raise Denied("receipt_tamper", 409)
                 return {"status": "accepted"}
             raise ValueError("unknown behavioral scenario: " + category)
