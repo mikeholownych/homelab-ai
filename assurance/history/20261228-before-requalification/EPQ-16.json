@@ -1,0 +1,166 @@
+{
+  "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
+  "claim": "A machine-verifiable assurance case records release-bound claims, detects stale evidence, and refuses release unless all claims are verified.",
+  "claim_id": "EPQ-16",
+  "config_digest": "fa2111a29d4d100f20886449fbcee6130d036f304077ccde5656e65d07644aa0",
+  "engine_digests": {
+    "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
+    "llama.cpp-sycl": "6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9",
+    "strata": "bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915"
+  },
+  "evidence": [
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-16-E01",
+      "path": "schemas/assurance-case-record.schema.json",
+      "scope": "source",
+      "sha256": "760e7f0823adeff8147f50413c3f37aaf260641892cbdd589b3243b08d3279a3"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-16-E02",
+      "path": "schemas/assurance-tracker.schema.json",
+      "scope": "source",
+      "sha256": "378e3628c995f77109484c6f1adcffc110458eb920ceadadf9b758b69b423d99"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-16-E03",
+      "path": "spec/aihost-system.spec.yml",
+      "scope": "source",
+      "sha256": "d2e6b495a7e2d47da4b4803890fb706015d0d06c72abe6e4be5a9d47356c61f5"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-16-E04",
+      "path": "evidence/releases/aihost-release-sha256-dfef999bfbcb6c58072cf887cd5a766936d120df259266193e7f7e91e8fca428/release-manifest.json",
+      "scope": "independent-review",
+      "sha256": "ef4db8840c354fd4e39d3378f7c98fbb9f9900eac3b4928773bd16e21ebf0be5"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-16-E05",
+      "path": "scripts/assurance_case.py",
+      "scope": "source",
+      "sha256": "ee8d2e1c1e81a57a9a7ddeae2adbd2d149ef998849174e22495f1b8a601be163"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-16-E06",
+      "path": "assurance/EPQ-1.0-tracker.json",
+      "scope": "source",
+      "sha256": "40fe88b166d3111472c91a49f2da424891f86a67725996de86e68dc2723231ca"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-16-E07",
+      "path": "docs/assurance/EPQ-1.0-tracker.md",
+      "scope": "source",
+      "sha256": "3e69f6f7204ccded6ba623d1d37b94f864eb09d118b17251fbe85c7d6f3d0074"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-16-E08",
+      "path": "assurance/evidence/release-verifier-output.json",
+      "scope": "ci",
+      "sha256": "58a045c69d178703deb6f89c5e2ab24b53d6083c405122468b19c9d410e7da6e"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-16-E09",
+      "path": "tests/test_assurance_case.py",
+      "scope": "local-test",
+      "sha256": "d96ad9736816e41865efccc1804f8ee86d967b6670e7d551f664792275d46179"
+    }
+  ],
+  "evidence_digest": "ba97faa666546f307b2795bcc2d529af4f487be0ff1d4ceda31bbc8ccce54766",
+  "model_digests": {
+    "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
+    "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
+    "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
+  },
+  "notes": "Release-bound VERIFIED after 2026-12-19 Loom 55 GiB envelope and vllm-top update; the L3 acceptance gate is satisfied by the listed current evidence. No blockers remain.",
+  "release": {
+    "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
+    "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
+    "system_spec_digest": "22b85af95f5359be3ab316aadebc99555b60c582973cdc9f7a212a1cca2a5dfd",
+    "version": "2026-12-19.1"
+  },
+  "requalification_triggers": [
+    {
+      "condition": "release manifest digest or source commit changes",
+      "paths": [
+        "evidence/releases",
+        "spec/aihost-system.spec.yml"
+      ],
+      "type": "release_change"
+    },
+    {
+      "condition": "authoritative system spec or production host config changes",
+      "paths": [
+        "spec/aihost-system.spec.yml",
+        "inventory/production/host_vars"
+      ],
+      "type": "config_change"
+    },
+    {
+      "condition": "active engine runtime digest changes",
+      "paths": [
+        "roles/llama_cpp_sycl",
+        "roles/strata_worker",
+        "roles/hrx_loom"
+      ],
+      "type": "engine_change"
+    },
+    {
+      "condition": "active model artifact digest changes",
+      "paths": [
+        "roles/model_registry",
+        "roles/strata_worker/files"
+      ],
+      "type": "model_change"
+    },
+    {
+      "condition": "drift check reports divergence on any production host",
+      "paths": [
+        "playbooks/drift-check.yml"
+      ],
+      "type": "drift_detected"
+    },
+    {
+      "condition": "evidence age exceeds 90 days",
+      "max_age_days": 90,
+      "type": "time_expiry"
+    },
+    {
+      "condition": "EPQ-16 assurance scope path changed",
+      "invalidates": [
+        "EPQ-16"
+      ],
+      "paths": [
+        "assurance/records",
+        "docs/assurance"
+      ],
+      "type": "config_change"
+    }
+  ],
+  "schema_version": "1.0.0",
+  "state": "VERIFIED",
+  "verification": {
+    "executed_at": "2026-12-22T00:00:00Z",
+    "exit_code": 0,
+    "independent": true,
+    "verification_digest": "41070925104b04c0c95bf96471ffa6b48c24b432cb0c5aaedbbb3a8533af5a31",
+    "verifier": "make epq"
+  },
+  "work_package": "EPQ-16"
+}

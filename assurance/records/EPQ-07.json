@@ -58,12 +58,12 @@
       "sha256": "a5841e77e8cf47a48d7f10eb7b14c7c073bd64d9de23409be936c6aa59aa5ad5"
     },
     {
-      "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave4-evidence-bound",
+      "collected_at": "2026-12-28T14:34:01Z",
+      "collector": "offline-source-requalification",
       "evidence_id": "EPQ-07-E07",
       "path": "tests/test_release_manifest.py",
       "scope": "local-test",
-      "sha256": "a062609e3c46b248e7d1171568d51709b212b22148f773776dc3ae340d67a434"
+      "sha256": "71b7aab725c1043ff8b6e7eb5bb42464847fb0d7239067ed427fa8e4cfb93313"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -96,15 +96,24 @@
       "path": "assurance/evidence/epq07-installed-artifact-attestation.json",
       "scope": "live-probe",
       "sha256": "867f4b305cbf0873510c350a98f057b8e9a926541fbae1ce59c1425fc6a1e0dc"
+    },
+    {
+      "collected_at": "2026-12-28T14:34:01Z",
+      "collector": "offline-source-requalification",
+      "evidence_id": "EPQ-07-OFFLINE-20261228",
+      "path": "assurance/evidence/epq-20261228-offline-source-checks.json",
+      "scope": "local-test",
+      "sha256": "7806d904c2a62f2314aac1917fe2fcae02d6d54e5761cb7e7b09255c002b702d"
     }
   ],
-  "evidence_digest": "9ac3493c75b19a92b3bdd11516831651fc8687ad56f64b95c8acee264966ef97",
+  "evidence_digest": "25112ec1e4ff0c71aa79af5fbde021d83ee9cf947de8d1f3c76fc9d0df5c4729",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "Release-bound VERIFIED after 2026-12-19 Loom 55 GiB envelope and vllm-top update; the L3 acceptance gate is satisfied by the listed current evidence. No blockers remain.",
+  "notes": "BLOCKERS: independent review of changed evidence and exact source revision; current hosted CI and claim-specific independent evidence required. Historical live and installed evidence remains historical. Source changes were checked offline only. Original record preserved in assurance/history/20261228-before-requalification.",
+  "previous_record_digest": "57cf2eb9076d9c84e7122fafd17970d01872b5392e28defc6083cb0fd88a5942",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
@@ -171,13 +180,13 @@
     }
   ],
   "schema_version": "1.0.0",
-  "state": "VERIFIED",
+  "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-22T00:00:00Z",
+    "executed_at": "2026-12-28T14:34:01Z",
     "exit_code": 0,
-    "independent": true,
-    "verification_digest": "78429e93f2079d36f7439b1957c73fb23d8eda4787330fe9047d6c1e0d192cc9",
-    "verifier": "make epq"
+    "independent": false,
+    "verification_digest": "9c3a4ac18ce56d1f98317e75604b6dfa8e0ed4d4290b46891739a4aada3e21e9",
+    "verifier": "offline source checks in assurance/evidence/epq-20261228-offline-source-checks.json"
   },
   "work_package": "EPQ-07"
 }

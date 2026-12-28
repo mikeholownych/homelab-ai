@@ -1,0 +1,137 @@
+{
+  "source_revision": "c3569d171b580210169ac740a74ddb5e4d7a1e4e",
+  "started_at": "2026-12-28T14:29:56Z",
+  "scope": "offline source checks only; no live or independent review",
+  "checks": [
+    {
+      "command": [
+        ".venv/bin/python",
+        "scripts/release-bundle.py",
+        "verify-bundle",
+        "--bundle",
+        "evidence/releases/aihost-release-sha256-dfef999bfbcb6c58072cf887cd5a766936d120df259266193e7f7e91e8fca428"
+      ],
+      "exit_code": 0,
+      "output_sha256": "439652ecc866abc40fd423ccb7d2784cc442a702f18fa23bd62aa42d20b3897e",
+      "output": "verify-bundle: OK\n",
+      "executed_at": "2026-12-28T14:29:57Z"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "scripts/release-bundle.py",
+        "verify-release-pin",
+        "--bundle",
+        "evidence/releases/aihost-release-sha256-dfef999bfbcb6c58072cf887cd5a766936d120df259266193e7f7e91e8fca428"
+      ],
+      "exit_code": 0,
+      "output_sha256": "956a77d6789c3974ad8be2125c9cbfa53342e21242608aaa40f57a99eb6feecb",
+      "output": "verify-release-pin: OK\n",
+      "executed_at": "2026-12-28T14:29:58Z"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "scripts/verify-release-manifest.py"
+      ],
+      "exit_code": 1,
+      "output_sha256": "f42795db30adb65659959cbe52d536df6bb054dfb8e07c6a7c0bbb9a05f932af",
+      "output": "assurance verification failed\n",
+      "executed_at": "2026-12-28T14:30:00Z"
+    },
+    {
+      "command": [
+        ".venv/bin/pytest",
+        "tests/test_release_manifest.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output_sha256": "53ff763bc1be6190f9215ed04ec531dc1fc34c5f6e30a0aad35376672222b30e",
+      "output": "...............                                                          [100%]\n15 passed in 39.37s\n",
+      "executed_at": "2026-12-28T14:30:40Z"
+    },
+    {
+      "command": [
+        ".venv/bin/pytest",
+        "tests/test_model_registry_contract.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output_sha256": "64065f88cf10fdd3867269751f5a93e8623573f22b3d81cf286b181bc3f4153b",
+      "output": "............................                                             [100%]\n28 passed in 17.38s\n",
+      "executed_at": "2026-12-28T14:30:59Z"
+    },
+    {
+      "command": [
+        ".venv/bin/pytest",
+        "tests/test_observability_as_code.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output_sha256": "b1124bebf22ac1fb30eadbca7ed3f03decd4d6af91b0319ea73326b7c835a26a",
+      "output": "..............................                                           [100%]\n30 passed in 52.73s\n",
+      "executed_at": "2026-12-28T14:31:52Z"
+    },
+    {
+      "command": [
+        ".venv/bin/pytest",
+        "tests/test_scheduling_contract.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output_sha256": "377a93475ed0b8ec0b875abb7e235e2649cfc20e7bbee0d9a338bb9cedbaee0b",
+      "output": "..........                                                               [100%]\n10 passed in 0.44s\n",
+      "executed_at": "2026-12-28T14:31:53Z"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "scripts/system_spec.py",
+        "validate"
+      ],
+      "exit_code": 0,
+      "output_sha256": "12ca74086bb12b155a06bf138e5c804ccf9d9a7826eb350fe4f067578588f832",
+      "output": "validate: OK\n",
+      "executed_at": "2026-12-28T14:31:54Z"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "scripts/system_spec.py",
+        "diff-inventory"
+      ],
+      "exit_code": 0,
+      "output_sha256": "11582927ac2212e8264c8ed8596a6746693d37cc92b0c4cbeb41872851490c0b",
+      "output": "diff-inventory: OK\n",
+      "executed_at": "2026-12-28T14:31:55Z"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-O",
+        "tools/ec1/qualify.py"
+      ],
+      "exit_code": 0,
+      "output_sha256": "b699cd02561793be50cb2c677a5857c6c91f102340be5a7dcf4b4ee384a1de47",
+      "output": "16 mapped requests and canonical vectors passed\n",
+      "executed_at": "2026-12-28T14:31:56Z"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-O",
+        "tools/ec1/manifest.py",
+        "--check"
+      ],
+      "exit_code": 0,
+      "output_sha256": "b522e5a11da13483da4851b7f6fe0a1d41fde381bde426e424fa0e4cccaa7795",
+      "output": "sha256:edf5797b8583e8631e8ade2ec2b718ebf991b3754de1b1451fa284c828cab6f2\n",
+      "executed_at": "2026-12-28T14:31:57Z"
+    }
+  ],
+  "finished_at": "2026-12-28T14:31:57Z"
+}

@@ -3,7 +3,7 @@
   "generated_at": "2026-12-18T00:00:00Z",
   "release_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
-  "satisfied": 16,
+  "satisfied": 10,
   "schema_version": "1.0.0",
   "system_spec_digest": "22b85af95f5359be3ab316aadebc99555b60c582973cdc9f7a212a1cca2a5dfd",
   "total": 16,
@@ -17,12 +17,15 @@
       "state": "VERIFIED"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "independent review of changed evidence and exact source revision",
+        "current hosted CI and claim-specific independent evidence required. Historical live and installed evidence remains historical. Source changes were checked offline only. Original record preserved in assurance/history/20261228-before-requalification."
+      ],
       "claim_ids": [
         "EPQ-02"
       ],
       "epq_id": "EPQ-02",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
       "blockers": [],
@@ -41,12 +44,15 @@
       "state": "VERIFIED"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "independent review of changed evidence and exact source revision",
+        "current hosted CI and claim-specific independent evidence required. Historical live and installed evidence remains historical. Source changes were checked offline only. Original record preserved in assurance/history/20261228-before-requalification."
+      ],
       "claim_ids": [
         "EPQ-05"
       ],
       "epq_id": "EPQ-05",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
       "blockers": [],
@@ -57,12 +63,15 @@
       "state": "VERIFIED"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "independent review of changed evidence and exact source revision",
+        "current hosted CI and claim-specific independent evidence required. Historical live and installed evidence remains historical. Source changes were checked offline only. Original record preserved in assurance/history/20261228-before-requalification."
+      ],
       "claim_ids": [
         "EPQ-07"
       ],
       "epq_id": "EPQ-07",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
       "blockers": [],
@@ -81,12 +90,15 @@
       "state": "VERIFIED"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "independent review of changed evidence and exact source revision",
+        "current hosted CI and claim-specific independent evidence required. Historical live and installed evidence remains historical. Source changes were checked offline only. Original record preserved in assurance/history/20261228-before-requalification."
+      ],
       "claim_ids": [
         "EPQ-10"
       ],
       "epq_id": "EPQ-10",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
       "blockers": [],
@@ -105,12 +117,15 @@
       "state": "VERIFIED"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "independent review of changed evidence and exact source revision",
+        "current hosted CI and claim-specific independent evidence required. Historical live and installed evidence remains historical. Source changes were checked offline only. Original record preserved in assurance/history/20261228-before-requalification."
+      ],
       "claim_ids": [
         "EPQ-13"
       ],
       "epq_id": "EPQ-13",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
       "blockers": [],
@@ -129,12 +144,15 @@
       "state": "VERIFIED"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "independent review of regenerated tracker and changed source evidence",
+        "current hosted acceptance required. Historical record preserved in assurance/history/20261228-before-requalification."
+      ],
       "claim_ids": [
         "EPQ-16"
       ],
       "epq_id": "EPQ-16",
-      "state": "VERIFIED"
+      "state": "STALE"
     }
   ]
 }

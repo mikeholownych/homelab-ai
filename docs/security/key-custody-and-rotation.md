@@ -7,7 +7,7 @@ compliance to be recorded for EPQ-05. Production Vault is not modified by this p
 ## Release signing key custody
 
 The committed public anchor is `trust/release-signing.pub`. Its fingerprint
-is `sha256:e8f58a3b91e676081ea981d49ab23874553bbfa99cf7f3168ec62d81ff0403f8`.
+is `sha256:c4c01de9920b2a02870be93b8eab46f75d907d1190a605195531aa2018f9b003`.
 The operator alone controls the private key. Engineering agents and routine CI
 must never access, generate, replace, or rotate it. Qualification is read-only
 with respect to published bundles, public trust, and production pins.
