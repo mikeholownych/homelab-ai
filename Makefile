@@ -53,6 +53,7 @@ PLAYBOOKS := \
 .PHONY: bootstrap-tools lint lint-python lint-shell syntax test check tuning-smoke tuning-idempotency idempotency quality epq ci-local
 
 bootstrap-tools:
+	$(PYTHON_BIN) -m tools.ada.incident_guard
 	$(PYTHON_BIN) -m venv $(VENV_DIR)
 	$(PIP) install --require-hashes -r requirements.txt -r requirements-quality.lock
 	$(ANSIBLE_GALAXY) collection install --no-cache -r requirements.yml
@@ -209,3 +210,18 @@ install-hooks:
 canary-image: export CANARY_IMAGE := $(value IMAGE)
 canary-image:
 	@scripts/canary-worker-image "$$CANARY_IMAGE"
+
+# ADA requires independently supplied policy pins and local artifacts.
+.PHONY: deps-verify deps-install-offline deps-audit deps-qualify
+ADA_ARGS ?=
+deps-verify:
+	$(VENV_PYTHON) -m tools.ada verify $(ADA_ARGS)
+
+deps-install-offline:
+	$(VENV_PYTHON) -m tools.ada install --venv-dir "$(notdir $(VENV_DIR))" $(ADA_ARGS)
+
+deps-audit:
+	$(VENV_PYTHON) -m tools.ada sbom $(ADA_ARGS)
+
+deps-qualify:
+	$(VENV_PYTHON) -m tools.ada.qualify_mutations $(ADA_ARGS)

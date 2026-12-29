@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:homelab-ai:ada:policy:1",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "epoch": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "approval_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 16384
+    },
+    "allowed_sources": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 16384
+      },
+      "uniqueItems": true
+    },
+    "unsigned_digests": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "not": {
+          "const": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "uniqueItems": true
+    },
+    "revoked_artifacts": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "not": {
+          "const": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "uniqueItems": true
+    },
+    "revoked_keys": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "not": {
+          "const": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "uniqueItems": true
+    },
+    "publisher_keys": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "not": {
+          "const": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 16384
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "epoch",
+    "approval_key",
+    "allowed_sources",
+    "unsigned_digests",
+    "revoked_artifacts",
+    "revoked_keys",
+    "publisher_keys"
+  ],
+  "additionalProperties": false
+}

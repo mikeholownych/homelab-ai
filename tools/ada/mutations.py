@@ -1,0 +1,51 @@
+"""ADA extensions for the repository's critical mutation harness."""
+import sys
+
+
+def register(registry):
+    cases = [
+        ("01", 'validate_document("manifest", manifest)', 'pass', "verifier_boundary[schema]", "SCHEMA"),
+        ("02", 'digest(canonical(lock)) == manifest["lock_sha256"]', 'True', "verifier_boundary[lock]", "LOCK"),
+        ("03", 'approval["manifest_sha256"] == digest(canonical(manifest))', 'True', "verifier_boundary[approval]", "APPROVAL"),
+        ("04", 'verify_signature(policy["approval_key"], canonical(approval), signature)', 'pass', "verifier_boundary[signature]", "SIGNATURE"),
+        ("05", 'check(digest(data) == item["sha256"], "artifact digest")', 'pass', "verifier_boundary[digest]", "DIGEST"),
+        ("06", 'check(len(data) == item["size"], "artifact size")', 'pass', "verifier_boundary[size]", "SIZE"),
+        ("07", 'check(info["namespace"] + "." + info["name"] == name, "collection identity")', 'pass', "verifier_boundary[identity]", "IDENTITY"),
+        ("08", 'check(set(deps) == set(a["dependencies"]), "dependency metadata mismatch")', 'pass', "verifier_boundary[transitive]", "TRANSITIVE"),
+        ("09", 'check(Version(by_id[dep]["version"]) in SpecifierSet(spec), "dependency version")', 'pass', "verifier_boundary[version]", "VERSION"),
+        ("10", 'check(a["source"] in policy["allowed_sources"], "unauthorized source")', 'pass', "verifier_boundary[source]", "SOURCE"),
+        ("11", 'verify_signature(policy["publisher_keys"][key], data, a["publisher_signature"])', 'pass', "verifier_boundary[publisher]", "PUBLISHER"),
+        ("12", 'check(digest(policy["publisher_keys"][key].encode()) == key, "publisher key fingerprint")', 'pass', "verifier_boundary[publisher-key]", "PUBLISHER_KEY"),
+        ("13", 'check(a["sha256"] not in policy["revoked_artifacts"], "revoked artifact")', 'pass', "verifier_boundary[revoked]", "REVOKED"),
+        ("14", 'check(approval["key_id"] == key_id and key_id not in policy["revoked_keys"], "revoked or wrong approval key")', 'check(approval["key_id"] == key_id, "revoked or wrong approval key")', "verifier_boundary[revoked-key]", "REVOKED_KEY"),
+        ("15", '(time.time() if now is None else now) < approval["expires"]', 'True', "verifier_boundary[expiry]", "EXPIRY"),
+        ("16", 'all(p not in ("", ".", "..") for p in parts)', 'all(p not in ("", ".") for p in parts)', "verifier_boundary[path]", "PATH"),
+        ("17", 'check(not member.issym(), "unsafe archive symlink")', 'pass', "verifier_boundary[symlink]", "SYMLINK"),
+        ("18", 'check(len(folded) < MAX_MEMBERS and path.casefold() not in folded, "archive duplicate or count")', 'check(path.casefold() not in folded, "archive duplicate or count")', "verifier_boundary[count]", "COUNT"),
+        ("19", '"--unshare-all"', '"--unshare-all", "--share-net"', "network_namespace", "NETWORK"),
+        ("20", '"ANSIBLE_COLLECTIONS_SCAN_SYS_PATH": "false",', '"ANSIBLE_COLLECTIONS_SCAN_SYS_PATH": "true",', "ambient_collection_shadow", "AMBIENT_SHADOW"),
+        ("21", 'sandbox([python, "-I", "-m", "pip", "--isolated", "check"], stage)', 'rename_noreplace(stage, destination)\n        sandbox([python, "-I", "-m", "pip", "--isolated", "check"], stage)', "install_boundary[partial]", "PARTIAL_PUBLICATION"),
+        ("22", 'data = artifact_bytes(source, item)', 'data = bounded_read(source, item["size"])', "cas_integrity", "CAS_DIGEST"),
+        ("23", 'artifact_bytes(target, item)', 'pass', "existing_cas_cannot_be_replaced", "CAS_REPLACEMENT"),
+        ("24", 'check(normalized.get(a["name"]) == a["version"], "installed wheel mismatch")', 'pass', "install_boundary[installed]", "INSTALLED"),
+        ("25", 'check(not git("status", "--porcelain", "--untracked-files=normal"), "dirty source")', 'pass', "dirty_revision", "SOURCE_REVISION"),
+        ("26", 'check(evidence["manifest_sha256"] == digest(canonical(manifest))', 'check(True', "evidence_binding", "EVIDENCE_BINDING"),
+        ("27", 'identity = verify_bundle(stage, manifest, policy, approval, signature, policy_pin)', 'identity = digest(canonical(manifest))', "restore_revoked", "RESTORE_REVOKED"),
+        ("28", 'venv = stage / venv_dir', 'venv = stage / "venv"', "install_boundary[venv]", "VENV"),
+        ("29", 'check(any(a["id"] == "wheel:ansible-core" for a in artifacts), "missing ansible-core")', 'pass', "install_boundary[missing-core]", "MISSING_CORE"),
+        ("30", 'check(expected <= actual, "missing artifact")', 'if not expected <= actual:\n        return {}', "verifier_boundary[missing]", "MISSING"),
+        ("31", 'check(not member.islnk(), "unsafe archive hardlink")', 'pass', "verifier_boundary[hardlink]", "HARDLINK"),
+    ]
+    for number, old, new, node, invariant in cases:
+        identity = "ADA-M" + number
+        registry[identity] = {
+            "description": "ADA enforcement " + invariant,
+            "target_file": "tools/ada/assurance.py",
+            "mutation_type": "replace_exact",
+            "mutation_value": {"old": old, "new": new},
+            "test_command": [sys.executable, "-m", "pytest",
+                             "tests/unit/test_ada_boundaries.py::test_" + node, "-q", "--tb=short"],
+            "invariant_marker": "ADA_" + invariant,
+            "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+            "expected_exit_code": 1,
+        }

@@ -1,0 +1,198 @@
+# ADA-1 dependency assurance
+
+## Decision and scope
+
+Use a reviewed, digest-addressed filesystem store and an independently pinned
+policy with detached Ed25519 approval. Keep acquisition, assessment, approval,
+installation and release authorization separate. The existing EPQ key remains
+solely a release-signing authority. No production dependency authority has been
+initialized by this work. The verifier accepts a policy pin supplied through an
+independent trusted channel. An owner must provision and protect that channel,
+its current epoch and the approval authority before production use.
+
+The filesystem store is appropriate for small collection and wheel sets on
+controller-owned storage. Repository-managed metadata is reviewable while
+third-party bytes remain outside Git. A content-addressed remote store can
+replace the filesystem transport later. Automation Hub provides managed
+collection distribution and signing but adds service, credential, backup and
+availability obligations. A general artifact server has similar operational
+cost and still needs independent promotion policy. A mutable cache or Galaxy
+alone cannot establish authorization. Existing pip hash locks remain useful
+for Python but do not cover collection provenance or revocation. No service is
+provisioned by this change.
+
+## Inventory and boundaries
+
+* `requirements.yml` declares direct collections; collection archive
+  `MANIFEST.json` supplies dependency constraints and `FILES.json` binds file
+  hashes. Inventory closure must be checked against the actual archives.
+* `requirements.in` and `requirements.txt` cover the controller Python
+  environment. `requirements-quality.lock` covers lint/test tooling and
+  `requirements-gateway-test.lock` covers gateway tests. Their hashes require
+  platform-specific compatible wheels. Python bootstrap and bundled pip are
+  part of the qualified controller image.
+* Role-local locks under `roles/hrx_loom/files`, `roles/pytorch_xpu/files`,
+  and `roles/orchestrator_gateway/files` govern separate managed runtime
+  environments. They are inventoried here and remain governed by their role
+  installation and release policies. They are not included in a controller
+  bundle. `vllm-top/Cargo.lock` is a separate Rust build dependency lock.
+* The Makefile, quality and fast-gate workflows, baseline Dockerfiles and
+  role tasks are acquisition boundaries. CI also obtains Actions, runner
+  images, Ubuntu packages and Prometheus. Container base images, OS packages,
+  system libraries, kernel namespaces, OpenSSL, Git, Python/ensurepip and
+  Bubblewrap require independently qualified images. ADA does not establish
+  their provenance or promise air-gapped checkout or runner provisioning.
+* The production lock, approved inventory and trusted artifact bytes are
+  not yet supplied. Synthetic fixtures establish mechanisms only. Inventory
+  completeness for the actual controller and target platform remains blocked
+  until the owner selects and approves a complete closure.
+
+## Normative format
+
+Schemas in `schemas/ada/` use Draft 2020-12 and prohibit unexpected fields.
+Documents reject duplicate keys and use deterministic UTF-8 JSON with ASCII
+object keys, sorted keys, compact separators, and bounded integers. Floats are
+unsupported. This is ADA canonical encoding and is not advertised as general
+RFC 8785. The lock contains exact identities, versions, direct flags,
+dependency IDs, filenames, sizes, hashes, source, license, platform and
+authenticity disposition. The manifest binds the lock digest. Policy pins
+bind the allowed sources, reviewed unsigned hashes, publisher keys, revocations
+and epoch. A detached Ed25519 signature covers the canonical approval document,
+which binds the manifest, policy, epoch and expiry. The policy pin must be
+obtained independently of the bundle. A digest proves byte equality only.
+Publisher verification is meaningful only with independently trusted keys.
+Reviewed unsigned artifacts are installable only when explicitly enumerated in
+the independently authorized policy; no default unsigned exception exists.
+
+The verifier checks schema and graph semantics, source authorization,
+revocation, expiry, file sizes and hashes, collection identity and metadata,
+wheel tags and dependencies, publisher signatures when claimed, and complete
+artifact inventory. Unsupported dependency forms fail closed. The manifest
+never grants its own authority. The policy channel must enforce monotonic
+current epochs and revocation distribution; a caller supplying an old
+trusted pin can replay an old policy until expiry. Production deployment
+requires an independently controlled current-pin distribution mechanism.
+
+## Lifecycle and threats
+
+Acquisition enters isolated quarantine. Capture upstream identity, source,
+timestamp, tool versions, exact bytes, license, signature status and advisory
+snapshot. Review dependency closure, integrity, publisher evidence and risk
+before an independent authority signs approval. Only then publish verified
+bytes. Record revocation by exact digest or signer and issue a new policy pin;
+re-evaluate every dependent bundle. Retire or quarantine affected installations
+and preserve forensic records. Backup artifact bytes, policy history and
+approval evidence separately. Restore into quarantine and verify against the
+current independently supplied policy. Never restore authority from an old
+backup alone.
+
+| Threat | Control and limit |
+| --- | --- |
+| Compromised Galaxy, publisher or mirror | Quarantine and independent approval; verified publisher signatures where available. A compromised trusted publisher can still publish malicious content. |
+| Namespace confusion, mutable references, downgrade | Exact identity, version, source, dependency graph and policy pin. Updates require review. |
+| Replacement, poisoned cache, replay | Byte lengths and SHA-256, immutable content-addressed publication, current policy and revocation. External pin freshness is essential. |
+| Malicious manifest or signer | Independent policy pin and Ed25519 approval; untrusted embedded keys cannot authorize. Compromised approval authority requires revocation and independent recovery. |
+| Traversal, links, special files, bombs | Bounded archive inspection, safe paths, type and member limits, metadata checks before installation. Wheels and collections still contain executable code requiring review. |
+| Shadowing, hidden network acquisition | Isolated staging, explicit collection path, system path scanning disabled, hash-locked local pip and Bubblewrap network namespace. |
+| TOCTOU, concurrent promotion, interruption | Verify bytes before atomic publication, no replacement of existing identities, new generation published only after verification. Controller-owned directories and OS integrity remain prerequisites. |
+| Evidence fabrication, compromised CI | Revision-bound evidence and independently pinned policy; evidence is not release authorization. Protect workflows, tooling, authority pins and approvals with externally enforced review. |
+| Backup of revoked bytes | Historical retention is separate from eligibility; restoration rechecks current policy. |
+
+## Installation and recovery
+
+Use `python -m tools.ada verify`, `install`, `publish`, `restore` or
+`sbom` with explicit paths and the independently obtained `--policy-pin`.
+See `python -m tools.ada --help`. Supply a new destination on the same
+filesystem for atomic installation. Installation requires Linux Bubblewrap
+and user namespaces, a qualified Python interpreter with jsonschema and
+packaging, OpenSSL and Git. Run from a clean committed tree. The installer
+never selects an existing environment as active. Operators select a verified
+generation through a separately authorized controller change. On failure retain
+the old generation, inspect the error and remove only abandoned staging after
+checking ownership. Never substitute system or home collections.
+
+During a seven-day Galaxy outage, verified, unrevoked locally available
+bundles can be verified and installed without Galaxy. Existing tests and
+syntax checks can run using the resulting environment if their other
+prerequisites are present. Missing bundles, new dependency acquisition and
+legacy bootstrap remain blocked. After restoration, review upstream security
+advisories and artifact guidance first. Acquire only with explicit authorization
+into quarantine, compare same-version bytes against historical records, and
+obtain independent approval before promotion. Availability alone grants no trust.
+The legacy guard remains closed until a reviewed policy change.
+
+## CI, assurance and operational limits
+
+Existing EPQ release authorization remains unchanged. ADA evidence records
+source revision, manifest, policy and inventory digests and invocation identity.
+It does not requalify an existing signed release. Map ADA to existing dependency
+and source-integrity claims only after actual evidence review. Preserve the
+reported 10/16 historical state. Full platform qualification and trusted
+production inventory are separate gates.
+
+CI bootstrap is deliberately blocked during containment. The offline test
+suite uses synthetic artifacts and ephemeral test keys only. The legacy
+Galaxy failure records on PR #68 remain historical. The dependency installer
+is not a fully air-gapped CI provisioner. Vulnerability intelligence is
+unavailable unless an independently dated advisory snapshot is supplied;
+SBOM output alone does not establish absence of vulnerabilities.
+
+## Acquisition and approval procedure
+
+1. Obtain owner authorization and confirm official restoration and advisory
+   guidance. Keep acquisition credentials outside Git and installation jobs.
+2. Resolve exact versions for the controller platform, download into quarantine,
+   record provenance and verify publisher signatures using independently
+   provisioned keys. Compare existing identity/version digests and escalate
+   changes as integrity incidents.
+3. Inspect archive contents, licenses and dependency constraints. Review
+   vulnerability intelligence with its timestamp and explicitly disposition
+   unavailable or stale intelligence.
+4. Submit candidate lock, manifest and evidence for independent review.
+   The separately authorized operator signs canonical approval bytes offline
+   using a dedicated dependency approval key. Do not copy the private key
+   into CI or reuse EPQ release authority. Publish the policy pin through an
+   independently protected channel.
+5. Verify and publish to the trusted content store. Record approval and
+   revocation history. Install only from a verified bundle into a new generation.
+
+Signing and production promotion remain blocked pending owner custody,
+backup/recovery and approval-channel decisions. Store encrypted key backups
+under operator control with tested recovery. On compromise revoke the signer,
+replace the protected policy pin through an authorized ceremony, assess all
+affected bundles, and retain historical evidence. No automatic rotation exists.
+
+## Research
+
+* [Ansible collection installation](https://docs.ansible.com/ansible/latest/collections_guide/collections_installing.html)
+* [Ansible collection verification](https://docs.ansible.com/ansible/latest/collections_guide/collections_verifying.html)
+* [pip secure installs](https://pip.pypa.io/en/stable/topics/secure-installs/)
+* [Galaxy incident](https://forum.ansible.com/t/galaxy-ansible-com-currently-down/47041)
+
+Ansible offline installation with dependency suppression is used only after
+independent metadata closure validation. Collection publisher signatures and
+Galaxy server signatures have distinct trust policies. Ansible verification
+alone does not establish authorization of locally built artifacts or Python
+wheel provenance.
+
+## Work packages and migration
+
+| Package | Boundary and acceptance |
+| --- | --- |
+| ADA-01/02 | Inventory, trust model and decision in this document |
+| ADA-03/04 | Strict lock, manifest and policy schemas; semantic graph validation |
+| ADA-05/06 | Atomic content store, bounded archive and signature inspection |
+| ADA-07/08/09 | Verified bundle publication, network-denied staging and installed inventory |
+| ADA-10/11 | Explicit operator acquisition, independent approval, revocation and restore |
+| ADA-12/13 | CycloneDX inventory and revision-bound evidence; CI incident guard and EPQ mapping |
+| ADA-14/15 | Behavioral mutations and independent review of exact revisions |
+| ADA-16 | Operator procedures, rollback and recovery |
+
+Migration starts with an independently qualified controller image and synthetic
+qualification. Acquire a real candidate only after authorization and incident
+resolution. Review and promote the first production bundle independently.
+Keep the previous qualified generation for rollback subject to current
+revocation policy. A failed install leaves it untouched. Repository protection
+must require independent reviews of trust pins, scripts and workflows and
+prevent self-approval; CODEOWNERS alone cannot enforce that. No protection
+settings or live controller configuration are changed here.
