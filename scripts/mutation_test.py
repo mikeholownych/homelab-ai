@@ -2952,6 +2952,13 @@ if (REPO_ROOT / "schemas/ec1/artifact-receipt.schema.json").exists():
     if not required_artifact_bounds <= set(CRITICAL_MUTATIONS):
         raise RuntimeError("Artifact reference critical mutations missing")
 
+def validate_ada_registry(registry, existing):
+    """Reject missing, unexpected, or conflicting ADA controls."""
+    required = {f"ADA-M{i:02d}" for i in range(1, 63)}
+    if set(registry) != required or set(registry) & set(existing):
+        raise RuntimeError("ADA critical mutation registry missing or conflicting")
+
+
 # Feature registries are mandatory whenever their production implementation exists.
 # A missing or truncated registry must fail closed in the shared CI gate.
 if (REPO_ROOT / "tools/ada/assurance.py").exists():
@@ -2960,9 +2967,7 @@ if (REPO_ROOT / "tools/ada/assurance.py").exists():
 
     ada_mutations: dict[str, Any] = {}
     register_ada_mutations(ada_mutations)
-    required_ada = {f"ADA-M{i:02d}" for i in range(1, 61)}
-    if set(ada_mutations) != required_ada or set(ada_mutations) & set(CRITICAL_MUTATIONS):
-        raise RuntimeError("ADA critical mutation registry missing or conflicting")
+    validate_ada_registry(ada_mutations, CRITICAL_MUTATIONS)
     CRITICAL_MUTATIONS.update(ada_mutations)
 
 
@@ -3002,6 +3007,21 @@ CRITICAL_MUTATIONS['REVIEW-advisory-readiness'] = {
     "invariant_marker": 'REVIEW_ADVISORY_READINESS',
     "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
 }
+
+CRITICAL_MUTATIONS["HARNESS-ada-registry"] = {
+    "description": "Reject incomplete ADA registry at integration",
+    "target_file": "scripts/mutation_test.py", "mutation_type": "replace_exact",
+    "mutation_value": {
+        "old": 'if set(registry) != required or set(registry) & set(existing):\n        raise RuntimeError("ADA critical mutation registry missing or conflicting")',
+        "new": 'if set(registry) - required or set(registry) & set(existing):\n        raise RuntimeError("ADA critical mutation registry missing or conflicting")' },
+    "test_command": [sys.executable, "-m", "pytest",
+                     "tests/unit/test_mutation_classifier.py::test_required_ada_registry_invariant",
+                     "-q", "--tb=short"],
+    "invariant_marker": "HARNESS_ADA_REGISTRY",
+    "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+    "expected_exit_code": 1,
+}
+
 
 if __name__ == "__main__":
     main()

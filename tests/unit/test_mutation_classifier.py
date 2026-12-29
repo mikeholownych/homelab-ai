@@ -410,3 +410,18 @@ def test_invariant_attribution_rejects_collisions_and_other_phases():
         require(classify_result(baseline, mutant, baseline, mut)[0] == "ERROR", "HARNESS_ATTRIBUTION")
     mutant = _outcome(exit_code=1, tests=[good])
     assert classify_result(baseline, mutant, baseline, mut)[0] == "KILLED"
+
+
+def test_required_ada_registry_invariant():
+    from scripts.mutation_test import validate_ada_registry
+    registry = {f"ADA-M{i:02d}": {} for i in range(1, 63)}
+    validate_ada_registry(registry, {})
+    for missing, existing in (("ADA-M61", {}), ("ADA-M62", {}), (None, {"ADA-M01": {}})):
+        candidate = dict(registry)
+        if missing:
+            del candidate[missing]
+        try:
+            validate_ada_registry(candidate, existing)
+        except RuntimeError:
+            continue
+        require(False, "HARNESS_ADA_REGISTRY")
