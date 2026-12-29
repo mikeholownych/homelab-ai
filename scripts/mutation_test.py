@@ -3224,7 +3224,7 @@ CRITICAL_MUTATIONS["EC-cancel-terminal-outcome"] = {
     "mutation_value": {"old": '                    return row["state"]',
                        "new": '                    return "completed"'},
     "test_command": [sys.executable, "-m", "pytest",
-        "tests/unit/test_ec1_provider.py::test_cancel_preserves_terminal_outcome_invariant",
+        "tests/unit/test_ec1_provider.py::test_cancel_preserves_terminal_outcome_invariant[failed]",
         "-q", "--tb=short"],
     "invariant_marker": "EC_CANCEL_TERMINAL_OUTCOME",
     "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
