@@ -102,15 +102,15 @@ def publish_with_pin(active: Path, release: Path, pin: Path, revision: str) -> N
     if pin.is_symlink() or (pin.exists() and not pin.is_file()):
         raise ValueError("Expected a regular approved pin")
     previous = pin.read_bytes() if pin.exists() else None
-    write_pin(pin, (revision + "\n").encode())
     try:
+        write_pin(pin, (revision + "\n").encode())
         publish(active, release)
     except BaseException:
         if active.resolve() == release:
             raise
         try:
             if previous is None:
-                pin.unlink()
+                pin.unlink(missing_ok=True)
             else:
                 write_pin(pin, previous)
         except OSError:

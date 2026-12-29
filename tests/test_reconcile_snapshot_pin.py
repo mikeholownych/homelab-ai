@@ -230,3 +230,26 @@ def test_interrupt_preserves_matching_pin_invariant(tmp_path, monkeypatch):
             require(False, "RECONCILE_INTERRUPT_PIN")
         expected = "b" * 40 + "\n" if published else "old\n"
         require(pin.read_text() == expected, "RECONCILE_INTERRUPT_PIN")
+
+
+def test_interrupted_pin_write_restores_previous_invariant(tmp_path, monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("prepare_snapshot", ROOT /
+        "roles/reconcile_controller/files/prepare_snapshot.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    pin = tmp_path / "pin"
+    pin.write_text("old\n")
+    original = module.write_pin
+    def interrupt(path, data):
+        original(path, data)
+        if data == b"b" * 40 + b"\n":
+            raise KeyboardInterrupt()
+    monkeypatch.setattr(module, "write_pin", interrupt)
+    try:
+        module.publish_with_pin(tmp_path / "active", tmp_path / "release", pin, "b" * 40)
+    except KeyboardInterrupt:
+        pass
+    else:
+        require(False, "RECONCILE_INTERRUPTED_PIN_WRITE")
+    require(pin.read_text() == "old\n", "RECONCILE_INTERRUPTED_PIN_WRITE")

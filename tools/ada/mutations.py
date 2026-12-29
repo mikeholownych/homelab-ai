@@ -225,3 +225,14 @@ def register(registry):
             "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
             "expected_exit_code": 1,
         }
+
+    registry["ADA-M67"] = {
+        "description": "RECONCILE_INTERRUPTED_PIN_WRITE",
+        "target_file": "roles/reconcile_controller/files/prepare_snapshot.py",
+        "mutation_type": "replace_exact",
+        "mutation_value": {'old': '    try:\n        write_pin(pin, (revision + "\\n").encode())\n        publish(active, release)', 'new': '    write_pin(pin, (revision + "\\n").encode())\n    try:\n        publish(active, release)'},
+        "test_command": [sys.executable, "-m", "pytest", "tests/test_reconcile_snapshot_pin.py::test_interrupted_pin_write_restores_previous_invariant", "-q", "--tb=short"],
+        "invariant_marker": "RECONCILE_INTERRUPTED_PIN_WRITE",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
