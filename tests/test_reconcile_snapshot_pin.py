@@ -425,3 +425,43 @@ def test_legacy_directory_publication_syncs_both_parents_invariant(tmp_path, mon
             and active.resolve() == release
             and (release.with_name("release.previous") / "legacy").read_text() == "preserve",
             "RECONCILE_LEGACY_DIRECTORY_SYNC")
+
+
+def test_symlink_parent_publication_failure_preserves_active_release_invariant(tmp_path, monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("prepare_snapshot", ROOT /
+        "roles/reconcile_controller/files/prepare_snapshot.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    real_parent = tmp_path / "real"
+    real_parent.mkdir()
+    alias = tmp_path / "alias"
+    alias.symlink_to(real_parent, target_is_directory=True)
+    active, pin = alias / "current", tmp_path / "pin"
+    old = tmp_path / "old"
+    old.mkdir()
+    active.symlink_to(old)
+    pin.write_text("a" * 40 + "\n")
+    monkeypatch.setattr(module, "public_cas", lambda *args: {})
+    monkeypatch.setattr(module, "readiness_record", lambda *args: "ready")
+    monkeypatch.setattr(module, "validate", lambda *args: None)
+    def run(argv, **kwargs):
+        if argv[0:2] == ["git", "clone"]:
+            (Path(argv[-1]) / ".git").mkdir()
+    monkeypatch.setattr(module.subprocess, "run", run)
+    sync = module.sync_directory
+    def fail_after_rename(path):
+        if path == alias:
+            raise OSError("injected post-rename directory sync failure")
+        sync(path)
+    monkeypatch.setattr(module, "sync_directory", fail_after_rename)
+    try:
+        module.prepare(str(tmp_path), "b" * 40, active, "unused", pin, ["local"])
+    except OSError:
+        pass
+    else:
+        require(False, "RECONCILE_SYMLINK_PARENT_PUBLICATION")
+    require(active.is_symlink() and active.resolve().is_dir()
+            and (active.resolve() / ".git/aihost-ready").read_text() == "ready"
+            and pin.read_text() == "b" * 40 + "\n",
+            "RECONCILE_SYMLINK_PARENT_PUBLICATION")

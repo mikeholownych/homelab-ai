@@ -304,3 +304,20 @@ def register(registry):
         "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     }
+
+    for number, marker, old, new in [
+        (76, "RECONCILE_SYMLINK_PARENT_PUBLICATION", "if active.resolve() == release.resolve():", "if active.resolve() == release:"),
+        (77, "RECONCILE_SYMLINK_PARENT_PUBLICATION", "if active.resolve() != release.resolve():", "if active.resolve() != release:"),
+    ]:
+        registry[f"ADA-M{number}"] = {
+            "description": marker,
+            "target_file": "roles/reconcile_controller/files/prepare_snapshot.py",
+            "mutation_type": "replace_exact",
+            "mutation_value": {"old": old, "new": new},
+            "test_command": [sys.executable, "-m", "pytest",
+                "tests/test_reconcile_snapshot_pin.py::test_symlink_parent_publication_failure_preserves_active_release_invariant",
+                "-q", "--tb=short"],
+            "invariant_marker": marker,
+            "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+            "expected_exit_code": 1,
+        }

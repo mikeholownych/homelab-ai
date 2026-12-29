@@ -135,7 +135,7 @@ def publish_locked(active: Path, release: Path, pin: Path, revision: str) -> Non
         write_pin(pin, (revision + "\n").encode())
         publish(active, release)
     except BaseException:
-        if active.resolve() == release:
+        if active.resolve() == release.resolve():
             raise
         try:
             if previous is None:
@@ -196,7 +196,7 @@ def prepare(source: str, revision: str, active: Path, cargo: str, pin: Path, hos
         (release / ".git/aihost-ready").write_text(readiness_record(release, revision, certs))
         publish_with_pin(active, release, pin, revision)
     except BaseException:
-        if active.resolve() != release:
+        if active.resolve() != release.resolve():
             shutil.rmtree(release)
         raise
     return True
