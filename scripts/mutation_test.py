@@ -1117,6 +1117,8 @@ class MutationSnapshot:
 
 
 for name, old, new, test, invariant in [
+    ("receipt-clock", 'if issued > verified_at + timedelta(seconds=skew_seconds):',
+     'if False:', "test_receipt_verification_clock_invariant", "EC_RECEIPT_CLOCK"),
     ("receipt-context", 'if set(expected) != required_context or any(receipt[k] != expected[k] for k in required_context):',
      'if False:', "test_receipt_context_invariant", "EC_RECEIPT_CONTEXT"),
     ("grant-replacement", 'if old and old["consumed"]:', 'if False:',

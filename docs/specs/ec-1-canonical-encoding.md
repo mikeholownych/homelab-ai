@@ -34,4 +34,4 @@ Independent implementations and exact byte vectors are in tools/ec1.
 The receipt vector uses a publicly known test key and must never be trusted
 for production. Contract inventory hashing is defined in ec-1-protocol.md.
 
-The contract inventory digest covers every field of the validated v2 inventory except `digest`. Publication metadata is external to the inventory. Array order is significant and inventory paths must be sorted.
+The contract inventory digest covers every field of the validated v2 inventory except `digest`. Publication metadata is external to the inventory. Array order is significant and inventory paths must be sorted by UTF-16 code units.

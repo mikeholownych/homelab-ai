@@ -259,3 +259,23 @@ def test_provider_artifact_integrity_invariant(setup_provider):
         require(e.reason == "invalid_artifact", "EC_PROVIDER_ARTIFACT")
     else:
         require(False, "EC_PROVIDER_ARTIFACT")
+
+def test_receipt_verification_clock_invariant():
+    from datetime import datetime, timedelta
+    from canonical import RECEIPT_FIELDS
+    vector = json.loads((ROOT / "tools/ec1/receipt-vector.json").read_text())["receipt"]
+    fields = {k: vector[k] for k in RECEIPT_FIELDS}
+    key = Ed25519PrivateKey.generate()
+    who = Principal("tenant", "domain", "client", "worker", "session", "workload")
+    trust = {fields["signature_key_id"]: ReceiptTrust(key.public_key(), who.tenant, who.domain, who.worker, 0, 4102444800)}
+    receipt = sign_receipt(fields, key)
+    issued = datetime.fromisoformat(fields["issued_at"].replace("Z", "+00:00"))
+    require(verify_receipt(receipt, trust, who, fields["job_id"], receipt_context(fields),
+                           verification_time=issued - timedelta(seconds=300))
+            and not verify_receipt(receipt, trust, who, fields["job_id"], receipt_context(fields),
+                                   verification_time=issued - timedelta(seconds=301))
+            and verify_receipt(receipt, trust, who, fields["job_id"], receipt_context(fields),
+                               verification_time=issued + timedelta(days=30)), "EC_RECEIPT_CLOCK")
+    wrong = sign_receipt({**fields, "job_id": "other-job"}, key)
+    require(not verify_receipt(wrong, trust, who, fields["job_id"], receipt_context(fields),
+                               verification_time=issued), "EC_RECEIPT_JOB")

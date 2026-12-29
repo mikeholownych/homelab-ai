@@ -64,6 +64,9 @@ jobs:
           python scripts/assurance_case.py render-tracker
           git diff --exit-code -- assurance docs/assurance
 
+      - name: Qualify mutation classifier controls
+        run: pytest tests/unit/test_mutation_classifier.py tests/unit/test_mutation_classifier_integration.py -q --tb=short
+
       - name: Run top-level tests without hardware or container harnesses
         env:
           PYTHONHASHSEED: "0"

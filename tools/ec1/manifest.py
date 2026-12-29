@@ -14,6 +14,10 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "tools/ec1/contract-manifest.json"
 
 
+def path_order(path):
+    return path.relative_to(ROOT).as_posix().encode("utf-16-be")
+
+
 def inventory(source_commit):
     if not isinstance(source_commit, str) or not re.fullmatch(r"[0-9a-f]{40}", source_commit):
         raise ValueError("full provider source commit required")
@@ -29,7 +33,7 @@ def inventory(source_commit):
     paths += [ROOT / "docs/specs/ec-1-protocol.md", ROOT / "docs/specs/ec-1-canonical-encoding.md"]
     paths += list((ROOT / "tools/ec1").iterdir())
     files = []
-    for path in sorted(set(paths), key=lambda p: p.relative_to(ROOT).as_posix()):
+    for path in sorted(set(paths), key=path_order):
         if path == OUT or path.name == "__pycache__":
             continue
         if path.is_symlink():
@@ -39,19 +43,19 @@ def inventory(source_commit):
         data = path.read_bytes()
         files.append({"path": path.relative_to(ROOT).as_posix(), "bytes": len(data),
                       "sha256": hashlib.sha256(data).hexdigest()})
-    fixtures = sorted((ROOT / "schemas/ec1/fixtures").glob("*.json"))
+    fixtures = sorted((ROOT / "schemas/ec1/fixtures").glob("*.json"), key=path_order)
     body = {
         "format": "EC-1-byte-inventory-v2", "protocol_version": "1.0.0",
         "digest_algorithm": "sha256", "provider_source_commit": source_commit,
         "files": files,
-        "schemas": sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "schemas/ec1").glob("*.schema.json")),
+        "schemas": [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "schemas/ec1").glob("*.schema.json"), key=path_order)],
         "operations": {k: "schemas/ec1/" + v + ".schema.json" +
                        ("#/$defs/" + k if v == "artifact-receipt" else "") for k, v in sorted(MAP.items())},
         "fixtures": [{"path": p.relative_to(ROOT).as_posix(),
                       "scenario": json.loads(p.read_text(), object_pairs_hook=unique_object)["category"]} for p in fixtures],
         "canonical_vectors": "tools/ec1/vectors.json",
         "receipt_vector": "tools/ec1/receipt-vector.json",
-        "adrs": sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "docs/adr").glob("00*-ec1-*.md")),
+        "adrs": [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "docs/adr").glob("00*-ec1-*.md"), key=path_order)],
     }
     result = {**body, "digest": digest(body)}
     verify_contract(result)

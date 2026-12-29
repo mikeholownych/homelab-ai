@@ -5,7 +5,7 @@ except `digest`. The normative fields are format, protocol_version,
 digest_algorithm, provider_source_commit, files, schemas, operations, fixtures,
 canonical_vectors, receipt_vector and adrs. The prior format-and-files-only
 formula is obsolete. File entries bind path, byte length and SHA-256. Ordered
-inventories use repository-relative path order. Publication timestamps and
+inventories use repository-relative path order by UTF-16 code units. Publication timestamps and
 transport annotations are external metadata and are rejected inside the
 manifest. The provider source commit identifies a prior implementation revision.
 The commit publishing the manifest is recorded separately to avoid a cycle.

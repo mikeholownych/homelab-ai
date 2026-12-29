@@ -161,6 +161,8 @@ def test_event_chain_invariant():
     first = {"sequence": 0, "payload": {"a": 1}}
     previous = event_digest(first)
     require(event_chain_current(first, 0, None)
+            and event_chain_current({"sequence": 1, "previous_digest": previous}, 1, previous)
+            and event_digest({**first, "digest": "ignored", "cursor": "ignored"}) == previous
             and not event_chain_current({"sequence": 1, "previous_digest": "wrong"}, 1, previous)
             and not event_chain_current({"sequence": 2, "previous_digest": previous}, 1, previous)
             and event_digest({**first, "payload": {"a": 2}}) != previous,
@@ -173,7 +175,8 @@ def test_artifact_integrity_invariant():
     checksum = hashlib.sha256(data).hexdigest()
     require(artifact_current("s", "s", "j", "j", data, len(data), checksum)
             and not artifact_current("other", "s", "j", "j", data, len(data), checksum)
-            and not artifact_current("s", "s", "j", "j", data + b"x", len(data), checksum)
+            and not artifact_current("s", "s", "other", "j", data, len(data), checksum)
+            and not artifact_current("s", "s", "j", "j", b"Artifact", len(data), checksum)
             and not artifact_current("s", "s", "j", "j", data, len(data) + 1, checksum),
             "EC_ARTIFACT_INTEGRITY")
 

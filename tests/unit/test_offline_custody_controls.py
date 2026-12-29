@@ -274,3 +274,16 @@ def test_virtual_environment_galaxy(tmp_path):
     assert result.returncode != 0
     assert "BLOCKED_UPSTREAM_SECURITY_INCIDENT" in result.stderr
     assert not marker.exists()
+
+def test_manifest_check_rejects_corrupted_git_backed_inventory(tmp_path):
+    clone = tmp_path / "source"
+    subprocess.run(["git", "clone", "--shared", "--no-checkout", "-q", str(ROOT), str(clone)], check=True)
+    subprocess.run(["git", "checkout", "-q", "HEAD", "--", "tools/ec1", "schemas/ec1",
+                    "docs/adr", "docs/specs"], cwd=clone, check=True)
+    command = [sys.executable, "tools/ec1/manifest.py", "--check"]
+    baseline = subprocess.run(command, cwd=clone, capture_output=True, text=True, timeout=30)
+    assert baseline.returncode == 0, baseline.stdout + baseline.stderr
+    fixture = clone / "schemas/ec1/fixtures/same_key_duplicate.json"
+    fixture.write_bytes(fixture.read_bytes() + b" ")
+    corrupted = subprocess.run(command, cwd=clone, capture_output=True, text=True, timeout=30)
+    assert corrupted.returncode != 0 and "contract inventory mismatch" in corrupted.stderr

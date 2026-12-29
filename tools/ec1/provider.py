@@ -5,7 +5,7 @@ SQLite transactions serialize admission, ownership and fence changes.
 """
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import base64
 import hashlib
 import hmac
@@ -331,7 +331,7 @@ class ReceiptTrust:
     revoked: bool = False
 
 
-def verify_receipt(receipt, trusted_keys, principal, job, expected):
+def verify_receipt(receipt, trusted_keys, principal, job, expected, *, verification_time=None, skew_seconds=300):
     """Verify against trusted admission context, never values taken from the receipt."""
     try:
         receipt_schema = {"$ref": "#/definitions/receipt",
@@ -351,6 +351,12 @@ def verify_receipt(receipt, trusted_keys, principal, job, expected):
         started, completed, observed = (
             datetime.fromisoformat(receipt[k].replace("Z", "+00:00"))
             for k in ("started_at", "completed_at", "observed_at"))
+        verified_at = verification_time if verification_time is not None else datetime.now(timezone.utc)
+        if (not isinstance(verified_at, datetime) or verified_at.tzinfo is None
+                or type(skew_seconds) is not int or skew_seconds < 0):
+            return False
+        if issued > verified_at + timedelta(seconds=skew_seconds):
+            return False
         if not started <= completed <= observed <= issued:
             return False
         if (issued.tzinfo is None or trust.revoked or receipt["job_id"] != job
@@ -364,7 +370,7 @@ def verify_receipt(receipt, trusted_keys, principal, job, expected):
                                      altchars=b"-_", validate=True)
         trust.key.verify(signature, preimage)
         return True
-    except (KeyError, ValueError, TypeError):
+    except (KeyError, ValueError, TypeError, OverflowError):
         return False
     except Exception as exc:
         from cryptography.exceptions import InvalidSignature

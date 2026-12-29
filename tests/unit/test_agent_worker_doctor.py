@@ -424,26 +424,38 @@ class ConfinementTests(unittest.TestCase):
 
 class CollectGroupsTests(unittest.TestCase):
     def test_each_check_executes_once(self):
+        from collections import Counter
+        calls = Counter()
+
         def counting_run(cmd, **kw):
+            calls[("run", tuple(cmd))] += 1
             return (0, "1.0\n", "")
 
         def counting_read(path, default=""):
-            if path == "/proc/meminfo":
-                return "MemTotal:        8388608 kB\n"
-            if path == "/proc/self/status":
-                return "Seccomp:\t2\n"
-            if path == "/sys/module/apparmor/parameters/enabled":
-                return "Y\n"
-            return default
+            calls[("read", path)] += 1
+            return {"/proc/meminfo": "MemTotal:        8388608 kB\n",
+                    "/proc/self/status": "Seccomp:\t2\n",
+                    "/sys/module/apparmor/parameters/enabled": "Y\n"}.get(path, default)
 
         def counting_which(name):
+            calls[("which", name)] += 1
             return f"/usr/bin/{name}"
 
         ctx = _ctx(uid=1000, euid=1000, run=counting_run, read=counting_read, which=counting_which)
-        with mock.patch.object(shutil, "disk_usage", return_value=SimpleNamespace(free=50 * 1024 ** 3)), \
-             mock.patch.object(os, "cpu_count", return_value=4), \
+        with mock.patch.object(shutil, "disk_usage", return_value=SimpleNamespace(free=50 * 1024 ** 3)) as disk, \
+             mock.patch.object(os, "cpu_count", return_value=4) as cpu, \
+             mock.patch.object(os, "access", return_value=True), \
              mock.patch.object(Path, "exists", return_value=True):
             groups = doctor.collect_groups(ctx)
+
+        expected = [("which", name) for name in ("git", "python3", "ssh")]
+        expected += [("run", ("/usr/bin/git", "--version")), ("run", ("/usr/bin/python3", "--version")),
+                     ("run", ("/usr/bin/ssh", "-V")), ("run", ("unshare", "-Ur", "true"))]
+        expected += [("read", path) for path in ("/proc/meminfo", "/proc/self/status",
+                     "/sys/module/apparmor/parameters/enabled")]
+        self.assertEqual(calls, Counter(expected))
+        self.assertEqual(disk.call_count, 1)
+        self.assertEqual(cpu.call_count, 1)
 
         for name in ("identity", "tools", "resources", "confinement"):
             self.assertIn(name, groups)
