@@ -43,3 +43,12 @@ def test_assurance_descriptions_match_verification_scope():
     assert "validates report contents, schema, freshness, invocation and identity binding" in closure
     assert "Historical conformance assessment" in ledger
     assert "EPQ\nauthorization remains at 10/16" in ledger
+
+
+
+def test_worker_mutation_documentation_names_installed_paths():
+    design = (ROOT / "docs/design/08-agent-execution-plane.md").read_text()
+    matrix = (ROOT / "docs/design/agent-execution-findings-matrix.md").read_text()
+    assert "limited to the evidence directory" not in design
+    assert "/usr/local/libexec/agent-worker-doctor" in design
+    assert "controller-side evidence validation" in matrix

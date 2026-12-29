@@ -65,7 +65,7 @@ The t3os doctor explicitly lists `sandbox.snapshots`, `screen.agent-browser`, an
 - Installs the read-only doctor to `/usr/local/libexec/agent-worker-doctor`, runs it with `--json --out --schema --worker-id --expected-hostname --environment --invocation-id --min-memory-gib --min-disk-gib --min-cpu --supported-os --report-ttl-seconds --max-clock-skew-seconds`, validates the report against the authoritative schema, and displays the readiness summary.
 - Does not suppress execution failures: `failed_when: false` with explicit rc handling; rc=0 ready ok/warn, rc=1 negative readiness, rc=2 diagnostic failure, rc=3 invalid evidence.
 - Passes all configured thresholds, OS versions, worker identity, invocation binding, and expected hostname into the doctor.
-- **Host mutation is declared and bounded**: the role installs the doctor script and writes the diagnostic report atomically (temp file + fsync + rename) to the evidence directory. This is intentional and limited to the evidence directory.
+- **Host mutation is declared and bounded**: the role installs the doctor at /usr/local/libexec/agent-worker-doctor and the schema and validators at their configured paths. The doctor writes each invocation report under the configured evidence directory using a temporary file and rename.
 
 ### Worker doctor (`agent_worker_doctor.py`)
 - Read-only stdlib-only script. Each measurement executes exactly once; all reported values derive from that single observation.
@@ -127,7 +127,7 @@ Minimum conformance fixtures (both repos pass the same pinned fixtures): incompa
 - No privileged jobs by default. Host filesystem, control sockets, management network, Vault/admin tokens, SSH agents and other workspaces protected from jobs.
 - No shared administrative credentials; no admin tokens in job environment; secret redaction in logs/metrics.
 - No curl-pipe-shell, no floating latest, no ambient host mutation.
-- Read-only doctor never installs tools and never emits secrets. The Ansible role performs bounded host mutation (installs doctor script, writes evidence report) limited to the evidence directory — declared, not hidden.
+- Read-only doctor never installs tools and never emits secrets. The Ansible role installs the doctor and validation files at their configured paths and writes invocation evidence under the configured evidence directory.
 - mTLS or justified equivalent for controller/client/worker auth; explicit authorization of caller, operation, target, args, workspace, network, artifacts.
 
 ## 8. Release gates / Definition of Done (per slice)
@@ -141,6 +141,6 @@ No merge/tag/release or controller pin movement without owner approval. This bra
 ## 9. Review (this slice)
 
 - Independently implemented against t3os/reference patterns with required notices; no t3os installer executed.
-- All doctor checks are read-only; the Ansible role performs bounded, declared host mutation (installs doctor script, writes evidence report) limited to the evidence directory.
+- All doctor checks are read-only; the Ansible role installs the doctor and validation files at their configured paths and writes invocation evidence under the configured evidence directory.
 - No production or controller inventory touched.
 - Self-reviewed; independent reviewer gate NOT ESTABLISHED (no second reviewer available in this session).
