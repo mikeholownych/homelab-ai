@@ -26,12 +26,12 @@
       "sha256": "37139bb12a1abc98ff65b4052cf1cbea1c9f784c4b065f3c761be4d2b2d1ea0a"
     },
     {
-      "collected_at": "2026-12-29T09:40:09Z",
-      "collector": "local-source-requalification-31f33e571497",
+      "collected_at": "2026-12-29T14:42:09Z",
+      "collector": "local-source-requalification-af1091a38fc0",
       "evidence_id": "EPQ-13-E03",
       "path": "Makefile",
       "scope": "source",
-      "sha256": "16e08973616fa80eced4481f09494ea0801427b83af614a45739cdd526fd5790"
+      "sha256": "9140f1fd25a77325935956aef5c2bcfd9c2ce66d133e75730b57f42aaaddd27c"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -144,15 +144,23 @@
       "path": "assurance/evidence/epq-local-source-638b97890764.json",
       "scope": "local-test",
       "sha256": "e67a91f9ab8f8182b407f39bc7bebd05b3993e1a575743b5030a519c9ed8b462"
+    },
+    {
+      "collected_at": "2026-12-29T14:42:09Z",
+      "collector": "local-source-requalification-af1091a38fc0",
+      "evidence_id": "EPQ-13-LOCAL-af1091a38fc0",
+      "path": "assurance/evidence/epq-local-source-af1091a38fc0.json",
+      "scope": "local-test",
+      "sha256": "906aaee4fa6ab7f4aae67863159df83eb2fe37db448dee6f6e3626de6e21dc61"
     }
   ],
-  "evidence_digest": "1234183ee9ddf9a1aa81fc3c769c41aa8960dfe5c09e35e1f241ac05acb3e061",
+  "evidence_digest": "26461a8d2ebf0f890aac503dc2a7a6ee98539a4ef61f7e978bf975b7f38270ab",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: hosted exact-revision CI; independent release-bound review\nOffline source and release checks were repeated. The release gate remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.",
+  "notes": "BLOCKERS: hosted exact-revision CI; independent release-bound review\nOffline source and release checks were repeated. The release gate remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.",
   "previous_record_digest": "250af16f18ff55d5ee1ceb2fdd4aacd59bb2e703fef9c0e473360f2c3f65cb41",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
@@ -222,11 +230,11 @@
   "schema_version": "1.0.0",
   "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-29T14:31:58Z",
+    "executed_at": "2026-12-29T14:42:09Z",
     "exit_code": 0,
     "independent": false,
-    "verification_digest": "f38c036b85817e3d7618f075a022030e48e25f560a2eb4044b1dab0aba55516d",
-    "verifier": "Local source checks only; hosted and independent qualification remain blocked. See assurance/evidence/epq-local-source-638b97890764.json"
+    "verification_digest": "5143896d8ce3f34007b4f41d3f7508dd991b4998215e63bd3d711c3ddaaa5dbb",
+    "verifier": "Local source checks only; hosted and independent qualification remain blocked. See assurance/evidence/epq-local-source-af1091a38fc0.json"
   },
   "work_package": "EPQ-13"
 }
