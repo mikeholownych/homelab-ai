@@ -247,6 +247,8 @@ def verify_history(root: Path, records: dict[str, dict[str, Any]]) -> None:
         for entry in entries:
             if not isinstance(entry, dict) or set(entry) != {"path", "sha256"}:
                 raise AssuranceError("invalid predecessor entry")
+            if not isinstance(entry["path"], str):
+                raise AssuranceError("invalid predecessor path")
             rel = Path(entry["path"])
             if (len(rel.parts) != 4 or rel.parts[:2] != ("assurance", "history")
                     or rel.name != epq_id + ".json" or rel in seen):

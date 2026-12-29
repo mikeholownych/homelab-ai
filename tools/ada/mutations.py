@@ -156,3 +156,15 @@ def register(registry):
         "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     }
+
+    registry["ADA-M58"] = {
+        "description": "Reject malformed predecessor path types",
+        "target_file": "scripts/assurance_case.py", "mutation_type": "replace_exact",
+        "mutation_value": {"old": 'if not isinstance(entry["path"], str):', "new": "if False:"},
+        "test_command": [sys.executable, "-m", "pytest",
+                         "tests/unit/test_ada_review_closure.py::test_predecessor_path_shape_invariant",
+                         "-q", "--tb=short"],
+        "invariant_marker": "REVIEW_PREDECESSOR_PATH",
+        "expected_failure_type": "tools.ada.invariants.InvariantViolation",
+        "expected_exit_code": 1,
+    }

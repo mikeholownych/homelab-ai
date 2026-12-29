@@ -234,3 +234,18 @@ def test_readme_qualified_playbook_gate(tmp_path):
     env.update(ADA_QUALIFIED_VENV=str(launcher.parents[1]), ANSIBLE_COLLECTIONS_PATH="/approved collections")
     result = subprocess.run(["bash", "-c", command], env=env, capture_output=True, text=True)
     assert result.returncode == 0 and result.stdout == "/approved collections|false|argument with spaces"
+
+
+def test_predecessor_path_shape_invariant(tmp_path):
+    import shutil
+    (tmp_path / "assurance").mkdir()
+    (tmp_path / "assurance/history-index.json").write_text(
+        json.dumps({"EPQ-01": [{"path": None, "sha256": "0" * 64}]}))
+    try:
+        ac.verify_history(tmp_path, {"EPQ-01": {"previous_record_digest": None}})
+    except ac.AssuranceError as exc:
+        require("invalid predecessor path" in str(exc), "REVIEW_PREDECESSOR_PATH")
+    except TypeError:
+        require(False, "REVIEW_PREDECESSOR_PATH")
+    else:
+        require(False, "REVIEW_PREDECESSOR_PATH")
