@@ -424,7 +424,7 @@ class TestDoctorDirect:
     def test_doctor_human_readable_output_ready(self):
         res = subprocess.run(
             [
-                "/usr/bin/python3",
+                sys.executable,
                 str(DOCTOR_PATH),
                 "--expected-hostname",
                 "localhost",
@@ -443,7 +443,7 @@ class TestDoctorDirect:
     def test_doctor_json_output_is_schema_valid_and_fresh(self):
         res = subprocess.run(
             [
-                "/usr/bin/python3",
+                sys.executable,
                 str(DOCTOR_PATH),
                 "--json",
                 "--schema",
@@ -487,7 +487,7 @@ class TestDoctorDirect:
             )
             res = subprocess.run(
                 [
-                    "/usr/bin/python3",
+                    sys.executable,
                     str(DOCTOR_PATH),
                     "--json",
                     "--schema",
@@ -507,7 +507,7 @@ class TestDoctorDirect:
         """Doctor with zero TTL must reject its own report as expired (rc=3)."""
         res = subprocess.run(
             [
-                "/usr/bin/python3",
+                sys.executable,
                 str(DOCTOR_PATH),
                 "--json",
                 "--schema",
@@ -531,7 +531,7 @@ class TestDoctorDirect:
     def test_doctor_unsupported_os_is_negative_readiness(self):
         res = subprocess.run(
             [
-                "/usr/bin/python3",
+                sys.executable,
                 str(DOCTOR_PATH),
                 "--json",
                 "--schema",
@@ -557,7 +557,7 @@ class TestDoctorDirect:
     def test_doctor_resource_threshold_override_is_negative_readiness(self):
         res = subprocess.run(
             [
-                "/usr/bin/python3",
+                sys.executable,
                 str(DOCTOR_PATH),
                 "--json",
                 "--schema",
@@ -584,7 +584,7 @@ class TestDoctorDirect:
     def test_doctor_incorrect_hostname_is_negative_readiness(self):
         res = subprocess.run(
             [
-                "/usr/bin/python3",
+                sys.executable,
                 str(DOCTOR_PATH),
                 "--json",
                 "--schema",
@@ -607,7 +607,7 @@ class TestDoctorDirect:
     def test_doctor_no_admission_authority(self):
         res = subprocess.run(
             [
-                "/usr/bin/python3",
+                sys.executable,
                 str(DOCTOR_PATH),
                 "--json",
                 "--schema",
@@ -626,7 +626,7 @@ class TestDoctorDirect:
     def test_doctor_separates_observed_qualified_readiness(self):
         res = subprocess.run(
             [
-                "/usr/bin/python3",
+                sys.executable,
                 str(DOCTOR_PATH),
                 "--json",
                 "--schema",
@@ -660,7 +660,7 @@ class TestDoctorDirect:
         for _ in range(2):
             res = subprocess.run(
                 [
-                    "/usr/bin/python3",
+                    sys.executable,
                     str(DOCTOR_PATH),
                     "--json",
                     "--schema",
@@ -698,7 +698,7 @@ class TestDoctorDirect:
             invalid_path.write_text(json.dumps(invalid_report), encoding="utf-8")
             res = subprocess.run(
                 [
-                    "/usr/bin/python3",
+                    sys.executable,
                     "-c",
                     "import json, jsonschema, sys; schema=json.load(open(sys.argv[1])); report=json.load(sys.stdin); validator=jsonschema.Draft202012Validator(schema); errors=[f'{e.json_path}: {e.message}' for e in validator.iter_errors(report)]; print('\\n'.join(errors), file=sys.stderr); sys.exit(3 if errors else 0)",
                     str(SCHEMA_PATH),
@@ -718,7 +718,7 @@ class TestDoctorDirect:
         invalid_report = {"schema_version": "1.1.0"}  # Missing required fields
         res = subprocess.run(
             [
-                "/usr/bin/python3",
+                sys.executable,
                 "-c",
                 "import json, jsonschema, sys; schema=json.load(open(sys.argv[1])); report=json.load(sys.stdin); validator=jsonschema.Draft202012Validator(schema); errors=[f'{e.json_path}: {e.message}' for e in validator.iter_errors(report)]; print('\\n'.join(errors), file=sys.stderr); sys.exit(3 if errors else 0)",
                 str(SCHEMA_PATH),
@@ -781,7 +781,7 @@ class TestDoctorDirect:
             stale_path.write_text(json.dumps(stale_report), encoding="utf-8")
             res = subprocess.run(
                 [
-                    "/usr/bin/python3",
+                    sys.executable,
                     "-c",
                     "import json, jsonschema, sys; schema=json.load(open(sys.argv[1])); report=json.load(sys.stdin); validator=jsonschema.Draft202012Validator(schema); errors=[f'{e.json_path}: {e.message}' for e in validator.iter_errors(report)]; print('\\n'.join(errors), file=sys.stderr); sys.exit(3 if errors else 0)",
                     str(SCHEMA_PATH),
@@ -800,7 +800,7 @@ class TestDoctorDirect:
         invocation_id = "test-invocation-12345"
         res = subprocess.run(
             [
-                "/usr/bin/python3",
+                sys.executable,
                 str(DOCTOR_PATH),
                 "--json",
                 "--schema",
@@ -824,7 +824,7 @@ class TestDoctorDirect:
         """The doctor report must bind observed hostname to expected_hostname."""
         res = subprocess.run(
             [
-                "/usr/bin/python3",
+                sys.executable,
                 str(DOCTOR_PATH),
                 "--json",
                 "--schema",
@@ -847,7 +847,7 @@ class TestDoctorDirect:
         """A diagnostic execution failure (rc=2) must be rejected as readiness fail."""
         res = subprocess.run(
             [
-                "/usr/bin/python3",
+                sys.executable,
                 str(DOCTOR_PATH),
                 "--json",
                 "--schema",
@@ -884,7 +884,7 @@ class TestReportValidation:
             invalid_path.write_text(json.dumps(invalid_report), encoding="utf-8")
             res = subprocess.run(
                 [
-                    "/usr/bin/python3",
+                    sys.executable,
                     "-c",
                     "import json, jsonschema, sys; schema=json.load(open(sys.argv[1])); report=json.load(sys.stdin); validator=jsonschema.Draft202012Validator(schema); errors=[f'{e.json_path}: {e.message}' for e in validator.iter_errors(report)]; print('\\n'.join(errors), file=sys.stderr); sys.exit(3 if errors else 0)",
                     str(SCHEMA_PATH),
@@ -905,7 +905,7 @@ class TestPrivilegedVsUnprivilegedIdentity:
     def test_root_confinement_is_skipped_not_ok(self):
         res = subprocess.run(
             [
-                "/usr/bin/python3",
+                sys.executable,
                 str(DOCTOR_PATH),
                 "--json",
                 "--schema",
@@ -1121,7 +1121,7 @@ class TestControllerSchemaValidation:
         b64 = base64.b64encode(encoded).decode()
         return subprocess.run(
             [
-                "/usr/bin/python3",
+                sys.executable,
                 str(self.VALIDATOR_PATH),
                 str(SCHEMA_PATH),
             ],
@@ -1179,7 +1179,7 @@ class TestControllerSchemaValidation:
         # Pass garbage input that is not valid base64/JSON
         res = subprocess.run(
             [
-                "/usr/bin/python3",
+                sys.executable,
                 str(self.VALIDATOR_PATH),
                 str(SCHEMA_PATH),
             ],
@@ -1239,7 +1239,7 @@ class TestControllerFreshnessValidation:
         b64 = base64.b64encode(encoded).decode()
         return subprocess.run(
             [
-                "/usr/bin/python3",
+                sys.executable,
                 str(self.VALIDATOR_PATH),
                 str(max_clock_skew_seconds),
                 "600",
@@ -1361,7 +1361,7 @@ class TestControllerInvocationValidation:
         b64 = base64.b64encode(encoded).decode()
         return subprocess.run(
             [
-                "/usr/bin/python3",
+                sys.executable,
                 str(self.VALIDATOR_PATH),
                 expected_invocation_id,
             ],
@@ -1457,7 +1457,7 @@ class TestControllerIdentityValidation:
         b64 = base64.b64encode(encoded).decode()
         return subprocess.run(
             [
-                "/usr/bin/python3",
+                sys.executable,
                 str(self.VALIDATOR_PATH),
                 expected_hostname,
                 expected_worker_id,
@@ -1542,7 +1542,7 @@ class TestControllerReplayProtection:
         b64 = base64.b64encode(encoded).decode()
         return subprocess.run(
             [
-                "/usr/bin/python3",
+                sys.executable,
                 str(self.VALIDATOR_PATH),
                 expected_invocation_id,
             ],
@@ -1586,7 +1586,7 @@ class TestControllerReplayProtection:
         b64 = base64.b64encode(truncated.encode()).decode()
         res = subprocess.run(
             [
-                "/usr/bin/python3",
+                sys.executable,
                 str(self.VALIDATOR_PATH),
                 "current-invocation-002",
             ],
@@ -1622,7 +1622,7 @@ class TestControllerOrchestrationGating:
         inv = tmp_path / "inventory.yml"
         inv.write_text(json.dumps({"all": {"children": {"agent_execution": {
             "hosts": {"worker": {"ansible_connection": "local",
-            "ansible_python_interpreter": "/usr/bin/python3",
+            "ansible_python_interpreter": sys.executable,
             "node_metadata": {"environment": "lab"}}}}}}}))
         variables = {
             "agent_worker_enabled": True,

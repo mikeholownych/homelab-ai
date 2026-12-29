@@ -328,11 +328,11 @@ class ResourceTests(unittest.TestCase):
             result = doctor.check_disk_gib(ctx, "/", min_gib=20)
             self.assertEqual(result.status, FAIL)
 
-    def test_disk_stat_error_is_skip(self):
+    def test_disk_stat_error_is_fail(self):
         with mock.patch.object(shutil, "disk_usage", side_effect=OSError("no such path")):
             ctx = _ctx()
             result = doctor.check_disk_gib(ctx, "/nonexistent", min_gib=20)
-            self.assertEqual(result.status, SKIP)
+            self.assertEqual(result.status, FAIL)
             self.assertTrue(result.mandatory)
 
     def test_cpu_above_minimum_is_ok(self):
@@ -560,14 +560,12 @@ class FreshnessTests(unittest.TestCase):
         require(not (fresh), "EW02_EXPIRED")
         self.assertIn("expired", err)
 
-    def test_future_checked_at_is_rejected(self):
+    def test_future_checked_at_within_skew_is_accepted(self):
         checked = "2026-12-27T12:00:04+00:00"  # 4s in the future (within skew)
         expiry = "2026-12-27T12:10:04+00:00"
         fresh, err = doctor.is_fresh(checked, expiry, 600, self.now, 5)
-        # checked_at is 4s in the future, within max skew of 5s, so not rejected for future
-        # but expiry - checked_at = 600s = ttl, so it should be fresh
-        # Actually checked_at in future is OK within skew. Let's test clearly future.
-        pass
+        self.assertTrue(fresh)
+        self.assertIsNone(err)
 
     def test_far_future_checked_at_is_rejected(self):
         checked = "2026-12-27T12:10:00+00:00"  # 10 min in future, exceeds skew

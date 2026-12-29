@@ -1,0 +1,71 @@
+"""Executable regressions for independently reproduced review findings."""
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+from scripts.invariant_evidence import require
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("review_doctor", ROOT / "roles/agent_worker/files/agent_worker_doctor.py")
+doctor = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = doctor
+spec.loader.exec_module(doctor)
+
+
+def test_default_invocations_are_unique(monkeypatch, capsys):
+    groups = {k: {"status": doctor.OK, "detail": "", "checks": {}} for k in
+              ("identity", "tools", "resources", "confinement")}
+    monkeypatch.setattr(doctor, "collect_groups", lambda *a, **kw: groups)
+    monkeypatch.setattr(sys, "argv", ["doctor", "--json"])
+    ids = []
+    for _ in range(2):
+        doctor.main()
+        ids.append(json.loads(capsys.readouterr().out)["invocation_id"])
+    require(ids[0] != ids[1], "REVIEW_UNIQUE_INVOCATION")
+
+
+def test_unreadable_disk_fails(monkeypatch):
+    def fail(_):
+        raise OSError("unreadable")
+    monkeypatch.setattr(doctor.shutil, "disk_usage", fail)
+    result = doctor.check_disk_gib(None, "/", 1)
+    require(result.status == doctor.FAIL and result.mandatory, "REVIEW_DISK_FAIL")
+
+
+def test_supervisor_cleanup_exception():
+    code = """import importlib.util,sys
+s=importlib.util.spec_from_file_location('supervisor', 'scripts/mutation_supervisor.py')
+m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+def fail(): raise RuntimeError('controlled cleanup failure')
+m.cleanup=fail
+sys.argv=['supervisor','5','/bin/true']
+sys.exit(m.main())
+"""
+    result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
+    require(result.returncode == 125 and "Traceback" not in result.stderr, "REVIEW_SUPERVISOR_CLEANUP")
+
+
+def test_supervisor_signal_reason():
+    result = subprocess.run([sys.executable, "scripts/mutation_supervisor.py", "5",
+                             "/bin/sh", "-c", "kill -TERM $$"], cwd=ROOT, capture_output=True, text=True)
+    require(result.returncode == 125 and "SIGTERM" in result.stderr, "REVIEW_SUPERVISOR_SIGNAL")
+
+
+def test_supported_os_example():
+    result = subprocess.run([sys.executable, "roles/agent_worker/files/agent_worker_doctor.py",
+                             "--supported-os", "ubuntu/24.04,ubuntu/26.04", "--help"],
+                            cwd=ROOT, capture_output=True, text=True)
+    source = (ROOT / "roles/agent_worker/files/agent_worker_doctor.py").read_text()
+    require("agent-worker-doctor --supported-os ubuntu/24.04,ubuntu/26.04" in source
+            and result.returncode == 0, "REVIEW_OS_EXAMPLE")
+
+
+def test_mutation_run_rejects_checkout_change(monkeypatch):
+    from scripts import mutation_test as mt
+    revisions = iter(["a" * 40, "b" * 40])
+    monkeypatch.setattr(mt, "require_clean_source", lambda root: next(revisions))
+    monkeypatch.setattr(mt, "dependency_binding", lambda rev: {"revision": rev})
+    monkeypatch.setattr(mt, "CRITICAL_MUTATIONS", {})
+    require(not mt.run_all_mutations()["all_killed"], "REVIEW_MUTATION_REVISION")

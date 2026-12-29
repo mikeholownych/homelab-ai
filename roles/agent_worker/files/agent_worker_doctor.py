@@ -20,7 +20,7 @@ Usage:
   agent-worker-doctor --expected-hostname H                   inventory hostname alias
   agent-worker-doctor --environment ENV                       declared lab/production tier
   agent-worker-doctor --min-memory-gib N --min-disk-gib N     resource thresholds
-  agent-worker-doctor --supported-os 24.04,26.04              approved OS version IDs
+  agent-worker-doctor --supported-os ubuntu/24.04,ubuntu/26.04              approved OS version IDs
   agent-worker-doctor --report-ttl-seconds N                  report freshness TTL
   agent-worker-doctor --max-clock-skew-seconds N              allowed clock skew
   agent-worker-doctor --as-user USER                          intended execution identity
@@ -44,6 +44,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import uuid
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any, Callable
@@ -397,7 +398,7 @@ def check_disk_gib(ctx: Context, path: str, min_gib: int) -> CheckResult:
         usage = shutil.disk_usage(path)
     except OSError as error:
         return CheckResult(
-            SKIP, f"cannot stat {path}: {error}", mandatory=True
+            FAIL, f"cannot stat {path}: {error}", mandatory=True
         )
     free_gib = usage.free / GIB
     if free_gib >= min_gib:
@@ -901,7 +902,7 @@ def main(argv: list[str] | None = None) -> int:
         os_release=os_release,
     )
 
-    invocation_id = args.invocation_id or f"{platform.node()}-{now.strftime('%Y%m%dT%H%M%SZ')}"
+    invocation_id = args.invocation_id or str(uuid.uuid4())
 
     try:
         groups = collect_groups(

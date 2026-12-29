@@ -1135,6 +1135,35 @@ for name, old, new, test, invariant in [
 
 
 for name, target, old, new, test, invariant in [
+    ("unique-invocation", "roles/agent_worker/files/agent_worker_doctor.py",
+     'args.invocation_id or str(uuid.uuid4())', 'args.invocation_id or "fixed"',
+     "test_default_invocations_are_unique", "REVIEW_UNIQUE_INVOCATION"),
+    ("disk-failure", "roles/agent_worker/files/agent_worker_doctor.py",
+     'FAIL, f"cannot stat {path}: {error}", mandatory=True',
+     'SKIP, f"cannot stat {path}: {error}", mandatory=True',
+     "test_unreadable_disk_fails", "REVIEW_DISK_FAIL"),
+    ("cleanup-exception", "scripts/mutation_supervisor.py",
+     'except Exception as exc:\n            print(f"Mutation descendant cleanup error: {exc}", file=sys.stderr)',
+     'except Exception as exc:\n            raise',
+     "test_supervisor_cleanup_exception", "REVIEW_SUPERVISOR_CLEANUP"),
+    ("signal-reason", "scripts/mutation_supervisor.py",
+     'print(f"Mutation child terminated by {signal.Signals(-code).name}", file=sys.stderr)',
+     'pass', "test_supervisor_signal_reason", "REVIEW_SUPERVISOR_SIGNAL"),
+    ("revision-recheck", "scripts/mutation_test.py",
+     'if not binding_verified or not source_unchanged:', 'if not binding_verified:',
+     "test_mutation_run_rejects_checkout_change", "REVIEW_MUTATION_REVISION"),
+]:
+    CRITICAL_MUTATIONS["REVIEW-" + name] = {
+        "description": "Review enforcement " + name, "target_file": target,
+        "mutation_type": "replace_exact", "mutation_value": {"old": old, "new": new},
+        "test_command": [sys.executable, "-m", "pytest",
+                         "tests/unit/test_review_worker_closure.py::" + test, "-q", "--tb=short"],
+        "invariant_marker": invariant, "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
+
+
+for name, target, old, new, test, invariant in [
     ("detached-cleanup", "scripts/mutation_supervisor.py", "libc.prctl(36, 1, 0, 0, 0) != 0", "False",
      "tests/unit/test_offline_custody_controls.py::test_detached_descendant_cleanup", "HARNESS_DETACHED_CLEANUP"),
     ("tls-identity", "tools/ec1/transport.py", "identities.get(hashlib.sha256(cert).hexdigest())",
@@ -1837,11 +1866,16 @@ def run_all_mutations() -> dict[str, Any]:
         if not result["mutation_killed"] or result["classification"] != "KILLED":
             all_killed = False
 
+    try:
+        source_unchanged = require_clean_source(REPO_ROOT) == revision
+    except RuntimeError:
+        source_unchanged = False
     binding_verified = dependency_binding(revision) == binding
-    if not binding_verified:
+    if not binding_verified or not source_unchanged:
         all_killed = False
     return {
         "source_revision": revision,
+        "source_unchanged": source_unchanged,
         "dependency_binding": binding,
         "dependency_binding_verified": binding_verified,
         "test_identities": {key: extract_test_nodeid(value["test_command"])
