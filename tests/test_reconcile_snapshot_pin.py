@@ -11,38 +11,56 @@ from tools.ada.invariants import require
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_failed_preparation_preserves_approved_pin(tmp_path):
+def run_preparation_task(tmp_path, *, succeeds):
     tasks = yaml.safe_load((ROOT / "roles/reconcile_controller/tasks/main.yml").read_text())
     selected = [task for task in tasks if task["name"] ==
                 "Prepare and publish a complete pinned controller release"]
     assert len(selected) == 1
-    # Run the original tasks locally without the production asynchronous timeout.
     for task in selected:
         task.pop("async", None)
         task.pop("poll", None)
     pin = tmp_path / "approved-ref"
     pin.write_text("a" * 40 + "\n")
-    fail = tmp_path / "failed-preparation"
-    fail.write_text("#!/bin/sh\nexit 1\n")
-    fail.chmod(0o755)
-    play = [{"hosts": "localhost", "connection": "local", "gather_facts": False,
-             "vars": {"reconcile_controller_snapshot_ref": "b" * 40,
+    role = tmp_path / "role"
+    (role / "files").mkdir(parents=True)
+    marker = tmp_path / "executed"
+    script = ("from pathlib import Path\nimport json, sys\n"
+              f"Path({str(marker)!r}).write_text('executed')\n")
+    if succeeds:
+        script += ("Path(sys.argv[5]).write_text(sys.argv[2] + '\\n')\n"
+                   "print(json.dumps({'changed': True, 'release': sys.argv[3]}))\n")
+    else:
+        script += "print('intended preparation failure', file=sys.stderr)\nsys.exit(1)\n"
+    (role / "files/prepare_snapshot.py").write_text(script)
+    play = [{"hosts": "localhost", "connection": "local", "gather_facts": False, "become": False,
+             "vars": {"role_path": str(role), "reconcile_controller_snapshot_ref": "b" * 40,
                       "reconcile_controller_approved_snapshot_file": str(pin),
                       "reconcile_controller_source_repo": str(tmp_path),
-                      "reconcile_controller_approved_snapshot_file": str(pin),
                       "reconcile_controller_snapshot_dir": str(tmp_path / "active"),
                       "reconcile_controller_cargo": "unused",
                       "reconcile_controller_target": "local",
-                      "reconcile_controller_extra_targets": [],
-                      "ansible_playbook_python": str(fail)},
+                      "reconcile_controller_extra_targets": []},
              "tasks": selected}]
     play_file = tmp_path / "play.yml"
     play_file.write_text(yaml.safe_dump(play))
     result = subprocess.run([sys.executable, "-m", "ansible.cli.playbook", "-i", "localhost,", str(play_file)],
                             capture_output=True, text=True, timeout=60,
                             env=dict(os.environ, ANSIBLE_NOCOLOR="1"))
-    assert result.returncode != 0 and "Prepare and publish a complete pinned controller release" in result.stdout
+    assert marker.exists() and marker.read_text() == "executed", result.stdout + result.stderr
+    return result, pin
+
+
+def test_failed_preparation_preserves_approved_pin(tmp_path):
+    result, pin = run_preparation_task(tmp_path, succeeds=False)
+    assert result.returncode != 0 and "intended preparation failure" in result.stdout
     require(pin.read_text() == "a" * 40 + "\n", "RECONCILE_FAILED_PREPARE_PIN")
+
+
+def test_successful_preparation_records_new_pin(tmp_path):
+    result, pin = run_preparation_task(tmp_path, succeeds=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert pin.read_text() == "b" * 40 + "\n"
+
 
 def test_pin_write_failure_prevents_publication(tmp_path, monkeypatch):
     import importlib.util
