@@ -10,7 +10,8 @@ Use bounded HTTPS JSON over mutual TLS. Reject untrusted, expired or revoked
 certificates. Map certificate identities to scoped clients and workers from
 controller-owned policy. Bind tenant, trust domain, worker and operation to
 that identity. Reject unknown security fields, unknown required features and
-incompatible versions. Discovery is observational and cannot grant authority.
+incompatible versions. A supplied unsupported version is rejected before operation
+schema validation. Discovery is observational and cannot grant authority.
 Negotiate optional features explicitly and bind the negotiated set to the
 session. Do not silently downgrade. Enforce message size and deadline bounds
 before parsing or execution. Never expose management credentials to jobs.

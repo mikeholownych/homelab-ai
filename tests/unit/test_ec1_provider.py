@@ -279,3 +279,35 @@ def test_receipt_verification_clock_invariant():
     wrong = sign_receipt({**fields, "job_id": "other-job"}, key)
     require(not verify_receipt(wrong, trust, who, fields["job_id"], receipt_context(fields),
                                verification_time=issued), "EC_RECEIPT_JOB")
+
+
+def test_provider_version_precedence_invariant(setup_provider):
+    p, who, request, options, now = setup_provider
+    request["protocol_version"] = "2.0.0"
+    try:
+        p.submit(who, request, **options)
+    except Denied as exc:
+        require((exc.reason, exc.status) == ("incompatible_version", 400), "EC_VERSION_PRECEDENCE")
+    else:
+        require(False, "EC_VERSION_PRECEDENCE")
+
+
+@pytest.mark.parametrize("name,field", [
+    (name, field)
+    for name in ("protocol-envelope", "submit-job", "query-status", "cancel-job",
+                 "discover-capabilities", "responses", "event", "artifact-fetch", "artifact-write",
+                 "receipt-verify")
+    for field in (("worker_id",) if name in ("event", "responses") else ("worker_id", "client_id"))
+])
+def test_identity_bound_invariant(name, field):
+    from jsonschema import Draft202012Validator
+    from tools.ec1.qualify import schema
+    doc = schema("artifact-receipt") if name.startswith("artifact-") or name == "receipt-verify" else schema(name)
+    if name in ("artifact-fetch", "artifact-write", "receipt-verify"):
+        key = {"artifact-fetch": "fetch_artifact", "artifact-write": "write_artifact",
+               "receipt-verify": "verify_receipt"}[name]
+        doc = doc["$defs"][key]
+    elif name == "responses":
+        doc = doc["definitions"]["base_response"]
+    validator = Draft202012Validator(doc["properties"][field])
+    require(validator.is_valid("x" * 256) and not validator.is_valid("x" * 257), "EC_IDENTITY_BOUND")

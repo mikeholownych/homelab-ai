@@ -2411,6 +2411,88 @@ def list_mutations() -> None:
         print()
 
 
+# EC-1 identity bounds are independently enforced by each wire schema.
+CRITICAL_MUTATIONS["EC-version-precedence"] = {
+    "description": "Reject unsupported protocol versions before schema validation",
+    "target_file": "tools/ec1/provider.py", "mutation_type": "replace_exact",
+    "mutation_value": {"old": 'raise Denied("incompatible_version", 400)', "new": "pass"},
+    "test_command": [sys.executable, "-m", "pytest", "tests/unit/test_ec1_provider.py::test_provider_version_precedence_invariant", "-q", "--tb=short"],
+    "invariant_marker": "EC_VERSION_PRECEDENCE", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-bound-protocol-envelope-worker_id'] = {
+    "description": 'Bound protocol-envelope worker_id', "target_file": 'schemas/ec1/protocol-envelope.schema.json',
+    "mutation_type": "replace_exact", "mutation_value": {"old": '"worker_id": { "type": "string", "minLength": 1, "maxLength": 256', "new": '"worker_id": { "type": "string", "minLength": 1'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_identity_bound_invariant[protocol-envelope-worker_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-bound-protocol-envelope-client_id'] = {
+    "description": 'Bound protocol-envelope client_id', "target_file": 'schemas/ec1/protocol-envelope.schema.json',
+    "mutation_type": "replace_exact", "mutation_value": {"old": '"client_id": { "type": "string", "minLength": 1, "maxLength": 256', "new": '"client_id": { "type": "string", "minLength": 1'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_identity_bound_invariant[protocol-envelope-client_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-bound-submit-job-worker_id'] = {
+    "description": 'Bound submit-job worker_id', "target_file": 'schemas/ec1/submit-job.schema.json',
+    "mutation_type": "replace_exact", "mutation_value": {"old": '"worker_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 256', "new": '"worker_id": {\n      "type": "string",\n      "minLength": 1'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_identity_bound_invariant[submit-job-worker_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-bound-submit-job-client_id'] = {
+    "description": 'Bound submit-job client_id', "target_file": 'schemas/ec1/submit-job.schema.json',
+    "mutation_type": "replace_exact", "mutation_value": {"old": '"client_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 256', "new": '"client_id": {\n      "type": "string",\n      "minLength": 1'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_identity_bound_invariant[submit-job-client_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-bound-query-status-worker_id'] = {
+    "description": 'Bound query-status worker_id', "target_file": 'schemas/ec1/query-status.schema.json',
+    "mutation_type": "replace_exact", "mutation_value": {"old": '"worker_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 256', "new": '"worker_id": {\n      "type": "string",\n      "minLength": 1'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_identity_bound_invariant[query-status-worker_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-bound-query-status-client_id'] = {
+    "description": 'Bound query-status client_id', "target_file": 'schemas/ec1/query-status.schema.json',
+    "mutation_type": "replace_exact", "mutation_value": {"old": '"client_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 256', "new": '"client_id": {\n      "type": "string",\n      "minLength": 1'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_identity_bound_invariant[query-status-client_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-bound-cancel-job-worker_id'] = {
+    "description": 'Bound cancel-job worker_id', "target_file": 'schemas/ec1/cancel-job.schema.json',
+    "mutation_type": "replace_exact", "mutation_value": {"old": '"worker_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 256', "new": '"worker_id": {\n      "type": "string",\n      "minLength": 1'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_identity_bound_invariant[cancel-job-worker_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-bound-cancel-job-client_id'] = {
+    "description": 'Bound cancel-job client_id', "target_file": 'schemas/ec1/cancel-job.schema.json',
+    "mutation_type": "replace_exact", "mutation_value": {"old": '"client_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 256', "new": '"client_id": {\n      "type": "string",\n      "minLength": 1'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_identity_bound_invariant[cancel-job-client_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-bound-discover-capabilities-worker_id'] = {
+    "description": 'Bound discover-capabilities worker_id', "target_file": 'schemas/ec1/discover-capabilities.schema.json',
+    "mutation_type": "replace_exact", "mutation_value": {"old": '"worker_id": { "type": "string", "minLength": 1, "maxLength": 256', "new": '"worker_id": { "type": "string", "minLength": 1'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_identity_bound_invariant[discover-capabilities-worker_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-bound-discover-capabilities-client_id'] = {
+    "description": 'Bound discover-capabilities client_id', "target_file": 'schemas/ec1/discover-capabilities.schema.json',
+    "mutation_type": "replace_exact", "mutation_value": {"old": '"client_id": { "type": "string", "minLength": 1, "maxLength": 256', "new": '"client_id": { "type": "string", "minLength": 1'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_identity_bound_invariant[discover-capabilities-client_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-bound-responses-worker_id'] = {
+    "description": 'Bound responses worker_id', "target_file": 'schemas/ec1/responses.schema.json',
+    "mutation_type": "replace_exact", "mutation_value": {"old": '"worker_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256', "new": '"worker_id": {\n          "type": "string",\n          "minLength": 1'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_identity_bound_invariant[responses-worker_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-bound-event-worker_id'] = {
+    "description": 'Bound event worker_id', "target_file": 'schemas/ec1/event.schema.json',
+    "mutation_type": "replace_exact", "mutation_value": {"old": '"worker_id": { "type": "string", "minLength": 1, "maxLength": 256', "new": '"worker_id": { "type": "string", "minLength": 1'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_identity_bound_invariant[event-worker_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+
+
 # Feature registries are mandatory whenever their production implementation exists.
 # A missing or truncated registry must fail closed in the shared CI gate.
 if (REPO_ROOT / "tools/ada/assurance.py").exists():

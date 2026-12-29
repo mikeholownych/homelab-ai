@@ -47,8 +47,7 @@ def execute(fixture):
 
         try:
             if category == "incompatibility":
-                if request["protocol_version"] != "1.0.0":
-                    raise Denied("incompatible_version", 400)
+                provider.bind(who, request, request["message_type"])
                 return {"status": "accepted"}
             if category in {"unauthorized", "stale_capability", "expired_lease",
                             "stale_lease_epoch", "wrong_candidate_or_policy"}:

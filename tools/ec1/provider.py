@@ -108,6 +108,8 @@ class Provider:
             db.close()
 
     def bind(self, principal, request, operation):
+        if isinstance(request, dict) and isinstance(request.get("protocol_version"), str) and request["protocol_version"] != "1.0.0":
+            raise Denied("incompatible_version", 400)
         if validate_request(operation, request):
             raise Denied("invalid_request", 400)
         if (request["worker_id"] != principal.worker or request["client_id"] != principal.client
