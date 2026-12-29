@@ -85,6 +85,10 @@
     {
       "path": "assurance/history/before-review-ec7e331ddf26/EPQ-16.json",
       "sha256": "5f4d48e6cb63bc1e76203aec5fe714d7bae830c10ab7cc529b32b4378cfde700"
+    },
+    {
+      "path": "assurance/history/before-predecessor-path-82880032/EPQ-16.json",
+      "sha256": "c09bf183e39ac7f44050a1f0e167156a967520cc2838880924a4685fd622c8fa"
     }
   ]
 }
