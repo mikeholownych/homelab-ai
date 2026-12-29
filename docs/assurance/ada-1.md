@@ -196,3 +196,24 @@ revocation policy. A failed install leaves it untouched. Repository protection
 must require independent reviews of trust pins, scripts and workflows and
 prevent self-approval; CODEOWNERS alone cannot enforce that. No protection
 settings or live controller configuration are changed here.
+
+## Candidate generation
+
+Run `python -m tools.ada.candidate --help` for the offline candidate builder.
+Provide an isolated directory containing exactly the explicitly selected local
+artifacts, a JSON array of descriptors, a resolver identifier and a new output
+path. Descriptors contain the identity, kind, version, filename, source,
+direct flag, license, authenticity claim, platform and provenance, plus
+publisher fields when applicable. The builder observes sizes, hashes and
+metadata-derived relationships and checks version constraints. It never
+contacts a resolver or signs or approves the result. Descriptor trust and
+provenance claims require independent assessment. A locally generated digest
+is not an authorization. The ordinary verifier additionally checks the
+current independently pinned policy and the repository's declared controller
+requirements before any installation or publication.
+
+The builder requires an explicitly resolved exact selection. Resolving
+previously unselected upstream versions is an operator-controlled acquisition
+activity and remains suspended during the incident. It is not a network
+resolver. Existing requirements for Python platforms and separate role
+environments must be assessed before a production candidate can be approved.

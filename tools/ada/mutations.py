@@ -45,6 +45,7 @@ def register(registry):
         ("39", 'check(set(actual) <= set(bootstrap) | allowed, "unexpected installed file")', 'pass', "unexpected_installed_file", "EXTRA_INSTALLED"),
         ("40", 'check(name not in modules, "duplicate import identity")', 'pass', "compiled_import_collision", "IMPORT_IDENTITY"),
         ("41", 'return sandbox(command, stage, env=env, readonly=(venv,))', 'return sandbox(command, stage, env=env)', "installed_environment_readonly", "VENV_READONLY"),
+        ("42", '"/etc/group", str(runtime_prefix))', '"/etc/group")', "runtime_prefix_available", "RUNTIME_PREFIX"),
     ]
     for number, old, new, node, invariant in cases:
         identity = "ADA-M" + number

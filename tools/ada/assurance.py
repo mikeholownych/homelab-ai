@@ -588,8 +588,10 @@ def sandbox(command, writable, *, env=None, readonly=()):
     if env:
         environ.update(env)
     args = ["/usr/bin/bwrap", "--unshare-all", "--die-with-parent", "--new-session"]
+    runtime_prefix = Path(sys.base_prefix).resolve()
+    check(runtime_prefix != Path("/"), "unsafe runtime prefix")
     for path in ("/usr", "/bin", "/lib", "/lib64", "/etc/ld.so.cache",
-                 "/etc/passwd", "/etc/group"):
+                 "/etc/passwd", "/etc/group", str(runtime_prefix)):
         if Path(path).exists():
             args += ["--ro-bind", path, path]
     args += ["--bind", str(writable), str(writable)]

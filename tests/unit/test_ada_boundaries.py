@@ -430,3 +430,33 @@ def test_installed_environment_readonly(tmp_path):
     else:
         require(False, "ADA_VENV_READONLY")
     assert launcher.read_text() == "original"
+
+
+def test_runtime_prefix_available(tmp_path, monkeypatch):
+    import sys
+    prefix = tmp_path / "hosted-runtime"
+    prefix.mkdir()
+    marker = prefix / "marker"
+    marker.write_text("trusted runtime")
+    stage = tmp_path / "stage"
+    stage.mkdir()
+    monkeypatch.setattr(sys, "base_prefix", str(prefix))
+    try:
+        output = ada.sandbox(["/usr/bin/python3", "-I", "-B", "-c",
+                              f"from pathlib import Path; print(Path({str(marker)!r}).read_text())"], stage)
+    except ValueError:
+        require(False, "ADA_RUNTIME_PREFIX")
+    else:
+        require(output.strip() == b"trusted runtime", "ADA_RUNTIME_PREFIX")
+
+
+def test_candidate_is_untrusted_and_deterministic(bundle):
+    from tools.ada.candidate import build_candidate
+    root, manifest, policy, approval, signature = bundle
+    item = manifest["lock"]["artifacts"][0]
+    descriptor = {k: v for k, v in item.items() if k not in ("size", "sha256", "dependencies")}
+    first = build_candidate(root, [descriptor], "synthetic/1")
+    second = build_candidate(root, [descriptor], "synthetic/1")
+    assert ada.canonical(first) == ada.canonical(second)
+    rejects(lambda: ada.verify_bundle(root, first, policy, approval, signature, digest(ada.canonical(policy))),
+            "unapproved", "ADA_CANDIDATE_APPROVAL")
