@@ -288,3 +288,19 @@ def register(registry):
             "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
             "expected_exit_code": 1,
         }
+
+    registry["ADA-M75"] = {
+        "description": "RECONCILE_LEGACY_DIRECTORY_SYNC",
+        "target_file": "roles/reconcile_controller/files/prepare_snapshot.py",
+        "mutation_type": "replace_exact",
+        "mutation_value": {
+            "old": "    if release.parent != active.parent:\n        sync_directory(release.parent)",
+            "new": "    if False:\n        sync_directory(release.parent)",
+        },
+        "test_command": [sys.executable, "-m", "pytest",
+            "tests/test_reconcile_snapshot_pin.py::test_legacy_directory_publication_syncs_both_parents_invariant",
+            "-q", "--tb=short"],
+        "invariant_marker": "RECONCILE_LEGACY_DIRECTORY_SYNC",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }

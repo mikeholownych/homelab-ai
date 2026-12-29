@@ -399,3 +399,29 @@ def test_existing_snapshot_retry_completes_directory_sync_invariant(tmp_path, mo
     monkeypatch.setattr(module, "sync_directory", record)
     module.prepare(str(tmp_path), "a" * 40, active, "unused", pin, ["local"])
     require(set(synced) >= {active_dir, release_dir, pin_dir}, "RECONCILE_RETRY_DIRECTORY_SYNC")
+
+
+def test_legacy_directory_publication_syncs_both_parents_invariant(tmp_path, monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("prepare_snapshot", ROOT /
+        "roles/reconcile_controller/files/prepare_snapshot.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    active_dir, release_dir, pin_dir = (tmp_path / name for name in ("active", "releases", "pins"))
+    for directory in (active_dir, release_dir, pin_dir):
+        directory.mkdir()
+    active, release, pin = active_dir / "current", release_dir / "release", pin_dir / "pin"
+    active.mkdir()
+    (active / "legacy").write_text("preserve")
+    release.mkdir()
+    synced = []
+    sync = module.sync_directory
+    def record(path):
+        synced.append(path)
+        sync(path)
+    monkeypatch.setattr(module, "sync_directory", record)
+    module.publish_with_pin(active, release, pin, "a" * 40)
+    require(active_dir in synced and release_dir in synced and pin_dir in synced
+            and active.resolve() == release
+            and (release.with_name("release.previous") / "legacy").read_text() == "preserve",
+            "RECONCILE_LEGACY_DIRECTORY_SYNC")
