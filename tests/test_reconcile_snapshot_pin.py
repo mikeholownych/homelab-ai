@@ -253,3 +253,85 @@ def test_interrupted_pin_write_restores_previous_invariant(tmp_path, monkeypatch
     else:
         require(False, "RECONCILE_INTERRUPTED_PIN_WRITE")
     require(pin.read_text() == "old\n", "RECONCILE_INTERRUPTED_PIN_WRITE")
+
+
+def test_shared_pin_publication_serializes_rollback_invariant(tmp_path, monkeypatch):
+    import importlib.util
+    import threading
+    spec = importlib.util.spec_from_file_location("prepare_snapshot", ROOT /
+        "roles/reconcile_controller/files/prepare_snapshot.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    pin = tmp_path / "pin"
+    pin.write_text("old\n")
+    entered, proceed, second_started = threading.Event(), threading.Event(), threading.Event()
+    errors = []
+    def publish(active, release):
+        if active.name == "active-a":
+            entered.set()
+            if not proceed.wait(5):
+                raise RuntimeError("test synchronization timed out")
+            raise KeyboardInterrupt()
+        (tmp_path / "published-b").write_text("yes")
+    monkeypatch.setattr(module, "publish", publish)
+    def first():
+        try:
+            module.publish_with_pin(tmp_path / "active-a", tmp_path / "release-a", pin, "a" * 40)
+        except KeyboardInterrupt:
+            pass
+        except BaseException as exc:
+            errors.append(exc)
+    def second():
+        second_started.set()
+        try:
+            module.publish_with_pin(tmp_path / "active-b", tmp_path / "release-b", pin, "b" * 40)
+        except BaseException as exc:
+            errors.append(exc)
+    a, b = threading.Thread(target=first), threading.Thread(target=second)
+    a.start()
+    assert entered.wait(5)
+    b.start()
+    assert second_started.wait(5)
+    # Wait for the second publisher to enter when locking is absent.
+    (tmp_path / "published-b").exists()
+    import time
+    deadline = time.monotonic() + 0.3
+    while not (tmp_path / "published-b").exists() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    proceed.set()
+    a.join(5)
+    b.join(5)
+    require(not a.is_alive() and not b.is_alive() and not errors
+            and (tmp_path / "published-b").exists() and pin.read_text() == "b" * 40 + "\n",
+            "RECONCILE_SHARED_PIN_SERIALIZATION")
+
+
+def test_existing_snapshot_repair_holds_shared_lock_invariant(tmp_path, monkeypatch):
+    import importlib.util
+    from contextlib import contextmanager
+    spec = importlib.util.spec_from_file_location("prepare_snapshot", ROOT /
+        "roles/reconcile_controller/files/prepare_snapshot.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    release = tmp_path / "release"
+    (release / ".git").mkdir(parents=True)
+    (release / ".git/aihost-ready").write_text("{}")
+    active, pin = tmp_path / "active", tmp_path / "pin"
+    active.symlink_to(release)
+    held, writes = [], []
+    @contextmanager
+    def lock(path):
+        held.append(path)
+        try:
+            yield
+        finally:
+            held.pop()
+    def write(path, data):
+        writes.append((path, data, list(held)))
+    monkeypatch.setattr(module, "shared_pin_lock", lock)
+    monkeypatch.setattr(module, "write_pin", write)
+    monkeypatch.setattr(module, "public_cas", lambda *args: {})
+    monkeypatch.setattr(module, "readiness_record", lambda *args: "{}")
+    monkeypatch.setattr(module, "validate", lambda *args: None)
+    changed = module.prepare(str(tmp_path), "b" * 40, active, "unused", pin, ["local"])
+    require(changed and writes == [(pin, b"b" * 40 + b"\n", [pin])], "RECONCILE_REPAIR_PIN_LOCK")

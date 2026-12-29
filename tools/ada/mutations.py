@@ -236,3 +236,18 @@ def register(registry):
         "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     }
+
+    for number, old, new, node, marker in [
+        ("68", "        fcntl.flock(lock, fcntl.LOCK_EX)", "        pass  # mutated shared lock",
+         "test_shared_pin_publication_serializes_rollback_invariant", "RECONCILE_SHARED_PIN_SERIALIZATION"),
+        ("69", "                with shared_pin_lock(pin):", "                if True:",
+         "test_existing_snapshot_repair_holds_shared_lock_invariant", "RECONCILE_REPAIR_PIN_LOCK"),
+    ]:
+        registry["ADA-M" + number] = {
+            "description": marker, "target_file": "roles/reconcile_controller/files/prepare_snapshot.py",
+            "mutation_type": "replace_exact", "mutation_value": {"old": old, "new": new},
+            "test_command": [sys.executable, "-m", "pytest", "tests/test_reconcile_snapshot_pin.py::" + node,
+                             "-q", "--tb=short"],
+            "invariant_marker": marker, "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+            "expected_exit_code": 1,
+        }

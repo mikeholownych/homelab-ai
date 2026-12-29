@@ -1,5 +1,6 @@
 """Build a pinned controller checkout in its final location before publishing it."""
 import ctypes
+from contextlib import contextmanager
 import fcntl
 import hashlib
 import json
@@ -97,7 +98,22 @@ def write_pin(pin: Path, data: bytes) -> None:
             temporary.unlink(missing_ok=True)
 
 
+@contextmanager
+def shared_pin_lock(pin: Path):
+    """Serialize every writer of the shared approved pin, across snapshot paths."""
+    lock_path = pin.with_name(pin.name + ".publish.lock")
+    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
 def publish_with_pin(active: Path, release: Path, pin: Path, revision: str) -> None:
+    with shared_pin_lock(pin):
+        publish_locked(active, release, pin, revision)
+
+
+def publish_locked(active: Path, release: Path, pin: Path, revision: str) -> None:
     """Publish only after the pin can be written, restoring it if publication fails."""
     if pin.is_symlink() or (pin.exists() and not pin.is_file()):
         raise ValueError("Expected a regular approved pin")
@@ -133,13 +149,14 @@ def prepare(source: str, revision: str, active: Path, cargo: str, pin: Path, hos
             except (OSError, ValueError, subprocess.CalledProcessError):
                 pass
             else:
-                if pin.is_symlink() or (pin.exists() and not pin.is_file()):
-                    raise ValueError("Expected a regular approved pin")
-                expected = (revision + "\n").encode()
-                if not pin.exists() or pin.read_bytes() != expected:
-                    write_pin(pin, expected)
-                    return True
-                return False
+                with shared_pin_lock(pin):
+                    if pin.is_symlink() or (pin.exists() and not pin.is_file()):
+                        raise ValueError("Expected a regular approved pin")
+                    expected = (revision + "\n").encode()
+                    if not pin.exists() or pin.read_bytes() != expected:
+                        write_pin(pin, expected)
+                        return True
+                    return False
 
     release = Path(tempfile.mkdtemp(dir=active.parent, prefix=active.name + ".release-"))
     try:
