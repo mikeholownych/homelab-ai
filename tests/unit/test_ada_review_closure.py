@@ -237,7 +237,6 @@ def test_readme_qualified_playbook_gate(tmp_path):
 
 
 def test_predecessor_path_shape_invariant(tmp_path):
-    import shutil
     (tmp_path / "assurance").mkdir()
     (tmp_path / "assurance/history-index.json").write_text(
         json.dumps({"EPQ-01": [{"path": None, "sha256": "0" * 64}]}))

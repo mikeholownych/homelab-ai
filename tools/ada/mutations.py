@@ -165,6 +165,6 @@ def register(registry):
                          "tests/unit/test_ada_review_closure.py::test_predecessor_path_shape_invariant",
                          "-q", "--tb=short"],
         "invariant_marker": "REVIEW_PREDECESSOR_PATH",
-        "expected_failure_type": "tools.ada.invariants.InvariantViolation",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     }
