@@ -46,4 +46,8 @@ m={**base,'digest':'sha256:'+'0'*64}
 add('digest exclusion and tamper',base,False,raw=json.dumps(m))
 raw=vectors[0]['raw'].replace('"format":','"format":"bad","format":',1)
 add('duplicate',base,False,raw=raw)
+raw = vectors[0]['raw']
+add('integral exponent', base, raw=raw.replace('"bytes": 10', '"bytes": 10e0', 1))
+add('fraction rounding', base, False, raw=raw.replace('"bytes": 10', '"bytes": 10.0000000000000001', 1))
+add('unsafe exponent', base, False, raw=raw.replace('"bytes": 10', '"bytes": 1e999', 1))
 open(Path(__file__).with_name('contract-vectors.json'),'w').write(json.dumps(vectors,ensure_ascii=False,indent=2)+'\n')

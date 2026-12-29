@@ -5,6 +5,7 @@ from datetime import datetime
 from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker
 from canonical import canonical, digest, request_digest, manifest_digest, content_digest
+from contract import parse_unique
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE = ROOT / "schemas/ec1"
@@ -29,8 +30,7 @@ def unique_object(pairs):
 
 
 def load(path):
-    return json.loads(path.read_text(), object_pairs_hook=unique_object,
-                      parse_constant=lambda value: reject_constant(value))
+    return parse_unique(path.read_text())
 
 
 def reject_constant(value):

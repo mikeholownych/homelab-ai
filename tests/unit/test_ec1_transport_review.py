@@ -87,3 +87,17 @@ def test_post_handler_emits_valid_responses_invariant():
         payload = json.loads(obj.wfile.getvalue())
         require(statuses == [403 if rejected else 200] and validator.is_valid(payload)
                 and payload["request_digest"] == "sha256:" + "1" * 64, "EC_POST_RESPONSE")
+
+
+def test_qualifier_load_preserves_numeric_tokens_invariant(tmp_path):
+    from qualify import load
+    path = tmp_path / "fixture.json"
+    path.write_text('{"n":100.0000000000000001}')
+    try:
+        load(path)
+    except ValueError:
+        pass
+    else:
+        require(False, "EC_QUALIFIER_NUMBERS")
+    path.write_text('{"n":1e2}')
+    require(load(path) == {"n": 100}, "EC_QUALIFIER_NUMBERS")

@@ -88,3 +88,12 @@ def test_contract_canonical_invariant():
         contract.verify_contract(m)
     except ValueError:
         require(False, "EC_MANIFEST_CANONICAL")
+
+
+def test_vector_generator_reproduces_invariant(tmp_path):
+    import shutil
+    for name in ("generate-contract-vectors.py", "canonical.py", "contract.py"):
+        shutil.copyfile(ROOT / "tools/ec1" / name, tmp_path / name)
+    subprocess.run([sys.executable, str(tmp_path / "generate-contract-vectors.py")], check=True, timeout=30)
+    require((tmp_path / "contract-vectors.json").read_bytes() ==
+            (ROOT / "tools/ec1/contract-vectors.json").read_bytes(), "EC_VECTOR_GENERATOR")

@@ -40,9 +40,10 @@ def test_ci_and_make():
     make = (ROOT / "Makefile").read_text()
     import yaml
     steps = yaml.safe_load(workflow)["jobs"]
-    guard_steps = [step["run"] for job in steps.values() for step in job.get("steps", [])
+    guard_steps = [step for job in steps.values() for step in job.get("steps", [])
                    if "tools.ada.incident_guard" in str(step.get("run", ""))]
-    require(guard_steps == ["python3 -m tools.ada.incident_guard"] and
+    require(len(guard_steps) == 1 and guard_steps[0]["run"] == "python3 -m tools.ada.incident_guard" and
+            guard_steps[0].get("continue-on-error", False) is False and
             "ansible-galaxy collection install" not in workflow and
             "bootstrap-tools:\n\t$(PYTHON_BIN) -m tools.ada.incident_guard" in make,
             "GALAXY_CI")

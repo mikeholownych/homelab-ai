@@ -3090,5 +3090,29 @@ for name, target, old, new, node, marker in [
 
 
 
+for name, target, old, new, node, marker in [
+    ("EW-advisory-aggregation", "roles/agent_worker/files/agent_worker_doctor.py",
+     '"status": WARN if confinement_status == FAIL else confinement_status,',
+     '"status": confinement_status,', "tests/unit/test_review_worker_closure.py::test_advisory_readiness_invariant",
+     "REVIEW_ADVISORY_READINESS"),
+    ("EC-qualifier-numbers", "tools/ec1/qualify.py", "    return parse_unique(path.read_text())",
+     "    return json.loads(path.read_text())", "tests/unit/test_ec1_transport_review.py::test_qualifier_load_preserves_numeric_tokens_invariant",
+     "EC_QUALIFIER_NUMBERS"),
+    ("EC-vector-generator", "tools/ec1/generate-contract-vectors.py",
+     "add('integral exponent', base, raw=raw.replace(", "add('omitted integral exponent', base, False, raw=raw.replace(",
+     "tests/unit/test_ec1_manifest_contract.py::test_vector_generator_reproduces_invariant", "EC_VECTOR_GENERATOR"),
+    ("GALAXY-guard-failure-masking", ".github/workflows/quality.yml",
+     "        run: python3 -m tools.ada.incident_guard", "        continue-on-error: true\n        run: python3 -m tools.ada.incident_guard",
+     "tests/unit/test_galaxy_containment.py::test_ci_and_make", "GALAXY_CI"),
+]:
+    CRITICAL_MUTATIONS[name] = {
+        "description": marker, "target_file": target, "mutation_type": "replace_exact",
+        "mutation_value": {"old": old, "new": new},
+        "test_command": [sys.executable, "-m", "pytest", node, "-q", "--tb=short"],
+        "invariant_marker": marker, "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
+
+
 if __name__ == "__main__":
     main()

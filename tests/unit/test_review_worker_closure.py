@@ -117,10 +117,13 @@ def test_advisory_serialization_invariant():
     require(result.get("mandatory") is False, "REVIEW_ADVISORY_SERIALIZATION")
 
 
-def test_advisory_readiness_invariant():
-    groups = {name: {"status": doctor.OK, "checks": {}} for name in doctor.MANDATORY_GROUPS}
-    groups["confinement"] = {"status": doctor.OK, "checks": {
-        "advisory": {"status": doctor.FAIL, "mandatory": False, "detail": "advisory"}}}
+def test_advisory_readiness_invariant(monkeypatch):
+    for name in ("check_distribution_identity", "check_os_version", "check_hostname", "check_environment",
+                 "check_tool_version", "check_memory_gib", "check_disk_gib", "check_cpu", "check_cgroup_v2"):
+        monkeypatch.setattr(doctor, name, lambda *args, **kwargs: doctor.CheckResult(doctor.OK, "ok"))
+    for name in ("check_userns", "check_seccomp", "check_apparmor"):
+        monkeypatch.setattr(doctor, name, lambda *args: doctor.CheckResult(doctor.FAIL, "advisory", mandatory=False))
+    groups = doctor.collect_groups(None)
     readiness = doctor.evaluate_readiness(groups)
     require(readiness["overall"] == doctor.WARN and not readiness["ready"]
             and doctor.evaluate_qualification(groups)["qualified"], "REVIEW_ADVISORY_READINESS")

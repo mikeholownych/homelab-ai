@@ -823,8 +823,9 @@ def collect_groups(ctx: Context, *, expected_hostname: str | None = None,
     userns = check_userns(ctx, as_user)
     seccomp = check_seccomp(ctx, as_user)
     apparmor = check_apparmor(ctx, as_user)
+    confinement_status = worst([userns.status, seccomp.status, apparmor.status])
     confinement = {
-        "status": worst([userns.status, seccomp.status, apparmor.status]),
+        "status": WARN if confinement_status == FAIL else confinement_status,
         "detail": "; ".join([
             f"userns: {userns.detail}",
             f"seccomp: {seccomp.detail}",
