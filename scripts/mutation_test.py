@@ -838,7 +838,7 @@ for name, target, old, new, test, invariant, test_file in [
 
 
 for name, target, old, new, test, marker in [
-    ("loader-duplicate", "tools/ec1/qualify.py", "if key in obj:", "if False:",
+    ("loader-duplicate", "tools/ec1/qualify.py", "return parse_unique(path.read_text())", "return json.loads(path.read_text())",
      "test_loader_duplicate_invariant", "EC_LOADER_DUPLICATE"),
     ("datetime", "tools/ec1/qualify.py", 'datetime.fromisoformat(value.replace("Z", "+00:00"))',
      "return True", "test_datetime_checker_invariant", "EC_DATETIME_CHECKER"),
