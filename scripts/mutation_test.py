@@ -832,6 +832,28 @@ for name, target, old, new, test, invariant, test_file in [
     }
 
 
+for name, old, new, test, marker in [
+    ("attempt-recovery", 'return matches[0]["state"]', 'return "admitted"',
+     "test_status_by_client_attempt_invariant", "EC_STATUS_CLIENT_ATTEMPT"),
+    ("owner", "WHERE jobs.owner=? AND jobs.attempt=?", "WHERE ? IS NOT NULL AND jobs.attempt=?",
+     "test_status_lookup_boundary_invariant[owner]", "EC_STATUS_OWNER"),
+    ("endpoint", 'if json.loads(row["binding"])["endpoint"] == request["endpoint_id"]',
+     "if True", "test_status_lookup_boundary_invariant[endpoint]", "EC_STATUS_ENDPOINT"),
+    ("attempt", "WHERE jobs.owner=? AND jobs.attempt=?", "WHERE jobs.owner=? AND ? IS NOT NULL",
+     "test_status_lookup_boundary_invariant[attempt]", "EC_STATUS_ATTEMPT"),
+    ("job", 'if len(matches) != 1 or ("job_id" in request and request["job_id"] != matches[0]["id"]):',
+     "if len(matches) != 1:", "test_status_lookup_boundary_invariant[job]", "EC_STATUS_JOB"),
+]:
+    CRITICAL_MUTATIONS["EC-status-" + name] = {
+        "description": "Client-known status lookup " + name,
+        "target_file": "tools/ec1/provider.py", "mutation_type": "replace_exact",
+        "mutation_value": {"old": old, "new": new},
+        "test_command": [sys.executable, "-m", "pytest",
+            "tests/unit/test_ec1_provider.py::" + test, "-q", "--tb=short"],
+        "invariant_marker": marker, "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
+
 CRITICAL_MUTATIONS["CTL-controller-interpreter-isolation"] = {
     "description": "Controller validation must ignore untrusted Python import paths",
     "target_file": "roles/agent_worker/tasks/main.yml",

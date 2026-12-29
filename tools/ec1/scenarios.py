@@ -80,10 +80,18 @@ def execute(fixture):
                 outcome = provider.cancel(who, row["attempt"], {"lease_id": row["grant_id"], "lease_epoch": row["epoch"], "fencing_token": row["token"]}, row["id"])
                 return {"status": outcome, "http_status": 200}
             if category in {"lost_submit_reply", "worker_restart_mid_job"}:
-                row = job()
+                row, _ = submit(request if category == "lost_submit_reply" else template)
                 provider.transition(who, row["id"], row["epoch"], row["token"], "running")
                 Provider(provider.database, lambda: now[0]).recover()
-                outcome = provider.status(who, row["id"])
+                if category == "lost_submit_reply":
+                    query = fixture["operation_sequence"][0]["follow_up"]["request"]
+                else:
+                    query = deepcopy(json.loads((ROOT / "schemas/ec1/fixtures/lost_submit_reply.json").read_text())
+                                     ["operation_sequence"][0]["follow_up"]["request"])
+                    query.update(attempt_id=template["attempt_id"],
+                                 endpoint_id=template["endpoint_id"])
+                    query["request_digest"] = request_digest(query)
+                outcome = provider.query_status(who, query)
                 if outcome != "effects_unknown":
                     return {"status": outcome}
                 if category == "lost_submit_reply":

@@ -382,3 +382,69 @@ def test_retry_new_message_metadata_invariant(setup_provider):
     except Denied:
         require(False, "EC_RETRY_METADATA")
     require(cached and second["id"] == first["id"], "EC_RETRY_METADATA")
+
+
+def test_status_by_client_attempt_invariant(setup_provider):
+    p, who, request, options, now = setup_provider
+    job, _ = p.submit(who, request, **options)
+    p.transition(who, job["id"], job["epoch"], job["token"], "running")
+    p.recover()
+    query = json.loads((ROOT / "schemas/ec1/fixtures/lost_submit_reply.json").read_text())["operation_sequence"][0]["follow_up"]["request"]
+    query.update(attempt_id=request["attempt_id"], endpoint_id=request["endpoint_id"])
+    query["request_digest"] = request_digest(query)
+    require(hasattr(p, "query_status"), "EC_STATUS_CLIENT_ATTEMPT")
+    try:
+        result = p.query_status(who, query)
+    except Denied:
+        result = None
+    require(result == "effects_unknown", "EC_STATUS_CLIENT_ATTEMPT")
+
+
+def test_status_identity_invariant(setup_provider):
+    p, who, request, options, now = setup_provider
+    job, _ = p.submit(who, request, **options)
+    query = json.loads((ROOT / "schemas/ec1/fixtures/lost_submit_reply.json").read_text())["operation_sequence"][0]["follow_up"]["request"]
+    query.update(attempt_id=request["attempt_id"], endpoint_id=request["endpoint_id"])
+    def call(principal, **changes):
+        q = {**query, **changes}
+        q["request_digest"] = request_digest(q)
+        return p.query_status(principal, q)
+    require(hasattr(p, "query_status"), "EC_STATUS_IDENTITY")
+    require(call(who, job_id=job["id"]) == "admitted", "EC_STATUS_IDENTITY")
+    for changes in ({"endpoint_id": "other"}, {"attempt_id": "other"}, {"job_id": "other"}):
+        try:
+            call(who, **changes)
+        except Denied:
+            pass
+        else:
+            require(False, "EC_STATUS_IDENTITY")
+    other = Principal(who.tenant, who.domain, who.client, who.worker, "other-session", who.scope)
+    try:
+        call(other)
+    except Denied:
+        pass
+    else:
+        require(False, "EC_STATUS_IDENTITY")
+
+
+@pytest.mark.parametrize("boundary", ["owner", "endpoint", "attempt", "job"])
+def test_status_lookup_boundary_invariant(setup_provider, boundary):
+    p, who, request, options, now = setup_provider
+    job, _ = p.submit(who, request, **options)
+    query = json.loads((ROOT / "schemas/ec1/fixtures/lost_submit_reply.json").read_text())["operation_sequence"][0]["follow_up"]["request"]
+    query.update(attempt_id=request["attempt_id"], endpoint_id=request["endpoint_id"])
+    principal = who
+    if boundary == "owner":
+        principal = Principal(who.tenant, who.domain, who.client, who.worker, "other-session", who.scope)
+    elif boundary == "endpoint":
+        query["endpoint_id"] = "other"
+    elif boundary == "attempt":
+        query["attempt_id"] = "other"
+    else:
+        query["job_id"] = "other"
+    query["request_digest"] = request_digest(query)
+    try:
+        p.query_status(principal, query)
+    except Denied:
+        return
+    require(False, "EC_STATUS_" + boundary.upper())

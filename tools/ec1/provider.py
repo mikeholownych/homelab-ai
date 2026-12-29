@@ -209,6 +209,20 @@ class Provider:
         with self.tx() as db:
             return self._job(db, principal, job)["state"]
 
+    def query_status(self, principal, request):
+        """Resolve a client-known attempt without requiring a submit reply."""
+        self.bind(principal, request, "query_status")
+        with self.tx() as db:
+            rows = db.execute(
+                "SELECT jobs.*, grants.binding FROM jobs JOIN grants ON grants.id=jobs.grant_id "
+                "WHERE jobs.owner=? AND jobs.attempt=? AND grants.owner=jobs.owner",
+                (principal.owner(), request["attempt_id"])).fetchall()
+            matches = [row for row in rows
+                       if json.loads(row["binding"])["endpoint"] == request["endpoint_id"]]
+            if len(matches) != 1 or ("job_id" in request and request["job_id"] != matches[0]["id"]):
+                raise Denied("unauthorized_request", 403)
+            return matches[0]["state"]
+
     def transition(self, principal, job, epoch, token, target):
         """Synthetic controller transition; no process is launched."""
         with self.tx() as db:
