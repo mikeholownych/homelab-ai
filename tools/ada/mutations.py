@@ -24,7 +24,7 @@ def register(registry):
         ("18", 'check(len(folded) < MAX_MEMBERS and path.casefold() not in folded, "archive duplicate or count")', 'check(path.casefold() not in folded, "archive duplicate or count")', "verifier_boundary[count]", "COUNT"),
         ("19", '"--unshare-all"', '"--unshare-all", "--share-net"', "network_namespace", "NETWORK"),
         ("20", '"ANSIBLE_COLLECTIONS_SCAN_SYS_PATH": "false",', '"ANSIBLE_COLLECTIONS_SCAN_SYS_PATH": "true",', "ambient_collection_shadow", "AMBIENT_SHADOW"),
-        ("21", 'sandbox([python, "-I", "-m", "pip", "--isolated", "check"], stage)', 'rename_noreplace(stage, destination)\n        sandbox([python, "-I", "-m", "pip", "--isolated", "check"], stage)', "install_boundary[partial]", "PARTIAL_PUBLICATION"),
+        ("21", 'sandbox([python, "-I", "-B", "-m", "pip", "--isolated", "check"], stage)', 'rename_noreplace(stage, destination)\n        sandbox([python, "-I", "-B", "-m", "pip", "--isolated", "check"], stage)', "install_boundary[partial]", "PARTIAL_PUBLICATION"),
         ("22", 'data = artifact_bytes(source, item)', 'data = bounded_read(source, item["size"])', "cas_integrity", "CAS_DIGEST"),
         ("23", 'artifact_bytes(target, item)', 'pass', "existing_cas_cannot_be_replaced", "CAS_REPLACEMENT"),
         ("24", 'check(normalized.get(a["name"]) == a["version"], "installed wheel mismatch")', 'pass', "installed_wheel_version", "INSTALLED"),
