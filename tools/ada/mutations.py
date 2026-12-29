@@ -40,9 +40,10 @@ def register(registry):
         ("34", 'print("BLOCKED_UPSTREAM_SECURITY_INCIDENT: Galaxy acquisition is suspended. "', 'print("BLOCKED_UPSTREAM_SECURITY_INCIDENT: Galaxy acquisition is suspended. "', "incident_guard", "INCIDENT_GUARD"),
         ("35", 'item is not None and item["version"] == pins[0].version', 'True', "project_wheel_closure", "PROJECT_WHEEL"),
         ("36", '(name.lower() not in CORE_SCRIPTS or item["name"] == "ansible-core")', 'True', "wheel_entrypoint_authority", "ENTRYPOINT_AUTHORITY"),
-        ("37", 'check(owners[name] == {owner}, "foreign package content")', 'pass', "import_ownership", "IMPORT_OWNER"),
+        ("37", 'check(module[0] == owner, "foreign import namespace")', 'pass', "import_ownership", "IMPORT_OWNER"),
         ("38", 'check(top not in {"pip", "setuptools", "pkg_resources", "_distutils_hack"},', 'check(True,', "bootstrap_namespace", "BOOTSTRAP_NAMESPACE"),
         ("39", 'check(set(actual) <= set(bootstrap) | allowed, "unexpected installed file")', 'pass', "unexpected_installed_file", "EXTRA_INSTALLED"),
+        ("40", 'check(name not in modules, "duplicate import identity")', 'pass', "compiled_import_collision", "IMPORT_IDENTITY"),
     ]
     for number, old, new, node, invariant in cases:
         identity = "ADA-M" + number

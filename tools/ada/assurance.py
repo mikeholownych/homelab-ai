@@ -7,6 +7,7 @@ import csv
 import ctypes
 import gzip
 import hashlib
+from importlib.machinery import EXTENSION_SUFFIXES
 import io
 import json
 import os
@@ -346,7 +347,6 @@ def wheel_entrypoints(data, item):
 
 
 def verify_import_ownership(artifacts, blobs):
-    owners, packages = {}, {}
     for item in artifacts:
         if item["kind"] != "wheel":
             continue
@@ -355,13 +355,36 @@ def verify_import_ownership(artifacts, blobs):
             top = parts[0].split(".")[0].casefold()
             check(top not in {"pip", "setuptools", "pkg_resources", "_distutils_hack"},
                   "reserved bootstrap namespace")
+    verify_module_names(artifacts, blobs)
+
+
+def verify_module_names(artifacts, blobs):
+    modules, paths = {}, []
+    suffixes = sorted((".py", *EXTENSION_SUFFIXES), key=len, reverse=True)
+    for item in artifacts:
+        if item["kind"] != "wheel":
+            continue
+        for path in wheel_files(blobs[item["id"]]):
+            parts = path.split("/")
             if parts[0].endswith(".dist-info"):
                 continue
-            owners.setdefault(top, set()).add(item["id"])
-            if (len(parts) > 1 and parts[-1] == "__init__.py") or len(parts) == 1:
-                packages[top] = item["id"]
-    for name, owner in packages.items():
-        check(owners[name] == {owner}, "foreign package content")
+            paths.append((parts, item["id"]))
+            suffix = next((s for s in suffixes if parts[-1].endswith(s)), None)
+            if suffix is None:
+                continue
+            stem = parts[-1][:-len(suffix)]
+            package = stem == "__init__"
+            name = tuple(parts[:-1] if package else [*parts[:-1], stem])
+            if not name or not all(p.isidentifier() for p in name):
+                continue
+            check(name not in modules, "duplicate import identity")
+            modules[name] = (item["id"], package)
+    for parts, owner in paths:
+        for depth in range(1, len(parts)):
+            module = modules.get(tuple(parts[:depth]))
+            if module:
+                check(module[0] == owner, "foreign import namespace")
+                check(module[1], "module package collision")
 
 
 def site_directory(venv):
@@ -673,7 +696,7 @@ def install(root, manifest, policy, approval, signature, policy_pin, destination
                      "from ansible.cli.galaxy import main; import sys; sys.exit(main())",
                      "collection", "install", "--offline", "--no-deps",
                      "-p", collection_path, *collections], stage, env=env)
-        installed = decode(sandbox([python, "-I", "-c",
+        installed = decode(sandbox([python, "-I", "-B", "-c",
             "import importlib.metadata as m,json; print(json.dumps({d.metadata['Name']:d.version for d in m.distributions()}))"], stage))
         normalized = {canonicalize_name(k): v for k, v in installed.items()}
         expected_wheels = {a["name"] for a in artifacts if a["kind"] == "wheel"}
@@ -682,7 +705,8 @@ def install(root, manifest, policy, approval, signature, policy_pin, destination
         for a in artifacts:
             if a["kind"] == "collection":
                 verify_installed_collection(blobs[a["id"]], a, collection_path)
-        sandbox([python, "-I", "-m", "pip", "--isolated", "check"], stage)
+        sandbox([python, "-I", "-B", "-m", "pip", "--isolated", "check"], stage)
+        verify_installed_wheels(artifacts, blobs, venv, bootstrap)
         evidence = {"schema_version": 1, "manifest_sha256": digest(canonical(manifest)),
                     "policy_sha256": policy_pin, "source_revision": revision,
                     "inventory_sha256": digest(canonical(artifacts)),

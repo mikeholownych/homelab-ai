@@ -341,10 +341,10 @@ def test_project_wheel_closure(tmp_path):
     (tmp_path / "requirements.yml").write_text("collections: []\n")
     (tmp_path / "requirements.txt").write_text("example==1.0 --hash=sha256:" + "a" * 64 + "\n")
     (tmp_path / "requirements-quality.lock").write_text("# empty\n")
-    manifest = {"lock": {"artifacts": []}}
+    manifest = {"lock": {"artifacts": [{"id": "wheel:example", "version": "2.0", "sha256": "a" * 64}]}}
     rejects(lambda: ada.verify_project_requirements(manifest, tmp_path),
             "declared wheel", "ADA_PROJECT_WHEEL")
-    manifest["lock"]["artifacts"].append({"id": "wheel:example", "version": "1.0", "sha256": "a" * 64})
+    manifest["lock"]["artifacts"][0]["version"] = "1.0"
     ada.verify_project_requirements(manifest, tmp_path)
 
 
@@ -378,7 +378,7 @@ def test_import_ownership(tmp_path):
     items = [{"id": "wheel:a", "kind": "wheel"}, {"id": "wheel:b", "kind": "wheel"}]
     blobs = {"wheel:a": payload(["example/__init__.py"]),
              "wheel:b": payload(["example/child.py"])}
-    rejects(lambda: ada.verify_import_ownership(items, blobs), "foreign package content", "ADA_IMPORT_OWNER")
+    rejects(lambda: ada.verify_import_ownership(items, blobs), "foreign import namespace", "ADA_IMPORT_OWNER")
 
 
 def test_bootstrap_namespace(tmp_path):
@@ -400,3 +400,17 @@ def test_unexpected_installed_file(tmp_path):
     (site / "unexpected.py").write_text("pass")
     rejects(lambda: ada.verify_installed_wheels([], {}, venv, baseline),
             "unexpected installed file", "ADA_EXTRA_INSTALLED")
+
+
+def test_compiled_import_collision():
+    import io
+    import zipfile
+    def payload(name):
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w") as archive:
+            archive.writestr(name, b"synthetic")
+        return output.getvalue()
+    items = [{"id": "wheel:a", "kind": "wheel"}, {"id": "wheel:b", "kind": "wheel"}]
+    blobs = {"wheel:a": payload("namespace/example.py"),
+             "wheel:b": payload("namespace/example.abi3.so")}
+    rejects(lambda: ada.verify_module_names(items, blobs), "duplicate import identity", "ADA_IMPORT_IDENTITY")
