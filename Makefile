@@ -9,7 +9,8 @@ ANSIBLE_LINT := $(VENV_DIR)/bin/ansible-lint
 ANSIBLE_GALAXY := $(VENV_DIR)/bin/ansible-galaxy
 PYTEST := PYTHONHASHSEED=0 PY_COLORS=0 $(VENV_DIR)/bin/pytest
 YAMLLINT := $(VENV_DIR)/bin/yamllint
-GATEWAY_TEST_PYTHON ?= $(abspath $(VENV_DIR)-gateway-test/bin/python)
+GATEWAY_TEST_ENV := $(abspath $(VENV_DIR))-gateway-test
+GATEWAY_TEST_PYTHON ?= $(GATEWAY_TEST_ENV)/bin/python
 GATEWAY_PRODUCTION_PYTHON ?= python3.14
 GITLEAKS ?= gitleaks
 PROMTOOL ?= promtool
@@ -125,9 +126,9 @@ ci-local:
 	echo "==> [1/5] quality.yml: repository quality (make quality)"; \
 	AIHOST_HARNESS_PREBUILT=1 $(MAKE) quality; \
 	echo "==> [2/5] quality.yml: gateway protocol and failure qualification"; \
-	if [ ! -x $(VENV_DIR)-gateway-test/bin/python ]; then \
-		python3 -m venv $(VENV_DIR)-gateway-test; \
-		$(VENV_DIR)-gateway-test/bin/python -m pip install --require-hashes --only-binary=:all: -r requirements-gateway-test.lock; \
+	if [ ! -x $(GATEWAY_TEST_ENV)/bin/python ]; then \
+		python3 -m venv $(GATEWAY_TEST_ENV); \
+		$(GATEWAY_TEST_ENV)/bin/python -m pip install --require-hashes --only-binary=:all: -r requirements-gateway-test.lock; \
 	fi; \
 	GATEWAY_TEST_PYTHON=$(GATEWAY_TEST_PYTHON) sh scripts/check-gateway-quality; \
 	prod_dir=$$(mktemp -d "$${TMPDIR:-/tmp}/aihost-gateway-prod.XXXXXXXX"); \

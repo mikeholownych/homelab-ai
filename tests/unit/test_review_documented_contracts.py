@@ -11,7 +11,16 @@ def test_gateway_venv_path_with_trailing_slash():
          "--eval=print-gateway-path:;@echo $(GATEWAY_TEST_PYTHON)",
          "print-gateway-path", "VENV_DIR=.venv/"],
         cwd=ROOT, capture_output=True, text=True, check=True)
-    assert result.stdout.strip() == str(ROOT / ".venv/-gateway-test/bin/python")
+    assert result.stdout.strip() == str(ROOT / ".venv-gateway-test/bin/python")
+    environment = subprocess.run(
+        ["make", "-s", "--no-print-directory",
+         "--eval=print-gateway-env:;@echo $(GATEWAY_TEST_ENV)",
+         "print-gateway-env", "VENV_DIR=.venv/"],
+        cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+    assert environment == str(ROOT / ".venv-gateway-test")
+    makefile = (ROOT / "Makefile").read_text()
+    assert "python3 -m venv $(GATEWAY_TEST_ENV)" in makefile
+    assert "$(GATEWAY_TEST_ENV)/bin/python -m pip install" in makefile
 
 
 def test_installation_and_signing_procedures_require_isolated_state():
