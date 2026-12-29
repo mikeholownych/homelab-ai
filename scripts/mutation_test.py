@@ -2900,6 +2900,16 @@ for numeric_name, target, old, new in [
         "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
     }
 
+# The paired artifact-reference constraints must retain all four critical probes.
+if (REPO_ROOT / "schemas/ec1/artifact-receipt.schema.json").exists():
+    required_artifact_bounds = {
+        "EC-artifact-reference-" + side + "-" + field
+        for side in ("request", "response")
+        for field in ("artifact_id", "transfer_token")
+    }
+    if not required_artifact_bounds <= set(CRITICAL_MUTATIONS):
+        raise RuntimeError("Artifact reference critical mutations missing")
+
 # Feature registries are mandatory whenever their production implementation exists.
 # A missing or truncated registry must fail closed in the shared CI gate.
 if (REPO_ROOT / "tools/ada/assurance.py").exists():
