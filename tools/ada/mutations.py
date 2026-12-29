@@ -266,3 +266,25 @@ def register(registry):
             "invariant_marker": "RECONCILE_PUBLICATION_DIRECTORY_SYNC",
             "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
         }
+
+
+    for number, parents in [
+        ("72", "(current.parent, pin.parent)"),
+        ("73", "(active.parent, pin.parent)"),
+        ("74", "(active.parent, current.parent)"),
+    ]:
+        registry["ADA-M" + number] = {
+            "description": "RECONCILE_RETRY_DIRECTORY_SYNC",
+            "target_file": "roles/reconcile_controller/files/prepare_snapshot.py",
+            "mutation_type": "replace_exact",
+            "mutation_value": {
+                "old": "(active.parent, current.parent, pin.parent)",
+                "new": parents,
+            },
+            "test_command": [sys.executable, "-m", "pytest",
+                "tests/test_reconcile_snapshot_pin.py::test_existing_snapshot_retry_completes_directory_sync_invariant",
+                "-q", "--tb=short"],
+            "invariant_marker": "RECONCILE_RETRY_DIRECTORY_SYNC",
+            "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+            "expected_exit_code": 1,
+        }

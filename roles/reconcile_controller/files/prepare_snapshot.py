@@ -166,10 +166,14 @@ def prepare(source: str, revision: str, active: Path, cargo: str, pin: Path, hos
                     if pin.is_symlink() or (pin.exists() and not pin.is_file()):
                         raise ValueError("Expected a regular approved pin")
                     expected = (revision + "\n").encode()
-                    if not pin.exists() or pin.read_bytes() != expected:
+                    repaired = not pin.exists() or pin.read_bytes() != expected
+                    if repaired:
                         write_pin(pin, expected)
-                        return True
-                    return False
+                    # A prior publication or pin write may have failed after
+                    # rename but before its directory entries were durable.
+                    for parent in dict.fromkeys((active.parent, current.parent, pin.parent)):
+                        sync_directory(parent)
+                    return repaired
 
     release = Path(tempfile.mkdtemp(dir=active.parent, prefix=active.name + ".release-"))
     try:

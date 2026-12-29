@@ -363,3 +363,39 @@ def test_publication_syncs_parent_directories_invariant(tmp_path, monkeypatch):
     module.publish_with_pin(active, release, pin, "a" * 40)
     require(pin_dir in synced and active_dir in synced and active.resolve() == release
             and pin.read_text() == "a" * 40 + "\n", "RECONCILE_PUBLICATION_DIRECTORY_SYNC")
+
+
+def test_existing_snapshot_retry_completes_directory_sync_invariant(tmp_path, monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("prepare_snapshot", ROOT /
+        "roles/reconcile_controller/files/prepare_snapshot.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    active_dir, release_dir, pin_dir = (tmp_path / name for name in ("active", "releases", "pins"))
+    for directory in (active_dir, release_dir, pin_dir):
+        directory.mkdir()
+    active, release, pin = active_dir / "current", release_dir / "release", pin_dir / "pin"
+    (release / ".git").mkdir(parents=True)
+    (release / ".git/aihost-ready").write_text("valid")
+    monkeypatch.setattr(module, "public_cas", lambda *args: {})
+    monkeypatch.setattr(module, "readiness_record", lambda *args: "valid")
+    monkeypatch.setattr(module, "validate", lambda *args: None)
+    sync = module.sync_directory
+    def fail_active(path):
+        if path == active_dir:
+            raise OSError("injected directory sync failure")
+        sync(path)
+    monkeypatch.setattr(module, "sync_directory", fail_active)
+    try:
+        module.publish_with_pin(active, release, pin, "a" * 40)
+    except OSError:
+        pass
+    else:
+        require(False, "RECONCILE_RETRY_DIRECTORY_SYNC")
+    synced = []
+    def record(path):
+        synced.append(path)
+        sync(path)
+    monkeypatch.setattr(module, "sync_directory", record)
+    module.prepare(str(tmp_path), "a" * 40, active, "unused", pin, ["local"])
+    require(set(synced) >= {active_dir, release_dir, pin_dir}, "RECONCILE_RETRY_DIRECTORY_SYNC")
