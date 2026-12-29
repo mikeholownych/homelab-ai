@@ -18,7 +18,7 @@ been authorized.
 | J. Revocation and quarantine | PARTIALLY VERIFIED | Synthetic policy revocation and restoration checks; current-pin distribution requires an owner-controlled service or process. |
 | K. Backup and restore | PARTIALLY VERIFIED | Synthetic restoration rechecks authorization; production backup custody and recovery drill remain unqualified. |
 | L. SBOM and provenance | PARTIALLY VERIFIED | CycloneDX generation records supplied provenance; licenses and advisory intelligence require review. |
-| M. Mutation qualification | NOT ESTABLISHED | See the separately attributed composite run. Main lacks the PR #68 mutation harness. |
+| M. Mutation qualification | PARTIALLY VERIFIED | 118/118 KILLED in the pinned disposable composite; see ada-mutation-qualification.json. Main lacks the PR #68 mutation harness. |
 | N. EPQ integration | BLOCKED | Historical evidence remains unchanged. EPQ-13 detects changed Makefile and quality workflow source evidence. |
 | O. Hosted CI | BLOCKED | Legacy Galaxy paths deliberately fail closed during containment; approved production bundle and harness integration are pending. |
 | P. Independent review | PARTIALLY VERIFIED | Read-only reviewers identified wheel, namespace, launcher and workflow issues; fixes were made and rechecked on successive revisions. |
@@ -48,3 +48,24 @@ otherwise. Integration requires an owner-reviewed landing order. A disposable
 composite run can exercise both trees without changing PR #68. Its evidence
 must identify both source revisions and the composite commit. It cannot
 establish acceptance of either hosted head by itself.
+
+## Qualification evidence
+
+The disposable composite combined feature e997fc6ce1c2a080a7bf6da3712efe615803160b
+with harness e14cc2463eaae92d4a26cd2c85e0c4cdc13a3db6. The exact tested
+revision, dependency binding, per-test attribution and result hashes are in
+`ada-mutation-qualification.json`. The composite is a local Git commit and
+is not the PR head. Its content can be reconstructed from the recorded
+construction procedure. The report-only commit does not change tested code.
+
+The first composite run produced 116/118. M08's fixture discarded another
+artifact's unsigned review and failed before the intended invariant. The
+fixture now preserves other reviewed digests. M34 was blocked because the
+first composite omitted the Makefile guard. The second composite includes
+that guard and passed all 118 mutations with verified restoration.
+
+Hosted quality deliberately stops at the incident guard. The hosted gateway
+qualification also reports an unrelated 401-versus-200 test failure in
+`tests/test_smart_gateway_enterprise.py::test_asgi_gateway_endpoints_and_streaming`.
+The hosted ADA gate cannot qualify the repository harness on main until its
+separately owned integration is reviewed. Preserve the original failed runs.
