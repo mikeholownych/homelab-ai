@@ -1,0 +1,75 @@
+{
+  "checks": [
+    {
+      "command": [
+        "python",
+        "scripts/release-bundle.py",
+        "verify-bundle",
+        "--bundle",
+        "evidence/releases/aihost-release-sha256-dfef999bfbcb6c58072cf887cd5a766936d120df259266193e7f7e91e8fca428",
+        "--json"
+      ],
+      "executed_at": "2026-12-29T14:43:12Z",
+      "exit_code": 0,
+      "output": "{\"errors\": [], \"ok\": true}\n",
+      "output_sha256": "ed1f933d66460fc077334ec025f04e234767e080756eff283db34fdb56dab31d"
+    },
+    {
+      "command": [
+        "python",
+        "scripts/release-bundle.py",
+        "verify-release-pin",
+        "--bundle",
+        "evidence/releases/aihost-release-sha256-dfef999bfbcb6c58072cf887cd5a766936d120df259266193e7f7e91e8fca428",
+        "--json"
+      ],
+      "executed_at": "2026-12-29T14:43:13Z",
+      "exit_code": 0,
+      "output": "{\"errors\": [], \"ok\": true}\n",
+      "output_sha256": "ed1f933d66460fc077334ec025f04e234767e080756eff283db34fdb56dab31d"
+    },
+    {
+      "command": [
+        "python",
+        "-m",
+        "pytest",
+        "tests/test_release_manifest.py",
+        "-q",
+        "--tb=short"
+      ],
+      "executed_at": "2026-12-29T14:43:33Z",
+      "exit_code": 0,
+      "output": "...............                                                          [100%]\n15 passed in 18.66s\n",
+      "output_sha256": "04ef156752ee519cef8ae7501607f1963db65deb06d1c43dcd7f37505586f004"
+    },
+    {
+      "command": [
+        "python",
+        "scripts/system_spec.py",
+        "validate"
+      ],
+      "executed_at": "2026-12-29T14:43:34Z",
+      "exit_code": 0,
+      "output": "validate: OK\n",
+      "output_sha256": "12ca74086bb12b155a06bf138e5c804ccf9d9a7826eb350fe4f067578588f832"
+    },
+    {
+      "command": [
+        "python",
+        "scripts/system_spec.py",
+        "diff-inventory"
+      ],
+      "executed_at": "2026-12-29T14:43:34Z",
+      "exit_code": 0,
+      "output": "diff-inventory: OK\n",
+      "output_sha256": "11582927ac2212e8264c8ed8596a6746693d37cc92b0c4cbeb41872851490c0b"
+    }
+  ],
+  "finished_at": "2026-12-29T14:43:34Z",
+  "rebound_files": {
+    ".github/workflows/quality.yml": "412082a4833fa592645fd413358e92f34e89840b8e5ad25eed7c96e47498d162"
+  },
+  "scope": "Local source checks only. Historical release authenticity is separate from current qualification, hosted CI, independent review and release authorization.",
+  "source_revision": "41ea30248e37255a1c28f5f17cc8b0010114cf46",
+  "started_at": "2026-12-29T14:43:11Z"
+}
