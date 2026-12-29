@@ -3159,7 +3159,7 @@ for name, target, old, new, node, marker in [
 CRITICAL_MUTATIONS["HARNESS-pytest-temp-isolation"] = {
     "description": "Isolate pytest temporary directories for every subprocess",
     "target_file": "scripts/mutation_test.py", "mutation_type": "replace_exact",
-    "mutation_value": {"old": '        env["PYTEST_DEBUG_TEMPROOT"] = pytest_root',
+    "mutation_value": {"old": '        env[' + '"PYTEST_DEBUG_TEMPROOT"' + '] = pytest_root',
                        "new": '        env.pop("PYTEST_DEBUG_TEMPROOT", None)'},
     "test_command": [sys.executable, "-m", "pytest",
         "tests/unit/test_mutation_classifier.py::test_subprocess_temporary_roots_are_isolated_invariant", "-q", "--tb=short"],
