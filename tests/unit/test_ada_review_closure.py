@@ -248,3 +248,17 @@ def test_predecessor_path_shape_invariant(tmp_path):
         require(False, "REVIEW_PREDECESSOR_PATH")
     else:
         require(False, "REVIEW_PREDECESSOR_PATH")
+
+
+def test_ada_exact_mutation_targets_apply_invariant():
+    from pathlib import Path
+    from tools.ada.mutations import register
+    from tools.ada.invariants import require
+    root = Path(__file__).resolve().parents[2]
+    registry = {}
+    register(registry)
+    for mutation in registry.values():
+        if mutation["mutation_type"] == "replace_exact":
+            source = (root / mutation["target_file"]).read_text()
+            require(source.count(mutation["mutation_value"]["old"]) == 1,
+                    "ADA_EXACT_MUTATION_TARGET")

@@ -212,7 +212,7 @@ def register(registry):
         ("65", "        publish(active, release)\n    except BaseException:",
          "        publish(active, release)\n    except Exception:",
          "test_interrupt_preserves_matching_pin_invariant", "RECONCILE_INTERRUPT_PIN"),
-        ("66", "        if active.resolve() == release:\n            raise",
+        ("66", "        if active.resolve() == release.resolve():\n            raise",
          "        if False:\n            raise", "test_interrupt_preserves_matching_pin_invariant",
          "RECONCILE_INTERRUPT_PIN"),
     ]:
