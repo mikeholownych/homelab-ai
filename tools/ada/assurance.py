@@ -750,8 +750,26 @@ def validate_launcher_path(venv):
     # Shell trampolines support spaces and long paths. Reject characters
     # that cannot safely appear in our Python/shell polyglot header.
     path = str(venv / "bin/python")
-    check(venv.is_absolute() and not any(ord(c) < 32 or c in "'\\" for c in path),
+    check(venv.is_absolute() and not any(ord(c) < 32 or c in "!'\\" for c in path),
           "unsupported launcher path")
+
+
+def relocate_activation(script, final_venv):
+    """Quote the virtual environment path for each generated shell script."""
+    text = script.read_text()
+    quoted = shlex.quote(str(final_venv))
+    if script.name == "activate":
+        text, count = re.subn(r"(?m)^(\s*export VIRTUAL_ENV=)\$\(cygpath .*\)$",
+                              lambda m: m[1] + "$(cygpath " + quoted + ")", text)
+        text, plain = re.subn(r"(?m)^(\s*export VIRTUAL_ENV=)(?!\$\(cygpath ).*$",
+                              lambda m: m[1] + quoted, text)
+        check(count == 1 and plain == 1, "unsupported activation script")
+    else:
+        prefix = "setenv VIRTUAL_ENV " if script.name == "activate.csh" else "set -gx VIRTUAL_ENV "
+        text, count = re.subn(r"(?m)^" + re.escape(prefix) + r".*$",
+                              lambda m: prefix + quoted, text)
+        check(count == 1, "unsupported activation script")
+    script.write_text(text)
 
 
 def relocate_launchers(venv, final_venv, stage):
@@ -761,6 +779,9 @@ def relocate_launchers(venv, final_venv, stage):
     final_bin = str(final_venv / "bin")
     for script in (venv / "bin").iterdir():
         if not script.is_file() or script.is_symlink():
+            continue
+        if script.name in ("activate", "activate.csh", "activate.fish"):
+            relocate_activation(script, final_venv)
             continue
         data = script.read_bytes()
         if b"\x00" in data:

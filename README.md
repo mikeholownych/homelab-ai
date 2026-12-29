@@ -82,27 +82,31 @@ python3 -m venv .venv
 Stop here while acquisition is blocked. Before continuing, obtain an independently
 approved complete offline bundle and policy pin and follow the
 [approved offline installation procedure](docs/assurance/ada-1.md#installation-and-recovery).
-The following commands require that qualified environment. They do not initialize
-production dependency trust.
+The following commands require the launcher and collection path selected through
+the separately authorized procedure. They do not initialize production dependency trust.
 
 ```bash
+# Select these paths through the authorized offline installation procedure.
+: "${ADA_QUALIFIED_VENV:?select the qualified virtual environment first}"
+: "${ANSIBLE_COLLECTIONS_PATH:?select the qualified collection directory first}"
+export ANSIBLE_COLLECTIONS_PATH
 # Bootstrap access, baseline packages, operator keys and Vault preflight
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/bootstrap.yml \
+"$ADA_QUALIFIED_VENV/bin/ansible-playbook" -i inventory/<your-env>/hosts.yml playbooks/bootstrap.yml \
   --limit <inference-host> --ask-become-pass --tags bootstrap,vault
 
 # Read-only preflight and configuration drift check
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/validate.yml --limit <inference-host>
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/drift-check.yml --limit <inference-host> --check
+"$ADA_QUALIFIED_VENV/bin/ansible-playbook" -i inventory/<your-env>/hosts.yml playbooks/validate.yml --limit <inference-host>
+"$ADA_QUALIFIED_VENV/bin/ansible-playbook" -i inventory/<your-env>/hosts.yml playbooks/drift-check.yml --limit <inference-host> --check
 ```
 
 ### 4. Deploy with Ansible
 
 ```bash
 # Full desired-state convergence for an inference host
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/site.yml --limit <inference-host>
+"$ADA_QUALIFIED_VENV/bin/ansible-playbook" -i inventory/<your-env>/hosts.yml playbooks/site.yml --limit <inference-host>
 
 # Converge the observability host (Alloy, VictoriaMetrics, vmalert, Alertmanager, Grafana, Loki, Tempo)
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/site.yml --limit <observability-host>
+"$ADA_QUALIFIED_VENV/bin/ansible-playbook" -i inventory/<your-env>/hosts.yml playbooks/site.yml --limit <observability-host>
 ```
 
 Gateway releases use content-addressed identities and R5 drain/safe-swap rollouts. Validate the release manifest before activation (`playbooks/release-preflight.yml` / `tasks/release_manifest_preflight.yml`) and use the candidate transaction playbooks for controlled upgrades.

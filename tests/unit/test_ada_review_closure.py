@@ -11,6 +11,7 @@ import pytest
 import yaml
 
 from tools.ada import assurance as ada
+from tools.ada.invariants import require
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("review_assurance", ROOT / "scripts/assurance_case.py")
@@ -149,3 +150,46 @@ def test_launcher_unsafe_path_invariant():
     except ValueError:
         return
     require(False, "ADA_LAUNCHER_PATH")
+
+
+def test_relocated_activation_preserves_space_path(tmp_path, monkeypatch):
+    import venv as venv_module
+    stage = tmp_path / "stage"
+    source = stage / "custom"
+    venv_module.EnvBuilder(with_pip=False).create(source)
+    launcher = source / "bin/ansible-galaxy"
+    launcher.write_text(f"#!{source}/bin/python\n")
+    launcher.chmod(0o755)
+    destination = tmp_path / "generation with spaces" / "custom"
+    monkeypatch.setattr(ada, "sandbox", lambda *args, **kwargs: None)
+    ada.relocate_launchers(source, destination, stage)
+    destination.parent.mkdir()
+    source.rename(destination)
+    try:
+        result = subprocess.check_output(
+            ["bash", "--noprofile", "--norc", "-eu", "-c",
+             'source "$1/bin/activate"; printf "%s\\n" "$VIRTUAL_ENV"; command -v python',
+             "bash", str(destination)], text=True)
+    except subprocess.CalledProcessError:
+        result = ""
+    require(result.splitlines() == [str(destination), str(destination / "bin/python")],
+            "ADA_ACTIVATION_PATH")
+
+
+def test_readme_uses_authorized_offline_launcher():
+    text = (ada.ROOT / "README.md").read_text()
+    section = text.split("### 3. Run bootstrap", 1)[1].split("### 5.", 1)[0]
+    assert '.venv/bin/ansible-playbook' not in section
+    assert '"$ADA_QUALIFIED_VENV/bin/ansible-playbook"' in section
+    assert 'ANSIBLE_COLLECTIONS_PATH' in section
+    assert '${ADA_QUALIFIED_VENV:?' in section
+
+
+def test_mutation_selectors_exist_in_declared_modules():
+    from tools.ada.mutations import register
+    registry = {}
+    register(registry)
+    for key in ("ADA-M47", "ADA-M51", "ADA-M52", "ADA-M53", "ADA-M54"):
+        node = registry[key]["test_command"][3]
+        path, name = node.split("::")
+        require(f"def {name}(" in (ada.ROOT / path).read_text(), "ADA_MUTATION_SELECTOR")

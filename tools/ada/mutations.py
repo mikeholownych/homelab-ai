@@ -111,7 +111,8 @@ def register(registry):
             "target_file": target, "mutation_type": "replace_exact",
             "mutation_value": {"old": old, "new": new},
             "test_command": [sys.executable, "-m", "pytest",
-                             "tests/unit/test_ada_closure.py::" + node, "-q", "--tb=short"],
+                             ("tests/unit/test_ada_review_closure.py::" if number in ("47", "51", "52", "53", "54")
+                              else "tests/unit/test_ada_closure.py::") + node, "-q", "--tb=short"],
             "invariant_marker": invariant,
             "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
             "expected_exit_code": 1,
@@ -127,3 +128,19 @@ def register(registry):
         "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     }
+
+    for number, target, old, new, node, invariant in [
+        ("55", "tools/ada/assurance.py", "            relocate_activation(script, final_venv)",
+         "            pass", "test_relocated_activation_preserves_space_path", "ADA_ACTIVATION_PATH"),
+        ("56", "tools/ada/mutations.py", 'if number in ("47", "51", "52", "53", "54")\n                              else',
+         'if False\n                              else', "test_mutation_selectors_exist_in_declared_modules", "ADA_MUTATION_SELECTOR"),
+    ]:
+        registry["ADA-M" + number] = {
+            "description": invariant, "target_file": target,
+            "mutation_type": "replace_exact", "mutation_value": {"old": old, "new": new},
+            "test_command": [sys.executable, "-m", "pytest",
+                             "tests/unit/test_ada_review_closure.py::" + node, "-q", "--tb=short"],
+            "invariant_marker": invariant,
+            "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+            "expected_exit_code": 1,
+        }
