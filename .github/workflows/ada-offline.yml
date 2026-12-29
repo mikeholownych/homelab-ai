@@ -12,7 +12,7 @@ on:
 jobs:
   ada:
     name: ADA synthetic offline qualification
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
@@ -25,7 +25,7 @@ jobs:
       - name: Prepare signed Ubuntu sandbox prerequisite
         run: |
           apt_options=(
-            -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+            -o Dir::Etc::sourcelist=/etc/apt/sources.list
             -o Dir::Etc::sourceparts=-
             -o APT::Update::Error-Mode=any
           )
