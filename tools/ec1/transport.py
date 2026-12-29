@@ -2,13 +2,16 @@
 import hashlib
 from http.server import BaseHTTPRequestHandler
 import json
+from datetime import datetime, timezone
+import re
+import uuid
 import socket
 import threading
 import time
 
 from canonical import canonical
 from provider import Denied
-from qualify import unique_object, reject_constant
+from contract import parse_unique
 
 MAX_BODY = 2 * 1024 * 1024
 REQUEST_TIMEOUT = 5
@@ -18,11 +21,26 @@ def decode_request(data):
     if len(data) > MAX_BODY:
         raise Denied("request_too_large", 413)
     try:
-        obj = json.loads(data.decode("utf-8"), object_pairs_hook=unique_object, parse_constant=reject_constant)
+        obj = parse_unique(data.decode("utf-8"))
         canonical(obj)
         return obj
     except (ValueError, UnicodeError, RecursionError) as exc:
         raise Denied("invalid_request", 400) from exc
+
+
+def response_envelope(request, raw, status, row=None, cached=False, failure=None):
+    """Bind responses to the supplied request digest or the raw invalid input."""
+    supplied = request.get("request_digest") if isinstance(request, dict) else None
+    identity = supplied if isinstance(supplied, str) and re.fullmatch(r"sha256:[0-9a-f]{64}", supplied) else (
+        "sha256:" + hashlib.sha256(raw).hexdigest())
+    envelope = {"protocol_version": "1.0.0", "message_id": uuid.uuid4().hex,
+                "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                "request_digest": identity, "http_status": status}
+    if failure is not None:
+        return {**envelope, "message_type": "error_response", "status": "rejected", "failure_class": failure}
+    state = row["state"]
+    return {**envelope, "message_type": "submit_job_response", "job_id": row["id"],
+            "status": "accepted" if state == "admitted" else state, "cached_result": cached}
 
 
 def handler_for(provider, identities, admission_context):
@@ -58,6 +76,7 @@ def handler_for(provider, identities, admission_context):
             pass
 
         def do_POST(self):
+            request, data = None, b""
             try:
                 cert = self.connection.getpeercert(binary_form=True)
                 principal = identities.get(hashlib.sha256(cert).hexdigest()) if cert else None
@@ -91,13 +110,13 @@ def handler_for(provider, identities, admission_context):
                     raise Denied("invalid_request", 400)
                 request = decode_request(data)
                 row, cached = provider.submit(principal, request, **admission_context)
-                status, response = 200, {"job_id": row["id"], "state": row["state"], "cached": cached}
+                status, response = 200, response_envelope(request, data, 200, row, cached)
             except Denied as exc:
-                status, response = exc.status, {"failure_class": exc.reason}
+                status, response = exc.status, response_envelope(request, data, exc.status, failure=exc.reason)
             except TimeoutError:
-                status, response = 408, {"failure_class": "request_timeout"}
+                status, response = 408, response_envelope(request, data, 408, failure="request_timeout")
             except (TypeError, KeyError, ValueError):
-                status, response = 400, {"failure_class": "invalid_request"}
+                status, response = 400, response_envelope(request, data, 400, failure="invalid_request")
             body = json.dumps(response, separators=(",", ":")).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")

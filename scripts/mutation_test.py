@@ -2954,7 +2954,7 @@ if (REPO_ROOT / "schemas/ec1/artifact-receipt.schema.json").exists():
 
 def validate_ada_registry(registry, existing):
     """Reject missing, unexpected, or conflicting ADA controls."""
-    required = {f"ADA-M{i:02d}" for i in range(1, 68)}
+    required = {f"ADA-M{i:02d}" for i in range(1, 70)}
     if set(registry) != required or set(registry) & set(existing):
         raise RuntimeError("ADA critical mutation registry missing or conflicting")
 
@@ -3068,6 +3068,26 @@ CRITICAL_MUTATIONS["HARNESS-cli-registry-parity"] = {
     "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
     "expected_exit_code": 1,
 }
+
+
+for name, target, old, new, node, marker in [
+    ("EC-transport-numbers", "tools/ec1/transport.py", 'obj = parse_unique(data.decode("utf-8"))',
+     'obj = json.loads(data.decode("utf-8"))', "tests/unit/test_ec1_transport_review.py::test_exact_transport_numbers_invariant", "EC_TRANSPORT_NUMBERS"),
+    ("EC-transport-error-envelope", "tools/ec1/transport.py", 'return {**envelope, "message_type": "error_response", "status": "rejected", "failure_class": failure}',
+     'return {"failure_class": failure}', "tests/unit/test_ec1_transport_review.py::test_post_handler_emits_valid_responses_invariant", "EC_POST_RESPONSE"),
+    ("EC-transport-success-envelope", "tools/ec1/transport.py", '"status": "accepted" if state == "admitted" else state, "cached_result": cached',
+     '"state": state, "cached": cached', "tests/unit/test_ec1_transport_review.py::test_post_handler_emits_valid_responses_invariant", "EC_POST_RESPONSE"),
+    ("EC-discovery-dispatch", "schemas/ec1/responses.schema.json", '    {\n      "$ref": "#/definitions/discovery_response"\n    },\n', '',
+     "tests/unit/test_ec1_transport_review.py::test_discovery_response_invariant", "EC_DISCOVERY_RESPONSE"),
+]:
+    CRITICAL_MUTATIONS[name] = {
+        "description": marker, "target_file": target, "mutation_type": "replace_exact",
+        "mutation_value": {"old": old, "new": new},
+        "test_command": [sys.executable, "-m", "pytest", node, "-q", "--tb=short"],
+        "invariant_marker": marker, "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
+
 
 
 if __name__ == "__main__":

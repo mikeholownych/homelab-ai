@@ -47,8 +47,10 @@ enable routing or admission.
 ## Rollback and cleanup
 
 Before installation, use the approved controller inventory and a read-only
-Ansible stat of every role-managed destination, including the doctor and all
-controller validator paths. Record existence, type, ownership, mode and
+Ansible stat of every managed-node installation destination, including the
+doctor, its schema and `validate_doctor_report.py`. The controller-only
+validators run from the checkout and have no managed-node installation
+destination. Record existence, type, ownership, mode and
 content digest in the approved evidence location. Require every destination
 to be unused. If any exists, stop until the owner approves a separate backup
 and restoration procedure that preserves its bytes and metadata. Verify

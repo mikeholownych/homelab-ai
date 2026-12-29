@@ -53,12 +53,16 @@ and are fail-closed; they are not conventions left to operators.
 2. Obtain explicit operator authorization for its exact payload and release ID.
 3. The operator signs it using a separately controlled offline signing system.
    The repository CLI has no private-key signing command.
+   Write `release-manifest.sig` as JSON with `"algorithm": "ed25519"`,
+   `"key_fingerprint"` containing the trusted public key fingerprint, and
+   `"signature"` containing the hexadecimal Ed25519 signature over the exact
+   `release-manifest.payload.json` bytes.
 4. In an isolated disposable worktree at the exact candidate source revision,
    bind only that worktree's `spec/aihost-system.spec.yml` release_binding
    `release_manifest_digest` to the candidate manifest's
    `signature.signed_payload_sha256`. Keep the production checkout and pin
    unchanged. Use the independently trusted public key and run
-   `python scripts/release-bundle.py --root <isolated-worktree> verify-bundle --bundle <absolute-candidate-bundle>`
+   `python scripts/release-bundle.py --root <isolated-worktree> verify-bundle --bundle <absolute-candidate-bundle> --public-key <independently-trusted-public-key>`
    against the isolated subject tree. The normalized specification digest
    must still match the candidate. Preserve the verification output and
    discard the disposable worktree after checking its ownership.
