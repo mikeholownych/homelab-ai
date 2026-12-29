@@ -2,7 +2,7 @@
   "format": "EC-1-byte-inventory-v2",
   "protocol_version": "1.0.0",
   "digest_algorithm": "sha256",
-  "provider_source_commit": "ecf86cbf208de633b3c5f5aa42e2d0b7cf1c5039",
+  "provider_source_commit": "78441b01d5212176cdc8886a53b287aff924ac22",
   "files": [
     {
       "path": "docs/adr/001-ec1-transport-https.md",
@@ -31,8 +31,8 @@
     },
     {
       "path": "docs/specs/ec-1-canonical-encoding.md",
-      "bytes": 2399,
-      "sha256": "c8f0a375f89dcde799509d7c3717184f2b9f2245393d82585752f8a3cae0593b"
+      "bytes": 2625,
+      "sha256": "ed4579fe55434fb12a669d16f31361d33809b6b894eee42f30ca4dd0dc345051"
     },
     {
       "path": "docs/specs/ec-1-protocol.md",
@@ -181,18 +181,18 @@
     },
     {
       "path": "tools/ec1/contract-vectors.json",
-      "bytes": 19054,
-      "sha256": "2c2df5c9d5564a752a01576f3d5508a3387ff998f2b0c7cfe6f323227e570f76"
+      "bytes": 21843,
+      "sha256": "690a85e05e8b290aabe0c830fa72eb9f8bb9d4e21658bb62d5b90349792c0229"
     },
     {
       "path": "tools/ec1/contract.py",
-      "bytes": 3562,
-      "sha256": "2ce152b10c0ad8729287171d9b473b389972defc9850e29783a790c6e6fb83a7"
+      "bytes": 4122,
+      "sha256": "721952a130e65b188662ded274157610aa6f07af9ccdc6f82cc1aacac21336d0"
     },
     {
       "path": "tools/ec1/contract.ts",
-      "bytes": 4957,
-      "sha256": "1408568e0164e927611f229fa2ddf4dcb19d3f418ece87b9ac587761e84bf16d"
+      "bytes": 5796,
+      "sha256": "360ba6a9b51f24835818aada0c88a22760d286ebd6e0e906ac78a5a42add4ad7"
     },
     {
       "path": "tools/ec1/generate-contract-vectors.py",
@@ -335,5 +335,5 @@
     "docs/adr/004-ec1-event-retention.md",
     "docs/adr/005-ec1-lease-duration.md"
   ],
-  "digest": "sha256:376e69e6107b4b2b8267946a8073c0b20a444bd4e21b9085cd69e3d42badd810"
+  "digest": "sha256:976c43e6b72885690f7f1778e938903668d1e0571e64d9939d5aab50e3ece5bf"
 }
