@@ -42,28 +42,28 @@
       "sha256": "ef4db8840c354fd4e39d3378f7c98fbb9f9900eac3b4928773bd16e21ebf0be5"
     },
     {
-      "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave4-evidence-bound",
+      "collected_at": "2026-12-28T21:51:14Z",
+      "collector": "offline-source-requalification-71e9",
       "evidence_id": "EPQ-16-E05",
       "path": "scripts/assurance_case.py",
       "scope": "source",
-      "sha256": "ee8d2e1c1e81a57a9a7ddeae2adbd2d149ef998849174e22495f1b8a601be163"
+      "sha256": "2294b418c5d182f1dec6172a77a3d9572cbdb265fd2065d6b603a993359d4d6b"
     },
     {
-      "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave4-evidence-bound",
+      "collected_at": "2026-12-28T21:52:22Z",
+      "collector": "rendered-offline-tracker-71e9",
       "evidence_id": "EPQ-16-E06",
       "path": "assurance/EPQ-1.0-tracker.json",
       "scope": "source",
-      "sha256": "40fe88b166d3111472c91a49f2da424891f86a67725996de86e68dc2723231ca"
+      "sha256": "354f987b0e2a1bcfd5e0e949fc18e30c6555a2dc22f3318bbad053ef6a0b110d"
     },
     {
-      "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave4-evidence-bound",
+      "collected_at": "2026-12-28T21:52:22Z",
+      "collector": "rendered-offline-tracker-71e9",
       "evidence_id": "EPQ-16-E07",
       "path": "docs/assurance/EPQ-1.0-tracker.md",
       "scope": "source",
-      "sha256": "3e69f6f7204ccded6ba623d1d37b94f864eb09d118b17251fbe85c7d6f3d0074"
+      "sha256": "538be35b6b4866e8f1593657612e14336ee1e473f6056261cf8f33348a3b92e0"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -74,21 +74,30 @@
       "sha256": "58a045c69d178703deb6f89c5e2ab24b53d6083c405122468b19c9d410e7da6e"
     },
     {
-      "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave4-evidence-bound",
+      "collected_at": "2026-12-28T14:38:21Z",
+      "collector": "offline-source-requalification",
       "evidence_id": "EPQ-16-E09",
       "path": "tests/test_assurance_case.py",
       "scope": "local-test",
-      "sha256": "d96ad9736816e41865efccc1804f8ee86d967b6670e7d551f664792275d46179"
+      "sha256": "69404d39fd2cbd2cb20bd247811bb4d748019598f96614cafc75fd4518e9dde0"
+    },
+    {
+      "evidence_id": "EPQ-16-CLOSURE-20261228",
+      "path": "assurance/evidence/epq-20261228-offline-requalification-71e9.json",
+      "scope": "local-test",
+      "sha256": "977d3427f2f07a193acb1ab9afdcc3c91072caf4f569b33b3723d45cc94bdd8a",
+      "collected_at": "2026-12-28T21:51:14Z",
+      "collector": "offline-source-requalification-71e9"
     }
   ],
-  "evidence_digest": "ba97faa666546f307b2795bcc2d529af4f487be0ff1d4ceda31bbc8ccce54766",
+  "evidence_digest": "17734acca1fdd8f190ca5bb92b07d6eab44d377c21147116bc4db76868b130af",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "Release-bound VERIFIED after 2026-12-19 Loom 55 GiB envelope and vllm-top update; the L3 acceptance gate is satisfied by the listed current evidence. No blockers remain.",
+  "notes": "BLOCKERS: independent assurance review; complete release-bound evidence\nTracker and evidence verification were repeated. Release authorization remains blocked at 10/16.",
+  "previous_record_digest": "c65a2228acdf51f6e7e9212154503c901a71e1b78980d97df62750516437bd30",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
@@ -154,13 +163,13 @@
     }
   ],
   "schema_version": "1.0.0",
-  "state": "VERIFIED",
+  "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-22T00:00:00Z",
+    "executed_at": "2026-12-28T21:51:14Z",
     "exit_code": 0,
-    "independent": true,
-    "verification_digest": "41070925104b04c0c95bf96471ffa6b48c24b432cb0c5aaedbbb3a8533af5a31",
-    "verifier": "make epq"
+    "independent": false,
+    "verification_digest": "e83908f05cba5de728ae40d826bc8989010783b3b17d7381e1c7947fef0269c4",
+    "verifier": "Offline source checks recorded in assurance/evidence/epq-20261228-offline-requalification-71e9.json"
   },
   "work_package": "EPQ-16"
 }

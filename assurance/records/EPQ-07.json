@@ -58,12 +58,12 @@
       "sha256": "a5841e77e8cf47a48d7f10eb7b14c7c073bd64d9de23409be936c6aa59aa5ad5"
     },
     {
-      "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave4-evidence-bound",
+      "collected_at": "2026-12-28T21:51:14Z",
+      "collector": "offline-source-requalification-71e9",
       "evidence_id": "EPQ-07-E07",
       "path": "tests/test_release_manifest.py",
       "scope": "local-test",
-      "sha256": "a062609e3c46b248e7d1171568d51709b212b22148f773776dc3ae340d67a434"
+      "sha256": "c9de6a9628c9d4b778f533c2d333670f79c44d715140ac22ae6528753b775d83"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -96,15 +96,32 @@
       "path": "assurance/evidence/epq07-installed-artifact-attestation.json",
       "scope": "live-probe",
       "sha256": "867f4b305cbf0873510c350a98f057b8e9a926541fbae1ce59c1425fc6a1e0dc"
+    },
+    {
+      "collected_at": "2026-12-28T14:34:01Z",
+      "collector": "offline-source-requalification",
+      "evidence_id": "EPQ-07-OFFLINE-20261228",
+      "path": "assurance/evidence/epq-20261228-offline-source-checks.json",
+      "scope": "local-test",
+      "sha256": "7806d904c2a62f2314aac1917fe2fcae02d6d54e5761cb7e7b09255c002b702d"
+    },
+    {
+      "evidence_id": "EPQ-07-CLOSURE-20261228",
+      "path": "assurance/evidence/epq-20261228-offline-requalification-71e9.json",
+      "scope": "local-test",
+      "sha256": "977d3427f2f07a193acb1ab9afdcc3c91072caf4f569b33b3723d45cc94bdd8a",
+      "collected_at": "2026-12-28T21:51:14Z",
+      "collector": "offline-source-requalification-71e9"
     }
   ],
-  "evidence_digest": "9ac3493c75b19a92b3bdd11516831651fc8687ad56f64b95c8acee264966ef97",
+  "evidence_digest": "b7541e9278e54c1f7e7672b92f0ec5b5c73c37fceaf2d8066120bdbdf76cb29b",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "Release-bound VERIFIED after 2026-12-19 Loom 55 GiB envelope and vllm-top update; the L3 acceptance gate is satisfied by the listed current evidence. No blockers remain.",
+  "notes": "BLOCKERS: independent lifecycle review; installed artifact qualification\nRelease manifest and pin tests passed offline. No model or engine was deployed.",
+  "previous_record_digest": "366a005e06fbd99af7eea1afca15211bc7511cfb625709f66a0b18bb943881b8",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
@@ -171,13 +188,13 @@
     }
   ],
   "schema_version": "1.0.0",
-  "state": "VERIFIED",
+  "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-22T00:00:00Z",
+    "executed_at": "2026-12-28T21:51:14Z",
     "exit_code": 0,
-    "independent": true,
-    "verification_digest": "78429e93f2079d36f7439b1957c73fb23d8eda4787330fe9047d6c1e0d192cc9",
-    "verifier": "make epq"
+    "independent": false,
+    "verification_digest": "c2a40a318e8a0d60a8e9636aa51d0756ca04e85f5135a2522f838e1b0a460ded",
+    "verifier": "Offline source checks recorded in assurance/evidence/epq-20261228-offline-requalification-71e9.json"
   },
   "work_package": "EPQ-07"
 }

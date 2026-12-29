@@ -17,7 +17,7 @@ assert _spec and _spec.loader
 ac = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ac)
 
-EXPECTED_VERIFIED = {f"EPQ-{index:02d}" for index in range(1, 17)}
+EXPECTED_STALE = {"EPQ-02", "EPQ-05", "EPQ-07", "EPQ-10", "EPQ-13", "EPQ-16"}
 
 COPY_PATHS = [
     "spec/aihost-system.spec.yml",
@@ -65,7 +65,7 @@ def test_committed_records_are_evidence_bound_and_gate_refuses(capsys):
     assert ac.main(["validate"]) == 0
     records = ac.load_records()
     assert set(records) == set(ac.WORK_PACKAGES)
-    assert {epq_id for epq_id, record in records.items() if record["state"] == "VERIFIED"} == EXPECTED_VERIFIED
+    assert all(records[epq_id]["state"] == "STALE" for epq_id in EXPECTED_STALE)
     release = ac.release_identity(ROOT, ac.latest_manifest(ROOT))
     for epq_id, record in records.items():
         assert record["claim_id"] == epq_id
@@ -73,7 +73,7 @@ def test_committed_records_are_evidence_bound_and_gate_refuses(capsys):
         assert record["evidence_digest"] == ac.evidence_digest(record["evidence"])
         for entry in record["evidence"]:
             assert (ROOT / entry["path"]).is_file()
-        if epq_id in EXPECTED_VERIFIED:
+        if record["state"] == "VERIFIED":
             assert not ac.blockers_from_notes(record)
             assert record["verification"]["independent"] is True
             assert record["verification"]["verification_digest"] == ac.verification_digest(record)
@@ -81,11 +81,11 @@ def test_committed_records_are_evidence_bound_and_gate_refuses(capsys):
             assert any(path.startswith("evidence/releases/") for path in paths)
             assert any(path in {"spec/aihost-system.spec.yml", "docs/system-spec.md"} for path in paths)
         else:
-            assert record["state"] == "EVIDENCE_PENDING"
+            assert record["state"] in {"EVIDENCE_PENDING", "STALE", "NOT_ESTABLISHED", "FAILED"}
             assert ac.blockers_from_notes(record)
     assert ac.main(["verify"]) == 0
-    assert ac.main(["gate"]) == 0
-    assert "release gate: 16/16 VERIFIED" in capsys.readouterr().out
+    assert ac.main(["gate"]) == 1
+    assert "release gate refused:" in capsys.readouterr().err
 
 
 def test_record_schema_rejects_unverified_claim_quality(tmp_path):
