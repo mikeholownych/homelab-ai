@@ -42,12 +42,12 @@
       "sha256": "0eb24a8bed9d710b1d52bbeaef6f0e483de36e749c166945c20a692349fab1e9"
     },
     {
-      "collected_at": "2026-12-29T17:52:18Z",
-      "collector": "local-operator-guidance-check",
+      "collected_at": "2026-12-29T18:09:02Z",
+      "collector": "local-bound-selection-check",
       "evidence_id": "EPQ-02-E05",
       "path": "docs/release-integrity.md",
       "scope": "source",
-      "sha256": "104ccd06e3bc2a34d86dbd755d0b10bfb5a48c035cbd20325d50640a67c3dcef"
+      "sha256": "ef5c187137c8eb1400c79be5a6e39182c058db279bf26512969ce4e9044a6c95"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -168,16 +168,24 @@
       "path": "assurance/evidence/epq-02-operator-guidance-20261229.json",
       "scope": "local-test",
       "sha256": "8c80127b6ca0dfcf066e1c9b794380b74e0998e4599499cc6f1f10c9866bbc67"
+    },
+    {
+      "collected_at": "2026-12-29T18:09:02Z",
+      "collector": "local-bound-selection-check",
+      "evidence_id": "EPQ-02-BOUND-8b92770e9a91",
+      "path": "assurance/evidence/epq-bound-selection-8b92770e9a91.json",
+      "scope": "local-test",
+      "sha256": "facbe516e9b4e383a14d8610e3e573bcf6e8408135aaee1ebf3bf71dba5379f8"
     }
   ],
-  "evidence_digest": "5429ede9ecb9e883fc8f85a017ca2654e6112da50319a198f7401247c844fde0",
+  "evidence_digest": "d26bad7fd88883508a007cf6ec45a72c41335ebb59a6c650186dd3b70ec00f86",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
   "notes": "BLOCKERS: independent release-bound review; authorized current release\nHistorical signature and pin verified offline. Current deployment authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.",
-  "previous_record_digest": "5dc45b3346ab2e20b17b26b9eb9130e87c760640614a9c5752c203d55df930c7",
+  "previous_record_digest": "f5b15ec169a6600e0568544c4557b1def66eb6bad70934d2ed8eb026345f3840",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
@@ -245,11 +253,11 @@
   "schema_version": "1.0.0",
   "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-29T17:52:18Z",
-    "exit_code": 0,
+    "executed_at": "2026-12-29T18:09:02Z",
+    "exit_code": 1,
     "independent": false,
-    "verification_digest": "d47e25284a32883876d883b74fd32526854d31d225be0afc2e8ec78b6daf1982",
-    "verifier": "Local operator guidance and historical signature checks only"
+    "verification_digest": "c1cce4fd5a1a5d440c126d39926d96bb2df3d981716e98aa61f07d5d3bd4cc32",
+    "verifier": "Local source checks only; release authorization unchanged."
   },
   "work_package": "EPQ-02"
 }
