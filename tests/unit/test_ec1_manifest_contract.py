@@ -24,7 +24,8 @@ def test_contract_vectors():
         if result:
             identities.append(result)
     assert identities[0] == identities[1] == identities[2]
-    assert len(set(identities)) == len(identities) - 2
+    assert identities[-1] == identities[0]
+    assert len(set(identities)) == len(identities) - 3
     subprocess.run(["node", "tools/ec1/contract.ts", "tools/ec1/contract-vectors.json",
                     "tools/ec1/contract-manifest.json"], cwd=ROOT, check=True, timeout=30)
 

@@ -2876,6 +2876,20 @@ for key, target, old, new, node, marker in review_controls:
         "expected_exit_code": 1,
     }
 
+for numeric_name, target, old, new in [
+    ("python", "tools/ec1/contract.py", "parse_float=number", "parse_float=float"),
+    ("typescript", "tools/ec1/contract.ts", "exactNumber(match[0]);", "void match[0];"),
+]:
+    CRITICAL_MUTATIONS["EC-contract-numeric-" + numeric_name] = {
+        "description": "Reject rounded fractional tokens in " + numeric_name,
+        "target_file": target, "mutation_type": "replace_exact",
+        "mutation_value": {"old": old, "new": new},
+        "test_command": [sys.executable, "-m", "pytest",
+                         "tests/unit/test_ec1_numeric_tokens.py::test_contract_numeric_tokens_invariant", "-q", "--tb=short"],
+        "invariant_marker": "EC_NUMERIC_FRACTION" if numeric_name == "python" else "EC_NUMERIC_TYPESCRIPT",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+    }
+
 # Feature registries are mandatory whenever their production implementation exists.
 # A missing or truncated registry must fail closed in the shared CI gate.
 if (REPO_ROOT / "tools/ada/assurance.py").exists():

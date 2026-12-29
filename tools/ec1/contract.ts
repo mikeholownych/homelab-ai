@@ -7,6 +7,26 @@ function check(ok: unknown, message: string): asserts ok {
   if (!ok) throw new Error(message);
 }
 
+// Validate the decimal token before JSON.parse can round it.
+function exactNumber(token: string): void {
+  check(token.length <= 256, 'numeric token length');
+  const parts = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(token);
+  check(parts, 'numeric token');
+  const exponent = Number(parts[4] ?? 0);
+  check(Number.isSafeInteger(exponent) && Math.abs(exponent) <= 256, 'numeric exponent');
+  const fraction = parts[3] ?? '';
+  let value = BigInt(parts[2] + fraction);
+  const scale = exponent - fraction.length;
+  if (scale < 0) {
+    const divisor = 10n ** BigInt(-scale);
+    check(value % divisor === 0n, 'numeric safe integer');
+    value /= divisor;
+  } else {
+    value *= 10n ** BigInt(scale);
+  }
+  check(value <= 9007199254740991n, 'numeric safe integer');
+}
+
 // JSON.parse discards duplicate properties. Scan the grammar before parsing.
 export function parseUnique(text: string): any {
   let i = 0;
@@ -41,7 +61,9 @@ export function parseUnique(text: string): any {
       }
     }
     const match = /^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/.exec(text.slice(i));
-    check(match, 'value'); i += match[0].length;
+    check(match, 'value');
+    if (/^[-0-9]/.test(match[0])) exactNumber(match[0]);
+    i += match[0].length;
   }
   value(0); space(); check(i === text.length, 'trailing data');
   const result = JSON.parse(text); canonical(result); return result;

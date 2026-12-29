@@ -1,5 +1,6 @@
 """Normative EC-1 inventory identity and validation."""
 import json
+from decimal import Decimal
 import re
 
 from canonical import digest
@@ -21,7 +22,17 @@ def parse_unique(text):
             require(key not in result, "duplicate property")
             result[key] = value
         return result
-    return json.loads(text, object_pairs_hook=pairs)
+    def number(token):
+        require(len(token) <= 256, "numeric token length")
+        exponent = re.search(r"[eE]([+-]?\d+)$", token)
+        require(not exponent or abs(int(exponent.group(1))) <= 256, "numeric exponent")
+        value = Decimal(token)
+        require(value == value.to_integral_value() and abs(value) <= 9007199254740991,
+                "numeric safe integer")
+        return int(value)
+
+    return json.loads(text, object_pairs_hook=pairs, parse_int=number, parse_float=number,
+                      parse_constant=lambda _: require(False, "numeric constant"))
 
 
 def preimage(manifest):
