@@ -18,20 +18,20 @@
       "sha256": "cceb47494b57785559c3692c4e60156fb87ba6fd8fc05e9a63fd62d7a31fc622"
     },
     {
-      "collected_at": "2026-12-28T14:34:01Z",
-      "collector": "offline-source-requalification",
+      "collected_at": "2026-12-29T09:40:09Z",
+      "collector": "local-source-requalification-31f33e571497",
       "evidence_id": "EPQ-13-E02",
       "path": ".github/workflows/quality.yml",
       "scope": "ci",
-      "sha256": "069fa1dc40f711352a566adb184c3f6e5fed76a30b680287eb59e160e1c625b5"
+      "sha256": "37139bb12a1abc98ff65b4052cf1cbea1c9f784c4b065f3c761be4d2b2d1ea0a"
     },
     {
-      "collected_at": "2026-12-28T21:51:14Z",
-      "collector": "offline-source-requalification-71e9",
+      "collected_at": "2026-12-29T09:40:09Z",
+      "collector": "local-source-requalification-31f33e571497",
       "evidence_id": "EPQ-13-E03",
       "path": "Makefile",
       "scope": "source",
-      "sha256": "f24e0bd79692fc29b3b28998c8f7c1355eab342d9307053db73adf13d41070f8"
+      "sha256": "16e08973616fa80eced4481f09494ea0801427b83af614a45739cdd526fd5790"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -122,21 +122,29 @@
       "sha256": "7806d904c2a62f2314aac1917fe2fcae02d6d54e5761cb7e7b09255c002b702d"
     },
     {
+      "collected_at": "2026-12-28T21:51:14Z",
+      "collector": "offline-source-requalification-71e9",
       "evidence_id": "EPQ-13-CLOSURE-20261228",
       "path": "assurance/evidence/epq-20261228-offline-requalification-71e9.json",
       "scope": "local-test",
-      "sha256": "977d3427f2f07a193acb1ab9afdcc3c91072caf4f569b33b3723d45cc94bdd8a",
-      "collected_at": "2026-12-28T21:51:14Z",
-      "collector": "offline-source-requalification-71e9"
+      "sha256": "977d3427f2f07a193acb1ab9afdcc3c91072caf4f569b33b3723d45cc94bdd8a"
+    },
+    {
+      "collected_at": "2026-12-29T09:40:09Z",
+      "collector": "local-source-requalification-31f33e571497",
+      "evidence_id": "EPQ-13-LOCAL-31f33e571497",
+      "path": "assurance/evidence/epq-local-source-31f33e571497.json",
+      "scope": "local-test",
+      "sha256": "55b075c1dda688382dd3c936c334219456399dc71668cc1e723b28e7a95c15c8"
     }
   ],
-  "evidence_digest": "eea0e6679b22d3aea2e655e622a487b4b2df2e3be84f39141735444de9437902",
+  "evidence_digest": "3ec61072c757a7251517ed0f95e6f653c7251a5762a4d54744c6a51ac841347b",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: hosted exact-revision CI; independent release-bound review\nOffline source and release checks were repeated. The release gate remains blocked.",
+  "notes": "BLOCKERS: hosted exact-revision CI; independent release-bound review\nOffline source and release checks were repeated. The release gate remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.",
   "previous_record_digest": "250af16f18ff55d5ee1ceb2fdd4aacd59bb2e703fef9c0e473360f2c3f65cb41",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
@@ -206,11 +214,11 @@
   "schema_version": "1.0.0",
   "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-28T21:51:14Z",
+    "executed_at": "2026-12-29T09:40:09Z",
     "exit_code": 0,
     "independent": false,
-    "verification_digest": "232f6cc8286365ef68d45f30bd740936c57d2c89d02ce5f37b94553985da64d5",
-    "verifier": "Offline source checks recorded in assurance/evidence/epq-20261228-offline-requalification-71e9.json"
+    "verification_digest": "63b96adfbb5561f335a0fe3bc337366eb26ec758d7516e489199110696e2712b",
+    "verifier": "Local source binding checks passed; hosted and independent qualification remain blocked. See assurance/evidence/epq-local-source-31f33e571497.json"
   },
   "work_package": "EPQ-13"
 }
