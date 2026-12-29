@@ -17,7 +17,8 @@ from scripts.invariant_evidence import require
 @pytest.mark.parametrize("kind", ["submit", "status", "cancel", "error"])
 def test_response_closure_invariant(kind):
     schema = json.loads((ROOT / "schemas/ec1/responses.schema.json").read_text())
-    base = {"protocol_version": "1.0.0", "message_type": kind, "message_id": "m",
+    base = {"protocol_version": "1.0.0", "message_type": {"submit": "submit_job_response", "status": "query_status_response",
+            "cancel": "cancel_job_response", "error": "error_response"}[kind], "message_id": "m",
             "timestamp": "2026-12-27T12:00:00Z", "request_digest": "sha256:" + "0" * 64,
             "status": "completed", "job_id": "job", "failure_class": "denied"}
     if kind != "error":
@@ -57,3 +58,23 @@ def test_cancel_fixture_response_invariant():
     require("outcome" not in expected and "outcome" not in observed and observed == expected,
             "EC_CANCEL_RESPONSE")
 
+
+
+@pytest.mark.parametrize("kind,wire_type", [
+    ("submit", "submit_job_response"), ("status", "query_status_response"),
+    ("cancel", "cancel_job_response"), ("error", "error_response")])
+def test_response_dispatch_invariant(kind, wire_type):
+    schema = json.loads((ROOT / "schemas/ec1/responses.schema.json").read_text())
+    response = {"protocol_version": "1.0.0", "message_type": wire_type, "message_id": "m",
+                "timestamp": "2026-12-27T12:00:00Z", "request_digest": "sha256:" + "0" * 64,
+                "status": "completed"}
+    response.update({"failure_class": "denied"} if kind == "error" else {"job_id": "job"})
+    validator = Draft202012Validator(schema)
+    require(validator.is_valid(response), "EC_RESPONSE_DISPATCH")
+    require(not validator.is_valid({**response, "message_type": "bogus"}), "EC_RESPONSE_DISPATCH")
+    definition = Draft202012Validator({"$ref": "#/definitions/" + kind + "_response",
+                                       "definitions": schema["definitions"]})
+    require(not definition.is_valid({**response, "message_type": "bogus"}), "EC_RESPONSE_DISPATCH")
+    if kind != "error":
+        del response["job_id"]
+        require(not validator.is_valid(response), "EC_RESPONSE_DISPATCH")

@@ -100,6 +100,7 @@
             "job_id"
           ],
           "properties": {
+            "message_type": {"const": "submit_job_response"},
             "job_id": {
               "type": "string",
               "minLength": 1, "maxLength": 128
@@ -142,7 +143,9 @@
           "$ref": "#/definitions/base_response"
         },
         {
+          "required": ["job_id"],
           "properties": {
+            "message_type": {"const": "query_status_response"},
             "job_id": {
               "type": "string",
               "minLength": 1, "maxLength": 128
@@ -186,7 +189,9 @@
           "$ref": "#/definitions/base_response"
         },
         {
+          "required": ["job_id"],
           "properties": {
+            "message_type": {"const": "cancel_job_response"},
             "job_id": {
               "type": "string",
               "minLength": 1, "maxLength": 128
@@ -444,6 +449,7 @@
             "failure_class"
           ],
           "properties": {
+            "message_type": {"const": "error_response"},
             "failure_class": {
               "type": "string",
               "minLength": 1
