@@ -31,3 +31,15 @@ def test_installation_and_signing_procedures_require_isolated_state():
     assert "isolated disposable worktree" in ceremony
     assert "signature.signed_payload_sha256" in ceremony
     assert "--root <isolated-worktree> verify-bundle" in ceremony
+
+
+
+def test_assurance_descriptions_match_verification_scope():
+    authority = (ROOT / "docs/security/qualification-authority.md").read_text()
+    closure = (ROOT / "docs/assurance/ew01-closure-dispositions.md").read_text()
+    ledger = (ROOT / "EVIDENCE-LEDGER.md").read_text()
+    assert "signed payload reconstructed from the manifest" in authority
+    assert "does\nnot authenticate the archived payload file or SHA256SUMS" in authority
+    assert "validates report contents, schema, freshness, invocation and identity binding" in closure
+    assert "Historical conformance assessment" in ledger
+    assert "EPQ\nauthorization remains at 10/16" in ledger

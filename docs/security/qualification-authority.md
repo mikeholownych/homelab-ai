@@ -8,8 +8,9 @@ are separate actions. No engineering agent or ordinary CI job may replace the
 trust anchor or access private signing material.
 
 The current verifier accepts one explicitly supplied public anchor. Historical
-verification authenticates archived bytes without granting current deployment
-eligibility. Current authorization additionally requires the explicit system
+verification checks the signed payload reconstructed from the manifest. It does
+not authenticate the archived payload file or SHA256SUMS as archived bytes.
+Historical verification does not grant current deployment eligibility. Current authorization additionally requires the explicit system
 specification binding and current artifact integrity. A future rotation needs
 an independently reviewed policy with immutable public key fingerprints,
 validity intervals, scopes and append-only revocations. Unknown or revoked

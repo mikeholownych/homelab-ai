@@ -4,7 +4,16 @@ Branch: `feat/ew01-ec1-acceptance-remediation`
 Baseline commit: `0cfdbb67`
 PR: https://github.com/mikeholownych/homelab-ai/pull/68
 
-## Conformance Status: NOT ESTABLISHED
+## Current qualification status
+
+The historical matrix below records the initial assessment and is retained for
+traceability. Controller-side validation, manifest generation and the independent
+critical mutation CI job are implemented. Current qualification is bound to the
+exact tested revision and its structured reports. Provider/consumer agreement,
+independent approval and release authorization remain separate gates. EPQ
+authorization remains at 10/16.
+
+## Historical conformance assessment: NOT ESTABLISHED
 
 **CRITICAL: The permanent mutation testing requirement in AGENTS.md section 10 requires 100% detection of designated safety-critical mutations. The current implementation has SURVIVING mutations and NO permanent mutation testing CI gate.**
 

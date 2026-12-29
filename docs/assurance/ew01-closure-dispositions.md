@@ -40,7 +40,7 @@ attestation before they can establish independent authorization.
 
 The Ansible review identified unconfined default cache and temporary paths.
 The integration fixture now confines its Ansible and user directories to its
-temporary tree. The production role authenticates report contents and binding;
+temporary tree. The production controller validates report contents, schema, freshness, invocation and identity binding;
 it cannot independently attest a malicious root-controlled worker. This trust
 assumption remains a limitation of offline qualification. No live worker was
 qualified.
