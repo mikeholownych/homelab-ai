@@ -2419,7 +2419,7 @@ if (REPO_ROOT / "tools/ada/assurance.py").exists():
 
     ada_mutations: dict[str, Any] = {}
     register_ada_mutations(ada_mutations)
-    required_ada = {f"ADA-M{i:02d}" for i in range(1, 55)}
+    required_ada = {f"ADA-M{i:02d}" for i in range(1, 57)}
     if set(ada_mutations) != required_ada or set(ada_mutations) & set(CRITICAL_MUTATIONS):
         raise RuntimeError("ADA critical mutation registry missing or conflicting")
     CRITICAL_MUTATIONS.update(ada_mutations)
