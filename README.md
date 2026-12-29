@@ -74,7 +74,8 @@ HashiCorp Vault is the secret authority. No credential is committed to Git, and 
 # Install controller tooling (Python 3.12+, Ansible, pinned collections)
 python3 -m venv .venv
 .venv/bin/pip install --require-hashes -r requirements.txt
-.venv/bin/ansible-galaxy collection install -r requirements.yml
+# Galaxy acquisition is suspended during the upstream security incident.
+.venv/bin/python -m tools.ada.incident_guard
 
 # Bootstrap access, baseline packages, operator keys and Vault preflight
 .venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/bootstrap.yml \

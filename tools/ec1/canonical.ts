@@ -1,6 +1,9 @@
 // Independent EC-1 RFC 8785 subset implementation.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+const isMain = process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1]);
 
 export function canonical(value: unknown): string {
   if (value === null || typeof value === 'boolean') return JSON.stringify(value);
@@ -20,7 +23,7 @@ export function canonical(value: unknown): string {
   throw new Error('unsupported value');
 }
 
-if (process.argv[2]) {
+if (isMain && process.argv[2]) {
   const vectors = JSON.parse(readFileSync(process.argv[2], 'utf8'));
   for (const vector of vectors) {
     const bytes = Buffer.from(canonical(vector.input), 'utf8');
@@ -31,7 +34,7 @@ if (process.argv[2]) {
 }
 
 import { createPublicKey, verify } from 'node:crypto';
-if (process.argv[3]) {
+if (isMain && process.argv[3]) {
   const vector = JSON.parse(readFileSync(process.argv[3], 'utf8'));
   const r = vector.receipt;
   const fields = ['receipt_id','job_id','protocol_version','operation','profile',

@@ -55,6 +55,7 @@ PLAYBOOKS := \
 .PHONY: bootstrap-tools lint lint-python lint-shell syntax test check tuning-smoke tuning-idempotency idempotency quality epq ci-local
 
 bootstrap-tools:
+	$(PYTHON_BIN) -m tools.ada.incident_guard
 	$(PYTHON_BIN) -m venv $(VENV_DIR)
 	$(PIP) install --require-hashes -r requirements.txt -r requirements-quality.lock
 	$(VENV_PYTHON) scripts/install-ansible-collections.py

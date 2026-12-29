@@ -105,8 +105,17 @@ was supplied.
 
 The inventory is tools/ec1/contract-manifest.json. Its files list contains
 repository-relative paths and SHA-256 hashes of raw file bytes, sorted by path.
-The contract digest is SHA-256 of canonical encoding of the object containing
-format and files. The manifest and its digest are excluded from the file list.
+The contract digest is SHA-256 of the EC-1 canonical encoding of the
+manifest with only `digest` removed. The normative fields are `format`,
+`protocol_version`, `digest_algorithm`, `provider_source_commit`, `files`,
+`schemas`, `operations`, `fixtures`, `canonical_vectors`, `receipt_vector`
+and `adrs`. Each file entry binds its path, byte length and SHA-256.
+Files, schemas, ADRs and fixtures are ordered by repository-relative path.
+Duplicate properties, unknown fields and unsupported formats are rejected.
+The provider source commit identifies the prior implementation revision.
+Publication timestamps and transport annotations belong outside the manifest
+and do not affect identity. The manifest and its digest are excluded from
+the file list.
 The inventory includes both specifications, ADRs, schemas, fixtures, vector
 files and qualification tools. Regenerate with tools/ec1/manifest.py and verify
 with its --check option. The Git commit containing these bytes is published

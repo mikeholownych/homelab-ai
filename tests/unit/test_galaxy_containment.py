@@ -1,0 +1,43 @@
+"""Repository-managed acquisition remains blocked during the upstream incident."""
+import importlib.util
+from pathlib import Path
+import subprocess
+import sys
+
+from scripts.invariant_evidence import require
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_guard():
+    result = subprocess.run([sys.executable, "-m", "tools.ada.incident_guard"], cwd=ROOT,
+                            capture_output=True, text=True, timeout=5)
+    require(result.returncode != 0 and "BLOCKED_UPSTREAM_SECURITY_INCIDENT" in result.stderr,
+            "GALAXY_GUARD")
+
+
+def test_harness():
+    spec = importlib.util.spec_from_file_location("harness", ROOT / "tests/integration/baseline_container_harness.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    from unittest.mock import patch
+    contacted = []
+    with patch.object(sys, "argv", ["harness"]), patch.object(
+            module, "DockerBaselineHarness", side_effect=lambda **kw: contacted.append(kw)):
+        require(module.main() != 0 and not contacted, "GALAXY_HARNESS")
+
+
+def test_images():
+    for name in ("baseline", "resolute"):
+        text = (ROOT / ("tests/integration/Dockerfile." + name)).read_text()
+        require("RUN --network=none python3 /tmp/incident_guard.py" in text and
+                "ansible-galaxy collection install" not in text, "GALAXY_IMAGES")
+
+
+def test_ci_and_make():
+    workflow = (ROOT / ".github/workflows/quality.yml").read_text()
+    make = (ROOT / "Makefile").read_text()
+    require("python3 -m tools.ada.incident_guard" in workflow and
+            "ansible-galaxy collection install" not in workflow and
+            "bootstrap-tools:\n\t$(PYTHON_BIN) -m tools.ada.incident_guard" in make,
+            "GALAXY_CI")

@@ -7,6 +7,7 @@ import re
 import subprocess
 
 from canonical import digest
+from contract import parse_unique, verify_contract
 from qualify import MAP, unique_object
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -52,7 +53,9 @@ def inventory(source_commit):
         "receipt_vector": "tools/ec1/receipt-vector.json",
         "adrs": sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "docs/adr").glob("00*-ec1-*.md")),
     }
-    return {**body, "digest": digest(body)}
+    result = {**body, "digest": digest(body)}
+    verify_contract(result)
+    return result
 
 
 if __name__ == "__main__":
@@ -60,7 +63,9 @@ if __name__ == "__main__":
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--provider-source-commit")
     args = parser.parse_args()
-    existing = json.loads(OUT.read_text(), object_pairs_hook=unique_object) if args.check else None
+    existing = parse_unique(OUT.read_text()) if args.check else None
+    if existing:
+        verify_contract(existing)
     revision = existing["provider_source_commit"] if existing else args.provider_source_commit
     expected = inventory(revision)
     if args.check:

@@ -948,6 +948,66 @@ for name, old, new, test, invariant in [
     }
 
 
+
+# Contract identity boundaries. Each mutation names a distinct behavioral invariant.
+_MANIFEST_MUTATIONS = [
+    ("preimage", "contract.py", 'return {key: value for key, value in manifest.items() if key != "digest"}',
+     'return {key: manifest[key] for key in ("format", "files")}', "EC_MANIFEST_PREIMAGE"),
+    ("self-reference", "contract.py", 'return {key: value for key, value in manifest.items() if key != "digest"}',
+     'return dict(manifest)', "EC_MANIFEST_PREIMAGE"),
+    ("file-digest", "contract.py", 'return {key: value for key, value in manifest.items() if key != "digest"}',
+     'return {key: ([{k:v for k,v in f.items() if k != "sha256"} for f in value] if key == "files" else value) for key,value in manifest.items() if key != "digest"}', "EC_MANIFEST_FILE_DIGEST"),
+    ("file-length", "contract.py", 'return {key: value for key, value in manifest.items() if key != "digest"}',
+     'return {key: ([{k:v for k,v in f.items() if k != "bytes"} for f in value] if key == "files" else value) for key,value in manifest.items() if key != "digest"}', "EC_MANIFEST_FILE_LENGTH"),
+    ("canonical", "contract.py", 'identity = digest(body)',
+     'identity = "sha256:" + __import__("hashlib").sha256(str(body).encode()).hexdigest()', "EC_MANIFEST_CANONICAL"),
+    ("duplicate", "contract.py", 'require(key not in result, "duplicate property")',
+     'require(True, "duplicate property")', "EC_MANIFEST_DUPLICATE"),
+    ("schema", "contract.py", 'body["format"] == "EC-1-byte-inventory-v2" and body["digest_algorithm"] == "sha256"',
+     'body["digest_algorithm"] == "sha256"', "EC_MANIFEST_SCHEMA"),
+    ("pin", "contract.py", 'require(pin is None or pin == identity, "obsolete contract pin")',
+     'require(True, "obsolete contract pin")', "EC_MANIFEST_PIN"),
+]
+for name, file, old, new, invariant in _MANIFEST_MUTATIONS:
+    CRITICAL_MUTATIONS["EC-manifest-" + name] = {
+        "description": "EC manifest " + name,
+        "target_file": "tools/ec1/" + file,
+        "mutation_type": "replace_exact",
+        "mutation_value": {"old": old, "new": new},
+        "test_command": [sys.executable, "-m", "pytest",
+                         "tests/unit/test_ec1_manifest_contract.py::test_contract_" +
+                         {"file-digest":"file_digest", "file-length":"file_length",
+                          "self-reference":"preimage"}.get(name, name) + "_invariant", "-q", "--tb=short"],
+        "invariant_marker": invariant,
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
+
+
+_GALAXY_MUTATIONS = [
+    ("guard", "tools/ada/incident_guard.py", "return 1", "return 0", "guard", "GALAXY_GUARD"),
+    ("harness", "tests/integration/baseline_container_harness.py",
+     "if guard.returncode:\n        return guard.returncode", "if guard.returncode:\n        return 0", "harness", "GALAXY_HARNESS"),
+    ("baseline", "tests/integration/Dockerfile.baseline",
+     "RUN --network=none python3 /tmp/incident_guard.py", "RUN true", "images", "GALAXY_IMAGES"),
+    ("resolute", "tests/integration/Dockerfile.resolute",
+     "RUN --network=none python3 /tmp/incident_guard.py", "RUN true", "images", "GALAXY_IMAGES"),
+    ("make", "Makefile", "bootstrap-tools:\n\t$(PYTHON_BIN) -m tools.ada.incident_guard",
+     "bootstrap-tools:", "ci_and_make", "GALAXY_CI"),
+    ("ci", ".github/workflows/quality.yml", "run: python3 -m tools.ada.incident_guard",
+     "run: true", "ci_and_make", "GALAXY_CI"),
+]
+for name, target, old, new, test, invariant in _GALAXY_MUTATIONS:
+    CRITICAL_MUTATIONS["GALAXY-" + name] = {
+        "description": "Galaxy containment " + name, "target_file": target,
+        "mutation_type": "replace_exact", "mutation_value": {"old": old, "new": new},
+        "test_command": [sys.executable, "-m", "pytest",
+                         "tests/unit/test_galaxy_containment.py::test_" + test, "-q", "--tb=short"],
+        "invariant_marker": invariant, "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
+
+
 class MutationSnapshot:
     """An isolated git worktree snapshot for one mutation test.
 
@@ -2312,6 +2372,20 @@ def list_mutations() -> None:
         print(f"    Target: {info['target_file']}")
         print(f"    Test: {' '.join(info['test_command'])}")
         print()
+
+
+# Feature registries are mandatory whenever their production implementation exists.
+# A missing or truncated registry must fail closed in the shared CI gate.
+if (REPO_ROOT / "tools/ada/assurance.py").exists():
+    sys.path.insert(0, str(REPO_ROOT))
+    from tools.ada.mutations import register as register_ada_mutations
+
+    ada_mutations: dict[str, Any] = {}
+    register_ada_mutations(ada_mutations)
+    required_ada = {f"ADA-M{i:02d}" for i in range(1, 51)}
+    if set(ada_mutations) != required_ada or set(ada_mutations) & set(CRITICAL_MUTATIONS):
+        raise RuntimeError("ADA critical mutation registry missing or conflicting")
+    CRITICAL_MUTATIONS.update(ada_mutations)
 
 
 if __name__ == "__main__":

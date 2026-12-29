@@ -34,5 +34,6 @@ be created without involving production:
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install --require-hashes -r requirements.txt
-.venv/bin/ansible-galaxy collection install -r requirements.yml
+# Historical instructions superseded by ADA-1 incident containment.
+.venv/bin/python -m tools.ada.incident_guard
 ```

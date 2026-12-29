@@ -270,7 +270,7 @@ def test_virtual_environment_galaxy(tmp_path):
     executable.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{marker}"\nexit 0\n')
     executable.chmod(0o755)
     command = [str(env / "bin/python"), str(ROOT / "scripts/install-ansible-collections.py")]
-    assert subprocess.run(command, cwd=ROOT).returncode == 0
-    assert marker.read_text().splitlines() == ["collection", "install", "--no-cache", "-r", "requirements.yml"]
-    executable.write_text("#!/bin/sh\necho 'invalid dependency'\nexit 2\n")
-    assert subprocess.run(command, cwd=ROOT).returncode == 2
+    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+    assert result.returncode != 0
+    assert "BLOCKED_UPSTREAM_SECURITY_INCIDENT" in result.stderr
+    assert not marker.exists()

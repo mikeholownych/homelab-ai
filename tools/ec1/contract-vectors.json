@@ -1,0 +1,88 @@
+[
+  {
+    "name": "base",
+    "raw": "{\"format\": \"EC-1-byte-inventory-v2\", \"protocol_version\": \"1.0.0\", \"digest_algorithm\": \"sha256\", \"provider_source_commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"files\": [{\"path\": \"a\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"b\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"c\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}], \"schemas\": [\"a\"], \"operations\": {\"submit\": \"a\"}, \"fixtures\": [{\"path\": \"b\", \"scenario\": \"é😀\"}], \"canonical_vectors\": \"c\", \"receipt_vector\": \"c\", \"adrs\": [], \"digest\": \"sha256:ed391b64095f20ac21c1d26efa58e4095768a893e9ee8c3242ede47132ca92f8\"}",
+    "expected": "sha256:ed391b64095f20ac21c1d26efa58e4095768a893e9ee8c3242ede47132ca92f8"
+  },
+  {
+    "name": "property order",
+    "raw": "{\"adrs\": [], \"receipt_vector\": \"c\", \"canonical_vectors\": \"c\", \"fixtures\": [{\"path\": \"b\", \"scenario\": \"é😀\"}], \"operations\": {\"submit\": \"a\"}, \"schemas\": [\"a\"], \"files\": [{\"path\": \"a\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"b\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"c\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}], \"provider_source_commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"digest_algorithm\": \"sha256\", \"protocol_version\": \"1.0.0\", \"format\": \"EC-1-byte-inventory-v2\", \"digest\": \"sha256:ed391b64095f20ac21c1d26efa58e4095768a893e9ee8c3242ede47132ca92f8\"}",
+    "expected": "sha256:ed391b64095f20ac21c1d26efa58e4095768a893e9ee8c3242ede47132ca92f8"
+  },
+  {
+    "name": "version",
+    "raw": "{\"format\": \"EC-1-byte-inventory-v2\", \"protocol_version\": \"1.0.1\", \"digest_algorithm\": \"sha256\", \"provider_source_commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"files\": [{\"path\": \"a\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"b\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"c\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}], \"schemas\": [\"a\"], \"operations\": {\"submit\": \"a\"}, \"fixtures\": [{\"path\": \"b\", \"scenario\": \"é😀\"}], \"canonical_vectors\": \"c\", \"receipt_vector\": \"c\", \"adrs\": [], \"digest\": \"sha256:cd83927ab1317391efe7fc00111c2a7414fd8bd5b3ff00f947ad4b5606d49fd3\"}",
+    "expected": "sha256:cd83927ab1317391efe7fc00111c2a7414fd8bd5b3ff00f947ad4b5606d49fd3"
+  },
+  {
+    "name": "operation",
+    "raw": "{\"format\": \"EC-1-byte-inventory-v2\", \"protocol_version\": \"1.0.0\", \"digest_algorithm\": \"sha256\", \"provider_source_commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"files\": [{\"path\": \"a\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"b\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"c\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}], \"schemas\": [\"a\"], \"operations\": {\"submit\": \"a\", \"cancel\": \"a\"}, \"fixtures\": [{\"path\": \"b\", \"scenario\": \"é😀\"}], \"canonical_vectors\": \"c\", \"receipt_vector\": \"c\", \"adrs\": [], \"digest\": \"sha256:fc61da304faf4546f7fe870c438e14d276c308f91ee6d3d4972261162d98455d\"}",
+    "expected": "sha256:fc61da304faf4546f7fe870c438e14d276c308f91ee6d3d4972261162d98455d"
+  },
+  {
+    "name": "schemas",
+    "raw": "{\"format\": \"EC-1-byte-inventory-v2\", \"protocol_version\": \"1.0.0\", \"digest_algorithm\": \"sha256\", \"provider_source_commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"files\": [{\"path\": \"a\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"b\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"c\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}], \"schemas\": [\"a\", \"b\"], \"operations\": {\"submit\": \"a\"}, \"fixtures\": [{\"path\": \"b\", \"scenario\": \"é😀\"}], \"canonical_vectors\": \"c\", \"receipt_vector\": \"c\", \"adrs\": [], \"digest\": \"sha256:7198292718b7fad3df51895609606dc89084a0a69044bc4b7d6c66d9bbae9d46\"}",
+    "expected": "sha256:7198292718b7fad3df51895609606dc89084a0a69044bc4b7d6c66d9bbae9d46"
+  },
+  {
+    "name": "file digest",
+    "raw": "{\"format\": \"EC-1-byte-inventory-v2\", \"protocol_version\": \"1.0.0\", \"digest_algorithm\": \"sha256\", \"provider_source_commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"files\": [{\"path\": \"a\", \"bytes\": 10, \"sha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}, {\"path\": \"b\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"c\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}], \"schemas\": [\"a\"], \"operations\": {\"submit\": \"a\"}, \"fixtures\": [{\"path\": \"b\", \"scenario\": \"é😀\"}], \"canonical_vectors\": \"c\", \"receipt_vector\": \"c\", \"adrs\": [], \"digest\": \"sha256:cdaec39d07945da293ee5fd34c42c5bd7d4ba992d8c8bfd73d7c37324c84f668\"}",
+    "expected": "sha256:cdaec39d07945da293ee5fd34c42c5bd7d4ba992d8c8bfd73d7c37324c84f668"
+  },
+  {
+    "name": "file length",
+    "raw": "{\"format\": \"EC-1-byte-inventory-v2\", \"protocol_version\": \"1.0.0\", \"digest_algorithm\": \"sha256\", \"provider_source_commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"files\": [{\"path\": \"a\", \"bytes\": 11, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"b\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"c\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}], \"schemas\": [\"a\"], \"operations\": {\"submit\": \"a\"}, \"fixtures\": [{\"path\": \"b\", \"scenario\": \"é😀\"}], \"canonical_vectors\": \"c\", \"receipt_vector\": \"c\", \"adrs\": [], \"digest\": \"sha256:80767c2eb0eefaef1e7d6d13ca5f9df99f27ca8850bcfa1ca8223e845bb2de9a\"}",
+    "expected": "sha256:80767c2eb0eefaef1e7d6d13ca5f9df99f27ca8850bcfa1ca8223e845bb2de9a"
+  },
+  {
+    "name": "normative metadata",
+    "raw": "{\"format\": \"EC-1-byte-inventory-v2\", \"protocol_version\": \"1.0.0\", \"digest_algorithm\": \"sha256\", \"provider_source_commit\": \"dddddddddddddddddddddddddddddddddddddddd\", \"files\": [{\"path\": \"a\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"b\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"c\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}], \"schemas\": [\"a\"], \"operations\": {\"submit\": \"a\"}, \"fixtures\": [{\"path\": \"b\", \"scenario\": \"é😀\"}], \"canonical_vectors\": \"c\", \"receipt_vector\": \"c\", \"adrs\": [], \"digest\": \"sha256:4a53048a192bb466bb2bd2b0457d760f81946bf760ec6c0210093e8d6a3a94db\"}",
+    "expected": "sha256:4a53048a192bb466bb2bd2b0457d760f81946bf760ec6c0210093e8d6a3a94db"
+  },
+  {
+    "name": "unicode",
+    "raw": "{\"format\": \"EC-1-byte-inventory-v2\", \"protocol_version\": \"1.0.0\", \"digest_algorithm\": \"sha256\", \"provider_source_commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"files\": [{\"path\": \"a\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"b\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"c\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}], \"schemas\": [\"a\"], \"operations\": {\"submit\": \"a\"}, \"fixtures\": [{\"path\": \"b\", \"scenario\": \"é😀\"}], \"canonical_vectors\": \"c\", \"receipt_vector\": \"c\", \"adrs\": [], \"digest\": \"sha256:c3a27127d4adfd279e3763b129f20ebc8d282cff93867ecff5b15c67d116c118\"}",
+    "expected": "sha256:c3a27127d4adfd279e3763b129f20ebc8d282cff93867ecff5b15c67d116c118"
+  },
+  {
+    "name": "file order",
+    "raw": "{\"format\": \"EC-1-byte-inventory-v2\", \"protocol_version\": \"1.0.0\", \"digest_algorithm\": \"sha256\", \"provider_source_commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"files\": [{\"path\": \"c\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"b\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"a\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}], \"schemas\": [\"a\"], \"operations\": {\"submit\": \"a\"}, \"fixtures\": [{\"path\": \"b\", \"scenario\": \"é😀\"}], \"canonical_vectors\": \"c\", \"receipt_vector\": \"c\", \"adrs\": [], \"digest\": \"sha256:e2d19c24481cec991b51bf8ba5fcf41cce5f8224b47303c4da9ef47e498a8336\"}",
+    "expected": null
+  },
+  {
+    "name": "missing",
+    "raw": "{\"format\": \"EC-1-byte-inventory-v2\", \"protocol_version\": \"1.0.0\", \"digest_algorithm\": \"sha256\", \"provider_source_commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"files\": [{\"path\": \"a\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"b\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"c\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}], \"schemas\": [\"a\"], \"fixtures\": [{\"path\": \"b\", \"scenario\": \"é😀\"}], \"canonical_vectors\": \"c\", \"receipt_vector\": \"c\", \"adrs\": [], \"digest\": \"sha256:550808aa55d2577e8bcdbd13618148d9bddad8b19082189716020ef8d2eefd43\"}",
+    "expected": null
+  },
+  {
+    "name": "unexpected metadata",
+    "raw": "{\"format\": \"EC-1-byte-inventory-v2\", \"protocol_version\": \"1.0.0\", \"digest_algorithm\": \"sha256\", \"provider_source_commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"files\": [{\"path\": \"a\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"b\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"c\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}], \"schemas\": [\"a\"], \"operations\": {\"submit\": \"a\"}, \"fixtures\": [{\"path\": \"b\", \"scenario\": \"é😀\"}], \"canonical_vectors\": \"c\", \"receipt_vector\": \"c\", \"adrs\": [], \"published_at\": \"today\", \"digest\": \"sha256:0176fe01514874c400c7f996cee7f843a84d5c63d602657ae1d9f798ac452f36\"}",
+    "expected": null
+  },
+  {
+    "name": "schema",
+    "raw": "{\"format\": \"unsupported\", \"protocol_version\": \"1.0.0\", \"digest_algorithm\": \"sha256\", \"provider_source_commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"files\": [{\"path\": \"a\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"b\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"c\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}], \"schemas\": [\"a\"], \"operations\": {\"submit\": \"a\"}, \"fixtures\": [{\"path\": \"b\", \"scenario\": \"é😀\"}], \"canonical_vectors\": \"c\", \"receipt_vector\": \"c\", \"adrs\": [], \"digest\": \"sha256:3fbbd7cbb3ec071da91181e1e4bebe86390aee64e7503e636d3ac87c6f8f25fd\"}",
+    "expected": null
+  },
+  {
+    "name": "unsafe number",
+    "raw": "{\"format\": \"EC-1-byte-inventory-v2\", \"protocol_version\": \"1.0.0\", \"digest_algorithm\": \"sha256\", \"provider_source_commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"files\": [{\"path\": \"a\", \"bytes\": 9007199254740992, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"b\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"c\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}], \"schemas\": [\"a\"], \"operations\": {\"submit\": \"a\"}, \"fixtures\": [{\"path\": \"b\", \"scenario\": \"é😀\"}], \"canonical_vectors\": \"c\", \"receipt_vector\": \"c\", \"adrs\": [], \"digest\": \"sha256:0000000000000000000000000000000000000000000000000000000000000000\"}",
+    "expected": null
+  },
+  {
+    "name": "obsolete pin",
+    "raw": "{\"format\": \"EC-1-byte-inventory-v2\", \"protocol_version\": \"1.0.0\", \"digest_algorithm\": \"sha256\", \"provider_source_commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"files\": [{\"path\": \"a\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"b\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"c\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}], \"schemas\": [\"a\"], \"operations\": {\"submit\": \"a\"}, \"fixtures\": [{\"path\": \"b\", \"scenario\": \"é😀\"}], \"canonical_vectors\": \"c\", \"receipt_vector\": \"c\", \"adrs\": [], \"digest\": \"sha256:ed391b64095f20ac21c1d26efa58e4095768a893e9ee8c3242ede47132ca92f8\"}",
+    "expected": null,
+    "pin": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+    "name": "digest exclusion and tamper",
+    "raw": "{\"format\": \"EC-1-byte-inventory-v2\", \"protocol_version\": \"1.0.0\", \"digest_algorithm\": \"sha256\", \"provider_source_commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"files\": [{\"path\": \"a\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"b\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"c\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}], \"schemas\": [\"a\"], \"operations\": {\"submit\": \"a\"}, \"fixtures\": [{\"path\": \"b\", \"scenario\": \"\\u00e9\\ud83d\\ude00\"}], \"canonical_vectors\": \"c\", \"receipt_vector\": \"c\", \"adrs\": [], \"digest\": \"sha256:0000000000000000000000000000000000000000000000000000000000000000\"}",
+    "expected": null
+  },
+  {
+    "name": "duplicate",
+    "raw": "{\"format\":\"bad\",\"format\": \"EC-1-byte-inventory-v2\", \"protocol_version\": \"1.0.0\", \"digest_algorithm\": \"sha256\", \"provider_source_commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"files\": [{\"path\": \"a\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"b\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}, {\"path\": \"c\", \"bytes\": 10, \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}], \"schemas\": [\"a\"], \"operations\": {\"submit\": \"a\"}, \"fixtures\": [{\"path\": \"b\", \"scenario\": \"é😀\"}], \"canonical_vectors\": \"c\", \"receipt_vector\": \"c\", \"adrs\": [], \"digest\": \"sha256:ed391b64095f20ac21c1d26efa58e4095768a893e9ee8c3242ede47132ca92f8\"}",
+    "expected": null
+  }
+]
