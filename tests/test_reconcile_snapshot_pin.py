@@ -100,3 +100,65 @@ def test_publication_failure_restores_approved_pin(tmp_path, monkeypatch):
     else:
         require(False, "RECONCILE_PIN_ROLLBACK")
     require(pin.read_bytes() == b"previous\n", "RECONCILE_PIN_ROLLBACK")
+
+
+def test_prepare_publishes_with_pin_invariant(tmp_path, monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("prepare_snapshot", ROOT /
+        "roles/reconcile_controller/files/prepare_snapshot.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    active, pin = tmp_path / "active", tmp_path / "pin"
+    pin.write_bytes(b"previous\n")
+    monkeypatch.setattr(module, "public_cas", lambda *args: {})
+    monkeypatch.setattr(module, "validate", lambda *args: None)
+    monkeypatch.setattr(module, "readiness_record", lambda *args: "{}")
+    def run(argv, *, cwd, **kwargs):
+        if argv[:2] == ["git", "clone"]:
+            (Path(argv[-1]) / ".git").mkdir()
+    monkeypatch.setattr(module.subprocess, "run", run)
+    def fail_publish(*args):
+        raise OSError("publication failed")
+    monkeypatch.setattr(module, "publish", fail_publish)
+    try:
+        module.prepare(str(tmp_path), "b" * 40, active, "unused", pin, ["local"])
+    except OSError as exc:
+        require(str(exc) == "publication failed", "RECONCILE_PREPARE_WIRING")
+    else:
+        require(False, "RECONCILE_PREPARE_WIRING")
+    require(pin.read_bytes() == b"previous\n", "RECONCILE_PREPARE_WIRING")
+    def succeed_publish(destination, release):
+        require(pin.read_bytes() == b"b" * 40 + b"\n", "RECONCILE_PREPARE_WIRING")
+        destination.symlink_to(release)
+    monkeypatch.setattr(module, "publish", succeed_publish)
+    require(module.prepare(str(tmp_path), "b" * 40, active, "unused", pin, ["local"]),
+            "RECONCILE_PREPARE_WIRING")
+    require(active.is_symlink() and pin.read_bytes() == b"b" * 40 + b"\n",
+            "RECONCILE_PREPARE_WIRING")
+
+
+def test_restore_failure_preserves_publication_error_invariant(tmp_path, monkeypatch, caplog):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("prepare_snapshot", ROOT /
+        "roles/reconcile_controller/files/prepare_snapshot.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    pin = tmp_path / "pin"
+    pin.write_bytes(b"previous\n")
+    write = module.write_pin
+    def write_pin(path, data):
+        if data == b"previous\n":
+            raise OSError("restore failed")
+        write(path, data)
+    def fail_publish(*args):
+        raise ValueError("publication failed")
+    monkeypatch.setattr(module, "write_pin", write_pin)
+    monkeypatch.setattr(module, "publish", fail_publish)
+    try:
+        module.publish_with_pin(tmp_path / "active", tmp_path / "release", pin, "b" * 40)
+    except Exception as exc:
+        require(type(exc) is ValueError and str(exc) == "publication failed",
+                "RECONCILE_RESTORE_DIAGNOSTIC")
+    else:
+        require(False, "RECONCILE_RESTORE_DIAGNOSTIC")
+    require("restore failed" in caplog.text, "RECONCILE_RESTORE_DIAGNOSTIC")

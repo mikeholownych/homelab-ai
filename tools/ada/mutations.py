@@ -186,3 +186,19 @@ def register(registry):
             "invariant_marker": marker, "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
             "expected_exit_code": 1,
         }
+
+    for number, old, new, node, marker in [
+        ("61", "publish_with_pin(active, release, pin, revision)", "publish(active, release)",
+         "test_prepare_publishes_with_pin_invariant", "RECONCILE_PREPARE_WIRING"),
+        ("62", 'logging.exception("Failed to restore approved pin after publication failure")', "pass",
+         "test_restore_failure_preserves_publication_error_invariant", "RECONCILE_RESTORE_DIAGNOSTIC"),
+    ]:
+        registry["ADA-M" + number] = {
+            "description": marker, "target_file": "roles/reconcile_controller/files/prepare_snapshot.py",
+            "mutation_type": "replace_exact", "mutation_value": {"old": old, "new": new},
+            "test_command": [sys.executable, "-m", "pytest", "tests/test_reconcile_snapshot_pin.py::" + node,
+                             "-q", "--tb=short"],
+            "invariant_marker": marker,
+            "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+            "expected_exit_code": 1,
+        }

@@ -3,6 +3,7 @@ import ctypes
 import fcntl
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -105,10 +106,13 @@ def publish_with_pin(active: Path, release: Path, pin: Path, revision: str) -> N
     try:
         publish(active, release)
     except Exception:
-        if previous is None:
-            pin.unlink()
-        else:
-            write_pin(pin, previous)
+        try:
+            if previous is None:
+                pin.unlink()
+            else:
+                write_pin(pin, previous)
+        except OSError:
+            logging.exception("Failed to restore approved pin after publication failure")
         raise
 
 
