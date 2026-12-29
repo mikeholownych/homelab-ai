@@ -80,3 +80,16 @@ def test_response_dispatch_invariant(kind, wire_type):
         require(not validator.is_valid(response), "EC_RESPONSE_DISPATCH")
         if kind in ("status", "cancel"):
             require(validator.is_valid({**response, "attempt_id": "attempt"}), "EC_RESPONSE_DISPATCH")
+
+
+@pytest.mark.parametrize("side", ["request", "response"])
+@pytest.mark.parametrize("field,limit", [("artifact_id", 256), ("transfer_token", 4096)])
+def test_artifact_reference_bounds_invariant(side, field, limit):
+    name = "artifact-receipt" if side == "request" else "responses"
+    schema = json.loads((ROOT / f"schemas/ec1/{name}.schema.json").read_text())
+    definition = (schema["$defs"]["fetch_artifact"] if side == "request"
+                  else schema["definitions"]["artifact"])
+    validator = Draft202012Validator(definition["properties"][field])
+    require(validator.is_valid("x") and validator.is_valid("x" * limit)
+            and not validator.is_valid("") and not validator.is_valid("x" * (limit + 1)),
+            "EC_ARTIFACT_REFERENCE_BOUND")

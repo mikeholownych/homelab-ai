@@ -2868,6 +2868,15 @@ review_controls.append((
     "except (ValueError, UnicodeError):", "except UnicodeError:",
     "tests/unit/test_review_worker_closure.py::test_controller_malformed_inputs_invariant",
     "REVIEW_CONTROLLER_MALFORMED"))
+for side, target in (("request", "schemas/ec1/artifact-receipt.schema.json"),
+                     ("response", "schemas/ec1/responses.schema.json")):
+    for field, limit in (("artifact_id", 256), ("transfer_token", 4096)):
+        old = f'"{field}": {{\n          "type": "string",\n          "minLength": 1,\n          "maxLength": {limit}\n        }}'
+        review_controls.append((
+            "EC-artifact-reference-" + side + "-" + field, target, old,
+            old.replace(f'"maxLength": {limit}', '"maxLength": 999999'),
+            f"tests/unit/test_ec1_review_boundaries.py::test_artifact_reference_bounds_invariant[{field}-{side}]",
+            "EC_ARTIFACT_REFERENCE_BOUND"))
 for key, target, old, new, node, marker in review_controls:
     CRITICAL_MUTATIONS[key] = {
         "description": key, "target_file": target, "mutation_type": "replace_exact",
