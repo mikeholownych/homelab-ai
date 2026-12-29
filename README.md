@@ -75,9 +75,17 @@ HashiCorp Vault is the secret authority. No credential is committed to Git, and 
 python3 -m venv .venv
 .venv/bin/pip install --require-hashes -r requirements.txt
 # Galaxy acquisition is suspended during the upstream security incident.
-# This command fails closed and explains the approved offline path.
+# This command fails closed during the incident.
 .venv/bin/python -m tools.ada.incident_guard
+```
 
+Stop here while acquisition is blocked. Before continuing, obtain an independently
+approved complete offline bundle and policy pin and follow the
+[approved offline installation procedure](docs/assurance/ada-1.md#installation-and-recovery).
+The following commands require that qualified environment. They do not initialize
+production dependency trust.
+
+```bash
 # Bootstrap access, baseline packages, operator keys and Vault preflight
 .venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/bootstrap.yml \
   --limit <inference-host> --ask-become-pass --tags bootstrap,vault
