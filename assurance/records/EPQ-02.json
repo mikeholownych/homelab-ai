@@ -18,20 +18,20 @@
       "sha256": "3e2d72b950bb4daf91e84a69a8b2ab904c486fe5376223f975aa60f36cb8de8c"
     },
     {
-      "collected_at": "2026-12-28T21:51:14Z",
-      "collector": "offline-source-requalification-71e9",
+      "collected_at": "2026-12-29T09:40:11Z",
+      "collector": "local-source-requalification-a6b828588f3f",
       "evidence_id": "EPQ-02-E02",
       "path": "scripts/release-bundle.py",
       "scope": "source",
-      "sha256": "dc942235fa050948b3fb5a90f2b5f9acb10cbb9ae33596864925d7602074d407"
+      "sha256": "9bc9f03443414313043fa187bddd89aaba7be5b0aad30108000365baa5fc61e5"
     },
     {
-      "collected_at": "2026-12-28T21:51:14Z",
-      "collector": "offline-source-requalification-71e9",
+      "collected_at": "2026-12-29T09:40:11Z",
+      "collector": "local-source-requalification-a6b828588f3f",
       "evidence_id": "EPQ-02-E03",
       "path": "scripts/verify-release-manifest.py",
       "scope": "source",
-      "sha256": "eba3787c93cfb2f8bb6c4c5262359e5807ea1b5fa45497e184fc6885f56c2eba"
+      "sha256": "72225ea6ba1507c84dfcfaefcd1cf7a3eebfba51181cea8a38f15d205e7d40fd"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -42,12 +42,12 @@
       "sha256": "0eb24a8bed9d710b1d52bbeaef6f0e483de36e749c166945c20a692349fab1e9"
     },
     {
-      "collected_at": "2026-12-28T14:34:01Z",
-      "collector": "offline-source-requalification",
+      "collected_at": "2026-12-29T09:40:11Z",
+      "collector": "local-source-requalification-a6b828588f3f",
       "evidence_id": "EPQ-02-E05",
       "path": "docs/release-integrity.md",
       "scope": "source",
-      "sha256": "a4e846ec8c557a5edd5c434f713c45cd83d1eb49f8f71ba5b07e529eef0496f4"
+      "sha256": "a6a9904a990af1eeb586937e16cebfa5916b5472ae01302288d6a6700c9ce14b"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -114,12 +114,12 @@
       "sha256": "d8efeff9d94e7c8cc008ba8403e4ec7c5e7a4dab468458c94649c27974ae2036"
     },
     {
-      "collected_at": "2026-12-28T21:51:14Z",
-      "collector": "offline-source-requalification-71e9",
+      "collected_at": "2026-12-29T09:40:11Z",
+      "collector": "local-source-requalification-a6b828588f3f",
       "evidence_id": "EPQ-02-E14",
       "path": "tests/test_release_manifest.py",
       "scope": "local-test",
-      "sha256": "c9de6a9628c9d4b778f533c2d333670f79c44d715140ac22ae6528753b775d83"
+      "sha256": "a062609e3c46b248e7d1171568d51709b212b22148f773776dc3ae340d67a434"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -146,21 +146,29 @@
       "sha256": "7806d904c2a62f2314aac1917fe2fcae02d6d54e5761cb7e7b09255c002b702d"
     },
     {
+      "collected_at": "2026-12-28T21:51:14Z",
+      "collector": "offline-source-requalification-71e9",
       "evidence_id": "EPQ-02-CLOSURE-20261228",
       "path": "assurance/evidence/epq-20261228-offline-requalification-71e9.json",
       "scope": "local-test",
-      "sha256": "977d3427f2f07a193acb1ab9afdcc3c91072caf4f569b33b3723d45cc94bdd8a",
-      "collected_at": "2026-12-28T21:51:14Z",
-      "collector": "offline-source-requalification-71e9"
+      "sha256": "977d3427f2f07a193acb1ab9afdcc3c91072caf4f569b33b3723d45cc94bdd8a"
+    },
+    {
+      "collected_at": "2026-12-29T09:40:11Z",
+      "collector": "local-source-requalification-a6b828588f3f",
+      "evidence_id": "EPQ-02-LOCAL-a6b828588f3f",
+      "path": "assurance/evidence/epq-local-source-a6b828588f3f.json",
+      "scope": "local-test",
+      "sha256": "14eac39dee1f5aaa639bc1ce9d8c037a5776de04ca0f12ebcbf8ef9feff63065"
     }
   ],
-  "evidence_digest": "23fd05e1dae6c32ead400114e438e47e1cb6d00107c64db65c9c1d2671796266",
+  "evidence_digest": "8da9c70a90f59eb81066f275af0f89e65c64d0a88530c2dd362e22679f1ba291",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: independent release-bound review; authorized current release\nHistorical signature and pin verified offline. Current deployment authorization remains blocked.",
+  "notes": "BLOCKERS: independent release-bound review; authorized current release\nHistorical signature and pin verified offline. Current deployment authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.",
   "previous_record_digest": "a44f9579e2718ddf14ee9702f1bc83a2853e1e9854d05a6a82d109cf17152ffc",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
@@ -229,11 +237,11 @@
   "schema_version": "1.0.0",
   "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-28T21:51:14Z",
+    "executed_at": "2026-12-29T09:40:11Z",
     "exit_code": 0,
     "independent": false,
-    "verification_digest": "9ab74d6f40c61152325241a128ec300a60a37a82d1f590044f861bbb61e838ff",
-    "verifier": "Offline source checks recorded in assurance/evidence/epq-20261228-offline-requalification-71e9.json"
+    "verification_digest": "affe931a35f46b8de2d66641d5c0c621e77c04d2cc1c804af07b89a9ae533404",
+    "verifier": "Local source binding checks passed; hosted and independent qualification remain blocked. See assurance/evidence/epq-local-source-a6b828588f3f.json"
   },
   "work_package": "EPQ-02"
 }
