@@ -24,20 +24,17 @@
         },
         "message_id": {
           "type": "string",
-          "minLength": 1
-        },
+          "minLength": 1, "maxLength": 256},
         "timestamp": {
           "type": "string",
           "format": "date-time"
         },
         "invocation_id": {
           "type": "string",
-          "minLength": 1
-        },
+          "minLength": 1, "maxLength": 256},
         "correlation_id": {
           "type": "string",
-          "minLength": 1
-        },
+          "minLength": 1, "maxLength": 256},
         "request_digest": {
           "type": "string",
           "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
@@ -71,16 +68,14 @@
         },
         "lease_id": {
           "type": "string",
-          "minLength": 1
-        },
+          "minLength": 1, "maxLength": 128},
         "lease_epoch": {
           "type": "integer",
           "minimum": 0
         },
         "fencing_token": {
           "type": "string",
-          "minLength": 1
-        },
+          "minLength": 1, "maxLength": 128},
         "expires_at": {
           "type": "string",
           "format": "date-time"
@@ -100,7 +95,7 @@
           "properties": {
             "job_id": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1, "maxLength": 128
             },
             "reserved_resources": {
               "type": "object",
@@ -142,7 +137,7 @@
           "properties": {
             "job_id": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1, "maxLength": 128
             },
             "exit_code": {
               "type": "integer"
@@ -185,7 +180,7 @@
           "properties": {
             "job_id": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1, "maxLength": 128
             },
             "cleanup_verified": {
               "type": "boolean"
@@ -314,8 +309,7 @@
       "properties": {
         "receipt_id": {
           "type": "string",
-          "minLength": 1
-        },
+          "minLength": 1, "maxLength": 256},
         "job_id": {
           "type": "string",
           "minLength": 1,
@@ -359,12 +353,10 @@
         },
         "lease_id": {
           "type": "string",
-          "minLength": 1
-        },
+          "minLength": 1, "maxLength": 128},
         "fencing_token": {
           "type": "string",
-          "minLength": 1
-        },
+          "minLength": 1, "maxLength": 128},
         "limits": {
           "type": "object",
           "required": [
@@ -422,8 +414,7 @@
         },
         "signature_key_id": {
           "type": "string",
-          "minLength": 1
-        },
+          "minLength": 1, "maxLength": 256},
         "observed_at": {
           "type": "string",
           "format": "date-time"

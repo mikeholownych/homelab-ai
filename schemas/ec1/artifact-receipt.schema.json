@@ -30,8 +30,7 @@
         },
         "message_id": {
           "type": "string",
-          "minLength": 1
-        },
+          "minLength": 1, "maxLength": 256},
         "timestamp": {
           "type": "string",
           "format": "date-time"
@@ -62,7 +61,7 @@
         "job_id": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 256
+          "maxLength": 128
         },
         "session_id": {
           "type": "string",
@@ -76,12 +75,10 @@
         },
         "invocation_id": {
           "type": "string",
-          "minLength": 1
-        },
+          "minLength": 1, "maxLength": 256},
         "correlation_id": {
           "type": "string",
-          "minLength": 1
-        },
+          "minLength": 1, "maxLength": 256},
         "tenant_id": {
           "type": "string",
           "minLength": 1,
@@ -135,8 +132,7 @@
         },
         "message_id": {
           "type": "string",
-          "minLength": 1
-        },
+          "minLength": 1, "maxLength": 256},
         "timestamp": {
           "type": "string",
           "format": "date-time"
@@ -167,7 +163,7 @@
         "job_id": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 256
+          "maxLength": 128
         },
         "target_path": {
           "type": "string",
@@ -179,12 +175,10 @@
         },
         "invocation_id": {
           "type": "string",
-          "minLength": 1
-        },
+          "minLength": 1, "maxLength": 256},
         "correlation_id": {
           "type": "string",
-          "minLength": 1
-        },
+          "minLength": 1, "maxLength": 256},
         "tenant_id": {
           "type": "string",
           "minLength": 1,
@@ -241,8 +235,7 @@
         },
         "message_id": {
           "type": "string",
-          "minLength": 1
-        },
+          "minLength": 1, "maxLength": 256},
         "timestamp": {
           "type": "string",
           "format": "date-time"
@@ -272,20 +265,17 @@
         },
         "receipt_id": {
           "type": "string",
-          "minLength": 1
-        },
+          "minLength": 1, "maxLength": 256},
         "receipt_digest": {
           "type": "string",
           "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
         },
         "invocation_id": {
           "type": "string",
-          "minLength": 1
-        },
+          "minLength": 1, "maxLength": 256},
         "correlation_id": {
           "type": "string",
-          "minLength": 1
-        },
+          "minLength": 1, "maxLength": 256},
         "tenant_id": {
           "type": "string",
           "minLength": 1,

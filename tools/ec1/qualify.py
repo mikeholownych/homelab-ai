@@ -59,6 +59,13 @@ def schema(name):
     return load(BASE / (name + ".schema.json"))
 
 
+def validate_header(request):
+    doc = schema("protocol-envelope")
+    header = {key: value for key, value in request.items() if key in doc["properties"]}
+    return sorted(Draft202012Validator(doc, format_checker=FORMAT).iter_errors(header),
+                  key=lambda e: str(e.path))
+
+
 def validate_request(operation, request):
     doc = schema(MAP[operation])
     if MAP[operation] == "artifact-receipt":

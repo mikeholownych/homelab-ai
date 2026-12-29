@@ -144,8 +144,11 @@ artifact digest. The truncation flag is true exactly when the returned byte
 length is smaller than the total. Clients must verify both the returned content
 and, when complete, the original artifact digest. Tokens are random opaque
 values, stored hashed, bound to the authenticated session and job, and expire
-at the exclusive deadline. Identity strings are bounded to 256 characters and
-tokens to 4096 characters. The maximum artifact is 1 MiB. Path writes require
+at the exclusive deadline. Worker, client, tenant, trust-domain, session, receipt, signing-key, event,
+message, invocation and correlation identifiers are bounded to 256 characters
+where present. Job and lease identifiers and fencing tokens are bounded to
+128 characters. Message IDs also follow the envelope character and length
+pattern. Transfer tokens are bounded to 4096 characters. The maximum artifact is 1 MiB. Path writes require
 a trusted root and read-only policy enforcement in any filesystem adapter.
 The reference store uses opaque identifiers and has no filesystem path adapter.
 

@@ -2493,6 +2493,312 @@ CRITICAL_MUTATIONS['EC-bound-event-worker_id'] = {
 }
 
 
+
+# Additional identity bounds in each independently composed wire schema.
+CRITICAL_MUTATIONS['EC-additional-bound-artifact-receipt-message_id-0'] = {
+    "description": 'EC-additional-bound-artifact-receipt-message_id-0', "target_file": 'schemas/ec1/artifact-receipt.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"message_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256},\n        "timestamp": {\n          "type": "string",\n          "format": "date-time"\n        },\n        "worker_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "client_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "client_scope": {\n          "type": "string",\n          "enum": [\n            "workload",\n            "qualification",\n            "admin",\n            "monitoring"\n          ]\n        },\n        "request_digest": {\n          "type": "string",\n          "pattern": "^sha256:[0-9a-f]{64}(?![\\\\s\\\\S])"\n        },\n        "job_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 128\n        },\n        "s', "new": '"message_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 257},\n        "timestamp": {\n          "type": "string",\n          "format": "date-time"\n        },\n        "worker_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "client_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "client_scope": {\n          "type": "string",\n          "enum": [\n            "workload",\n            "qualification",\n            "admin",\n            "monitoring"\n          ]\n        },\n        "request_digest": {\n          "type": "string",\n          "pattern": "^sha256:[0-9a-f]{64}(?![\\\\s\\\\S])"\n        },\n        "job_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 128\n        },\n        "s'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[artifact-receipt-message_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-artifact-receipt-job_id-0'] = {
+    "description": 'EC-additional-bound-artifact-receipt-job_id-0', "target_file": 'schemas/ec1/artifact-receipt.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"job_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 128\n        },\n        "s', "new": '"job_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 129\n        },\n        "s'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[artifact-receipt-job_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-artifact-receipt-invocation_id-0'] = {
+    "description": 'EC-additional-bound-artifact-receipt-invocation_id-0', "target_file": 'schemas/ec1/artifact-receipt.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"invocation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256},\n        "correlation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256},\n        "tenant_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "trust_domain": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "a', "new": '"invocation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 257},\n        "correlation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256},\n        "tenant_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "trust_domain": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "a'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[artifact-receipt-invocation_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-artifact-receipt-correlation_id-0'] = {
+    "description": 'EC-additional-bound-artifact-receipt-correlation_id-0', "target_file": 'schemas/ec1/artifact-receipt.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"correlation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256},\n        "tenant_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "trust_domain": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "a', "new": '"correlation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 257},\n        "tenant_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "trust_domain": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "a'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[artifact-receipt-correlation_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-artifact-receipt-message_id-1'] = {
+    "description": 'EC-additional-bound-artifact-receipt-message_id-1', "target_file": 'schemas/ec1/artifact-receipt.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"message_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256},\n        "timestamp": {\n          "type": "string",\n          "format": "date-time"\n        },\n        "worker_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "client_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "client_scope": {\n          "type": "string",\n          "enum": [\n            "workload",\n            "qualification",\n            "admin",\n            "monitoring"\n          ]\n        },\n        "request_digest": {\n          "type": "string",\n          "pattern": "^sha256:[0-9a-f]{64}(?![\\\\s\\\\S])"\n        },\n        "job_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 128\n        },\n        "t', "new": '"message_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 257},\n        "timestamp": {\n          "type": "string",\n          "format": "date-time"\n        },\n        "worker_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "client_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "client_scope": {\n          "type": "string",\n          "enum": [\n            "workload",\n            "qualification",\n            "admin",\n            "monitoring"\n          ]\n        },\n        "request_digest": {\n          "type": "string",\n          "pattern": "^sha256:[0-9a-f]{64}(?![\\\\s\\\\S])"\n        },\n        "job_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 128\n        },\n        "t'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[artifact-receipt-message_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-artifact-receipt-job_id-1'] = {
+    "description": 'EC-additional-bound-artifact-receipt-job_id-1', "target_file": 'schemas/ec1/artifact-receipt.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"job_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 128\n        },\n        "t', "new": '"job_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 129\n        },\n        "t'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[artifact-receipt-job_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-artifact-receipt-invocation_id-1'] = {
+    "description": 'EC-additional-bound-artifact-receipt-invocation_id-1', "target_file": 'schemas/ec1/artifact-receipt.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"invocation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256},\n        "correlation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256},\n        "tenant_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "trust_domain": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "c', "new": '"invocation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 257},\n        "correlation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256},\n        "tenant_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "trust_domain": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "c'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[artifact-receipt-invocation_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-artifact-receipt-correlation_id-1'] = {
+    "description": 'EC-additional-bound-artifact-receipt-correlation_id-1', "target_file": 'schemas/ec1/artifact-receipt.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"correlation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256},\n        "tenant_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "trust_domain": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "c', "new": '"correlation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 257},\n        "tenant_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "trust_domain": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "c'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[artifact-receipt-correlation_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-artifact-receipt-message_id-2'] = {
+    "description": 'EC-additional-bound-artifact-receipt-message_id-2', "target_file": 'schemas/ec1/artifact-receipt.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"message_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256},\n        "timestamp": {\n          "type": "string",\n          "format": "date-time"\n        },\n        "worker_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "client_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "client_scope": {\n          "type": "string",\n          "enum": [\n            "workload",\n            "qualification",\n            "admin",\n            "monitoring"\n          ]\n        },\n        "request_digest": {\n          "type": "string",\n          "pattern": "^sha256:[0-9a-f]{64}(?![\\\\s\\\\S])"\n        },\n        "r', "new": '"message_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 257},\n        "timestamp": {\n          "type": "string",\n          "format": "date-time"\n        },\n        "worker_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "client_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "client_scope": {\n          "type": "string",\n          "enum": [\n            "workload",\n            "qualification",\n            "admin",\n            "monitoring"\n          ]\n        },\n        "request_digest": {\n          "type": "string",\n          "pattern": "^sha256:[0-9a-f]{64}(?![\\\\s\\\\S])"\n        },\n        "r'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[artifact-receipt-message_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-artifact-receipt-receipt_id-0'] = {
+    "description": 'EC-additional-bound-artifact-receipt-receipt_id-0', "target_file": 'schemas/ec1/artifact-receipt.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"receipt_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256}', "new": '"receipt_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 257}'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[artifact-receipt-receipt_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-artifact-receipt-invocation_id-2'] = {
+    "description": 'EC-additional-bound-artifact-receipt-invocation_id-2', "target_file": 'schemas/ec1/artifact-receipt.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"invocation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256},\n        "correlation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256},\n        "tenant_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "trust_domain": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        }\n', "new": '"invocation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 257},\n        "correlation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256},\n        "tenant_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "trust_domain": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        }\n'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[artifact-receipt-invocation_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-artifact-receipt-correlation_id-2'] = {
+    "description": 'EC-additional-bound-artifact-receipt-correlation_id-2', "target_file": 'schemas/ec1/artifact-receipt.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"correlation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256},\n        "tenant_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "trust_domain": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        }\n', "new": '"correlation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 257},\n        "tenant_id": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        },\n        "trust_domain": {\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256\n        }\n'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[artifact-receipt-correlation_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-cancel-job-message_id-0'] = {
+    "description": 'EC-additional-bound-cancel-job-message_id-0', "target_file": 'schemas/ec1/cancel-job.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"message_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 256}', "new": '"message_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 257}'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[cancel-job-message_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-cancel-job-invocation_id-0'] = {
+    "description": 'EC-additional-bound-cancel-job-invocation_id-0', "target_file": 'schemas/ec1/cancel-job.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"invocation_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 256}', "new": '"invocation_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 257}'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[cancel-job-invocation_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-cancel-job-tenant_id-0'] = {
+    "description": 'EC-additional-bound-cancel-job-tenant_id-0', "target_file": 'schemas/ec1/cancel-job.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"tenant_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 256\n    }', "new": '"tenant_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 257\n    }'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[cancel-job-tenant_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-cancel-job-trust_domain-0'] = {
+    "description": 'EC-additional-bound-cancel-job-trust_domain-0', "target_file": 'schemas/ec1/cancel-job.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"trust_domain": {\n      "type": "string",\n      "minLength": 1, "maxLength": 256\n    }', "new": '"trust_domain": {\n      "type": "string",\n      "minLength": 1, "maxLength": 257\n    }'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[cancel-job-trust_domain]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-discover-capabilities-message_id-0'] = {
+    "description": 'EC-additional-bound-discover-capabilities-message_id-0', "target_file": 'schemas/ec1/discover-capabilities.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"message_id": { "type": "string", "minLength": 1, "maxLength": 256}', "new": '"message_id": { "type": "string", "minLength": 1, "maxLength": 257}'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[discover-capabilities-message_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-discover-capabilities-invocation_id-0'] = {
+    "description": 'EC-additional-bound-discover-capabilities-invocation_id-0', "target_file": 'schemas/ec1/discover-capabilities.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"invocation_id": { "type": "string", "minLength": 1, "maxLength": 256}', "new": '"invocation_id": { "type": "string", "minLength": 1, "maxLength": 257}'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[discover-capabilities-invocation_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-discover-capabilities-tenant_id-0'] = {
+    "description": 'EC-additional-bound-discover-capabilities-tenant_id-0', "target_file": 'schemas/ec1/discover-capabilities.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"tenant_id": { "type": "string", "minLength": 1, "maxLength": 256 }', "new": '"tenant_id": { "type": "string", "minLength": 1, "maxLength": 257 }'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[discover-capabilities-tenant_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-discover-capabilities-trust_domain-0'] = {
+    "description": 'EC-additional-bound-discover-capabilities-trust_domain-0', "target_file": 'schemas/ec1/discover-capabilities.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"trust_domain": { "type": "string", "minLength": 1, "maxLength": 256 }', "new": '"trust_domain": { "type": "string", "minLength": 1, "maxLength": 257 }'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[discover-capabilities-trust_domain]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-event-event_id-0'] = {
+    "description": 'EC-additional-bound-event-event_id-0', "target_file": 'schemas/ec1/event.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"event_id": { "type": "string", "minLength": 1, "maxLength": 256}', "new": '"event_id": { "type": "string", "minLength": 1, "maxLength": 257}'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[event-event_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-event-job_id-0'] = {
+    "description": 'EC-additional-bound-event-job_id-0', "target_file": 'schemas/ec1/event.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"job_id": { "type": "string", "minLength": 1, "maxLength": 128 }', "new": '"job_id": { "type": "string", "minLength": 1, "maxLength": 129 }'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[event-job_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-event-tenant_id-0'] = {
+    "description": 'EC-additional-bound-event-tenant_id-0', "target_file": 'schemas/ec1/event.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"tenant_id": { "type": "string", "minLength": 1, "maxLength": 256 }', "new": '"tenant_id": { "type": "string", "minLength": 1, "maxLength": 257 }'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[event-tenant_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-protocol-envelope-message_id-0'] = {
+    "description": 'EC-additional-bound-protocol-envelope-message_id-0', "target_file": 'schemas/ec1/protocol-envelope.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"message_id": { "type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9_-]{1,128}(?![\\\\s\\\\S])", "maxLength": 256}', "new": '"message_id": { "type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9_-]{1,128}(?![\\\\s\\\\S])", "maxLength": 257}'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[protocol-envelope-message_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-protocol-envelope-invocation_id-0'] = {
+    "description": 'EC-additional-bound-protocol-envelope-invocation_id-0', "target_file": 'schemas/ec1/protocol-envelope.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"invocation_id": { "type": "string", "minLength": 1, "maxLength": 256}', "new": '"invocation_id": { "type": "string", "minLength": 1, "maxLength": 257}'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[protocol-envelope-invocation_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-protocol-envelope-correlation_id-0'] = {
+    "description": 'EC-additional-bound-protocol-envelope-correlation_id-0', "target_file": 'schemas/ec1/protocol-envelope.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"correlation_id": { "type": "string", "minLength": 1, "maxLength": 256}', "new": '"correlation_id": { "type": "string", "minLength": 1, "maxLength": 257}'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[protocol-envelope-correlation_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-protocol-envelope-tenant_id-0'] = {
+    "description": 'EC-additional-bound-protocol-envelope-tenant_id-0', "target_file": 'schemas/ec1/protocol-envelope.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"tenant_id": { "type": "string", "minLength": 1, "maxLength": 256 }', "new": '"tenant_id": { "type": "string", "minLength": 1, "maxLength": 257 }'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[protocol-envelope-tenant_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-protocol-envelope-trust_domain-0'] = {
+    "description": 'EC-additional-bound-protocol-envelope-trust_domain-0', "target_file": 'schemas/ec1/protocol-envelope.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"trust_domain": { "type": "string", "minLength": 1, "maxLength": 256 }', "new": '"trust_domain": { "type": "string", "minLength": 1, "maxLength": 257 }'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[protocol-envelope-trust_domain]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-query-status-message_id-0'] = {
+    "description": 'EC-additional-bound-query-status-message_id-0', "target_file": 'schemas/ec1/query-status.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"message_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 256}', "new": '"message_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 257}'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[query-status-message_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-query-status-invocation_id-0'] = {
+    "description": 'EC-additional-bound-query-status-invocation_id-0', "target_file": 'schemas/ec1/query-status.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"invocation_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 256}', "new": '"invocation_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 257}'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[query-status-invocation_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-query-status-tenant_id-0'] = {
+    "description": 'EC-additional-bound-query-status-tenant_id-0', "target_file": 'schemas/ec1/query-status.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"tenant_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 256\n    }', "new": '"tenant_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 257\n    }'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[query-status-tenant_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-query-status-trust_domain-0'] = {
+    "description": 'EC-additional-bound-query-status-trust_domain-0', "target_file": 'schemas/ec1/query-status.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"trust_domain": {\n      "type": "string",\n      "minLength": 1, "maxLength": 256\n    }', "new": '"trust_domain": {\n      "type": "string",\n      "minLength": 1, "maxLength": 257\n    }'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[query-status-trust_domain]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-responses-message_id-0'] = {
+    "description": 'EC-additional-bound-responses-message_id-0', "target_file": 'schemas/ec1/responses.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"message_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256}', "new": '"message_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 257}'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[responses-message_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-responses-invocation_id-0'] = {
+    "description": 'EC-additional-bound-responses-invocation_id-0', "target_file": 'schemas/ec1/responses.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"invocation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256}', "new": '"invocation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 257}'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[responses-invocation_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-responses-correlation_id-0'] = {
+    "description": 'EC-additional-bound-responses-correlation_id-0', "target_file": 'schemas/ec1/responses.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"correlation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256}', "new": '"correlation_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 257}'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[responses-correlation_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-responses-lease_id-0'] = {
+    "description": 'EC-additional-bound-responses-lease_id-0', "target_file": 'schemas/ec1/responses.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"lease_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 128},\n        "l', "new": '"lease_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 129},\n        "l'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[responses-lease_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-responses-fencing_token-0'] = {
+    "description": 'EC-additional-bound-responses-fencing_token-0', "target_file": 'schemas/ec1/responses.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"fencing_token": {\n          "type": "string",\n          "minLength": 1, "maxLength": 128},\n        "e', "new": '"fencing_token": {\n          "type": "string",\n          "minLength": 1, "maxLength": 129},\n        "e'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[responses-fencing_token]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-responses-job_id-0'] = {
+    "description": 'EC-additional-bound-responses-job_id-0', "target_file": 'schemas/ec1/responses.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"job_id": {\n              "type": "string",\n              "minLength": 1, "maxLength": 128\n            },\n            "r', "new": '"job_id": {\n              "type": "string",\n              "minLength": 1, "maxLength": 129\n            },\n            "r'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[responses-job_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-responses-job_id-1'] = {
+    "description": 'EC-additional-bound-responses-job_id-1', "target_file": 'schemas/ec1/responses.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"job_id": {\n              "type": "string",\n              "minLength": 1, "maxLength": 128\n            },\n            "e', "new": '"job_id": {\n              "type": "string",\n              "minLength": 1, "maxLength": 129\n            },\n            "e'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[responses-job_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-responses-job_id-2'] = {
+    "description": 'EC-additional-bound-responses-job_id-2', "target_file": 'schemas/ec1/responses.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"job_id": {\n              "type": "string",\n              "minLength": 1, "maxLength": 128\n            },\n            "c', "new": '"job_id": {\n              "type": "string",\n              "minLength": 1, "maxLength": 129\n            },\n            "c'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[responses-job_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-responses-receipt_id-0'] = {
+    "description": 'EC-additional-bound-responses-receipt_id-0', "target_file": 'schemas/ec1/responses.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"receipt_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256}', "new": '"receipt_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 257}'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[responses-receipt_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-responses-lease_id-1'] = {
+    "description": 'EC-additional-bound-responses-lease_id-1', "target_file": 'schemas/ec1/responses.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"lease_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 128},\n        "f', "new": '"lease_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 129},\n        "f'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[responses-lease_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-responses-fencing_token-1'] = {
+    "description": 'EC-additional-bound-responses-fencing_token-1', "target_file": 'schemas/ec1/responses.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"fencing_token": {\n          "type": "string",\n          "minLength": 1, "maxLength": 128},\n        "l', "new": '"fencing_token": {\n          "type": "string",\n          "minLength": 1, "maxLength": 129},\n        "l'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[responses-fencing_token]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-responses-signature_key_id-0'] = {
+    "description": 'EC-additional-bound-responses-signature_key_id-0', "target_file": 'schemas/ec1/responses.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"signature_key_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 256}', "new": '"signature_key_id": {\n          "type": "string",\n          "minLength": 1, "maxLength": 257}'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[responses-signature_key_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-submit-job-message_id-0'] = {
+    "description": 'EC-additional-bound-submit-job-message_id-0', "target_file": 'schemas/ec1/submit-job.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"message_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 256}', "new": '"message_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 257}'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[submit-job-message_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-submit-job-invocation_id-0'] = {
+    "description": 'EC-additional-bound-submit-job-invocation_id-0', "target_file": 'schemas/ec1/submit-job.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"invocation_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 256}', "new": '"invocation_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 257}'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[submit-job-invocation_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-submit-job-correlation_id-0'] = {
+    "description": 'EC-additional-bound-submit-job-correlation_id-0', "target_file": 'schemas/ec1/submit-job.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"correlation_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 256}', "new": '"correlation_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 257}'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[submit-job-correlation_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-submit-job-tenant_id-0'] = {
+    "description": 'EC-additional-bound-submit-job-tenant_id-0', "target_file": 'schemas/ec1/submit-job.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"tenant_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 256\n    }', "new": '"tenant_id": {\n      "type": "string",\n      "minLength": 1, "maxLength": 257\n    }'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[submit-job-tenant_id]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+CRITICAL_MUTATIONS['EC-additional-bound-submit-job-trust_domain-0'] = {
+    "description": 'EC-additional-bound-submit-job-trust_domain-0', "target_file": 'schemas/ec1/submit-job.schema.json', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '"trust_domain": {\n      "type": "string",\n      "minLength": 1, "maxLength": 256\n    }', "new": '"trust_domain": {\n      "type": "string",\n      "minLength": 1, "maxLength": 257\n    }'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_ec1_provider.py::test_additional_identity_bounds_invariant[submit-job-trust_domain]', "-q", "--tb=short"],
+    "invariant_marker": "EC_ADDITIONAL_IDENTITY_BOUND", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+
+CRITICAL_MUTATIONS["EC-provider-common-header"] = {
+    "description": "Validate the common header at provider admission",
+    "target_file": "tools/ec1/provider.py", "mutation_type": "replace_exact",
+    "mutation_value": {"old": "if validate_request(operation, request) or validate_header(request):",
+                       "new": "if validate_request(operation, request):"},
+    "test_command": [sys.executable, "-m", "pytest", "tests/unit/test_ec1_provider.py::test_provider_common_header_invariant", "-q", "--tb=short"],
+    "invariant_marker": "EC_PROVIDER_HEADER", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+
 # Feature registries are mandatory whenever their production implementation exists.
 # A missing or truncated registry must fail closed in the shared CI gate.
 if (REPO_ROOT / "tools/ada/assurance.py").exists():

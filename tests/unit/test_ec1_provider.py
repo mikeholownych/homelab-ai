@@ -311,3 +311,58 @@ def test_identity_bound_invariant(name, field):
         doc = doc["definitions"]["base_response"]
     validator = Draft202012Validator(doc["properties"][field])
     require(validator.is_valid("x" * 256) and not validator.is_valid("x" * 257), "EC_IDENTITY_BOUND")
+
+
+@pytest.mark.parametrize("name,field", [
+    (name, field)
+    for name in ("protocol-envelope", "submit-job", "query-status", "cancel-job",
+                 "discover-capabilities", "responses", "event", "artifact-receipt")
+    for field in ("tenant_id", "trust_domain", "session_id", "job_id", "lease_id", "fencing_token",
+                  "receipt_id", "signature_key_id", "event_id", "message_id", "invocation_id", "correlation_id")
+    if field in (ROOT / "schemas/ec1" / (name + ".schema.json")).read_text()
+])
+def test_additional_identity_bounds_invariant(name, field):
+    from jsonschema import Draft202012Validator
+    from tools.ec1.qualify import schema
+    def definitions(value):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if key == field and isinstance(child, dict) and child.get("type") == "string":
+                    yield child
+                yield from definitions(child)
+        elif isinstance(value, list):
+            for child in value:
+                yield from definitions(child)
+    fields = list(definitions(schema(name)))
+    limit = 128 if field in ("job_id", "lease_id", "fencing_token") else 256
+    require(bool(fields) and all(x.get("maxLength") == limit and
+                                not Draft202012Validator(x).is_valid("x" * (limit + 1))
+                                for x in fields), "EC_ADDITIONAL_IDENTITY_BOUND")
+
+
+def test_provider_common_header_invariant(setup_provider):
+    p, who, request, options, _ = setup_provider
+    request["message_id"] = "invalid message id"
+    request["request_digest"] = request_digest(request)
+    try:
+        p.submit(who, request, **options)
+    except Denied as exc:
+        require(exc.reason == "invalid_request", "EC_PROVIDER_HEADER")
+    else:
+        require(False, "EC_PROVIDER_HEADER")
+
+
+@pytest.mark.parametrize("field", ["tenant_id", "trust_domain"])
+def test_provider_identity_admission_invariant(setup_provider, field):
+    from dataclasses import replace
+    p, who, request, options, _ = setup_provider
+    identity = "x" * 257
+    who = replace(who, **({"tenant": identity} if field == "tenant_id" else {"domain": identity}))
+    request[field] = identity
+    request["request_digest"] = request_digest(request)
+    try:
+        p.submit(who, request, **options)
+    except Denied as exc:
+        require(exc.reason == "invalid_request", "EC_PROVIDER_IDENTITY_ADMISSION")
+    else:
+        require(False, "EC_PROVIDER_IDENTITY_ADMISSION")

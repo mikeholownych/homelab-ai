@@ -33,20 +33,17 @@
     },
     "message_id": {
       "type": "string",
-      "minLength": 1
-    },
+      "minLength": 1, "maxLength": 256},
     "timestamp": {
       "type": "string",
       "format": "date-time"
     },
     "invocation_id": {
       "type": "string",
-      "minLength": 1
-    },
+      "minLength": 1, "maxLength": 256},
     "correlation_id": {
       "type": "string",
-      "minLength": 1
-    },
+      "minLength": 1, "maxLength": 256},
     "worker_id": {
       "type": "string",
       "minLength": 1, "maxLength": 256
@@ -70,11 +67,11 @@
     },
     "tenant_id": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1, "maxLength": 256
     },
     "trust_domain": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1, "maxLength": 256
     },
     "operation": {
       "type": "string",

@@ -14,7 +14,7 @@ import secrets
 import sqlite3
 
 from canonical import canonical, content_digest, manifest_digest, receipt_preimage, request_digest
-from qualify import FORMAT, schema, validate_request
+from qualify import FORMAT, schema, validate_header, validate_request
 from jsonschema import Draft202012Validator
 
 MAX_ARTIFACT = 1048576
@@ -110,7 +110,7 @@ class Provider:
     def bind(self, principal, request, operation):
         if isinstance(request, dict) and isinstance(request.get("protocol_version"), str) and request["protocol_version"] != "1.0.0":
             raise Denied("incompatible_version", 400)
-        if validate_request(operation, request):
+        if validate_request(operation, request) or validate_header(request):
             raise Denied("invalid_request", 400)
         if (request["worker_id"] != principal.worker or request["client_id"] != principal.client
                 or request["client_scope"] != principal.scope
