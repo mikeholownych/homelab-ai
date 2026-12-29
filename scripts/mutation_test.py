@@ -2802,7 +2802,8 @@ CRITICAL_MUTATIONS["EC-provider-common-header"] = {
 # Review findings require independently attributable production-boundary controls.
 review_controls = [
     ("EC-response-root", "schemas/ec1/responses.schema.json",
-     '  "anyOf": [', '  "ignoredAnyOf": [',
+     '  "description": "EC-1 response schemas: submit response, status response, cancel response, artifact, receipt, and error.",\n  "anyOf": [',
+     '  "description": "EC-1 response schemas: submit response, status response, cancel response, artifact, receipt, and error.",\n  "ignoredAnyOf": [',
      "tests/unit/test_ec1_review_boundaries.py::test_response_closure_invariant[submit]", "EC_RESPONSE_ROOT"),
     ("EC-response-submit", "schemas/ec1/responses.schema.json",
      '      "unevaluatedProperties": false\n    },\n    "status_response":',
