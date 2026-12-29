@@ -3167,5 +3167,54 @@ CRITICAL_MUTATIONS["HARNESS-pytest-temp-isolation"] = {
     "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
 }
 
+# Bind response-schema controls to specific JSON locations. The schema uses
+# expanded formatting, so textual fragments cannot identify these boundaries.
+def bind_response_schema_controls():
+    path = REPO_ROOT / "schemas/ec1/responses.schema.json"
+    source = path.read_text()
+    schema = json.loads(source)
+    if source != json.dumps(schema, indent=2) + "\n":
+        raise RuntimeError("Unexpected response schema serialization")
+    locations = {
+        "EC-bound-responses-worker_id": ("base_response/properties/worker_id/maxLength", None),
+    }
+    for field in ("message_id", "invocation_id", "correlation_id", "lease_id", "fencing_token"):
+        locations["EC-additional-bound-responses-" + field + "-0"] = (
+            "base_response/properties/" + field + "/maxLength", 257 if field.endswith("_id") and field not in ("lease_id",) else 129)
+    for field in ("lease_id", "fencing_token", "receipt_id", "signature_key_id"):
+        locations["EC-additional-bound-responses-" + field + ("-1" if field in ("lease_id", "fencing_token") else "-0")] = (
+            "receipt/properties/" + field + "/maxLength", 129 if field in ("lease_id", "fencing_token") else 257)
+    for index, kind in enumerate(("submit", "status", "cancel")):
+        locations["EC-additional-bound-responses-job_id-" + str(index)] = (
+            kind + "_response/allOf/1/properties/job_id/maxLength", 129)
+    for kind in ("submit", "status", "cancel", "error"):
+        locations["EC-dispatch-" + kind] = (
+            kind + "_response/allOf/1/properties/message_type/const", "default")
+    for kind in ("status", "cancel"):
+        locations["EC-dispatch-job-" + kind] = (kind + "_response/allOf/1/anyOf", None)
+    import copy
+    for name, (location, value) in locations.items():
+        changed = copy.deepcopy(schema)
+        parts = ["definitions", *location.split("/")]
+        parent = changed
+        for part in parts[:-1]:
+            parent = parent[int(part)] if isinstance(parent, list) else parent[part]
+        key = parts[-1]
+        if value == "default":
+            parent["default"] = parent.pop(key)
+        elif value is None:
+            del parent[key]
+        else:
+            parent[key] = value
+        replacement = json.dumps(changed, indent=2) + "\n"
+        CRITICAL_MUTATIONS[name]["mutation_value"] = {"old": source, "new": replacement}
+
+
+bind_response_schema_controls()
+CRITICAL_MUTATIONS["CLOSURE-tls-duplicates"]["mutation_value"] = {
+    "old": 'obj = parse_unique(data.decode("utf-8"))',
+    "new": 'obj = json.loads(data.decode("utf-8"))',
+}
+
 if __name__ == "__main__":
     main()
