@@ -78,3 +78,5 @@ def test_response_dispatch_invariant(kind, wire_type):
     if kind != "error":
         del response["job_id"]
         require(not validator.is_valid(response), "EC_RESPONSE_DISPATCH")
+        if kind in ("status", "cancel"):
+            require(validator.is_valid({**response, "attempt_id": "attempt"}), "EC_RESPONSE_DISPATCH")

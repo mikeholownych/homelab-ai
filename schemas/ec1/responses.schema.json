@@ -143,9 +143,10 @@
           "$ref": "#/definitions/base_response"
         },
         {
-          "required": ["job_id"],
+          "anyOf": [{"required": ["job_id"]}, {"required": ["attempt_id"]}],
           "properties": {
             "message_type": {"const": "query_status_response"},
+            "attempt_id": {"type": "string", "minLength": 1, "maxLength": 128},
             "job_id": {
               "type": "string",
               "minLength": 1, "maxLength": 128
@@ -189,9 +190,10 @@
           "$ref": "#/definitions/base_response"
         },
         {
-          "required": ["job_id"],
+          "anyOf": [{"required": ["job_id"]}, {"required": ["attempt_id"]}],
           "properties": {
             "message_type": {"const": "cancel_job_response"},
+            "attempt_id": {"type": "string", "minLength": 1, "maxLength": 128},
             "job_id": {
               "type": "string",
               "minLength": 1, "maxLength": 128

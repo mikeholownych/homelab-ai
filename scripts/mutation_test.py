@@ -2850,10 +2850,10 @@ for kind, wire in (("submit", "submit_job_response"), ("status", "query_status_r
         "tests/unit/test_ec1_review_boundaries.py::test_response_dispatch_invariant[" + kind + "-" + wire + "]",
         "EC_RESPONSE_DISPATCH"))
 for kind, wire in (("status", "query_status_response"), ("cancel", "cancel_job_response")):
-    old = '"required": ["job_id"],\n          "properties": {\n            "message_type": {"const": "' + wire + '"}'
+    old = '"anyOf": [{"required": ["job_id"]}, {"required": ["attempt_id"]}],\n          "properties": {\n            "message_type": {"const": "' + wire + '"}'
     review_controls.append((
         "EC-dispatch-job-" + kind, "schemas/ec1/responses.schema.json",
-        old, old.replace('"required": ["job_id"],', '"required": [],'),
+        old, old.replace('"anyOf"', '"ignoredAnyOf"'),
         "tests/unit/test_ec1_review_boundaries.py::test_response_dispatch_invariant[" + kind + "-" + wire + "]",
         "EC_RESPONSE_DISPATCH"))
 for component in ("freshness", "identity", "invocation"):

@@ -40,8 +40,9 @@ For fetch_artifact, write_artifact and verify_receipt select
 artifact-receipt.schema.json#/$defs/<operation> for full validation.
 Response definitions are in responses.schema.json. Wire message_type values are
 submit_job_response, query_status_response, cancel_job_response and error_response.
-Successful job responses require job_id. Unknown response types and extra fields
-are rejected. Event records are in
+Submit responses require job_id. Status and cancellation responses require
+job_id or attempt_id, including before admission. Unknown response types and
+extra fields are rejected. Event records are in
 event.schema.json. Fixture expected_response objects describe outcomes and
 are not complete wire responses.
 
