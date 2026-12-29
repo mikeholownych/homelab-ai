@@ -1150,7 +1150,8 @@ for name, target, old, new, test, invariant in [
      'print(f"Mutation child terminated by {signal.Signals(-code).name}", file=sys.stderr)',
      'pass', "test_supervisor_signal_reason", "REVIEW_SUPERVISOR_SIGNAL"),
     ("revision-recheck", "scripts/mutation_test.py",
-     'if not binding_verified or not source_unchanged:', 'if not binding_verified:',
+     'binding_verified = dependency_binding(revision) == binding\n    if not binding_verified or not source_unchanged:',
+     'binding_verified = dependency_binding(revision) == binding\n    if not binding_verified:',
      "test_mutation_run_rejects_checkout_change", "REVIEW_MUTATION_REVISION"),
 ]:
     CRITICAL_MUTATIONS["REVIEW-" + name] = {
