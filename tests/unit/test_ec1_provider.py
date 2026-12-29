@@ -466,3 +466,13 @@ def test_unknown_attempt_cannot_be_resubmitted_invariant(setup_provider):
         require(exc.reason == "attempt_already_used", "EC_UNRECONCILED_ATTEMPT")
     else:
         require(False, "EC_UNRECONCILED_ATTEMPT")
+
+
+@pytest.mark.parametrize("terminal", ["completed", "failed"])
+def test_cancel_preserves_terminal_outcome_invariant(setup_provider, terminal):
+    p, who, request, options, _ = setup_provider
+    job, _ = p.submit(who, request, **options)
+    p.transition(who, job["id"], job["epoch"], job["token"], "running")
+    p.transition(who, job["id"], job["epoch"], job["token"], terminal)
+    outcome = p.cancel(who, request["attempt_id"], request["admission_fence"], job["id"])
+    require(outcome == terminal, "EC_CANCEL_TERMINAL_OUTCOME")

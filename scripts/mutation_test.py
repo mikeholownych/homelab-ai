@@ -3216,5 +3216,20 @@ CRITICAL_MUTATIONS["CLOSURE-tls-duplicates"]["mutation_value"] = {
     "new": 'obj = json.loads(data.decode("utf-8"))',
 }
 
+
+CRITICAL_MUTATIONS["EC-cancel-terminal-outcome"] = {
+    "description": "Preserve the durable terminal outcome on cancellation",
+    "target_file": "tools/ec1/provider.py",
+    "mutation_type": "replace_exact",
+    "mutation_value": {"old": '                    return row["state"]',
+                       "new": '                    return "completed"'},
+    "test_command": [sys.executable, "-m", "pytest",
+        "tests/unit/test_ec1_provider.py::test_cancel_preserves_terminal_outcome_invariant",
+        "-q", "--tb=short"],
+    "invariant_marker": "EC_CANCEL_TERMINAL_OUTCOME",
+    "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+    "expected_exit_code": 1,
+}
+
 if __name__ == "__main__":
     main()
