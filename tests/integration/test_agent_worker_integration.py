@@ -1610,6 +1610,16 @@ class TestControllerOrchestrationGating:
 
         role = tmp_path / "roles" / "agent_worker"
         shutil.copytree(REPO_ROOT / "roles" / "agent_worker", role)
+        # Map filesystem ownership to the test user in this disposable copy.
+        # The production tasks and their qualification assertions remain intact.
+        import grp
+        import pwd
+
+        tasks = role / "tasks" / "main.yml"
+        task_text = tasks.read_text()
+        task_text = task_text.replace("owner: root", f"owner: {pwd.getpwuid(os.getuid()).pw_name}")
+        task_text = task_text.replace("group: root", f"group: {grp.getgrgid(os.getgid()).gr_name}")
+        tasks.write_text(task_text)
         # Replace only the installed source in this isolated copy. The role
         # still installs and invokes it through its normal production tasks.
         fixture = (REPO_ROOT / "tests/fixtures/agent_worker_doctor_stub.py").read_text()
@@ -1637,7 +1647,7 @@ class TestControllerOrchestrationGating:
             "agent_worker_max_clock_skew_seconds": 60,
         }
         (tmp_path / "installed").mkdir()
-        play = [{"hosts": "worker", "gather_facts": False, "become": True,
+        play = [{"hosts": "worker", "gather_facts": False, "become": False,
                  "vars": variables, "roles": [str(role)],
                  "post_tasks": [{"name": "Record isolated outcome",
                    "ansible.builtin.copy": {"dest": str(result),

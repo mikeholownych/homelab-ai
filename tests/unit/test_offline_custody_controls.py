@@ -161,7 +161,7 @@ def test_loader_duplicate_invariant(tmp_path):
     try:
         load(path)
     except ValueError as exc:
-        require("duplicate JSON key" in str(exc), "EC_LOADER_DUPLICATE")
+        require("duplicate property" in str(exc), "EC_LOADER_DUPLICATE")
     else:
         require(False, "EC_LOADER_DUPLICATE")
 
