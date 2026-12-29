@@ -163,7 +163,12 @@ def prepare(source: str, revision: str, active: Path, cargo: str, pin: Path, hos
 
 
 if __name__ == "__main__":
-    source, revision, destination, cargo, pin, hosts = sys.argv[1:]
+    arguments = sys.argv[1:]
+    if len(arguments) == 5:
+        source, revision, destination, cargo, hosts = arguments
+        pin = str(Path(destination).absolute().parent / "approved-snapshot-ref")
+    else:
+        source, revision, destination, cargo, pin, hosts = arguments
     active = Path(destination).absolute()
     with active.with_name(active.name + ".publish.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
