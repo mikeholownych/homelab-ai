@@ -48,3 +48,12 @@ def test_legacy_acquisition_is_blocked_invariant(tmp_path):
                             capture_output=True, text=True, timeout=10)
     require(result.returncode != 0 and "BLOCKED_UPSTREAM_SECURITY_INCIDENT" in result.stderr
             and not marker.exists(), "GALAXY_LEGACY_ENTRY_BLOCKED")
+
+
+def test_cli_registry_matches_import_invariant():
+    import scripts.mutation_test as harness
+    result = subprocess.run([sys.executable, str(ROOT / "scripts/mutation_test.py"), "--list-mutations"],
+                            capture_output=True, text=True, check=True, timeout=30)
+    listed = [line.strip() for line in result.stdout.splitlines()
+              if line.startswith("  ") and not line.startswith("    ")]
+    require(listed == list(harness.CRITICAL_MUTATIONS), "HARNESS_CLI_REGISTRY_PARITY")
