@@ -123,16 +123,23 @@ def test_timeout_reaps_descendants(tmp_path):
 
 
 def test_optimized_contract_and_manifest_fail_closed(tmp_path):
-    for rel in ("tools/ec1", "schemas/ec1", "docs/adr", "docs/specs"):
-        shutil.copytree(ROOT / rel, tmp_path / rel)
-    fixture = tmp_path / "schemas/ec1/fixtures/same_key_duplicate.json"
+    clone = tmp_path / "source"
+    subprocess.run(["git", "clone", "--shared", "--no-checkout", "-q", str(ROOT), str(clone)], check=True)
+    subprocess.run(["git", "checkout", "-q", "HEAD", "--", "tools/ec1", "schemas/ec1",
+                    "docs/adr", "docs/specs"], cwd=clone, check=True)
+    commands = (["tools/ec1/qualify.py"], ["tools/ec1/manifest.py", "--check"])
+    for command in commands:
+        baseline = subprocess.run([sys.executable, "-O", *command], cwd=clone,
+                                  capture_output=True, text=True, timeout=30)
+        assert baseline.returncode == 0, baseline.stdout + baseline.stderr
+    fixture = clone / "schemas/ec1/fixtures/same_key_duplicate.json"
     data = json.loads(fixture.read_text())
     data["operation_sequence"][0]["request"]["limits"]["max_pids"] = 0
     fixture.write_text(json.dumps(data))
-    for command in (["tools/ec1/qualify.py"], ["tools/ec1/manifest.py", "--check"]):
-        proc = subprocess.run([sys.executable, "-O", *command], cwd=tmp_path,
+    for command, expected in zip(commands, ("EC-1 qualification failed", "contract inventory mismatch")):
+        proc = subprocess.run([sys.executable, "-O", *command], cwd=clone,
                               capture_output=True, text=True, timeout=30)
-        assert proc.returncode != 0, proc.stdout + proc.stderr
+        assert proc.returncode != 0 and expected in proc.stderr, proc.stdout + proc.stderr
 
 
 def test_duplicate_keys_and_invalid_dates_rejected(tmp_path):
@@ -144,6 +151,51 @@ def test_duplicate_keys_and_invalid_dates_rejected(tmp_path):
         load(p)
     assert not FORMAT.conforms("not-a-date", "date-time")
     assert FORMAT.conforms("2026-12-27T12:00:00Z", "date-time")
+
+
+def test_loader_duplicate_invariant(tmp_path):
+    sys.path.insert(0, str(ROOT / "tools/ec1"))
+    from qualify import load
+    path = tmp_path / "duplicate.json"
+    path.write_text('{"a":{"b":1,"b":2}}')
+    try:
+        load(path)
+    except ValueError as exc:
+        require("duplicate JSON key" in str(exc), "EC_LOADER_DUPLICATE")
+    else:
+        require(False, "EC_LOADER_DUPLICATE")
+
+
+def test_datetime_checker_invariant():
+    sys.path.insert(0, str(ROOT / "tools/ec1"))
+    from qualify import FORMAT
+    require(FORMAT.conforms("2026-12-27T12:00:00Z", "date-time")
+            and not FORMAT.conforms("2026-02-30T12:00:00Z", "date-time")
+            and not FORMAT.conforms("not-a-date", "date-time"), "EC_DATETIME_CHECKER")
+
+
+def test_optimized_contract_invariant():
+    code = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+from contract import verify_contract
+with open(sys.argv[2]) as stream:
+    manifest = json.load(stream)
+manifest["digest"] = "sha256:" + "0" * 64
+try:
+    verify_contract(manifest)
+except ValueError as exc:
+    if str(exc) != "manifest digest":
+        raise
+    print("rejected")
+else:
+    sys.exit(2)
+"""
+    result = subprocess.run([sys.executable, "-O", "-c", code, str(ROOT / "tools/ec1"),
+                             str(ROOT / "tools/ec1/contract-manifest.json")],
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode in (0, 2), result.stdout + result.stderr
+    require(result.returncode == 0 and result.stdout.strip() == "rejected", "EC_OPTIMIZED_CONTRACT")
 
 
 

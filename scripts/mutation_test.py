@@ -832,6 +832,26 @@ for name, target, old, new, test, invariant, test_file in [
     }
 
 
+for name, target, old, new, test, marker in [
+    ("loader-duplicate", "tools/ec1/qualify.py", "if key in obj:", "if False:",
+     "test_loader_duplicate_invariant", "EC_LOADER_DUPLICATE"),
+    ("datetime", "tools/ec1/qualify.py", 'datetime.fromisoformat(value.replace("Z", "+00:00"))',
+     "return True", "test_datetime_checker_invariant", "EC_DATETIME_CHECKER"),
+    ("optimized", "tools/ec1/contract.py",
+     'def require(condition, reason):\n    if not condition:\n        raise ValueError(reason)',
+     'def require(condition, reason):\n    assert condition, reason',
+     "test_optimized_contract_invariant", "EC_OPTIMIZED_CONTRACT"),
+]:
+    CRITICAL_MUTATIONS["EC-qualification-" + name] = {
+        "description": "Qualification input validation " + name,
+        "target_file": target, "mutation_type": "replace_exact",
+        "mutation_value": {"old": old, "new": new},
+        "test_command": [sys.executable, "-m", "pytest",
+            "tests/unit/test_offline_custody_controls.py::" + test, "-q", "--tb=short"],
+        "invariant_marker": marker, "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
+
 for name, old, new, test, marker in [
     ("attempt-recovery", 'return matches[0]["state"]', 'return "admitted"',
      "test_status_by_client_attempt_invariant", "EC_STATUS_CLIENT_ATTEMPT"),
