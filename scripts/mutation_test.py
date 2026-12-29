@@ -3059,8 +3059,8 @@ CRITICAL_MUTATIONS["HARNESS-cli-registry-parity"] = {
     "description": "CLI executes only after the complete registry is populated",
     "target_file": "scripts/mutation_test.py", "mutation_type": "replace_exact",
     "mutation_value": {
-        "old": "for name, target, old, new, node, marker in [",
-        "new": 'if __name__ == "__main__":\n    main()\n\nfor name, target, old, new, node, marker in ['},
+        "old": 'for name, target, old, new, node, marker in [\n    ("RELEASE-historical-authority"',
+        "new": 'if __name__ == "__main__":\n    main()\n\nfor name, target, old, new, node, marker in [\n    ("RELEASE-historical-authority"'},
     "test_command": [sys.executable, "-m", "pytest",
         "tests/unit/test_release_acquisition_review_invariants.py::test_cli_registry_matches_import_invariant",
         "-q", "--tb=short"],
