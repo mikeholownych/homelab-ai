@@ -162,22 +162,27 @@ def run_isolated_process(cmd: list[str], cwd: Path, timeout: int) -> subprocess.
     supervisor = cwd / "scripts/mutation_supervisor.py"
     if not supervisor.is_file():
         supervisor = REPO_ROOT / "scripts/mutation_supervisor.py"
-    proc = subprocess.Popen([sys.executable, "-I", "-B", str(supervisor), str(timeout), *cmd],
-                            cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            text=True, start_new_session=True, env=env)
-    try:
-        stdout, stderr = proc.communicate(timeout=timeout + 15)
-        if proc.returncode == 124:
-            raise subprocess.TimeoutExpired(cmd, timeout, stdout, stderr)
-        return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
-    finally:
-        if proc.poll() is None:
-            proc.terminate()
-            proc.wait(timeout=12)
-        if proc.stdout:
-            proc.stdout.close()
-        if proc.stderr:
-            proc.stderr.close()
+    # Pytest rotates numbered temporary directories under its base root.
+    # Give each invocation its own root so concurrent runs cannot remove
+    # another invocation's fixtures.
+    with tempfile.TemporaryDirectory(prefix="mutation-pytest-") as pytest_root:
+        env["PYTEST_DEBUG_TEMPROOT"] = pytest_root
+        proc = subprocess.Popen([sys.executable, "-I", "-B", str(supervisor), str(timeout), *cmd],
+                                cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                text=True, start_new_session=True, env=env)
+        try:
+            stdout, stderr = proc.communicate(timeout=timeout + 15)
+            if proc.returncode == 124:
+                raise subprocess.TimeoutExpired(cmd, timeout, stdout, stderr)
+            return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                proc.wait(timeout=12)
+            if proc.stdout:
+                proc.stdout.close()
+            if proc.stderr:
+                proc.stderr.close()
 
 
 def require_clean_status(root: Path) -> None:
@@ -3150,6 +3155,17 @@ for name, target, old, new, node, marker in [
         "invariant_marker": marker, "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     }
+
+CRITICAL_MUTATIONS["HARNESS-pytest-temp-isolation"] = {
+    "description": "Isolate pytest temporary directories for every subprocess",
+    "target_file": "scripts/mutation_test.py", "mutation_type": "replace_exact",
+    "mutation_value": {"old": '        env["PYTEST_DEBUG_TEMPROOT"] = pytest_root',
+                       "new": '        env.pop("PYTEST_DEBUG_TEMPROOT", None)'},
+    "test_command": [sys.executable, "-m", "pytest",
+        "tests/unit/test_mutation_classifier.py::test_subprocess_temporary_roots_are_isolated_invariant", "-q", "--tb=short"],
+    "invariant_marker": "HARNESS_TEMP_ROOT_ISOLATION",
+    "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
 
 if __name__ == "__main__":
     main()

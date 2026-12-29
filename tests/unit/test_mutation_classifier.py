@@ -426,3 +426,17 @@ def test_required_ada_registry_invariant():
         except RuntimeError:
             continue
         require(False, "HARNESS_ADA_REGISTRY")
+
+
+def test_subprocess_temporary_roots_are_isolated_invariant():
+    import json
+    from pathlib import Path
+    from scripts.mutation_test import run_isolated_process
+    code = ("import os, json; "
+            "print(json.dumps([os.environ.get('PYTEST_DEBUG_TEMPROOT'), "
+            "os.path.isdir(os.environ.get('PYTEST_DEBUG_TEMPROOT', ''))]))")
+    results = [run_isolated_process([sys.executable, "-c", code], Path.cwd(), 10) for _ in range(2)]
+    values = [json.loads(r.stdout) for r in results]
+    require(all(r.returncode == 0 for r in results) and all(v[1] for v in values)
+            and values[0][0] != values[1][0] and all(not Path(v[0]).exists() for v in values),
+            "HARNESS_TEMP_ROOT_ISOLATION")
