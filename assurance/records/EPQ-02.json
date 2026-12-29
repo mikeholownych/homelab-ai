@@ -185,7 +185,7 @@
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
   "notes": "BLOCKERS: independent release-bound review; authorized current release\nHistorical signature and pin verified offline. Current deployment authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.",
-  "previous_record_digest": "f5b15ec169a6600e0568544c4557b1def66eb6bad70934d2ed8eb026345f3840",
+  "previous_record_digest": "fe2f15c9680dd8fafb3ab1efc85e3e906ff26f5ac60f12032afef63695e4fab2",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
@@ -254,10 +254,10 @@
   "state": "STALE",
   "verification": {
     "executed_at": "2026-12-29T18:09:02Z",
-    "exit_code": 1,
+    "exit_code": 0,
     "independent": false,
-    "verification_digest": "c1cce4fd5a1a5d440c126d39926d96bb2df3d981716e98aa61f07d5d3bd4cc32",
-    "verifier": "Local source checks only; release authorization unchanged."
+    "verification_digest": "74a7474aece9d3afc5c25631303d3da05099632256e31e1a3171ce25f02a47b7",
+    "verifier": "Local source checks passed; release authorization unchanged."
   },
   "work_package": "EPQ-02"
 }

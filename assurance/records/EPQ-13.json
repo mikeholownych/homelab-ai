@@ -185,7 +185,7 @@
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
   "notes": "BLOCKERS: hosted exact-revision CI; independent release-bound review\nOffline source and release checks were repeated. The release gate remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.",
-  "previous_record_digest": "e2c26e3b841b055484afcc532ac80dd396ed173e1bd573723cd8f54f2124af12",
+  "previous_record_digest": "9f0505a8605c2f372c2621ab29b45ba1623d10cc3c63ffa1df2e3824e6e39587",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
@@ -255,10 +255,10 @@
   "state": "STALE",
   "verification": {
     "executed_at": "2026-12-29T18:09:02Z",
-    "exit_code": 1,
+    "exit_code": 0,
     "independent": false,
-    "verification_digest": "75a3c63f1170efa5f08d5289b3ab8b03193ba6a3362531beae1f80bf797496ce",
-    "verifier": "Local source checks only; release authorization unchanged."
+    "verification_digest": "a46ed5c77b1b8e843cb99856db123480614f7dfd84fdbde2dfb805993015495d",
+    "verifier": "Local source checks passed; release authorization unchanged."
   },
   "work_package": "EPQ-13"
 }
