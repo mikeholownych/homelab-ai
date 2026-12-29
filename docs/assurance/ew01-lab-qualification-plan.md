@@ -46,6 +46,14 @@ enable routing or admission.
 
 ## Rollback and cleanup
 
+Before installation, use the approved controller inventory and a read-only
+Ansible stat of every role-managed destination, including the doctor and all
+controller validator paths. Record existence, type, ownership, mode and
+content digest in the approved evidence location. Require every destination
+to be unused. If any exists, stop until the owner approves a separate backup
+and restoration procedure that preserves its bytes and metadata. Verify
+restoration against the recorded digests before declaring rollback complete.
+
 Use the reviewed Ansible rollback for only the approved lab host. Remove only
 the run's disposable evidence and installed test files after recording their
 digests. Disable both opt-ins, verify admission remains disabled, and return the

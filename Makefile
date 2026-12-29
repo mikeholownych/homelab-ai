@@ -9,7 +9,7 @@ ANSIBLE_LINT := $(VENV_DIR)/bin/ansible-lint
 ANSIBLE_GALAXY := $(VENV_DIR)/bin/ansible-galaxy
 PYTEST := PYTHONHASHSEED=0 PY_COLORS=0 $(VENV_DIR)/bin/pytest
 YAMLLINT := $(VENV_DIR)/bin/yamllint
-GATEWAY_TEST_PYTHON ?= $(abspath $(VENV_DIR))-gateway-test/bin/python
+GATEWAY_TEST_PYTHON ?= $(abspath $(VENV_DIR)-gateway-test/bin/python)
 GATEWAY_PRODUCTION_PYTHON ?= python3.14
 GITLEAKS ?= gitleaks
 PROMTOOL ?= promtool
