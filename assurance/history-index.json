@@ -13,6 +13,12 @@
       "sha256": "70a59cbe8052356b5baff9765a7b66fd6e9779498a5904206df95633bcb9e578"
     }
   ],
+  "EPQ-03": [
+    {
+      "path": "assurance/history/before-snapshot-evidence-20261229/EPQ-03.json",
+      "sha256": "be5292afefa6f8da001949e189d040b63c842074d3bbd7d4b2da3b6708e42b5a"
+    }
+  ],
   "EPQ-05": [
     {
       "path": "assurance/history/20261228-before-requalification/EPQ-05.json",
@@ -89,6 +95,10 @@
     {
       "path": "assurance/history/before-predecessor-path-82880032/EPQ-16.json",
       "sha256": "c09bf183e39ac7f44050a1f0e167156a967520cc2838880924a4685fd622c8fa"
+    },
+    {
+      "path": "assurance/history/before-snapshot-evidence-20261229/EPQ-16.json",
+      "sha256": "35c4b657a4452baea5923f7f2b061f93ea284f8ed8ba6539ab27759da90ff3ff"
     }
   ]
 }

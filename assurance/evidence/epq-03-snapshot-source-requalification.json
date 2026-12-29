@@ -1,0 +1,35 @@
+{
+  "collected_at": "2026-12-29T17:27:46Z",
+  "commands": [
+    {
+      "command": [
+        "python3",
+        "-m",
+        "pytest",
+        "tests/test_reconcile_reload_gates.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": "...............................                                          [100%]\n31 passed in 58.49s\n"
+    },
+    {
+      "command": [
+        "python3",
+        "-m",
+        "pytest",
+        "tests/test_wave2_batch3.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": "......                                                                   [100%]\n6 passed in 27.95s\n"
+    }
+  ],
+  "independent_release_authorization": false,
+  "scope": "Local source qualification only. Historical release authorization was 10/16; current EPQ-03 release-bound independent verification is stale.",
+  "source_revision": "fb00753f5be2a0ab7df6491c3c18906c94dd91f5",
+  "source_sha256": {
+    "tests/test_reconcile_reload_gates.py": "21e43feabcc09dddab57f342e1b3962958588c0892fc8e6dff9b76bf72e8663f"
+  }
+}

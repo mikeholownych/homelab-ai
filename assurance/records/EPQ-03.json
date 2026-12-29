@@ -50,12 +50,12 @@
       "sha256": "d608c199dd0c5902114c5c74b8d488d8887b73e9614d744de8f0a4e8a6e157a4"
     },
     {
-      "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave4-evidence-bound",
+      "collected_at": "2026-12-29T17:27:46Z",
+      "collector": "offline-snapshot-source-requalification",
       "evidence_id": "EPQ-03-E06",
       "path": "tests/test_reconcile_reload_gates.py",
       "scope": "local-test",
-      "sha256": "166c035574106860988121e1ad5935430d5d6294a609bde6c98f4d740b55d6cc"
+      "sha256": "21e43feabcc09dddab57f342e1b3962958588c0892fc8e6dff9b76bf72e8663f"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -96,15 +96,24 @@
       "path": "assurance/evidence/epq03-drift-idempotency.json",
       "scope": "live-probe",
       "sha256": "5d3e3905591dcc9e8615c5eb0bfd6a780f05672eb7afb8dd1e696afa70fc62cd"
+    },
+    {
+      "collected_at": "2026-12-29T17:27:46Z",
+      "collector": "offline-snapshot-source-requalification",
+      "evidence_id": "EPQ-03-SNAPSHOT-SOURCE",
+      "path": "assurance/evidence/epq-03-snapshot-source-requalification.json",
+      "scope": "local-test",
+      "sha256": "7447a09d2002c4804f6d433511dc3ccf70e949f7e929c09d3171ed1c19e395c2"
     }
   ],
-  "evidence_digest": "9c9703f4b6cadee261974d9f45fbc9823d902051fca221cee0d81ca0be8ff4ed",
+  "evidence_digest": "3291a522b3c47778eed99699807c3d3baa8ea90a65cc87e7d493e7bfabc62e5e",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "Release-bound VERIFIED after 2026-12-19 Loom 55 GiB envelope and vllm-top update; the L3 acceptance gate is satisfied by the listed current evidence. No blockers remain.",
+  "notes": "BLOCKERS: independent release-bound verification of changed snapshot test evidence\nThe historical release record is preserved in the predecessor archive. Local tests passed. Current release authorization remains blocked.",
+  "previous_record_digest": "be5292afefa6f8da001949e189d040b63c842074d3bbd7d4b2da3b6708e42b5a",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
@@ -170,13 +179,13 @@
     }
   ],
   "schema_version": "1.0.0",
-  "state": "VERIFIED",
+  "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-22T00:00:00Z",
+    "executed_at": "2026-12-29T17:27:46Z",
     "exit_code": 0,
-    "independent": true,
-    "verification_digest": "7fc184a631f71363159c2094341ae0f7fbb229c58a012cb8964f9ae14176de20",
-    "verifier": "make epq"
+    "independent": false,
+    "verification_digest": "c508c000d384fca52dafcd5b86c8a35353fab82f609b3d1a6ba4e4ac1ef14d71",
+    "verifier": "Local source checks; release-bound independent verification remains pending"
   },
   "work_package": "EPQ-03"
 }
