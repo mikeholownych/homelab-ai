@@ -3243,9 +3243,6 @@ CRITICAL_MUTATIONS["EC-cancel-terminal-outcome"] = {
     "expected_exit_code": 1,
 }
 
-if __name__ == "__main__":
-    main()
-
 # Each artifact operation repeats its identity fields in its own schema.
 # Bind each probe to its own definition, including the receipt verification request.
 def bind_artifact_identity_controls():
@@ -3279,3 +3276,7 @@ def bind_artifact_identity_controls():
 
 
 bind_artifact_identity_controls()
+
+
+if __name__ == "__main__":
+    main()
