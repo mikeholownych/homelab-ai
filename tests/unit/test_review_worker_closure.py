@@ -110,3 +110,17 @@ def test_controller_malformed_inputs_invariant():
                                     cwd=ROOT, input=value, capture_output=True, text=True)
             require(result.returncode == 3 and "Traceback" not in result.stderr and result.stderr,
                     "REVIEW_CONTROLLER_MALFORMED")
+
+
+def test_advisory_serialization_invariant():
+    result = doctor.CheckResult(doctor.FAIL, "advisory", mandatory=False).to_dict()
+    require(result.get("mandatory") is False, "REVIEW_ADVISORY_SERIALIZATION")
+
+
+def test_advisory_readiness_invariant():
+    groups = {name: {"status": doctor.OK, "checks": {}} for name in doctor.MANDATORY_GROUPS}
+    groups["confinement"] = {"status": doctor.OK, "checks": {
+        "advisory": {"status": doctor.FAIL, "mandatory": False, "detail": "advisory"}}}
+    readiness = doctor.evaluate_readiness(groups)
+    require(readiness["overall"] == doctor.WARN and not readiness["ready"]
+            and doctor.evaluate_qualification(groups)["qualified"], "REVIEW_ADVISORY_READINESS")

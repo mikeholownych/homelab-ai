@@ -2937,5 +2937,29 @@ CRITICAL_MUTATIONS["CTL-missing-report-diagnostics"] = {
     "expected_exit_code": 1,
 }
 
+CRITICAL_MUTATIONS['REVIEW-capability-mismatch'] = {
+    "description": 'capability-mismatch', "target_file": 'roles/agent_worker/tasks/main.yml', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '      - agent_worker_enabled | bool == agent_worker_capability_enabled | bool', "new": '      - true # capability comparison disabled'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::test_capability_mismatch_blocks_role', "-q", "--tb=short"],
+    "invariant_marker": 'CTL_CAPABILITY_MISMATCH',
+    "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+
+CRITICAL_MUTATIONS['REVIEW-advisory-serialization'] = {
+    "description": 'advisory-serialization', "target_file": 'roles/agent_worker/files/agent_worker_doctor.py', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '        if self.mandatory is not True:', "new": '        if False:'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_review_worker_closure.py::test_advisory_serialization_invariant', "-q", "--tb=short"],
+    "invariant_marker": 'REVIEW_ADVISORY_SERIALIZATION',
+    "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+
+CRITICAL_MUTATIONS['REVIEW-advisory-readiness'] = {
+    "description": 'advisory-readiness', "target_file": 'roles/agent_worker/files/agent_worker_doctor.py', "mutation_type": "replace_exact",
+    "mutation_value": {"old": '            elif not check.get("mandatory", True) and check.get("status") == FAIL:', "new": '            elif False:'},
+    "test_command": [sys.executable, "-m", "pytest", 'tests/unit/test_review_worker_closure.py::test_advisory_readiness_invariant', "-q", "--tb=short"],
+    "invariant_marker": 'REVIEW_ADVISORY_READINESS',
+    "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+}
+
 if __name__ == "__main__":
     main()

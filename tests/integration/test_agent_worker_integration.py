@@ -1604,7 +1604,7 @@ class TestControllerOrchestrationGating:
     """Execute the production role against disposable local paths."""
 
     def _run(self, tmp_path, rc, corrupt=False, defect=None, check=False, shared_evidence=None,
-             polluted_controller=False):
+             polluted_controller=False, capability_enabled=True):
         import shutil
         import socket
 
@@ -1626,7 +1626,7 @@ class TestControllerOrchestrationGating:
             "node_metadata": {"environment": "lab"}}}}}}}))
         variables = {
             "agent_worker_enabled": True,
-            "agent_worker_capability_enabled": True,
+            "agent_worker_capability_enabled": capability_enabled,
             "agent_worker_expected_hostname": host,
             "agent_worker_doctor_path": str(tmp_path / "installed" / "doctor.py"),
             "agent_worker_doctor_schema_local": str(tmp_path / "installed" / "schema.json"),
@@ -1708,6 +1708,12 @@ class TestControllerOrchestrationGating:
         assert (tmp_path / "installed" / "validate_doctor_report.py").read_text() == "raise SystemExit(0)"
         assert (tmp_path / "installed" / "schema.json").read_text() == "{}"
         assert not result.exists()
+
+    def test_capability_mismatch_blocks_role(self, tmp_path):
+        proc, result, _ = self._run(tmp_path, 0, capability_enabled=False)
+        require(proc.returncode != 0 and not result.exists(), "CTL_CAPABILITY_MISMATCH")
+        assert "Enforce single authoritative enrollment and capability contract" in proc.stdout
+        assert "agent_worker_capability_enabled (False)" in proc.stdout
 
     def test_missing_report_preserves_diagnostics(self, tmp_path):
         proc, result, _ = self._run(tmp_path, 2, defect="missing")
