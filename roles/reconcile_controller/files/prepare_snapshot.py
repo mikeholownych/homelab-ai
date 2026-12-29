@@ -68,6 +68,15 @@ def validate(root: Path, revision: str) -> None:
         raise ValueError("Unexpected vllm-top version")
 
 
+def sync_directory(path: Path) -> None:
+    """Persist directory entry changes after atomic publication."""
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def publish(active: Path, release: Path) -> None:
     # A legacy checkout is a nonempty directory. Linux RENAME_EXCHANGE
     # preserves it for rollback without ever removing the live path.
@@ -83,6 +92,9 @@ def publish(active: Path, release: Path) -> None:
     finally:
         if link.is_symlink():
             link.unlink()
+    sync_directory(active.parent)
+    if release.parent != active.parent:
+        sync_directory(release.parent)
 
 
 def write_pin(pin: Path, data: bytes) -> None:
@@ -94,6 +106,7 @@ def write_pin(pin: Path, data: bytes) -> None:
             stream.flush()
             os.fsync(stream.fileno())
             os.replace(temporary, pin)
+            sync_directory(pin.parent)
         finally:
             temporary.unlink(missing_ok=True)
 

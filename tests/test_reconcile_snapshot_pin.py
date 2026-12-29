@@ -292,16 +292,20 @@ def test_shared_pin_publication_serializes_rollback_invariant(tmp_path, monkeypa
     assert entered.wait(5)
     b.start()
     assert second_started.wait(5)
-    # Wait for the second publisher to enter when locking is absent.
-    (tmp_path / "published-b").exists()
-    import time
-    deadline = time.monotonic() + 0.3
-    while not (tmp_path / "published-b").exists() and time.monotonic() < deadline:
-        time.sleep(0.01)
+    # A separately opened descriptor must contend with the held publication lock.
+    import fcntl
+    lock_path = pin.with_name(pin.name + ".publish.lock")
+    with lock_path.open("a") as contender:
+        try:
+            fcntl.flock(contender, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            contended = True
+        else:
+            contended = False
     proceed.set()
     a.join(5)
     b.join(5)
-    require(not a.is_alive() and not b.is_alive() and not errors
+    require(contended and not a.is_alive() and not b.is_alive() and not errors
             and (tmp_path / "published-b").exists() and pin.read_text() == "b" * 40 + "\n",
             "RECONCILE_SHARED_PIN_SERIALIZATION")
 
@@ -335,3 +339,27 @@ def test_existing_snapshot_repair_holds_shared_lock_invariant(tmp_path, monkeypa
     monkeypatch.setattr(module, "validate", lambda *args: None)
     changed = module.prepare(str(tmp_path), "b" * 40, active, "unused", pin, ["local"])
     require(changed and writes == [(pin, b"b" * 40 + b"\n", [pin])], "RECONCILE_REPAIR_PIN_LOCK")
+
+
+def test_publication_syncs_parent_directories_invariant(tmp_path, monkeypatch):
+    import importlib.util
+    import stat
+    spec = importlib.util.spec_from_file_location("prepare_snapshot", ROOT /
+        "roles/reconcile_controller/files/prepare_snapshot.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    pin_dir, active_dir = tmp_path / "pins", tmp_path / "active-dir"
+    pin_dir.mkdir()
+    active_dir.mkdir()
+    pin, active, release = pin_dir / "pin", active_dir / "active", active_dir / "release"
+    release.mkdir()
+    synced = []
+    real_fsync = os.fsync
+    def fsync(fd):
+        if stat.S_ISDIR(os.fstat(fd).st_mode):
+            synced.append(Path(os.readlink(f"/proc/self/fd/{fd}")))
+        return real_fsync(fd)
+    monkeypatch.setattr(module.os, "fsync", fsync)
+    module.publish_with_pin(active, release, pin, "a" * 40)
+    require(pin_dir in synced and active_dir in synced and active.resolve() == release
+            and pin.read_text() == "a" * 40 + "\n", "RECONCILE_PUBLICATION_DIRECTORY_SYNC")

@@ -204,8 +204,8 @@ def register(registry):
         }
 
     for number, old, new, node, marker in [
-        ("63", "                    write_pin(pin, expected)\n                    return True",
-         "                    return False", "test_existing_snapshot_repairs_pin_invariant", "RECONCILE_PIN_REPAIR"),
+        ("63", "                        write_pin(pin, expected)\n                        return True",
+         "                        return False", "test_existing_snapshot_repairs_pin_invariant", "RECONCILE_PIN_REPAIR"),
         ("64", 'if len(arguments) != 6:\n        raise SystemExit("An explicit pin path is required")',
          'if len(arguments) == 5:\n        source, revision, destination, cargo, hosts = arguments\n        pin = str(Path(destination).absolute().parent / "approved-snapshot-ref")\n    else:\n        source, revision, destination, cargo, pin, hosts = arguments',
          "test_explicit_pin_argument_invariant", "RECONCILE_EXPLICIT_PIN"),
@@ -250,4 +250,19 @@ def register(registry):
                              "-q", "--tb=short"],
             "invariant_marker": marker, "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
             "expected_exit_code": 1,
+        }
+
+    for number, old in [
+        ("70", "            sync_directory(pin.parent)"),
+        ("71", "    sync_directory(active.parent)"),
+    ]:
+        registry["ADA-M" + number] = {
+            "description": "RECONCILE_PUBLICATION_DIRECTORY_SYNC",
+            "target_file": "roles/reconcile_controller/files/prepare_snapshot.py",
+            "mutation_type": "replace_exact",
+            "mutation_value": {"old": old, "new": old[:len(old) - len(old.lstrip())] + "pass  # directory sync disabled"},
+            "test_command": [sys.executable, "-m", "pytest",
+                "tests/test_reconcile_snapshot_pin.py::test_publication_syncs_parent_directories_invariant", "-q", "--tb=short"],
+            "invariant_marker": "RECONCILE_PUBLICATION_DIRECTORY_SYNC",
+            "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
         }
