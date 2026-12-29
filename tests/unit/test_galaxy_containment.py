@@ -30,14 +30,19 @@ def test_harness():
 def test_images():
     for name in ("baseline", "resolute"):
         text = (ROOT / ("tests/integration/Dockerfile." + name)).read_text()
-        require("RUN --network=none python3 /tmp/incident_guard.py" in text and
+        require([line.strip() for line in text.splitlines() if "incident_guard.py" in line and line.lstrip().startswith("RUN ")] ==
+                ["RUN --network=none python3 /tmp/incident_guard.py"] and
                 "ansible-galaxy collection install" not in text, "GALAXY_IMAGES")
 
 
 def test_ci_and_make():
     workflow = (ROOT / ".github/workflows/quality.yml").read_text()
     make = (ROOT / "Makefile").read_text()
-    require("python3 -m tools.ada.incident_guard" in workflow and
+    import yaml
+    steps = yaml.safe_load(workflow)["jobs"]
+    guard_steps = [step["run"] for job in steps.values() for step in job.get("steps", [])
+                   if "tools.ada.incident_guard" in str(step.get("run", ""))]
+    require(guard_steps == ["python3 -m tools.ada.incident_guard"] and
             "ansible-galaxy collection install" not in workflow and
             "bootstrap-tools:\n\t$(PYTHON_BIN) -m tools.ada.incident_guard" in make,
             "GALAXY_CI")
