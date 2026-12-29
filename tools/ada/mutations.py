@@ -37,7 +37,6 @@ def register(registry):
         ("31", 'check(not member.islnk(), "unsafe archive hardlink")', 'pass', "verifier_boundary[hardlink]", "HARDLINK"),
         ("32", 'item is not None and item["direct"] and item["version"] == collection["version"]', 'True', "project_closure", "PROJECT_CLOSURE"),
         ("33", 'check(bounded_read(path, MAX_EXTRACTED) == expected, "installed wheel contents")', 'pass', "installed_wheel_tamper", "WHEEL_CONTENTS"),
-        ("34", 'print("BLOCKED_UPSTREAM_SECURITY_INCIDENT: Galaxy acquisition is suspended. "', 'print("BLOCKED_UPSTREAM_SECURITY_INCIDENT: Galaxy acquisition is suspended. "', "incident_guard", "INCIDENT_GUARD"),
         ("35", 'item is not None and item["version"] == pins[0].version', 'True', "project_wheel_closure", "PROJECT_WHEEL"),
         ("36", '(name.lower() not in CORE_SCRIPTS or item["name"] == "ansible-core")', 'True', "wheel_entrypoint_authority", "ENTRYPOINT_AUTHORITY"),
         ("37", 'check(module[0] == owner, "foreign import namespace")', 'pass', "import_ownership", "IMPORT_OWNER"),
@@ -61,8 +60,6 @@ def register(registry):
             new = old.replace('check(not member.' + kind + '(),', 'check(True,')
             new = new.replace('(member.isfile() or member.isdir())',
                               '(member.isfile() or member.isdir() or member.' + kind + '())')
-        if number == "34":
-            target, old, new = "tools/ada/incident_guard.py", "return 1", "return 0"
         registry[identity] = {
             "description": "ADA enforcement " + invariant,
             "target_file": target,
@@ -119,3 +116,14 @@ def register(registry):
             "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
             "expected_exit_code": 1,
         }
+
+    registry["ADA-M34"] = {
+        "description": "ADA incident guard blocks acquisition",
+        "target_file": "tools/ada/incident_guard.py", "mutation_type": "replace_exact",
+        "mutation_value": {"old": "return 1", "new": "return 0"},
+        "test_command": [sys.executable, "-m", "pytest",
+                         "tests/unit/test_ada_boundaries.py::test_incident_guard", "-q", "--tb=short"],
+        "invariant_marker": "ADA_INCIDENT_GUARD",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
