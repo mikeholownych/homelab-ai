@@ -162,3 +162,71 @@ def test_restore_failure_preserves_publication_error_invariant(tmp_path, monkeyp
     else:
         require(False, "RECONCILE_RESTORE_DIAGNOSTIC")
     require("restore failed" in caplog.text, "RECONCILE_RESTORE_DIAGNOSTIC")
+
+
+def test_existing_snapshot_repairs_pin_invariant(tmp_path, monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("prepare_snapshot", ROOT /
+        "roles/reconcile_controller/files/prepare_snapshot.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    release = tmp_path / "release"
+    (release / ".git").mkdir(parents=True)
+    (release / ".git/aihost-ready").write_text("valid")
+    active = tmp_path / "active"
+    active.symlink_to(release)
+    pin = tmp_path / "pin"
+    monkeypatch.setattr(module, "public_cas", lambda *args: {})
+    monkeypatch.setattr(module, "readiness_record", lambda *args: "valid")
+    monkeypatch.setattr(module, "validate", lambda *args: None)
+    for existing in ("stale", None, "matching"):
+        if existing == "stale":
+            pin.write_text("old")
+        elif existing is None:
+            pin.unlink()
+        changed = module.prepare(tmp_path, "b" * 40, active, "unused", pin, ["local"])
+        require(changed is (existing != "matching"), "RECONCILE_PIN_REPAIR")
+        require(pin.read_text() == "b" * 40 + "\n", "RECONCILE_PIN_REPAIR")
+    pin.unlink()
+    pin.symlink_to(tmp_path / "elsewhere")
+    try:
+        module.prepare(tmp_path, "b" * 40, active, "unused", pin, ["local"])
+    except ValueError:
+        pass
+    else:
+        require(False, "RECONCILE_PIN_REPAIR")
+
+
+def test_explicit_pin_argument_invariant(tmp_path):
+    script = ROOT / "roles/reconcile_controller/files/prepare_snapshot.py"
+    result = subprocess.run([sys.executable, str(script), str(tmp_path), "b" * 40,
+                             str(tmp_path / "active"), "unused", "[]"],
+                            capture_output=True, text=True, timeout=10)
+    require(result.returncode != 0 and "explicit pin" in result.stderr
+            and not (tmp_path / "approved-snapshot-ref").exists(),
+            "RECONCILE_EXPLICIT_PIN")
+
+
+def test_interrupt_preserves_matching_pin_invariant(tmp_path, monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("prepare_snapshot", ROOT /
+        "roles/reconcile_controller/files/prepare_snapshot.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    active, release, pin = tmp_path / "active", tmp_path / "release", tmp_path / "pin"
+    release.mkdir()
+    for published in (False, True):
+        pin.write_text("old\n")
+        def interrupt(*args):
+            if published:
+                active.symlink_to(release)
+            raise KeyboardInterrupt()
+        monkeypatch.setattr(module, "publish", interrupt)
+        try:
+            module.publish_with_pin(active, release, pin, "b" * 40)
+        except KeyboardInterrupt:
+            pass
+        else:
+            require(False, "RECONCILE_INTERRUPT_PIN")
+        expected = "b" * 40 + "\n" if published else "old\n"
+        require(pin.read_text() == expected, "RECONCILE_INTERRUPT_PIN")

@@ -277,7 +277,8 @@ test "$FAIL" != build
 
     def deploy(fail=""):
         return subprocess.run(["python3", ROOT / "roles/reconcile_controller/files/prepare_snapshot.py",
-                               repo, git("rev-parse", "HEAD"), active, cargo, json.dumps(hosts)],
+                               repo, git("rev-parse", "HEAD"), active, cargo,
+                               tmp_path / "approved-snapshot-ref", json.dumps(hosts)],
                               env=dict(os.environ, FAIL=fail, LOG=str(log)), capture_output=True, text=True)
 
     for revision in ("first", "second"):

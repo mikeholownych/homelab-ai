@@ -202,3 +202,26 @@ def register(registry):
             "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
             "expected_exit_code": 1,
         }
+
+    for number, old, new, node, marker in [
+        ("63", "                    write_pin(pin, expected)\n                    return True",
+         "                    return False", "test_existing_snapshot_repairs_pin_invariant", "RECONCILE_PIN_REPAIR"),
+        ("64", 'if len(arguments) != 6:\n        raise SystemExit("An explicit pin path is required")',
+         'if len(arguments) == 5:\n        source, revision, destination, cargo, hosts = arguments\n        pin = str(Path(destination).absolute().parent / "approved-snapshot-ref")\n    else:\n        source, revision, destination, cargo, pin, hosts = arguments',
+         "test_explicit_pin_argument_invariant", "RECONCILE_EXPLICIT_PIN"),
+        ("65", "        publish(active, release)\n    except BaseException:",
+         "        publish(active, release)\n    except Exception:",
+         "test_interrupt_preserves_matching_pin_invariant", "RECONCILE_INTERRUPT_PIN"),
+        ("66", "        if active.resolve() == release:\n            raise",
+         "        if False:\n            raise", "test_interrupt_preserves_matching_pin_invariant",
+         "RECONCILE_INTERRUPT_PIN"),
+    ]:
+        registry["ADA-M" + number] = {
+            "description": marker, "target_file": "roles/reconcile_controller/files/prepare_snapshot.py",
+            "mutation_type": "replace_exact", "mutation_value": {"old": old, "new": new},
+            "test_command": [sys.executable, "-m", "pytest", "tests/test_reconcile_snapshot_pin.py::" + node,
+                             "-q", "--tb=short"],
+            "invariant_marker": marker,
+            "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+            "expected_exit_code": 1,
+        }

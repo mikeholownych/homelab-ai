@@ -105,7 +105,9 @@ def publish_with_pin(active: Path, release: Path, pin: Path, revision: str) -> N
     write_pin(pin, (revision + "\n").encode())
     try:
         publish(active, release)
-    except Exception:
+    except BaseException:
+        if active.resolve() == release:
+            raise
         try:
             if previous is None:
                 pin.unlink()
@@ -159,7 +161,7 @@ def prepare(source: str, revision: str, active: Path, cargo: str, pin: Path, hos
         validate(release, revision)
         (release / ".git/aihost-ready").write_text(readiness_record(release, revision, certs))
         publish_with_pin(active, release, pin, revision)
-    except Exception:
+    except BaseException:
         if active.resolve() != release:
             shutil.rmtree(release)
         raise
@@ -168,11 +170,9 @@ def prepare(source: str, revision: str, active: Path, cargo: str, pin: Path, hos
 
 if __name__ == "__main__":
     arguments = sys.argv[1:]
-    if len(arguments) == 5:
-        source, revision, destination, cargo, hosts = arguments
-        pin = str(Path(destination).absolute().parent / "approved-snapshot-ref")
-    else:
-        source, revision, destination, cargo, pin, hosts = arguments
+    if len(arguments) != 6:
+        raise SystemExit("An explicit pin path is required")
+    source, revision, destination, cargo, pin, hosts = arguments
     active = Path(destination).absolute()
     with active.with_name(active.name + ".publish.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
