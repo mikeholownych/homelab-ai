@@ -2,7 +2,7 @@
   "format": "EC-1-byte-inventory-v2",
   "protocol_version": "1.0.0",
   "digest_algorithm": "sha256",
-  "provider_source_commit": "04daed7d3625770b7edf53511ceb0ef3eb436a34",
+  "provider_source_commit": "5a5a0d2ed8e60ad3deaf3bdacff731fd6d794b23",
   "files": [
     {
       "path": "docs/adr/001-ec1-transport-https.md",
@@ -36,8 +36,8 @@
     },
     {
       "path": "docs/specs/ec-1-protocol.md",
-      "bytes": 10501,
-      "sha256": "edff19f5f71261e212205a90e56330e98a90f021e9298a44d04a1e6b92f5675f"
+      "bytes": 10828,
+      "sha256": "92518bc7a4db93463a6e8ea53183b6f398c2b9a4514793c91a67c14985b73595"
     },
     {
       "path": "schemas/ec1/artifact-receipt.schema.json",
@@ -156,8 +156,8 @@
     },
     {
       "path": "schemas/ec1/responses.schema.json",
-      "bytes": 12515,
-      "sha256": "d40f8c0b8cd863a0d2de30c6fb5dda70fcde34fd4d5d7851ecb1c1eca1aaed08"
+      "bytes": 14205,
+      "sha256": "f973fd8137e58dac7eaf9c84f4d769d5bb6c8b1e05d563e3d44463b29ace824d"
     },
     {
       "path": "schemas/ec1/submit-job.schema.json",
@@ -231,8 +231,8 @@
     },
     {
       "path": "tools/ec1/transport.py",
-      "bytes": 4418,
-      "sha256": "2c6a3240aeeabac05b0fe9a4fd7631f847d2b6bc57c4b40b5223f2f55188b711"
+      "bytes": 5508,
+      "sha256": "3bd16cbe64acb27b30d4872197a025672c9dfa6188c3993c42f177e5e2b00564"
     },
     {
       "path": "tools/ec1/vectors.json",
@@ -335,5 +335,5 @@
     "docs/adr/004-ec1-event-retention.md",
     "docs/adr/005-ec1-lease-duration.md"
   ],
-  "digest": "sha256:69d59dd7ca063871e1a72c3d2b816753f0cdf090745207456b080e5afa09fab1"
+  "digest": "sha256:a18a82d4fa73977725687aa13f86cbc3ce84983cae09e5bfadb146226cc12716"
 }
