@@ -83,7 +83,36 @@ def publish(active: Path, release: Path) -> None:
             link.unlink()
 
 
-def prepare(source: str, revision: str, active: Path, cargo: str, hosts: list[str]) -> bool:
+def write_pin(pin: Path, data: bytes) -> None:
+    """Replace the approved pin atomically, preserving the previous file on error."""
+    with tempfile.NamedTemporaryFile(dir=pin.parent, delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+            os.replace(temporary, pin)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def publish_with_pin(active: Path, release: Path, pin: Path, revision: str) -> None:
+    """Publish only after the pin can be written, restoring it if publication fails."""
+    if pin.is_symlink() or (pin.exists() and not pin.is_file()):
+        raise ValueError("Expected a regular approved pin")
+    previous = pin.read_bytes() if pin.exists() else None
+    write_pin(pin, (revision + "\n").encode())
+    try:
+        publish(active, release)
+    except Exception:
+        if previous is None:
+            pin.unlink()
+        else:
+            write_pin(pin, previous)
+        raise
+
+
+def prepare(source: str, revision: str, active: Path, cargo: str, pin: Path, hosts: list[str]) -> bool:
     if not re.fullmatch("[0-9a-f]{40}", revision):
         raise ValueError("Expected full snapshot commit")
     certs = public_cas(Path(source), hosts)
@@ -98,6 +127,12 @@ def prepare(source: str, revision: str, active: Path, cargo: str, hosts: list[st
             except (OSError, ValueError, subprocess.CalledProcessError):
                 pass
             else:
+                if pin.is_symlink() or (pin.exists() and not pin.is_file()):
+                    raise ValueError("Expected a regular approved pin")
+                expected = (revision + "\n").encode()
+                if not pin.exists() or pin.read_bytes() != expected:
+                    write_pin(pin, expected)
+                    return True
                 return False
 
     release = Path(tempfile.mkdtemp(dir=active.parent, prefix=active.name + ".release-"))
@@ -119,7 +154,7 @@ def prepare(source: str, revision: str, active: Path, cargo: str, hosts: list[st
                 stream.write(data)
         validate(release, revision)
         (release / ".git/aihost-ready").write_text(readiness_record(release, revision, certs))
-        publish(active, release)
+        publish_with_pin(active, release, pin, revision)
     except Exception:
         if active.resolve() != release:
             shutil.rmtree(release)
@@ -128,9 +163,9 @@ def prepare(source: str, revision: str, active: Path, cargo: str, hosts: list[st
 
 
 if __name__ == "__main__":
-    source, revision, destination, cargo, hosts = sys.argv[1:]
+    source, revision, destination, cargo, pin, hosts = sys.argv[1:]
     active = Path(destination).absolute()
     with active.with_name(active.name + ".publish.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        changed = prepare(source, revision, active, cargo, json.loads(hosts))
+        changed = prepare(source, revision, active, cargo, Path(pin), json.loads(hosts))
         print(json.dumps({"changed": changed, "release": str(active.resolve())}))

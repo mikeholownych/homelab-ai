@@ -65,6 +65,7 @@
       - "{{ reconcile_controller_snapshot_ref }}"
       - "{{ reconcile_controller_snapshot_dir }}"
       - "{{ reconcile_controller_cargo }}"
+      - "{{ reconcile_controller_approved_snapshot_file }}"
       - "{{ ([reconcile_controller_target] + reconcile_controller_extra_targets) | to_json }}"
   async: "{{ 0 if ansible_check_mode else 1800 }}"
   poll: 10
@@ -74,14 +75,6 @@
     (reconcile_controller_publication.stdout | from_json).changed
   when: not ansible_check_mode
   tags: [reconcile, controller_tools_bootstrap, controller_vllm_top_build]
-
-- name: Record the approved reconciliation snapshot pin
-  ansible.builtin.copy:
-    content: "{{ reconcile_controller_snapshot_ref }}\n"
-    dest: "{{ reconcile_controller_approved_snapshot_file }}"
-    mode: "0600"
-  when: not ansible_check_mode
-  tags: [reconcile]
 
 - name: Pin services to the prepared release for their entire lifetime
   ansible.builtin.set_fact:

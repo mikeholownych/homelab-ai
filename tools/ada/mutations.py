@@ -169,14 +169,20 @@ def register(registry):
         "expected_exit_code": 1,
     }
 
-    registry["ADA-M59"] = {
-        "description": "Preserve the approved pin when preparation fails",
-        "target_file": "roles/reconcile_controller/tasks/main.yml", "mutation_type": "replace_exact",
-        "mutation_value": {"old": '# Keep checkout, pinned tools and the locked vllm-top build in one publication transaction.\n- name: Prepare and publish a complete pinned controller release\n  ansible.builtin.command:\n    argv:\n      - "{{ ansible_playbook_python }}"\n      - "{{ role_path }}/files/prepare_snapshot.py"\n      - "{{ reconcile_controller_source_repo }}"\n      - "{{ reconcile_controller_snapshot_ref }}"\n      - "{{ reconcile_controller_snapshot_dir }}"\n      - "{{ reconcile_controller_cargo }}"\n      - "{{ ([reconcile_controller_target] + reconcile_controller_extra_targets) | to_json }}"\n  async: "{{ 0 if ansible_check_mode else 1800 }}"\n  poll: 10\n  register: reconcile_controller_publication\n  changed_when: >-\n    reconcile_controller_publication.rc == 0 and\n    (reconcile_controller_publication.stdout | from_json).changed\n  when: not ansible_check_mode\n  tags: [reconcile, controller_tools_bootstrap, controller_vllm_top_build]\n\n- name: Record the approved reconciliation snapshot pin\n  ansible.builtin.copy:\n    content: "{{ reconcile_controller_snapshot_ref }}\\n"\n    dest: "{{ reconcile_controller_approved_snapshot_file }}"\n    mode: "0600"\n  when: not ansible_check_mode\n  tags: [reconcile]\n\n', "new": '- name: Record the approved reconciliation snapshot pin\n  ansible.builtin.copy:\n    content: "{{ reconcile_controller_snapshot_ref }}\\n"\n    dest: "{{ reconcile_controller_approved_snapshot_file }}"\n    mode: "0600"\n  when: not ansible_check_mode\n  tags: [reconcile]\n\n# Keep checkout, pinned tools and the locked vllm-top build in one publication transaction.\n- name: Prepare and publish a complete pinned controller release\n  ansible.builtin.command:\n    argv:\n      - "{{ ansible_playbook_python }}"\n      - "{{ role_path }}/files/prepare_snapshot.py"\n      - "{{ reconcile_controller_source_repo }}"\n      - "{{ reconcile_controller_snapshot_ref }}"\n      - "{{ reconcile_controller_snapshot_dir }}"\n      - "{{ reconcile_controller_cargo }}"\n      - "{{ ([reconcile_controller_target] + reconcile_controller_extra_targets) | to_json }}"\n  async: "{{ 0 if ansible_check_mode else 1800 }}"\n  poll: 10\n  register: reconcile_controller_publication\n  changed_when: >-\n    reconcile_controller_publication.rc == 0 and\n    (reconcile_controller_publication.stdout | from_json).changed\n  when: not ansible_check_mode\n  tags: [reconcile, controller_tools_bootstrap, controller_vllm_top_build]\n\n'},
-        "test_command": [sys.executable, "-m", "pytest",
-                         "tests/test_reconcile_snapshot_pin.py::test_failed_preparation_preserves_approved_pin",
-                         "-q", "--tb=short"],
-        "invariant_marker": "RECONCILE_FAILED_PREPARE_PIN",
-        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
-        "expected_exit_code": 1,
-    }
+
+    for number, old, new, node, marker in [
+        ("59", "    write_pin(pin, (revision + \"\\n\").encode())",
+         "    pass  # mutated pin write", "test_pin_write_failure_prevents_publication",
+         "RECONCILE_PIN_BEFORE_PUBLICATION"),
+        ("60", "            write_pin(pin, previous)",
+         "            pass  # mutated rollback", "test_publication_failure_restores_approved_pin",
+         "RECONCILE_PIN_ROLLBACK"),
+    ]:
+        registry["ADA-M" + number] = {
+            "description": marker, "target_file": "roles/reconcile_controller/files/prepare_snapshot.py",
+            "mutation_type": "replace_exact", "mutation_value": {"old": old, "new": new},
+            "test_command": [sys.executable, "-m", "pytest", "tests/test_reconcile_snapshot_pin.py::" + node,
+                             "-q", "--tb=short"],
+            "invariant_marker": marker, "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+            "expected_exit_code": 1,
+        }
