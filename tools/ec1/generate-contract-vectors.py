@@ -19,6 +19,11 @@ def add(name,body,valid=True,pin=None,raw=None):
  vectors.append(v)
 add('base',base)
 add('property order',dict(reversed(list(base.items()))))
+add('numeric representation',base)
+vectors[-1]['raw']=vectors[-1]['raw'].replace('"bytes": 10','"bytes": 1e1')
+unicode_paths=copy.deepcopy(base)
+unicode_paths['files'] += [{'path':p,'bytes':1,'sha256':'c'*64} for p in ['\U00010000','\ue000']]
+add('unicode path ordering',unicode_paths)
 for name,change in [
  ('version',lambda m:m.update(protocol_version='1.0.1')),
  ('operation',lambda m:m['operations'].update(cancel='a')),
@@ -33,7 +38,8 @@ for name,change in [('file order',lambda m:m['files'].reverse()),
                     ('missing',lambda m:m.pop('operations')),
                     ('unexpected metadata',lambda m:m.update(published_at='today')),
                     ('schema',lambda m:m.update(format='unsupported')),
-                    ('unsafe number',lambda m:m['files'][0].update(bytes=9007199254740992))]:
+                    ('unsafe number',lambda m:m['files'][0].update(bytes=9007199254740992)),
+                    ('fractional number',lambda m:m['files'][0].update(bytes=1.5))]:
  m=copy.deepcopy(base);change(m);add(name,m,False)
 add('obsolete pin',base,False,pin='sha256:'+'0'*64)
 m={**base,'digest':'sha256:'+'0'*64}

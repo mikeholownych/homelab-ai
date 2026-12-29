@@ -36,8 +36,8 @@
     },
     {
       "path": "docs/specs/ec-1-protocol.md",
-      "bytes": 9567,
-      "sha256": "990c07f8384e901fc5696ca5e5b2969c4544ecb6ef5f8a1965087e1a8c1c724a"
+      "bytes": 9626,
+      "sha256": "ef162e0f2e46f0bc1e88f1b7ee8ea0fafb791b41ccf554d26895396199141a63"
     },
     {
       "path": "schemas/ec1/artifact-receipt.schema.json",
@@ -181,13 +181,13 @@
     },
     {
       "path": "tools/ec1/contract-vectors.json",
-      "bytes": 15968,
-      "sha256": "b973e1256f535b3566b44dfefa67bffd0668c4e642770b4e090b36f08486074b"
+      "bytes": 19054,
+      "sha256": "2c2df5c9d5564a752a01576f3d5508a3387ff998f2b0c7cfe6f323227e570f76"
     },
     {
       "path": "tools/ec1/contract.py",
-      "bytes": 3382,
-      "sha256": "f402a7cfe3f8a8a2686353b83ee250749a53ef4c959c6b7d8479cf895579713e"
+      "bytes": 3562,
+      "sha256": "2ce152b10c0ad8729287171d9b473b389972defc9850e29783a790c6e6fb83a7"
     },
     {
       "path": "tools/ec1/contract.ts",
@@ -196,8 +196,8 @@
     },
     {
       "path": "tools/ec1/generate-contract-vectors.py",
-      "bytes": 2271,
-      "sha256": "a3dadb2111dab8b14c9adf77e3509ff9fcb373e7d05a72f43e2fd739249436a7"
+      "bytes": 2641,
+      "sha256": "1c2af8bd592de7bc209bcfc2b8d9d1ea0a8b636c2916a27f717b514dbec85c15"
     },
     {
       "path": "tools/ec1/manifest.py",
@@ -335,5 +335,5 @@
     "docs/adr/004-ec1-event-retention.md",
     "docs/adr/005-ec1-lease-duration.md"
   ],
-  "digest": "sha256:030170dc29dc6a83d8d87198e0d69d482c4ae43c507f3706268ba9c0676cad96"
+  "digest": "sha256:640bb045b3f57d914bf824e9a6924ee9e019c479bc94f161aa763ef337b22a72"
 }

@@ -29,6 +29,10 @@ def preimage(manifest):
     return {key: value for key, value in manifest.items() if key != "digest"}
 
 
+def ordered(values):
+    return values == sorted(set(values), key=lambda value: value.encode("utf-16-be"))
+
+
 def valid_path(path):
     return (isinstance(path, str) and path and not path.startswith("/")
             and "\\" not in path and all(p not in ("", ".", "..") for p in path.split("/")))
@@ -47,15 +51,17 @@ def verify_contract(manifest, pin=None):
     paths = []
     for entry in files:
         require(isinstance(entry, dict) and set(entry) == {"path", "bytes", "sha256"}, "file fields")
-        require(valid_path(entry["path"]) and type(entry["bytes"]) is int and entry["bytes"] >= 0
+        require(valid_path(entry["path"]) and (type(entry["bytes"]) is int or
+                type(entry["bytes"]) is float and entry["bytes"].is_integer())
+                and 0 <= entry["bytes"] <= 9007199254740991
                 and isinstance(entry["sha256"], str) and re.fullmatch(r"[0-9a-f]{64}", entry["sha256"]),
                 "file entry")
         paths.append(entry["path"])
-    require(paths == sorted(set(paths)), "file ordering")
+    require(ordered(paths), "file ordering")
     for field in ("schemas", "adrs"):
         values = body[field]
         require(isinstance(values, list) and all(valid_path(p) and p in paths for p in values)
-                and values == sorted(set(values)), field)
+                and ordered(values), field)
     require(isinstance(body["operations"], dict) and body["operations"], "operations")
     for target in body["operations"].values():
         require(isinstance(target, str) and target.split("#", 1)[0] in body["schemas"], "operation target")
@@ -66,7 +72,7 @@ def verify_contract(manifest, pin=None):
                 and fixture["path"] in paths and isinstance(fixture["scenario"], str)
                 and fixture["scenario"], "fixture")
         fixture_paths.append(fixture["path"])
-    require(fixture_paths == sorted(set(fixture_paths)), "fixture ordering")
+    require(ordered(fixture_paths), "fixture ordering")
     require(body["canonical_vectors"] in paths and body["receipt_vector"] in paths, "vector paths")
     identity = digest(body)
     require(manifest["digest"] == identity, "manifest digest")

@@ -110,7 +110,8 @@ manifest with only `digest` removed. The normative fields are `format`,
 `protocol_version`, `digest_algorithm`, `provider_source_commit`, `files`,
 `schemas`, `operations`, `fixtures`, `canonical_vectors`, `receipt_vector`
 and `adrs`. Each file entry binds its path, byte length and SHA-256.
-Files, schemas, ADRs and fixtures are ordered by repository-relative path.
+Files, schemas, ADRs and fixtures are ordered by repository-relative path
+using UTF-16 code units, as in canonical property ordering.
 Duplicate properties, unknown fields and unsupported formats are rejected.
 The provider source commit identifies the prior implementation revision.
 Publication timestamps and transport annotations belong outside the manifest
