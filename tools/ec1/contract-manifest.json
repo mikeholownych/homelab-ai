@@ -2,7 +2,7 @@
   "format": "EC-1-byte-inventory-v2",
   "protocol_version": "1.0.0",
   "digest_algorithm": "sha256",
-  "provider_source_commit": "78441b01d5212176cdc8886a53b287aff924ac22",
+  "provider_source_commit": "a74e6bb013a35496f765d694ef84fea672d29e7c",
   "files": [
     {
       "path": "docs/adr/001-ec1-transport-https.md",
@@ -206,8 +206,8 @@
     },
     {
       "path": "tools/ec1/provider.py",
-      "bytes": 19670,
-      "sha256": "23c9b048b8b847663141b6f319df38e6b75bbe8d2635567a5a0b7e72f4b4ccd2"
+      "bytes": 20500,
+      "sha256": "855091456aadb38740ce9c37e930bf520103e3806f6727b81cd84df2fdef0a92"
     },
     {
       "path": "tools/ec1/qualify.py",
@@ -226,8 +226,8 @@
     },
     {
       "path": "tools/ec1/scenarios.py",
-      "bytes": 8150,
-      "sha256": "37ff4499be03f0118c4515ea61adbabec420002c1242e85856b965af9b2c7c22"
+      "bytes": 8783,
+      "sha256": "7ec4667ad612c5e31b8814a21b5d6ce8de548f05039dcc9dcee690cfa3c4384f"
     },
     {
       "path": "tools/ec1/transport.py",
@@ -335,5 +335,5 @@
     "docs/adr/004-ec1-event-retention.md",
     "docs/adr/005-ec1-lease-duration.md"
   ],
-  "digest": "sha256:976c43e6b72885690f7f1778e938903668d1e0571e64d9939d5aab50e3ece5bf"
+  "digest": "sha256:a39b77984d929c2e79d7a88a9135d11fb4b498d96f2ea7cd208d8d951a979823"
 }
