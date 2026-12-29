@@ -35,9 +35,15 @@ def sign_approval(b):
 def replace_collection(b, **kwargs):
     root, manifest, policy, *_ = b
     item = manifest["lock"]["artifacts"][0]
+    previous_digest = item["sha256"]
     path = collection(root / item["file"], **kwargs)
     item.update(size=path.stat().st_size, sha256=digest(path.read_bytes()))
-    policy["unsigned_digests"] = [item["sha256"]]
+    policy["unsigned_digests"] = [
+        item["sha256"] if value == previous_digest else value
+        for value in policy["unsigned_digests"]
+    ]
+    if item["sha256"] not in policy["unsigned_digests"]:
+        policy["unsigned_digests"].append(item["sha256"])
     return reapprove(b)
 
 
