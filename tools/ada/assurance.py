@@ -32,6 +32,9 @@ MAX_EXTRACTED = 512 * 1024 * 1024
 MAX_MEMBERS = 100_000
 HEX = re.compile(r"[0-9a-f]{64}")
 COLLECTION = re.compile(r"[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*")
+CORE_SCRIPTS = {"ansible", "ansible-config", "ansible-console", "ansible-doc",
+                "ansible-galaxy", "ansible-inventory", "ansible-playbook", "ansible-pull",
+                "ansible-test", "ansible-vault"}
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -273,6 +276,7 @@ def inspect_wheel(data, item):
                 check(stat.S_IFMT(mode) in (0, stat.S_IFREG, stat.S_IFDIR), "unsafe wheel member")
                 parts = path.split("/")
                 check(not any(p.endswith(".data") for p in parts)
+                      and "__pycache__" not in parts and not path.lower().endswith((".pyc", ".pyo"))
                       and not path.lower().endswith(".pth")
                       and parts[0].lower().split(".")[0] not in ("sitecustomize", "usercustomize"),
                       "unsupported wheel installation hook")
@@ -330,7 +334,7 @@ def wheel_entrypoints(data, item):
         for name, target in parser.items("console_scripts"):
             check(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", name)
                   and not name.lower().startswith(("python", "pip", "activate", "easy_install"))
-                  and (not name.lower().startswith("ansible") or item["name"] == "ansible-core"),
+                  and (name.lower() not in CORE_SCRIPTS or item["name"] == "ansible-core"),
                   "unsafe wheel entry point")
             module = target.split(":", 1)[0].strip()
             check(re.fullmatch(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)*", module)
@@ -341,10 +345,44 @@ def wheel_entrypoints(data, item):
     return names
 
 
-def verify_installed_wheels(artifacts, blobs, venv):
+def verify_import_ownership(artifacts, blobs):
+    owners, packages = {}, {}
+    for item in artifacts:
+        if item["kind"] != "wheel":
+            continue
+        for path in wheel_files(blobs[item["id"]]):
+            parts = path.split("/")
+            top = parts[0].split(".")[0].casefold()
+            check(top not in {"pip", "setuptools", "pkg_resources", "_distutils_hack"},
+                  "reserved bootstrap namespace")
+            if parts[0].endswith(".dist-info"):
+                continue
+            owners.setdefault(top, set()).add(item["id"])
+            if (len(parts) > 1 and parts[-1] == "__init__.py") or len(parts) == 1:
+                packages[top] = item["id"]
+    for name, owner in packages.items():
+        check(owners[name] == {owner}, "foreign package content")
+
+
+def site_directory(venv):
+    return venv / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages"
+
+
+def site_snapshot(venv):
+    site = site_directory(venv)
+    result = {}
+    for path in site.rglob("*"):
+        check(not path.is_symlink(), "installed wheel symlink")
+        if path.is_file():
+            result[path.relative_to(site).as_posix()] = digest(bounded_read(path, MAX_EXTRACTED))
+    return result
+
+
+def verify_installed_wheels(artifacts, blobs, venv, bootstrap=None):
     """Compare installed wheel payloads before invoking the installed interpreter."""
-    site = venv / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages"
+    site = site_directory(venv)
     seen = set()
+    allowed = set()
     for item in artifacts:
         if item["kind"] != "wheel":
             continue
@@ -352,10 +390,20 @@ def verify_installed_wheels(artifacts, blobs, venv):
             folded = name.casefold()
             check(folded not in seen, "wheel file collision")
             seen.add(folded)
+            allowed.add(name)
+            if ".dist-info/" in name:
+                directory = name.split("/", 1)[0]
+                allowed.update(directory + "/" + extra for extra in
+                               ("RECORD", "INSTALLER", "REQUESTED", "direct_url.json"))
             path = site / name
             check(all(not parent.is_symlink() for parent in (path, *path.parents)
                       if parent != venv.parent), "installed wheel symlink")
             check(bounded_read(path, MAX_EXTRACTED) == expected, "installed wheel contents")
+    if bootstrap is not None:
+        actual = site_snapshot(venv)
+        check(all(actual.get(path) == value for path, value in bootstrap.items()),
+              "bootstrap environment modified")
+        check(set(actual) <= set(bootstrap) | allowed, "unexpected installed file")
 
 
 def verify_wheel_versions(normalized, artifacts):
@@ -421,6 +469,7 @@ def validate_inventory(root, manifest, policy):
             if spec not in ("", "*"):
                 check(Version(by_id[dep]["version"]) in SpecifierSet(spec), "dependency version")
         blobs[a["id"]] = data
+    verify_import_ownership(artifacts, blobs)
     return blobs
 
 
@@ -605,14 +654,15 @@ def install(root, manifest, policy, approval, signature, policy_pin, destination
                 collections.append(file)
         venv = stage / venv_dir
         sandbox([Path(sys.executable).resolve(), "-I", "-m", "venv", venv], stage)
+        bootstrap = site_snapshot(venv)
         requirements = stage / "locked.txt"
         requirements.write_text("".join(f'{a["name"]}=={a["version"]} --hash=sha256:{a["sha256"]}\n'
             for a in artifacts if a["kind"] == "wheel"))
         python = venv / "bin/python"
-        sandbox([python, "-I", "-m", "pip", "--isolated", "install", "--no-index",
+        sandbox([python, "-I", "-B", "-m", "pip", "--isolated", "install", "--no-index",
                  "--only-binary=:all:", "--no-compile", "--require-hashes", "--find-links", wheelhouse,
                  "-r", requirements], stage)
-        verify_installed_wheels(artifacts, blobs, venv)
+        verify_installed_wheels(artifacts, blobs, venv, bootstrap)
         collection_path = stage / "collections"
         collection_path.mkdir()
         config = stage / "ansible.cfg"

@@ -364,3 +364,39 @@ def test_wheel_entrypoint_authority(tmp_path):
                          "[console_scripts]\nansible-galaxy = example:main\n")
     rejects(lambda: ada.wheel_entrypoints(path.read_bytes(), {"name": "example"}),
             "unsafe wheel entry point", "ADA_ENTRYPOINT_AUTHORITY")
+
+
+def test_import_ownership(tmp_path):
+    import io
+    import zipfile
+    def payload(files):
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w") as archive:
+            for name in files:
+                archive.writestr(name, b"# synthetic")
+        return output.getvalue()
+    items = [{"id": "wheel:a", "kind": "wheel"}, {"id": "wheel:b", "kind": "wheel"}]
+    blobs = {"wheel:a": payload(["example/__init__.py"]),
+             "wheel:b": payload(["example/child.py"])}
+    rejects(lambda: ada.verify_import_ownership(items, blobs), "foreign package content", "ADA_IMPORT_OWNER")
+
+
+def test_bootstrap_namespace(tmp_path):
+    import io
+    import zipfile
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        archive.writestr("pip/__init__.py", b"# synthetic")
+    rejects(lambda: ada.verify_import_ownership([{"id": "wheel:example", "kind": "wheel"}],
+            {"wheel:example": output.getvalue()}), "reserved bootstrap", "ADA_BOOTSTRAP_NAMESPACE")
+
+
+def test_unexpected_installed_file(tmp_path):
+    import sys
+    venv = tmp_path / "venv"
+    site = ada.site_directory(venv)
+    site.mkdir(parents=True)
+    baseline = ada.site_snapshot(venv)
+    (site / "unexpected.py").write_text("pass")
+    rejects(lambda: ada.verify_installed_wheels([], {}, venv, baseline),
+            "unexpected installed file", "ADA_EXTRA_INSTALLED")
