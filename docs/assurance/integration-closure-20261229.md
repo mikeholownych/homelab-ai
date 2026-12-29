@@ -40,7 +40,7 @@ harness is integrated. No existing control is removed.
 The hosted 401 arose because the test used the workload credential for
 monitoring while the runner supplied an independent monitoring token.
 The isolated reproduction failed with 401. The fixture now supplies explicit
-synthetic monitoring credentials, asserts rejection of the workload token,
+synthetic monitoring credentials, asserts rejection of an invalid token,
 and checks the authorized metrics response. Production authentication is
 unchanged. The fix is included with #69's failing hosted qualification;
 a separately scoped local reproduction exists. No new PR was opened without
