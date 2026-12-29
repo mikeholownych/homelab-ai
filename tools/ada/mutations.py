@@ -24,7 +24,7 @@ def register(registry):
         ("18", 'check(len(folded) < MAX_MEMBERS and path.casefold() not in folded, "archive duplicate or count")', 'check(path.casefold() not in folded, "archive duplicate or count")', "verifier_boundary[count]", "COUNT"),
         ("19", '"--unshare-all"', '"--unshare-all", "--share-net"', "network_namespace", "NETWORK"),
         ("20", '"ANSIBLE_COLLECTIONS_SCAN_SYS_PATH": "false",', '"ANSIBLE_COLLECTIONS_SCAN_SYS_PATH": "true",', "ambient_collection_shadow", "AMBIENT_SHADOW"),
-        ("21", 'sandbox([python, "-I", "-B", "-m", "pip", "--isolated", "check"], stage)', 'rename_noreplace(stage, destination)\n        sandbox([python, "-I", "-B", "-m", "pip", "--isolated", "check"], stage)', "install_boundary[partial]", "PARTIAL_PUBLICATION"),
+        ("21", 'sandbox_installed([python, "-I", "-B", "-m", "pip", "--isolated", "check"], stage, venv)', 'rename_noreplace(stage, destination)\n        sandbox_installed([python, "-I", "-B", "-m", "pip", "--isolated", "check"], stage, venv)', "install_boundary[partial]", "PARTIAL_PUBLICATION"),
         ("22", 'data = artifact_bytes(source, item)', 'data = bounded_read(source, item["size"])', "cas_integrity", "CAS_DIGEST"),
         ("23", 'artifact_bytes(target, item)', 'pass', "existing_cas_cannot_be_replaced", "CAS_REPLACEMENT"),
         ("24", 'check(normalized.get(a["name"]) == a["version"], "installed wheel mismatch")', 'pass', "installed_wheel_version", "INSTALLED"),
@@ -44,6 +44,7 @@ def register(registry):
         ("38", 'check(top not in {"pip", "setuptools", "pkg_resources", "_distutils_hack"},', 'check(True,', "bootstrap_namespace", "BOOTSTRAP_NAMESPACE"),
         ("39", 'check(set(actual) <= set(bootstrap) | allowed, "unexpected installed file")', 'pass', "unexpected_installed_file", "EXTRA_INSTALLED"),
         ("40", 'check(name not in modules, "duplicate import identity")', 'pass', "compiled_import_collision", "IMPORT_IDENTITY"),
+        ("41", 'return sandbox(command, stage, env=env, readonly=(venv,))', 'return sandbox(command, stage, env=env)', "installed_environment_readonly", "VENV_READONLY"),
     ]
     for number, old, new, node, invariant in cases:
         identity = "ADA-M" + number

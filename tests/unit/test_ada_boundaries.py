@@ -414,3 +414,19 @@ def test_compiled_import_collision():
     blobs = {"wheel:a": payload("namespace/example.py"),
              "wheel:b": payload("namespace/example.abi3.so")}
     rejects(lambda: ada.verify_module_names(items, blobs), "duplicate import identity", "ADA_IMPORT_IDENTITY")
+
+
+def test_installed_environment_readonly(tmp_path):
+    venv = tmp_path / "venv"
+    venv.mkdir()
+    launcher = venv / "python"
+    launcher.write_text("original")
+    try:
+        ada.sandbox_installed(["/usr/bin/python3", "-I", "-B", "-c",
+                               f"from pathlib import Path; Path({str(launcher)!r}).write_text('changed')"],
+                              tmp_path, venv)
+    except ValueError as exc:
+        assert "sandbox command failed" in str(exc)
+    else:
+        require(False, "ADA_VENV_READONLY")
+    assert launcher.read_text() == "original"

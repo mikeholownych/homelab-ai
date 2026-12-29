@@ -589,10 +589,13 @@ def sandbox(command, writable, *, env=None, readonly=()):
         environ.update(env)
     args = ["/usr/bin/bwrap", "--unshare-all", "--die-with-parent", "--new-session"]
     for path in ("/usr", "/bin", "/lib", "/lib64", "/etc/ld.so.cache",
-                 "/etc/passwd", "/etc/group", *map(str, readonly)):
+                 "/etc/passwd", "/etc/group"):
         if Path(path).exists():
             args += ["--ro-bind", path, path]
-    args += ["--bind", str(writable), str(writable), "--dev", "/dev", "--proc", "/proc",
+    args += ["--bind", str(writable), str(writable)]
+    for path in map(str, readonly):
+        args += ["--ro-bind", path, path]
+    args += ["--dev", "/dev", "--proc", "/proc",
              "--remount-ro", "/", "--clearenv", "--chdir", str(writable)]
     for key, value in environ.items():
         args += ["--setenv", key, value]
@@ -603,6 +606,10 @@ def sandbox(command, writable, *, env=None, readonly=()):
         raise ValueError("sandbox unavailable or interrupted") from exc
     check(result.returncode == 0, "sandbox command failed: " + result.stderr.decode(errors="replace")[-1500:])
     return result.stdout
+
+
+def sandbox_installed(command, stage, venv, *, env=None):
+    return sandbox(command, stage, env=env, readonly=(venv,))
 
 
 def source_revision():
@@ -692,12 +699,12 @@ def install(root, manifest, policy, approval, signature, policy_pin, destination
         config.write_text("[defaults]\ncollections_scan_sys_path = false\n")
         env = collection_environment(stage, collection_path)
         if collections:
-            sandbox([python, "-I", "-B", "-c",
+            sandbox_installed([python, "-I", "-B", "-c",
                      "from ansible.cli.galaxy import main; import sys; sys.exit(main())",
                      "collection", "install", "--offline", "--no-deps",
-                     "-p", collection_path, *collections], stage, env=env)
-        installed = decode(sandbox([python, "-I", "-B", "-c",
-            "import importlib.metadata as m,json; print(json.dumps({d.metadata['Name']:d.version for d in m.distributions()}))"], stage))
+                     "-p", collection_path, *collections], stage, venv, env=env)
+        installed = decode(sandbox_installed([python, "-I", "-B", "-c",
+            "import importlib.metadata as m,json; print(json.dumps({d.metadata['Name']:d.version for d in m.distributions()}))"], stage, venv))
         normalized = {canonicalize_name(k): v for k, v in installed.items()}
         expected_wheels = {a["name"] for a in artifacts if a["kind"] == "wheel"}
         check(set(normalized) - expected_wheels <= {"pip", "setuptools"}, "unexpected installed wheel")
@@ -705,7 +712,7 @@ def install(root, manifest, policy, approval, signature, policy_pin, destination
         for a in artifacts:
             if a["kind"] == "collection":
                 verify_installed_collection(blobs[a["id"]], a, collection_path)
-        sandbox([python, "-I", "-B", "-m", "pip", "--isolated", "check"], stage)
+        sandbox_installed([python, "-I", "-B", "-m", "pip", "--isolated", "check"], stage, venv)
         verify_installed_wheels(artifacts, blobs, venv, bootstrap)
         evidence = {"schema_version": 1, "manifest_sha256": digest(canonical(manifest)),
                     "policy_sha256": policy_pin, "source_revision": revision,
