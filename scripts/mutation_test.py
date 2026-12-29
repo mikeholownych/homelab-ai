@@ -2954,7 +2954,7 @@ if (REPO_ROOT / "schemas/ec1/artifact-receipt.schema.json").exists():
 
 def validate_ada_registry(registry, existing):
     """Reject missing, unexpected, or conflicting ADA controls."""
-    required = {f"ADA-M{i:02d}" for i in range(1, 67)}
+    required = {f"ADA-M{i:02d}" for i in range(1, 68)}
     if set(registry) != required or set(registry) & set(existing):
         raise RuntimeError("ADA critical mutation registry missing or conflicting")
 
