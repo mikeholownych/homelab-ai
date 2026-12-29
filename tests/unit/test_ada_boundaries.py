@@ -68,7 +68,10 @@ def test_verifier_boundary(bundle, case, monkeypatch):
         b = (*bundle[:4], base64.b64encode(b"x" * 64).decode())
         reason = "signature"
     elif case == "digest":
-        (root / item["file"]).write_bytes(b"x" * item["size"])
+        path = root / item["file"]
+        data = bytearray(path.read_bytes())
+        data[4] ^= 1  # Change gzip timestamp without corrupting the archive.
+        path.write_bytes(data)
         b, reason = bundle, "digest"
     elif case == "size":
         item["size"] += 1
@@ -77,7 +80,13 @@ def test_verifier_boundary(bundle, case, monkeypatch):
         b = replace_collection(bundle, name="other")
         reason = "identity"
     elif case == "transitive":
-        b = replace_collection(bundle, dependencies={"ada_test.missing": ">=1.0.0"})
+        other = collection(root / "ada_test-other-1.0.0.tar.gz", name="other")
+        other_item = dict(item, id="collection:ada_test.other", name="ada_test.other",
+                          file=other.name, size=other.stat().st_size,
+                          sha256=digest(other.read_bytes()), direct=True)
+        manifest["lock"]["artifacts"].append(other_item)
+        policy["unsigned_digests"].append(other_item["sha256"])
+        b = replace_collection(bundle, dependencies={"ada_test.other": ">=1.0.0"})
         reason = "dependency metadata"
     elif case == "version":
         other = collection(root / "ada_test-other-1.0.0.tar.gz", name="other")
@@ -212,6 +221,7 @@ def wheel_bundle(b):
 @pytest.mark.parametrize("case", ["partial", "installed", "venv", "missing-core"])
 def test_install_boundary(bundle, monkeypatch, case):
     import json
+    monkeypatch.setattr(ada, "verify_project_requirements", lambda manifest: None)
     root, manifest, policy, approval, signature = bundle
     if case != "missing-core":
         bundle = wheel_bundle(bundle)
@@ -222,11 +232,13 @@ def test_install_boundary(bundle, monkeypatch, case):
         if "venv" in args:
             (Path(args[-1]) / "bin").mkdir(parents=True)
         if "-c" in args:
-            return json.dumps({} if case == "installed" else {"ansible-core": "2.21.3"}).encode()
+            return json.dumps({} if case in ("installed", "missing-core") else {"ansible-core": "2.21.3"}).encode()
         if "check" in args and case == "partial":
             raise ValueError("injected installation failure")
         return b""
     monkeypatch.setattr(ada, "sandbox", fake_sandbox)
+    monkeypatch.setattr(ada, "verify_installed_wheels", lambda *args: None)
+    monkeypatch.setattr(ada, "verify_installed_collection", lambda *args: None)
     dest = root.parent / "generation"
     call = lambda: ada.install(root, manifest, policy, approval, signature,
                                digest(ada.canonical(policy)), dest, "custom-venv")
@@ -242,7 +254,10 @@ def test_install_boundary(bundle, monkeypatch, case):
 def test_evidence_binding(bundle):
     _, manifest, policy, *_ = bundle
     pin = digest(ada.canonical(policy))
-    evidence = {"source_revision": "a" * 40, "manifest_sha256": "1" * 64,
+    evidence = {"schema_version": 1, "invocation_id": "00000000-0000-4000-8000-000000000001",
+                "executed_at_unix": 1, "installed_python": {},
+                "inventory": sorted(a["id"] + "@" + a["version"] for a in manifest["lock"]["artifacts"]),
+                "source_revision": "a" * 40, "manifest_sha256": "1" * 64,
                 "policy_sha256": pin,
                 "inventory_sha256": digest(ada.canonical(manifest["lock"]["artifacts"]))}
     rejects(lambda: ada.verify_evidence(evidence, manifest, pin, "a" * 40),
@@ -282,3 +297,51 @@ def test_ambient_collection_shadow(bundle):
     positive = ada.sandbox([executable, "collection", "list", "--format", "json"], stage,
                            env=env, readonly=[str(Path(sys.executable).parent.parent)])
     assert "ada_test.sample" in json.dumps(json.loads(positive))
+
+
+def test_project_closure(tmp_path):
+    (tmp_path / "requirements.yml").write_text("collections:\n  - name: test.sample\n    version: 1.0.0\n")
+    (tmp_path / "requirements.txt").write_text("# synthetic controller lock\n")
+    (tmp_path / "requirements-quality.lock").write_text("# synthetic quality lock\n")
+    manifest = {"lock": {"artifacts": []}}
+    rejects(lambda: ada.verify_project_requirements(manifest, tmp_path),
+            "declared collection", "ADA_PROJECT_CLOSURE")
+
+
+def test_installed_wheel_tamper(tmp_path):
+    import sys
+    from tests.unit.test_ada import wheel
+    path = wheel(tmp_path / "ansible_core-2.21.3-py3-none-any.whl")
+    item = {"kind": "wheel", "id": "wheel:ansible-core"}
+    venv = tmp_path / "venv"
+    site = venv / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages"
+    blobs = {item["id"]: path.read_bytes()}
+    for name, data in ada.wheel_files(blobs[item["id"]]).items():
+        target = site / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    ada.verify_installed_wheels([item], blobs, venv)
+    (site / "ansible_core/__init__.py").write_text("tampered")
+    rejects(lambda: ada.verify_installed_wheels([item], blobs, venv),
+            "installed wheel contents", "ADA_WHEEL_CONTENTS")
+
+
+def test_incident_guard(tmp_path):
+    import subprocess
+    import sys
+    result = subprocess.run(["make", "bootstrap-tools", f"VENV_DIR={tmp_path / 'venv'}",
+                             f"PYTHON_BIN={sys.executable}"], capture_output=True, text=True,
+                            cwd=ada.ROOT)
+    require(result.returncode != 0 and not (tmp_path / "venv").exists()
+            and "BLOCKED_UPSTREAM_SECURITY_INCIDENT" in result.stderr, "ADA_INCIDENT_GUARD")
+
+
+def test_project_wheel_closure(tmp_path):
+    (tmp_path / "requirements.yml").write_text("collections: []\n")
+    (tmp_path / "requirements.txt").write_text("example==1.0 --hash=sha256:" + "a" * 64 + "\n")
+    (tmp_path / "requirements-quality.lock").write_text("# empty\n")
+    manifest = {"lock": {"artifacts": []}}
+    rejects(lambda: ada.verify_project_requirements(manifest, tmp_path),
+            "declared wheel", "ADA_PROJECT_WHEEL")
+    manifest["lock"]["artifacts"].append({"id": "wheel:example", "version": "1.0", "sha256": "a" * 64})
+    ada.verify_project_requirements(manifest, tmp_path)

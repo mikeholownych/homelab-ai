@@ -35,12 +35,29 @@ def register(registry):
         ("29", 'check(any(a["id"] == "wheel:ansible-core" for a in artifacts), "missing ansible-core")', 'pass', "install_boundary[missing-core]", "MISSING_CORE"),
         ("30", 'check(expected <= actual, "missing artifact")', 'if not expected <= actual:\n        return {}', "verifier_boundary[missing]", "MISSING"),
         ("31", 'check(not member.islnk(), "unsafe archive hardlink")', 'pass', "verifier_boundary[hardlink]", "HARDLINK"),
+        ("32", 'item is not None and item["direct"] and item["version"] == collection["version"]', 'True', "project_closure", "PROJECT_CLOSURE"),
+        ("33", 'check(bounded_read(path, MAX_EXTRACTED) == expected, "installed wheel contents")', 'pass', "installed_wheel_tamper", "WHEEL_CONTENTS"),
+        ("34", 'print("BLOCKED_UPSTREAM_SECURITY_INCIDENT: Galaxy acquisition is suspended. "', 'print("BLOCKED_UPSTREAM_SECURITY_INCIDENT: Galaxy acquisition is suspended. "', "incident_guard", "INCIDENT_GUARD"),
+        ("35", 'item is not None and item["version"] == pins[0].version', 'True', "project_wheel_closure", "PROJECT_WHEEL"),
     ]
     for number, old, new, node, invariant in cases:
         identity = "ADA-M" + number
+        target = "tools/ada/assurance.py"
+        if number in ("17", "31"):
+            # Both explicit link checks and the generic member-type check enforce
+            # this boundary. Weaken both checks for the intended link type.
+            old = ('check(not member.issym(), "unsafe archive symlink")\n'
+                   '                check(not member.islnk(), "unsafe archive hardlink")\n'
+                   '                check((member.isfile() or member.isdir())')
+            kind = "issym" if number == "17" else "islnk"
+            new = old.replace('check(not member.' + kind + '(),', 'check(True,')
+            new = new.replace('(member.isfile() or member.isdir())',
+                              '(member.isfile() or member.isdir() or member.' + kind + '())')
+        if number == "34":
+            target, old, new = "tools/ada/incident_guard.py", "return 1", "return 0"
         registry[identity] = {
             "description": "ADA enforcement " + invariant,
-            "target_file": "tools/ada/assurance.py",
+            "target_file": target,
             "mutation_type": "replace_exact",
             "mutation_value": {"old": old, "new": new},
             "test_command": [sys.executable, "-m", "pytest",

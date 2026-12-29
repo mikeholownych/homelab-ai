@@ -42,7 +42,9 @@ def collection(path, name="sample", version="1.0.0", dependencies=None, extra=()
 
 
 @pytest.fixture
-def bundle(tmp_path):
+def bundle(tmp_path, monkeypatch):
+    # Synthetic bundles do not represent the repository's controller closure.
+    monkeypatch.setattr(ada, "verify_project_requirements", lambda manifest: None)
     root = tmp_path / "artifacts"
     root.mkdir()
     artifact = collection(root / "ada_test-sample-1.0.0.tar.gz")
@@ -283,6 +285,7 @@ def wheel(path, name="ansible-core", version="2.21.3", requires=()):
 
 
 def test_full_offline_install_and_atomic_failure(bundle, monkeypatch):
+    monkeypatch.setattr(ada, "verify_project_requirements", lambda manifest: None)
     root, manifest, policy, approval, signature = bundle
     old = root / manifest["lock"]["artifacts"][0]["file"]
     old.unlink()
