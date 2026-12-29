@@ -3039,3 +3039,20 @@ CRITICAL_MUTATIONS["EC-unreconciled-attempt"] = {
 
 if __name__ == "__main__":
     main()
+
+
+for name, target, old, new, node, marker in [
+    ("RELEASE-historical-authority", "scripts/release-bundle.py", "    if not historical:\n        spec_path = root /", "    if False:\n        spec_path = root /",
+     "test_historical_release_does_not_authorize_current_source_invariant", "RELEASE_HISTORICAL_AUTHORITY"),
+    ("GALAXY-legacy-entry", "tools/ada/incident_guard.py", "    return 1", "    return 0",
+     "test_legacy_acquisition_is_blocked_invariant", "GALAXY_LEGACY_ENTRY_BLOCKED"),
+]:
+    CRITICAL_MUTATIONS[name] = {
+        "description": marker, "target_file": target, "mutation_type": "replace_exact",
+        "mutation_value": {"old": old, "new": new},
+        "test_command": [sys.executable, "-m", "pytest",
+                         "tests/unit/test_release_acquisition_review_invariants.py::" + node, "-q", "--tb=short"],
+        "invariant_marker": marker,
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
