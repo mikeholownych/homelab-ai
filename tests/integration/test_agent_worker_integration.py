@@ -1709,6 +1709,23 @@ class TestControllerOrchestrationGating:
         assert (tmp_path / "installed" / "schema.json").read_text() == "{}"
         assert not result.exists()
 
+    def test_missing_report_preserves_diagnostics(self, tmp_path):
+        proc, result, _ = self._run(tmp_path, 2, defect="missing")
+        reached = " : Record doctor readiness outcome" in proc.stdout
+        require(reached, "CTL_MISSING_REPORT_DIAGNOSTICS")
+        assert proc.returncode == 2, proc.stdout + proc.stderr
+        assert "intended missing report" in proc.stdout
+        assert "Controller-side schema validation rc=3" in proc.stdout
+        assert not result.exists()
+
+    def test_validated_report_summary(self, tmp_path):
+        proc, result, _ = self._run(tmp_path, 0, defect="qualified")
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        assert "readiness=ok" in proc.stdout
+        assert "qualified=True" in proc.stdout
+        assert "fresh=" in proc.stdout
+        assert json.loads(result.read_text())["qualified"] is True
+
     def test_controller_delegation(self, tmp_path):
         import re
 

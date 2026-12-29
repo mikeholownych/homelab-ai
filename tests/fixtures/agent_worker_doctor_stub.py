@@ -48,6 +48,10 @@ if DEFECT == "invocation":
     report["invocation_id"] = "previous-invocation"
 if DEFECT == "identity":
     report["observed"]["hostname"] = "different-worker"
+if DEFECT == "missing":
+    import sys
+    print("intended missing report", file=sys.stderr)
+    raise SystemExit(EXIT_CODE)
 output = Path(args.out)
 output.parent.mkdir(parents=True, exist_ok=True)
 output.write_text(json.dumps(report))

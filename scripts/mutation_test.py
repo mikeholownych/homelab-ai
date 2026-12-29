@@ -2924,5 +2924,18 @@ if (REPO_ROOT / "tools/ada/assurance.py").exists():
     CRITICAL_MUTATIONS.update(ada_mutations)
 
 
+CRITICAL_MUTATIONS["CTL-missing-report-diagnostics"] = {
+    "description": "Preserve controller diagnostics when the worker report is absent",
+    "target_file": "roles/agent_worker/tasks/main.yml",
+    "mutation_type": "replace_exact",
+    "mutation_value": {"old": '    stdin: "{{ agent_worker_doctor_slurp.content | default(\'\') }}"\n  register: agent_worker_controller_schema_validation', "new": '    stdin: "{{ agent_worker_doctor_slurp.content }}"\n  register: agent_worker_controller_schema_validation'},
+    "test_command": [sys.executable, "-m", "pytest",
+        "tests/integration/test_agent_worker_integration.py::TestControllerOrchestrationGating::test_missing_report_preserves_diagnostics",
+        "-q", "--tb=short"],
+    "invariant_marker": "CTL_MISSING_REPORT_DIAGNOSTICS",
+    "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+    "expected_exit_code": 1,
+}
+
 if __name__ == "__main__":
     main()
