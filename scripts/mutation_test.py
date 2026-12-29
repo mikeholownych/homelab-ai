@@ -3245,3 +3245,37 @@ CRITICAL_MUTATIONS["EC-cancel-terminal-outcome"] = {
 
 if __name__ == "__main__":
     main()
+
+# Each artifact operation repeats its identity fields in its own schema.
+# Bind each probe to its own definition, including the receipt verification request.
+def bind_artifact_identity_controls():
+    path = REPO_ROOT / "schemas/ec1/artifact-receipt.schema.json"
+    source = path.read_text()
+    for name, definition in (("artifact-fetch", "fetch_artifact"),
+                             ("artifact-write", "write_artifact"),
+                             ("receipt-verify", "verify_receipt")):
+        start = source.index(f'    "{definition}": {{')
+        next_definition = source.find('\n    "', start + 5)
+        end = len(source) if next_definition < 0 else next_definition
+        for field in ("worker_id", "client_id"):
+            fragment = f'"{field}": {{\n          "type": "string",\n          "minLength": 1,\n          "maxLength": 256'
+            section = source[start:end]
+            if section.count(fragment) != 1:
+                raise RuntimeError("Unexpected artifact identity schema layout")
+            replacement = section.replace(fragment, fragment.replace(',\n          "maxLength": 256', ''))
+            key = f"EC-bound-{name}-{field}"
+            CRITICAL_MUTATIONS[key] = {
+                "description": f"Bound {name} {field}",
+                "target_file": "schemas/ec1/artifact-receipt.schema.json",
+                "mutation_type": "replace_exact",
+                "mutation_value": {"old": source, "new": source[:start] + replacement + source[end:]},
+                "test_command": [sys.executable, "-m", "pytest",
+                    f"tests/unit/test_ec1_provider.py::test_identity_bound_invariant[{name}-{field}]",
+                    "-q", "--tb=short"],
+                "invariant_marker": "EC_IDENTITY_BOUND",
+                "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+                "expected_exit_code": 1,
+            }
+
+
+bind_artifact_identity_controls()
