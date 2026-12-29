@@ -40,9 +40,7 @@ jobs:
         run: .venv/bin/python -m pip install --require-hashes -r requirements.txt -r requirements-quality.lock
 
       - name: Install Ansible collections
-        run: |
-          python3 -m tools.ada.incident_guard
-          .venv/bin/ansible-galaxy collection install --no-cache -r requirements.yml
+        run: python3 -m tools.ada.incident_guard
 
       - name: Install Prometheus tooling
         run: |
