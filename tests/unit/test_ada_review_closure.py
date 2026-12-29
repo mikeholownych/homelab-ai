@@ -182,7 +182,8 @@ def test_readme_uses_authorized_offline_launcher():
     assert '.venv/bin/ansible-playbook' not in section
     assert '"$ADA_QUALIFIED_VENV/bin/ansible-playbook"' in section
     assert 'ANSIBLE_COLLECTIONS_PATH' in section
-    assert '${ADA_QUALIFIED_VENV:?' in section
+    assert 'qualified_playbook()' in section
+    assert 'ANSIBLE_COLLECTIONS_SCAN_SYS_PATH=false' in section
 
 
 def test_mutation_selectors_exist_in_declared_modules():
@@ -193,3 +194,43 @@ def test_mutation_selectors_exist_in_declared_modules():
         node = registry[key]["test_command"][3]
         path, name = node.split("::")
         require(f"def {name}(" in (ada.ROOT / path).read_text(), "ADA_MUTATION_SELECTOR")
+
+
+def test_python312_activation_assignment(tmp_path):
+    import venv
+    source = tmp_path / "source"
+    venv.EnvBuilder(with_pip=False).create(source)
+    script = source / "bin/activate"
+    original = script.read_text()
+    script.write_text(original.replace("export VIRTUAL_ENV=$(cygpath", "VIRTUAL_ENV=$(cygpath"))
+    destination = tmp_path / "generation with spaces"
+    try:
+        ada.relocate_activation(script, destination)
+    except ValueError:
+        require(False, "ADA_PY312_ACTIVATION")
+    text = script.read_text()
+    require("VIRTUAL_ENV=$(cygpath " in text, "ADA_PY312_ACTIVATION")
+    assert str(destination) in text
+    assert subprocess.check_output(
+        ["bash", "-eu", "-c", 'source "$1"; printf "%s" "$VIRTUAL_ENV"', "bash", str(script)],
+        text=True) == str(destination)
+
+
+def test_readme_qualified_playbook_gate(tmp_path):
+    import os
+    import re
+    text = (ada.ROOT / "README.md").read_text()
+    assert ".venv/bin/ansible-playbook" not in text
+    function = re.search(r"(?ms)^qualified_playbook\(\) \{.*?^\}", text)
+    assert function
+    launcher = tmp_path / "qualified/bin/ansible-playbook"
+    launcher.parent.mkdir(parents=True)
+    launcher.write_text('#!/bin/sh\nprintf "%s|%s|%s" "$ANSIBLE_COLLECTIONS_PATH" "$ANSIBLE_COLLECTIONS_SCAN_SYS_PATH" "$1"\n')
+    launcher.chmod(0o755)
+    env = {"PATH": os.environ["PATH"]}
+    command = function.group() + '\nqualified_playbook "argument with spaces"'
+    missing = subprocess.run(["bash", "-c", command], env=env, capture_output=True, text=True)
+    assert missing.returncode != 0 and not missing.stdout
+    env.update(ADA_QUALIFIED_VENV=str(launcher.parents[1]), ANSIBLE_COLLECTIONS_PATH="/approved collections")
+    result = subprocess.run(["bash", "-c", command], env=env, capture_output=True, text=True)
+    assert result.returncode == 0 and result.stdout == "/approved collections|false|argument with spaces"

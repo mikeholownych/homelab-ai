@@ -144,3 +144,15 @@ def register(registry):
             "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
             "expected_exit_code": 1,
         }
+
+    registry["ADA-M57"] = {
+        "description": "Accept Python 3.12 activation assignment",
+        "target_file": "tools/ada/assurance.py", "mutation_type": "replace_exact",
+        "mutation_value": {"old": "(?:export )?VIRTUAL_ENV=", "new": "export VIRTUAL_ENV="},
+        "test_command": [sys.executable, "-m", "pytest",
+                         "tests/unit/test_ada_review_closure.py::test_python312_activation_assignment",
+                         "-q", "--tb=short"],
+        "invariant_marker": "ADA_PY312_ACTIVATION",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }

@@ -759,7 +759,7 @@ def relocate_activation(script, final_venv):
     text = script.read_text()
     quoted = shlex.quote(str(final_venv))
     if script.name == "activate":
-        text, count = re.subn(r"(?m)^(\s*export VIRTUAL_ENV=)\$\(cygpath .*\)$",
+        text, count = re.subn(r"(?m)^(\s*(?:export )?VIRTUAL_ENV=)\$\(cygpath .*\)$",
                               lambda m: m[1] + "$(cygpath " + quoted + ")", text)
         text, plain = re.subn(r"(?m)^(\s*export VIRTUAL_ENV=)(?!\$\(cygpath ).*$",
                               lambda m: m[1] + quoted, text)
