@@ -1,6 +1,7 @@
 """Run ADA through the repository harness after its independent integration."""
 import argparse
 import json
+import importlib
 from pathlib import Path
 import sys
 
@@ -13,7 +14,7 @@ def main():
     parser.add_argument("--ada-only", action="store_true")
     args = parser.parse_args()
     try:
-        from scripts import mutation_test as harness
+        harness = importlib.import_module("scripts.mutation_test")
     except ModuleNotFoundError as exc:
         if exc.name not in ("scripts.mutation_test", "scripts"):
             raise

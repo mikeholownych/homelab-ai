@@ -27,7 +27,7 @@ def register(registry):
         ("21", 'sandbox([python, "-I", "-m", "pip", "--isolated", "check"], stage)', 'rename_noreplace(stage, destination)\n        sandbox([python, "-I", "-m", "pip", "--isolated", "check"], stage)', "install_boundary[partial]", "PARTIAL_PUBLICATION"),
         ("22", 'data = artifact_bytes(source, item)', 'data = bounded_read(source, item["size"])', "cas_integrity", "CAS_DIGEST"),
         ("23", 'artifact_bytes(target, item)', 'pass', "existing_cas_cannot_be_replaced", "CAS_REPLACEMENT"),
-        ("24", 'check(normalized.get(a["name"]) == a["version"], "installed wheel mismatch")', 'pass', "install_boundary[installed]", "INSTALLED"),
+        ("24", 'check(normalized.get(a["name"]) == a["version"], "installed wheel mismatch")', 'pass', "installed_wheel_version", "INSTALLED"),
         ("25", 'check(not git("status", "--porcelain", "--untracked-files=normal"), "dirty source")', 'pass', "dirty_revision", "SOURCE_REVISION"),
         ("26", 'check(evidence["manifest_sha256"] == digest(canonical(manifest))', 'check(True', "evidence_binding", "EVIDENCE_BINDING"),
         ("27", 'identity = verify_bundle(stage, manifest, policy, approval, signature, policy_pin)', 'identity = digest(canonical(manifest))', "restore_revoked", "RESTORE_REVOKED"),
@@ -39,6 +39,7 @@ def register(registry):
         ("33", 'check(bounded_read(path, MAX_EXTRACTED) == expected, "installed wheel contents")', 'pass', "installed_wheel_tamper", "WHEEL_CONTENTS"),
         ("34", 'print("BLOCKED_UPSTREAM_SECURITY_INCIDENT: Galaxy acquisition is suspended. "', 'print("BLOCKED_UPSTREAM_SECURITY_INCIDENT: Galaxy acquisition is suspended. "', "incident_guard", "INCIDENT_GUARD"),
         ("35", 'item is not None and item["version"] == pins[0].version', 'True', "project_wheel_closure", "PROJECT_WHEEL"),
+        ("36", '(not name.lower().startswith("ansible") or item["name"] == "ansible-core")', 'True', "wheel_entrypoint_authority", "ENTRYPOINT_AUTHORITY"),
     ]
     for number, old, new, node, invariant in cases:
         identity = "ADA-M" + number

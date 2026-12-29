@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import base64
+import configparser
+import csv
 import ctypes
 import gzip
 import hashlib
@@ -272,10 +274,23 @@ def inspect_wheel(data, item):
                 parts = path.split("/")
                 check(not any(p.endswith(".data") for p in parts)
                       and not path.lower().endswith(".pth")
-                      and parts[0].lower() not in ("sitecustomize.py", "usercustomize.py"),
+                      and parts[0].lower().split(".")[0] not in ("sitecustomize", "usercustomize"),
                       "unsupported wheel installation hook")
             metadata = [i for i in entries if i.filename.endswith(".dist-info/METADATA")]
             check(len(metadata) == 1 and metadata[0].file_size <= 1024 * 1024, "wheel metadata")
+            records = [i for i in entries if i.filename.endswith(".dist-info/RECORD")]
+            check(len(records) == 1 and records[0].file_size <= 8 * 1024 * 1024, "wheel record")
+            rows = list(csv.reader(io.StringIO(archive.read(records[0]).decode("utf-8"))))
+            files = {i.filename for i in entries if not i.is_dir()}
+            check(all(len(row) == 3 for row in rows) and len(rows) == len(files)
+                  and {row[0] for row in rows} == files, "wheel record inventory")
+            for path, encoded, size in rows:
+                if path == records[0].filename:
+                    check(not encoded and not size, "wheel record self")
+                    continue
+                content = archive.read(path)
+                expected = base64.urlsafe_b64encode(hashlib.sha256(content).digest()).rstrip(b"=").decode()
+                check(encoded == "sha256=" + expected and size == str(len(content)), "wheel record digest")
             meta = BytesParser().parsebytes(archive.read(metadata[0]))
             check(canonicalize_name(meta["Name"]) == item["name"]
                   and Version(meta["Version"]) == Version(item["version"]), "wheel metadata identity")
@@ -299,6 +314,33 @@ def wheel_files(data):
                 if not entry.is_dir() and not entry.filename.endswith(".dist-info/RECORD")}
 
 
+def wheel_entrypoints(data, item):
+    """Reject script collisions with interpreter/bootstrap and foreign modules."""
+    files = wheel_files(data)
+    entries = [name for name in files if name.endswith(".dist-info/entry_points.txt")]
+    check(len(entries) <= 1, "wheel entry points")
+    if not entries:
+        return set()
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.optionxform = str
+    parser.read_string(files[entries[0]].decode("utf-8"))
+    check(not parser.has_section("gui_scripts"), "unsupported GUI scripts")
+    names = set()
+    if parser.has_section("console_scripts"):
+        for name, target in parser.items("console_scripts"):
+            check(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", name)
+                  and not name.lower().startswith(("python", "pip", "activate", "easy_install"))
+                  and (not name.lower().startswith("ansible") or item["name"] == "ansible-core"),
+                  "unsafe wheel entry point")
+            module = target.split(":", 1)[0].strip()
+            check(re.fullmatch(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)*", module)
+                  and (module.replace(".", "/") + ".py" in files
+                       or module.replace(".", "/") + "/__init__.py" in files),
+                  "foreign wheel entry point")
+            names.add(name.casefold())
+    return names
+
+
 def verify_installed_wheels(artifacts, blobs, venv):
     """Compare installed wheel payloads before invoking the installed interpreter."""
     site = venv / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages"
@@ -314,6 +356,12 @@ def verify_installed_wheels(artifacts, blobs, venv):
             check(all(not parent.is_symlink() for parent in (path, *path.parents)
                       if parent != venv.parent), "installed wheel symlink")
             check(bounded_read(path, MAX_EXTRACTED) == expected, "installed wheel contents")
+
+
+def verify_wheel_versions(normalized, artifacts):
+    for a in artifacts:
+        if a["kind"] == "wheel":
+            check(normalized.get(a["name"]) == a["version"], "installed wheel mismatch")
 
 
 def verify_signature(public_pem, payload, signature):
@@ -348,7 +396,7 @@ def validate_inventory(root, manifest, policy):
     expected = {a["file"] for a in artifacts}
     check(expected <= actual, "missing artifact")
     check(actual <= expected, "unexpected artifact")
-    blobs = {}
+    blobs, scripts = {}, set()
     for a in artifacts:
         check(a["source"] in policy["allowed_sources"], "unauthorized source")
         check(a["sha256"] not in policy["revoked_artifacts"], "revoked artifact")
@@ -363,6 +411,10 @@ def validate_inventory(root, manifest, policy):
             verify_signature(policy["publisher_keys"][key], data, a["publisher_signature"])
         deps = (inspect_collection(data, a["name"], a["version"]) if a["kind"] == "collection"
                 else inspect_wheel(data, a))
+        if a["kind"] == "wheel":
+            names = wheel_entrypoints(data, a)
+            check(not scripts.intersection(names), "wheel entry point collision")
+            scripts.update(names)
         check(set(deps) == set(a["dependencies"]), "dependency metadata mismatch")
         for dep, spec in deps.items():
             check(dep in by_id, "missing dependency")
@@ -390,6 +442,7 @@ def verify_bundle(root, manifest, policy, approval, signature, policy_pin, *, no
     check(approval["key_id"] == key_id and key_id not in policy["revoked_keys"], "revoked or wrong approval key")
     verify_signature(policy["approval_key"], canonical(approval), signature)
     validate_inventory(root, manifest, policy)
+    verify_project_requirements(manifest)
     return digest(canonical(manifest))
 
 
@@ -530,7 +583,6 @@ def install(root, manifest, policy, approval, signature, policy_pin, destination
     """Install a verified bundle into a new immutable generation; never replace an active one."""
     revision = source_revision()
     verify_bundle(root, manifest, policy, approval, signature, policy_pin)
-    verify_project_requirements(manifest)
     blobs = validate_inventory(root, manifest, policy)
     artifacts = manifest["lock"]["artifacts"]
     check(any(a["id"] == "wheel:ansible-core" for a in artifacts), "missing ansible-core")
@@ -558,26 +610,27 @@ def install(root, manifest, policy, approval, signature, policy_pin, destination
             for a in artifacts if a["kind"] == "wheel"))
         python = venv / "bin/python"
         sandbox([python, "-I", "-m", "pip", "--isolated", "install", "--no-index",
-                 "--only-binary=:all:", "--require-hashes", "--find-links", wheelhouse,
+                 "--only-binary=:all:", "--no-compile", "--require-hashes", "--find-links", wheelhouse,
                  "-r", requirements], stage)
+        verify_installed_wheels(artifacts, blobs, venv)
         collection_path = stage / "collections"
         collection_path.mkdir()
         config = stage / "ansible.cfg"
         config.write_text("[defaults]\ncollections_scan_sys_path = false\n")
         env = collection_environment(stage, collection_path)
         if collections:
-            sandbox([venv / "bin/ansible-galaxy", "collection", "install", "--offline", "--no-deps",
+            sandbox([python, "-I", "-B", "-c",
+                     "from ansible.cli.galaxy import main; import sys; sys.exit(main())",
+                     "collection", "install", "--offline", "--no-deps",
                      "-p", collection_path, *collections], stage, env=env)
-        verify_installed_wheels(artifacts, blobs, venv)
         installed = decode(sandbox([python, "-I", "-c",
             "import importlib.metadata as m,json; print(json.dumps({d.metadata['Name']:d.version for d in m.distributions()}))"], stage))
         normalized = {canonicalize_name(k): v for k, v in installed.items()}
         expected_wheels = {a["name"] for a in artifacts if a["kind"] == "wheel"}
         check(set(normalized) - expected_wheels <= {"pip", "setuptools"}, "unexpected installed wheel")
+        verify_wheel_versions(normalized, artifacts)
         for a in artifacts:
-            if a["kind"] == "wheel":
-                check(normalized.get(a["name"]) == a["version"], "installed wheel mismatch")
-            else:
+            if a["kind"] == "collection":
                 verify_installed_collection(blobs[a["id"]], a, collection_path)
         sandbox([python, "-I", "-m", "pip", "--isolated", "check"], stage)
         evidence = {"schema_version": 1, "manifest_sha256": digest(canonical(manifest)),
@@ -605,7 +658,6 @@ def install(root, manifest, policy, approval, signature, policy_pin, destination
 
 def publish_bundle(root, manifest, policy, approval, signature, policy_pin, store):
     verify_bundle(root, manifest, policy, approval, signature, policy_pin)
-    verify_project_requirements(manifest)
     return {a["id"]: str(publish(store, root / a["file"], a))
             for a in manifest["lock"]["artifacts"]}
 

@@ -235,15 +235,18 @@ def test_real_ansible_offline_collection_install(bundle):
     (stage / artifact["file"]).write_bytes(ada.artifact_bytes(root / artifact["file"], artifact))
     (stage / "ansible.cfg").write_text("[defaults]\ncollections_scan_sys_path = false\n")
     # The test uses the already-installed, trusted test interpreter only.
-    executable = Path(sys.executable).parent / "ansible-galaxy"
     env = {"ANSIBLE_CONFIG": str(stage / "ansible.cfg"),
            "ANSIBLE_COLLECTIONS_PATH": str(stage / "collections"),
            "ANSIBLE_COLLECTIONS_SCAN_SYS_PATH": "false"}
-    ada.sandbox([executable, "collection", "install", "--offline", "--no-deps", "-p",
+    ada.sandbox([sys.executable, "-I", "-B", "-c",
+        "from ansible.cli.galaxy import main; import sys; sys.exit(main())",
+        "collection", "install", "--offline", "--no-deps", "-p",
         stage / "collections", stage / artifact["file"]], stage, env=env,
         readonly=[str(Path(sys.executable).parent.parent)])
     installed = stage / "collections/ansible_collections/ada_test/sample/MANIFEST.json"
     assert ada.decode(installed.read_bytes())["collection_info"]["version"] == "1.0.0"
+    ada.verify_installed_collection(ada.artifact_bytes(root / artifact["file"], artifact),
+                                    artifact, stage / "collections")
 
 
 def test_concurrent_cas_and_symlink_rejection(bundle):

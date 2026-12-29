@@ -330,7 +330,8 @@ def test_incident_guard(tmp_path):
     import subprocess
     import sys
     result = subprocess.run(["make", "bootstrap-tools", f"VENV_DIR={tmp_path / 'venv'}",
-                             f"PYTHON_BIN={sys.executable}"], capture_output=True, text=True,
+                             f"PYTHON_BIN={sys.executable}", "PIP=false", "ANSIBLE_GALAXY=false"],
+                            capture_output=True, text=True,
                             cwd=ada.ROOT)
     require(result.returncode != 0 and not (tmp_path / "venv").exists()
             and "BLOCKED_UPSTREAM_SECURITY_INCIDENT" in result.stderr, "ADA_INCIDENT_GUARD")
@@ -345,3 +346,21 @@ def test_project_wheel_closure(tmp_path):
             "declared wheel", "ADA_PROJECT_WHEEL")
     manifest["lock"]["artifacts"].append({"id": "wheel:example", "version": "1.0", "sha256": "a" * 64})
     ada.verify_project_requirements(manifest, tmp_path)
+
+
+def test_installed_wheel_version():
+    artifacts = [{"kind": "wheel", "name": "example", "version": "1.0"}]
+    ada.verify_wheel_versions({"example": "1.0"}, artifacts)
+    rejects(lambda: ada.verify_wheel_versions({"example": "2.0"}, artifacts),
+            "installed wheel mismatch", "ADA_INSTALLED")
+
+
+def test_wheel_entrypoint_authority(tmp_path):
+    import zipfile
+    from tests.unit.test_ada import wheel
+    path = wheel(tmp_path / "example-1.0-py3-none-any.whl", name="example", version="1.0")
+    with zipfile.ZipFile(path, "a") as archive:
+        archive.writestr("example-1.0.dist-info/entry_points.txt",
+                         "[console_scripts]\nansible-galaxy = example:main\n")
+    rejects(lambda: ada.wheel_entrypoints(path.read_bytes(), {"name": "example"}),
+            "unsafe wheel entry point", "ADA_ENTRYPOINT_AUTHORITY")

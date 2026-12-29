@@ -1,3 +1,4 @@
+---
 name: ADA offline assurance
 
 permissions:
@@ -24,7 +25,8 @@ jobs:
       - name: Prepare locked controller test tools
         run: |
           python -m venv "$RUNNER_TEMP/ada-tools"
-          "$RUNNER_TEMP/ada-tools/bin/python" -m pip install --require-hashes --only-binary=:all: -r requirements.txt -r requirements-quality.lock
+          "$RUNNER_TEMP/ada-tools/bin/python" -m pip install --require-hashes --only-binary=:all: \
+            -r requirements.txt -r requirements-quality.lock
           echo "$RUNNER_TEMP/ada-tools/bin" >> "$GITHUB_PATH"
           test -x /usr/bin/bwrap
       - name: Exercise offline installation and adversarial boundaries
