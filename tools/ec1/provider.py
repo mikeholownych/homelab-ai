@@ -178,6 +178,11 @@ class Provider:
             if db.execute("SELECT 1 FROM cancellations WHERE owner=? AND attempt=?",
                           (owner, request["attempt_id"])).fetchone():
                 raise Denied("cancelled", 409)
+            # An attempt identifies one admission even if a caller changes its key.
+            # Unknown effects must remain bound to the original durable job.
+            if db.execute("SELECT 1 FROM jobs WHERE owner=? AND attempt=?",
+                          (owner, request["attempt_id"])).fetchone():
+                raise Denied("attempt_already_used", 409)
             active = db.execute("SELECT count(*) FROM jobs WHERE state IN ('admitted','running','effects_unknown')").fetchone()[0]
             if active >= self.capacity:
                 raise Denied("capacity_unavailable", 409)

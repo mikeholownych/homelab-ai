@@ -448,3 +448,21 @@ def test_status_lookup_boundary_invariant(setup_provider, boundary):
     except Denied:
         return
     require(False, "EC_STATUS_" + boundary.upper())
+
+
+def test_unknown_attempt_cannot_be_resubmitted_invariant(setup_provider):
+    p, who, request, options, _ = setup_provider
+    job, _ = p.submit(who, request, **options)
+    p.transition(who, job["id"], job["epoch"], job["token"], "running")
+    p.recover()
+    changed = copy.deepcopy(request)
+    changed["idempotency_key"] += "-new"
+    changed["admission_fence"] = p.grant(who, "replacement-grant", changed)
+    changed["request_digest"] = request_digest(changed)
+    p.capacity = 2
+    try:
+        p.submit(who, changed, **options)
+    except Denied as exc:
+        require(exc.reason == "attempt_already_used", "EC_UNRECONCILED_ATTEMPT")
+    else:
+        require(False, "EC_UNRECONCILED_ATTEMPT")

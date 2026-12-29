@@ -56,6 +56,9 @@ tenant, trust domain, candidate snapshot and input and policy digests to
 that attempt. Persist the idempotency binding and lease atomically with
 admission. A duplicate with identical content returns the
 stored result, and a changed payload is rejected. Never execute a duplicate.
+An attempt may be admitted only once per owner, even with a different
+idempotency key. A new attempt requires an independently established safe
+retry decision when the previous effect is uncertain.
 
 Each individual lease has a configurable renewable duration, default one hour.
 Use controller time. At now >= expires_at the lease is expired. Renewal

@@ -3023,5 +3023,19 @@ CRITICAL_MUTATIONS["HARNESS-ada-registry"] = {
 }
 
 
+CRITICAL_MUTATIONS["EC-unreconciled-attempt"] = {
+    "description": "Reject a second admission of the same owner attempt",
+    "target_file": "tools/ec1/provider.py", "mutation_type": "replace_exact",
+    "mutation_value": {"old": '                          (owner, request["attempt_id"])).fetchone():\n                raise Denied("attempt_already_used", 409)',
+                       "new": '                          (owner, request["attempt_id"])).fetchone():\n                pass # mutation bypass'},
+    "test_command": [sys.executable, "-m", "pytest",
+                     "tests/unit/test_ec1_provider.py::test_unknown_attempt_cannot_be_resubmitted_invariant",
+                     "-q", "--tb=short"],
+    "invariant_marker": "EC_UNRECONCILED_ATTEMPT",
+    "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+    "expected_exit_code": 1,
+}
+
+
 if __name__ == "__main__":
     main()
