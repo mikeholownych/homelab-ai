@@ -353,7 +353,7 @@ def run_pytest_structured(
             tests=tests,
             intended_test_nodeid=intended_nodeid,
             intended_test_result=intended_result,
-            interrupted=rc < 0,
+            interrupted=rc < 0 or 128 <= rc <= 192,
             usage_error=usage_error,
             internal_error=internal_error,
             no_tests_collected=no_tests_collected,
@@ -2798,6 +2798,68 @@ CRITICAL_MUTATIONS["EC-provider-common-header"] = {
     "test_command": [sys.executable, "-m", "pytest", "tests/unit/test_ec1_provider.py::test_provider_common_header_invariant", "-q", "--tb=short"],
     "invariant_marker": "EC_PROVIDER_HEADER", "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
 }
+
+# Review findings require independently attributable production-boundary controls.
+review_controls = [
+    ("EC-response-root", "schemas/ec1/responses.schema.json",
+     '  "anyOf": [', '  "ignoredAnyOf": [',
+     "tests/unit/test_ec1_review_boundaries.py::test_response_closure_invariant[submit]", "EC_RESPONSE_ROOT"),
+    ("EC-response-submit", "schemas/ec1/responses.schema.json",
+     '      "unevaluatedProperties": false\n    },\n    "status_response":',
+     '      "unevaluatedProperties": true\n    },\n    "status_response":',
+     "tests/unit/test_ec1_review_boundaries.py::test_response_closure_invariant[submit]", "EC_RESPONSE_CLOSURE"),
+    ("EC-response-status", "schemas/ec1/responses.schema.json",
+     '      "unevaluatedProperties": false\n    },\n    "cancel_response":',
+     '      "unevaluatedProperties": true\n    },\n    "cancel_response":',
+     "tests/unit/test_ec1_review_boundaries.py::test_response_closure_invariant[status]", "EC_RESPONSE_CLOSURE"),
+    ("EC-response-cancel", "schemas/ec1/responses.schema.json",
+     '      "unevaluatedProperties": false\n    },\n    "artifact":',
+     '      "unevaluatedProperties": true\n    },\n    "artifact":',
+     "tests/unit/test_ec1_review_boundaries.py::test_response_closure_invariant[cancel]", "EC_RESPONSE_CLOSURE"),
+    ("EC-response-error", "schemas/ec1/responses.schema.json",
+     '      "unevaluatedProperties": false\n    }\n  }',
+     '      "unevaluatedProperties": true\n    }\n  }',
+     "tests/unit/test_ec1_review_boundaries.py::test_response_closure_invariant[error]", "EC_RESPONSE_CLOSURE"),
+    ("EC-receipt-worker-preimage", "tools/ec1/canonical.py",
+     '"receipt_id", "job_id", "worker_id", "protocol_version"',
+     '"receipt_id", "job_id", "protocol_version"',
+     "tests/unit/test_ec1_review_boundaries.py::test_signed_worker_identity_invariant", "EC_RECEIPT_WORKER"),
+    ("EC-receipt-worker-binding", "tools/ec1/provider.py",
+     'or receipt["worker_id"] != principal.worker', 'or False',
+     "tests/unit/test_ec1_review_boundaries.py::test_signed_worker_identity_invariant", "EC_RECEIPT_WORKER"),
+    ("EC-cancel-schema-outcome", "tools/ec1/scenarios.py",
+     'return {"status": outcome, "http_status": 200}',
+     'return {"status": outcome, "outcome": outcome, "http_status": 200}',
+     "tests/unit/test_ec1_review_boundaries.py::test_cancel_fixture_response_invariant", "EC_CANCEL_RESPONSE"),
+    ("HARNESS-signal-propagation", "scripts/mutation_test.py",
+     'interrupted=' + 'rc < 0 or 128 <= rc <= 192', 'interrupted=rc < 0',
+     "tests/unit/test_review_worker_closure.py::test_supervisor_interruption_propagates_invariant", "REVIEW_SIGNAL_PROPAGATION"),
+    ("HARNESS-signal-deferral", "scripts/mutation_supervisor.py",
+     'signal.signal(sig, defer)', 'signal.signal(sig, interrupt)',
+     "tests/unit/test_review_worker_closure.py::test_supervisor_defers_cleanup_signal_invariant", "REVIEW_SIGNAL_DEFERRED"),
+    ("EC-retry-metadata", "tools/ec1/canonical.py",
+     '"operation", "profile", "attempt_id"', '"message_id", "operation", "profile", "attempt_id"',
+     "tests/unit/test_ec1_provider.py::test_retry_new_message_metadata_invariant", "EC_RETRY_METADATA"),
+]
+for component in ("freshness", "identity", "invocation"):
+    review_controls.append((
+        "CTL-malformed-" + component, "roles/agent_worker/files/validate_doctor_" + component + "_controller.py",
+        "if not isinstance(report, dict):", "if False:",
+        "tests/unit/test_review_worker_closure.py::test_controller_malformed_inputs_invariant",
+        "REVIEW_CONTROLLER_MALFORMED"))
+review_controls.append((
+    "CTL-malformed-schema", "roles/agent_worker/files/validate_doctor_report_controller.py",
+    "except (ValueError, UnicodeError):", "except UnicodeError:",
+    "tests/unit/test_review_worker_closure.py::test_controller_malformed_inputs_invariant",
+    "REVIEW_CONTROLLER_MALFORMED"))
+for key, target, old, new, node, marker in review_controls:
+    CRITICAL_MUTATIONS[key] = {
+        "description": key, "target_file": target, "mutation_type": "replace_exact",
+        "mutation_value": {"old": old, "new": new},
+        "test_command": [sys.executable, "-m", "pytest", node, "-q", "--tb=short"],
+        "invariant_marker": marker, "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
 
 # Feature registries are mandatory whenever their production implementation exists.
 # A missing or truncated registry must fail closed in the shared CI gate.

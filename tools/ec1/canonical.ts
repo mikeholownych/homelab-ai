@@ -37,7 +37,7 @@ import { createPublicKey, verify } from 'node:crypto';
 if (isMain && process.argv[3]) {
   const vector = JSON.parse(readFileSync(process.argv[3], 'utf8'));
   const r = vector.receipt;
-  const fields = ['receipt_id','job_id','protocol_version','operation','profile',
+  const fields = ['receipt_id','job_id','worker_id','protocol_version','operation','profile',
     'exit_code','started_at','completed_at','observed_at','output_digest',
     'candidate_manifest_digest','lease_id','fencing_token','limits',
     'issued_at','signature_algorithm','signature_key_id'];

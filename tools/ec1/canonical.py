@@ -40,7 +40,7 @@ def request_digest(request):
 
 
 RECEIPT_FIELDS = frozenset({
-    "receipt_id", "job_id", "protocol_version", "operation", "profile",
+    "receipt_id", "job_id", "worker_id", "protocol_version", "operation", "profile",
     "exit_code", "started_at", "completed_at", "output_digest",
     "candidate_manifest_digest", "lease_id", "fencing_token", "limits",
     "observed_at", "issued_at", "signature_algorithm", "signature_key_id",

@@ -3,6 +3,14 @@
   "$id": "https://schemas.aihost.local/ec1/responses/1.0.0",
   "title": "EC-1 Response Schemas",
   "description": "EC-1 response schemas: submit response, status response, cancel response, artifact, receipt, and error.",
+  "anyOf": [
+    {"$ref": "#/definitions/submit_response"},
+    {"$ref": "#/definitions/status_response"},
+    {"$ref": "#/definitions/cancel_response"},
+    {"$ref": "#/definitions/error_response"},
+    {"$ref": "#/definitions/artifact"},
+    {"$ref": "#/definitions/receipt"}
+  ],
   "definitions": {
     "base_response": {
       "type": "object",
@@ -80,8 +88,7 @@
           "type": "string",
           "format": "date-time"
         }
-      },
-      "additionalProperties": true
+      }
     },
     "submit_response": {
       "allOf": [
@@ -126,7 +133,8 @@
             }
           }
         }
-      ]
+      ],
+      "unevaluatedProperties": false
     },
     "status_response": {
       "allOf": [
@@ -169,7 +177,8 @@
             }
           }
         }
-      ]
+      ],
+      "unevaluatedProperties": false
     },
     "cancel_response": {
       "allOf": [
@@ -193,7 +202,8 @@
             }
           }
         }
-      ]
+      ],
+      "unevaluatedProperties": false
     },
     "artifact": {
       "type": "object",
@@ -304,9 +314,11 @@
         "signature",
         "signature_algorithm",
         "signature_key_id",
+        "worker_id",
         "started_at"
       ],
       "properties": {
+        "worker_id": {"type": "string", "minLength": 1, "maxLength": 256},
         "receipt_id": {
           "type": "string",
           "minLength": 1, "maxLength": 256},
@@ -453,7 +465,8 @@
             }
           }
         }
-      ]
+      ],
+      "unevaluatedProperties": false
     }
   }
 }

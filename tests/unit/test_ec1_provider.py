@@ -366,3 +366,19 @@ def test_provider_identity_admission_invariant(setup_provider, field):
         require(exc.reason == "invalid_request", "EC_PROVIDER_IDENTITY_ADMISSION")
     else:
         require(False, "EC_PROVIDER_IDENTITY_ADMISSION")
+
+
+def test_retry_new_message_metadata_invariant(setup_provider):
+    p, who, request, options, _ = setup_provider
+    first, _ = p.submit(who, request, **options)
+    retry = copy.deepcopy(request)
+    retry["message_id"] = "new-message"
+    retry["timestamp"] = "2026-12-27T12:00:01Z"
+    retry["invocation_id"] = "new-invocation"
+    retry["correlation_id"] = "new-correlation"
+    retry["request_digest"] = request_digest(retry)
+    try:
+        second, cached = p.submit(who, retry, **options)
+    except Denied:
+        require(False, "EC_RETRY_METADATA")
+    require(cached and second["id"] == first["id"], "EC_RETRY_METADATA")

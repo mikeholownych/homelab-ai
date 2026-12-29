@@ -78,7 +78,7 @@ def execute(fixture):
                 provider.transition(who, row["id"], row["epoch"], row["token"], "running")
                 provider.transition(who, row["id"], row["epoch"], row["token"], "completed")
                 outcome = provider.cancel(who, row["attempt"], {"lease_id": row["grant_id"], "lease_epoch": row["epoch"], "fencing_token": row["token"]}, row["id"])
-                return {"status": outcome, "outcome": outcome, "http_status": 200}
+                return {"status": outcome, "http_status": 200}
             if category in {"lost_submit_reply", "worker_restart_mid_job"}:
                 row = job()
                 provider.transition(who, row["id"], row["epoch"], row["token"], "running")
@@ -111,7 +111,7 @@ def execute(fixture):
                 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
                 key = Ed25519PrivateKey.generate()
                 vector = json.loads((ROOT / "tools/ec1/receipt-vector.json").read_text())["receipt"]
-                signed = sign_receipt({k: vector[k] for k in RECEIPT_FIELDS}, key)
+                signed = sign_receipt({**{k: vector[k] for k in RECEIPT_FIELDS}, "worker_id": who.worker}, key)
                 signed["job_id"] += "-tampered"
                 trust = ReceiptTrust(key.public_key(), who.tenant, who.domain, who.worker, 0, 4102444800)
                 context = {k: vector[k] for k in ("operation", "profile", "candidate_manifest_digest",

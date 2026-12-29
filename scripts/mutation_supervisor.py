@@ -67,7 +67,9 @@ def main():
     except (OSError, AttributeError) as exc:
         print(str(exc), file=sys.stderr)
         return 125
-    def interrupt(_sig, _frame):
+    interrupted = []
+    def interrupt(sig, _frame):
+        interrupted.append(sig)
         raise InterruptedError("supervisor interrupted")
     signal.signal(signal.SIGTERM, interrupt)
     signal.signal(signal.SIGINT, interrupt)
@@ -77,17 +79,27 @@ def main():
         code = proc.wait(timeout=int(sys.argv[1]))
         if code < 0:
             print(f"Mutation child terminated by {signal.Signals(-code).name}", file=sys.stderr)
-            code = 125
+            code = 128 - code
     except subprocess.TimeoutExpired:
         code = 124
     except (InterruptedError, OSError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
     finally:
+        # Defer signals until descendant cleanup has completed.
+        deferred = []
+        def defer(sig, _frame):
+            deferred.append(sig)
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            signal.signal(sig, defer)
         try:
             cleaned = cleanup()
         except Exception as exc:
             print(f"Mutation descendant cleanup error: {exc}", file=sys.stderr)
             cleaned = False
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            signal.signal(sig, interrupt)
+        if interrupted or deferred:
+            code = 128 + (interrupted or deferred)[0]
         if not cleaned:
             print("Mutation descendant cleanup failed", file=sys.stderr)
             code = 125

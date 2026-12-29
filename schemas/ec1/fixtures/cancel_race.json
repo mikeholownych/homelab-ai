@@ -36,7 +36,6 @@
       },
       "expected_response": {
         "status": "completed",
-        "outcome": "completed",
         "http_status": 200
       }
     }

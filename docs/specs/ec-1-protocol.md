@@ -89,7 +89,7 @@ through authenticated controller trust policy scoped to the worker, tenant
 and trust domain. Reject unknown, revoked, expired or out-of-scope keys.
 Validate observation and execution timestamps with bounded clock skew.
 Retain historical public keys with their validity intervals for historical
-verification. Verify signature, digest, limits, candidate and fence binding
+verification. Verify signature, digest, signed worker identity, limits, candidate and fence binding
 before trusting a receipt. Resolve job_id through the authenticated durable job
 record and verify worker, tenant, trust domain, attempt, policy and fence
 association against the approved admission. Reject an absent or ambiguous

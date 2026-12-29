@@ -77,8 +77,8 @@ Applies to all execution lease issuance, renewal, expiry, and fencing in Homelab
 - Cleanup uncertainty → cleanup status tracked; unresolved effects reported
 
 ## Compatibility Consequences
-- Nexus Code client must handle lease expiry (re-submit with new lease)
-- Nexus Code must handle renewal denial (fail or re-submit)
+- Nexus Code client must handle lease expiry (reconcile unknown effects before submitting with a new lease)
+- Nexus Code must handle renewal denial (fail or reconcile before any resubmission)
 - Nexus Code must handle fenced workers (do not submit with stale lease)
 - Nexus Code must handle provider restart (re-establish lease)
 

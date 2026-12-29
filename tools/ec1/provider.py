@@ -362,6 +362,7 @@ def verify_receipt(receipt, trusted_keys, principal, job, expected, *, verificat
         if not started <= completed <= observed <= issued:
             return False
         if (issued.tzinfo is None or trust.revoked or receipt["job_id"] != job
+                or receipt["worker_id"] != principal.worker
                 or (trust.tenant, trust.domain, trust.worker) != (principal.tenant, principal.domain, principal.worker)
                 or not trust.valid_from <= issued.timestamp() < trust.valid_until):
             return False

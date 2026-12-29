@@ -50,7 +50,7 @@ sys.exit(m.main())
 def test_supervisor_signal_reason():
     result = subprocess.run([sys.executable, "scripts/mutation_supervisor.py", "5",
                              "/bin/sh", "-c", "kill -TERM $$"], cwd=ROOT, capture_output=True, text=True)
-    require(result.returncode == 125 and "SIGTERM" in result.stderr, "REVIEW_SUPERVISOR_SIGNAL")
+    require(result.returncode == 143 and "SIGTERM" in result.stderr, "REVIEW_SUPERVISOR_SIGNAL")
 
 
 def test_supported_os_example():
@@ -69,3 +69,44 @@ def test_mutation_run_rejects_checkout_change(monkeypatch):
     monkeypatch.setattr(mt, "dependency_binding", lambda rev: {"revision": rev})
     monkeypatch.setattr(mt, "CRITICAL_MUTATIONS", {})
     require(not mt.run_all_mutations()["all_killed"], "REVIEW_MUTATION_REVISION")
+
+
+def test_supervisor_interruption_propagates_invariant():
+    from scripts.mutation_test import run_pytest_structured
+    outcome = run_pytest_structured(["/bin/sh", "-c", "kill -TERM $$"], ROOT)
+    require(outcome.interrupted and outcome.exit_code == 143, "REVIEW_SIGNAL_PROPAGATION")
+
+
+def test_supervisor_defers_cleanup_signal_invariant():
+    code = """import importlib.util,os,signal,sys
+s=importlib.util.spec_from_file_location('supervisor','scripts/mutation_supervisor.py')
+m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+def cleanup():
+ os.kill(os.getpid(),signal.SIGTERM)
+ print('cleanup completed',flush=True)
+ return True
+m.cleanup=cleanup
+sys.argv=['supervisor','5','/bin/true']
+sys.exit(m.main())
+"""
+    result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
+    require(result.returncode == 143 and "cleanup completed" in result.stdout
+            and "Traceback" not in result.stderr, "REVIEW_SIGNAL_DEFERRED")
+
+
+def test_controller_malformed_inputs_invariant():
+    import base64
+    scripts = {
+        "validate_doctor_freshness_controller.py": ["30", "60"],
+        "validate_doctor_identity_controller.py": ["host", "worker"],
+        "validate_doctor_invocation_controller.py": ["invocation"],
+        "validate_doctor_report_controller.py": ["schemas/worker-doctor.schema.json"],
+    }
+    inputs = ["%%%", base64.b64encode(b"not-json").decode(),
+              base64.b64encode(b"[]").decode(), base64.b64encode(b'{"observed":null}').decode()]
+    for script, args in scripts.items():
+        for value in inputs:
+            result = subprocess.run([sys.executable, "roles/agent_worker/files/" + script, *args],
+                                    cwd=ROOT, input=value, capture_output=True, text=True)
+            require(result.returncode == 3 and "Traceback" not in result.stderr and result.stderr,
+                    "REVIEW_CONTROLLER_MALFORMED")

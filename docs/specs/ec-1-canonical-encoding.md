@@ -24,7 +24,7 @@ The policy digest binds the effective approved policy. The provider must
 verify these bindings before admission.
 
 Receipt digest and Ed25519 signature both cover the canonical object consisting
-exactly of receipt_id, job_id, protocol_version, operation, profile, exit_code,
+exactly of receipt_id, job_id, worker_id, protocol_version, operation, profile, exit_code,
 started_at, completed_at, observed_at, issued_at, output_digest, candidate_manifest_digest,
 lease_id, fencing_token, limits, signature_algorithm and signature_key_id.
 Sign the canonical bytes directly. Encode the 64-byte signature as unpadded
