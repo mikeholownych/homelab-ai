@@ -10,12 +10,12 @@
   },
   "evidence": [
     {
-      "collected_at": "2026-12-29T14:31:58Z",
-      "collector": "local-source-requalification-638b97890764",
+      "collected_at": "2026-12-29T17:44:15Z",
+      "collector": "offline-fast-gate-source-check",
       "evidence_id": "EPQ-13-E01",
       "path": ".github/workflows/fast-gate.yml",
-      "scope": "ci",
-      "sha256": "a18ca817d0866ec7f3e3fbcae23c8a501ae24412841b628474eb73531b2dd19d"
+      "scope": "source",
+      "sha256": "d325550a91f0ea73f697e525d560994fb827d7c8f0bceab7e4fb2fa9396c7cf4"
     },
     {
       "collected_at": "2026-12-29T09:40:09Z",
@@ -160,16 +160,24 @@
       "path": "assurance/evidence/epq-local-source-4c8cd6a639d0.json",
       "scope": "local-test",
       "sha256": "9aafc4960e5141448b0f222d6fccf9e10d136cdffc61512bba772e03d08bf6c1"
+    },
+    {
+      "collected_at": "2026-12-29T17:44:15Z",
+      "collector": "offline-fast-gate-source-check",
+      "evidence_id": "EPQ-13-FAST-GATE-SOURCE",
+      "path": "assurance/evidence/epq-fast-gate-source-20261229.json",
+      "scope": "local-test",
+      "sha256": "26483406d4f7ac5e4e0c3e08823d03f9cb0f524deace71e9a03c11ad8ccc189c"
     }
   ],
-  "evidence_digest": "cd7898c84dc51c6309b2036b621f774cef7bccd239a05047ef39f2b495fc8cf7",
+  "evidence_digest": "5cda8562f01652fe7c253ad6015ec1059e9eae90c65838e2f4637addb6e17555",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
   "notes": "BLOCKERS: hosted exact-revision CI; independent release-bound review\nOffline source and release checks were repeated. The release gate remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.",
-  "previous_record_digest": "250af16f18ff55d5ee1ceb2fdd4aacd59bb2e703fef9c0e473360f2c3f65cb41",
+  "previous_record_digest": "083eb7dfb5611aea8f2c10cb4330c9c7162d7507eb29ca82ef8ab87d7408a8a7",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
@@ -238,11 +246,11 @@
   "schema_version": "1.0.0",
   "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-29T14:44:38Z",
+    "executed_at": "2026-12-29T17:44:15Z",
     "exit_code": 0,
     "independent": false,
-    "verification_digest": "eb813bf6ac434999b99ba0c8b82147b3e56898b13bd28d54c3651545acf0b452",
-    "verifier": "Local source checks only; hosted and independent qualification remain blocked. See assurance/evidence/epq-local-source-4c8cd6a639d0.json"
+    "verification_digest": "076f73ff80efe1a961899781c14e0c3de1ccafac16d673ac7407460af8d2c1a4",
+    "verifier": "Offline fast-gate source checks; hosted qualification remains pending"
   },
   "work_package": "EPQ-13"
 }
