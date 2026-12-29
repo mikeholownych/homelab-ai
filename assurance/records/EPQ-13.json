@@ -145,7 +145,7 @@
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
   "notes": "BLOCKERS: hosted exact-revision CI; independent release-bound review\nOffline source and release checks were repeated. The release gate remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.",
-  "previous_record_digest": "250af16f18ff55d5ee1ceb2fdd4aacd59bb2e703fef9c0e473360f2c3f65cb41",
+  "previous_record_digest": "85307d46649a6fb119f20d1a724e901dac70259d477a5d7cff652d786cb75ef3",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",

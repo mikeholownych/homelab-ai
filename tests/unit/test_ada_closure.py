@@ -66,7 +66,7 @@ def test_nested_cli(tmp_path, module):
     assert not (tmp_path / "output").exists()
 
 
-@pytest.mark.parametrize("path", ["/tmp/with space/venv", "/" + "x" * 125 + "/venv"])
+@pytest.mark.parametrize("path", ["/tmp/with'quote/venv", "/tmp/with\nnewline/venv"])
 def test_launcher_path(path):
     try:
         ada.validate_launcher_path(Path(path))

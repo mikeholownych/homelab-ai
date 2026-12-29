@@ -145,7 +145,7 @@
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
   "notes": "BLOCKERS: independent access-control review; installed identity and isolation evidence\nOffline RBAC and gateway tests passed. Live enforcement remains unqualified.\nLocal source bindings refreshed; release authorization remains blocked.",
-  "previous_record_digest": "33246cc334bc214d76097f22aba09e0b3fa23f358245a4756c518ce8d9924423",
+  "previous_record_digest": "02f4b5501339c729a430894c31468cdc66b545f3e2b1a38f46577ea57208717d",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",

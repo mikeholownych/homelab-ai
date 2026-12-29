@@ -169,7 +169,7 @@
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
   "notes": "BLOCKERS: independent release-bound review; authorized current release\nHistorical signature and pin verified offline. Current deployment authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.",
-  "previous_record_digest": "a44f9579e2718ddf14ee9702f1bc83a2853e1e9854d05a6a82d109cf17152ffc",
+  "previous_record_digest": "70a59cbe8052356b5baff9765a7b66fd6e9779498a5904206df95633bcb9e578",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",

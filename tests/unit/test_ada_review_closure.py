@@ -1,0 +1,151 @@
+"""Regression probes for independently reproduced ADA and EPQ review findings."""
+import importlib.util
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+import zipfile
+
+import pytest
+import yaml
+
+from tools.ada import assurance as ada
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("review_assurance", ROOT / "scripts/assurance_case.py")
+ac = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ac)
+
+
+@pytest.mark.parametrize("manifest", [None, [], 3, {"signature": None}, {"signature": []}])
+def test_manifest_scan_rejects_invalid_shapes(tmp_path, manifest):
+    (tmp_path / "spec").mkdir()
+    (tmp_path / "spec/aihost-system.spec.yml").write_text(yaml.safe_dump(
+        {"release_binding": {"release_manifest_digest": "a" * 64}}))
+    path = tmp_path / "evidence/releases/bad/release-manifest.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(ac.AssuranceError, match="manifest"):
+        ac.latest_manifest(tmp_path)
+
+
+def test_bundled_native_library_is_not_an_import():
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as wheel:
+        wheel.writestr("demo/__init__.py", "")
+        wheel.writestr("demo.libs/libfoo-123.so", b"\x7fELFsynthetic")
+    item = {"id": "wheel:demo", "name": "demo", "kind": "wheel"}
+    ada.verify_module_names([item], {"wheel:demo": output.getvalue()})
+
+
+@pytest.mark.parametrize("path", ["generation with spaces", "x" * 130])
+def test_relocated_launcher_executes_with_arguments(tmp_path, monkeypatch, path):
+    stage = tmp_path / "stage"
+    venv = stage / "custom"
+    (venv / "bin").mkdir(parents=True)
+    (venv / "bin/python").symlink_to(sys.executable)
+    launcher = venv / "bin/ansible-galaxy"
+    launcher.write_text(f"#!{venv}/bin/python\nimport json,sys\nprint(json.dumps(sys.argv[1:]))\n")
+    launcher.chmod(0o755)
+    final = tmp_path / path / "custom"
+
+    def validate(command, writable, *, aliases):
+        source, target = aliases[0]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.symlink_to(source, target_is_directory=True)
+        try:
+            return subprocess.check_output(list(map(str, command)))
+        finally:
+            target.unlink()
+
+    monkeypatch.setattr(ada, "sandbox", validate)
+    ada.relocate_launchers(venv, final, stage)
+    final.parent.mkdir(parents=True, exist_ok=True)
+    venv.rename(final)
+    args = ["two words", "'quoted'", "--flag"]
+    result = subprocess.check_output([str(final / "bin/ansible-galaxy"), *args], text=True)
+    assert json.loads(result) == args
+
+
+def test_predecessor_chain_rejects_skipped_or_tampered_archive(tmp_path):
+    import shutil
+    shutil.copytree(ROOT / "assurance/history", tmp_path / "assurance/history")
+    shutil.copytree(ROOT / "assurance/records", tmp_path / "assurance/records")
+    shutil.copy2(ROOT / "assurance/history-index.json", tmp_path / "assurance/history-index.json")
+    records = ac.load_records(tmp_path)
+    ac.verify_history(tmp_path, records)
+    records["EPQ-02"]["previous_record_digest"] = "a" * 64
+    with pytest.raises(ac.AssuranceError, match="predecessor"):
+        ac.verify_history(tmp_path, records)
+    records = ac.load_records(tmp_path)
+    archive = tmp_path / "assurance/history/before-local-source-a6b828588f3f/EPQ-02.json"
+    archive.write_bytes(archive.read_bytes() + b" ")
+    with pytest.raises(ac.AssuranceError, match="predecessor"):
+        ac.verify_history(tmp_path, records)
+
+
+def test_manifest_shape_invariant(tmp_path):
+    from tools.ada.invariants import require
+    (tmp_path / "spec").mkdir()
+    (tmp_path / "spec/aihost-system.spec.yml").write_text(yaml.safe_dump(
+        {"release_binding": {"release_manifest_digest": "a" * 64}}))
+    path = tmp_path / "evidence/releases/bad/release-manifest.json"
+    path.parent.mkdir(parents=True)
+    path.write_text("null")
+    try:
+        ac.latest_manifest(tmp_path)
+    except ac.AssuranceError:
+        return
+    except (AttributeError, TypeError):
+        pass
+    require(False, "REVIEW_MANIFEST_SHAPE")
+
+
+def test_predecessor_binding_invariant():
+    from tools.ada.invariants import require
+    records = ac.load_records(ROOT)
+    records["EPQ-02"]["previous_record_digest"] = "a" * 64
+    try:
+        ac.verify_history(ROOT, records)
+    except ac.AssuranceError:
+        return
+    require(False, "REVIEW_PREDECESSOR")
+
+
+def test_archive_integrity_invariant(tmp_path):
+    import shutil
+    from tools.ada.invariants import require
+    shutil.copytree(ROOT / "assurance/history", tmp_path / "assurance/history")
+    shutil.copy2(ROOT / "assurance/history-index.json", tmp_path / "assurance/history-index.json")
+    records = ac.load_records(ROOT)
+    path = tmp_path / "assurance/history/before-local-source-a6b828588f3f/EPQ-02.json"
+    path.write_bytes(path.read_bytes() + b" ")
+    try:
+        ac.verify_history(tmp_path, records)
+    except ac.AssuranceError:
+        return
+    require(False, "REVIEW_ARCHIVE_HASH")
+
+
+def test_bundled_library_integrity_invariant():
+    from tools.ada.invariants import require
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as wheel:
+        wheel.writestr("demo.libs/libfoo-123.so", b"not an ELF library")
+    item = {"id": "wheel:demo", "name": "demo", "kind": "wheel"}
+    try:
+        ada.verify_module_names([item], {"wheel:demo": output.getvalue()})
+    except ValueError as exc:
+        if "invalid bundled" in str(exc):
+            return
+    require(False, "REVIEW_NATIVE_INTEGRITY")
+
+
+def test_launcher_unsafe_path_invariant():
+    from tools.ada.invariants import require
+    try:
+        ada.validate_launcher_path(Path("/tmp/with'quote/venv"))
+    except ValueError:
+        return
+    require(False, "ADA_LAUNCHER_PATH")

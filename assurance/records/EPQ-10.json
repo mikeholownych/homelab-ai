@@ -185,7 +185,7 @@
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
   "notes": "BLOCKERS: independent observability review; live telemetry evidence\nDashboard, scheduling and Prometheus checks passed offline. Live telemetry remains unqualified.\nLocal source bindings refreshed; release authorization remains blocked.",
-  "previous_record_digest": "2534af8b42af164adf3d6396e42a8d45921015183c8b56bedaf6c530e0dd4d21",
+  "previous_record_digest": "77a1262bbf182991dfc4722a4db47dec2aba8c86f8702b9953a0d9b070611b59",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",

@@ -1,0 +1,86 @@
+{
+  "EPQ-02": [
+    {
+      "path": "assurance/history/20261228-before-requalification/EPQ-02.json",
+      "sha256": "32bd487f869fbd7861b067cb4042bb1e09d37eb9d88b954e7796e3a17c82a744"
+    },
+    {
+      "path": "assurance/history/20261228-closure-before-requalification/EPQ-02.json",
+      "sha256": "a44f9579e2718ddf14ee9702f1bc83a2853e1e9854d05a6a82d109cf17152ffc"
+    },
+    {
+      "path": "assurance/history/before-local-source-a6b828588f3f/EPQ-02.json",
+      "sha256": "70a59cbe8052356b5baff9765a7b66fd6e9779498a5904206df95633bcb9e578"
+    }
+  ],
+  "EPQ-05": [
+    {
+      "path": "assurance/history/20261228-before-requalification/EPQ-05.json",
+      "sha256": "cc2e7e0b68e1465fe9169ef304d958a88d3f49d5daf86ad1fd7317d418731944"
+    },
+    {
+      "path": "assurance/history/20261228-closure-before-requalification/EPQ-05.json",
+      "sha256": "33246cc334bc214d76097f22aba09e0b3fa23f358245a4756c518ce8d9924423"
+    },
+    {
+      "path": "assurance/history/before-local-source-a6b828588f3f/EPQ-05.json",
+      "sha256": "02f4b5501339c729a430894c31468cdc66b545f3e2b1a38f46577ea57208717d"
+    }
+  ],
+  "EPQ-07": [
+    {
+      "path": "assurance/history/20261228-before-requalification/EPQ-07.json",
+      "sha256": "57cf2eb9076d9c84e7122fafd17970d01872b5392e28defc6083cb0fd88a5942"
+    },
+    {
+      "path": "assurance/history/20261228-closure-before-requalification/EPQ-07.json",
+      "sha256": "366a005e06fbd99af7eea1afca15211bc7511cfb625709f66a0b18bb943881b8"
+    },
+    {
+      "path": "assurance/history/before-local-source-a6b828588f3f/EPQ-07.json",
+      "sha256": "938156a943b12af80b1bf6d72a4a77c21c1cd11b36a5e1eb10a186cc4a6a9a98"
+    }
+  ],
+  "EPQ-10": [
+    {
+      "path": "assurance/history/20261228-before-requalification/EPQ-10.json",
+      "sha256": "b990e2493892fc7e13401d800aab33d92514992cdf7df673c04ab200f0552332"
+    },
+    {
+      "path": "assurance/history/20261228-closure-before-requalification/EPQ-10.json",
+      "sha256": "2534af8b42af164adf3d6396e42a8d45921015183c8b56bedaf6c530e0dd4d21"
+    },
+    {
+      "path": "assurance/history/before-local-source-a6b828588f3f/EPQ-10.json",
+      "sha256": "77a1262bbf182991dfc4722a4db47dec2aba8c86f8702b9953a0d9b070611b59"
+    }
+  ],
+  "EPQ-13": [
+    {
+      "path": "assurance/history/20261228-before-requalification/EPQ-13.json",
+      "sha256": "d6cef9eb43bf071223f23bcb5b1055dd0d0bb4a844df32d75cd790d79531a998"
+    },
+    {
+      "path": "assurance/history/20261228-closure-before-requalification/EPQ-13.json",
+      "sha256": "250af16f18ff55d5ee1ceb2fdd4aacd59bb2e703fef9c0e473360f2c3f65cb41"
+    },
+    {
+      "path": "assurance/history/before-local-source-a6b828588f3f/EPQ-13.json",
+      "sha256": "85307d46649a6fb119f20d1a724e901dac70259d477a5d7cff652d786cb75ef3"
+    }
+  ],
+  "EPQ-16": [
+    {
+      "path": "assurance/history/20261228-before-requalification/EPQ-16.json",
+      "sha256": "f1daa2c6a3bf002a9c98e80a37aa68b7dc49381544467544ed26a29d72c2bba7"
+    },
+    {
+      "path": "assurance/history/20261228-closure-before-requalification/EPQ-16.json",
+      "sha256": "c65a2228acdf51f6e7e9212154503c901a71e1b78980d97df62750516437bd30"
+    },
+    {
+      "path": "assurance/history/before-review-ec7e331ddf26/EPQ-16.json",
+      "sha256": "5f4d48e6cb63bc1e76203aec5fe714d7bae830c10ab7cc529b32b4378cfde700"
+    }
+  ]
+}

@@ -15,6 +15,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
+import shlex
 import subprocess
 import sys
 import tarfile
@@ -373,7 +374,8 @@ def verify_import_ownership(artifacts, blobs):
     for item in artifacts:
         if item["kind"] != "wheel":
             continue
-        for path in wheel_files(blobs[item["id"]]):
+        files = wheel_files(blobs[item["id"]])
+        for path in files:
             parts = path.split("/")
             top = parts[0].split(".")[0].casefold()
             check(top not in {"pip", "setuptools", "pkg_resources", "_distutils_hack"},
@@ -387,9 +389,20 @@ def verify_module_names(artifacts, blobs):
     for item in artifacts:
         if item["kind"] != "wheel":
             continue
-        for path in wheel_files(blobs[item["id"]]):
+        files = wheel_files(blobs[item["id"]])
+        for path in files:
             parts = path.split("/")
             if parts[0].endswith(".dist-info"):
+                continue
+            # Auditwheel stores non-importable shared libraries in a
+            # distribution-owned top-level <distribution>.libs directory.
+            # The wheel payload is still hash-verified on installation.
+            if parts[0].endswith(".libs"):
+                check(len(parts) == 2 and item.get("name")
+                      and canonicalize_name(parts[0][:-5]) == canonicalize_name(item["name"])
+                      and re.fullmatch(r"lib[A-Za-z0-9_+.\-]+\.so(?:\.[0-9]+)*", parts[1])
+                      and files[path].startswith(b"\x7fELF"),
+                      "invalid bundled native library")
                 continue
             paths.append((parts, item["id"]))
             suffix = next((s for s in suffixes if parts[-1].endswith(s)), None)
@@ -734,21 +747,42 @@ def verify_evidence(evidence, manifest, policy_pin, revision):
 
 
 def validate_launcher_path(venv):
-    # Kernel shebang parsing cannot quote whitespace. Bound the path so pip
-    # does not need a shell trampoline whose relocation has different rules.
-    path = os.fsencode(venv / "bin/python")
-    check(not any(chr(c).isspace() for c in path) and len(path) + 3 <= 127,
+    # Shell trampolines support spaces and long paths. Reject characters
+    # that cannot safely appear in our Python/shell polyglot header.
+    path = str(venv / "bin/python")
+    check(venv.is_absolute() and not any(ord(c) < 32 or c in "'\\" for c in path),
           "unsupported launcher path")
 
 
 def relocate_launchers(venv, final_venv, stage):
     validate_launcher_path(venv)
     validate_launcher_path(final_venv)
+    source_bin = str(venv / "bin")
+    final_bin = str(final_venv / "bin")
     for script in (venv / "bin").iterdir():
-        if script.is_file() and not script.is_symlink():
-            data = script.read_bytes()
-            if b"\x00" not in data and os.fsencode(stage) in data:
-                script.write_bytes(data.replace(os.fsencode(stage), os.fsencode(final_venv.parent)))
+        if not script.is_file() or script.is_symlink():
+            continue
+        data = script.read_bytes()
+        if b"\x00" in data:
+            continue
+        lines = data.splitlines(keepends=True)
+        interpreter = None
+        header_lines = 0
+        if lines and lines[0].startswith(b"#!"):
+            first = lines[0][2:].rstrip(b"\r\n").decode("utf-8", errors="surrogateescape")
+            if first.startswith(source_bin + "/python"):
+                interpreter, header_lines = first, 1
+            elif first == "/bin/sh" and len(lines) >= 3 and lines[1].startswith(b"'''exec'"):
+                fields = shlex.split(lines[1].decode("utf-8"))
+                if len(fields) == 4 and fields[0] == "exec" and fields[2:] == ["$0", "$@"]:
+                    interpreter, header_lines = fields[1], 3
+        if interpreter and re.fullmatch(re.escape(source_bin) + r"/python(?:[0-9]+(?:\.[0-9]+)*)?", interpreter):
+            final_python = final_bin + interpreter[len(source_bin):]
+            header = ("#!/bin/sh\n'''exec' " + shlex.quote(final_python)
+                      + ' "$0" "$@"\n' + "' '''\n").encode()
+            script.write_bytes(header + b"".join(lines[header_lines:]))
+        elif os.fsencode(stage) in data:
+            script.write_bytes(data.replace(os.fsencode(stage), os.fsencode(final_venv.parent)))
     # Run the installed entry point at its final absolute location inside
     # the network-denied sandbox before making the generation visible.
     launcher = final_venv / "bin/ansible-galaxy"
