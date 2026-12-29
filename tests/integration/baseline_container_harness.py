@@ -510,6 +510,11 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
+    # The Dockerfiles also guard direct builds. Check before contacting Docker.
+    guard = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "tools/ada/incident_guard.py")], check=False)
+    if guard.returncode:
+        return guard.returncode
     harness = DockerBaselineHarness(timeout_seconds=args.timeout, release=args.release)
     try:
         harness.require_docker()

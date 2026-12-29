@@ -90,22 +90,15 @@ def test_status_renders_with_and_without_membership(tmp_path):
             assert "unavailable" in result.stdout
 
 
-def test_collection_bootstraps_bypass_incomplete_galaxy_cache():
-    import shlex
+def test_collection_bootstraps_fail_closed_during_incident():
     import subprocess
+    import sys
 
-    commands = {
-        "bootstrap-tools": subprocess.check_output(
-            ["make", "--no-print-directory", "-n", "bootstrap-tools"], cwd=ROOT, text=True, timeout=5
-        ).splitlines()[-1],
-    }
-    for name in (".github/workflows/quality.yml", "tests/integration/Dockerfile.baseline",
-                 "tests/integration/Dockerfile.resolute"):
-        (line,) = (line for line in (ROOT / name).read_text().splitlines()
-                 if "ansible-galaxy collection install" in line)
-        commands[name] = line.strip().split(maxsplit=1)[1]
-    for name, command in commands.items():
-        executable, *args = shlex.split(command)
-        assert Path(executable).name == "ansible-galaxy"
-        requirements = "/tmp/requirements.yml" if "Dockerfile" in name else "requirements.yml"
-        assert args == ["collection", "install", "--no-cache", "-r", requirements], name
+    guard = subprocess.run([sys.executable, "-m", "tools.ada.incident_guard"], cwd=ROOT,
+                           capture_output=True, text=True, timeout=5)
+    assert guard.returncode != 0
+    assert "BLOCKED_UPSTREAM_SECURITY_INCIDENT" in guard.stderr
+    for name in ("tests/integration/Dockerfile.baseline", "tests/integration/Dockerfile.resolute"):
+        text = (ROOT / name).read_text()
+        assert "RUN --network=none python3 /tmp/incident_guard.py" in text
+        assert "ansible-galaxy collection install" not in text

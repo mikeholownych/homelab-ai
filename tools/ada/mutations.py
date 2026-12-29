@@ -43,7 +43,7 @@ def register(registry):
         ("37", 'check(module[0] == owner, "foreign import namespace")', 'pass', "import_ownership", "IMPORT_OWNER"),
         ("38", 'check(top not in {"pip", "setuptools", "pkg_resources", "_distutils_hack"},', 'check(True,', "bootstrap_namespace", "BOOTSTRAP_NAMESPACE"),
         ("39", 'check(set(actual) <= set(bootstrap) | allowed, "unexpected installed file")', 'pass', "unexpected_installed_file", "EXTRA_INSTALLED"),
-        ("40", 'check(name not in modules, "duplicate import identity")', 'pass', "compiled_import_collision", "IMPORT_IDENTITY"),
+        ("40", 'check(previous[0] == item["id"], "cross-owner import identity")', 'pass', "compiled_import_collision", "IMPORT_IDENTITY"),
         ("41", 'return sandbox(command, stage, env=env, readonly=(venv,))', 'return sandbox(command, stage, env=env)', "installed_environment_readonly", "VENV_READONLY"),
         ("42", '"/etc/group", str(runtime_prefix))', '"/etc/group")', "runtime_prefix_available", "RUNTIME_PREFIX"),
         ("43", 'stdin=subprocess.DEVNULL, pass_fds=(fd,)', 'stdin=None, pass_fds=(fd,)', "stdin_isolation", "STDIN_ISOLATION"),
@@ -71,6 +71,39 @@ def register(registry):
             "test_command": [sys.executable, "-m", "pytest",
                              "tests/unit/test_ada_boundaries.py::test_" + node, "-q", "--tb=short"],
             "invariant_marker": "ADA_" + invariant,
+            "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+            "expected_exit_code": 1,
+        }
+
+    closure = [
+        ("44", "tools/ada/assurance.py", 'check(depth <= MAX_JSON_DEPTH, "JSON nesting")',
+         'check(True, "JSON nesting")', "test_json_depth[65]", "ADA_JSON_DEPTH"),
+        ("45", "tools/ada/assurance.py", 'check(previous[1] == package, "module package collision")',
+         'if previous[1] != package: continue', "test_import_collisions[package]", "ADA_IMPORT_PACKAGE"),
+        ("46", "tools/ada/assurance.py",
+         'sandbox([launcher, "--version"], stage, aliases=((venv, final_venv),))',
+         'pass', "test_launcher_validation_failure", "ADA_LAUNCHER_VALIDATION"),
+        ("47", "tools/ada/assurance.py",
+         'check(not any(chr(c).isspace() for c in path) and len(path) + 3 <= 127,',
+         'check(True,', "test_launcher_path[/tmp/with space/venv]", "ADA_LAUNCHER_PATH"),
+        ("48", "tests/integration/baseline_container_harness.py",
+         'if guard.returncode:\n        return guard.returncode',
+         'if guard.returncode:\n        return 0', "test_contained_harness", "ADA_HARNESS_CONTAINMENT"),
+        ("49", "tests/integration/Dockerfile.baseline",
+         'RUN --network=none python3 /tmp/incident_guard.py',
+         'RUN true', "test_contained_dockerfile[baseline]", "ADA_DOCKER_CONTAINMENT"),
+        ("50", "tests/integration/Dockerfile.resolute",
+         'RUN --network=none python3 /tmp/incident_guard.py',
+         'RUN true', "test_contained_dockerfile[resolute]", "ADA_DOCKER_CONTAINMENT"),
+    ]
+    for number, target, old, new, node, invariant in closure:
+        registry["ADA-M" + number] = {
+            "description": "ADA closure " + invariant,
+            "target_file": target, "mutation_type": "replace_exact",
+            "mutation_value": {"old": old, "new": new},
+            "test_command": [sys.executable, "-m", "pytest",
+                             "tests/unit/test_ada_closure.py::" + node, "-q", "--tb=short"],
+            "invariant_marker": invariant,
             "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
             "expected_exit_code": 1,
         }

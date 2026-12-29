@@ -274,6 +274,9 @@ def wheel(path, name="ansible-core", version="2.21.3", requires=()):
                             "".join(f"Requires-Dist: {r}\n" for r in requires)).encode(),
         f"{info}/WHEEL": b"Wheel-Version: 1.0\nGenerator: ada-test\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
     }
+    if name == "ansible-core":
+        files[f"{normalized}/__init__.py"] = b"def main():\n    print('synthetic launcher')\n"
+        files[f"{info}/entry_points.txt"] = b"[console_scripts]\nansible-galaxy = ansible_core:main\n"
     records = io.StringIO()
     writer = csv.writer(records, lineterminator="\n")
     for key, value in files.items():

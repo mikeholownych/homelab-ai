@@ -46,5 +46,6 @@ jobs:
         run: |
           python -m pytest tests/unit/test_ada.py -q --tb=short
           python -m pytest tests/unit/test_ada_boundaries.py -q --tb=short
+          python -m pytest tests/unit/test_ada_closure.py -q --tb=short
       - name: Enforce repository critical mutation harness
         run: python -m tools.ada.qualify_mutations --output "$RUNNER_TEMP/ada-mutations.json"

@@ -32,6 +32,7 @@ from packaging.version import Version
 MAX_ARTIFACT = 256 * 1024 * 1024
 MAX_EXTRACTED = 512 * 1024 * 1024
 MAX_MEMBERS = 100_000
+MAX_JSON_DEPTH = 64
 HEX = re.compile(r"[0-9a-f]{64}")
 COLLECTION = re.compile(r"[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*")
 CORE_SCRIPTS = {"ansible", "ansible-config", "ansible-console", "ansible-doc",
@@ -72,15 +73,36 @@ def canonical(value):
 
 def decode(data):
     check(len(data) <= 8 * 1024 * 1024, "JSON size")
-    def pairs(values):
-        result = {}
-        for key, value in values:
-            check(key not in result, "duplicate JSON key")
-            result[key] = value
-        return result
-    value = json.loads(data, object_pairs_hook=pairs)
-    canonical(value)
-    return value
+    try:
+        text = data.decode("utf-8") if isinstance(data, bytes) else data
+        depth, quoted, escaped = 0, False, False
+        for char in text:
+            if quoted:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == '"':
+                    quoted = False
+            elif char == '"':
+                quoted = True
+            elif char in "[{":
+                depth += 1
+                check(depth <= MAX_JSON_DEPTH, "JSON nesting")
+            elif char in "]}":
+                depth -= 1
+                check(depth >= 0, "invalid JSON")
+        def pairs(values):
+            result = {}
+            for key, value in values:
+                check(key not in result, "duplicate JSON key")
+                result[key] = value
+            return result
+        value = json.loads(text, object_pairs_hook=pairs)
+        canonical(value)
+        return value
+    except (RecursionError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError("invalid JSON") from exc
 
 
 def fields(value, required, optional=()):
@@ -372,16 +394,27 @@ def verify_module_names(artifacts, blobs):
             paths.append((parts, item["id"]))
             suffix = next((s for s in suffixes if parts[-1].endswith(s)), None)
             if suffix is None:
+                check(not parts[-1].endswith((".so", ".pyd")), "unsupported extension platform")
                 continue
             stem = parts[-1][:-len(suffix)]
+            if suffix != ".py":
+                check(stem.isidentifier(), "unsupported extension platform")
             package = stem == "__init__"
             name = tuple(parts[:-1] if package else [*parts[:-1], stem])
             if not name or not all(p.isidentifier() for p in name):
                 continue
-            check(name not in modules, "duplicate import identity")
-            modules[name] = (item["id"], package)
+            kind = "python" if suffix == ".py" else "extension"
+            previous = modules.get(name)
+            if previous:
+                check(previous[0] == item["id"], "cross-owner import identity")
+                check(previous[1] == package, "module package collision")
+                check(kind not in previous[2], "duplicate import identity")
+                previous[2].add(kind)
+            else:
+                modules[name] = (item["id"], package, {kind})
     for parts, owner in paths:
-        for depth in range(1, len(parts)):
+        limit = len(parts) - 1 if parts[-1] == "__init__.py" else len(parts)
+        for depth in range(1, limit):
             module = modules.get(tuple(parts[:depth]))
             if module:
                 check(module[0] == owner, "foreign import namespace")
@@ -613,7 +646,7 @@ def network_filter():
         lib.seccomp_release(context)
 
 
-def sandbox(command, writable, *, env=None, readonly=()):
+def sandbox(command, writable, *, env=None, readonly=(), aliases=()):
     """Deny network and filesystem writes outside the explicitly staged directory."""
     writable = Path(writable).resolve()
     check(writable != Path("/") and writable.is_dir(), "sandbox directory")
@@ -630,6 +663,8 @@ def sandbox(command, writable, *, env=None, readonly=()):
         if Path(path).exists():
             args += ["--ro-bind", path, path]
     args += ["--bind", str(writable), str(writable)]
+    for source, target in aliases:
+        args += ["--ro-bind", str(source), str(target)]
     for path in map(str, readonly):
         args += ["--ro-bind", path, path]
     args += ["--dev", "/dev", "--proc", "/proc",
@@ -698,6 +733,29 @@ def verify_evidence(evidence, manifest, policy_pin, revision):
           "evidence binding")
 
 
+def validate_launcher_path(venv):
+    # Kernel shebang parsing cannot quote whitespace. Bound the path so pip
+    # does not need a shell trampoline whose relocation has different rules.
+    path = os.fsencode(venv / "bin/python")
+    check(not any(chr(c).isspace() for c in path) and len(path) + 3 <= 127,
+          "unsupported launcher path")
+
+
+def relocate_launchers(venv, final_venv, stage):
+    validate_launcher_path(venv)
+    validate_launcher_path(final_venv)
+    for script in (venv / "bin").iterdir():
+        if script.is_file() and not script.is_symlink():
+            data = script.read_bytes()
+            if b"\x00" not in data and os.fsencode(stage) in data:
+                script.write_bytes(data.replace(os.fsencode(stage), os.fsencode(final_venv.parent)))
+    # Run the installed entry point at its final absolute location inside
+    # the network-denied sandbox before making the generation visible.
+    launcher = final_venv / "bin/ansible-galaxy"
+    check((venv / "bin/ansible-galaxy").is_file(), "missing ansible launcher")
+    sandbox([launcher, "--version"], stage, aliases=((venv, final_venv),))
+
+
 def install(root, manifest, policy, approval, signature, policy_pin, destination, venv_dir="venv"):
     """Install a verified bundle into a new immutable generation; never replace an active one."""
     revision = source_revision()
@@ -708,6 +766,7 @@ def install(root, manifest, policy, approval, signature, policy_pin, destination
     safe_path(venv_dir)
     check("/" not in venv_dir and venv_dir != "collections", "venv path")
     destination = Path(destination).absolute()
+    validate_launcher_path(destination / venv_dir)
     parent = safe_directory(destination.parent)
     check(not destination.exists() and not destination.is_symlink(), "destination exists")
     stage = Path(tempfile.mkdtemp(prefix=".ada-stage-", dir=parent))
@@ -762,12 +821,7 @@ def install(root, manifest, policy, approval, signature, policy_pin, destination
                     "inventory": sorted(a["id"] + "@" + a["version"] for a in artifacts)}
         verify_evidence(evidence, manifest, policy_pin, revision)
         (stage / "installation-evidence.json").write_bytes(canonical(evidence))
-        # Virtual environments contain absolute shebangs and activation paths.
-        for script in (venv / "bin").iterdir():
-            if script.is_file() and not script.is_symlink():
-                data = script.read_bytes()
-                if b"\x00" not in data and os.fsencode(stage) in data:
-                    script.write_bytes(data.replace(os.fsencode(stage), os.fsencode(destination)))
+        relocate_launchers(venv, destination / venv_dir, stage)
         check(source_revision() == revision, "source revision changed")
         rename_noreplace(stage, destination)
         return evidence

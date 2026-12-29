@@ -269,6 +269,7 @@ def test_install_boundary(bundle, monkeypatch, case):
         args = list(map(str, command))
         if "venv" in args:
             (Path(args[-1]) / "bin").mkdir(parents=True)
+            (Path(args[-1]) / "bin/ansible-galaxy").write_text("synthetic launcher")
         if "-c" in args:
             return json.dumps({} if case in ("installed", "missing-core") else {"ansible-core": "2.21.3"}).encode()
         if "check" in args and case == "partial":
@@ -451,7 +452,7 @@ def test_compiled_import_collision():
     items = [{"id": "wheel:a", "kind": "wheel"}, {"id": "wheel:b", "kind": "wheel"}]
     blobs = {"wheel:a": payload("namespace/example.py"),
              "wheel:b": payload("namespace/example.abi3.so")}
-    rejects(lambda: ada.verify_module_names(items, blobs), "duplicate import identity", "ADA_IMPORT_IDENTITY")
+    rejects(lambda: ada.verify_module_names(items, blobs), "cross-owner import identity", "ADA_IMPORT_IDENTITY")
 
 
 def test_installed_environment_readonly(tmp_path):

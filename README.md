@@ -74,7 +74,9 @@ HashiCorp Vault is the secret authority. No credential is committed to Git, and 
 # Install controller tooling (Python 3.12+, Ansible, pinned collections)
 python3 -m venv .venv
 .venv/bin/pip install --require-hashes -r requirements.txt
-.venv/bin/ansible-galaxy collection install -r requirements.yml
+# Galaxy acquisition is suspended during the upstream security incident.
+# This command fails closed and explains the approved offline path.
+.venv/bin/python -m tools.ada.incident_guard
 
 # Bootstrap access, baseline packages, operator keys and Vault preflight
 .venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/bootstrap.yml \
@@ -127,7 +129,7 @@ Open Grafana on `<observability-host>` and verify the six IT Operations/SecOps d
 - Operator/controller machine with Python 3.12+ and `venv`.
 - SSH connectivity and sudo access to target hosts.
 - HashiCorp Vault accessible over HTTPS with AppRole credentials (or an out-of-band machine secret).
-- Pinned Python packages and Ansible collections installed from `requirements.txt` and `requirements.yml`.
+- Pinned Python packages and independently approved offline Ansible collections. See [ADA-1](docs/assurance/ada-1.md).
 - An inventory under `inventory/<your-env>/` (see `inventory/README.md`) and hardware/tuning profiles under `profiles/`.
 
 ### 2. Supported Host Profile

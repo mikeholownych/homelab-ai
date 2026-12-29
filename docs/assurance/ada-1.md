@@ -217,3 +217,16 @@ previously unselected upstream versions is an operator-controlled acquisition
 activity and remains suspended during the incident. It is not a network
 resolver. Existing requirements for Python platforms and separate role
 environments must be assessed before a production candidate can be approved.
+
+### Managed acquisition boundary during the Galaxy incident
+
+The managed bootstrap entry point is `python -m tools.ada.incident_guard`.
+It fails closed before acquisition. Make and quality CI invoke it before
+Galaxy, the container harness invokes it before contacting Docker, and both
+container definitions invoke it with networking disabled before any collection
+installation. Direct image builds therefore remain blocked as well. The
+approved offline path uses the verified local bundle, offline/no-deps flags,
+and the network-denied sandbox. Existing cached artifacts receive no approval
+from their presence. The guard cannot prevent an operator from manually
+running a global Galaxy executable outside these managed paths. Restoration
+requires an authorized policy change after upstream security guidance.
