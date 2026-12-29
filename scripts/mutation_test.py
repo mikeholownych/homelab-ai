@@ -3192,6 +3192,18 @@ def bind_response_schema_controls():
             kind + "_response/allOf/1/properties/message_type/const", "default")
     for kind in ("status", "cancel"):
         locations["EC-dispatch-job-" + kind] = (kind + "_response/allOf/1/anyOf", None)
+    locations["EC-response-error"] = ("error_response/unevaluatedProperties", True)
+    locations["EC-response-discovery"] = ("discovery_response/unevaluatedProperties", True)
+    CRITICAL_MUTATIONS["EC-response-discovery"] = {
+        "description": "Close discovery responses to unauthorized fields",
+        "target_file": "schemas/ec1/responses.schema.json",
+        "mutation_type": "replace_exact",
+        "test_command": [sys.executable, "-m", "pytest",
+            "tests/unit/test_ec1_transport_review.py::test_discovery_response_invariant", "-q", "--tb=short"],
+        "invariant_marker": "EC_DISCOVERY_RESPONSE",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
     import copy
     for name, (location, value) in locations.items():
         changed = copy.deepcopy(schema)

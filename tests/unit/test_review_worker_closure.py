@@ -126,4 +126,6 @@ def test_advisory_readiness_invariant(monkeypatch):
     groups = doctor.collect_groups(None)
     readiness = doctor.evaluate_readiness(groups)
     require(readiness["overall"] == doctor.WARN and not readiness["ready"]
+            and len(readiness["advisory_reasons"]) == 3
+            and readiness["summary"] == "enroll with caveats"
             and doctor.evaluate_qualification(groups)["qualified"], "REVIEW_ADVISORY_READINESS")
