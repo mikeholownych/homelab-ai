@@ -567,6 +567,9 @@
             "expires_at"
           ],
           "properties": {
+            "lease_id": false,
+            "lease_epoch": false,
+            "fencing_token": false,
             "message_type": {
               "const": "discover_capabilities_response"
             },

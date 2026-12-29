@@ -109,7 +109,7 @@ quality: lint test syntax check idempotency tuning-idempotency
 # Bounded EPQ-1.0 gate: release integrity, assurance state and the exact
 # targeted test set. Never runs the container/convergence harnesses.
 epq:
-	@bundle=$$(find evidence/releases -mindepth 1 -maxdepth 1 -type d | head -n 1); \
+	@bundle=$$($(VENV_PYTHON) -c 'from scripts.assurance_case import ROOT, latest_manifest; print(latest_manifest(ROOT).parent)') && \
 		test -n "$$bundle" && $(VENV_PYTHON) scripts/release-bundle.py verify-bundle --bundle "$$bundle" && \
 		$(VENV_PYTHON) scripts/release-bundle.py verify-release-pin --bundle "$$bundle"
 	$(VENV_PYTHON) scripts/assurance_case.py validate
@@ -151,7 +151,7 @@ ci-local:
 	$(VENV_PYTHON) observability/tools/build_dashboards.py; \
 	git diff --exit-code; \
 	$(PROMTOOL) check rules observability/prometheus/rules/aihost.rules.yml; \
-	bundle=$$(find evidence/releases -mindepth 1 -maxdepth 1 -type d | head -n 1); \
+	bundle=$$($(VENV_PYTHON) -c 'from scripts.assurance_case import ROOT, latest_manifest; print(latest_manifest(ROOT).parent)'); \
 	test -n "$$bundle"; \
 	$(VENV_PYTHON) scripts/release-bundle.py verify-bundle --bundle "$$bundle"; \
 	$(VENV_PYTHON) scripts/release-bundle.py verify-release-pin --bundle "$$bundle"; \

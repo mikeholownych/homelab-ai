@@ -22,8 +22,10 @@ to the current release manifest digest (see `assurance/EPQ-1.0-tracker.json` and
 
 ## What is signed
 
-`scripts/release-bundle.py build` emits a deterministic bundle under
-`evidence/releases/<release_id>/`:
+`scripts/release-bundle.py build` requires an explicit empty output directory
+outside the published release and trust directories. It creates an unsigned
+bundle for separate signing and publication authorization. Published bundles
+under `evidence/releases/<release_id>/` contain the following files.
 
 | File | Purpose |
 |---|---|

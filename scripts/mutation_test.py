@@ -3114,5 +3114,42 @@ for name, target, old, new, node, marker in [
     }
 
 
+for field, node in [
+    ("lease_id", "lease_id-lease"),
+    ("lease_epoch", "lease_epoch-1"),
+    ("fencing_token", "fencing_token-token"),
+]:
+    CRITICAL_MUTATIONS["EC-discovery-no-" + field] = {
+        "description": "Discovery cannot grant " + field,
+        "target_file": "schemas/ec1/responses.schema.json", "mutation_type": "replace_exact",
+        "mutation_value": {"old": '"' + field + '": false', "new": '"' + field + '": true'},
+        "test_command": [sys.executable, "-m", "pytest",
+            "tests/unit/test_ec1_transport_review.py::test_discovery_no_grant_invariant[" + node + "]", "-q", "--tb=short"],
+        "invariant_marker": "EC_DISCOVERY_NO_GRANT",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation", "expected_exit_code": 1,
+    }
+
+for name, target, old, new, node, marker in [
+    ("EC-timeout-partial-digest", "tools/ec1/transport.py",
+     'except TimeoutError:\n                data = b"".join(chunks)',
+     'except TimeoutError:\n                data = b""',
+     "tests/unit/test_ec1_transport_review.py::test_partial_timeout_digest_invariant", "EC_TIMEOUT_PARTIAL_DIGEST"),
+    ("RELEASE-epq-bound-selection", "Makefile",
+     "@bundle=$$($(VENV_PYTHON) -c 'from scripts.assurance_case import ROOT, latest_manifest; print(latest_manifest(ROOT).parent)')",
+     "@bundle=$$(find evidence/releases -mindepth 1 -maxdepth 1 -type d | head -n 1)",
+     "tests/unit/test_review_documentation.py::test_bound_release_make_targets_invariant", "RELEASE_BOUND_SELECTION"),
+    ("RELEASE-ci-bound-selection", "Makefile",
+     "\n\tbundle=$$($(VENV_PYTHON) -c 'from scripts.assurance_case import ROOT, latest_manifest; print(latest_manifest(ROOT).parent)')",
+     "\n\tbundle=$$(find evidence/releases -mindepth 1 -maxdepth 1 -type d | head -n 1)",
+     "tests/unit/test_review_documentation.py::test_bound_release_make_targets_invariant", "RELEASE_BOUND_SELECTION"),
+]:
+    CRITICAL_MUTATIONS[name] = {
+        "description": marker, "target_file": target, "mutation_type": "replace_exact",
+        "mutation_value": {"old": old, "new": new},
+        "test_command": [sys.executable, "-m", "pytest", node, "-q", "--tb=short"],
+        "invariant_marker": marker, "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
+
 if __name__ == "__main__":
     main()

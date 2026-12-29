@@ -77,6 +77,7 @@ def handler_for(provider, identities, admission_context):
 
         def do_POST(self):
             request, data = None, b""
+            chunks = []
             try:
                 cert = self.connection.getpeercert(binary_form=True)
                 principal = identities.get(hashlib.sha256(cert).hexdigest()) if cert else None
@@ -93,7 +94,6 @@ def handler_for(provider, identities, admission_context):
                 if length > MAX_BODY:
                     raise Denied("request_too_large", 413)
                 deadline = time.monotonic() + REQUEST_TIMEOUT
-                chunks = []
                 remaining = length
                 while remaining:
                     budget = deadline - time.monotonic()
@@ -114,6 +114,7 @@ def handler_for(provider, identities, admission_context):
             except Denied as exc:
                 status, response = exc.status, response_envelope(request, data, exc.status, failure=exc.reason)
             except TimeoutError:
+                data = b"".join(chunks)
                 status, response = 408, response_envelope(request, data, 408, failure="request_timeout")
             except (TypeError, KeyError, ValueError):
                 status, response = 400, response_envelope(request, data, 400, failure="invalid_request")

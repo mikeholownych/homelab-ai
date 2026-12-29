@@ -101,3 +101,46 @@ def test_qualifier_load_preserves_numeric_tokens_invariant(tmp_path):
         require(False, "EC_QUALIFIER_NUMBERS")
     path.write_text('{"n":1e2}')
     require(load(path) == {"n": 100}, "EC_QUALIFIER_NUMBERS")
+
+
+@pytest.mark.parametrize("field,value", [("lease_id", "lease"), ("lease_epoch", 1), ("fencing_token", "token")])
+def test_discovery_no_grant_invariant(field, value):
+    schema = json.loads((ROOT / "schemas/ec1/responses.schema.json").read_text())
+    payload = {"protocol_version": "1.0.0", "message_type": "discover_capabilities_response",
+               "message_id": "m", "timestamp": "2026-12-27T12:00:00Z",
+               "request_digest": "sha256:" + "0" * 64, "status": "completed",
+               "worker_id": "worker", "profiles": ["qualification"], "expires_at": "2026-12-27T13:00:00Z"}
+    require(not Draft202012Validator(schema).is_valid({**payload, field: value}), "EC_DISCOVERY_NO_GRANT")
+
+
+def test_partial_timeout_digest_invariant():
+    from email.message import Message
+    from io import BytesIO
+    from transport import handler_for
+    class Reader:
+        def __init__(self):
+            self.count = 0
+        def read1(self, size):
+            self.count += 1
+            if self.count == 1:
+                return b"{"
+            raise TimeoutError()
+    class Connection:
+        def getpeercert(self, binary_form=False):
+            return b"cert"
+        def settimeout(self, timeout):
+            pass
+    handler = handler_for(None, {hashlib.sha256(b"cert").hexdigest(): "principal"}, {})
+    obj = handler.__new__(handler)
+    obj.connection, obj.path, obj.rfile, obj.wfile = Connection(), "/ec1/submit_job", Reader(), BytesIO()
+    obj.headers = Message()
+    obj.headers["Content-Type"] = "application/json"
+    obj.headers["Content-Length"] = "2"
+    statuses = []
+    obj.send_response = statuses.append
+    obj.send_header = lambda *args: None
+    obj.end_headers = lambda: None
+    obj.do_POST()
+    payload = json.loads(obj.wfile.getvalue())
+    require(statuses == [408] and payload["request_digest"] == "sha256:" + hashlib.sha256(b"{").hexdigest(),
+            "EC_TIMEOUT_PARTIAL_DIGEST")
