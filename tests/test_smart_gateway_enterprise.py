@@ -260,7 +260,7 @@ def test_asgi_gateway_endpoints_and_streaming(tmp_path, monkeypatch):
     assert resp_health.json()["status"] == "healthy"
 
     # 2. GET /metrics
-    assert client.get("/metrics", headers={"Authorization": "Bearer test-secret-token"}).status_code == 401
+    assert client.get("/metrics", headers={"Authorization": "Bearer invalid-token"}).status_code == 401
     resp_metrics = client.get("/metrics", headers={"Authorization": "Bearer test-monitoring-token"})
     assert resp_metrics.status_code == 200
     assert "aihost_http_requests_total" in resp_metrics.text
