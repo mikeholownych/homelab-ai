@@ -162,13 +162,45 @@ def test_network_namespace(tmp_path):
         server.bind(("127.0.0.1", 0))
         server.listen(1)
         port = server.getsockname()[1]
+        with socket.create_connection(("127.0.0.1", port), 1) as client:
+            accepted, _ = server.accept()
+            accepted.close()
+        code = f"""
+import errno, socket
+try:
+    with socket.create_connection(('127.0.0.1', {port}), 1):
+        print('CONNECTED')
+except OSError as exc:
+    if exc.errno != errno.EPERM:
+        raise
+    print('DENIED')
+"""
+        output = ada.sandbox(["/usr/bin/python3", "-I", "-c", code], tmp_path)
+        require(output.strip() == b"DENIED", "ADA_NETWORK")
+
+
+def test_stdin_isolation(tmp_path):
+    import subprocess
+    import sys
+    left, right = socket.socketpair()
+    try:
+        code = """
+import sys
+from tools.ada.assurance import sandbox
+sandbox(['/usr/bin/python3', '-I', '-c', 'import os; os.write(0, b"leak")'], sys.argv[1])
+"""
+        result = subprocess.run([sys.executable, "-c", code, str(tmp_path)], stdin=left,
+                                capture_output=True, timeout=20, cwd=ada.ROOT)
+        assert result.returncode == 0, result.stderr
+        right.settimeout(0.2)
         try:
-            ada.sandbox(["/usr/bin/python3", "-I", "-c",
-                         f"import socket; socket.create_connection(('127.0.0.1',{port}),1)"], tmp_path)
-        except ValueError as exc:
-            assert "sandbox command failed" in str(exc)
-        else:
-            require(False, "ADA_NETWORK")
+            received = right.recv(16)
+        except TimeoutError:
+            received = b""
+        require(not received, "ADA_STDIN_ISOLATION")
+    finally:
+        left.close()
+        right.close()
 
 
 def test_cas_integrity(bundle):

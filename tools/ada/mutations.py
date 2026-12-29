@@ -22,7 +22,7 @@ def register(registry):
         ("16", 'all(p not in ("", ".", "..") for p in parts)', 'all(p not in ("", ".") for p in parts)', "verifier_boundary[path]", "PATH"),
         ("17", 'check(not member.issym(), "unsafe archive symlink")', 'pass', "verifier_boundary[symlink]", "SYMLINK"),
         ("18", 'check(len(folded) < MAX_MEMBERS and path.casefold() not in folded, "archive duplicate or count")', 'check(path.casefold() not in folded, "archive duplicate or count")', "verifier_boundary[count]", "COUNT"),
-        ("19", '"--unshare-all"', '"--unshare-all", "--share-net"', "network_namespace", "NETWORK"),
+        ("19", 'check(lib.seccomp_rule_add(context, 0x00050001, number, 0) == 0,', 'check(True or lib.seccomp_rule_add(context, 0x00050001, number, 0) == 0,', "network_namespace", "NETWORK"),
         ("20", '"ANSIBLE_COLLECTIONS_SCAN_SYS_PATH": "false",', '"ANSIBLE_COLLECTIONS_SCAN_SYS_PATH": "true",', "ambient_collection_shadow", "AMBIENT_SHADOW"),
         ("21", 'sandbox_installed([python, "-I", "-B", "-m", "pip", "--isolated", "check"], stage, venv)', 'rename_noreplace(stage, destination)\n        sandbox_installed([python, "-I", "-B", "-m", "pip", "--isolated", "check"], stage, venv)', "install_boundary[partial]", "PARTIAL_PUBLICATION"),
         ("22", 'data = artifact_bytes(source, item)', 'data = bounded_read(source, item["size"])', "cas_integrity", "CAS_DIGEST"),
@@ -46,6 +46,7 @@ def register(registry):
         ("40", 'check(name not in modules, "duplicate import identity")', 'pass', "compiled_import_collision", "IMPORT_IDENTITY"),
         ("41", 'return sandbox(command, stage, env=env, readonly=(venv,))', 'return sandbox(command, stage, env=env)', "installed_environment_readonly", "VENV_READONLY"),
         ("42", '"/etc/group", str(runtime_prefix))', '"/etc/group")', "runtime_prefix_available", "RUNTIME_PREFIX"),
+        ("43", 'stdin=subprocess.DEVNULL, pass_fds=(fd,)', 'stdin=None, pass_fds=(fd,)', "stdin_isolation", "STDIN_ISOLATION"),
     ]
     for number, old, new, node, invariant in cases:
         identity = "ADA-M" + number

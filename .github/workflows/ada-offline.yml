@@ -32,7 +32,8 @@ jobs:
           sudo apt-get "${apt_options[@]}" update
           sudo apt-get "${apt_options[@]}" install -y bubblewrap
           dpkg-query -W bubblewrap
-          /usr/bin/bwrap --unshare-all --ro-bind /usr /usr --ro-bind /lib /lib \
+          /usr/bin/bwrap --unshare-user --unshare-pid --unshare-ipc --unshare-uts \
+            --ro-bind /usr /usr --ro-bind /lib /lib \
             --ro-bind /lib64 /lib64 --proc /proc --dev /dev -- /usr/bin/true
       - name: Prepare locked controller test tools
         run: |

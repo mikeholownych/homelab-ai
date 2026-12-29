@@ -13,7 +13,7 @@ been authorized.
 | E. Publisher authenticity | PARTIALLY VERIFIED | Synthetic signature and trusted-key tests; real publisher trust is not established. |
 | F. Promotion authorization | BLOCKED | Owner must initialize the independently controlled policy pin and approval authority. |
 | G. Safe artifact handling | VERIFIED | Synthetic archive, path, link and resource-limit tests. |
-| H. Network-denied installation | VERIFIED | Local Bubblewrap namespace and synthetic offline installation tests. Hosted execution remains a separate gate. |
+| H. Network-denied installation | VERIFIED | Local Bubblewrap/seccomp network denial and synthetic offline installation tests. Hosted execution remains a separate gate. |
 | I. Installed state | PARTIALLY VERIFIED | Synthetic wheel and collection verification; real complete platform bundle remains unqualified. |
 | J. Revocation and quarantine | PARTIALLY VERIFIED | Synthetic policy revocation and restoration checks; current-pin distribution requires an owner-controlled service or process. |
 | K. Backup and restore | PARTIALLY VERIFIED | Synthetic restoration rechecks authorization; production backup custody and recovery drill remain unqualified. |

@@ -5,6 +5,7 @@ import base64
 import configparser
 import csv
 import ctypes
+import ctypes.util
 import gzip
 import hashlib
 from importlib.machinery import EXTENSION_SUFFIXES
@@ -578,6 +579,40 @@ def publish(store, source, item):
         os.unlink(temp)
 
 
+def network_filter():
+    """Export a kernel seccomp filter denying socket and alternate I/O creation."""
+    library = ctypes.util.find_library("seccomp")
+    check(library is not None, "network seccomp unavailable")
+    lib = ctypes.CDLL(library, use_errno=True)
+    lib.seccomp_init.argtypes = [ctypes.c_uint32]
+    lib.seccomp_init.restype = ctypes.c_void_p
+    lib.seccomp_syscall_resolve_name.argtypes = [ctypes.c_char_p]
+    lib.seccomp_syscall_resolve_name.restype = ctypes.c_int
+    lib.seccomp_rule_add.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_uint]
+    lib.seccomp_export_bpf.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    lib.seccomp_release.argtypes = [ctypes.c_void_p]
+    context = lib.seccomp_init(0x7FFF0000)  # SCMP_ACT_ALLOW
+    check(context, "network seccomp initialization")
+    stream = tempfile.TemporaryFile()
+    try:
+        for name in ("socket", "socketpair", "connect", "sendto", "sendmsg", "sendmmsg",
+                     "socketcall", "io_uring_setup", "io_uring_enter", "io_uring_register", "pidfd_getfd"):
+            number = lib.seccomp_syscall_resolve_name(name.encode())
+            if number < 0:
+                check(name not in ("socket", "connect", "io_uring_setup"), "missing seccomp syscall")
+                continue
+            check(lib.seccomp_rule_add(context, 0x00050001, number, 0) == 0,
+                  "network seccomp rule")  # SCMP_ACT_ERRNO(EPERM)
+        check(lib.seccomp_export_bpf(context, stream.fileno()) == 0, "network seccomp export")
+        stream.seek(0)
+        return stream
+    except BaseException:
+        stream.close()
+        raise
+    finally:
+        lib.seccomp_release(context)
+
+
 def sandbox(command, writable, *, env=None, readonly=()):
     """Deny network and filesystem writes outside the explicitly staged directory."""
     writable = Path(writable).resolve()
@@ -587,7 +622,7 @@ def sandbox(command, writable, *, env=None, readonly=()):
                "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
     if env:
         environ.update(env)
-    args = ["/usr/bin/bwrap", "--unshare-all", "--die-with-parent", "--new-session"]
+    args = ["/usr/bin/bwrap", "--unshare-all", "--share-net", "--die-with-parent", "--new-session"]
     runtime_prefix = Path(sys.base_prefix).resolve()
     check(runtime_prefix != Path("/"), "unsafe runtime prefix")
     for path in ("/usr", "/bin", "/lib", "/lib64", "/etc/ld.so.cache",
@@ -602,8 +637,11 @@ def sandbox(command, writable, *, env=None, readonly=()):
     for key, value in environ.items():
         args += ["--setenv", key, value]
     try:
-        result = subprocess.run([*args, "--", *map(str, command)], capture_output=True,
-                                timeout=600, check=False)
+        with network_filter() as filter_file:
+            fd = filter_file.fileno()
+            result = subprocess.run([*args, "--seccomp", str(fd), "--", *map(str, command)],
+                                    stdin=subprocess.DEVNULL, pass_fds=(fd,), capture_output=True,
+                                    timeout=600, check=False)
     except (OSError, subprocess.SubprocessError) as exc:
         raise ValueError("sandbox unavailable or interrupted") from exc
     check(result.returncode == 0, "sandbox command failed: " + result.stderr.decode(errors="replace")[-1500:])

@@ -39,7 +39,7 @@ provisioned by this change.
 * The Makefile, quality and fast-gate workflows, baseline Dockerfiles and
   role tasks are acquisition boundaries. CI also obtains Actions, runner
   images, Ubuntu packages and Prometheus. Container base images, OS packages,
-  system libraries, kernel namespaces, OpenSSL, Git, Python/ensurepip and
+  system libraries, kernel namespaces, libseccomp, OpenSSL, Git, Python/ensurepip and
   Bubblewrap require independently qualified images. ADA does not establish
   their provenance or promise air-gapped checkout or runner provisioning.
 * The production lock, approved inventory and trusted artifact bytes are
@@ -93,7 +93,7 @@ backup alone.
 | Replacement, poisoned cache, replay | Byte lengths and SHA-256, immutable content-addressed publication, current policy and revocation. External pin freshness is essential. |
 | Malicious manifest or signer | Independent policy pin and Ed25519 approval; untrusted embedded keys cannot authorize. Compromised approval authority requires revocation and independent recovery. |
 | Traversal, links, special files, bombs | Bounded archive inspection, safe paths, type and member limits, metadata checks before installation. Wheels and collections still contain executable code requiring review. |
-| Shadowing, hidden network acquisition | Isolated staging, explicit collection path, system path scanning disabled, hash-locked local pip and Bubblewrap network namespace. |
+| Shadowing, hidden network acquisition | Isolated staging, explicit collection path, system path scanning disabled, hash-locked local pip and Bubblewrap sandbox and kernel seccomp socket denial. |
 | TOCTOU, concurrent promotion, interruption | Verify bytes before atomic publication, no replacement of existing identities, new generation published only after verification. Controller-owned directories and OS integrity remain prerequisites. |
 | Evidence fabrication, compromised CI | Revision-bound evidence and independently pinned policy; evidence is not release authorization. Protect workflows, tooling, authority pins and approvals with externally enforced review. |
 | Backup of revoked bytes | Historical retention is separate from eligibility; restoration rechecks current policy. |
@@ -103,7 +103,7 @@ backup alone.
 Use `python -m tools.ada verify`, `install`, `publish`, `restore` or
 `sbom` with explicit paths and the independently obtained `--policy-pin`.
 See `python -m tools.ada --help`. Supply a new destination on the same
-filesystem for atomic installation. Installation requires Linux Bubblewrap
+filesystem for atomic installation. Installation requires Linux Bubblewrap, libseccomp
 and user namespaces, a qualified Python interpreter with jsonschema and
 packaging, OpenSSL and Git. Run from a clean committed tree. The installer
 never selects an existing environment as active. Operators select a verified
