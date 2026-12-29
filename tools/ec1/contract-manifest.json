@@ -2,7 +2,7 @@
   "format": "EC-1-byte-inventory-v2",
   "protocol_version": "1.0.0",
   "digest_algorithm": "sha256",
-  "provider_source_commit": "d3d1f76eb782ba6945ff3acb4dd35efe5205fe21",
+  "provider_source_commit": "7751da298a51c331d2668bf54cb2ddd774d7b66f",
   "files": [
     {
       "path": "docs/adr/001-ec1-transport-https.md",
@@ -26,18 +26,18 @@
     },
     {
       "path": "docs/adr/005-ec1-lease-duration.md",
-      "bytes": 4326,
-      "sha256": "c18560d71c484b5d87e06ac1ea444063d7e2016e9f2c3b59a23d6729e9336c96"
+      "bytes": 4386,
+      "sha256": "7be7c1660a5b45d642f5c0e6894d7c714124b91aae51e4dd88bff835ba2f55ef"
     },
     {
       "path": "docs/specs/ec-1-canonical-encoding.md",
-      "bytes": 2388,
-      "sha256": "18b49a223e18cd49617262c38f8019245d7b225974722ffa9dc010c10641af7e"
+      "bytes": 2399,
+      "sha256": "c8f0a375f89dcde799509d7c3717184f2b9f2245393d82585752f8a3cae0593b"
     },
     {
       "path": "docs/specs/ec-1-protocol.md",
-      "bytes": 9987,
-      "sha256": "a3c69aadaa47999d95ce143dd47579bff51ddc4d5cb14de65411a7eb9c994992"
+      "bytes": 10011,
+      "sha256": "c44bc8250aa30fd408b251ead6b34e454e51c0ea280e625d833d4a208e8fd909"
     },
     {
       "path": "schemas/ec1/artifact-receipt.schema.json",
@@ -76,8 +76,8 @@
     },
     {
       "path": "schemas/ec1/fixtures/cancel_race.json",
-      "bytes": 1817,
-      "sha256": "99e3a05335a97a1b3752cc4ef08a89402a8db0457754f6c9d83e4de69fe9092c"
+      "bytes": 1785,
+      "sha256": "d87000ae3f12652b327cb0dbc1c723bb17657f40b935e4124f53341a30817e1e"
     },
     {
       "path": "schemas/ec1/fixtures/changed_key_payload.json",
@@ -156,8 +156,8 @@
     },
     {
       "path": "schemas/ec1/responses.schema.json",
-      "bytes": 11461,
-      "sha256": "f16b3a5cb8ae870db7f64d33ebc1ea6930492ca44cc18e8f740d11468d88fb32"
+      "bytes": 11956,
+      "sha256": "c1cb7788c129300aedb2b8751833dc269314329984e60acf13b60e62dbd52b18"
     },
     {
       "path": "schemas/ec1/submit-job.schema.json",
@@ -166,13 +166,13 @@
     },
     {
       "path": "tools/ec1/canonical.py",
-      "bytes": 2568,
-      "sha256": "51da9be006333b3e59dd1b8dcfe9a24cadee41d48e8fa5e51f4791766686e149"
+      "bytes": 2581,
+      "sha256": "d861418b14a19675363aed73e5a1778a3af8d4e52228f1286ebcc220022e944b"
     },
     {
       "path": "tools/ec1/canonical.ts",
-      "bytes": 2512,
-      "sha256": "40184c90b9e5b9aa8b2c38f2af17ee83544e1d87f8e38997921f13726ae5fab5"
+      "bytes": 2524,
+      "sha256": "3d77d240bf4439eaecb59cc059703b15ed3576b246d9f517d5696799847251a7"
     },
     {
       "path": "tools/ec1/contract-manifest.schema.json",
@@ -206,8 +206,8 @@
     },
     {
       "path": "tools/ec1/provider.py",
-      "bytes": 19610,
-      "sha256": "3ceca30ecf42bdb2e46114123568ac904bb102b975478684c4d9c50c6a1e5be0"
+      "bytes": 19670,
+      "sha256": "23c9b048b8b847663141b6f319df38e6b75bbe8d2635567a5a0b7e72f4b4ccd2"
     },
     {
       "path": "tools/ec1/qualify.py",
@@ -216,8 +216,8 @@
     },
     {
       "path": "tools/ec1/receipt-vector.json",
-      "bytes": 2683,
-      "sha256": "3a5894c7a319f3fb87b23a93cb568ef498be5741c35da0c290391b85f287db0e"
+      "bytes": 2752,
+      "sha256": "5cfd47fe48d6e14fe9106f1839b05391d5b5d8060ea305985b30882b622510c0"
     },
     {
       "path": "tools/ec1/rules.py",
@@ -226,8 +226,8 @@
     },
     {
       "path": "tools/ec1/scenarios.py",
-      "bytes": 8141,
-      "sha256": "3d1e122bef957cb9cfc304648bb3714995ceba481afce2506f0a6c6a2e9a2f3b"
+      "bytes": 8150,
+      "sha256": "37ff4499be03f0118c4515ea61adbabec420002c1242e85856b965af9b2c7c22"
     },
     {
       "path": "tools/ec1/transport.py",
@@ -335,5 +335,5 @@
     "docs/adr/004-ec1-event-retention.md",
     "docs/adr/005-ec1-lease-duration.md"
   ],
-  "digest": "sha256:cc81634f6cc412a19977dd3f3c9740a96eabc668985e9f781bb9b2711f3e92fb"
+  "digest": "sha256:4ff357cf37eb460ef71952d7c87e109cd43bddd4c1505e213247131f21df9b5b"
 }
