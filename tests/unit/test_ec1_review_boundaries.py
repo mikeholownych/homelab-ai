@@ -83,8 +83,9 @@ def test_response_dispatch_invariant(kind, wire_type):
 
 
 @pytest.mark.parametrize("side", ["request", "response"])
-@pytest.mark.parametrize("field,limit", [("artifact_id", 256), ("transfer_token", 4096)])
-def test_artifact_reference_bounds_invariant(side, field, limit):
+@pytest.mark.parametrize("field", ["artifact_id", "transfer_token"])
+def test_artifact_reference_bounds_invariant(side, field):
+    limit = {"artifact_id": 256, "transfer_token": 4096}[field]
     name = "artifact-receipt" if side == "request" else "responses"
     schema = json.loads((ROOT / f"schemas/ec1/{name}.schema.json").read_text())
     definition = (schema["$defs"]["fetch_artifact"] if side == "request"
