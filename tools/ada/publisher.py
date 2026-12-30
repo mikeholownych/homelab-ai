@@ -35,7 +35,7 @@ def verify_publish(
     check((publisher["kind"], publisher["repository"], publisher["workflow"])
           == ("GitHub", repo, workflow), "publisher mismatch")
     attestation, = bundle["attestations"]
-    check(attestation["version"] == 1, "attestation version")
+    check(type(attestation["version"]) is int and attestation["version"] == 1, "attestation version")
     material = attestation["verification_material"]
     entry, = material["transparency_entries"]
     check(bool(entry.get("inclusionProof")), "missing inclusion proof")

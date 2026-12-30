@@ -10,7 +10,7 @@ from tools.ada.invariants import require
 
 @pytest.mark.parametrize("case", [
     "ROOT", "DIGEST", "PUBLISHER", "PROOF", "IDENTITY", "LOG", "PREDICATE", "SUBJECT",
-    "SIGNATURE", "VALID",
+    "SIGNATURE", "VERSION", "VALID",
 ])
 def test_attestation_boundary(monkeypatch, case):
     identity = "https://github.com/example/pkg/.github/workflows/publish.yml@refs/tags/v1"
@@ -32,6 +32,8 @@ def test_attestation_boundary(monkeypatch, case):
                  "subject": [{"name": filename, "digest": {"sha256": sha}}]}
     result = {"signature": {"certificate": cert}, "verifiedTimestamps": [{"type": "Tlog"}],
               "statement": statement}
+    if case == "VERSION":
+        bundle["attestations"][0]["version"] = True
     if case == "PUBLISHER":
         bundle["publisher"]["workflow"] = "other.yml"
     if case == "PROOF":
@@ -49,12 +51,25 @@ def test_attestation_boundary(monkeypatch, case):
         assert args[:3] == ["gh", "attestation", "verify"]
         assert args[args.index("--cert-identity") + 1] == identity
         assert args[args.index("--custom-trusted-root") + 1] == "roots.jsonl"
-        if case == "SIGNATURE" and kwargs["check"]:
-            raise subprocess.CalledProcessError(1, args)
-        return subprocess.CompletedProcess(args, 0, json.dumps([{"verificationResult": result}]))
+        tmp = kwargs["cwd"]
+        assert (tmp / "artifact").read_bytes() == b"wheel" or case == "DIGEST"
+        assert (tmp / "roots.jsonl").read_bytes() == b"{}\n"
+        actual = json.loads((tmp / "bundle.json").read_bytes())
+        assert actual["dsseEnvelope"] == {
+            "payload": "fixture", "payloadType": "application/vnd.in-toto+json",
+            "signatures": [{"sig": "fixture"}],
+        }
+        assert actual["verificationMaterial"]["certificate"] == {"rawBytes": "fixture"}
+        # Even plausible stdout cannot override a non-zero verifier exit.
+        completed = subprocess.CompletedProcess(
+            args, int(case == "SIGNATURE"), json.dumps([{"verificationResult": result}])
+        )
+        if kwargs["check"]:
+            completed.check_returncode()
+        return completed
 
     monkeypatch.setattr(subprocess, "run", verifier)
-    errors = {"ROOT": "root pin", "DIGEST": "artifact digest", "PUBLISHER": "publisher mismatch",
+    errors = {"VERSION": "attestation version", "ROOT": "root pin", "DIGEST": "artifact digest", "PUBLISHER": "publisher mismatch",
               "PROOF": "missing inclusion proof", "IDENTITY": "certificate identity",
               "LOG": "log time", "PREDICATE": "predicate", "SUBJECT": "subject mismatch"}
     try:
