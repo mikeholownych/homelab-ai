@@ -30,7 +30,10 @@ def verify_publish(
     )
     check(match is not None, "expected signer")
     repo, workflow = match.groups()
-    bundle, = decode(provenance)["attestation_bundles"]
+    document = decode(provenance)
+    version = document.get("version")
+    check(type(version) is int and version == 1, "provenance version")
+    bundle, = document["attestation_bundles"]
     publisher = bundle["publisher"]
     check((publisher["kind"], publisher["repository"], publisher["workflow"])
           == ("GitHub", repo, workflow), "publisher mismatch")
@@ -57,12 +60,15 @@ def verify_publish(
         (tmp / "bundle.json").write_text(json.dumps(sigstore))
         (tmp / "roots.jsonl").write_text(json.dumps(decode(root)) + "\n")
         result = subprocess.run(
-            ["gh", "attestation", "verify", "artifact", "--bundle", "bundle.json",
+            ["/usr/bin/gh", "attestation", "verify", "artifact", "--bundle", "bundle.json",
              "--custom-trusted-root", "roots.jsonl", "--repo", repo, "--format", "json",
              "--cert-identity", identity, "--cert-oidc-issuer", ISSUER,
              "--predicate-type", PREDICATE],
             cwd=tmp, capture_output=True, timeout=20, check=True,
             stdin=subprocess.DEVNULL,
+            env={"HOME": directory, "GH_CONFIG_DIR": str(tmp / "config"),
+                 "PATH": "/usr/bin:/bin", "GH_PROMPT_DISABLED": "1",
+                 "GH_NO_UPDATE_NOTIFIER": "1"},
         )
     record, = json.loads(result.stdout)
     verified = record["verificationResult"]

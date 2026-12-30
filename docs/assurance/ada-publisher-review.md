@@ -7,7 +7,11 @@ authority. Existing EPQ records and the Galaxy guard remain unchanged.
 
 ## Verify one wheel
 
-Use a qualified GitHub CLI (tested with 2.108.0), Python 3.12 and packaging.
+Use Python 3.12 and packaging. Independently qualify the system-managed
+`/usr/bin/gh` binary (tested with 2.108.0) and record its digest before use.
+Run in a network-denied environment. The adapter supplies a temporary home,
+an empty configuration location and a fixed environment without caller tokens.
+Require integer version 1 on both provenance and attestation objects.
 Supply the official wheel filename even if the local copy was renamed.
 Obtain the exact GitHub workflow URI including its ref from an independent
 review of the publisher, repository and release workflow. Pin the root through
@@ -50,7 +54,7 @@ Run each targeted file separately with the existing qualification environment.
 .venv/bin/python -m pytest tests/unit/test_mutation_classifier.py -q --tb=short
 ```
 
-ADA-M78 through ADA-M86 exercise the adapter boundaries. The mock tests cover
+ADA-M78 through ADA-M91 exercise the adapter boundaries. The mock tests cover
 argument construction, subject policy and failure propagation. Independently
 run a real signed wheel through the adapter before crediting cryptographic
 verification. Check refusal with a damaged signature, missing log proof,

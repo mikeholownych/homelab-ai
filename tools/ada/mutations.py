@@ -332,6 +332,11 @@ def register(registry):
         ("PREDICATE", 'statement["predicateType"] == PREDICATE', "True"),
         ("SUBJECT", 'statement["subject"] == [{"name": filename, "digest": {"sha256": sha256}}]', "True"),
         ("SIGNATURE", "timeout=20, check=True", "timeout=20, check=False"),
+        ("OUTER", "type(version) is int and version == 1", "True"),
+        ("BOOLEAN", "type(version) is int and version == 1", "version == 1"),
+        ("SAN", 'cert["subjectAlternativeName"] == identity', "True"),
+        ("EXECUTABLE", '"/usr/bin/gh"', '"gh"'),
+        ("ENVIRONMENT", "env={", "env=None and {"),
     ], start=78):
         marker = "ADA_PUBLISH_" + case
         registry[f"ADA-M{number}"] = {

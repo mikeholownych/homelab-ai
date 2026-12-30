@@ -265,17 +265,17 @@ def test_ada_exact_mutation_targets_apply_invariant():
                     "ADA_EXACT_MUTATION_TARGET")
 
 
-@pytest.mark.parametrize("missing", ["ADA-M01", "ADA-M51", "ADA-M77", "ADA-M86", None])
+@pytest.mark.parametrize("missing", ["ADA-M01", "ADA-M51", "ADA-M77", "ADA-M86", "ADA-M91", None])
 def test_adapter_requires_complete_registry(tmp_path, monkeypatch, missing):
     from tools.ada import qualify_mutations
 
-    registry = {f"ADA-M{i:02d}": {} for i in range(1, 87)}
+    registry = {f"ADA-M{i:02d}": {} for i in range(1, 92)}
     if missing:
         del registry[missing]
 
     def run():
         assert missing is None, "incomplete registry reached the mutation runner"
-        return {"mutations_killed": 86, "total_mutations": 86, "all_killed": True}
+        return {"mutations_killed": 91, "total_mutations": 91, "all_killed": True}
 
     harness = SimpleNamespace(CRITICAL_MUTATIONS=registry, run_all_mutations=run)
     monkeypatch.setitem(sys.modules, "scripts.mutation_test", harness)
