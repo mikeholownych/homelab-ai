@@ -414,10 +414,10 @@ def test_invariant_attribution_rejects_collisions_and_other_phases():
 
 def test_required_ada_registry_invariant():
     from scripts.mutation_test import validate_ada_registry
-    registry = {f"ADA-M{i:02d}": {} for i in range(1, 78)}
+    registry = {f"ADA-M{i:02d}": {} for i in range(1, 87)}
     validate_ada_registry(registry, {})
     for missing, existing in (("ADA-M61", {}), ("ADA-M62", {}), ("ADA-M63", {}), ("ADA-M64", {}),
-                              ("ADA-M65", {}), ("ADA-M66", {}), ("ADA-M67", {}), ("ADA-M68", {}), ("ADA-M69", {}), ("ADA-M70", {}), ("ADA-M71", {}), ("ADA-M72", {}), ("ADA-M73", {}), ("ADA-M74", {}), ("ADA-M75", {}), ("ADA-M76", {}), ("ADA-M77", {}), (None, {"ADA-M01": {}})):
+                              ("ADA-M65", {}), ("ADA-M66", {}), ("ADA-M67", {}), ("ADA-M68", {}), ("ADA-M69", {}), ("ADA-M70", {}), ("ADA-M71", {}), ("ADA-M72", {}), ("ADA-M73", {}), ("ADA-M74", {}), ("ADA-M75", {}), ("ADA-M76", {}), ("ADA-M77", {}), ("ADA-M86", {}), (None, {"ADA-M01": {}})):
         candidate = dict(registry)
         if missing:
             del candidate[missing]

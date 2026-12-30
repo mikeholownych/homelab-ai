@@ -321,3 +321,28 @@ def register(registry):
             "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
             "expected_exit_code": 1,
         }
+
+    for number, (case, old, new) in enumerate([
+        ("ROOT", "digest(root) == root_sha256", "True"),
+        ("DIGEST", "digest(wheel) == sha256", "True"),
+        ("PUBLISHER", 'publisher["workflow"]', "workflow"),
+        ("PROOF", 'bool(entry.get("inclusionProof"))', "True"),
+        ("IDENTITY", 'cert["issuer"] == ISSUER', "True"),
+        ("LOG", 'any(t["type"] == "Tlog" for t in verified["verifiedTimestamps"])', "True"),
+        ("PREDICATE", 'statement["predicateType"] == PREDICATE', "True"),
+        ("SUBJECT", 'statement["subject"] == [{"name": filename, "digest": {"sha256": sha256}}]', "True"),
+        ("SIGNATURE", "timeout=20, check=True", "timeout=20, check=False"),
+    ], start=78):
+        marker = "ADA_PUBLISH_" + case
+        registry[f"ADA-M{number}"] = {
+            "description": marker,
+            "target_file": "tools/ada/publisher.py",
+            "mutation_type": "replace_exact",
+            "mutation_value": {"old": old, "new": new},
+            "test_command": [sys.executable, "-m", "pytest",
+                f"tests/unit/test_ada_publisher.py::test_attestation_boundary[{case}]",
+                "-q", "--tb=short"],
+            "invariant_marker": marker,
+            "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+            "expected_exit_code": 1,
+        }
