@@ -146,12 +146,12 @@
       "sha256": "343522c13387b08bdb721bf57ccccdce1b075e6e0c45f95878aa4a361fb47b26"
     },
     {
-      "collected_at": "2026-12-30T04:36:41Z",
-      "collector": "local-source-requalification-5baf7b5fde6e",
+      "collected_at": "2026-12-30T04:55:11Z",
+      "collector": "local-source-requalification-d7e31566bfa7",
       "evidence_id": "EPQ-10-E18",
       "path": ".github/workflows/fast-gate.yml",
       "scope": "ci",
-      "sha256": "d325550a91f0ea73f697e525d560994fb827d7c8f0bceab7e4fb2fa9396c7cf4"
+      "sha256": "42e4b54eac14fc6739e8da2df58a401bc07e985769af2ddb66a18ec0680d724f"
     },
     {
       "collected_at": "2026-12-28T14:34:01Z",
@@ -184,16 +184,24 @@
       "path": "assurance/evidence/epq-local-source-5baf7b5fde6e.json",
       "scope": "local-test",
       "sha256": "6b064527b12197a5438d77682db2d0f44ab45162918f5907114e699b184c9013"
+    },
+    {
+      "collected_at": "2026-12-30T04:55:11Z",
+      "collector": "local-source-requalification-d7e31566bfa7",
+      "evidence_id": "EPQ-10-LOCAL-d7e31566bfa7",
+      "path": "assurance/evidence/epq-local-source-d7e31566bfa7.json",
+      "scope": "local-test",
+      "sha256": "bd789ee5376564b6b2440bf16a6974185f8499556ebd554f35fd33f4e0871910"
     }
   ],
-  "evidence_digest": "aef8d8c57627c3dcc2f5b610bb72bc5e293b5761d19e5b720edc94421732a413",
+  "evidence_digest": "e56819621d0ccf30235314502e943314481c845a2d98c43a5f4fb1c292cc7b47",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: independent observability review; live telemetry evidence\nDashboard, scheduling and Prometheus checks passed offline. Live telemetry remains unqualified.\nLocal source bindings refreshed; release authorization remains blocked.\nSource references updated after integrating #68. Release qualification remains pending.",
-  "previous_record_digest": "8cfd3a5f8c1b8a19d61316278d193142e44a6c74d842ca94001b7abe18429f50",
+  "notes": "BLOCKERS: independent observability review; live telemetry evidence\nDashboard, scheduling and Prometheus checks passed offline. Live telemetry remains unqualified.\nLocal source bindings refreshed; release authorization remains blocked.\nSource references updated after integrating #68. Release qualification remains pending.\nSource references updated after preparing the isolated mutation runner. Release qualification remains pending.",
+  "previous_record_digest": "6729b08224b8825f1574fab84c1a703467d9c5eb74ba6df932225fc6d5829efa",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
@@ -263,11 +271,11 @@
   "schema_version": "1.0.0",
   "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-30T04:36:41Z",
+    "executed_at": "2026-12-30T04:55:11Z",
     "exit_code": 0,
     "independent": false,
-    "verification_digest": "e22be2f3211e6e4207b6203cf8affbc95e0c560bde09b5e69b0d66c68f2a349b",
-    "verifier": "Local source checks only. See assurance/evidence/epq-local-source-5baf7b5fde6e.json"
+    "verification_digest": "16adcf8e2490321752e4c13409f7d9453af2c08f796749cb95dcd9f584138823",
+    "verifier": "Local source checks only. See assurance/evidence/epq-local-source-d7e31566bfa7.json"
   },
   "work_package": "EPQ-10"
 }
