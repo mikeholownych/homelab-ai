@@ -207,6 +207,20 @@ def test_provider_session_invariant(setup_provider):
         require(False, "EC_PROVIDER_SESSION")
 
 
+def test_restart_uses_declared_status_query():
+    from scenarios import execute
+
+    fixture = json.loads((ROOT / "schemas/ec1/fixtures/worker_restart_mid_job.json").read_text())
+    step = fixture["operation_sequence"][0]
+    assert execute(fixture) == step["expected_response"]
+    query = step["request"]
+    query["job_id"] = "another-job"
+    query["request_digest"] = request_digest(query)
+    assert execute(fixture) == {
+        "status": "rejected", "failure_class": "unauthorized_request", "http_status": 403,
+    }
+
+
 def test_fixture_expected_outcomes_are_enforced():
     from scenarios import qualify_scenarios
     fixture = json.loads((ROOT / "schemas/ec1/fixtures/expired_lease.json").read_text())

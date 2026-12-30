@@ -131,7 +131,9 @@ def _run_playbook(
                 subprocess.run(cleanup, check=True, timeout=30)
 
 
-def _doctor_playbook(check_mode: bool = False, host_list: str = "localhost") -> str:
+def _doctor_playbook(
+    check_mode: bool = False, host_list: str = "localhost", *, protected_group: str | None = None,
+) -> str:
     """Build a minimal playbook that includes the agent_worker role."""
     lines = [
         "---",
@@ -140,6 +142,15 @@ def _doctor_playbook(check_mode: bool = False, host_list: str = "localhost") -> 
         "  gather_facts: true",
         "  become: true",
     ]
+    if protected_group:
+        lines.extend([
+            "  pre_tasks:",
+            "    - name: Verify the protected worker fixture",
+            "      ansible.builtin.assert:",
+            "        that:",
+            "          - \"'agent_execution' in group_names\"",
+            f"          - \"'{protected_group}' in group_names\"",
+        ])
     lines.append("  tasks:")
     lines.append("    - name: Include agent_worker role")
     lines.append("      ansible.builtin.include_role:")
@@ -231,15 +242,18 @@ class TestFreshSuccessfulDiagnostic:
 
 class TestProtectedOverlappingHosts:
 
-    def test_inference_host_is_rejected(self):
-        inventory = BASE_INVENTORY + """
-    children:
-      inference:
-        hosts:
-          localhost: {}
-"""
+    def _assert_protected(self, group, *, nested=False):
+        # Non-members of agent_execution fail the same fence. Prove both
+        # memberships in Ansible before attributing rejection to this group.
+        groups = {
+            "agent_execution": {"hosts": {"localhost": {}}},
+            group: {"hosts": {"localhost": {}}},
+        }
+        if nested:
+            groups = {"ai_hosts": {"children": groups}}
+        inventory = BASE_INVENTORY + "  children: " + json.dumps(groups) + "\n"
         res = _run_playbook(
-            _doctor_playbook(),
+            _doctor_playbook(protected_group=group),
             inventory=inventory,
             extra_vars={
                 "agent_worker_enabled": True,
@@ -247,65 +261,18 @@ class TestProtectedOverlappingHosts:
             },
             check_mode=True,
         )
-        require(res.returncode != 0 and "not eligible" in res.stdout + res.stderr,
-                "EW02_PROTECTED_HOST")
+        output = res.stdout + res.stderr
+        assert "Verify the protected worker fixture" in output, output
+        require(res.returncode != 0 and "not eligible" in output, "EW02_PROTECTED_HOST")
+
+    def test_inference_host_is_rejected(self):
+        self._assert_protected("inference")
 
     def test_production_host_is_rejected(self):
-        inventory = BASE_INVENTORY + """
-    children:
-      production:
-        hosts:
-          localhost: {}
-"""
-        res = _run_playbook(
-            _doctor_playbook(),
-            inventory=inventory,
-            extra_vars={
-                "agent_worker_enabled": True,
-                "agent_worker_capability_enabled": True,
-            },
-        )
-        assert res.returncode != 0, (
-            f"expected production host to be rejected:\n{res.stdout}\n{res.stderr}"
-        )
-        assert "not eligible" in res.stdout + res.stderr
+        self._assert_protected("production")
 
     def test_overlapping_agent_execution_and_inference_is_rejected(self):
-        inventory = """all:
-  children:
-    ai_hosts:
-      children:
-        agent_execution: {}
-        inference: {}
-      hosts:
-        localhost:
-          ansible_connection: local
-          ansible_host: 127.0.0.1
-          ansible_python_interpreter: /usr/bin/python3
-          node_metadata:
-            environment: lab
-            hostname: localhost
-  hosts:
-    localhost:
-      ansible_connection: local
-      ansible_host: 127.0.0.1
-      ansible_python_interpreter: /usr/bin/python3
-      node_metadata:
-        environment: lab
-        hostname: localhost
-"""
-        res = _run_playbook(
-            _doctor_playbook(host_list="localhost"),
-            inventory=inventory,
-            extra_vars={
-                "agent_worker_enabled": True,
-                "agent_worker_capability_enabled": True,
-            },
-        )
-        assert res.returncode != 0, (
-            f"expected overlapping host to be rejected:\n{res.stdout}\n{res.stderr}"
-        )
-        assert "not eligible" in res.stdout + res.stderr
+        self._assert_protected("inference", nested=True)
 
     def test_agent_execution_only_host_passes_fence(self):
         """A dedicated host in only agent_execution (not inference/production)
@@ -902,10 +869,20 @@ class TestReportValidation:
 class TestPrivilegedVsUnprivilegedIdentity:
     """Confinement checks must report as not established when running as root."""
 
-    def test_root_confinement_is_skipped_not_ok(self):
+    @pytest.mark.parametrize("simulate_root", [False, True], ids=["native", "root"])
+    def test_root_confinement_is_skipped_not_ok(self, simulate_root):
+        # Exercise the root reporting path without elevating the test process.
+        command = [sys.executable]
+        if simulate_root:
+            command.extend([
+                "-c",
+                "import os, runpy, sys; sys.argv.pop(0); "
+                "os.getuid = os.geteuid = lambda: 0; "
+                "runpy.run_path(sys.argv[0], run_name='__main__')",
+            ])
         res = subprocess.run(
             [
-                sys.executable,
+                *command,
                 str(DOCTOR_PATH),
                 "--json",
                 "--schema",
@@ -918,8 +895,10 @@ class TestPrivilegedVsUnprivilegedIdentity:
             timeout=30,
         )
         data = json.loads(res.stdout)
-        if os.geteuid() == 0:
-            confinement = data["groups"].get("confinement", "")
+        confinement = data["groups"]["confinement"]["status"]
+        assert confinement == data["observed"]["confinement"]["status"]
+        assert confinement == data["readiness"]["groups"]["confinement"]
+        if simulate_root or os.getuid() == 0 or os.geteuid() == 0:
             assert confinement in ("skip", "warn"), (
                 f"confinement as root should not be ok, got {confinement}"
             )
