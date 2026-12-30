@@ -68,10 +68,23 @@ def normalized_spec_bytes(root: Path) -> bytes:
 
 
 def latest_manifest(root: Path) -> Path:
-    manifests = sorted((root / "evidence/releases").glob("*/release-manifest.json"))
-    if not manifests:
-        raise AssuranceError("no signed release manifest exists under evidence/releases")
-    return manifests[-1]
+    # Selection is controlled by the explicit system-spec binding. A directory
+    # name or timestamp never authorizes a release. Signature verification is
+    # performed separately by the release verifier.
+    spec = yaml.safe_load((root / "spec/aihost-system.spec.yml").read_text(encoding="utf-8"))
+    digest = spec.get("release_binding", {}).get("release_manifest_digest")
+    if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
+        raise AssuranceError("explicit release manifest digest is required")
+    matches = []
+    for path in (root / "evidence/releases").glob("*/release-manifest.json"):
+        if path.is_symlink() or path.parent.is_symlink():
+            raise AssuranceError("symlink release manifest is forbidden")
+        manifest = load_json(path)
+        if manifest.get("signature", {}).get("signed_payload_sha256") == digest:
+            matches.append(path)
+    if len(matches) != 1:
+        raise AssuranceError("release binding must select exactly one manifest")
+    return matches[0]
 
 
 def release_identity(root: Path, manifest_path: Path) -> dict[str, str]:

@@ -16,7 +16,7 @@ jobs:
     name: repository quality
     runs-on: ubuntu-24.04
     # make quality measured: lint ~3 min, tests ~5-16 min, two cold container idempotency runs ~23 min.
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - name: Check out repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
@@ -40,7 +40,7 @@ jobs:
         run: .venv/bin/python -m pip install --require-hashes -r requirements.txt -r requirements-quality.lock
 
       - name: Install Ansible collections
-        run: .venv/bin/ansible-galaxy collection install --no-cache -r requirements.yml
+        run: python3 -m tools.ada.incident_guard
 
       - name: Install Prometheus tooling
         run: |

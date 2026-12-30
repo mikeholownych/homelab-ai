@@ -1,0 +1,9 @@
+# Repository-owner review is required by policy for changes to signing authority.
+# Enforcement also requires a protected branch or ruleset with code-owner review.
+/trust/ @mikeholownych
+/evidence/releases/ @mikeholownych
+/spec/aihost-system.spec.yml @mikeholownych
+/scripts/release-bundle.py @mikeholownych
+/scripts/verify-release-manifest.py @mikeholownych
+/docs/security/key-custody-and-rotation.md @mikeholownych
+/.github/ @mikeholownych

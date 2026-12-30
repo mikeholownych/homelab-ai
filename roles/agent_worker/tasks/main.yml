@@ -1,0 +1,287 @@
+---
+- name: Clear any previous qualification for this host
+  ansible.builtin.set_fact:
+    agent_worker_qualified: false
+    agent_worker_qualified_invocation_id: ""
+    agent_worker_admission_enabled: false
+  tags: [agent_worker, operations]
+
+- name: Validate agent worker settings
+  ansible.builtin.assert:
+    that:
+      - agent_worker_min_memory_gib | int > 0
+      - agent_worker_min_disk_gib | int > 0
+      - agent_worker_report_ttl_seconds | int > 0
+      - agent_worker_max_clock_skew_seconds | int >= 0
+  when: agent_worker_enabled | bool
+  tags: [agent_worker, operations]
+
+- name: Enforce single authoritative enrollment and capability contract
+  ansible.builtin.assert:
+    that:
+      - agent_worker_enabled | bool == agent_worker_capability_enabled | bool
+      - node_metadata.environment | default('') == 'lab'
+    fail_msg: >
+      {{ inventory_hostname }} fails the agent execution enrollment contract.
+      agent_worker_enabled ({{ agent_worker_enabled }}) and
+      agent_worker_capability_enabled ({{ agent_worker_capability_enabled }}) must
+      agree, and node_metadata.environment must be explicitly 'lab'.
+    success_msg: >
+      {{ inventory_hostname }} satisfies the agent execution enrollment contract.
+  when: agent_worker_enabled | bool
+  tags: [agent_worker, operations, contract]
+
+- name: Reject protected, overlapping, inference, controller and production targets
+  ansible.builtin.assert:
+    that:
+      - inventory_hostname in groups['agent_execution'] | default([])
+      - inventory_hostname not in groups['inference'] | default([])
+      - inventory_hostname not in groups['production'] | default([])
+      - inventory_hostname not in groups['controller'] | default([])
+      - inventory_hostname not in groups['itsm_controlplane'] | default([])
+      - inventory_hostname not in groups['itsm_postgres'] | default([])
+      - inventory_hostname not in groups['vault_servers'] | default([])
+      - inventory_hostname not in groups['uncommissioned_hosts'] | default([])
+    fail_msg: >
+      {{ inventory_hostname }} is not eligible for agent execution enrollment.
+      Execution workers must be dedicated lab hosts in the agent_execution group
+      only (opt-in agent_worker_enabled=true), and must not overlap with
+      inference, production, controller, ITSM, vault or uncommissioned hosts.
+    success_msg: >
+      {{ inventory_hostname }} is a dedicated agent execution worker candidate.
+  when: agent_worker_enabled | bool
+  tags: [agent_worker, operations, fence]
+
+- name: Install the read-only worker doctor on the managed node
+  ansible.builtin.copy:
+    src: agent_worker_doctor.py
+    dest: "{{ agent_worker_doctor_path }}"
+    owner: root
+    group: root
+    mode: "0755"
+  when: agent_worker_enabled | bool and not ansible_check_mode
+  tags: [agent_worker, operations]
+
+- name: Install the doctor JSON schema on the managed node
+  ansible.builtin.copy:
+    src: "{{ agent_worker_doctor_schema }}"
+    dest: "{{ agent_worker_doctor_schema_local }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: agent_worker_enabled | bool and not ansible_check_mode
+  tags: [agent_worker, operations]
+
+- name: Install the doctor report validator on the managed node
+  ansible.builtin.copy:
+    src: validate_doctor_report.py
+    dest: "{{ agent_worker_doctor_path | dirname }}/validate_doctor_report.py"
+    owner: root
+    group: root
+    mode: "0755"
+  when: agent_worker_enabled | bool and not ansible_check_mode
+  tags: [agent_worker, operations]
+
+- name: Generate the doctor invocation identifier on the controller
+  ansible.builtin.set_fact:
+    agent_worker_invocation_id: >-
+      {{ inventory_hostname }}-{{ lookup('pipe', 'python3 -c "import uuid; print(str(uuid.uuid4()))"') }}
+  when: agent_worker_enabled | bool
+  tags: [agent_worker, operations]
+
+- name: Run the worker doctor (read-only diagnostic)
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - "{{ agent_worker_doctor_path }}"
+      - --json
+      - --out
+      - "{{ agent_worker_evidence_dir }}/{{ agent_worker_invocation_id }}/doctor.json"
+      - --schema
+      - "{{ agent_worker_doctor_schema_local }}"
+      - --worker-id
+      - "{{ inventory_hostname }}"
+      - --expected-hostname
+      - "{{ agent_worker_expected_hostname }}"
+      - --environment
+      - "lab"
+      - --invocation-id
+      - "{{ agent_worker_invocation_id }}"
+      - --min-memory-gib
+      - "{{ agent_worker_min_memory_gib }}"
+      - --min-disk-gib
+      - "{{ agent_worker_min_disk_gib }}"
+      - --min-cpu
+      - "{{ agent_worker_min_cpu | default(1) }}"
+      - --supported-os
+      - "{{ agent_worker_supported_os | map('regex_replace', '^([^/]+)/([^/]+)$', '\\1/\\2') | join(',') }}"
+      - --report-ttl-seconds
+      - "{{ agent_worker_report_ttl_seconds }}"
+      - --max-clock-skew-seconds
+      - "{{ agent_worker_max_clock_skew_seconds | default(5) }}"
+  register: agent_worker_doctor_run
+  # Exit code semantics (all are real diagnostic results, never suppressed):
+  #   0 = readiness ok or warn (advisory observations only)
+  #   1 = negative readiness (mandatory check failure)
+  #   2 = diagnostic execution failure
+  #   3 = invalid evidence (schema/freshness/validation failure)
+  failed_when: false
+  changed_when: false
+  when:
+    - agent_worker_enabled | bool
+    - not ansible_check_mode
+  tags: [agent_worker, operations]
+
+- name: Slurp the doctor result from the managed node
+  ansible.builtin.slurp:
+    src: "{{ agent_worker_evidence_dir }}/{{ agent_worker_invocation_id }}/doctor.json"
+  register: agent_worker_doctor_slurp
+  check_mode: false
+  failed_when: false
+  when:
+    - agent_worker_enabled | bool
+    - not ansible_check_mode
+  tags: [agent_worker, operations]
+
+- name: Validate doctor report on controller against pinned schema
+  delegate_to: localhost
+  connection: local
+  become: false
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - -I
+      - "{{ role_path }}/files/validate_doctor_report_controller.py"
+      - "{{ agent_worker_doctor_schema }}"
+    stdin: "{{ agent_worker_doctor_slurp.content | default('') }}"
+  register: agent_worker_controller_schema_validation
+  changed_when: false
+  failed_when: false
+  when:
+    - agent_worker_enabled | bool
+    - not ansible_check_mode
+  tags: [agent_worker, operations, schema]
+
+- name: Validate doctor report freshness on controller against trusted clock
+  delegate_to: localhost
+  connection: local
+  become: false
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - -I
+      - "{{ role_path }}/files/validate_doctor_freshness_controller.py"
+      - "{{ agent_worker_max_clock_skew_seconds | default(5) }}"
+      - "{{ agent_worker_report_ttl_seconds }}"
+    stdin: "{{ agent_worker_doctor_slurp.content | default('') }}"
+  register: agent_worker_controller_freshness_validation
+  changed_when: false
+  failed_when: false
+  when:
+    - agent_worker_enabled | bool
+    - not ansible_check_mode
+  tags: [agent_worker, operations, freshness]
+
+- name: Validate doctor report invocation identity on controller
+  delegate_to: localhost
+  connection: local
+  become: false
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - -I
+      - "{{ role_path }}/files/validate_doctor_invocation_controller.py"
+      - "{{ agent_worker_invocation_id }}"
+    stdin: "{{ agent_worker_doctor_slurp.content | default('') }}"
+  register: agent_worker_controller_invocation_validation
+  changed_when: false
+  failed_when: false
+  when:
+    - agent_worker_enabled | bool
+    - not ansible_check_mode
+  tags: [agent_worker, operations, invocation]
+
+- name: Validate doctor report identity on controller
+  delegate_to: localhost
+  connection: local
+  become: false
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - -I
+      - "{{ role_path }}/files/validate_doctor_identity_controller.py"
+      - "{{ agent_worker_expected_hostname }}"
+      - "{{ inventory_hostname }}"
+    stdin: "{{ agent_worker_doctor_slurp.content | default('') }}"
+  register: agent_worker_controller_identity_validation
+  changed_when: false
+  failed_when: false
+  when:
+    - agent_worker_enabled | bool
+    - not ansible_check_mode
+  tags: [agent_worker, operations, identity]
+
+- name: Record doctor readiness outcome (negative readiness is a real result)
+  ansible.builtin.assert:
+    that:
+      - agent_worker_doctor_run.rc is defined
+      - agent_worker_doctor_run.rc == 0 or agent_worker_doctor_run.rc == 1
+      - agent_worker_controller_schema_validation.rc == 0
+      - agent_worker_controller_freshness_validation.rc == 0
+      - agent_worker_controller_invocation_validation.rc == 0
+      - agent_worker_controller_identity_validation.rc == 0
+    fail_msg: >
+      The worker doctor for {{ inventory_hostname }} reported an adverse outcome
+      (rc={{ agent_worker_doctor_run.rc }}).
+      rc=1: negative readiness (mandatory check failure).
+      rc=2: diagnostic execution failure.
+      rc=3: invalid evidence (schema/freshness/validation failure).
+      Controller-side schema validation rc={{
+        agent_worker_controller_schema_validation.rc }}.
+      Controller-side freshness validation rc={{
+        agent_worker_controller_freshness_validation.rc }}.
+      Controller-side invocation validation rc={{
+        agent_worker_controller_invocation_validation.rc }}.
+      Controller-side identity validation rc={{
+        agent_worker_controller_identity_validation.rc }}.
+      Stdout: {{ agent_worker_doctor_run.stdout }}
+      Stderr: {{ agent_worker_doctor_run.stderr }}
+    success_msg: >
+      {{ inventory_hostname }} doctor completed:
+      rc={{ agent_worker_doctor_run.rc }}
+      readiness={{ (agent_worker_doctor_slurp.content | b64decode | from_json).readiness.overall | default('unknown') }}
+      qualified={{ (agent_worker_doctor_slurp.content | b64decode | from_json).qualified.qualified
+        | default('unknown') }}
+      fresh={{ (agent_worker_doctor_slurp.content | b64decode | from_json).fresh | default('unknown') }}
+      controller_schema_valid={{ agent_worker_controller_schema_validation.rc == 0 }}
+      controller_freshness_valid={{ agent_worker_controller_freshness_validation.rc == 0 }}
+      controller_invocation_valid={{ agent_worker_controller_invocation_validation.rc == 0 }}
+      controller_identity_valid={{ agent_worker_controller_identity_validation.rc == 0 }}
+  when:
+    - agent_worker_enabled | bool
+    - not ansible_check_mode
+  tags: [agent_worker, operations]
+
+- name: Record validated qualification without granting admission
+  ansible.builtin.set_fact:
+    agent_worker_qualified: >-
+      {{ agent_worker_doctor_run.rc == 0 and
+         (agent_worker_doctor_slurp.content | b64decode | from_json).qualified.qualified | bool }}
+    agent_worker_qualified_invocation_id: >-
+      {{ agent_worker_invocation_id if agent_worker_doctor_run.rc == 0 and
+         (agent_worker_doctor_slurp.content | b64decode | from_json).qualified.qualified | bool else '' }}
+    agent_worker_admission_enabled: false
+  when:
+    - agent_worker_enabled | bool
+    - not ansible_check_mode
+  tags: [agent_worker, operations]
+
+- name: Display the worker doctor readiness summary
+  ansible.builtin.debug:
+    msg: >-
+      {{ (agent_worker_doctor_slurp.content | default('') | b64decode | from_json)
+         .readiness.summary | default('doctor completed', true) }}
+  when:
+    - agent_worker_enabled | bool
+    - not ansible_check_mode
+  tags: [agent_worker, operations]

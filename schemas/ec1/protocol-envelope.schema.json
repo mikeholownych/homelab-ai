@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.aihost.local/ec1/protocol/1.0.0",
+  "title": "EC-1 Request Envelope",
+  "description": "Common request header. Validate the complete request against its operation schema as well. Responses and events use their own schemas.",
+  "type": "object",
+  "required": ["protocol_version", "message_type", "message_id", "timestamp"],
+  "properties": {
+    "protocol_version": { "type": "string", "const": "1.0.0" },
+    "message_type": { "type": "string", "enum": ["discover_capabilities", "submit_job", "query_status", "cancel_job", "fetch_artifact", "write_artifact", "verify_receipt"] },
+    "message_id": { "type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9_-]{1,128}(?![\\s\\S])", "maxLength": 256},
+    "timestamp": { "type": "string", "format": "date-time" },
+    "invocation_id": { "type": "string", "minLength": 1, "maxLength": 256},
+    "correlation_id": { "type": "string", "minLength": 1, "maxLength": 256},
+    "worker_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "client_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "client_scope": { "type": "string", "enum": ["workload", "qualification", "admin", "monitoring"] },
+    "request_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])" },
+    "tenant_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "trust_domain": { "type": "string", "minLength": 1, "maxLength": 256 }
+  },
+  "additionalProperties": false
+}

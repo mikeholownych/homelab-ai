@@ -1,0 +1,293 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.aihost.local/ec1/artifact-receipt/1.0.0",
+  "$defs": {
+    "fetch_artifact": {
+      "type": "object",
+      "required": [
+        "protocol_version",
+        "message_type",
+        "message_id",
+        "timestamp",
+        "worker_id",
+        "client_id",
+        "client_scope",
+        "request_digest",
+        "job_id",
+        "artifact_id",
+        "transfer_token",
+        "session_id",
+        "tenant_id",
+        "trust_domain"
+      ],
+      "properties": {
+        "protocol_version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "message_type": {
+          "const": "fetch_artifact"
+        },
+        "message_id": {
+          "type": "string",
+          "minLength": 1, "maxLength": 256},
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "worker_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "client_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "client_scope": {
+          "type": "string",
+          "enum": [
+            "workload",
+            "qualification",
+            "admin",
+            "monitoring"
+          ]
+        },
+        "request_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "job_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "session_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "max_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1048576
+        },
+        "invocation_id": {
+          "type": "string",
+          "minLength": 1, "maxLength": 256},
+        "correlation_id": {
+          "type": "string",
+          "minLength": 1, "maxLength": 256},
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "trust_domain": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "transfer_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      },
+      "additionalProperties": false
+    },
+    "write_artifact": {
+      "type": "object",
+      "required": [
+        "protocol_version",
+        "message_type",
+        "message_id",
+        "timestamp",
+        "worker_id",
+        "client_id",
+        "client_scope",
+        "request_digest",
+        "job_id",
+        "target_path",
+        "read_only",
+        "content_base64url",
+        "content_digest",
+        "size_bytes",
+        "tenant_id",
+        "trust_domain"
+      ],
+      "properties": {
+        "protocol_version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "message_type": {
+          "const": "write_artifact"
+        },
+        "message_id": {
+          "type": "string",
+          "minLength": 1, "maxLength": 256},
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "worker_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "client_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "client_scope": {
+          "type": "string",
+          "enum": [
+            "workload",
+            "qualification",
+            "admin",
+            "monitoring"
+          ]
+        },
+        "request_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "job_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "target_path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "read_only": {
+          "type": "boolean"
+        },
+        "invocation_id": {
+          "type": "string",
+          "minLength": 1, "maxLength": 256},
+        "correlation_id": {
+          "type": "string",
+          "minLength": 1, "maxLength": 256},
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "trust_domain": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "content_base64url": {
+          "type": "string",
+          "maxLength": 1398102,
+          "pattern": "^[A-Za-z0-9_-]*(?![\\s\\S])"
+        },
+        "content_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1048576
+        },
+        "session_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
+      "additionalProperties": false
+    },
+    "verify_receipt": {
+      "type": "object",
+      "required": [
+        "protocol_version",
+        "message_type",
+        "message_id",
+        "timestamp",
+        "worker_id",
+        "client_id",
+        "client_scope",
+        "request_digest",
+        "receipt_id",
+        "receipt_digest"
+      ],
+      "properties": {
+        "protocol_version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "message_type": {
+          "const": "verify_receipt"
+        },
+        "message_id": {
+          "type": "string",
+          "minLength": 1, "maxLength": 256},
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "worker_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "client_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "client_scope": {
+          "type": "string",
+          "enum": [
+            "workload",
+            "qualification",
+            "admin",
+            "monitoring"
+          ]
+        },
+        "request_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "receipt_id": {
+          "type": "string",
+          "minLength": 1, "maxLength": 256},
+        "receipt_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "invocation_id": {
+          "type": "string",
+          "minLength": 1, "maxLength": 256},
+        "correlation_id": {
+          "type": "string",
+          "minLength": 1, "maxLength": 256},
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "trust_domain": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

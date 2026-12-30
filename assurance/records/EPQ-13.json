@@ -10,28 +10,28 @@
   },
   "evidence": [
     {
-      "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave4-evidence-bound",
+      "collected_at": "2026-12-29T17:44:15Z",
+      "collector": "offline-fast-gate-source-check",
       "evidence_id": "EPQ-13-E01",
       "path": ".github/workflows/fast-gate.yml",
-      "scope": "ci",
-      "sha256": "8536d54e410f548c996860198f2b8e8be4f0d1944dfcee19d33248d978de5887"
+      "scope": "source",
+      "sha256": "d325550a91f0ea73f697e525d560994fb827d7c8f0bceab7e4fb2fa9396c7cf4"
     },
     {
-      "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave4-evidence-bound",
+      "collected_at": "2026-12-29T09:40:09Z",
+      "collector": "local-source-requalification-31f33e571497",
       "evidence_id": "EPQ-13-E02",
       "path": ".github/workflows/quality.yml",
       "scope": "ci",
-      "sha256": "d47a11976a8f04aca108d88dd29c5b33e1d8060ace3b95f64135655b41476723"
+      "sha256": "37139bb12a1abc98ff65b4052cf1cbea1c9f784c4b065f3c761be4d2b2d1ea0a"
     },
     {
-      "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave4-evidence-bound",
+      "collected_at": "2026-12-29T18:09:02Z",
+      "collector": "local-bound-selection-check",
       "evidence_id": "EPQ-13-E03",
       "path": "Makefile",
       "scope": "source",
-      "sha256": "d03a4556c6d3bf447f5bf972f41a332af5d78399bed6a4df3f5635c73d301e26"
+      "sha256": "30946d16fdaa5951d30bdb3e1215c2f2ac359fbf2354edb6c96efe6a4dffc7db"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -58,12 +58,12 @@
       "sha256": "44acacbd0a3b84fb39c96b6b6430e29e4a60daec8d90f5a38bf63dec19e5e489"
     },
     {
-      "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave4-evidence-bound",
+      "collected_at": "2026-12-28T21:51:14Z",
+      "collector": "offline-source-requalification-71e9",
       "evidence_id": "EPQ-13-E07",
       "path": "scripts/verify-release-manifest.py",
       "scope": "source",
-      "sha256": "72225ea6ba1507c84dfcfaefcd1cf7a3eebfba51181cea8a38f15d205e7d40fd"
+      "sha256": "eba3787c93cfb2f8bb6c4c5262359e5807ea1b5fa45497e184fc6885f56c2eba"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -112,15 +112,80 @@
       "path": "assurance/evidence/release-provenance.json",
       "scope": "independent-review",
       "sha256": "d8efeff9d94e7c8cc008ba8403e4ec7c5e7a4dab468458c94649c27974ae2036"
+    },
+    {
+      "collected_at": "2026-12-28T14:34:01Z",
+      "collector": "offline-source-requalification",
+      "evidence_id": "EPQ-13-OFFLINE-20261228",
+      "path": "assurance/evidence/epq-20261228-offline-source-checks.json",
+      "scope": "local-test",
+      "sha256": "7806d904c2a62f2314aac1917fe2fcae02d6d54e5761cb7e7b09255c002b702d"
+    },
+    {
+      "collected_at": "2026-12-28T21:51:14Z",
+      "collector": "offline-source-requalification-71e9",
+      "evidence_id": "EPQ-13-CLOSURE-20261228",
+      "path": "assurance/evidence/epq-20261228-offline-requalification-71e9.json",
+      "scope": "local-test",
+      "sha256": "977d3427f2f07a193acb1ab9afdcc3c91072caf4f569b33b3723d45cc94bdd8a"
+    },
+    {
+      "collected_at": "2026-12-29T09:40:09Z",
+      "collector": "local-source-requalification-31f33e571497",
+      "evidence_id": "EPQ-13-LOCAL-31f33e571497",
+      "path": "assurance/evidence/epq-local-source-31f33e571497.json",
+      "scope": "local-test",
+      "sha256": "55b075c1dda688382dd3c936c334219456399dc71668cc1e723b28e7a95c15c8"
+    },
+    {
+      "collected_at": "2026-12-29T14:31:58Z",
+      "collector": "local-source-requalification-638b97890764",
+      "evidence_id": "EPQ-13-LOCAL-638b97890764",
+      "path": "assurance/evidence/epq-local-source-638b97890764.json",
+      "scope": "local-test",
+      "sha256": "e67a91f9ab8f8182b407f39bc7bebd05b3993e1a575743b5030a519c9ed8b462"
+    },
+    {
+      "collected_at": "2026-12-29T14:42:09Z",
+      "collector": "local-source-requalification-af1091a38fc0",
+      "evidence_id": "EPQ-13-LOCAL-af1091a38fc0",
+      "path": "assurance/evidence/epq-local-source-af1091a38fc0.json",
+      "scope": "local-test",
+      "sha256": "906aaee4fa6ab7f4aae67863159df83eb2fe37db448dee6f6e3626de6e21dc61"
+    },
+    {
+      "collected_at": "2026-12-29T14:44:38Z",
+      "collector": "local-source-requalification-4c8cd6a639d0",
+      "evidence_id": "EPQ-13-LOCAL-4c8cd6a639d0",
+      "path": "assurance/evidence/epq-local-source-4c8cd6a639d0.json",
+      "scope": "local-test",
+      "sha256": "9aafc4960e5141448b0f222d6fccf9e10d136cdffc61512bba772e03d08bf6c1"
+    },
+    {
+      "collected_at": "2026-12-29T17:44:15Z",
+      "collector": "offline-fast-gate-source-check",
+      "evidence_id": "EPQ-13-FAST-GATE-SOURCE",
+      "path": "assurance/evidence/epq-fast-gate-source-20261229.json",
+      "scope": "local-test",
+      "sha256": "26483406d4f7ac5e4e0c3e08823d03f9cb0f524deace71e9a03c11ad8ccc189c"
+    },
+    {
+      "collected_at": "2026-12-29T18:09:02Z",
+      "collector": "local-bound-selection-check",
+      "evidence_id": "EPQ-13-BOUND-8b92770e9a91",
+      "path": "assurance/evidence/epq-bound-selection-8b92770e9a91.json",
+      "scope": "local-test",
+      "sha256": "facbe516e9b4e383a14d8610e3e573bcf6e8408135aaee1ebf3bf71dba5379f8"
     }
   ],
-  "evidence_digest": "6780022a7419c7a32739be876e752e2424e0b60445c9d80906f18f72183ea5c0",
+  "evidence_digest": "eef3d9d1bb0d57b8ab1e127b8cec5fca70688728be5ef8ce1568a0bbd631bb3f",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "Release-bound VERIFIED after 2026-12-19 Loom 55 GiB envelope and vllm-top update; the L3 acceptance gate is satisfied by the listed current evidence. No blockers remain.",
+  "notes": "BLOCKERS: hosted exact-revision CI; independent release-bound review\nOffline source and release checks were repeated. The release gate remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.",
+  "previous_record_digest": "9f0505a8605c2f372c2621ab29b45ba1623d10cc3c63ffa1df2e3824e6e39587",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
@@ -187,13 +252,13 @@
     }
   ],
   "schema_version": "1.0.0",
-  "state": "VERIFIED",
+  "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-22T00:00:00Z",
+    "executed_at": "2026-12-29T18:09:02Z",
     "exit_code": 0,
-    "independent": true,
-    "verification_digest": "eae19ee48538163f5a0d6274c53d39737a86dc05fbb99d7b4bdebf9a01618b38",
-    "verifier": "make epq"
+    "independent": false,
+    "verification_digest": "a46ed5c77b1b8e843cb99856db123480614f7dfd84fdbde2dfb805993015495d",
+    "verifier": "Local source checks passed; release authorization unchanged."
   },
   "work_package": "EPQ-13"
 }

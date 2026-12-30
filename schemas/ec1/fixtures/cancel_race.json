@@ -1,0 +1,58 @@
+{
+  "fixture_id": "ec1-fx-009-cancel_race",
+  "name": "Cancel race reports resolved outcome",
+  "category": "cancel_race",
+  "worker_profile": "base",
+  "initial_state": {
+    "worker_id": "worker-base-001",
+    "client_id": "conformance-client",
+    "client_scope": "workload",
+    "environment": "lab",
+    "job_id": "job-race-001",
+    "job_state": "completed"
+  },
+  "operation_sequence": [
+    {
+      "step": 1,
+      "operation": "cancel_job",
+      "request": {
+        "message_type": "cancel_job",
+        "protocol_version": "1.0.0",
+        "worker_id": "worker-base-001",
+        "client_id": "conformance-client",
+        "client_scope": "workload",
+        "job_id": "job-race-001",
+        "message_id": "ec1-fx-009-cancel_race-cancel_job",
+        "timestamp": "2026-12-27T12:00:00Z",
+        "request_digest": "sha256:0b1c07399845340a64d80fddfa5013ca8382ffefc801f522d316881adda86304",
+        "attempt_id": "attempt-ec1-fx-009-cancel_race",
+        "endpoint_id": "test-endpoint",
+        "admission_fence": {
+          "lease_id": "test-admission-lease",
+          "lease_epoch": 1,
+          "fencing_token": "test-admission-fence"
+        },
+        "operation": "run_shell_command"
+      },
+      "expected_response": {
+        "status": "completed",
+        "http_status": 200
+      }
+    }
+  ],
+  "fault_injection": null,
+  "expected_final_state": {
+    "cancel_race_resolved": true,
+    "resolved_outcome_reported": true,
+    "no_fabricated_cancellation": true
+  },
+  "side_effect_assertions": {
+    "no_fabricated_cancellation_outcome": true
+  },
+  "assertions": [
+    "cancel racing a terminal job must report the resolved outcome",
+    "no fabrication of cancellation when job already terminal"
+  ],
+  "fail_closed": false,
+  "contract_ref": "EC-1/1.0.0"
+}

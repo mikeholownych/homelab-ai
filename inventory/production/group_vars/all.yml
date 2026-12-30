@@ -45,3 +45,8 @@ host_runtime_account:
 runtime_commissioning_policy:
   allow_mutable_channels: false
   null_pins_allowed_only_when_disabled: true
+
+# Agent execution capability flag. Opt-in, default false: no host becomes an
+# execution worker by implication. The agent_worker role is only converged on
+# hosts in the `agent_execution` inventory group with this enabled.
+agent_execution: false

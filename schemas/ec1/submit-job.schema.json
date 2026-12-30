@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.aihost.local/ec1/submit-job/1.0.0",
+  "title": "EC-1 Submit Job Request/Response",
+  "description": "Job submission with admission, resource reservation, and lease fencing. Submission does not execute; it reserves capacity and issues a lease.",
+  "type": "object",
+  "required": [
+    "protocol_version",
+    "message_type",
+    "message_id",
+    "timestamp",
+    "worker_id",
+    "client_id",
+    "client_scope",
+    "request_digest",
+    "operation",
+    "profile",
+    "candidate_manifest",
+    "limits",
+    "idempotency_key",
+    "attempt_id",
+    "endpoint_id",
+    "admission_fence"
+  ],
+  "properties": {
+    "protocol_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "message_type": {
+      "type": "string",
+      "const": "submit_job"
+    },
+    "message_id": {
+      "type": "string",
+      "minLength": 1, "maxLength": 256},
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "invocation_id": {
+      "type": "string",
+      "minLength": 1, "maxLength": 256},
+    "correlation_id": {
+      "type": "string",
+      "minLength": 1, "maxLength": 256},
+    "worker_id": {
+      "type": "string",
+      "minLength": 1, "maxLength": 256
+    },
+    "client_id": {
+      "type": "string",
+      "minLength": 1, "maxLength": 256
+    },
+    "client_scope": {
+      "type": "string",
+      "enum": [
+        "workload",
+        "qualification",
+        "admin",
+        "monitoring"
+      ]
+    },
+    "request_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "tenant_id": {
+      "type": "string",
+      "minLength": 1, "maxLength": 256
+    },
+    "trust_domain": {
+      "type": "string",
+      "minLength": 1, "maxLength": 256
+    },
+    "operation": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "profile": {
+      "type": "string",
+      "enum": [
+        "base",
+        "engineering",
+        "browser",
+        "desktop",
+        "verification",
+        "research"
+      ]
+    },
+    "candidate_manifest": {
+      "type": "object",
+      "required": [
+        "manifest_digest",
+        "base_commit",
+        "source_digest",
+        "policy_digest",
+        "input_digest"
+      ],
+      "properties": {
+        "manifest_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "base_commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}(?![\\s\\S])"
+        },
+        "source_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "patch_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "artifact_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "policy_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "input_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        }
+      },
+      "additionalProperties": false
+    },
+    "limits": {
+      "type": "object",
+      "required": [
+        "cpu_seconds",
+        "memory_gib",
+        "storage_gib",
+        "max_pids",
+        "max_concurrency",
+        "deadline_seconds",
+        "network_egress"
+      ],
+      "properties": {
+        "cpu_seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "memory_gib": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "storage_gib": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_pids": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_concurrency": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "deadline_seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "network_egress": {
+          "type": "string",
+          "enum": [
+            "none",
+            "internal",
+            "allowlisted",
+            "full"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "idempotency_key_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "lease_duration_seconds": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "read_only": {
+      "type": "boolean",
+      "default": false
+    },
+    "attempt_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "endpoint_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "admission_fence": {
+      "type": "object",
+      "required": [
+        "lease_id",
+        "lease_epoch",
+        "fencing_token"
+      ],
+      "properties": {
+        "lease_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "lease_epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fencing_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

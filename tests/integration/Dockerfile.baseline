@@ -31,9 +31,10 @@ RUN apt-get update \
     && ssh-keygen -A \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.yml /tmp/requirements.yml
+COPY tools/ada/incident_guard.py /tmp/incident_guard.py
 
-RUN ansible-galaxy collection install --no-cache -r /tmp/requirements.yml
+# Fail closed before any collection retrieval, including direct Docker builds.
+RUN --network=none python3 /tmp/incident_guard.py
 
 WORKDIR /workspace
 

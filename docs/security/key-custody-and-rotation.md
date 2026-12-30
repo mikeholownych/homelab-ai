@@ -6,34 +6,42 @@ compliance to be recorded for EPQ-05. Production Vault is not modified by this p
 
 ## Release signing key custody
 
-- **Trust anchor:** `trust/release-signing.pub` (Ed25519 public key, fingerprint
-  `sha256:e8f58a3b91e676081ea981d49ab23874553bbfa99cf7f3168ec62d81ff0403f8`) is committed and is the only
-  signing trust material in Git.
-- **Private key custody:** the Ed25519 private signing key is held offline in the operator-controlled
-  custody directory outside the repository at
-  `/home/mike/.local/share/aihost/pki/release-signing/ed25519-release-20261222.key` (directory mode `0700`,
-  key file mode `0600`). It is never staged, committed, printed or placed in release evidence. The
-  repository secret scan (`gitleaks dir .`) must remain clean.
-- **Rotation event (2026-12-19):** superseded trust anchor
-  `sha256:a0405c302592cd484a4d5541751d1d603fbd2cb5ccc03cfd2f917c486705cd9b` was rotated to
-  `sha256:3b2eae8255338e53314fc214bfab0ca41f2486d528c55a66e789079f284c64c1`, with the new private key held
-  in custody at `/home/mike/.local/share/aihost/pki/release-signing/`. The superseded public key was removed
-  from `trust/release-signing.pub` after re-signing and publishing the replacement release bundle.
-- **Rotation event (2026-12-22):** post-disaster-recovery rotation of the lost offline release-signing key.
-  Superseded trust anchor `sha256:3b2eae8255338e53314fc214bfab0ca41f2486d528c55a66e789079f284c64c1` was rotated to
-  `sha256:e8f58a3b91e676081ea981d49ab23874553bbfa99cf7f3168ec62d81ff0403f8`, with the new private key held
-  in custody at `/home/mike/.local/share/aihost/pki/release-signing/ed25519-release-20261222.key`. The new
-  key was generated offline, its public half committed to `trust/release-signing.pub`, and a new EPQ-1.0
-  release bundle was signed, verified and published. The superseded public key was removed from
-  `trust/release-signing.pub` after re-signing and publishing the replacement release bundle.
-- **Rotation procedure:** generate a new Ed25519 key pair outside the repository; update
-  `trust/release-signing.pub` through a reviewed change; build a new deterministic bundle with
-  `scripts/release-bundle.py build`; sign the payload offline with `scripts/release-bundle.py sign`; update
-  `release_binding.release_manifest_digest` in `spec/aihost-system.spec.yml`; run
-  `scripts/verify-release-manifest.py`; and record the rotation in this document and the assurance evidence.
-  The previous trust anchor remains revoked by replacement and is not kept as a second trusted key.
-- **Verification:** every release verification (`verify-bundle`, `verify-release-pin`) uses
-  `trust/release-signing.pub`; a missing, malformed or mismatched key fails closed.
+The committed public anchor is `trust/release-signing.pub`. Its fingerprint
+is `sha256:c4c01de9920b2a02870be93b8eab46f75d907d1190a605195531aa2018f9b003`.
+The operator alone controls the private key. Engineering agents and routine CI
+must never access, generate, replace, or rotate it. Qualification is read-only
+with respect to published bundles, public trust, and production pins.
+
+### Separation of duties
+
+1. Assurance verification reads existing evidence and checks signatures.
+2. Source requalification records new test results and invalidates stale claims.
+3. Release construction emits an unsigned candidate outside published storage.
+4. An operator explicitly authorizes a particular immutable payload and release ID.
+5. An offline signing system signs that exact payload. The repository verifier
+   has no private-key interface. No private material enters the repository or CI.
+6. Publication and production pin changes require separate operator approval.
+
+Retain an encrypted operator-controlled backup and independently tested recovery
+procedure for the signing authority. Operators own access, recovery exercises,
+and audit records. Never request private key material in an engineering task.
+
+### Rotation and historical verification
+
+The current verifier trusts one public anchor. It cannot independently validate
+historical releases under retired keys. Rotation therefore requires a separately
+reviewed verifier and trust-policy migration before changing the anchor.
+
+The proposed policy uses immutable public-key fingerprints, validity intervals,
+authorized release scopes, and an operator-approved append-only trust history.
+Retired keys remain available for historical verification. A distinct revocation
+record identifies the key, reason, effective time, affected release scope, and
+whether historical signatures are invalidated. Compromise requires explicit
+assessment of all affected releases. Historical verification reports signature
+validity and policy status separately. Unknown policy, absent key history, or
+revocation ambiguity fails closed for deployment. An independently authenticated
+operator policy update is required to change trust. Ordinary CI cannot author
+or approve that policy. No rotation or historical re-signing is performed here.
 
 ## Vault runtime secret isolation
 
