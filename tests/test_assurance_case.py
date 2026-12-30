@@ -17,7 +17,7 @@ assert _spec and _spec.loader
 ac = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ac)
 
-EXPECTED_STALE = {"EPQ-02", "EPQ-05", "EPQ-07", "EPQ-10", "EPQ-13", "EPQ-16"}
+EXPECTED_STALE = {"EPQ-03", "EPQ-02", "EPQ-05", "EPQ-07", "EPQ-10", "EPQ-13", "EPQ-16"}
 
 COPY_PATHS = [
     "spec/aihost-system.spec.yml",
@@ -32,6 +32,8 @@ COPY_PATHS = [
     "tests/test_documentation_contract.py",
     "evidence/releases",
     "assurance/records",
+    "assurance/history",
+    "assurance/history-index.json",
     "assurance/EPQ-1.0-tracker.json",
 ]
 
@@ -65,7 +67,8 @@ def test_committed_records_are_evidence_bound_and_gate_refuses(capsys):
     assert ac.main(["validate"]) == 0
     records = ac.load_records()
     assert set(records) == set(ac.WORK_PACKAGES)
-    assert all(records[epq_id]["state"] == "STALE" for epq_id in EXPECTED_STALE)
+    assert {key for key, record in records.items() if record["state"] == "STALE"} == EXPECTED_STALE
+    assert {key for key, record in records.items() if record["state"] == "VERIFIED"} == set(ac.WORK_PACKAGES) - EXPECTED_STALE
     release = ac.release_identity(ROOT, ac.latest_manifest(ROOT))
     for epq_id, record in records.items():
         assert record["claim_id"] == epq_id

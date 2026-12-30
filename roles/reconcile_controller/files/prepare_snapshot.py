@@ -1,8 +1,10 @@
 """Build a pinned controller checkout in its final location before publishing it."""
 import ctypes
+from contextlib import contextmanager
 import fcntl
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -66,6 +68,15 @@ def validate(root: Path, revision: str) -> None:
         raise ValueError("Unexpected vllm-top version")
 
 
+def sync_directory(path: Path) -> None:
+    """Persist directory entry changes after atomic publication."""
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def publish(active: Path, release: Path) -> None:
     # A legacy checkout is a nonempty directory. Linux RENAME_EXCHANGE
     # preserves it for rollback without ever removing the live path.
@@ -81,9 +92,62 @@ def publish(active: Path, release: Path) -> None:
     finally:
         if link.is_symlink():
             link.unlink()
+    sync_directory(active.parent)
+    if release.parent != active.parent:
+        sync_directory(release.parent)
 
 
-def prepare(source: str, revision: str, active: Path, cargo: str, hosts: list[str]) -> bool:
+def write_pin(pin: Path, data: bytes) -> None:
+    """Replace the approved pin atomically, preserving the previous file on error."""
+    with tempfile.NamedTemporaryFile(dir=pin.parent, delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+            os.replace(temporary, pin)
+            sync_directory(pin.parent)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+@contextmanager
+def shared_pin_lock(pin: Path):
+    """Serialize every writer of the shared approved pin, across snapshot paths."""
+    lock_path = pin.with_name(pin.name + ".publish.lock")
+    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def publish_with_pin(active: Path, release: Path, pin: Path, revision: str) -> None:
+    with shared_pin_lock(pin):
+        publish_locked(active, release, pin, revision)
+
+
+def publish_locked(active: Path, release: Path, pin: Path, revision: str) -> None:
+    """Publish only after the pin can be written, restoring it if publication fails."""
+    if pin.is_symlink() or (pin.exists() and not pin.is_file()):
+        raise ValueError("Expected a regular approved pin")
+    previous = pin.read_bytes() if pin.exists() else None
+    try:
+        write_pin(pin, (revision + "\n").encode())
+        publish(active, release)
+    except BaseException:
+        if active.resolve() == release.resolve():
+            raise
+        try:
+            if previous is None:
+                pin.unlink(missing_ok=True)
+            else:
+                write_pin(pin, previous)
+        except OSError:
+            logging.exception("Failed to restore approved pin after publication failure")
+        raise
+
+
+def prepare(source: str, revision: str, active: Path, cargo: str, pin: Path, hosts: list[str]) -> bool:
     if not re.fullmatch("[0-9a-f]{40}", revision):
         raise ValueError("Expected full snapshot commit")
     certs = public_cas(Path(source), hosts)
@@ -98,7 +162,18 @@ def prepare(source: str, revision: str, active: Path, cargo: str, hosts: list[st
             except (OSError, ValueError, subprocess.CalledProcessError):
                 pass
             else:
-                return False
+                with shared_pin_lock(pin):
+                    if pin.is_symlink() or (pin.exists() and not pin.is_file()):
+                        raise ValueError("Expected a regular approved pin")
+                    expected = (revision + "\n").encode()
+                    repaired = not pin.exists() or pin.read_bytes() != expected
+                    if repaired:
+                        write_pin(pin, expected)
+                    # A prior publication or pin write may have failed after
+                    # rename but before its directory entries were durable.
+                    for parent in dict.fromkeys((active.parent, current.parent, pin.parent)):
+                        sync_directory(parent)
+                    return repaired
 
     release = Path(tempfile.mkdtemp(dir=active.parent, prefix=active.name + ".release-"))
     try:
@@ -119,18 +194,21 @@ def prepare(source: str, revision: str, active: Path, cargo: str, hosts: list[st
                 stream.write(data)
         validate(release, revision)
         (release / ".git/aihost-ready").write_text(readiness_record(release, revision, certs))
-        publish(active, release)
-    except Exception:
-        if active.resolve() != release:
+        publish_with_pin(active, release, pin, revision)
+    except BaseException:
+        if active.resolve() != release.resolve():
             shutil.rmtree(release)
         raise
     return True
 
 
 if __name__ == "__main__":
-    source, revision, destination, cargo, hosts = sys.argv[1:]
+    arguments = sys.argv[1:]
+    if len(arguments) != 6:
+        raise SystemExit("An explicit pin path is required")
+    source, revision, destination, cargo, pin, hosts = arguments
     active = Path(destination).absolute()
     with active.with_name(active.name + ".publish.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        changed = prepare(source, revision, active, cargo, json.loads(hosts))
+        changed = prepare(source, revision, active, cargo, Path(pin), json.loads(hosts))
         print(json.dumps({"changed": changed, "release": str(active.resolve())}))

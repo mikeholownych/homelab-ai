@@ -213,3 +213,18 @@ install-hooks:
 canary-image: export CANARY_IMAGE := $(value IMAGE)
 canary-image:
 	@scripts/canary-worker-image "$$CANARY_IMAGE"
+
+# ADA requires independently supplied policy pins and local artifacts.
+.PHONY: deps-verify deps-install-offline deps-audit deps-qualify
+ADA_ARGS ?=
+deps-verify:
+	$(VENV_PYTHON) -m tools.ada verify $(ADA_ARGS)
+
+deps-install-offline:
+	$(VENV_PYTHON) -m tools.ada install --venv-dir "$(notdir $(VENV_DIR))" $(ADA_ARGS)
+
+deps-audit:
+	$(VENV_PYTHON) -m tools.ada sbom $(ADA_ARGS)
+
+deps-qualify:
+	$(VENV_PYTHON) -m tools.ada.qualify_mutations $(ADA_ARGS)

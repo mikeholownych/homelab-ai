@@ -80,7 +80,9 @@ def latest_manifest(root: Path) -> Path:
         if path.is_symlink() or path.parent.is_symlink():
             raise AssuranceError("symlink release manifest is forbidden")
         manifest = load_json(path)
-        if manifest.get("signature", {}).get("signed_payload_sha256") == digest:
+        if not isinstance(manifest, dict) or not isinstance(manifest.get("signature"), dict):
+            raise AssuranceError("invalid release manifest or signature shape")
+        if manifest["signature"].get("signed_payload_sha256") == digest:
             matches.append(path)
     if len(matches) != 1:
         raise AssuranceError("release binding must select exactly one manifest")
@@ -231,9 +233,48 @@ def validate(root: Path) -> int:
     return 0
 
 
+def verify_history(root: Path, records: dict[str, dict[str, Any]]) -> None:
+    """Verify the explicitly ordered, byte-bound archived predecessor chain."""
+    index = load_json(root / "assurance/history-index.json")
+    if not isinstance(index, dict) or set(index) - set(WORK_PACKAGES):
+        raise AssuranceError("invalid predecessor index")
+    for epq_id, current in records.items():
+        entries = index.get(epq_id, [])
+        if not isinstance(entries, list):
+            raise AssuranceError("invalid predecessor index")
+        previous = None
+        seen = set()
+        for entry in entries:
+            if not isinstance(entry, dict) or set(entry) != {"path", "sha256"}:
+                raise AssuranceError("invalid predecessor entry")
+            if not isinstance(entry["path"], str):
+                raise AssuranceError("invalid predecessor path")
+            rel = Path(entry["path"])
+            if (len(rel.parts) != 4 or rel.parts[:2] != ("assurance", "history")
+                    or rel.name != epq_id + ".json" or rel in seen):
+                raise AssuranceError("invalid predecessor path")
+            seen.add(rel)
+            path = root / rel
+            if path.is_symlink() or path.parent.is_symlink() or not path.is_file():
+                raise AssuranceError("missing predecessor archive")
+            if sha256_file(path) != entry["sha256"]:
+                raise AssuranceError("predecessor archive digest mismatch")
+            archived = load_json(path)
+            if not isinstance(archived, dict) or archived.get("previous_record_digest") != previous:
+                raise AssuranceError("predecessor archive link mismatch")
+            previous = entry["sha256"]
+        if current.get("previous_record_digest") != previous:
+            raise AssuranceError(f"{epq_id}: predecessor link mismatch")
+
+
 def verify(root: Path, manifest_path: Path) -> int:
     errors: list[str] = []
     if validate(root) != 0:
+        return 1
+    try:
+        verify_history(root, load_records(root))
+    except AssuranceError as exc:
+        print(str(exc), file=sys.stderr)
         return 1
     release = release_identity(root, manifest_path)
     expected_config = config_digest(root, release)

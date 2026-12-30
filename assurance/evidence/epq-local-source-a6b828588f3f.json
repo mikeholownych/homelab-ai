@@ -1,0 +1,82 @@
+{
+  "checks": [
+    {
+      "command": [
+        "python",
+        "scripts/release-bundle.py",
+        "verify-bundle",
+        "--bundle",
+        "evidence/releases/aihost-release-sha256-dfef999bfbcb6c58072cf887cd5a766936d120df259266193e7f7e91e8fca428",
+        "--json"
+      ],
+      "executed_at": "2026-12-29T09:39:51Z",
+      "exit_code": 0,
+      "output": "{\"errors\": [], \"ok\": true}\n",
+      "output_sha256": "ed1f933d66460fc077334ec025f04e234767e080756eff283db34fdb56dab31d"
+    },
+    {
+      "command": [
+        "python",
+        "scripts/release-bundle.py",
+        "verify-release-pin",
+        "--bundle",
+        "evidence/releases/aihost-release-sha256-dfef999bfbcb6c58072cf887cd5a766936d120df259266193e7f7e91e8fca428",
+        "--json"
+      ],
+      "executed_at": "2026-12-29T09:39:52Z",
+      "exit_code": 0,
+      "output": "{\"errors\": [], \"ok\": true}\n",
+      "output_sha256": "ed1f933d66460fc077334ec025f04e234767e080756eff283db34fdb56dab31d"
+    },
+    {
+      "command": [
+        "python",
+        "-m",
+        "pytest",
+        "tests/test_release_manifest.py",
+        "-q",
+        "--tb=short"
+      ],
+      "executed_at": "2026-12-29T09:40:09Z",
+      "exit_code": 0,
+      "output": "...............                                                          [100%]\n15 passed in 16.93s\n",
+      "output_sha256": "9a155afd8815dc019196ab17c55f0c146cea3107318f87926ad32362f762f7a9"
+    },
+    {
+      "command": [
+        "python",
+        "scripts/system_spec.py",
+        "validate"
+      ],
+      "executed_at": "2026-12-29T09:40:10Z",
+      "exit_code": 0,
+      "output": "validate: OK\n",
+      "output_sha256": "12ca74086bb12b155a06bf138e5c804ccf9d9a7826eb350fe4f067578588f832"
+    },
+    {
+      "command": [
+        "python",
+        "scripts/system_spec.py",
+        "diff-inventory"
+      ],
+      "executed_at": "2026-12-29T09:40:11Z",
+      "exit_code": 0,
+      "output": "diff-inventory: OK\n",
+      "output_sha256": "11582927ac2212e8264c8ed8596a6746693d37cc92b0c4cbeb41872851490c0b"
+    }
+  ],
+  "finished_at": "2026-12-29T09:40:11Z",
+  "rebound_files": {
+    ".github/workflows/fast-gate.yml": "8536d54e410f548c996860198f2b8e8be4f0d1944dfcee19d33248d978de5887",
+    ".github/workflows/quality.yml": "5fa1f9c83c5b7eb33ca7296380d9cfb48578ac697462247daf4045102eea3121",
+    "Makefile": "fa71ec1c7cca99f10c0c1684ffd20a04d7b35d89ff30f511ee5966336e792582",
+    "docs/release-integrity.md": "a6a9904a990af1eeb586937e16cebfa5916b5472ae01302288d6a6700c9ce14b",
+    "docs/security/key-custody-and-rotation.md": "faf347db26737e05fbf6e2101ec71b349277b437ef0bc45b555c506309c2c03f",
+    "scripts/release-bundle.py": "9bc9f03443414313043fa187bddd89aaba7be5b0aad30108000365baa5fc61e5",
+    "scripts/verify-release-manifest.py": "72225ea6ba1507c84dfcfaefcd1cf7a3eebfba51181cea8a38f15d205e7d40fd",
+    "tests/test_release_manifest.py": "a062609e3c46b248e7d1171568d51709b212b22148f773776dc3ae340d67a434"
+  },
+  "scope": "Local source checks only. Historical release authenticity is separate from current qualification, hosted CI, independent review and release authorization.",
+  "source_revision": "a6b828588f3f2e070a2a16bb00d61630f930476f",
+  "started_at": "2026-12-29T09:39:50Z"
+}

@@ -1,0 +1,38 @@
+{
+  "commands": [
+    {
+      "command": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_ops_dr.py::test_fast_gate"
+      ],
+      "executed_at": "2026-12-30T04:55:07Z",
+      "exit_code": 0,
+      "output": ".                                                                        [100%]\n1 passed in 0.54s\n",
+      "output_sha256": "06254aecdf245cc6f8784e134e36703bcc595ac0578b8c5f7f3591bcb399781b"
+    },
+    {
+      "command": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/unit/test_offline_custody_controls.py::test_independent_mutation_job_invariant",
+        "tests/unit/test_offline_custody_controls.py::test_workflow_dependency_states"
+      ],
+      "executed_at": "2026-12-30T04:55:09Z",
+      "exit_code": 0,
+      "output": "..                                                                       [100%]\n2 passed in 0.60s\n",
+      "output_sha256": "121be70844b2ea14d78c67d84f42cbad9ccac1def1b6cf8503e99b8a6098878a"
+    }
+  ],
+  "completed_at": "2026-12-30T04:55:11Z",
+  "files": {
+    ".github/workflows/fast-gate.yml": "42e4b54eac14fc6739e8da2df58a401bc07e985769af2ddb66a18ec0680d724f"
+  },
+  "scope": "Offline checks on the merged source only. Galaxy acquisition and release remain blocked. No independent production qualification.",
+  "source_revision": "d7e31566bfa787b34d4432e3d32d13fa2d256bc0",
+  "started_at": "2026-12-30T04:55:07Z"
+}

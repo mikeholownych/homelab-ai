@@ -241,7 +241,9 @@ def test_cost_optimized_routing_strategy():
 # 4. Asynchronous Starlette ASGI Gateway Tests
 # =====================================================================
 
-def test_asgi_gateway_endpoints_and_streaming(tmp_path):
+def test_asgi_gateway_endpoints_and_streaming(tmp_path, monkeypatch):
+    # Monitoring credentials are independent of client credentials.
+    monkeypatch.setenv("ORCHESTRATOR_MONITORING_TOKEN", "synthetic-ci-monitoring")
     w1 = worker("w1")
     stream_tokens = ["Hello", " world", "!"]
     runtime = OrchestratorRuntime(
@@ -249,7 +251,7 @@ def test_asgi_gateway_endpoints_and_streaming(tmp_path):
         {"w1": StreamingMockAdapter(stream_tokens)},
         EvidenceStore(tmp_path / "evidence.jsonl"),
     )
-    app = create_asgi_gateway(runtime, "test-secret-token")
+    app = create_asgi_gateway(runtime, "test-secret-token", monitoring_token="test-monitoring-token")
     client = TestClient(app)
 
     # 1. GET /health
@@ -258,8 +260,8 @@ def test_asgi_gateway_endpoints_and_streaming(tmp_path):
     assert resp_health.json()["status"] == "healthy"
 
     # 2. GET /metrics
-    assert client.get("/metrics").status_code == 401
-    resp_metrics = client.get("/metrics", headers={"Authorization": "Bearer test-secret-token"})
+    assert client.get("/metrics", headers={"Authorization": "Bearer invalid-token"}).status_code == 401
+    resp_metrics = client.get("/metrics", headers={"Authorization": "Bearer test-monitoring-token"})
     assert resp_metrics.status_code == 200
     assert "aihost_http_requests_total" in resp_metrics.text
 

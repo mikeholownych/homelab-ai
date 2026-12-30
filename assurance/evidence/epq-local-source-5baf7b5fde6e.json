@@ -1,0 +1,99 @@
+{
+  "commands": [
+    {
+      "command": [
+        "python",
+        "scripts/release-bundle.py",
+        "verify-bundle",
+        "--bundle",
+        "evidence/releases/aihost-release-sha256-dfef999bfbcb6c58072cf887cd5a766936d120df259266193e7f7e91e8fca428",
+        "--json"
+      ],
+      "executed_at": "2026-12-30T04:36:05Z",
+      "exit_code": 0,
+      "output": "{\"errors\": [], \"ok\": true}\n",
+      "output_sha256": "ed1f933d66460fc077334ec025f04e234767e080756eff283db34fdb56dab31d"
+    },
+    {
+      "command": [
+        "python",
+        "scripts/release-bundle.py",
+        "verify-release-pin",
+        "--bundle",
+        "evidence/releases/aihost-release-sha256-dfef999bfbcb6c58072cf887cd5a766936d120df259266193e7f7e91e8fca428",
+        "--json"
+      ],
+      "executed_at": "2026-12-30T04:36:06Z",
+      "exit_code": 0,
+      "output": "{\"errors\": [], \"ok\": true}\n",
+      "output_sha256": "ed1f933d66460fc077334ec025f04e234767e080756eff283db34fdb56dab31d"
+    },
+    {
+      "command": [
+        "python",
+        "tools/ec1/manifest.py",
+        "--check"
+      ],
+      "executed_at": "2026-12-30T04:36:07Z",
+      "exit_code": 0,
+      "output": "sha256:fd480b8e58320e399dff4fe67a3f673dcce00651539939f6e3c8c2c5dba301e4\n",
+      "output_sha256": "c656b9b7ee217d98929ff88dd261f9ce31411e4f164dafe2bc8ef522bc7053f4"
+    },
+    {
+      "command": [
+        "python",
+        "tools/ec1/qualify.py"
+      ],
+      "executed_at": "2026-12-30T04:36:08Z",
+      "exit_code": 0,
+      "output": "17 mapped requests and canonical vectors passed\n",
+      "output_sha256": "b7d08c5ac993d3dd6adaa9b50ae72d20fbb75e07d359f8f61afe5bae18939afd"
+    },
+    {
+      "command": [
+        "python",
+        "-m",
+        "pytest",
+        "tests/test_maintenance.py",
+        "-k",
+        "collection",
+        "-q",
+        "--tb=short"
+      ],
+      "executed_at": "2026-12-30T04:36:10Z",
+      "exit_code": 0,
+      "output": "..                                                                       [100%]\n2 passed, 5 deselected in 0.42s\n",
+      "output_sha256": "b7d6d92186b5133a29de0dddf8db7f278b415b1d97a2e45cf3045c45a62e2616"
+    },
+    {
+      "command": [
+        "python",
+        "-m",
+        "pytest",
+        "tests/test_release_manifest.py",
+        "-k",
+        "committed_trust_key or historical_authenticity or documentation_describes",
+        "-q",
+        "--tb=short"
+      ],
+      "executed_at": "2026-12-30T04:36:11Z",
+      "exit_code": 0,
+      "output": "...                                                                      [100%]\n3 passed, 13 deselected in 3.76s\n",
+      "output_sha256": "1128d93d5c76decc1998b0eb9872c38be09147b3913cfe5f6fbee7d60f994c45"
+    }
+  ],
+  "completed_at": "2026-12-30T04:36:41Z",
+  "files": {
+    ".github/workflows/fast-gate.yml": "d325550a91f0ea73f697e525d560994fb827d7c8f0bceab7e4fb2fa9396c7cf4",
+    ".github/workflows/quality.yml": "37139bb12a1abc98ff65b4052cf1cbea1c9f784c4b065f3c761be4d2b2d1ea0a",
+    "Makefile": "28b1964ca5adb179f85bc7ce32f977cf92217349fb8665335af5c957b83149ec",
+    "docs/release-integrity.md": "ef5c187137c8eb1400c79be5a6e39182c058db279bf26512969ce4e9044a6c95",
+    "docs/security/key-custody-and-rotation.md": "720b1facf0537e383037c7ac9ab3bd0a1942c57234ccc600a623b114a2609225",
+    "scripts/release-bundle.py": "dc942235fa050948b3fb5a90f2b5f9acb10cbb9ae33596864925d7602074d407",
+    "scripts/verify-release-manifest.py": "eba3787c93cfb2f8bb6c4c5262359e5807ea1b5fa45497e184fc6885f56c2eba",
+    "tests/test_release_manifest.py": "c9de6a9628c9d4b778f533c2d333670f79c44d715140ac22ae6528753b775d83"
+  },
+  "scope": "Offline checks on the merged source only. Galaxy acquisition and release remain blocked. No independent production qualification.",
+  "source_revision": "5baf7b5fde6e0775e0c1268e8c2e59249c424298",
+  "started_at": "2026-12-30T04:36:05Z"
+}

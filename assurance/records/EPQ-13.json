@@ -10,28 +10,28 @@
   },
   "evidence": [
     {
-      "collected_at": "2026-12-29T17:44:15Z",
-      "collector": "offline-fast-gate-source-check",
+      "collected_at": "2026-12-30T04:55:11Z",
+      "collector": "local-source-requalification-d7e31566bfa7",
       "evidence_id": "EPQ-13-E01",
       "path": ".github/workflows/fast-gate.yml",
-      "scope": "source",
-      "sha256": "d325550a91f0ea73f697e525d560994fb827d7c8f0bceab7e4fb2fa9396c7cf4"
+      "scope": "ci",
+      "sha256": "42e4b54eac14fc6739e8da2df58a401bc07e985769af2ddb66a18ec0680d724f"
     },
     {
-      "collected_at": "2026-12-29T09:40:09Z",
-      "collector": "local-source-requalification-31f33e571497",
+      "collected_at": "2026-12-30T04:36:41Z",
+      "collector": "local-source-requalification-5baf7b5fde6e",
       "evidence_id": "EPQ-13-E02",
       "path": ".github/workflows/quality.yml",
       "scope": "ci",
       "sha256": "37139bb12a1abc98ff65b4052cf1cbea1c9f784c4b065f3c761be4d2b2d1ea0a"
     },
     {
-      "collected_at": "2026-12-29T18:09:02Z",
-      "collector": "local-bound-selection-check",
+      "collected_at": "2026-12-30T04:36:41Z",
+      "collector": "local-source-requalification-5baf7b5fde6e",
       "evidence_id": "EPQ-13-E03",
       "path": "Makefile",
       "scope": "source",
-      "sha256": "30946d16fdaa5951d30bdb3e1215c2f2ac359fbf2354edb6c96efe6a4dffc7db"
+      "sha256": "28b1964ca5adb179f85bc7ce32f977cf92217349fb8665335af5c957b83149ec"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -58,8 +58,8 @@
       "sha256": "44acacbd0a3b84fb39c96b6b6430e29e4a60daec8d90f5a38bf63dec19e5e489"
     },
     {
-      "collected_at": "2026-12-28T21:51:14Z",
-      "collector": "offline-source-requalification-71e9",
+      "collected_at": "2026-12-30T04:36:41Z",
+      "collector": "local-source-requalification-5baf7b5fde6e",
       "evidence_id": "EPQ-13-E07",
       "path": "scripts/verify-release-manifest.py",
       "scope": "source",
@@ -130,62 +130,46 @@
       "sha256": "977d3427f2f07a193acb1ab9afdcc3c91072caf4f569b33b3723d45cc94bdd8a"
     },
     {
-      "collected_at": "2026-12-29T09:40:09Z",
-      "collector": "local-source-requalification-31f33e571497",
-      "evidence_id": "EPQ-13-LOCAL-31f33e571497",
-      "path": "assurance/evidence/epq-local-source-31f33e571497.json",
+      "collected_at": "2026-12-29T09:40:11Z",
+      "collector": "local-source-requalification-a6b828588f3f",
+      "evidence_id": "EPQ-13-LOCAL-a6b828588f3f",
+      "path": "assurance/evidence/epq-local-source-a6b828588f3f.json",
       "scope": "local-test",
-      "sha256": "55b075c1dda688382dd3c936c334219456399dc71668cc1e723b28e7a95c15c8"
+      "sha256": "14eac39dee1f5aaa639bc1ce9d8c037a5776de04ca0f12ebcbf8ef9feff63065"
     },
     {
-      "collected_at": "2026-12-29T14:31:58Z",
-      "collector": "local-source-requalification-638b97890764",
-      "evidence_id": "EPQ-13-LOCAL-638b97890764",
-      "path": "assurance/evidence/epq-local-source-638b97890764.json",
+      "collected_at": "2026-12-29T14:43:34Z",
+      "collector": "local-source-requalification-41ea30248e37",
+      "evidence_id": "EPQ-13-LOCAL-41ea30248e37",
+      "path": "assurance/evidence/epq-local-source-41ea30248e37.json",
       "scope": "local-test",
-      "sha256": "e67a91f9ab8f8182b407f39bc7bebd05b3993e1a575743b5030a519c9ed8b462"
+      "sha256": "55a36c6fbdbf0cf854839f0370cdacd0fa59b716abf9a5c9b1328c8389fde0ee"
     },
     {
-      "collected_at": "2026-12-29T14:42:09Z",
-      "collector": "local-source-requalification-af1091a38fc0",
-      "evidence_id": "EPQ-13-LOCAL-af1091a38fc0",
-      "path": "assurance/evidence/epq-local-source-af1091a38fc0.json",
+      "collected_at": "2026-12-30T04:36:41Z",
+      "collector": "local-source-requalification-5baf7b5fde6e",
+      "evidence_id": "EPQ-13-LOCAL-5baf7b5fde6e",
+      "path": "assurance/evidence/epq-local-source-5baf7b5fde6e.json",
       "scope": "local-test",
-      "sha256": "906aaee4fa6ab7f4aae67863159df83eb2fe37db448dee6f6e3626de6e21dc61"
+      "sha256": "6b064527b12197a5438d77682db2d0f44ab45162918f5907114e699b184c9013"
     },
     {
-      "collected_at": "2026-12-29T14:44:38Z",
-      "collector": "local-source-requalification-4c8cd6a639d0",
-      "evidence_id": "EPQ-13-LOCAL-4c8cd6a639d0",
-      "path": "assurance/evidence/epq-local-source-4c8cd6a639d0.json",
+      "collected_at": "2026-12-30T04:55:11Z",
+      "collector": "local-source-requalification-d7e31566bfa7",
+      "evidence_id": "EPQ-13-LOCAL-d7e31566bfa7",
+      "path": "assurance/evidence/epq-local-source-d7e31566bfa7.json",
       "scope": "local-test",
-      "sha256": "9aafc4960e5141448b0f222d6fccf9e10d136cdffc61512bba772e03d08bf6c1"
-    },
-    {
-      "collected_at": "2026-12-29T17:44:15Z",
-      "collector": "offline-fast-gate-source-check",
-      "evidence_id": "EPQ-13-FAST-GATE-SOURCE",
-      "path": "assurance/evidence/epq-fast-gate-source-20261229.json",
-      "scope": "local-test",
-      "sha256": "26483406d4f7ac5e4e0c3e08823d03f9cb0f524deace71e9a03c11ad8ccc189c"
-    },
-    {
-      "collected_at": "2026-12-29T18:09:02Z",
-      "collector": "local-bound-selection-check",
-      "evidence_id": "EPQ-13-BOUND-8b92770e9a91",
-      "path": "assurance/evidence/epq-bound-selection-8b92770e9a91.json",
-      "scope": "local-test",
-      "sha256": "facbe516e9b4e383a14d8610e3e573bcf6e8408135aaee1ebf3bf71dba5379f8"
+      "sha256": "bd789ee5376564b6b2440bf16a6974185f8499556ebd554f35fd33f4e0871910"
     }
   ],
-  "evidence_digest": "eef3d9d1bb0d57b8ab1e127b8cec5fca70688728be5ef8ce1568a0bbd631bb3f",
+  "evidence_digest": "f69b0556ddab5607a342eef33d68caa06ad8d690a3cdd729217038def9bf2de7",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: hosted exact-revision CI; independent release-bound review\nOffline source and release checks were repeated. The release gate remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.",
-  "previous_record_digest": "9f0505a8605c2f372c2621ab29b45ba1623d10cc3c63ffa1df2e3824e6e39587",
+  "notes": "BLOCKERS: hosted exact-revision CI; independent release-bound review\nOffline source and release checks were repeated. The release gate remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.\nSource references updated after integrating #68. Release qualification remains pending.\nSource references updated after preparing the isolated mutation runner. Release qualification remains pending.",
+  "previous_record_digest": "af36e6022eec272beca4f1f3ed20836743d3835c1e5fa13a2a47f3f14d6fee00",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
@@ -254,11 +238,11 @@
   "schema_version": "1.0.0",
   "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-29T18:09:02Z",
+    "executed_at": "2026-12-30T04:55:11Z",
     "exit_code": 0,
     "independent": false,
-    "verification_digest": "a46ed5c77b1b8e843cb99856db123480614f7dfd84fdbde2dfb805993015495d",
-    "verifier": "Local source checks passed; release authorization unchanged."
+    "verification_digest": "263f29258d9258ce66c962cc6304459dac193de2ba5b961790a12292553a433a",
+    "verifier": "Local source checks only. See assurance/evidence/epq-local-source-d7e31566bfa7.json"
   },
   "work_package": "EPQ-13"
 }

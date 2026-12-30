@@ -1,0 +1,53 @@
+---
+name: ADA offline assurance
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+  push:
+    branches: [main, "feat/**"]
+
+jobs:
+  ada:
+    name: ADA synthetic offline qualification
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - name: Prepare signed Ubuntu sandbox prerequisite
+        run: |
+          apt_options=(
+            -o Dir::Etc::sourcelist=/etc/apt/sources.list
+            -o Dir::Etc::sourceparts=-
+            -o APT::Update::Error-Mode=any
+          )
+          sudo apt-get "${apt_options[@]}" update
+          sudo apt-get "${apt_options[@]}" install -y bubblewrap
+          dpkg-query -W bubblewrap
+          /usr/bin/bwrap --unshare-user --unshare-pid --unshare-ipc --unshare-uts \
+            --ro-bind /usr /usr --ro-bind /lib /lib \
+            --ro-bind /lib64 /lib64 --proc /proc --dev /dev -- /usr/bin/true
+      - name: Prepare locked controller test tools
+        run: |
+          python -m venv "$RUNNER_TEMP/ada-tools"
+          "$RUNNER_TEMP/ada-tools/bin/python" -m pip install --require-hashes --only-binary=:all: \
+            -r requirements.txt -r requirements-quality.lock
+          echo "$RUNNER_TEMP/ada-tools/bin" >> "$GITHUB_PATH"
+          test -x /usr/bin/bwrap
+      - name: Exercise offline installation and adversarial boundaries
+        run: |
+          python -m pytest tests/unit/test_ada.py -q --tb=short
+          python -m pytest tests/unit/test_ada_boundaries.py -q --tb=short
+          python -m pytest tests/unit/test_ada_closure.py -q --tb=short
+          python -m pytest tests/unit/test_ada_review_closure.py -q --tb=short
+          python -m pytest tests/test_reconcile_snapshot_pin.py -q --tb=short
+      - name: Enforce repository critical mutation harness
+        run: python -m tools.ada.qualify_mutations --output "$RUNNER_TEMP/ada-mutations.json"

@@ -75,25 +75,44 @@ HashiCorp Vault is the secret authority. No credential is committed to Git, and 
 python3 -m venv .venv
 .venv/bin/pip install --require-hashes -r requirements.txt
 # Galaxy acquisition is suspended during the upstream security incident.
+# This command fails closed during the incident.
 .venv/bin/python -m tools.ada.incident_guard
+```
 
+Stop here while acquisition is blocked. Before continuing, obtain an independently
+approved complete offline bundle and policy pin and follow the
+[approved offline installation procedure](docs/assurance/ada-1.md#installation-and-recovery).
+The following commands require the launcher and collection path selected through
+the separately authorized procedure. They do not initialize production dependency trust.
+
+```bash
+# Select these paths through the authorized offline installation procedure.
+# Define this function in the shell used for every subsequent example.
+qualified_playbook() {
+  if [ -z "${ADA_QUALIFIED_VENV:-}" ] || [ -z "${ANSIBLE_COLLECTIONS_PATH:-}" ]; then
+    printf '%s\n' 'Select the qualified environment and collection path first.' >&2
+    return 1
+  fi
+  ANSIBLE_COLLECTIONS_PATH="$ANSIBLE_COLLECTIONS_PATH" ANSIBLE_COLLECTIONS_SCAN_SYS_PATH=false \
+    "$ADA_QUALIFIED_VENV/bin/ansible-playbook" "$@"
+}
 # Bootstrap access, baseline packages, operator keys and Vault preflight
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/bootstrap.yml \
+qualified_playbook -i inventory/<your-env>/hosts.yml playbooks/bootstrap.yml \
   --limit <inference-host> --ask-become-pass --tags bootstrap,vault
 
 # Read-only preflight and configuration drift check
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/validate.yml --limit <inference-host>
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/drift-check.yml --limit <inference-host> --check
+qualified_playbook -i inventory/<your-env>/hosts.yml playbooks/validate.yml --limit <inference-host>
+qualified_playbook -i inventory/<your-env>/hosts.yml playbooks/drift-check.yml --limit <inference-host> --check
 ```
 
 ### 4. Deploy with Ansible
 
 ```bash
 # Full desired-state convergence for an inference host
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/site.yml --limit <inference-host>
+qualified_playbook -i inventory/<your-env>/hosts.yml playbooks/site.yml --limit <inference-host>
 
 # Converge the observability host (Alloy, VictoriaMetrics, vmalert, Alertmanager, Grafana, Loki, Tempo)
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/site.yml --limit <observability-host>
+qualified_playbook -i inventory/<your-env>/hosts.yml playbooks/site.yml --limit <observability-host>
 ```
 
 Gateway releases use content-addressed identities and R5 drain/safe-swap rollouts. Validate the release manifest before activation (`playbooks/release-preflight.yml` / `tasks/release_manifest_preflight.yml`) and use the candidate transaction playbooks for controlled upgrades.
@@ -112,8 +131,8 @@ vllm-top
 vllm-top --once --json
 
 # Independent validation and benchmark
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/validate.yml --limit <inference-host>
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/benchmark.yml \
+qualified_playbook -i inventory/<your-env>/hosts.yml playbooks/validate.yml --limit <inference-host>
+qualified_playbook -i inventory/<your-env>/hosts.yml playbooks/benchmark.yml \
   --limit <inference-host> -e "benchmark_profile=small"
 ```
 
@@ -128,7 +147,7 @@ Open Grafana on `<observability-host>` and verify the six IT Operations/SecOps d
 - Operator/controller machine with Python 3.12+ and `venv`.
 - SSH connectivity and sudo access to target hosts.
 - HashiCorp Vault accessible over HTTPS with AppRole credentials (or an out-of-band machine secret).
-- Pinned Python packages and Ansible collections installed from `requirements.txt` and `requirements.yml`.
+- Pinned Python packages and independently approved offline Ansible collections. See [ADA-1](docs/assurance/ada-1.md).
 - An inventory under `inventory/<your-env>/` (see `inventory/README.md`) and hardware/tuning profiles under `profiles/`.
 
 ### 2. Supported Host Profile
@@ -158,7 +177,7 @@ HashiCorp Vault is the sole secret authority. `roles/vault_integration` authenti
 ### 6. Bootstrap
 
 ```bash
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/bootstrap.yml \
+qualified_playbook -i inventory/<your-env>/hosts.yml playbooks/bootstrap.yml \
   --limit <host> --ask-become-pass --tags bootstrap,vault
 ```
 
@@ -167,7 +186,7 @@ Installs minimal Python/system prerequisites, operator SSH keys, sudo rules and 
 ### 7. Convergence
 
 ```bash
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/site.yml --limit <host>
+qualified_playbook -i inventory/<your-env>/hosts.yml playbooks/site.yml --limit <host>
 ```
 
 `site.yml` is the authoritative desired-state convergence entrypoint. It applies the host's declared roles idempotently; a second run must report no material changes. For deployments to production, prefer tag-scoped or candidate-scoped rollouts over host-wide changes.
@@ -177,7 +196,7 @@ Installs minimal Python/system prerequisites, operator SSH keys, sudo rules and 
 Controller-side systemd user timers (`aihost-reconcile*.timer` / `.service`) reconcile each host from a pinned repository snapshot using `scripts/run-ansible-snapshot`; unattended runs never pull `main`. Each target has `flock` single-instance protection, independent lock directories and evidence logs under `~/.local/share/aihost/reconcile/evidence/`. Scope and move the snapshot explicitly:
 
 ```bash
-.venv/bin/ansible-playbook playbooks/reconcile-controller.yml \
+qualified_playbook playbooks/reconcile-controller.yml \
   -e reconcile_controller_snapshot_ref=<reviewed-commit>
 ```
 
@@ -189,9 +208,9 @@ Patching is strictly Ansible-managed; indiscriminate `apt upgrade`/`dist-upgrade
 
 ```bash
 # Assessment (dry run)
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/patch.yml --limit <host>
+qualified_playbook -i inventory/<your-env>/hosts.yml playbooks/patch.yml --limit <host>
 # Apply permitted routine patches (reboot handled/verified by the workflow)
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/patch.yml --limit <host> -e "patch_apply=true"
+qualified_playbook -i inventory/<your-env>/hosts.yml playbooks/patch.yml --limit <host> -e "patch_apply=true"
 ```
 
 See [`docs/patching.md`](docs/patching.md) and `policies/patching.yml`.
@@ -202,7 +221,7 @@ High-risk runtime upgrades are explicit Git desired-state changes with lifecycle
 
 ```bash
 # Candidate component upgrade (example lifecycle component; use your pinned component/version)
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/upgrade.yml \
+qualified_playbook -i inventory/<your-env>/hosts.yml playbooks/upgrade.yml \
   --limit <host> -e "upgrade_component=llama_cpp upgrade_version=<committed-candidate-version>"
 ```
 
@@ -211,13 +230,13 @@ Run validation and benchmark gates before promotion. See [`docs/upgrades.md`](do
 ### 11. Validation
 
 ```bash
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/validate.yml --limit <host>
+qualified_playbook -i inventory/<your-env>/hosts.yml playbooks/validate.yml --limit <host>
 ```
 
 Independent read-only probes check hardware, drivers, runtimes, services, security and reconciliation posture and emit `validation.json` conforming to `schemas/validation.schema.json`. Drift checks run in read-only mode:
 
 ```bash
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/drift-check.yml --limit <host> --check
+qualified_playbook -i inventory/<your-env>/hosts.yml playbooks/drift-check.yml --limit <host> --check
 ```
 
 ### 12. Benchmarks
@@ -225,7 +244,7 @@ Independent read-only probes check hardware, drivers, runtimes, services, securi
 Reproducible benchmark profiles exercise throughput, latency, memory, thermal/power behavior and sustained load (profiles include `small`, `medium_32b`, `large_70b`, `low_precision_moe`, `sustained_load`, configurable in `roles/benchmarking/`):
 
 ```bash
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/benchmark.yml \
+qualified_playbook -i inventory/<your-env>/hosts.yml playbooks/benchmark.yml \
   --limit <host> -e "benchmark_profile=sustained_load"
 ```
 
@@ -286,7 +305,7 @@ Clustering stays disabled until explicitly qualified for your environment. See [
 
 ```bash
 # Roll back a lifecycle component to its previous_known_good pin
-.venv/bin/ansible-playbook -i inventory/<your-env>/hosts.yml playbooks/upgrade.yml \
+qualified_playbook -i inventory/<your-env>/hosts.yml playbooks/upgrade.yml \
   --limit <host> -e "upgrade_component=llama_cpp upgrade_mode=rollback"
 ```
 

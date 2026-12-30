@@ -1,0 +1,40 @@
+{
+  "source_revision": "82880032f990d833f863b56f4ffa54c9cf0575a4",
+  "collected_at": "2026-12-29T15:18:15Z",
+  "scope": "local source checks; release authorization unchanged",
+  "source_sha256": {
+    "scripts/assurance_case.py": "d848c0dd527443eb27e599b229b6b22ec93af8e58ab107960aeb45d220049ebc",
+    "tests/unit/test_ada_review_closure.py": "3ddd230d804000ee9765834d7c6cb5e55824eefc0149cb0315ce0a205d276bb4",
+    "tests/test_assurance_case.py": "a4db279d7a372b1cd5ba61d2b28bbe04f91c82bbe346ea5591a02e5fd7267066"
+  },
+  "commands": [
+    {
+      "command": [
+        "/home/mike/Projects/aihost/.venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/unit/test_ada_review_closure.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "stdout": "....................                                                     [100%]\n20 passed in 1.57s\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/home/mike/Projects/aihost/.venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/test_assurance_case.py",
+        "-q",
+        "--tb=short",
+        "-k",
+        "not committed_records_are_evidence_bound_and_gate_refuses"
+      ],
+      "exit_code": 0,
+      "stdout": ".......                                                                  [100%]\n7 passed, 1 deselected in 8.55s\n",
+      "stderr": ""
+    }
+  ]
+}
