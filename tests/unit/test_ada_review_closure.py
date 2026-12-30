@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+from types import SimpleNamespace
 import zipfile
 
 import pytest
@@ -262,3 +263,23 @@ def test_ada_exact_mutation_targets_apply_invariant():
             source = (root / mutation["target_file"]).read_text()
             require(source.count(mutation["mutation_value"]["old"]) == 1,
                     "ADA_EXACT_MUTATION_TARGET")
+
+
+@pytest.mark.parametrize("missing", ["ADA-M01", "ADA-M51", "ADA-M77", None])
+def test_adapter_requires_complete_registry(tmp_path, monkeypatch, missing):
+    from tools.ada import qualify_mutations
+
+    registry = {f"ADA-M{i:02d}": {} for i in range(1, 78)}
+    if missing:
+        del registry[missing]
+
+    def run():
+        assert missing is None, "incomplete registry reached the mutation runner"
+        return {"mutations_killed": 77, "total_mutations": 77, "all_killed": True}
+
+    harness = SimpleNamespace(CRITICAL_MUTATIONS=registry, run_all_mutations=run)
+    monkeypatch.setitem(sys.modules, "scripts.mutation_test", harness)
+    output = tmp_path / "result.json"
+    monkeypatch.setattr(sys, "argv", ["qualify_mutations", "--output", str(output)])
+    assert qualify_mutations.main() == (2 if missing else 0)
+    assert output.exists() == (missing is None)
