@@ -1,0 +1,98 @@
+{
+  "fixture_id": "ec1-fx-007-lost_submit_reply",
+  "name": "Lost submit reply requires status reconciliation, not replay",
+  "category": "lost_submit_reply",
+  "worker_profile": "base",
+  "initial_state": {
+    "worker_id": "worker-base-001",
+    "client_id": "conformance-client",
+    "client_scope": "workload",
+    "environment": "lab",
+    "submit_response_lost": true,
+    "job_id": "job-lost-001",
+    "job_status": "unknown"
+  },
+  "operation_sequence": [
+    {
+      "step": 1,
+      "operation": "submit_job",
+      "request": {
+        "message_type": "submit_job",
+        "protocol_version": "1.0.0",
+        "message_id": "msg-007-submit",
+        "timestamp": "2026-12-27T12:00:00+00:00",
+        "worker_id": "worker-base-001",
+        "client_id": "conformance-client",
+        "client_scope": "workload",
+        "operation": "run_shell_command",
+        "profile": "base",
+        "candidate_manifest": {
+          "manifest_digest": "sha256:ddd0e09b6a650c7d9f37ffb1e0604e021986678a02dc38ae7d03a10905231f0c",
+          "base_commit": "7777777777777777777777777777777777777777",
+          "source_digest": "sha256:8888888888888888888888888888888888888888888888888888888888888888",
+          "policy_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+          "input_digest": "sha256:9999999999999999999999999999999999999999999999999999999999999999"
+        },
+        "limits": {
+          "cpu_seconds": 60,
+          "memory_gib": 2,
+          "storage_gib": 1,
+          "max_pids": 100,
+          "max_concurrency": 1,
+          "deadline_seconds": 120,
+          "network_egress": "none"
+        },
+        "idempotency_key": "key-007",
+        "read_only": false,
+        "request_digest": "sha256:68af6deeb1701eced111404111caf4d003c59ee4ccdf207d3a1b1d2c80d2bc96",
+        "attempt_id": "attempt-ec1-fx-007-lost_submit_reply",
+        "endpoint_id": "test-endpoint",
+        "admission_fence": {
+          "lease_id": "test-admission-lease",
+          "lease_epoch": 1,
+          "fencing_token": "test-admission-fence"
+        }
+      },
+      "expected_response": {
+        "status": "effects_unknown",
+        "http_status": 504,
+        "action": "query_status_before_retry"
+      },
+      "follow_up": {
+        "operation": "query_status",
+        "request": {
+          "message_type": "query_status",
+          "protocol_version": "1.0.0",
+          "message_id": "msg-007-status",
+          "timestamp": "2026-12-27T12:01:00+00:00",
+          "worker_id": "worker-base-001",
+          "client_id": "conformance-client",
+          "client_scope": "workload",
+          "request_digest": "sha256:62e355f1de60fb47a4e2ef7768556d0ff27989aebf3095bd22514b8deeb39a73",
+          "attempt_id": "attempt-ec1-fx-007-lost_submit_reply",
+          "endpoint_id": "test-endpoint"
+        },
+        "expected_response": {
+          "status": "effects_unknown",
+          "http_status": 503
+        }
+      }
+    }
+  ],
+  "fault_injection": null,
+  "expected_final_state": {
+    "no_automatic_replay": true,
+    "status_queried_before_retry": true,
+    "effects_unknown_recorded": true
+  },
+  "side_effect_assertions": {
+    "no_automatic_replay_of_uncertain_mutation": true
+  },
+  "assertions": [
+    "lost submit reply must not trigger automatic replay",
+    "client must query status and reconcile before deciding",
+    "effects_unknown status recorded when outcome cannot be determined"
+  ],
+  "fail_closed": true,
+  "contract_ref": "EC-1/1.0.0"
+}

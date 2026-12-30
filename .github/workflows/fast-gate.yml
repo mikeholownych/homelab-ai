@@ -58,15 +58,16 @@ jobs:
 
       - name: Verify EPQ-1.0 release integrity and assurance state
         run: |
-          bundle=$(find evidence/releases -mindepth 1 -maxdepth 1 -type d | head -n 1)
-          test -n "$bundle"
-          python scripts/release-bundle.py verify-bundle --bundle "$bundle"
-          python scripts/release-bundle.py verify-release-pin --bundle "$bundle"
           python scripts/verify-release-manifest.py
           python scripts/assurance_case.py validate
           python scripts/assurance_case.py verify
           python scripts/assurance_case.py render-tracker
           git diff --exit-code -- assurance docs/assurance
+
+      - name: Qualify mutation classifier controls
+        run: >-
+          pytest tests/unit/test_mutation_classifier.py
+          tests/unit/test_mutation_classifier_integration.py -q --tb=short
 
       - name: Run top-level tests without hardware or container harnesses
         env:
@@ -74,6 +75,37 @@ jobs:
         run: |
           pytest tests/test_*.py -q --tb=short -m 'not hardware and not integration and not slow' \
             -k 'not test_docker_users_group_transition_probe_passes'
+
+  critical-mutations:
+    name: Critical mutation qualification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out exact source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - name: Install locked qualification dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --require-hashes -r requirements.txt -r requirements-quality.lock
+      - name: Qualify critical mutations independently of release authorization
+        run: |
+          .venv/bin/python scripts/mutation_test.py --self-test
+          .venv/bin/python scripts/mutation_test.py --run-critical --report "$RUNNER_TEMP/critical.json"
+      - name: Retain critical mutation evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: critical-mutations-${{ github.sha }}
+          path: ${{ runner.temp }}/critical.json
+          if-no-files-found: error
+          retention-days: 30
 
   release-candidate:
     name: Release candidate SBOM and provenance

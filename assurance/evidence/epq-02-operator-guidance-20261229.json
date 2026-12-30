@@ -1,0 +1,35 @@
+{
+  "source_revision": "5a5a0d2ed8e60ad3deaf3bdacff731fd6d794b23",
+  "scope": "Local operator guidance and historical signature checks only",
+  "collected_at": "2026-12-29T17:52:18Z",
+  "checks": [
+    {
+      "command": [
+        "python3",
+        "-m",
+        "pytest",
+        "tests/unit/test_review_documentation.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "stdout": "..                                                                       [100%]\n2 passed in 0.16s\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "python3",
+        "scripts/release-bundle.py",
+        "verify-bundle",
+        "--bundle",
+        "evidence/releases/aihost-release-sha256-dfef999bfbcb6c58072cf887cd5a766936d120df259266193e7f7e91e8fca428",
+        "--public-key",
+        "trust/release-signing.pub",
+        "--json"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"errors\": [], \"ok\": true}\n",
+      "stderr": ""
+    }
+  ]
+}

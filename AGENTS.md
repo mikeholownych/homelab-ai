@@ -47,6 +47,100 @@
 - Maintain documentation integrity and keep existing comments.
 - Keep functions modular and clearly typed.
 
+## Permanent Mutation Testing Requirement (engineering requirement)
+
+Targeted mutation testing is a permanent Homelab-AI engineering requirement, not limited to EW-01 or the current PR. Apply it to new and materially modified safety-critical behaviour throughout the repository.
+
+### 10.1 Update authoritative engineering guidance
+
+This section (AGENTS.md) is the authoritative engineering instruction. Mutation testing requirements are integrated here; do not create competing process documents.
+
+### 10.2 Permanent mutation scope
+
+At minimum, assess targeted mutations for:
+
+- Production and protected-host fencing.
+- Inventory opt-in.
+- Authorization and policy enforcement.
+- Ansible controller reconciliation authority.
+- Evidence validation.
+- Evidence freshness.
+- Invocation identity.
+- Tool invocation correctness.
+- Exception and failure propagation.
+- Schema validation.
+- Check-mode safety.
+- Evidence-path confinement.
+- Credential handling.
+- Endpoint identity validation.
+- TLS certificate validation.
+- Receipt signature verification.
+- Resource admission.
+- Reservation isolation.
+- Lease fencing.
+- Lease expiry.
+- Idempotency conflicts.
+- Cancellation.
+- Process cleanup.
+- Artifact integrity.
+- Upgrade and rollback safety.
+
+Use existing production behaviour and threat models to identify additional critical invariants.
+
+### 10.3 Mutation execution requirements
+
+For every designated critical mutation:
+
+1. Establish a passing unmodified baseline.
+2. Introduce one controlled defect in an isolated source copy.
+3. Execute the relevant behavioural test.
+4. Confirm that the test fails for the intended reason.
+5. Restore the original implementation.
+6. Confirm that the restored implementation passes.
+
+Pin one clean source revision for the entire run, including restoration and
+evidence collection. Bind failures to the exact test node, invariant identifier,
+exception type and behavioral phase. Cleanup failures prevent a KILLED result.
+
+Do not count unrelated compilation errors, fixture initialization failures, infrastructure failures or unrelated timeouts as successful detection.
+
+Do not run intentionally weakened code against real infrastructure.
+
+Do not commit mutated production source.
+
+### 10.4 Acceptance threshold
+
+Require 100% detection of designated safety-critical mutations.
+
+An independently confirmed equivalent or inapplicable mutation may be excluded only with a documented technical disposition.
+
+Do not remove a surviving mutation from the required set merely to achieve a passing score.
+
+A surviving critical mutation must block the applicable acceptance gate.
+
+### 10.5 CI integration
+
+Implement a reproducible mutation-testing entry point using repository-standard tooling.
+
+Use independently executable critical mutation suites rather than requiring expensive whole-repository mutation analysis for every PR.
+
+Support:
+
+- Focused checks for affected components.
+- Mandatory critical-invariant checks.
+- Broader scheduled qualification.
+- Machine-readable results.
+- Exact commit and test identity.
+- Bounded execution.
+- Isolation.
+- Deterministic restoration.
+
+Prevent ordinary changes from silently disabling or weakening mutation gates.
+Run critical mutations independently of release authorization checks. A failed
+authorization check must still block release and promotion.
+
+A critical gate that cannot run must be marked BLOCKED or NOT ESTABLISHED, not VERIFIED.
+
 ## Agentic ITSM Execution Protocol (mandatory)
 
 The `agentic-itsm` control plane is live at `http://10.0.8.60:8420`

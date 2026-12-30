@@ -1,0 +1,67 @@
+{
+  "source_revision": "8b92770e9a91572cae6e032437c4c53ba657d0d6",
+  "collected_at": "2026-12-29T18:09:02Z",
+  "scope": "Local source checks only. Release authorization unchanged.",
+  "commands": [
+    {
+      "command": [
+        "python",
+        "-m",
+        "pytest",
+        "tests/unit/test_ec1_transport_review.py",
+        "tests/unit/test_review_documentation.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "stdout": "............                                                             [100%]\n12 passed in 1.29s\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "python",
+        "scripts/release-bundle.py",
+        "verify-bundle",
+        "--bundle",
+        "evidence/releases/aihost-release-sha256-dfef999bfbcb6c58072cf887cd5a766936d120df259266193e7f7e91e8fca428",
+        "--json"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"errors\": [], \"ok\": true}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "python",
+        "scripts/release-bundle.py",
+        "verify-release-pin",
+        "--bundle",
+        "evidence/releases/aihost-release-sha256-dfef999bfbcb6c58072cf887cd5a766936d120df259266193e7f7e91e8fca428",
+        "--json"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"errors\": [], \"ok\": true}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "python",
+        "scripts/system_spec.py",
+        "validate"
+      ],
+      "exit_code": 0,
+      "stdout": "validate: OK\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "python",
+        "scripts/system_spec.py",
+        "diff-inventory"
+      ],
+      "exit_code": 0,
+      "stdout": "diff-inventory: OK\n",
+      "stderr": ""
+    }
+  ]
+}

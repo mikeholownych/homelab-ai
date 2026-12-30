@@ -1,0 +1,342 @@
+{
+  "source_revision": "71e98a6694cd220457ddb4ceb000b329f5f93353",
+  "started_at": "2026-12-28T21:52:02.803487+00:00",
+  "scope": "Offline source and synthetic checks; no live or independent review",
+  "checks": [
+    {
+      "command": [
+        ".venv/bin/python",
+        "scripts/release-bundle.py",
+        "verify-historical",
+        "--bundle",
+        "evidence/releases/aihost-release-sha256-dfef999bfbcb6c58072cf887cd5a766936d120df259266193e7f7e91e8fca428",
+        "--json"
+      ],
+      "exit_code": 0,
+      "output": "{\"authentic\": true, \"deployment_eligible\": false, \"errors\": []}\n",
+      "executed_at": "2026-12-28T21:52:03.186878+00:00",
+      "raw_output_sha256": "929a13e71a123643c584faaa26b368afd3404c51de17646375511596e654f0d7",
+      "stored_output_sha256": "929a13e71a123643c584faaa26b368afd3404c51de17646375511596e654f0d7"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "scripts/verify-release-manifest.py"
+      ],
+      "exit_code": 1,
+      "output": "assurance verification failed\ntracker is not 16/16 (10/16)\n",
+      "executed_at": "2026-12-28T21:52:05.283398+00:00",
+      "raw_output_sha256": "e9a1e411012f560801715a19ed5e8c3a40bf908e288ef3a41637a0719545af3f",
+      "stored_output_sha256": "e9a1e411012f560801715a19ed5e8c3a40bf908e288ef3a41637a0719545af3f"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "scripts/assurance_case.py",
+        "validate"
+      ],
+      "exit_code": 0,
+      "output": "validate: OK (16 records, 10/16 VERIFIED)\n",
+      "executed_at": "2026-12-28T21:52:05.852063+00:00",
+      "raw_output_sha256": "bbc4dc35c64e19e9c4f5b3a622b01c4c1505c46626bef5f71ef8f6f4482773f4",
+      "stored_output_sha256": "bbc4dc35c64e19e9c4f5b3a622b01c4c1505c46626bef5f71ef8f6f4482773f4"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "scripts/assurance_case.py",
+        "verify"
+      ],
+      "exit_code": 1,
+      "output": "validate: OK (16 records, 10/16 VERIFIED)\nEPQ-02: evidence digest mismatch: scripts/release-bundle.py\nEPQ-02: evidence digest mismatch: scripts/verify-release-manifest.py\nEPQ-02: evidence digest mismatch: tests/test_release_manifest.py\nEPQ-07: evidence digest mismatch: tests/test_release_manifest.py\nEPQ-10: evidence digest mismatch: .github/workflows/fast-gate.yml\nEPQ-13: evidence digest mismatch: .github/workflows/fast-gate.yml\nEPQ-13: evidence digest mismatch: Makefile\nEPQ-13: evidence digest mismatch: scripts/verify-release-manifest.py\nEPQ-16: evidence digest mismatch: scripts/assurance_case.py\n",
+      "executed_at": "2026-12-28T21:52:07.452285+00:00",
+      "raw_output_sha256": "30adcba294a9f7565fd6679683f413b4ff689806bc33519f77e0350d74e9e217",
+      "stored_output_sha256": "30adcba294a9f7565fd6679683f413b4ff689806bc33519f77e0350d74e9e217"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "scripts/system_spec.py",
+        "validate"
+      ],
+      "exit_code": 0,
+      "output": "validate: OK\n",
+      "executed_at": "2026-12-28T21:52:08.231986+00:00",
+      "raw_output_sha256": "12ca74086bb12b155a06bf138e5c804ccf9d9a7826eb350fe4f067578588f832",
+      "stored_output_sha256": "12ca74086bb12b155a06bf138e5c804ccf9d9a7826eb350fe4f067578588f832"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "scripts/system_spec.py",
+        "diff-inventory"
+      ],
+      "exit_code": 0,
+      "output": "diff-inventory: OK\n",
+      "executed_at": "2026-12-28T21:52:08.952128+00:00",
+      "raw_output_sha256": "11582927ac2212e8264c8ed8596a6746693d37cc92b0c4cbeb41872851490c0b",
+      "stored_output_sha256": "11582927ac2212e8264c8ed8596a6746693d37cc92b0c4cbeb41872851490c0b"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/test_release_manifest.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": "................                                                         [100%]\n16 passed in 18.62s\n",
+      "executed_at": "2026-12-28T21:52:28.457353+00:00",
+      "raw_output_sha256": "cded9223ac2673422bb484f4f56f990e200e96eff1ed10db79068a1134413124",
+      "stored_output_sha256": "cded9223ac2673422bb484f4f56f990e200e96eff1ed10db79068a1134413124"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/test_wave2_rbac.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": "...............                                                          [100%]\n15 passed in 4.55s\n",
+      "executed_at": "2026-12-28T21:52:34.012016+00:00",
+      "raw_output_sha256": "4e8642e3a2d299d3729639eadb285eef71b967f7072fb2b5b726b876ff5098af",
+      "stored_output_sha256": "4e8642e3a2d299d3729639eadb285eef71b967f7072fb2b5b726b876ff5098af"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/test_gateway_auth_hardening.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": ".......................                                                  [100%]\n23 passed in 6.68s\n",
+      "executed_at": "2026-12-28T21:52:41.637272+00:00",
+      "raw_output_sha256": "1f4f32cf757c6e0ad375c07f25b894335b33108f343c4c8d8726b20f1f7c0f12",
+      "stored_output_sha256": "1f4f32cf757c6e0ad375c07f25b894335b33108f343c4c8d8726b20f1f7c0f12"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/test_gateway_release_identity.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": ".................................................                        [100%]\n49 passed in 102.24s (0:01:42)\n",
+      "executed_at": "2026-12-28T21:54:24.490001+00:00",
+      "raw_output_sha256": "5fe4ac0692e7e9eb8674dce9d158709c6f5c84df6a6f003fc03c2eb0a9190c48",
+      "stored_output_sha256": "5fe4ac0692e7e9eb8674dce9d158709c6f5c84df6a6f003fc03c2eb0a9190c48"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/test_observability_as_code.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": "..............................                                           [100%]\n30 passed in 26.16s\n",
+      "executed_at": "2026-12-28T21:54:51.543217+00:00",
+      "raw_output_sha256": "53867eccf15b0a25b0e0f880ab0dc55f7009be210e292926e5484b01f8435c65",
+      "stored_output_sha256": "53867eccf15b0a25b0e0f880ab0dc55f7009be210e292926e5484b01f8435c65"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/test_scheduling_contract.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": "..........                                                               [100%]\n10 passed in 0.22s\n",
+      "executed_at": "2026-12-28T21:54:52.378416+00:00",
+      "raw_output_sha256": "e173149ae4a7d07bf2a0a59558af27878c827af0bd7e82bda6c485ccd7a63e9f",
+      "stored_output_sha256": "e173149ae4a7d07bf2a0a59558af27878c827af0bd7e82bda6c485ccd7a63e9f"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/unit/test_ec1_contract.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": ".........................                                                [100%]\n25 passed in 1.98s\n",
+      "executed_at": "2026-12-28T21:54:55.044214+00:00",
+      "raw_output_sha256": "c7e5363bc7ea9742311ef74f1037038cb27418e770a985e503bf0723c3f48884",
+      "stored_output_sha256": "c7e5363bc7ea9742311ef74f1037038cb27418e770a985e503bf0723c3f48884"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/unit/test_ec1_provider.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": ".................                                                        [100%]\n17 passed in 1.78s\n",
+      "executed_at": "2026-12-28T21:54:57.522370+00:00",
+      "raw_output_sha256": "d78d2804a098f62264f418dd54ee37a37bc715700d593bea82f6fe19dd9f5c54",
+      "stored_output_sha256": "d78d2804a098f62264f418dd54ee37a37bc715700d593bea82f6fe19dd9f5c54"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/integration/test_ec1_https.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": ".                                                                        [100%]\n1 passed in 1.45s\n",
+      "executed_at": "2026-12-28T21:54:59.701519+00:00",
+      "raw_output_sha256": "d4d8bec58329c891fa8379b6ddc7c3aa83907b0034facabf7d9cb4c9eab75bde",
+      "stored_output_sha256": "d4d8bec58329c891fa8379b6ddc7c3aa83907b0034facabf7d9cb4c9eab75bde"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/unit/test_agent_worker_doctor.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": "...............................................................          [100%]\n63 passed in 0.70s\n",
+      "executed_at": "2026-12-28T21:55:01.069654+00:00",
+      "raw_output_sha256": "c7b18235f48691c98ea5d4ad934b93bf697db58c006ad76874271becfc65b1de",
+      "stored_output_sha256": "c7b18235f48691c98ea5d4ad934b93bf697db58c006ad76874271becfc65b1de"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/unit/test_mutation_classifier.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": ".................                                                        [100%]\n17 passed in 2.21s\n",
+      "executed_at": "2026-12-28T21:55:04.030356+00:00",
+      "raw_output_sha256": "4b31a5d9c15e126283ab8ab642c884cb2ce765d29ed46853902a97d255097568",
+      "stored_output_sha256": "4b31a5d9c15e126283ab8ab642c884cb2ce765d29ed46853902a97d255097568"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/unit/test_mutation_classifier_integration.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": "........                                                                 [100%]\n8 passed in 21.52s\n",
+      "executed_at": "2026-12-28T21:55:26.372218+00:00",
+      "raw_output_sha256": "c256b665c2c7bd8780e98cb99db04dbbb7b960dd7b63cb99ceb003355c812f0f",
+      "stored_output_sha256": "c256b665c2c7bd8780e98cb99db04dbbb7b960dd7b63cb99ceb003355c812f0f"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/unit/test_offline_custody_controls.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": "............                                                             [100%]\n12 passed in 7.13s\n",
+      "executed_at": "2026-12-28T21:55:34.205023+00:00",
+      "raw_output_sha256": "add40027c85cfbe7d64fb7a894170410cba5192ce1dcbd7643bd4277e09d9327",
+      "stored_output_sha256": "add40027c85cfbe7d64fb7a894170410cba5192ce1dcbd7643bd4277e09d9327"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-O",
+        "tools/ec1/qualify.py"
+      ],
+      "exit_code": 0,
+      "output": "17 mapped requests and canonical vectors passed\n",
+      "executed_at": "2026-12-28T21:55:36.972772+00:00",
+      "raw_output_sha256": "b7d08c5ac993d3dd6adaa9b50ae72d20fbb75e07d359f8f61afe5bae18939afd",
+      "stored_output_sha256": "b7d08c5ac993d3dd6adaa9b50ae72d20fbb75e07d359f8f61afe5bae18939afd"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-O",
+        "tools/ec1/manifest.py",
+        "--check"
+      ],
+      "exit_code": 0,
+      "output": "sha256:11089ec73c333d59fdde450b2de9e4f4c0d57671ca16a79ddae80a4ad96e790f\n",
+      "executed_at": "2026-12-28T21:55:38.001783+00:00",
+      "raw_output_sha256": "9d840c37f716270443efaa90da5f3e12a4bc611e8bacb38736b1b6bfee3317e4",
+      "stored_output_sha256": "9d840c37f716270443efaa90da5f3e12a4bc611e8bacb38736b1b6bfee3317e4"
+    },
+    {
+      "command": [
+        "node",
+        "--experimental-strip-types",
+        "tools/ec1/canonical.ts",
+        "tools/ec1/vectors.json",
+        "tools/ec1/receipt-vector.json"
+      ],
+      "exit_code": 0,
+      "output": "5 vectors passed\nreceipt signature passed\n",
+      "executed_at": "2026-12-28T21:55:38.227044+00:00",
+      "raw_output_sha256": "ce06d93bcaa1d2ee5fa04f86687664c6c3e0a47f30df8c43e39e22db09cd1b41",
+      "stored_output_sha256": "ce06d93bcaa1d2ee5fa04f86687664c6c3e0a47f30df8c43e39e22db09cd1b41"
+    },
+    {
+      "command": [
+        "promtool",
+        "check",
+        "rules",
+        "observability/prometheus/rules/aihost.rules.yml"
+      ],
+      "exit_code": 0,
+      "output": "Checking observability/prometheus/rules/aihost.rules.yml\n  SUCCESS: 82 rules found\n\n",
+      "executed_at": "2026-12-28T21:55:38.352811+00:00",
+      "raw_output_sha256": "41cb2f72e138861e50ba4f68f4f5c79d4e010f857a367fae068d70c2e9fd8be9",
+      "stored_output_sha256": "41cb2f72e138861e50ba4f68f4f5c79d4e010f857a367fae068d70c2e9fd8be9"
+    },
+    {
+      "command": [
+        "promtool",
+        "test",
+        "rules",
+        "observability/prometheus/tests/aihost.rules.test.yml"
+      ],
+      "exit_code": 0,
+      "output": "  SUCCESS\n\n",
+      "executed_at": "2026-12-28T21:55:46.411762+00:00",
+      "raw_output_sha256": "8289a4919870ab5b28f5e90a86b4af3cdbd8c244516c02fca90d6e3f289a6711",
+      "stored_output_sha256": "8289a4919870ab5b28f5e90a86b4af3cdbd8c244516c02fca90d6e3f289a6711"
+    }
+  ],
+  "output_note": "Stored output is path-sanitized and limited to 16000 characters. Raw output hashes identify the original command output."
+}

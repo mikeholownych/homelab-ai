@@ -1,0 +1,63 @@
+{
+  "collected_at": "2026-12-29T17:43:45Z",
+  "commands": [
+    {
+      "command": [
+        "yamllint",
+        ".github/workflows/fast-gate.yml"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "python3",
+        "-m",
+        "pytest",
+        "tests/unit/test_offline_custody_controls.py::test_independent_mutation_job_invariant",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": ".                                                                        [100%]\n1 passed in 0.17s\n"
+    },
+    {
+      "command": [
+        "python3",
+        "-m",
+        "pytest",
+        "tests/test_observability_as_code.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": "..............................                                           [100%]\n30 passed in 26.34s\n"
+    },
+    {
+      "command": [
+        "python3",
+        "-m",
+        "pytest",
+        "tests/test_scheduling_contract.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": "..........                                                               [100%]\n10 passed in 0.18s\n"
+    },
+    {
+      "command": [
+        "python3",
+        "scripts/system_spec.py",
+        "validate"
+      ],
+      "exit_code": 0,
+      "output": "validate: OK\n"
+    }
+  ],
+  "scope": "Offline workflow source checks only. Hosted and independent release evidence remain blocked.",
+  "source_revision": "4ab750d9e1246ce894f60c13515284b484ad26b5",
+  "source_sha256": {
+    ".github/workflows/fast-gate.yml": "d325550a91f0ea73f697e525d560994fb827d7c8f0bceab7e4fb2fa9396c7cf4"
+  }
+}

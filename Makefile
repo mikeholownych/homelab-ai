@@ -1,6 +1,7 @@
 VENV_DIR ?= .venv
 PYTHON_BIN ?= python3
-export PATH := $(CURDIR)/$(VENV_DIR)/bin:$(PATH)
+export AIHOST_VENV_DIR := $(abspath $(VENV_DIR))
+export PATH := $(abspath $(VENV_DIR))/bin:$(PATH)
 VENV_PYTHON := $(VENV_DIR)/bin/python
 PIP := $(VENV_PYTHON) -m pip
 ANSIBLE_PLAYBOOK := $(VENV_DIR)/bin/ansible-playbook
@@ -8,7 +9,8 @@ ANSIBLE_LINT := $(VENV_DIR)/bin/ansible-lint
 ANSIBLE_GALAXY := $(VENV_DIR)/bin/ansible-galaxy
 PYTEST := PYTHONHASHSEED=0 PY_COLORS=0 $(VENV_DIR)/bin/pytest
 YAMLLINT := $(VENV_DIR)/bin/yamllint
-GATEWAY_TEST_PYTHON ?= $(CURDIR)/$(VENV_DIR)-gateway-test/bin/python
+GATEWAY_TEST_ENV := $(abspath $(VENV_DIR))-gateway-test
+GATEWAY_TEST_PYTHON ?= $(GATEWAY_TEST_ENV)/bin/python
 GATEWAY_PRODUCTION_PYTHON ?= python3.14
 GITLEAKS ?= gitleaks
 PROMTOOL ?= promtool
@@ -34,6 +36,7 @@ PLAYBOOKS := \
 	playbooks/patch.yml \
 	playbooks/upgrade.yml \
 	playbooks/validate.yml \
+	playbooks/agent_worker.yml \
 	playbooks/benchmark.yml \
 	playbooks/facts-export.yml \
 	playbooks/reboot-verify.yml \
@@ -56,7 +59,7 @@ bootstrap-tools:
 	$(PYTHON_BIN) -m tools.ada.incident_guard
 	$(PYTHON_BIN) -m venv $(VENV_DIR)
 	$(PIP) install --require-hashes -r requirements.txt -r requirements-quality.lock
-	$(ANSIBLE_GALAXY) collection install --no-cache -r requirements.yml
+	$(VENV_PYTHON) scripts/install-ansible-collections.py
 
 lint: bootstrap-tools lint-python lint-shell
 	$(YAMLLINT) .
@@ -106,7 +109,7 @@ quality: lint test syntax check idempotency tuning-idempotency
 # Bounded EPQ-1.0 gate: release integrity, assurance state and the exact
 # targeted test set. Never runs the container/convergence harnesses.
 epq:
-	@bundle=$$(find evidence/releases -mindepth 1 -maxdepth 1 -type d | head -n 1); \
+	@bundle=$$($(VENV_PYTHON) -c 'from scripts.assurance_case import ROOT, latest_manifest; print(latest_manifest(ROOT).parent)') && \
 		test -n "$$bundle" && $(VENV_PYTHON) scripts/release-bundle.py verify-bundle --bundle "$$bundle" && \
 		$(VENV_PYTHON) scripts/release-bundle.py verify-release-pin --bundle "$$bundle"
 	$(VENV_PYTHON) scripts/assurance_case.py validate
@@ -123,9 +126,9 @@ ci-local:
 	echo "==> [1/5] quality.yml: repository quality (make quality)"; \
 	AIHOST_HARNESS_PREBUILT=1 $(MAKE) quality; \
 	echo "==> [2/5] quality.yml: gateway protocol and failure qualification"; \
-	if [ ! -x $(VENV_DIR)-gateway-test/bin/python ]; then \
-		python3 -m venv $(VENV_DIR)-gateway-test; \
-		$(VENV_DIR)-gateway-test/bin/python -m pip install --require-hashes --only-binary=:all: -r requirements-gateway-test.lock; \
+	if [ ! -x $(GATEWAY_TEST_ENV)/bin/python ]; then \
+		python3 -m venv $(GATEWAY_TEST_ENV); \
+		$(GATEWAY_TEST_ENV)/bin/python -m pip install --require-hashes --only-binary=:all: -r requirements-gateway-test.lock; \
 	fi; \
 	GATEWAY_TEST_PYTHON=$(GATEWAY_TEST_PYTHON) sh scripts/check-gateway-quality; \
 	prod_dir=$$(mktemp -d "$${TMPDIR:-/tmp}/aihost-gateway-prod.XXXXXXXX"); \
@@ -148,7 +151,7 @@ ci-local:
 	$(VENV_PYTHON) observability/tools/build_dashboards.py; \
 	git diff --exit-code; \
 	$(PROMTOOL) check rules observability/prometheus/rules/aihost.rules.yml; \
-	bundle=$$(find evidence/releases -mindepth 1 -maxdepth 1 -type d | head -n 1); \
+	bundle=$$($(VENV_PYTHON) -c 'from scripts.assurance_case import ROOT, latest_manifest; print(latest_manifest(ROOT).parent)'); \
 	test -n "$$bundle"; \
 	$(VENV_PYTHON) scripts/release-bundle.py verify-bundle --bundle "$$bundle"; \
 	$(VENV_PYTHON) scripts/release-bundle.py verify-release-pin --bundle "$$bundle"; \

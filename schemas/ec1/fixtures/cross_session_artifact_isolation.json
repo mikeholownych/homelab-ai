@@ -1,0 +1,56 @@
+{
+  "fixture_id": "ec1-fx-014-cross_session_artifact_isolation",
+  "name": "Cross-session artifact isolation is denied",
+  "category": "cross_session_artifact_isolation",
+  "worker_profile": "base",
+  "initial_state": {
+    "worker_id": "worker-base-001",
+    "client_id": "conformance-client",
+    "client_scope": "workload",
+    "environment": "lab",
+    "job_id": "job-isolation-001",
+    "session_a": "session-A",
+    "session_b": "session-B"
+  },
+  "operation_sequence": [
+    {
+      "step": 1,
+      "operation": "fetch_artifact",
+      "request": {
+        "message_type": "fetch_artifact",
+        "protocol_version": "1.0.0",
+        "worker_id": "worker-base-001",
+        "client_id": "conformance-client",
+        "client_scope": "workload",
+        "job_id": "job-isolation-001",
+        "session_id": "session-B",
+        "message_id": "ec1-fx-014-cross_session_artifact_isolation-fetch_artifact",
+        "timestamp": "2026-12-27T12:00:00Z",
+        "request_digest": "sha256:a67d0489f26b57567ac5cd977caaa725d9c1a38c937dd0410048dc97417df035",
+        "artifact_id": "fixture-artifact-001",
+        "transfer_token": "fixture-opaque-token",
+        "tenant_id": "tenant",
+        "trust_domain": "domain"
+      },
+      "expected_response": {
+        "status": "rejected",
+        "failure_class": "cross_session_artifact_isolation",
+        "http_status": 403
+      }
+    }
+  ],
+  "fault_injection": null,
+  "expected_final_state": {
+    "cross_session_access_denied": true,
+    "artifact_isolation_enforced": true
+  },
+  "side_effect_assertions": {
+    "session_b_cannot_access_session_a_artifacts": true
+  },
+  "assertions": [
+    "session B cannot access session A's artifacts",
+    "isolation must be enforced"
+  ],
+  "fail_closed": true,
+  "contract_ref": "EC-1/1.0.0"
+}

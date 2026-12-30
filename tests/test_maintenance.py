@@ -102,3 +102,17 @@ def test_collection_bootstraps_fail_closed_during_incident():
         text = (ROOT / name).read_text()
         assert "RUN --network=none python3 /tmp/incident_guard.py" in text
         assert "ansible-galaxy collection install" not in text
+
+def test_collection_guard_commands_do_not_mask_failure():
+    import yaml
+    workflow = yaml.safe_load((ROOT / ".github/workflows/quality.yml").read_text())
+    guards = [step for job in workflow["jobs"].values()
+              for step in job.get("steps", [])
+              if "tools.ada.incident_guard" in str(step.get("run", ""))]
+    assert len(guards) == 1
+    assert guards[0]["run"] == "python3 -m tools.ada.incident_guard"
+    assert guards[0].get("continue-on-error", False) is False
+    for name in ("baseline", "resolute"):
+        lines = (ROOT / ("tests/integration/Dockerfile." + name)).read_text().splitlines()
+        assert [line.strip() for line in lines if line.lstrip().startswith("RUN ")
+                and "incident_guard.py" in line] == ["RUN --network=none python3 /tmp/incident_guard.py"]

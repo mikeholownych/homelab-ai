@@ -1,0 +1,594 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.aihost.local/ec1/responses/1.0.0",
+  "title": "EC-1 Response Schemas",
+  "description": "EC-1 response schemas: submit response, status response, cancel response, artifact, receipt, and error.",
+  "anyOf": [
+    {
+      "$ref": "#/definitions/discovery_response"
+    },
+    {
+      "$ref": "#/definitions/submit_response"
+    },
+    {
+      "$ref": "#/definitions/status_response"
+    },
+    {
+      "$ref": "#/definitions/cancel_response"
+    },
+    {
+      "$ref": "#/definitions/error_response"
+    },
+    {
+      "$ref": "#/definitions/artifact"
+    },
+    {
+      "$ref": "#/definitions/receipt"
+    }
+  ],
+  "definitions": {
+    "base_response": {
+      "type": "object",
+      "required": [
+        "protocol_version",
+        "message_type",
+        "message_id",
+        "timestamp",
+        "request_digest",
+        "status"
+      ],
+      "properties": {
+        "protocol_version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "message_type": {
+          "type": "string"
+        },
+        "message_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "invocation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "correlation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "request_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "accepted",
+            "rejected",
+            "running",
+            "completed",
+            "failed",
+            "cancelled",
+            "deadline",
+            "lost_unreachable",
+            "effects_unknown",
+            "partial"
+          ]
+        },
+        "failure_class": {
+          "type": "string"
+        },
+        "http_status": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599
+        },
+        "worker_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "lease_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "lease_epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fencing_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "submit_response": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/base_response"
+        },
+        {
+          "required": [
+            "job_id"
+          ],
+          "properties": {
+            "message_type": {
+              "const": "submit_job_response"
+            },
+            "job_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "reserved_resources": {
+              "type": "object",
+              "properties": {
+                "cpu_seconds": {
+                  "type": "integer"
+                },
+                "memory_gib": {
+                  "type": "integer"
+                },
+                "storage_gib": {
+                  "type": "integer"
+                },
+                "max_pids": {
+                  "type": "integer"
+                },
+                "max_concurrency": {
+                  "type": "integer"
+                }
+              }
+            },
+            "duplicate_of": {
+              "type": "string",
+              "minLength": 1
+            },
+            "cached_result": {
+              "type": "boolean"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "status_response": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/base_response"
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "job_id"
+              ]
+            },
+            {
+              "required": [
+                "attempt_id"
+              ]
+            }
+          ],
+          "properties": {
+            "message_type": {
+              "const": "query_status_response"
+            },
+            "attempt_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "job_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "exit_code": {
+              "type": "integer"
+            },
+            "started_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "completed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "output_digest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+            },
+            "output_truncated": {
+              "type": "boolean"
+            },
+            "receipt_digest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+            },
+            "events": {
+              "type": "array"
+            },
+            "next_cursor": {
+              "type": "string"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "cancel_response": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/base_response"
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "job_id"
+              ]
+            },
+            {
+              "required": [
+                "attempt_id"
+              ]
+            }
+          ],
+          "properties": {
+            "message_type": {
+              "const": "cancel_job_response"
+            },
+            "attempt_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "job_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "cleanup_verified": {
+              "type": "boolean"
+            },
+            "unresolved_effects": {
+              "type": "boolean"
+            },
+            "effects_description": {
+              "type": "string"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "artifact": {
+      "type": "object",
+      "required": [
+        "artifact_id",
+        "digest",
+        "size_bytes",
+        "transfer_token"
+      ],
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1048576
+        },
+        "transfer_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "content_base64url": {
+          "type": "string",
+          "maxLength": 1398102,
+          "pattern": "^[A-Za-z0-9_-]*(?![\\s\\S])"
+        },
+        "content_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "total_size_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1048576
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "artifact_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        }
+      },
+      "additionalProperties": false,
+      "dependentRequired": {
+        "content_base64url": [
+          "content_digest",
+          "total_size_bytes",
+          "truncated",
+          "artifact_digest"
+        ],
+        "content_digest": [
+          "content_base64url",
+          "total_size_bytes",
+          "truncated",
+          "artifact_digest"
+        ],
+        "total_size_bytes": [
+          "content_base64url",
+          "content_digest",
+          "truncated",
+          "artifact_digest"
+        ],
+        "truncated": [
+          "content_base64url",
+          "content_digest",
+          "total_size_bytes",
+          "artifact_digest"
+        ],
+        "artifact_digest": [
+          "content_base64url",
+          "content_digest",
+          "total_size_bytes",
+          "truncated"
+        ]
+      }
+    },
+    "receipt": {
+      "type": "object",
+      "required": [
+        "candidate_manifest_digest",
+        "completed_at",
+        "digest",
+        "exit_code",
+        "fencing_token",
+        "issued_at",
+        "job_id",
+        "lease_id",
+        "limits",
+        "observed_at",
+        "operation",
+        "output_digest",
+        "profile",
+        "protocol_version",
+        "receipt_id",
+        "signature",
+        "signature_algorithm",
+        "signature_key_id",
+        "worker_id",
+        "started_at"
+      ],
+      "properties": {
+        "worker_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "receipt_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "job_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "issued_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "protocol_version": {
+          "type": "string"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "profile": {
+          "type": "string"
+        },
+        "exit_code": {
+          "type": "integer"
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "output_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "candidate_manifest_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "lease_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "fencing_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "limits": {
+          "type": "object",
+          "required": [
+            "cpu_seconds",
+            "memory_gib",
+            "storage_gib",
+            "max_pids",
+            "max_concurrency",
+            "deadline_seconds",
+            "network_egress"
+          ],
+          "properties": {
+            "cpu_seconds": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "memory_gib": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "storage_gib": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "max_pids": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max_concurrency": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "deadline_seconds": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "network_egress": {
+              "type": "string",
+              "enum": [
+                "none",
+                "internal",
+                "allowlisted",
+                "full"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "signature": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{86}(?![\\s\\S])"
+        },
+        "signature_algorithm": {
+          "const": "Ed25519"
+        },
+        "signature_key_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    },
+    "error_response": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/base_response"
+        },
+        {
+          "required": [
+            "failure_class"
+          ],
+          "properties": {
+            "message_type": {
+              "const": "error_response"
+            },
+            "failure_class": {
+              "type": "string",
+              "minLength": 1
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1
+            },
+            "details": {
+              "type": "object"
+            },
+            "retryable": {
+              "type": "boolean",
+              "default": false
+            },
+            "retry_after_seconds": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "discovery_response": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/base_response"
+        },
+        {
+          "required": [
+            "worker_id",
+            "profiles",
+            "expires_at"
+          ],
+          "properties": {
+            "lease_id": false,
+            "lease_epoch": false,
+            "fencing_token": false,
+            "message_type": {
+              "const": "discover_capabilities_response"
+            },
+            "status": {
+              "const": "completed"
+            },
+            "profiles": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    }
+  }
+}

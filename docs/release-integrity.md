@@ -2,7 +2,7 @@
 
 This document defines the repository-side release integrity controls introduced by
 EPQ-1.0 Wave 1. The signed, deterministic bundle and fail-closed verifiers are in
-production use; the EPQ-16 assurance tracker is `16/16 VERIFIED` and binds every claim
+production use; the EPQ-16 assurance tracker records the current gate state and binds every claim
 to the current release manifest digest (see `assurance/EPQ-1.0-tracker.json` and
 `docs/assurance/EPQ-1.0-tracker.md`).
 
@@ -16,16 +16,16 @@ to the current release manifest digest (see `assurance/EPQ-1.0-tracker.json` and
   The private key is never present in Git, Ansible inventory, or host images, and
   production operation requires an operator-held key (Vault-operated, HSM, or offline
   air-gapped) with documented rotation.
-- Rotation procedure: generate a new Ed25519 keypair offline, add the new public key
-  and fingerprint to `trust/release-signing.pub` with a dated comment, re-sign the
-  release payload, verify with `verify-bundle`, then remove the superseded key only
-  after every deployed release has been re-verified. Never delete a trust key still
-  referenced by a live release.
+- Key lifecycle and the historical-verification design are documented in
+  `docs/security/key-custody-and-rotation.md`. Rotation requires separate
+  operator authorization and a reviewed trust-policy migration.
 
 ## What is signed
 
-`scripts/release-bundle.py build` emits a deterministic bundle under
-`evidence/releases/<release_id>/`:
+`scripts/release-bundle.py build` requires an explicit empty output directory
+outside the published release and trust directories. It creates an unsigned
+bundle for separate signing and publication authorization. Published bundles
+under `evidence/releases/<release_id>/` contain the following files.
 
 | File | Purpose |
 |---|---|
@@ -51,18 +51,25 @@ and are fail-closed; they are not conventions left to operators.
 
 ## Signing ceremony
 
-1. Commit tooling and documentation on a clean tree.
-2. Run `scripts/release-bundle.py build --output <tempdir> --release-id <id>
-   --created-at <ISO8601> --public-key trust/release-signing.pub`.
-3. Copy the payload to an offline signer and run
-   `scripts/release-bundle.py sign --bundle <tempdir> --private-key <offline-path>`.
-   The private key path must be outside the repository.
-4. Run `scripts/release-bundle.py verify-bundle --bundle <tempdir>` before publishing.
-5. Move the verified bundle into `evidence/releases/<release_id>/`, update
-   `spec/aihost-system.spec.yml:release_binding.release_manifest_digest`, regenerate
-   `docs/system-spec.md`, and commit. Re-run verification after the commit. Building
-   directly into `evidence/releases/<release_id>/` automatically removes superseded
-   sibling bundles so the repository retains exactly one active signed bundle.
+1. Construct an unsigned candidate in a new directory outside published storage.
+2. Obtain explicit operator authorization for its exact payload and release ID.
+3. The operator signs it using a separately controlled offline signing system.
+   The repository CLI has no private-key signing command.
+   Write `release-manifest.sig` as JSON with `"algorithm": "ed25519"`,
+   `"key_fingerprint"` containing the trusted public key fingerprint, and
+   `"signature"` containing the hexadecimal Ed25519 signature over the exact
+   `release-manifest.payload.json` bytes.
+4. In an isolated disposable worktree at the exact candidate source revision,
+   bind only that worktree's `spec/aihost-system.spec.yml` release_binding
+   `release_manifest_digest` to the candidate manifest's
+   `signature.signed_payload_sha256`. Keep the production checkout and pin
+   unchanged. Use the independently trusted public key and run
+   `python scripts/release-bundle.py --root <isolated-worktree> verify-bundle --bundle <absolute-candidate-bundle> --public-key <independently-trusted-public-key>`
+   against the isolated subject tree. The normalized specification digest
+   must still match the candidate. Preserve the verification output and
+   discard the disposable worktree after checking its ownership.
+5. Publication and production pin changes require separate authorization.
+   Preserve existing bundles and trust anchors byte for byte.
 
 ## Verification modes (fail closed)
 
@@ -97,8 +104,7 @@ status is the gate.
 
 Release bundles under `evidence/releases/` are immutable once published. Do not edit
 a signed bundle in place; publish a new release ID and bind the new digest in the
-system spec. Publishing a new bundle prunes the superseded bundle automatically so
-repository quality and bundle-contract checks never encounter stale manifests. `SHA256SUMS` and verifier JSON output are retained with the release
+system spec. The builder refuses output under published releases and never prunes historical bundles. `SHA256SUMS` and verifier JSON output are retained with the release
 record and referenced from the EPQ-16 assurance case.
 
 ## Residual gaps

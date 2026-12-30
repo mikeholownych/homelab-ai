@@ -1,0 +1,53 @@
+{
+  "fixture_id": "ec1-fx-008-worker_restart_mid_job",
+  "name": "Worker restart mid-job reports effects-unknown",
+  "category": "worker_restart_mid_job",
+  "worker_profile": "base",
+  "initial_state": {
+    "worker_id": "worker-base-001",
+    "client_id": "conformance-client",
+    "client_scope": "workload",
+    "environment": "lab",
+    "job_id": "job-restart-001",
+    "job_status": "running",
+    "worker_restarted": true
+  },
+  "operation_sequence": [
+    {
+      "step": 1,
+      "operation": "query_status",
+      "request": {
+        "message_type": "query_status",
+        "protocol_version": "1.0.0",
+        "worker_id": "worker-base-001",
+        "client_id": "conformance-client",
+        "client_scope": "workload",
+        "job_id": "job-restart-001",
+        "message_id": "ec1-fx-008-worker_restart_mid_job-query_status",
+        "timestamp": "2026-12-27T12:00:00Z",
+        "request_digest": "sha256:2d6b283c46c62387e5ff02c352b5bf0dee31d537772b814b4bb62e9f1c7761ca",
+        "attempt_id": "attempt-ec1-fx-008-worker_restart_mid_job",
+        "endpoint_id": "test-endpoint"
+      },
+      "expected_response": {
+        "status": "effects_unknown",
+        "http_status": 503
+      }
+    }
+  ],
+  "fault_injection": null,
+  "expected_final_state": {
+    "status_effects_unknown": true,
+    "no_fabricated_completion": true,
+    "no_fabricated_failure": true
+  },
+  "side_effect_assertions": {
+    "effects_cannot_be_determined_after_restart": true
+  },
+  "assertions": [
+    "worker restart during execution means effects cannot be determined",
+    "status must be effects-unknown, not completed or failed"
+  ],
+  "fail_closed": true,
+  "contract_ref": "EC-1/1.0.0"
+}

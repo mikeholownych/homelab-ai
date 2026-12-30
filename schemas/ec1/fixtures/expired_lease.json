@@ -1,0 +1,77 @@
+{
+  "fixture_id": "ec1-fx-004-expired_lease",
+  "name": "Expired lease is rejected",
+  "category": "expired_lease",
+  "worker_profile": "base",
+  "initial_state": {
+    "worker_id": "worker-base-001",
+    "client_id": "conformance-client",
+    "client_scope": "workload",
+    "environment": "lab",
+    "worker_protocol_version": "1.0.0",
+    "lease_expired": true
+  },
+  "operation_sequence": [
+    {
+      "step": 1,
+      "operation": "submit_job",
+      "request": {
+        "message_type": "submit_job",
+        "protocol_version": "1.0.0",
+        "worker_id": "worker-base-001",
+        "client_id": "conformance-client",
+        "client_scope": "workload",
+        "operation": "run_shell_command",
+        "profile": "base",
+        "candidate_manifest": {
+          "manifest_digest": "sha256:4a9531ae3f45fb9cc9a694e399f387b68ce17d14ed4c81e435c016962f23f1e0",
+          "base_commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "source_digest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "policy_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+          "input_digest": "sha256:9999999999999999999999999999999999999999999999999999999999999999"
+        },
+        "limits": {
+          "cpu_seconds": 60,
+          "memory_gib": 2,
+          "storage_gib": 1,
+          "max_pids": 100,
+          "max_concurrency": 1,
+          "deadline_seconds": 120,
+          "network_egress": "none"
+        },
+        "idempotency_key": "key-004",
+        "read_only": false,
+        "message_id": "ec1-fx-004-expired_lease-submit_job",
+        "timestamp": "2026-12-27T12:00:00Z",
+        "request_digest": "sha256:04b65a77556a6014f6b8c9425b17f20a57eca99a00e924e160a2867e4bf98bf6",
+        "attempt_id": "attempt-ec1-fx-004-expired_lease",
+        "endpoint_id": "test-endpoint",
+        "admission_fence": {
+          "lease_id": "test-admission-lease",
+          "lease_epoch": 1,
+          "fencing_token": "test-admission-fence"
+        }
+      },
+      "expected_response": {
+        "status": "rejected",
+        "failure_class": "expired_lease",
+        "http_status": 410
+      }
+    }
+  ],
+  "fault_injection": null,
+  "expected_final_state": {
+    "submission_rejected": true,
+    "lease_expired": true
+  },
+  "side_effect_assertions": {
+    "no_job_created": true,
+    "no_lease_issued": true
+  },
+  "assertions": [
+    "expired lease fencing token must be rejected",
+    "no execution permitted with expired lease"
+  ],
+  "fail_closed": true,
+  "contract_ref": "EC-1/1.0.0"
+}

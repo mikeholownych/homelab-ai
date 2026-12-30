@@ -1,0 +1,26 @@
+{
+  "classification_direct": {
+    "passed": true,
+    "reason": "14/14 direct classification cases passed"
+  },
+  "isolation": {
+    "passed": true,
+    "reason": "Worktree unchanged after mutation test"
+  },
+  "restoration": {
+    "passed": true,
+    "reason": "Source unchanged after mutation run"
+  },
+  "lifecycle": {
+    "passed": true,
+    "reason": "Baseline=True, restored=True, verified=True, classification=KILLED"
+  },
+  "concurrent": {
+    "passed": true,
+    "reason": "2 concurrent executions, all cleaned=True"
+  },
+  "all_passed": true,
+  "source_revision": "2c0a7b603a6f01ce65d5a56710ee42d2a519ce00",
+  "command": ".venv/bin/python scripts/mutation_test.py --self-test",
+  "output_sha256": "efda5e4e2ce3ca53dde8b7c49e49ddc9c73267874bb8359694d14bf650c4ffa1"
+}

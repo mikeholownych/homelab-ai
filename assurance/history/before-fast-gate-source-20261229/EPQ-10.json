@@ -1,0 +1,265 @@
+{
+  "acceptance_gate": "L3-ENTERPRISE-PRODUCTION-READY",
+  "claim": "Metrics, logs, traces, dashboards and alerts are generated as code, verified live, and recorded as release-bound evidence.",
+  "claim_id": "EPQ-10",
+  "config_digest": "fa2111a29d4d100f20886449fbcee6130d036f304077ccde5656e65d07644aa0",
+  "engine_digests": {
+    "hrx-loom": "d693a8ccad6a51dc4c89d47036fb35b40457edcffac7c26f45abf3eafdf300a0",
+    "llama.cpp-sycl": "6cd97c37c443c47f095424ef443c9a3eaa0bad3cbf9dbbc5f3136b3256c163e9",
+    "strata": "bf34f2fe08ff8815be98c69c01be60c322025db29329b885844292d053420915"
+  },
+  "evidence": [
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E01",
+      "path": "observability/prometheus/rules/aihost.rules.yml",
+      "scope": "source",
+      "sha256": "d6ec92f820370c1bb0a16445479dacf3b7ca93a13bd0bc7405063407ebee3ef3"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E02",
+      "path": "observability/prometheus/tests/aihost.rules.test.yml",
+      "scope": "source",
+      "sha256": "0015e837b0396fd66986d5927ec926b161ebb328f5ec46f4b48d802896947763"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E03",
+      "path": "observability/tools/build_dashboards.py",
+      "scope": "source",
+      "sha256": "6fb4917cbbd03b9b99f71a33fd10a25691b4b6ed8ba734c7a9a6f970fa517e54"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E04",
+      "path": "observability/tools/render_rules.py",
+      "scope": "source",
+      "sha256": "e81d4c6ceb54c65c689041512897855ea6159da6574a94e9a58d214f39f6dec8"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E05",
+      "path": "roles/observability/templates/aihost-host-overview.json.j2",
+      "scope": "rendered-ansible",
+      "sha256": "29524102665d11a03616a27c8872771ba9080ad10462f98f5c6183b310b6dafc"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E06",
+      "path": "roles/observability/templates/aihost-inference.json.j2",
+      "scope": "rendered-ansible",
+      "sha256": "c7af0710fd13d61c5dbe6d36e457da13b280164ae00ba2d3647eb945261084e7"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E07",
+      "path": "roles/observability/templates/aihost-host.json.j2",
+      "scope": "rendered-ansible",
+      "sha256": "b5be6b33ec4598db0135a5e02d64d70e0a630eb2f5721d0ec7a9753987d73d27"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E08",
+      "path": "roles/observability/templates/observability-stack-health.json.j2",
+      "scope": "rendered-ansible",
+      "sha256": "19d99fb870b9f15af33e1bf4ffab6fcbbb1711e5a008a5754b69d4fc345f5137"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E09",
+      "path": "roles/observability/templates/aihost-slo-executive.json.j2",
+      "scope": "rendered-ansible",
+      "sha256": "2f024e2ab5b0d5720a94432282eb7ffa8b2202659175c990cf4b01448cdf19a5"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E10",
+      "path": "roles/observability/templates/aihost-security-compliance.json.j2",
+      "scope": "rendered-ansible",
+      "sha256": "34785078f7685742a722a2aeebd9433385463aafafcc522bdfeec5756e193661"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E11",
+      "path": "scripts/aihost-posture-exporter",
+      "scope": "source",
+      "sha256": "acd1c41453ea00ddfcb060f7cedbc6e69a9da6a5e9c1d4bd896b9a85b125b006"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E12",
+      "path": "docs/observability-wave2-verification.md",
+      "scope": "source",
+      "sha256": "3a2b6662fd3dc00ce56b9831d74cbad0fc3d1b2f7937f6dcc2644eba71629ed7"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E13",
+      "path": "scripts/epq_observability_snapshot.py",
+      "scope": "source",
+      "sha256": "b5dc4863e57ade42b8e79666d9fd4fe650632432fdb26725ca0824fa327b7f08"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E14",
+      "path": "spec/aihost-system.spec.yml",
+      "scope": "source",
+      "sha256": "d2e6b495a7e2d47da4b4803890fb706015d0d06c72abe6e4be5a9d47356c61f5"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E15",
+      "path": "evidence/releases/aihost-release-sha256-dfef999bfbcb6c58072cf887cd5a766936d120df259266193e7f7e91e8fca428/release-manifest.json",
+      "scope": "independent-review",
+      "sha256": "ef4db8840c354fd4e39d3378f7c98fbb9f9900eac3b4928773bd16e21ebf0be5"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E16",
+      "path": "tests/test_observability_as_code.py",
+      "scope": "local-test",
+      "sha256": "74bd00340222b1f7e672c0401efb16dcc1c658716187c06673093ce8ae93802a"
+    },
+    {
+      "collected_at": "2026-12-18T00:00:00Z",
+      "collector": "epq-wave4-evidence-bound",
+      "evidence_id": "EPQ-10-E17",
+      "path": "assurance/evidence/epq-10-observability-snapshot.json",
+      "scope": "live-probe",
+      "sha256": "343522c13387b08bdb721bf57ccccdce1b075e6e0c45f95878aa4a361fb47b26"
+    },
+    {
+      "collected_at": "2026-12-29T14:31:58Z",
+      "collector": "local-source-requalification-638b97890764",
+      "evidence_id": "EPQ-10-E18",
+      "path": ".github/workflows/fast-gate.yml",
+      "scope": "ci",
+      "sha256": "a18ca817d0866ec7f3e3fbcae23c8a501ae24412841b628474eb73531b2dd19d"
+    },
+    {
+      "collected_at": "2026-12-28T14:34:01Z",
+      "collector": "offline-source-requalification",
+      "evidence_id": "EPQ-10-OFFLINE-20261228",
+      "path": "assurance/evidence/epq-20261228-offline-source-checks.json",
+      "scope": "local-test",
+      "sha256": "7806d904c2a62f2314aac1917fe2fcae02d6d54e5761cb7e7b09255c002b702d"
+    },
+    {
+      "collected_at": "2026-12-28T21:51:14Z",
+      "collector": "offline-source-requalification-71e9",
+      "evidence_id": "EPQ-10-CLOSURE-20261228",
+      "path": "assurance/evidence/epq-20261228-offline-requalification-71e9.json",
+      "scope": "local-test",
+      "sha256": "977d3427f2f07a193acb1ab9afdcc3c91072caf4f569b33b3723d45cc94bdd8a"
+    },
+    {
+      "collected_at": "2026-12-29T14:31:58Z",
+      "collector": "local-source-requalification-638b97890764",
+      "evidence_id": "EPQ-10-LOCAL-638b97890764",
+      "path": "assurance/evidence/epq-local-source-638b97890764.json",
+      "scope": "local-test",
+      "sha256": "e67a91f9ab8f8182b407f39bc7bebd05b3993e1a575743b5030a519c9ed8b462"
+    }
+  ],
+  "evidence_digest": "dccc745902c4b11d92316eb81e524fa5c219ae8d368edc55b62cc33ffb14a69e",
+  "model_digests": {
+    "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
+    "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
+    "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
+  },
+  "notes": "BLOCKERS: independent observability review; live telemetry evidence\nDashboard, scheduling and Prometheus checks passed offline. Live telemetry remains unqualified.\nLocal source bindings refreshed; release authorization remains blocked.",
+  "previous_record_digest": "2534af8b42af164adf3d6396e42a8d45921015183c8b56bedaf6c530e0dd4d21",
+  "release": {
+    "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
+    "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
+    "system_spec_digest": "22b85af95f5359be3ab316aadebc99555b60c582973cdc9f7a212a1cca2a5dfd",
+    "version": "2026-12-19.1"
+  },
+  "requalification_triggers": [
+    {
+      "condition": "release manifest digest or source commit changes",
+      "paths": [
+        "evidence/releases",
+        "spec/aihost-system.spec.yml"
+      ],
+      "type": "release_change"
+    },
+    {
+      "condition": "authoritative system spec or production host config changes",
+      "paths": [
+        "spec/aihost-system.spec.yml",
+        "inventory/production/host_vars"
+      ],
+      "type": "config_change"
+    },
+    {
+      "condition": "active engine runtime digest changes",
+      "paths": [
+        "roles/llama_cpp_sycl",
+        "roles/strata_worker",
+        "roles/hrx_loom"
+      ],
+      "type": "engine_change"
+    },
+    {
+      "condition": "active model artifact digest changes",
+      "paths": [
+        "roles/model_registry",
+        "roles/strata_worker/files"
+      ],
+      "type": "model_change"
+    },
+    {
+      "condition": "drift check reports divergence on any production host",
+      "paths": [
+        "playbooks/drift-check.yml"
+      ],
+      "type": "drift_detected"
+    },
+    {
+      "condition": "evidence age exceeds 90 days",
+      "max_age_days": 90,
+      "type": "time_expiry"
+    },
+    {
+      "condition": "EPQ-10 assurance scope path changed",
+      "invalidates": [
+        "EPQ-10"
+      ],
+      "paths": [
+        "observability/grafana/dashboards",
+        "roles/observability/templates",
+        ".github/workflows/fast-gate.yml",
+        "assurance/evidence/epq-10-observability-snapshot.json"
+      ],
+      "type": "config_change"
+    }
+  ],
+  "schema_version": "1.0.0",
+  "state": "STALE",
+  "verification": {
+    "executed_at": "2026-12-29T14:31:58Z",
+    "exit_code": 0,
+    "independent": false,
+    "verification_digest": "78b26a7f7d36f330ade07644224562e416af57e74dc83a76950791cc86c33a47",
+    "verifier": "Local source checks only; hosted and independent qualification remain blocked. See assurance/evidence/epq-local-source-638b97890764.json"
+  },
+  "work_package": "EPQ-10"
+}

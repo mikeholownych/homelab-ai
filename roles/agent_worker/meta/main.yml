@@ -1,0 +1,12 @@
+---
+galaxy_info:
+  author: aihost-foundation
+  description: Read-only agent execution worker enrollment doctor. Additive to inference; opt-in default false.
+  license: MIT
+  min_ansible_version: "2.19"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - noble
+        - resolute
+dependencies: []

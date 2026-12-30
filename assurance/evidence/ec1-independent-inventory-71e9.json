@@ -1,0 +1,12 @@
+{
+  "source_revision": "71e98a6694cd220457ddb4ceb000b329f5f93353",
+  "provider_source_commit": "e0229dd8508dda0b7b0dc2d4e72b0c9357cc214a",
+  "digest": "sha256:11089ec73c333d59fdde450b2de9e4f4c0d57671ca16a79ddae80a4ad96e790f",
+  "files": 42,
+  "schemas": 9,
+  "operations": 7,
+  "fixtures": 16,
+  "result": "PASS",
+  "method": "Independent Git blob inventory, byte lengths, SHA-256, canonical manifest digest and provider ancestry",
+  "executed_at": "2026-12-28T21:49:30.701486+00:00"
+}
