@@ -34,12 +34,12 @@
       "sha256": "428928c7f548a0287fba8355da984ae80fdc527b8aa9deb8cc062250e1b05feb"
     },
     {
-      "collected_at": "2026-12-29T09:40:11Z",
-      "collector": "local-source-requalification-a6b828588f3f",
+      "collected_at": "2026-12-30T04:36:41Z",
+      "collector": "local-source-requalification-5baf7b5fde6e",
       "evidence_id": "EPQ-05-E04",
       "path": "docs/security/key-custody-and-rotation.md",
       "scope": "source",
-      "sha256": "faf347db26737e05fbf6e2101ec71b349277b437ef0bc45b555c506309c2c03f"
+      "sha256": "720b1facf0537e383037c7ac9ab3bd0a1942c57234ccc600a623b114a2609225"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -136,16 +136,24 @@
       "path": "assurance/evidence/epq-local-source-a6b828588f3f.json",
       "scope": "local-test",
       "sha256": "14eac39dee1f5aaa639bc1ce9d8c037a5776de04ca0f12ebcbf8ef9feff63065"
+    },
+    {
+      "collected_at": "2026-12-30T04:36:41Z",
+      "collector": "local-source-requalification-5baf7b5fde6e",
+      "evidence_id": "EPQ-05-LOCAL-5baf7b5fde6e",
+      "path": "assurance/evidence/epq-local-source-5baf7b5fde6e.json",
+      "scope": "local-test",
+      "sha256": "6b064527b12197a5438d77682db2d0f44ab45162918f5907114e699b184c9013"
     }
   ],
-  "evidence_digest": "8695fb6410ceac5d6537bd35b8c2003acee731f63a3a121dd1ac8140337d8568",
+  "evidence_digest": "801e53e09341b87ece76251f4a566681a8fb63d4f7c55144c2409473e1136f01",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: independent access-control review; installed identity and isolation evidence\nOffline RBAC and gateway tests passed. Live enforcement remains unqualified.\nLocal source bindings refreshed; release authorization remains blocked.",
-  "previous_record_digest": "02f4b5501339c729a430894c31468cdc66b545f3e2b1a38f46577ea57208717d",
+  "notes": "BLOCKERS: independent access-control review; installed identity and isolation evidence\nOffline RBAC and gateway tests passed. Live enforcement remains unqualified.\nLocal source bindings refreshed; release authorization remains blocked.\nSource references updated after integrating #68. Release qualification remains pending.",
+  "previous_record_digest": "b47f0c23dc6953735fa606eee6ee21b4bce4de9af4d4d9df7abd4493e8d56cbf",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
@@ -216,11 +224,11 @@
   "schema_version": "1.0.0",
   "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-29T09:40:11Z",
+    "executed_at": "2026-12-30T04:36:41Z",
     "exit_code": 0,
     "independent": false,
-    "verification_digest": "025e8bba9435ee765439ac8c4c68045236bb993d9042deb6914d421c582f4d3e",
-    "verifier": "Local source binding checks passed; hosted and independent qualification remain blocked. See assurance/evidence/epq-local-source-a6b828588f3f.json"
+    "verification_digest": "1e59a7d5f31427c67dd0ecfa56a6ae265b3bbb363df276a63d38c7f7c0322d2f",
+    "verifier": "Local source checks only. See assurance/evidence/epq-local-source-5baf7b5fde6e.json"
   },
   "work_package": "EPQ-05"
 }
