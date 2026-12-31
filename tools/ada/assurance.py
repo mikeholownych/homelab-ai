@@ -354,7 +354,8 @@ def wheel_entrypoints(data, item):
     # Limit metadata to the common single-line syntax of ConfigParser and
     # importlib.metadata. In particular, repeated brackets alias executable
     # groups in the installer, and semicolons are not installer comments.
-    for line in text.splitlines():
+    lines = text.splitlines()
+    for line in lines:
         if not line.strip() or line.startswith("#"):
             continue
         if line.startswith("["):
@@ -365,7 +366,7 @@ def wheel_entrypoints(data, item):
     parser = configparser.ConfigParser(interpolation=None, delimiters=("=",), comment_prefixes=("#",))
     parser.optionxform = str
     try:
-        parser.read_string(text)
+        parser.read_file(lines)
     except configparser.Error as exc:
         raise ValueError("malformed entry points") from exc
     if parser.has_section("gui_scripts"):

@@ -551,3 +551,9 @@ def test_ambiguous_entrypoints(tmp_path, text):
     data = entrypoint_payload(tmp_path, text)
     with pytest.raises(ValueError, match="ambiguous|malformed"):
         ada.wheel_entrypoints(data, {"name": "example"})
+
+
+def test_gui_line_boundary(tmp_path):
+    data = entrypoint_payload(tmp_path, "# metadata\u2028[gui_scripts]\u2028launch = example:main\n")
+    rejects(lambda: ada.wheel_entrypoints(data, {"name": "example"}),
+            "unsupported GUI scripts", "ADA_GUI_LINE_BOUNDARY")

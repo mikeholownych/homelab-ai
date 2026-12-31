@@ -265,11 +265,11 @@ def test_ada_exact_mutation_targets_apply_invariant():
                     "ADA_EXACT_MUTATION_TARGET")
 
 
-@pytest.mark.parametrize("missing", ["ADA-M01", "ADA-M51", "ADA-M77", "ADA-M86", "ADA-M91", "ADA-M96", "ADA-M97", "ADA-M98", "ADA-M99", None])
+@pytest.mark.parametrize("missing", ["ADA-M01", "ADA-M51", "ADA-M77", "ADA-M86", "ADA-M91", "ADA-M96", "ADA-M97", "ADA-M98", "ADA-M99", "ADA-M100", None])
 def test_adapter_requires_complete_registry(tmp_path, monkeypatch, missing):
     from tools.ada import qualify_mutations
 
-    registry = {f"ADA-M{i:02d}": {} for i in range(1, 100)}
+    registry = {f"ADA-M{i:02d}": {} for i in range(1, 101)}
     if missing:
         del registry[missing]
 
