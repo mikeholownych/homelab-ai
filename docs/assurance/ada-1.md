@@ -115,7 +115,7 @@ During a seven-day Galaxy outage, verified, unrevoked locally available
 bundles can be verified and installed without Galaxy. Existing tests and
 syntax checks can run using the resulting environment if their other
 prerequisites are present. Missing bundles, new dependency acquisition and
-legacy bootstrap remain blocked. After restoration, review upstream security
+legacy bootstrap remain blocked except for the six-wheel quarantine exception below. After restoration, review upstream security
 advisories and artifact guidance first. Acquire only with explicit authorization
 into quarantine, compare same-version bytes against historical records, and
 obtain independent approval before promotion. Availability alone grants no trust.
@@ -217,6 +217,23 @@ previously unselected upstream versions is an operator-controlled acquisition
 activity and remains suspended during the incident. It is not a network
 resolver. Existing requirements for Python platforms and separate role
 environments must be assessed before a production candidate can be approved.
+
+### One-time owner exception for six PyPI wheels
+
+On 2026-12-31 the owner authorized quarantine-only retrieval of the six
+preselected binary wheels in `request.json` with SHA-256
+`376198fb1b356cecc72e0c942618813f4dd73e94881d63bc77d75c85500dd69f`.
+The selection is black 26.10.1, bracex 3.2.3, certifi 2026.10.19, filelock
+4.3.0, urllib3 2.8.0 and wcmatch 13.0. Use only each exact HTTPS URL on
+`files.pythonhosted.org`, without redirects, credentials, indexes or resolution.
+Check the request digest before retrieval. Record UTC acquisition times and
+origin, and require the exact filename, length and SHA-256 before admitting
+each file to offline review. Keep bytes in a separate untrusted quarantine.
+The exception ends once these six files have been acquired.
+
+This exception permits static inspection only. It does not authorize code
+execution, installation, cache publication, signing, approval, Galaxy traffic,
+or any change to the bootstrap guard. Production remains on HOLD.
 
 ### Managed acquisition boundary during the Galaxy incident
 
