@@ -524,11 +524,30 @@ def test_gui_execution(tmp_path):
 
 @pytest.mark.parametrize("text, reason", [
     ("[DEFAULT]\nlaunch = example:main\n[gui_scripts]\n", "unsupported GUI scripts"),
-    ("[gui_scripts]\n;launch = example:main\n", "unsupported GUI scripts"),
+    ("[gui_scripts]\n;launch = example:main\n", "ambiguous entry point"),
     ("[console_scripts]\npip = example:main\n[gui_scripts]\n", "unsafe wheel entry point"),
     ("[console_scripts]\nexample = foreign:main\n[gui_scripts]\n", "foreign wheel entry point"),
 ])
 def test_gui_section_cannot_hide_hooks(tmp_path, text, reason):
     data = entrypoint_payload(tmp_path, text)
     with pytest.raises(ValueError, match=reason):
+        ada.wheel_entrypoints(data, {"name": "example"})
+
+
+def test_gui_group_alias(tmp_path):
+    data = entrypoint_payload(tmp_path, "[[gui_scripts]]\nlaunch = example:main\n")
+    rejects(lambda: ada.wheel_entrypoints(data, {"name": "example"}),
+            "ambiguous entry point group", "ADA_GUI_GROUP_ALIAS")
+
+
+@pytest.mark.parametrize("text", [
+    "[[console_scripts]]\npip = example:main\n",
+    "[console_scripts]\n;launch = example:main\n",
+    "[console_scripts]\nexample = example:main\n  pip = example:main\n",
+    "[console_scripts]\nexample = example:main\nexample = example:other\n",
+    "[gui_scripts]\n[gui_scripts]\n",
+])
+def test_ambiguous_entrypoints(tmp_path, text):
+    data = entrypoint_payload(tmp_path, text)
+    with pytest.raises(ValueError, match="ambiguous|malformed"):
         ada.wheel_entrypoints(data, {"name": "example"})

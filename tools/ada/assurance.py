@@ -350,19 +350,28 @@ def wheel_entrypoints(data, item):
     check(len(entries) <= 1, "wheel entry points")
     if not entries:
         return set()
-    parser = configparser.ConfigParser(interpolation=None)
-    parser.optionxform = str
     text = files[entries[0]].decode("utf-8")
-    parser.read_string(text)
-    # Some builders emit a trailing empty group. Check raw lines too, since
-    # ConfigParser treats semicolon-prefixed entries as comments.
-    lines = text.rstrip().splitlines()
-    if parser.has_section("gui_scripts") or any(line.strip() == "[gui_scripts]" for line in lines):
-        empty_gui = (lines[-1] == "[gui_scripts]"
-                     and sum(line.strip() == "[gui_scripts]" for line in lines) == 1
-                     and parser.has_section("gui_scripts")
-                     and not parser.items("gui_scripts"))
+    # Limit metadata to the common single-line syntax of ConfigParser and
+    # importlib.metadata. In particular, repeated brackets alias executable
+    # groups in the installer, and semicolons are not installer comments.
+    for line in text.splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        if line.startswith("["):
+            canonical = re.fullmatch(r"\[[A-Za-z0-9_.-]+\]", line) is not None
+            check(canonical, "ambiguous entry point group")
+        else:
+            check(re.fullmatch(r"[^\s;#\[\]=:][^=:\[\]]*=.+", line), "ambiguous entry point")
+    parser = configparser.ConfigParser(interpolation=None, delimiters=("=",), comment_prefixes=("#",))
+    parser.optionxform = str
+    try:
+        parser.read_string(text)
+    except configparser.Error as exc:
+        raise ValueError("malformed entry points") from exc
+    if parser.has_section("gui_scripts"):
+        empty_gui = not parser.items("gui_scripts")
         check(empty_gui, "unsupported GUI scripts")
+    check(not parser.defaults(), "entry point defaults")
     names = set()
     if parser.has_section("console_scripts"):
         for name, target in parser.items("console_scripts"):
