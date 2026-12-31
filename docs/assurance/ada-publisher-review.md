@@ -1,9 +1,14 @@
 # ADA publisher evidence and acquisition hold
 
-The controller dependency proposal remains on HOLD. No replacement wheels
-have been acquired. The incident restrictions in ada-1.md lines 117–120 and
-215–224 remain in force. Nothing here grants installation, approval or signing
-authority. Existing EPQ records and the Galaxy guard remain unchanged.
+The controller dependency proposal remains on HOLD. The sole exception
+to blocked acquisition was the completed quarantine-only retrieval of six
+PyPI wheels. It grants no further retrieval, execution, installation, approval
+or signing authority. Existing EPQ records and the Galaxy guard remain unchanged.
+
+See the seven-day outage paragraph in [Installation and recovery](ada-1.md#installation-and-recovery),
+[Candidate generation](ada-1.md#candidate-generation), the
+[one-time owner exception](ada-1.md#one-time-owner-exception-for-six-pypi-wheels)
+and [Managed acquisition boundary during the Galaxy incident](ada-1.md#managed-acquisition-boundary-during-the-galaxy-incident).
 
 ## Verify one wheel
 

@@ -223,6 +223,12 @@ environments must be assessed before a production candidate can be approved.
 On 2026-12-31 the owner authorized quarantine-only retrieval of the six
 preselected binary wheels in `request.json` with SHA-256
 `376198fb1b356cecc72e0c942618813f4dd73e94881d63bc77d75c85500dd69f`.
+For audit, obtain the original request from the owner-held ADA-1 HOLD
+evidence or read `review/request.json` in the frozen quarantine packet
+(SHA-256 `94b5dbfb8c9c4a1a31c68a16d7dad4cbe9e5c05ec60ee47931e5d9156beb600b`).
+Verify the request digest above. Neither evidence copy authorizes a retry.
+All six downloads completed on 2026-12-31. The exception is exhausted.
+
 The selection is black 26.10.1, bracex 3.2.3, certifi 2026.10.19, filelock
 4.3.0, urllib3 2.8.0 and wcmatch 13.0. Use only each exact HTTPS URL on
 `files.pythonhosted.org`, without redirects, credentials, indexes or resolution.
