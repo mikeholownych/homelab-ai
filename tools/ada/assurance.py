@@ -352,8 +352,17 @@ def wheel_entrypoints(data, item):
         return set()
     parser = configparser.ConfigParser(interpolation=None)
     parser.optionxform = str
-    parser.read_string(files[entries[0]].decode("utf-8"))
-    check(not parser.has_section("gui_scripts"), "unsupported GUI scripts")
+    text = files[entries[0]].decode("utf-8")
+    parser.read_string(text)
+    # Some builders emit a trailing empty group. Check raw lines too, since
+    # ConfigParser treats semicolon-prefixed entries as comments.
+    lines = text.rstrip().splitlines()
+    if parser.has_section("gui_scripts") or any(line.strip() == "[gui_scripts]" for line in lines):
+        empty_gui = (lines[-1] == "[gui_scripts]"
+                     and sum(line.strip() == "[gui_scripts]" for line in lines) == 1
+                     and parser.has_section("gui_scripts")
+                     and not parser.items("gui_scripts"))
+        check(empty_gui, "unsupported GUI scripts")
     names = set()
     if parser.has_section("console_scripts"):
         for name, target in parser.items("console_scripts"):

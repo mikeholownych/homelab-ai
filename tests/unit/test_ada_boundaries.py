@@ -499,3 +499,36 @@ def test_candidate_is_untrusted_and_deterministic(bundle):
     assert ada.canonical(first) == ada.canonical(second)
     rejects(lambda: ada.verify_bundle(root, first, policy, approval, signature, digest(ada.canonical(policy))),
             "unapproved", "ADA_CANDIDATE_APPROVAL")
+
+
+def entrypoint_payload(tmp_path, text):
+    import zipfile
+    from tests.unit.test_ada import wheel
+    path = wheel(tmp_path / "example-1.0-py3-none-any.whl", name="example", version="1.0")
+    with zipfile.ZipFile(path, "a") as archive:
+        archive.writestr("example-1.0.dist-info/entry_points.txt", text)
+    return path.read_bytes()
+
+
+@pytest.mark.parametrize("command, names", [("", set()), ("example = example:main", {"example"})])
+def test_empty_gui_section(tmp_path, command, names):
+    data = entrypoint_payload(tmp_path, f"[console_scripts]\n{command}\n\n[gui_scripts]\n\n")
+    assert ada.wheel_entrypoints(data, {"name": "example"}) == names
+
+
+def test_gui_execution(tmp_path):
+    data = entrypoint_payload(tmp_path, "[gui_scripts]\nlaunch = example:main\n")
+    rejects(lambda: ada.wheel_entrypoints(data, {"name": "example"}),
+            "unsupported GUI scripts", "ADA_GUI_EXECUTION")
+
+
+@pytest.mark.parametrize("text, reason", [
+    ("[DEFAULT]\nlaunch = example:main\n[gui_scripts]\n", "unsupported GUI scripts"),
+    ("[gui_scripts]\n;launch = example:main\n", "unsupported GUI scripts"),
+    ("[console_scripts]\npip = example:main\n[gui_scripts]\n", "unsafe wheel entry point"),
+    ("[console_scripts]\nexample = foreign:main\n[gui_scripts]\n", "foreign wheel entry point"),
+])
+def test_gui_section_cannot_hide_hooks(tmp_path, text, reason):
+    data = entrypoint_payload(tmp_path, text)
+    with pytest.raises(ValueError, match=reason):
+        ada.wheel_entrypoints(data, {"name": "example"})

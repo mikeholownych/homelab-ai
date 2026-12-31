@@ -46,6 +46,7 @@ def register(registry):
         ("41", 'return sandbox(command, stage, env=env, readonly=(venv,))', 'return sandbox(command, stage, env=env)', "installed_environment_readonly", "VENV_READONLY"),
         ("42", '"/etc/group", str(runtime_prefix))', '"/etc/group")', "runtime_prefix_available", "RUNTIME_PREFIX"),
         ("43", 'stdin=subprocess.DEVNULL, pass_fds=(fd,)', 'stdin=None, pass_fds=(fd,)', "stdin_isolation", "STDIN_ISOLATION"),
+        ("98", 'check(empty_gui, "unsupported GUI scripts")', 'pass', "gui_execution", "GUI_EXECUTION"),
     ]
     for number, old, new, node, invariant in cases:
         identity = "ADA-M" + number
