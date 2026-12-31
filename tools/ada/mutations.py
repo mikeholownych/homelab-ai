@@ -372,3 +372,16 @@ def register(registry):
             "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
             "expected_exit_code": 1,
         }
+
+    registry["ADA-M97"] = {
+        "description": "ADA_SIDECAR_PYTHON",
+        "target_file": "tools/ada/assurance.py",
+        "mutation_type": "replace_exact",
+        "mutation_value": {"old": "module[1] or sidecar", "new": "True"},
+        "test_command": [sys.executable, "-m", "pytest",
+            "tests/unit/test_ada_review_closure.py::test_module_sidecar[python]",
+            "-q", "--tb=short"],
+        "invariant_marker": "ADA_SIDECAR_PYTHON",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }

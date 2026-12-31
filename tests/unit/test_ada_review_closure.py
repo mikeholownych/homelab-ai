@@ -265,17 +265,17 @@ def test_ada_exact_mutation_targets_apply_invariant():
                     "ADA_EXACT_MUTATION_TARGET")
 
 
-@pytest.mark.parametrize("missing", ["ADA-M01", "ADA-M51", "ADA-M77", "ADA-M86", "ADA-M91", "ADA-M96", None])
+@pytest.mark.parametrize("missing", ["ADA-M01", "ADA-M51", "ADA-M77", "ADA-M86", "ADA-M91", "ADA-M96", "ADA-M97", None])
 def test_adapter_requires_complete_registry(tmp_path, monkeypatch, missing):
     from tools.ada import qualify_mutations
 
-    registry = {f"ADA-M{i:02d}": {} for i in range(1, 97)}
+    registry = {f"ADA-M{i:02d}": {} for i in range(1, 98)}
     if missing:
         del registry[missing]
 
     def run():
         assert missing is None, "incomplete registry reached the mutation runner"
-        return {"mutations_killed": 96, "total_mutations": 96, "all_killed": True}
+        return {"mutations_killed": 97, "total_mutations": 97, "all_killed": True}
 
     harness = SimpleNamespace(CRITICAL_MUTATIONS=registry, run_all_mutations=run)
     monkeypatch.setitem(sys.modules, "scripts.mutation_test", harness)
@@ -316,3 +316,26 @@ def test_mypyc_identity(case):
         assert case != "VALID" and str(exc) == expected
     else:
         require(case == "VALID", "ADA_MYPYC_" + case)
+
+
+@pytest.mark.parametrize("case", ["stub", "data", "python", "foreign"])
+def test_module_sidecar(case):
+    suffix = ada.EXTENSION_SUFFIXES[0]
+    members = {"a": {"pkg/mod" + suffix: b"fixture"}, "b": {}}
+    sidecar = {"stub": "__init__.pyi", "data": "issue.json",
+               "python": "helper.py", "foreign": "issue.json"}[case]
+    members["b" if case == "foreign" else "a"]["pkg/mod/" + sidecar] = b""
+    blobs = {}
+    for key, files in members.items():
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, "w") as archive:
+            for name, data in files.items():
+                archive.writestr(name, data)
+        blobs[key] = stream.getvalue()
+    try:
+        ada.verify_module_names([{"kind": "wheel", "id": key} for key in blobs], blobs)
+    except ValueError as exc:
+        assert str(exc) == {"python": "module package collision",
+                            "foreign": "foreign import namespace"}[case]
+    else:
+        require(case in ("stub", "data"), "ADA_SIDECAR_" + case.upper())

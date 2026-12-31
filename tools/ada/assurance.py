@@ -441,7 +441,9 @@ def verify_module_names(artifacts, blobs):
             module = modules.get(tuple(parts[:depth]))
             if module:
                 check(module[0] == owner, "foreign import namespace")
-                check(module[1], "module package collision")
+                # Same-owner stubs and JSON data do not create importable children.
+                sidecar = parts[-1].endswith((".pyi", ".json"))
+                check(module[1] or sidecar, "module package collision")
 
 
 def site_directory(venv):
