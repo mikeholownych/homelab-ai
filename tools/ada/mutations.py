@@ -351,3 +351,24 @@ def register(registry):
             "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
             "expected_exit_code": 1,
         }
+
+    for number, (case, old) in enumerate([
+        ("ABI", "suffix == EXTENSION_SUFFIXES[0]"),
+        ("ELF", 'payload.startswith(b"\\x7fELF")'),
+        ("OWNER", "len(name) == 1 and MYPYC_HELPER.fullmatch(name[0])"),
+        ("NAME", "MYPYC_HELPER.fullmatch(stem)"),
+        ("NESTED", "helper = (len(parts) == 1"),
+    ], start=92):
+        marker = "ADA_MYPYC_" + case
+        registry[f"ADA-M{number}"] = {
+            "description": marker,
+            "target_file": "tools/ada/assurance.py",
+            "mutation_type": "replace_exact",
+            "mutation_value": {"old": old, "new": {"OWNER": "False", "NESTED": "helper = (True"}.get(case, "True")},
+            "test_command": [sys.executable, "-m", "pytest",
+                f"tests/unit/test_ada_review_closure.py::test_mypyc_identity[{case}]",
+                "-q", "--tb=short"],
+            "invariant_marker": marker,
+            "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+            "expected_exit_code": 1,
+        }

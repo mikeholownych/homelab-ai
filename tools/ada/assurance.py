@@ -383,6 +383,10 @@ def verify_import_ownership(artifacts, blobs):
     verify_module_names(artifacts, blobs)
 
 
+# mypyc can generate a hash-prefixed top-level module loaded by importlib.
+MYPYC_HELPER = re.compile(r"[0-9][0-9a-f]{19}__mypyc")
+
+
 def verify_module_names(artifacts, blobs):
     modules, paths = {}, []
     suffixes = sorted((".py", *EXTENSION_SUFFIXES), key=len, reverse=True)
@@ -411,10 +415,16 @@ def verify_module_names(artifacts, blobs):
                 continue
             stem = parts[-1][:-len(suffix)]
             if suffix != ".py":
-                check(stem.isidentifier(), "unsupported extension platform")
+                payload = files[path]
+                helper = (len(parts) == 1 and MYPYC_HELPER.fullmatch(stem)
+                          and suffix == EXTENSION_SUFFIXES[0]
+                          and payload.startswith(b"\x7fELF"))
+                check(stem.isidentifier() or helper, "unsupported extension platform")
             package = stem == "__init__"
             name = tuple(parts[:-1] if package else [*parts[:-1], stem])
-            if not name or not all(p.isidentifier() for p in name):
+            # Include Python shadows and packages in the same ownership check.
+            helper_name = len(name) == 1 and MYPYC_HELPER.fullmatch(name[0])
+            if not helper_name and (not name or not all(p.isidentifier() for p in name)):
                 continue
             kind = "python" if suffix == ".py" else "extension"
             previous = modules.get(name)
