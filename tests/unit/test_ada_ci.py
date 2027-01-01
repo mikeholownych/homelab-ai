@@ -6,7 +6,7 @@ import zipfile
 import pytest
 import yaml
 
-from tests.unit.test_ada import bundle, digest, reapprove, wheel
+from tests.unit.test_ada import bundle, collection, digest, reapprove, wheel
 from tools.ada import assurance as ada, ci
 from tools.ada.invariants import require
 
@@ -121,7 +121,56 @@ def test_workflow():
         steps = data["jobs"][job]["steps"]
         assert steps[1]["uses"] == "./.github/actions/ada-controller"
         assert not any("pip install" in step.get("run", "") for step in steps)
-    step = yaml.safe_load((ada.ROOT / ".github/actions/ada-controller/action.yml").read_text())["runs"]["steps"][0]
+    steps = yaml.safe_load((ada.ROOT / ".github/actions/ada-controller/action.yml").read_text())["runs"]["steps"]
+    step, = [s for s in steps if "gh api" in s.get("run", "")]
     result = subprocess.run(["/bin/bash", "-c", step["run"]], env={"PATH": "/nonexistent", "ASSET": "", "PIN": "", "DIGEST": ""},
                             capture_output=True, text=True)
     assert result.returncode == 1 and "BLOCKED_UPSTREAM_SECURITY_INCIDENT" in result.stdout
+
+
+def test_other_profile(tmp_path, bundle):
+    from tools.ada import incident_guard
+    packet, pin = archive(tmp_path, bundle)
+    proof = tmp_path / "bundle"
+    ci.unpack(tmp_path / "packet.zip", packet, proof)
+    (tmp_path / "requirements-gateway-test.lock").touch()
+    (tmp_path / "requirements-quality.lock").touch()
+    (tmp_path / "requirements.yml").write_text("collections: []")
+    (tmp_path / "tools/ada").mkdir(parents=True)
+    (tmp_path / "tools/ada/controller-ci.lock").touch()
+    rejected(lambda: ci.verify_ci(proof, pin, tmp_path), "not CI approval", "CI_HOST_SCOPE")
+    rejected(lambda: incident_guard.verify_image(proof, pin), "not CI approval", "CI_IMAGE_SCOPE")
+
+
+def test_runtime(tmp_path):
+    artifacts = {"wheel:ansible-core": {"kind": "wheel", "version": "2.21.3"},
+                 "collection:ada_test.sample": {"kind": "collection"}}
+
+    def check(spec):
+        payload = collection(tmp_path / "test.tar.gz", files_override={
+            "meta/runtime.yml": f"requires_ansible: '{spec}'".encode()}).read_bytes()
+        ada.inspect_collection(payload, "ada_test.sample", "1.0.0")
+        ci.verify_runtimes({"collection:ada_test.sample": payload}, artifacts)
+
+    check(">=2.16")
+    for version, image in (("2.16.3", "baseline"), ("2.20.1", "resolute")):
+        assert f"ansible-core={version}" in (ada.ROOT / f"tests/integration/Dockerfile.{image}").read_text()
+        rejected(lambda: check("!=" + version), "incompatible collection runtime", "CI_RUNTIME")
+    rejected(lambda: check("<2.21"), "incompatible collection runtime", "CI_RUNTIME")
+
+
+def test_selected_ci_lock_covers_repository_inputs():
+    from packaging.utils import canonicalize_name
+
+    artifacts = {}
+    for line in (ada.ROOT / "tools/ada/controller-ci.lock").read_text().splitlines():
+        name, value = line.split("==")
+        version, sha = value.split(" --hash=sha256:")
+        key = "wheel:" + canonicalize_name(name)
+        assert key not in artifacts and ada.valid_hash(sha)
+        artifacts[key] = {"version": version, "sha256": sha}
+    ada.verify_pins(artifacts, ada.ROOT, ("requirements-gateway-test.lock", "requirements-quality.lock"))
+    for line in (ada.ROOT / "requirements.in").read_text().splitlines():
+        if line and not line.startswith("#"):
+            name, version = line.split("==")
+            assert artifacts["wheel:" + canonicalize_name(name)]["version"] == version

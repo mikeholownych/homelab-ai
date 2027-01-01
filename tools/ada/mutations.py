@@ -402,10 +402,15 @@ def register(registry):
          "manifest = envelope(bundle)[0]", "install_generation"),
         (108, "CI_SCOPE", 'check(manifest["lock"]["resolver"] != CI_RESOLVER, "CI-only approval")',
          "pass", "fast_lock"),
+        (109, "CI_HOST_SCOPE", 'ada.check(manifest["lock"]["resolver"] == ada.CI_RESOLVER, "not CI approval")',
+         "pass", "other_profile"),
+        (110, "CI_IMAGE_SCOPE", 'assurance.check(envelope[0]["lock"]["resolver"] == assurance.CI_RESOLVER, "not CI approval")',
+         "pass", "other_profile"),
+        (111, "CI_RUNTIME", "all(version in supported for version in versions)", "True", "runtime"),
     ]:
         registry[f"ADA-M{number}"] = {
             "description": marker,
-            "target_file": "tools/ada/incident_guard.py" if number == 103 else (
+            "target_file": "tools/ada/incident_guard.py" if number in (103, 110) else (
                 "tools/ada/assurance.py" if number == 108 else "tools/ada/ci.py"),
             "mutation_type": "replace_exact", "mutation_value": {"old": old, "new": new},
             "test_command": [sys.executable, "-m", "pytest",

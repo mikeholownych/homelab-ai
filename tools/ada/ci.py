@@ -4,6 +4,7 @@ import io
 import os
 from pathlib import Path
 import stat
+import tarfile
 import zipfile
 
 from . import assurance as ada
@@ -55,6 +56,27 @@ def seal(directory):
     return hashlib.sha256(ada.canonical(entries)).hexdigest()
 
 
+def verify_runtimes(blobs, artifacts):
+    """Read only already authenticated and structurally inspected archives."""
+    import yaml
+    from packaging.specifiers import SpecifierSet
+
+    for key, item in artifacts.items():
+        if item["kind"] != "collection":
+            continue
+        with tarfile.open(fileobj=io.BytesIO(blobs[key]), mode="r:gz") as archive:
+            if "meta/runtime.yml" not in archive.getnames():
+                continue
+            runtime = archive.getmember("meta/runtime.yml")
+            ada.check(runtime.isfile() and runtime.size <= 1024 * 1024, "collection runtime size")
+            metadata = yaml.safe_load(archive.extractfile(runtime))
+        ada.check(isinstance(metadata, dict), "collection runtime metadata")
+        if "requires_ansible" in metadata:
+            supported = SpecifierSet(metadata["requires_ansible"])
+            versions = (artifacts["wheel:ansible-core"]["version"], "2.16.3", "2.20.1")
+            ada.check(all(version in supported for version in versions), "incompatible collection runtime")
+
+
 def verify_ci(bundle, policy_pin, workspace):
     manifest, policy, approval, signature = envelope(bundle)
     blobs = ada.verify_authenticated(bundle / "artifacts", manifest, policy, approval, signature, policy_pin)
@@ -64,6 +86,7 @@ def verify_ci(bundle, policy_pin, workspace):
     declared = ada.verify_pins(artifacts, workspace, ("tools/ada/controller-ci.lock",))
     ada.verify_pins(artifacts, workspace, ("requirements-gateway-test.lock", "requirements-quality.lock"))
     ada.check(declared == {k for k in artifacts if k.startswith("wheel:")}, "CI wheel closure")
+    verify_runtimes(blobs, artifacts)
     return manifest, blobs
 
 

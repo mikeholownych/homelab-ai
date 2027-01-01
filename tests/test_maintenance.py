@@ -110,7 +110,7 @@ def test_collection_guard_commands_do_not_mask_failure():
               for step in job.get("steps", [])
               if "tools.ada.incident_guard" in str(step.get("run", ""))]
     assert len(guards) == 1
-    assert guards[0]["run"] == "python3 -m tools.ada.incident_guard"
+    assert guards[0]["run"] == "/usr/bin/python3 -B -m tools.ada.incident_guard"
     assert guards[0].get("continue-on-error", False) is False
     for name in ("baseline", "resolute"):
         lines = (ROOT / ("tests/integration/Dockerfile." + name)).read_text().splitlines()

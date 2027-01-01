@@ -31,7 +31,7 @@ jobs:
       - name: Verify installed generation before container builds
         env:
           ADA_CI_CHECK: "1"
-        run: python3 -m tools.ada.incident_guard
+        run: /usr/bin/python3 -B -m tools.ada.incident_guard
 
       - name: Install Prometheus tooling
         run: |

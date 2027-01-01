@@ -1041,7 +1041,7 @@ _GALAXY_MUTATIONS = [
      "RUN --network=none python3 /tmp/incident_guard.py", "RUN true", "images", "GALAXY_IMAGES"),
     ("make", "Makefile", "bootstrap-tools:\n\t$(PYTHON_BIN) -m tools.ada.incident_guard",
      "bootstrap-tools:", "ci_and_make", "GALAXY_CI"),
-    ("ci", ".github/workflows/quality.yml", "run: python3 -m tools.ada.incident_guard",
+    ("ci", ".github/workflows/quality.yml", "run: /usr/bin/python3 -B -m tools.ada.incident_guard",
      "run: true", "ci_and_make", "GALAXY_CI"),
 ]
 for name, target, old, new, test, invariant in _GALAXY_MUTATIONS:
@@ -2959,7 +2959,7 @@ if (REPO_ROOT / "schemas/ec1/artifact-receipt.schema.json").exists():
 
 def validate_ada_registry(registry, existing):
     """Reject missing, unexpected, or conflicting ADA controls."""
-    required = {f"ADA-M{i:02d}" for i in range(1, 109)}
+    required = {f"ADA-M{i:02d}" for i in range(1, 112)}
     if set(registry) != required or set(registry) & set(existing):
         raise RuntimeError("ADA critical mutation registry missing or conflicting")
 
@@ -3107,7 +3107,7 @@ for name, target, old, new, node, marker in [
      "add('integral exponent', base, raw=raw.replace(", "add('omitted integral exponent', base, False, raw=raw.replace(",
      "tests/unit/test_ec1_manifest_contract.py::test_vector_generator_reproduces_invariant", "EC_VECTOR_GENERATOR"),
     ("GALAXY-guard-failure-masking", ".github/workflows/quality.yml",
-     "        run: python3 -m tools.ada.incident_guard", "        continue-on-error: true\n        run: python3 -m tools.ada.incident_guard",
+     "        run: /usr/bin/python3 -B -m tools.ada.incident_guard", "        continue-on-error: true\n        run: /usr/bin/python3 -B -m tools.ada.incident_guard",
      "tests/unit/test_galaxy_containment.py::test_ci_and_make", "GALAXY_CI"),
 ]:
     CRITICAL_MUTATIONS[name] = {

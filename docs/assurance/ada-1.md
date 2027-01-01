@@ -269,7 +269,7 @@ the checkout. `ADA_CONTROLLER_ASSET_ID` identifies the numeric release
 asset. `ADA_CONTROLLER_ZIP_SHA256` pins the raw ZIP bytes.
 `ADA_CONTROLLER_POLICY_SHA256` pins canonical ADA policy JSON and must
 track the authorized epoch and revocations. Withhold these variables until
-independent approval. Missing inputs block both jobs before acquisition.
+independent approval. Missing inputs block both jobs before bundle retrieval.
 Never use a PR artifact, PR-supplied policy pin or repository signing key
 as the approval authority.
 
@@ -294,7 +294,9 @@ revalidate approval, source revision, installation evidence, tree digest,
 interpreter and collection search path. The digest passed between steps
 detects drift within the same job. It cannot authenticate a compromised
 runner. Container builds check the signed envelope with networking disabled.
-Only the host harness supplies collections via a read-only mount after
+CI checks declared collection runtime constraints against the controller and
+both pinned harness Core versions. Only the host harness supplies
+collections via a read-only mount after
 revalidation. The harness keeps its network disabled. Discard the generation
 at job end. To withdraw a bundle, remove the asset variables and revoke the
 approval through the independent policy channel. Do not reuse old runner state.
