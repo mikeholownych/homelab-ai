@@ -294,8 +294,13 @@ revalidate approval, source revision, installation evidence, tree digest,
 interpreter and collection search path. The digest passed between steps
 detects drift within the same job. It cannot authenticate a compromised
 runner. Container builds check the signed envelope with networking disabled.
-CI checks declared collection runtime constraints against the controller and
-both pinned harness Core versions. Only the host harness supplies
+CI checks declared collection runtime constraints against the sealed
+controller and Resolute's pinned Core 2.20.1. Noble runs the controller
+Core 2.21.3 from the verified generation mounted read-only at
+`/ada-controller`. Its Python 3.12 interpreter runs the mounted playbook
+launcher in isolated mode. The inventory keeps managed modules on
+`/usr/bin/python3`. Never fall back to Noble's distro Core 2.16.3.
+Requalify this mount on changes to the Python ABI, image or controller lock. Only the host harness supplies
 collections via a read-only mount after
 revalidation. The harness keeps its network disabled. Discard the generation
 at job end. To withdraw a bundle, remove the asset variables and revoke the

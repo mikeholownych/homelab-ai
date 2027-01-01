@@ -73,7 +73,8 @@ def verify_runtimes(blobs, artifacts):
         ada.check(isinstance(metadata, dict), "collection runtime metadata")
         if "requires_ansible" in metadata:
             supported = SpecifierSet(metadata["requires_ansible"])
-            versions = (artifacts["wheel:ansible-core"]["version"], "2.16.3", "2.20.1")
+            # Noble uses the sealed controller, Resolute uses its distro Core.
+            versions = (artifacts["wheel:ansible-core"]["version"], "2.20.1")
             ada.check(all(version in supported for version in versions), "incompatible collection runtime")
 
 

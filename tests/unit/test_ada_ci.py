@@ -166,10 +166,9 @@ def test_runtime(tmp_path):
         ada.inspect_collection(payload, "ada_test.sample", "1.0.0")
         ci.verify_runtimes({"collection:ada_test.sample": payload}, artifacts)
 
-    check(">=2.16")
-    for version, image in (("2.16.3", "baseline"), ("2.20.1", "resolute")):
-        assert f"ansible-core={version}" in (ada.ROOT / f"tests/integration/Dockerfile.{image}").read_text()
-        rejected(lambda: check("!=" + version), "incompatible collection runtime", "CI_RUNTIME")
+    check(">=2.18")
+    assert "ansible-core=2.20.1" in (ada.ROOT / "tests/integration/Dockerfile.resolute").read_text()
+    rejected(lambda: check("!=2.20.1"), "incompatible collection runtime", "CI_RUNTIME")
     rejected(lambda: check("<2.21"), "incompatible collection runtime", "CI_RUNTIME")
 
 
@@ -188,3 +187,30 @@ def test_selected_ci_lock_covers_repository_inputs():
         if line and not line.startswith("#"):
             name, version = line.split("==")
             assert artifacts["wheel:" + canonicalize_name(name)]["version"] == version
+
+
+def test_noble_controller(monkeypatch):
+    from tests.integration import baseline_container_harness as harness
+    monkeypatch.setenv("ANSIBLE_COLLECTIONS_PATH", "/sealed/collections")
+    instance = object.__new__(harness.DockerBaselineHarness)
+    instance.container_name = "test"
+    instance.remaining_seconds = lambda: 30
+    calls = []
+
+    def record(argv, **kwargs):
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 0, "localhost : changed=0", "")
+
+    instance.run = record
+    for release in ("noble", "resolute"):
+        instance.release = release
+        instance.release_config = harness.RELEASE_CONFIGS[release]
+        instance.start_container()
+        instance.run_playbook("test.yml", {})
+        start, play = calls[-2:]
+        mount = "type=bind,src=/sealed/venv,dst=/ada-controller,readonly"
+        require((mount in start) == (release == "noble"), "CI_NOBLE_MOUNT")
+        expected = (["/ada-controller/bin/python", "-IB", "/ada-controller/bin/ansible-playbook"]
+                    if release == "noble" else ["/usr/bin/ansible-playbook"])
+        require(play[play.index("PYTHONDONTWRITEBYTECODE=1") + 1:play.index("-i")] == expected,
+                "CI_NOBLE_CORE")

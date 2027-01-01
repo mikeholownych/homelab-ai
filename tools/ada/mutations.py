@@ -406,11 +406,14 @@ def register(registry):
          "pass", "other_profile"),
         (110, "CI_IMAGE_SCOPE", 'assurance.check(envelope[0]["lock"]["resolver"] == assurance.CI_RESOLVER, "not CI approval")',
          "pass", "other_profile"),
+        (112, "CI_NOBLE_MOUNT", "dst=/ada-controller,readonly", "dst=/ada-controller", "noble_controller"),
+        (113, "CI_NOBLE_CORE", '"/ada-controller/bin/python"', '"/usr/bin/python3"', "noble_controller"),
         (111, "CI_RUNTIME", "all(version in supported for version in versions)", "True", "runtime"),
     ]:
         registry[f"ADA-M{number}"] = {
             "description": marker,
             "target_file": "tools/ada/incident_guard.py" if number in (103, 110) else (
+                "tests/integration/baseline_container_harness.py" if number in (112, 113) else
                 "tools/ada/assurance.py" if number == 108 else "tools/ada/ci.py"),
             "mutation_type": "replace_exact", "mutation_value": {"old": old, "new": new},
             "test_command": [sys.executable, "-m", "pytest",

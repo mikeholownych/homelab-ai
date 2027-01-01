@@ -161,6 +161,11 @@ class DockerBaselineHarness:
         sys.stderr.write(completed.stderr)
 
     def start_container(self) -> None:
+        controller_mount = []
+        if self.release == "noble":
+            # The incident guard verified this exact generation before Docker access.
+            venv = Path(os.environ["ANSIBLE_COLLECTIONS_PATH"]).parent / "venv"
+            controller_mount = ["--mount", f"type=bind,src={venv},dst=/ada-controller,readonly"]
         print(f"Starting privileged harness container {self.container_name}...")
         print("Running privileged because UFW, mount, and related kernel-facing probes require container capabilities.")
         completed = self.run(
@@ -179,6 +184,7 @@ class DockerBaselineHarness:
                 f"{REPO_ROOT}:/src:ro",
                 "--mount",
                 f"type=bind,src={os.environ['ANSIBLE_COLLECTIONS_PATH']},dst=/ada-collections,readonly",
+                *controller_mount,
                 str(self.release_config["harness_image"]),
                 "sleep",
                 "infinity",
@@ -227,7 +233,8 @@ class DockerBaselineHarness:
                 "ANSIBLE_COLLECTIONS_PATHS=/ada-collections",
                 "ANSIBLE_COLLECTIONS_SCAN_SYS_PATH=false",
                 "PYTHONDONTWRITEBYTECODE=1",
-                "ansible-playbook",
+                *(["/ada-controller/bin/python", "-IB", "/ada-controller/bin/ansible-playbook"]
+                  if self.release == "noble" else ["/usr/bin/ansible-playbook"]),
                 "-i",
                 HARNESS_INVENTORY,
                 playbook,
