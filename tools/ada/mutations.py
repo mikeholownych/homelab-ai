@@ -422,3 +422,19 @@ def register(registry):
             "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
             "expected_exit_code": 1,
         }
+
+    registry["ADA-M114"] = {
+        "description": "CI_WRAPPER_CACHE",
+        "target_file": "scripts/run-ansible-snapshot",
+        "mutation_type": "replace_exact",
+        "mutation_value": {
+            "old": 'python3 -I -B "$SCRIPT_DIR/finalize-evidence.py"',
+            "new": 'python3 -I "$SCRIPT_DIR/finalize-evidence.py"',
+        },
+        "test_command": [sys.executable, "-m", "pytest",
+                         "tests/test_run_wrapper.py::RunWrapperTests::test_wrapper_preserves_sealed_python_cache",
+                         "-q", "--tb=short"],
+        "invariant_marker": "CI_WRAPPER_CACHE",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }

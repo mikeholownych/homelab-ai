@@ -40,31 +40,31 @@ ansible_config=""
 original_args=("$@")
 
 utc_timestamp() {
-  python3 -I -c 'from datetime import datetime, timezone; print(datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))'
+  python3 -I -B -c 'from datetime import datetime, timezone; print(datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))'
 }
 
 resolve_path() {
-  python3 -I -c 'import sys; from pathlib import Path; print(Path(sys.argv[1]).resolve())' "$1"
+  python3 -I -B -c 'import sys; from pathlib import Path; print(Path(sys.argv[1]).resolve())' "$1"
 }
 
 require_containment() {
-  python3 -I -c 'import sys; from pathlib import Path; Path(sys.argv[1]).resolve().relative_to(Path(sys.argv[2]).resolve())' "$1" "$2" >/dev/null 2>&1
+  python3 -I -B -c 'import sys; from pathlib import Path; Path(sys.argv[1]).resolve().relative_to(Path(sys.argv[2]).resolve())' "$1" "$2" >/dev/null 2>&1
 }
 
 path_is_regular_nosymlink() {
-  python3 -I -c 'import sys; from pathlib import Path; path = Path(sys.argv[1]); raise SystemExit(0 if path.exists() and path.is_file() and not path.is_symlink() else 1)' "$1"
+  python3 -I -B -c 'import sys; from pathlib import Path; path = Path(sys.argv[1]); raise SystemExit(0 if path.exists() and path.is_file() and not path.is_symlink() else 1)' "$1"
 }
 
 path_is_directory_nosymlink() {
-  python3 -I -c 'import sys; from pathlib import Path; path = Path(sys.argv[1]); raise SystemExit(0 if path.exists() and path.is_dir() and not path.is_symlink() else 1)' "$1"
+  python3 -I -B -c 'import sys; from pathlib import Path; path = Path(sys.argv[1]); raise SystemExit(0 if path.exists() and path.is_dir() and not path.is_symlink() else 1)' "$1"
 }
 
 safe_child_path() {
-  python3 -I -c 'import sys; from pathlib import Path; root = Path(sys.argv[1]).resolve(); child = (root / sys.argv[2]).resolve(strict=False); child.relative_to(root); print(child)' "$1" "$2"
+  python3 -I -B -c 'import sys; from pathlib import Path; root = Path(sys.argv[1]).resolve(); child = (root / sys.argv[2]).resolve(strict=False); child.relative_to(root); print(child)' "$1" "$2"
 }
 
 parent_path() {
-  python3 -I -c 'import sys; from pathlib import Path; print(Path(sys.argv[1]).resolve().parent)' "$1"
+  python3 -I -B -c 'import sys; from pathlib import Path; print(Path(sys.argv[1]).resolve().parent)' "$1"
 }
 
 # Carry a locked descriptor through the CLI and EXIT trap. No helper can
@@ -72,7 +72,7 @@ parent_path() {
 # a forged environment marker cannot bypass acquisition.
 acquire_lock_file() {
   if [[ -n "${AIHOST_SNAPSHOT_LOCK_FD:-}" ]]; then
-    python3 -I - "$lock_path" "$AIHOST_SNAPSHOT_LOCK_FD" <<'PY' || exit "$ARGUMENT_EXIT"
+    python3 -I -B - "$lock_path" "$AIHOST_SNAPSHOT_LOCK_FD" <<'PY' || exit "$ARGUMENT_EXIT"
 import fcntl
 import os
 import stat
@@ -88,7 +88,7 @@ PY
     unset AIHOST_SNAPSHOT_LOCK_FD
     return
   fi
-  exec python3 -I /dev/fd/3 "$lock_path" "$BASH" "$0" "${original_args[@]}" 3<<'PY'
+  exec python3 -I -B /dev/fd/3 "$lock_path" "$BASH" "$0" "${original_args[@]}" 3<<'PY'
 import fcntl
 import os
 import stat
@@ -135,7 +135,7 @@ finalize_on_exit() {
     finished_at="$(utc_timestamp)"
   fi
 
-  python3 -I - "$run_dir" "$git_sha" "$simulate" "$inventory_arg" "$playbook_name" "$target" "$effective_exit" "$finished_at" "$repo_root" "$git_status_output" <<'PY'
+  python3 -I -B - "$run_dir" "$git_sha" "$simulate" "$inventory_arg" "$playbook_name" "$target" "$effective_exit" "$finished_at" "$repo_root" "$git_status_output" <<'PY'
 import json
 import os
 import sys
@@ -211,7 +211,7 @@ atomic_write_json(run_dir / "ansible-run.json", ansible_run)
 PY
 
   set +e
-  python3 -I "$SCRIPT_DIR/finalize-evidence.py" --run-dir "$run_dir" --repo-root "$repo_root" --schema-root "$schema_root"
+  python3 -I -B "$SCRIPT_DIR/finalize-evidence.py" --run-dir "$run_dir" --repo-root "$repo_root" --schema-root "$schema_root"
   local finalizer_exit=$?
   set -e
 
@@ -385,7 +385,7 @@ trap finalize_on_exit EXIT
 # Check under ownership as well as in the scheduled recovery preflight: a
 # candidate can start between ExecStartPre and this runner obtaining its lock.
 candidate_state_root="${AIHOST_CANDIDATE_STATE_ROOT:-$(parent_path "$lock_root")/candidate}"
-if ! python3 -I - "$candidate_state_root/active.json" <<'PY'
+if ! python3 -I -B - "$candidate_state_root/active.json" <<'PY'
 import json
 import pathlib
 import sys
@@ -426,7 +426,7 @@ if ((${#dirty_entries[@]} > 0)); then
   exit "$DIRTY_TREE_EXIT"
 fi
 
-timestamp_dir_name="$(python3 -I -c 'from datetime import datetime, timezone; print(datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%SZ"))')"
+timestamp_dir_name="$(python3 -I -B -c 'from datetime import datetime, timezone; print(datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%SZ"))')"
 host_dir="$(safe_child_path "$evidence_root" "$target")" || {
   echo "target path escapes evidence root" >&2
   exit "$ARGUMENT_EXIT"
@@ -445,7 +445,7 @@ run_dir_created="true"
 
 export LOCAL_AI_EVIDENCE_RUN_DIR="$run_dir"
 
-python3 -I - "$run_dir" "$repo_root" "$target" "$inventory_arg" "$playbook_name" "$lock_path" "$git_sha" "$simulate" "$timestamp_dir_name" "$validate_after_site" <<'PY'
+python3 -I -B - "$run_dir" "$repo_root" "$target" "$inventory_arg" "$playbook_name" "$lock_path" "$git_sha" "$simulate" "$timestamp_dir_name" "$validate_after_site" <<'PY'
 import json
 import os
 import sys
@@ -589,7 +589,7 @@ PY
 
 log_path="$run_dir/ansible.log"
 start_ts="$(utc_timestamp)"
-python3 -I - "$run_dir" "$start_ts" <<'PY'
+python3 -I -B - "$run_dir" "$start_ts" <<'PY'
 import json
 import os
 import sys

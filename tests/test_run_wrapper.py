@@ -276,6 +276,40 @@ def find_descendant_pid_with_needle(root_pid: int, needle: str) -> int | None:
 
 
 class RunWrapperTests(unittest.TestCase):
+    def test_wrapper_preserves_sealed_python_cache(self) -> None:
+        from scripts.invariant_evidence import require
+        from tools.ada.ci import seal
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir).resolve()
+            repo = create_repo(root / "repo")
+            tools = root / "bin"
+            tools.mkdir()
+            build_fake_tools(tools, root / "tools.log")
+            generation = root / "generation"
+            generation.mkdir()
+            # Redirect cold imports into the fixture, including under -I.
+            make_executable(tools / "python3", (
+                '#!/bin/sh\n'
+                'case "$*" in *"/finalize-evidence.py "*) touch "$TEST_FINALIZED" ;; esac\n'
+                'exec "$TEST_PYTHON" -X "pycache_prefix=$TEST_CACHE" "$@"\n'
+            ))
+            before = seal(generation)
+            result = run_wrapper(repo, root / "evidence", root / "ansible.lock",
+                                 playbook="reconcile.yml", env={
+                "PATH": f"{tools}:{os.environ['PATH']}",
+                "TEST_PYTHON": sys.executable,
+                "TEST_CACHE": str(generation),
+                "TEST_FINALIZED": str(root / "finalized"),
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "AIHOST_CANDIDATE_STATE_ROOT": str(root / "candidate"),
+                "LOCAL_AI_DEPLOYED_ROOT": str(root),
+                "FAKE_ANSIBLE_STDOUT": "PLAY RECAP\nai-p620-01 : ok=1 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0\n",
+            })
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertTrue((root / "finalized").is_file())
+            require(seal(generation) == before, "CI_WRAPPER_CACHE")
+
     def test_rejected_read_only_baseline_allows_normal_reconciliation(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)

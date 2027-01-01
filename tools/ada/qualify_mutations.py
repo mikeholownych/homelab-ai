@@ -18,7 +18,7 @@ def main():
             raise
         print("BLOCKED: repository critical mutation harness is not present", file=sys.stderr)
         return 2
-    required = {f"ADA-M{i:02d}" for i in range(1, 114)}
+    required = {f"ADA-M{i:02d}" for i in range(1, 115)}
     if not required <= set(harness.CRITICAL_MUTATIONS):
         print("BLOCKED: shared harness lacks mandatory ADA registry integration", file=sys.stderr)
         return 2
