@@ -10,28 +10,28 @@
   },
   "evidence": [
     {
-      "collected_at": "2026-12-30T04:55:11Z",
-      "collector": "local-source-requalification-d7e31566bfa7",
+      "collected_at": "2027-01-01T21:31:06Z",
+      "collector": "local-source-requalification-a98eea3937b2",
       "evidence_id": "EPQ-13-E01",
       "path": ".github/workflows/fast-gate.yml",
       "scope": "ci",
-      "sha256": "42e4b54eac14fc6739e8da2df58a401bc07e985769af2ddb66a18ec0680d724f"
+      "sha256": "33f169c2006ae104560537ddac4371820ec7cebc51b2b6afd6776075a3e40879"
     },
     {
-      "collected_at": "2026-12-30T04:36:41Z",
-      "collector": "local-source-requalification-5baf7b5fde6e",
+      "collected_at": "2027-01-01T21:31:06Z",
+      "collector": "local-source-requalification-a98eea3937b2",
       "evidence_id": "EPQ-13-E02",
       "path": ".github/workflows/quality.yml",
       "scope": "ci",
-      "sha256": "37139bb12a1abc98ff65b4052cf1cbea1c9f784c4b065f3c761be4d2b2d1ea0a"
+      "sha256": "a469630269cf8d3878b9a1b8da07e95818b12a5e28c6c007fa717d7625a31456"
     },
     {
-      "collected_at": "2026-12-30T04:36:41Z",
-      "collector": "local-source-requalification-5baf7b5fde6e",
+      "collected_at": "2027-01-01T21:31:06Z",
+      "collector": "local-source-requalification-a98eea3937b2",
       "evidence_id": "EPQ-13-E03",
       "path": "Makefile",
       "scope": "source",
-      "sha256": "28b1964ca5adb179f85bc7ce32f977cf92217349fb8665335af5c957b83149ec"
+      "sha256": "ff5c26305648be20d48c07e165f32f5a6b4f3bf907c36d8d711e95565bc54f6b"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -160,16 +160,24 @@
       "path": "assurance/evidence/epq-local-source-d7e31566bfa7.json",
       "scope": "local-test",
       "sha256": "bd789ee5376564b6b2440bf16a6974185f8499556ebd554f35fd33f4e0871910"
+    },
+    {
+      "collected_at": "2027-01-01T21:31:06Z",
+      "collector": "local-source-requalification-a98eea3937b2",
+      "evidence_id": "EPQ-13-LOCAL-a98eea3937b2",
+      "path": "assurance/evidence/epq-local-source-a98eea3937b2.json",
+      "scope": "local-test",
+      "sha256": "5c76937f74303952f06b9dcca7ed218ff3974030cd135c0debad372488b03801"
     }
   ],
-  "evidence_digest": "f69b0556ddab5607a342eef33d68caa06ad8d690a3cdd729217038def9bf2de7",
+  "evidence_digest": "00477aa116541ac60af91c797ab151aeca2765441cf9efefeb90b689e5aed8f4",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
   "notes": "BLOCKERS: hosted exact-revision CI; independent release-bound review\nOffline source and release checks were repeated. The release gate remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.\nLocal source bindings refreshed; release authorization remains blocked.\nSource references updated after integrating #68. Release qualification remains pending.\nSource references updated after preparing the isolated mutation runner. Release qualification remains pending.",
-  "previous_record_digest": "af36e6022eec272beca4f1f3ed20836743d3835c1e5fa13a2a47f3f14d6fee00",
+  "previous_record_digest": "cc12ad5c94a02c055aa4db485f17bbd13c934d7aa073d2e924eaf0cf9b3fab9e",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
@@ -238,11 +246,11 @@
   "schema_version": "1.0.0",
   "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-30T04:55:11Z",
+    "executed_at": "2027-01-01T21:31:06Z",
     "exit_code": 0,
     "independent": false,
-    "verification_digest": "263f29258d9258ce66c962cc6304459dac193de2ba5b961790a12292553a433a",
-    "verifier": "Local source checks only. See assurance/evidence/epq-local-source-d7e31566bfa7.json"
+    "verification_digest": "3a149402988d83184045756794b532035dca3390364d7b758fccaff075a3012c",
+    "verifier": "Local source checks only. See assurance/evidence/epq-local-source-a98eea3937b2.json"
   },
   "work_package": "EPQ-13"
 }

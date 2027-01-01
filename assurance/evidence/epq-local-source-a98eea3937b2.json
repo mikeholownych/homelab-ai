@@ -1,0 +1,45 @@
+{
+  "commands": [
+    {
+      "command": [
+        ".venv/bin/python",
+        "-B",
+        "-m",
+        "pytest",
+        "-q",
+        "--tb=short",
+        "tests/test_ops_dr.py::test_fast_gate"
+      ],
+      "executed_at": "2027-01-01T21:31:01Z",
+      "exit_code": 0,
+      "output": ".                                                                        [100%]\n1 passed in 0.87s\n",
+      "output_sha256": "073b1bbed3fedd224b758a734fc16517c5bf3d17bd10f69d131ecd1b1c9690ca"
+    },
+    {
+      "command": [
+        ".venv/bin/python",
+        "-B",
+        "-m",
+        "pytest",
+        "-q",
+        "--tb=short",
+        "tests/unit/test_offline_custody_controls.py::test_independent_mutation_job_invariant",
+        "tests/unit/test_offline_custody_controls.py::test_workflow_dependency_states"
+      ],
+      "executed_at": "2027-01-01T21:31:04Z",
+      "exit_code": 0,
+      "output": "..                                                                       [100%]\n2 passed in 0.88s\n",
+      "output_sha256": "3035c6d15cf72f816329db0a4de97aae01ed865a5f403abbb3b51459170fd6e0"
+    }
+  ],
+  "completed_at": "2027-01-01T21:31:06Z",
+  "files": {
+    ".github/actions/ada-controller/action.yml": "1941ae4725762168a3a625e9567d04f0d7addef9def71f9f08cb64928614f45e",
+    ".github/workflows/fast-gate.yml": "33f169c2006ae104560537ddac4371820ec7cebc51b2b6afd6776075a3e40879",
+    ".github/workflows/quality.yml": "a469630269cf8d3878b9a1b8da07e95818b12a5e28c6c007fa717d7625a31456",
+    "Makefile": "ff5c26305648be20d48c07e165f32f5a6b4f3bf907c36d8d711e95565bc54f6b"
+  },
+  "scope": "Local source checks only. Hosted controller asset unavailable. Production HOLD. Both claims remain STALE.",
+  "source_revision": "a98eea3937b2bda11d25d6bffb8c85aa0356a633",
+  "started_at": "2027-01-01T21:31:01Z"
+}
