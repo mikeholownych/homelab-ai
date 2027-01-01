@@ -131,6 +131,11 @@ def test_workflow():
     action = yaml.safe_load(source)
     assert set(action["inputs"]) == {"asset", "policy", "digest"}
     steps = action["runs"]["steps"]
+    bootstrap = steps[0]["run"]
+    assert "sysctl" not in bootstrap and "sudo /usr/bin/bwrap" not in bootstrap
+    assert 'test "$RUNNER_ENVIRONMENT" = github-hosted' in bootstrap
+    assert "apparmor_parser --add" in bootstrap
+    assert "profile ada-bwrap /usr/bin/bwrap flags=(unconfined) {\n  userns,\n}" in bootstrap
     step, = [s for s in steps if "gh api" in s.get("run", "")]
     result = subprocess.run(["/bin/bash", "-c", step["run"]], env={"PATH": "/nonexistent", "ASSET": "", "PIN": "", "DIGEST": ""},
                             capture_output=True, text=True)
