@@ -24,6 +24,10 @@ jobs:
 
       - name: Prepare verified offline controller
         uses: ./.github/actions/ada-controller
+        with:
+          asset: ${{ vars.ADA_CONTROLLER_ASSET_ID }}
+          policy: ${{ vars.ADA_CONTROLLER_POLICY_SHA256 }}
+          digest: ${{ vars.ADA_CONTROLLER_ZIP_SHA256 }}
 
       - name: Check playbooks with verified tools
         run: |

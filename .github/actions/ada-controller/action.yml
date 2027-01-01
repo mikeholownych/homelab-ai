@@ -1,6 +1,16 @@
 ---
 name: ADA offline controller
 description: Stage one pinned repository release asset and verify all inputs before offline installation
+inputs:
+  asset:
+    description: Numeric repository release asset ID
+    required: true
+  policy:
+    description: SHA-256 of the independently trusted canonical policy
+    required: true
+  digest:
+    description: SHA-256 of the exact CI transport
+    required: true
 runs:
   using: composite
   steps:
@@ -22,9 +32,9 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
-        ASSET: ${{ vars.ADA_CONTROLLER_ASSET_ID }}
-        PIN: ${{ vars.ADA_CONTROLLER_POLICY_SHA256 }}
-        DIGEST: ${{ vars.ADA_CONTROLLER_ZIP_SHA256 }}
+        ASSET: ${{ inputs.asset }}
+        PIN: ${{ inputs.policy }}
+        DIGEST: ${{ inputs.digest }}
       run: |
         set -euo pipefail
         if ! [[ "$ASSET" =~ ^[1-9][0-9]*$ && "$PIN" =~ ^[0-9a-f]{64}$ && "$DIGEST" =~ ^[0-9a-f]{64}$ ]]; then
@@ -39,6 +49,6 @@ runs:
     - name: Verify independent approval and install in the ADA sandbox
       shell: bash
       env:
-        ADA_POLICY_PIN: ${{ vars.ADA_CONTROLLER_POLICY_SHA256 }}
-        ADA_PACKET_SHA256: ${{ vars.ADA_CONTROLLER_ZIP_SHA256 }}
+        ADA_POLICY_PIN: ${{ inputs.policy }}
+        ADA_PACKET_SHA256: ${{ inputs.digest }}
       run: /usr/bin/python3 -B -m tools.ada.ci

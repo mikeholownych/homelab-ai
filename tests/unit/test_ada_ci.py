@@ -120,8 +120,17 @@ def test_workflow():
         data = yaml.safe_load((ada.ROOT / f".github/workflows/{file}.yml").read_text())
         steps = data["jobs"][job]["steps"]
         assert steps[1]["uses"] == "./.github/actions/ada-controller"
+        assert steps[1]["with"] == {
+            "asset": "${{ vars.ADA_CONTROLLER_ASSET_ID }}",
+            "policy": "${{ vars.ADA_CONTROLLER_POLICY_SHA256 }}",
+            "digest": "${{ vars.ADA_CONTROLLER_ZIP_SHA256 }}",
+        }
         assert not any("pip install" in step.get("run", "") for step in steps)
-    steps = yaml.safe_load((ada.ROOT / ".github/actions/ada-controller/action.yml").read_text())["runs"]["steps"]
+    source = (ada.ROOT / ".github/actions/ada-controller/action.yml").read_text()
+    assert "vars." not in source
+    action = yaml.safe_load(source)
+    assert set(action["inputs"]) == {"asset", "policy", "digest"}
+    steps = action["runs"]["steps"]
     step, = [s for s in steps if "gh api" in s.get("run", "")]
     result = subprocess.run(["/bin/bash", "-c", step["run"]], env={"PATH": "/nonexistent", "ASSET": "", "PIN": "", "DIGEST": ""},
                             capture_output=True, text=True)
