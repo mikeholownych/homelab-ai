@@ -391,7 +391,6 @@ def wheel_entrypoints(data, item):
 
 
 def verify_import_ownership(artifacts, blobs):
-    from packaging.utils import canonicalize_name
     for item in artifacts:
         if item["kind"] != "wheel":
             continue
@@ -409,6 +408,7 @@ MYPYC_HELPER = re.compile(r"[0-9][0-9a-f]{19}__mypyc")
 
 
 def verify_module_names(artifacts, blobs):
+    from packaging.utils import canonicalize_name
     modules, paths = {}, []
     suffixes = sorted((".py", *EXTENSION_SUFFIXES), key=len, reverse=True)
     for item in artifacts:
