@@ -1,0 +1,39 @@
+---
+name: ADA offline controller
+description: Stage one pinned repository release asset and verify all inputs before offline installation
+runs:
+  using: composite
+  steps:
+    - name: Stage exact approved transport from this repository
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ASSET: ${{ vars.ADA_CONTROLLER_ASSET_ID }}
+        PIN: ${{ vars.ADA_CONTROLLER_POLICY_SHA256 }}
+        DIGEST: ${{ vars.ADA_CONTROLLER_ZIP_SHA256 }}
+      run: |
+        set -euo pipefail
+        if ! [[ "$ASSET" =~ ^[1-9][0-9]*$ && "$PIN" =~ ^[0-9a-f]{64}$ && "$DIGEST" =~ ^[0-9a-f]{64}$ ]]; then
+          echo "::error::BLOCKED_UPSTREAM_SECURITY_INCIDENT requires approved ADA controller asset and pins"
+          exit 1
+        fi
+        mkdir -m 700 "$RUNNER_TEMP/ada"
+        ulimit -f 524288
+        gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET" \
+          > "$RUNNER_TEMP/ada/packet.zip"
+        echo "$DIGEST  $RUNNER_TEMP/ada/packet.zip" | sha256sum --check -
+    - name: Provision verifier prerequisites from signed Ubuntu repositories
+      shell: bash
+      run: |
+        set -euo pipefail
+        options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+                 -o Dir::Etc::sourceparts=- -o APT::Update::Error-Mode=any)
+        sudo apt-get "${options[@]}" update
+        sudo apt-get "${options[@]}" install -y --no-install-recommends \
+          bubblewrap libseccomp2 openssl python3-venv python3-jsonschema python3-packaging python3-yaml
+    - name: Verify independent approval and install in the ADA sandbox
+      shell: bash
+      env:
+        ADA_POLICY_PIN: ${{ vars.ADA_CONTROLLER_POLICY_SHA256 }}
+        ADA_PACKET_SHA256: ${{ vars.ADA_CONTROLLER_ZIP_SHA256 }}
+      run: /usr/bin/python3 -B -m tools.ada.ci

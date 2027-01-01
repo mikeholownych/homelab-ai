@@ -3,6 +3,9 @@ import argparse
 from pathlib import Path
 import sys
 
+from packaging.specifiers import SpecifierSet
+from packaging.version import Version
+
 from . import assurance as ada
 
 
@@ -39,7 +42,7 @@ def build_candidate(root, descriptors, resolver):
     for dependencies in constraints.values():
         for identity, constraint in dependencies.items():
             if constraint not in ("", "*"):
-                ada.check(ada.Version(by_id[identity]["version"]) in ada.SpecifierSet(constraint),
+                ada.check(Version(by_id[identity]["version"]) in SpecifierSet(constraint),
                           "candidate dependency version")
     return manifest
 

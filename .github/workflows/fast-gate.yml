@@ -22,22 +22,13 @@ jobs:
           # Full history: tests/test_gateway_release_identity.py compares the gateway code with the released commit.
           fetch-depth: 0
 
-      - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
-        with:
-          python-version: "3.12"
+      - name: Prepare verified offline controller
+        uses: ./.github/actions/ada-controller
 
-      - name: Create virtual environment
-        run: python -m venv .venv
-
-      - name: Add virtual environment to PATH
-        run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
-
-      - name: Install pinned tools and check playbooks
+      - name: Check playbooks with verified tools
         run: |
           make syntax
           ansible-playbook --syntax-check playbooks/rotate_tokens.yml
-          python -m pip install --require-hashes -r requirements-gateway-test.lock
 
       - name: Install Prometheus tooling
         run: |

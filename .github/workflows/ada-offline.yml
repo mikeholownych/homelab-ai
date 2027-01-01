@@ -44,6 +44,7 @@ jobs:
           test -x /usr/bin/bwrap
       - name: Exercise offline installation and adversarial boundaries
         run: |
+          python -m pytest tests/unit/test_ada_ci.py -q --tb=short
           python -m pytest tests/unit/test_ada.py -q --tb=short
           python -m pytest tests/unit/test_ada_boundaries.py -q --tb=short
           python -m pytest tests/unit/test_ada_closure.py -q --tb=short

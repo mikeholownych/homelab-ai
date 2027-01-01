@@ -25,21 +25,12 @@ jobs:
           # Full history: tests/test_gateway_release_identity.py compares the gateway code with the released commit.
           fetch-depth: 0
 
-      - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
-        with:
-          python-version: "3.12"
+      - name: Prepare verified offline controller
+        uses: ./.github/actions/ada-controller
 
-      - name: Create virtual environment
-        run: python -m venv .venv
-
-      - name: Add virtual environment to PATH
-        run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
-
-      - name: Install Python dependencies
-        run: .venv/bin/python -m pip install --require-hashes -r requirements.txt -r requirements-quality.lock
-
-      - name: Install Ansible collections
+      - name: Verify installed generation before container builds
+        env:
+          ADA_CI_CHECK: "1"
         run: python3 -m tools.ada.incident_guard
 
       - name: Install Prometheus tooling
@@ -62,6 +53,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: .
+          build-args: ADA_POLICY_PIN=${{ vars.ADA_CONTROLLER_POLICY_SHA256 }}
           file: tests/integration/Dockerfile.baseline
           tags: aihost-baseline-harness:noble-sha019e8eb2
           load: true
@@ -72,6 +64,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: .
+          build-args: ADA_POLICY_PIN=${{ vars.ADA_CONTROLLER_POLICY_SHA256 }}
           file: tests/integration/Dockerfile.resolute
           tags: aihost-baseline-harness:resolute-sha889d056d
           load: true

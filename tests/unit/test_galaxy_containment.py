@@ -16,7 +16,8 @@ def test_guard():
             "GALAXY_GUARD")
 
 
-def test_harness():
+def test_harness(monkeypatch):
+    monkeypatch.delenv("ADA_CI_SEAL", raising=False)
     spec = importlib.util.spec_from_file_location("harness", ROOT / "tests/integration/baseline_container_harness.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

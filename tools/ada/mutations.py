@@ -388,3 +388,29 @@ def register(registry):
         "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
         "expected_exit_code": 1,
     }
+
+    for number, marker, old, new, test in [
+        (101, "CI_DIGEST", "ada.digest(data) == pin", "True", "transport"),
+        (102, "CI_PATH", "name in DOCUMENTS or", "True or", "transport"),
+        (103, "CI_IMAGE", "assurance.verify_approval(*envelope, pin)", "pass", "container_approval"),
+        (104, "CI_SEARCH", 'os.environ.get("ANSIBLE_COLLECTIONS_SCAN_SYS_PATH") == "false"',
+         "True", "install_generation"),
+        (105, "CI_SEAL", "seal(generation) == expected", "True", "install_generation"),
+        (106, "CI_FAST_LOCK", 'ada.verify_pins(artifacts, workspace, ("requirements-gateway-test.lock", "requirements-quality.lock"))',
+         "pass", "fast_lock"),
+        (107, "CI_RECHECK", "manifest, _ = verify_ci(bundle, policy_pin, workspace)",
+         "manifest = envelope(bundle)[0]", "install_generation"),
+        (108, "CI_SCOPE", 'check(manifest["lock"]["resolver"] != CI_RESOLVER, "CI-only approval")',
+         "pass", "fast_lock"),
+    ]:
+        registry[f"ADA-M{number}"] = {
+            "description": marker,
+            "target_file": "tools/ada/incident_guard.py" if number == 103 else (
+                "tools/ada/assurance.py" if number == 108 else "tools/ada/ci.py"),
+            "mutation_type": "replace_exact", "mutation_value": {"old": old, "new": new},
+            "test_command": [sys.executable, "-m", "pytest",
+                             f"tests/unit/test_ada_ci.py::test_{test}", "-q", "--tb=short"],
+            "invariant_marker": marker,
+            "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+            "expected_exit_code": 1,
+        }

@@ -55,15 +55,15 @@ PLAYBOOKS := \
 
 .PHONY: bootstrap-tools lint lint-python lint-shell syntax test check tuning-smoke tuning-idempotency idempotency quality epq ci-local
 
+ifeq ($(VENV_DIR),.venv)
+bootstrap-tools: export ADA_CI_CHECK := 1
+endif
 bootstrap-tools:
 	$(PYTHON_BIN) -m tools.ada.incident_guard
-	$(PYTHON_BIN) -m venv $(VENV_DIR)
-	$(PIP) install --require-hashes -r requirements.txt -r requirements-quality.lock
-	$(VENV_PYTHON) scripts/install-ansible-collections.py
 
 lint: bootstrap-tools lint-python lint-shell
 	$(YAMLLINT) .
-	$(ANSIBLE_LINT) .
+	$(ANSIBLE_LINT) --offline .
 
 lint-python:
 ifeq ($(RUFF),)
