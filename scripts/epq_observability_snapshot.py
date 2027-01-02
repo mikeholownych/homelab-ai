@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RULES = ROOT / "observability/prometheus/rules/aihost.rules.yml"
 RULE_TESTS = ROOT / "observability/prometheus/tests/aihost.rules.test.yml"
 DASHBOARD_TEMPLATES = [
+    "roles/observability/templates/agentic-itsm.json.j2",
     "roles/observability/templates/aihost-host-overview.json.j2",
     "roles/observability/templates/aihost-inference.json.j2",
     "roles/observability/templates/aihost-host.json.j2",
@@ -69,9 +70,16 @@ def deployed_dashboard_hashes(host: str) -> dict[str, str]:
     return hashes
 
 
+def valid_mapping(values: Any, targets: dict[str, Any]) -> bool:
+    return isinstance(values, list) and bool(values) and all(
+        isinstance(value, str) and any(value + suffix in targets for suffix in ("_percent", "_max_seconds"))
+        for value in values
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "assurance/evidence/epq-10-observability-snapshot.json")
+    parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--grafana-host", default="mike@10.0.8.2")
     parser.add_argument("--promtool", default=PROMTOOL)
     args = parser.parse_args(argv)
@@ -83,8 +91,8 @@ def main(argv: list[str] | None = None) -> int:
     alerts = [r["alert"] for g in rules_doc["groups"] for r in g["rules"] if "alert" in r]
     slos = spec.get("observability_slos", {})
     mapping = slos.get("alert_to_slo", {})
-    mapped = [a for a in alerts if mapping.get(a)]
-    missing = [a for a in alerts if not mapping.get(a)]
+    mapped = [a for a in alerts if valid_mapping(mapping.get(a), slos.get("targets", {}))]
+    missing = [a for a in alerts if a not in mapped]
 
     prom_check = run([args.promtool, "check", "rules", str(RULES)], cwd=ROOT)
     prom_test = run([args.promtool, "test", "rules", str(RULE_TESTS)], cwd=ROOT)
@@ -101,12 +109,12 @@ def main(argv: list[str] | None = None) -> int:
     live_dashboards = deployed_dashboard_hashes(args.grafana_host)
     dashboard_parity = {
         name: {
-            "template_sha256": template_hashes[f"roles/observability/templates/{name}.j2"],
+            "template_sha256": template_hashes.get(f"roles/observability/templates/{name}.j2"),
             "rendered_template_sha256": rendered_hashes.get(name),
-            "deployed_sha256": digest,
-            "match": rendered_hashes.get(name) == digest,
+            "deployed_sha256": live_dashboards.get(name),
+            "match": name in rendered_hashes and rendered_hashes[name] == live_dashboards.get(name),
         }
-        for name, digest in sorted(live_dashboards.items())
+        for name in sorted(set(rendered_hashes) | set(live_dashboards))
     }
 
     vm_up = ssh_json(args.grafana_host, "http://127.0.0.1:8428/api/v1/query?query=up")
@@ -123,6 +131,8 @@ def main(argv: list[str] | None = None) -> int:
     vrules = ssh_json(args.grafana_host, "http://127.0.0.1:8880/api/v1/rules")
     groups = vrules.get("data", {}).get("groups", [])
     live_rules = [r for g in groups for r in g.get("rules", [])]
+    expected_names = sorted(r.get("alert", r.get("record")) for g in rules_doc["groups"] for r in g["rules"])
+    live_names = sorted(r.get("name", "") for r in live_rules)
     rule_health = {}
     for rule in live_rules:
         rule_health[rule.get("health")] = rule_health.get(rule.get("health"), 0) + 1
@@ -150,6 +160,7 @@ def main(argv: list[str] | None = None) -> int:
             "sha256": sha256_file(RULES),
             "rule_count": sum(len(g.get("rules", [])) for g in rules_doc["groups"]),
             "alert_count": len(alerts),
+            "rule_names_match": expected_names == live_names,
             "promtool_check_rules": {
                 "argv": [args.promtool, "check", "rules", str(RULES.relative_to(ROOT))],
                 "exit_code": prom_check.returncode,
@@ -167,7 +178,7 @@ def main(argv: list[str] | None = None) -> int:
             "deployed_sha256": live_dashboards,
             "parity": dashboard_parity,
             "dashboard_count": len(dashboard_parity),
-            "all_six_match": len(dashboard_parity) == 6 and all(v["match"] for v in dashboard_parity.values()),
+            "all_seven_match": len(dashboard_parity) == 7 and all(v["match"] for v in dashboard_parity.values()),
             "all_four_match": len(dashboard_parity) == 4 and all(v["match"] for v in dashboard_parity.values()),
         },
         "slo": {
@@ -202,29 +213,32 @@ def main(argv: list[str] | None = None) -> int:
             },
         },
     }
-    ok = (
+    telemetry_ok = (
         prom_check.returncode == 0 and prom_test.returncode == 0
-        and snapshot["rules"]["rule_count"] == 77
-        and len(alerts) == 48 and not missing
-        and snapshot["dashboards"]["all_six_match"]
+        and snapshot["rules"]["rule_count"] == 82
+        and len(alerts) == 53 and not missing and set(mapping) == set(alerts)
+        and snapshot["dashboards"]["all_seven_match"]
         and len(core) == 10 and len(core_up) == 10
         and len(up_series) == len(all_up)
-        and len(live_rules) == 77 and not not_ok
+        and len(live_rules) == 82 and expected_names == live_names and not not_ok
         and vfiring == 0 and vpending == 0
         and am_version == "0.35.1" and am_cluster == "ready" and am_active == 0
     )
+    snapshot["telemetry_ok"] = telemetry_ok
+    ok = telemetry_ok and bool(release_digest) and spec.get("status") == "active"
     snapshot["ok"] = ok
     snapshot["digest"] = hashlib.sha256(
         json.dumps({k: v for k, v in snapshot.items() if k != "digest"},
                    sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(snapshot, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    with args.output.open("x", encoding="utf-8") as output:
+        output.write(json.dumps(snapshot, indent=2, sort_keys=True) + "\n")
     print(json.dumps({
         "ok": ok, "rules": snapshot["rules"]["rule_count"],
         "core_up": f"{len(core_up)}/{len(core)}", "all_up": f"{len(all_up)}/{len(up_series)}",
         "vmalert_firing": vfiring, "vmalert_pending": vpending,
         "am": f"{am_version}/{am_cluster}", "dashboard_count": snapshot["dashboards"]["dashboard_count"],
-        "dashboards_match": snapshot["dashboards"]["all_six_match"],
+        "dashboards_match": snapshot["dashboards"]["all_seven_match"],
         "output": str(args.output),
     }, sort_keys=True))
     return 0 if ok else 1

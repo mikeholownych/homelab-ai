@@ -3278,5 +3278,46 @@ def bind_artifact_identity_controls():
 bind_artifact_identity_controls()
 
 
+def bind_epq10_controls() -> None:
+    cases = {
+        "rule": ("and expected_names == live_names and not not_ok", "and not not_ok"),
+        "unknown": ('valid_mapping(mapping.get(a), slos.get("targets", {}))', "mapping.get(a)"),
+        "digest": ('and rendered_hashes[name] == live_dashboards.get(name)', 'and name in live_dashboards'),
+        "extra": ("set(rendered_hashes) | set(live_dashboards)", "set(rendered_hashes)"),
+        "draft": ('and spec.get("status") == "active"', "and True"),
+        "unbound": ("and bool(release_digest) and", "and True and"),
+    }
+    for case, (old, new) in cases.items():
+        marker = f"EPQ10_{case.upper()}"
+        CRITICAL_MUTATIONS[f"EPQ10-{case}"] = {
+            "description": marker,
+            "target_file": "scripts/epq_observability_snapshot.py",
+            "mutation_type": "replace_exact",
+            "mutation_value": {"old": old, "new": new},
+            "test_command": [sys.executable, "-m", "pytest",
+                             f"tests/test_epq_observability_snapshot.py::test_snapshot_gate[{case}]",
+                             "-q", "--tb=short"],
+            "invariant_marker": marker,
+            "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+            "expected_exit_code": 1,
+        }
+
+
+CRITICAL_MUTATIONS["EPQ05-public-methods"] = {
+    "description": "EPQ05_DISCOVERY_POLICY",
+    "target_file": "spec/aihost-system.spec.yml",
+    "mutation_type": "replace_exact",
+    "mutation_value": {"old": "allowed_methods: [GET, HEAD]", "new": "allowed_methods: [GET, HEAD, POST]"},
+    "test_command": [sys.executable, "-m", "pytest",
+                     "tests/test_discovery_policy.py::test_public_discovery_policy", "-q", "--tb=short"],
+    "invariant_marker": "EPQ05_DISCOVERY_POLICY",
+    "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+    "expected_exit_code": 1,
+}
+
+
+bind_epq10_controls()
+
+
 if __name__ == "__main__":
     main()
