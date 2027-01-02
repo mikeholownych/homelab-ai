@@ -1460,7 +1460,9 @@ access_control_matrix:
   principals:
     unauthenticated:
       scopes: []
-      allowed_endpoints: []
+      allowed_endpoints:
+      - /.well-known/nexus-provider.json
+      allowed_methods: [GET, HEAD]
       worker_pinning: denied
       candidate_pinning: denied
       admin_endpoints: denied

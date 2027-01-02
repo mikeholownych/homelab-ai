@@ -3303,6 +3303,19 @@ def bind_epq10_controls() -> None:
         }
 
 
+CRITICAL_MUTATIONS["EPQ05-public-methods"] = {
+    "description": "EPQ05_DISCOVERY_POLICY",
+    "target_file": "spec/aihost-system.spec.yml",
+    "mutation_type": "replace_exact",
+    "mutation_value": {"old": "allowed_methods: [GET, HEAD]", "new": "allowed_methods: [GET, HEAD, POST]"},
+    "test_command": [sys.executable, "-m", "pytest",
+                     "tests/test_discovery_policy.py::test_public_discovery_policy", "-q", "--tb=short"],
+    "invariant_marker": "EPQ05_DISCOVERY_POLICY",
+    "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+    "expected_exit_code": 1,
+}
+
+
 bind_epq10_controls()
 
 
