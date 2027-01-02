@@ -803,7 +803,7 @@ ENV_CREDENTIAL_LINE_PATTERN = re.compile(
 )
 
 
-def _yaml_literal_credential_violations(content: str) -> list[str]:
+def _yaml_literal_credential_violations(content: str, source_name: str = "") -> list[str]:
     hits: list[str] = []
     for lineno, line in enumerate(content.splitlines(), start=1):
         if line.lstrip().startswith("#"):
@@ -811,6 +811,13 @@ def _yaml_literal_credential_violations(content: str) -> list[str]:
         match = YAML_CREDENTIAL_LINE_PATTERN.match(line) or ENV_CREDENTIAL_LINE_PATTERN.match(line)
         key = match.group("key") if match else ""
         if not match or not CREDENTIAL_NAME_PATTERN.search(key) or CREDENTIAL_REFERENCE_NAME_SUFFIX.search(key):
+            continue
+        # This gateway setting measures inference latency in milliseconds.
+        if (
+            source_name == "roles/orchestrator_gateway/defaults/main.yml"
+            and key == "orchestrator_gateway_first_token_timeout_ms"
+            and re.fullmatch(r"[1-9][0-9]{0,8}", match.group("value"))
+        ):
             continue
         if not is_allowed_credential_value(match.group("value"), key):
             hits.append(f"line {lineno}: {match.group('key')}")
@@ -822,7 +829,7 @@ def find_literal_credentials(content: str, source_name: str) -> list[str]:
     if source_name.endswith(".py"):
         return _python_literal_credential_violations(content)
     if source_name.endswith((".yml", ".yaml", ".j2", ".env", ".service")):
-        return _yaml_literal_credential_violations(content)
+        return _yaml_literal_credential_violations(content, source_name)
     return []
 
 
@@ -1247,6 +1254,19 @@ class LiteralCredentialTests(unittest.TestCase):
             "# password: commented-out\n"
         )
         self.assertEqual([], find_literal_credentials(good, "x.yml"))
+
+    def test_gateway_latency_exception_is_scoped(self) -> None:
+        source = "roles/orchestrator_gateway/defaults/main.yml"
+        key = "orchestrator_gateway_first_token_timeout_ms"
+        self.assertEqual([], find_literal_credentials(f"{key}: 45000", source))
+        for name, value, path in (
+            (key, "example-literal", source),
+            (key, "45000", "other.yml"),
+            ("gateway_token", "45000", source),
+            (key, "45000 # extra", source),
+        ):
+            with self.subTest(name=name, path=path, value=value):
+                self.assertEqual([f"line 1: {name}"], find_literal_credentials(f"{name}: {value}", path))
 
     def test_repository_has_no_literal_credentials(self) -> None:
         violations: list[str] = []
