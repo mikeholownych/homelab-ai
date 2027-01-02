@@ -40,7 +40,7 @@ def envelope(directory):
     return (*docs, signature)
 
 
-def seal(directory):
+def _entries(directory):
     """Bind launchers, collection namespace, installed payloads and evidence across steps."""
     ada.check(directory.resolve(strict=True) == directory, "generation path")
     entries = {}
@@ -53,7 +53,11 @@ def seal(directory):
         else:
             value = ["file", ada.digest(ada.bounded_read(path, ada.MAX_EXTRACTED))]
         entries[name] = [path.lstat().st_mode, *value]
-    return hashlib.sha256(ada.canonical(entries)).hexdigest()
+    return entries
+
+
+def seal(directory):
+    return hashlib.sha256(ada.canonical(_entries(directory))).hexdigest()
 
 
 def verify_runtimes(blobs, artifacts):
@@ -97,7 +101,14 @@ def verify_generation(base, policy_pin, expected, workspace):
     manifest, _ = verify_ci(bundle, policy_pin, workspace)
     evidence = ada.decode(ada.bounded_read(generation / "installation-evidence.json", 8 * 1024 * 1024))
     ada.verify_evidence(evidence, manifest, policy_pin, ada.source_revision())
-    ada.check(seal(generation) == expected, "CI generation changed")
+    if not (seal(generation) == expected):
+        # Diagnostic only. Never use the sidecar as authority for admission.
+        raw = ada.bounded_read(base / "entries.json", 8 * 1024 * 1024)
+        ada.check(ada.digest(raw) == expected, "CI generation changed (invalid diagnostic index)")
+        before = ada.decode(raw)
+        after = _entries(generation)
+        changed = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
+        raise ValueError(f"CI generation changed ({len(changed)} entries): {ascii(changed[:3])[:400]}")
     ada.check((workspace / ".venv").resolve(strict=True) == generation / "venv", "CI interpreter")
     ada.check(os.environ.get("ANSIBLE_COLLECTIONS_PATH") == str(generation / "collections")
               and os.environ.get("ANSIBLE_COLLECTIONS_SCAN_SYS_PATH") == "false", "CI collection search")
@@ -123,7 +134,10 @@ def prepare(base, packet_pin, policy_pin, workspace):
         if not stat.S_ISLNK(mode):
             path.chmod(stat.S_IMODE(mode) & ~0o222)
     generation.chmod(0o500)
-    return seal(generation)
+    index = ada.canonical(_entries(generation))
+    with (base / "entries.json").open("xb") as output:
+        output.write(index)
+    return ada.digest(index)
 
 
 if __name__ == "__main__":
