@@ -3283,7 +3283,7 @@ def bind_epq10_controls() -> None:
         "rule": ("and expected_names == live_names and not not_ok", "and not not_ok"),
         "unknown": ('valid_mapping(mapping.get(a), slos.get("targets", {}))', "mapping.get(a)"),
         "digest": ('and rendered_hashes[name] == live_dashboards.get(name)', 'and name in live_dashboards'),
-        "extra": ('snapshot["dashboards"]["all_seven_match"]', 'len(dashboard_parity) >= 7'),
+        "extra": ("set(rendered_hashes) | set(live_dashboards)", "set(rendered_hashes)"),
         "draft": ('and spec.get("status") == "active"', "and True"),
         "unbound": ("and bool(release_digest) and", "and True and"),
     }
