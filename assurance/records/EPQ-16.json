@@ -50,20 +50,20 @@
       "sha256": "d848c0dd527443eb27e599b229b6b22ec93af8e58ab107960aeb45d220049ebc"
     },
     {
-      "collected_at": "2026-12-28T21:52:22Z",
-      "collector": "rendered-offline-tracker-71e9",
+      "collected_at": "2027-01-02T06:04:41Z",
+      "collector": "local-ci-contract-review",
       "evidence_id": "EPQ-16-E06",
       "path": "assurance/EPQ-1.0-tracker.json",
       "scope": "source",
-      "sha256": "f8703d5a0648d9b9439e49376b73c9c8f48975b39d524126eb58e219efb5eb26"
+      "sha256": "a2abc41a93ed9e4dc48f1c6a9540a72009786b961e75f35d7501be3f5f5b7545"
     },
     {
-      "collected_at": "2026-12-28T21:52:22Z",
-      "collector": "rendered-offline-tracker-71e9",
+      "collected_at": "2027-01-02T06:04:41Z",
+      "collector": "local-ci-contract-review",
       "evidence_id": "EPQ-16-E07",
       "path": "docs/assurance/EPQ-1.0-tracker.md",
       "scope": "source",
-      "sha256": "f715980457b1fb45185cc7b622825195a8c3b5439bf20bbf4d4c8dacfd6b4fa4"
+      "sha256": "95bd779171fcb3641d7f55e54797998731ba189380dd8ed73f91171a71d3f93d"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -74,12 +74,12 @@
       "sha256": "58a045c69d178703deb6f89c5e2ab24b53d6083c405122468b19c9d410e7da6e"
     },
     {
-      "collected_at": "2026-12-29T17:27:46Z",
-      "collector": "offline-snapshot-source-requalification",
+      "collected_at": "2027-01-02T06:04:23Z",
+      "collector": "local-ci-contract-review",
       "evidence_id": "EPQ-16-E09",
       "path": "tests/test_assurance_case.py",
       "scope": "local-test",
-      "sha256": "e0aac891e74fd7d49d071a49d25d2bddb8e084816550b954a88c719c06d6a8d4"
+      "sha256": "3f91106eb74471076ea5f935cc1ebd4d56fb8879987a854f0055e75576e14f24"
     },
     {
       "collected_at": "2026-12-28T21:51:14Z",
@@ -98,14 +98,14 @@
       "sha256": "4e51db51eb17e9343febabc16c66398d66ea531d9cb2c97c45947be3f3414192"
     }
   ],
-  "evidence_digest": "a2da877b2da1ce23f41bb81cf54349e49f37e2a36fc70276db5541b75f7ab11d",
+  "evidence_digest": "b3a38ab308b9b60f8ccc42b576cdd8d777f6e1409d8520c2138ae97e72b5a94d",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "BLOCKERS: independent assurance review; complete release-bound evidence\nThe historical release assessment was 10/16. Current source has an additional stale EPQ-03 claim.",
-  "previous_record_digest": "35c4b657a4452baea5923f7f2b061f93ea284f8ed8ba6539ab27759da90ff3ff",
+  "notes": "BLOCKERS: independent assurance review; complete release-bound evidence\nProvider discovery documentation requires fresh EPQ-08 review. The assurance test expects the exact outstanding claims.",
+  "previous_record_digest": "af09ba72b9b03418a71866ed1938a13f92d9cb69c8c49b2885c3d8a320a9b42d",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
@@ -173,11 +173,11 @@
   "schema_version": "1.0.0",
   "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-29T17:27:46Z",
+    "executed_at": "2027-01-02T06:04:23Z",
     "exit_code": 0,
     "independent": false,
-    "verification_digest": "70bb8f7cd8a6fbb457a0d442e516575cc842ceab876570f9ed8a1f690fdd149b",
-    "verifier": "Local source checks; release-bound independent verification remains pending"
+    "verification_digest": "cd4ca0a665876a90b9463fa5f13f2fd0fae1f5c846bec79cf146d5eb5b9f9128",
+    "verifier": "Local source digest refresh only. Independent release verification remains pending."
   },
   "work_package": "EPQ-16"
 }

@@ -134,7 +134,11 @@ def test_gateway_load_fork_steps(tmp_path, monkeypatch):
     assert [r["step"] for r in result["fork"]] == ["cold", "continuation", "fork-mid-prompt", "original-again"]
 
 
-def test_gateway_load_replay_plan_picks_successive_tool_call_cuts():
+def test_gateway_load_replay_plan_picks_successive_tool_call_cuts(monkeypatch):
+    import sys
+
+    # EC-1 also imports a top-level qualify module during test collection.
+    monkeypatch.setitem(sys.modules, "qualify", object())
     load = module("gateway_load")
     msgs = [{"role": "user", "content": "go"}]
     for n in range(5):

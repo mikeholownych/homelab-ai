@@ -17,7 +17,7 @@ assert _spec and _spec.loader
 ac = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ac)
 
-EXPECTED_STALE = {"EPQ-03", "EPQ-02", "EPQ-05", "EPQ-07", "EPQ-10", "EPQ-13", "EPQ-16"}
+EXPECTED_STALE = {"EPQ-03", "EPQ-02", "EPQ-05", "EPQ-07", "EPQ-08", "EPQ-10", "EPQ-13", "EPQ-16"}
 
 COPY_PATHS = [
     "spec/aihost-system.spec.yml",

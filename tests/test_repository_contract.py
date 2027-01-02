@@ -145,8 +145,21 @@ class RepositoryContractTests(unittest.TestCase):
 
         self.assertIn("ansible-core==2.21.3", requirements_in)
         self.assertIn("--hash=sha256:", requirements_txt)
-        self.assertIn("install --require-hashes -r requirements.txt", makefile)
-        self.assertIn("install --require-hashes -r requirements.txt", workflow)
+        self.assertIn("$(PYTHON_BIN) -m tools.ada.incident_guard", makefile)
+        steps = yaml.safe_load(workflow)["jobs"]["quality"]["steps"]
+        self.assertEqual(steps[1]["uses"], "./.github/actions/ada-controller")
+        self.assertEqual(steps[1]["with"], {
+            "asset": "${{ vars.ADA_CONTROLLER_ASSET_ID }}",
+            "policy": "${{ vars.ADA_CONTROLLER_POLICY_SHA256 }}",
+            "digest": "${{ vars.ADA_CONTROLLER_ZIP_SHA256 }}",
+        })
+        action = (REPO_ROOT / ".github/actions/ada-controller/action.yml").read_text()
+        self.assertIn("/usr/bin/python3 -B -m tools.ada.ci", action)
+        installer = (REPO_ROOT / "tools/ada/assurance.py").read_text()
+        self.assertIn('"pip", "--isolated", "install", "--no-index"', installer)
+        self.assertIn('"--only-binary=:all:", "--no-compile", "--require-hashes"', installer)
+        self.assertNotIn("pip install", makefile.split("bootstrap-tools:\n", 1)[1].split("\n\n", 1)[0])
+        self.assertNotIn("pip install", str(steps))
 
     def test_ci_workflow_uses_read_only_permissions_and_non_persistent_checkout(self) -> None:
         workflow_data = yaml.safe_load((REPO_ROOT / WORKFLOW_PATH).read_text(encoding="utf-8"))

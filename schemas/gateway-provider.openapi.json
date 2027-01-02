@@ -8,6 +8,29 @@
   "servers": [{"url": "https://{gateway}:8443", "variables": {"gateway": {"default": "gateway.local"}}}],
   "security": [{"BearerAuth": []}],
   "paths": {
+    "/.well-known/nexus-provider.json": {
+      "get": {
+        "operationId": "getNexusProviderManifest",
+        "summary": "Discover public connection settings and model profiles",
+        "security": [],
+        "responses": {
+          "200": {"description": "Public Nexus provider manifest", "content": {
+            "application/json": {"schema": {
+              "type": "object",
+              "required": ["schema_version", "provider_id", "display_name", "base_url", "auth",
+                           "capabilities", "profiles", "durability_hints"],
+              "properties": {
+                "schema_version": {"const": "1.0"},
+                "provider_id": {"const": "homelab-ai-gateway"},
+                "display_name": {"type": "string"}, "base_url": {"type": "string"},
+                "auth": {"type": "object"}, "capabilities": {"type": "object"},
+                "profiles": {"type": "object"}, "durability_hints": {"type": "object"}
+              }
+            }}
+          }}
+        }
+      }
+    },
     "/v1/responses": {
       "post": {
         "operationId": "createResponse",

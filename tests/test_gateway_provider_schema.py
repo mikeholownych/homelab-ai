@@ -47,6 +47,9 @@ def test_openapi_method_paths_match_asgi_route_declarations(tmp_path):
             implementation[path] = methods
     documented = {path: set(item) for path, item in spec["paths"].items()}
     assert documented == implementation
+    discovery = spec["paths"]["/.well-known/nexus-provider.json"]["get"]
+    assert discovery["security"] == []
+    assert spec["security"] == [{"BearerAuth": []}]
 
 
 def test_compaction_and_alert_contracts():

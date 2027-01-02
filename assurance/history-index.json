@@ -63,6 +63,12 @@
       "sha256": "906a360279c9f9ad8a9b1b513484ce2d6abfa73fa0fe5c37d79f18b6f0093968"
     }
   ],
+  "EPQ-08": [
+    {
+      "path": "assurance/history/before-ci-contracts-b4756948e41e/EPQ-08.json",
+      "sha256": "479c4967056bc75cf2e64403865fba0584faa81d0aa997f6b70e54d7595334c3"
+    }
+  ],
   "EPQ-10": [
     {
       "path": "assurance/history/20261228-before-requalification/EPQ-10.json",
@@ -139,6 +145,10 @@
     {
       "path": "assurance/history/before-snapshot-evidence-20261229/EPQ-16.json",
       "sha256": "35c4b657a4452baea5923f7f2b061f93ea284f8ed8ba6539ab27759da90ff3ff"
+    },
+    {
+      "path": "assurance/history/before-ci-contracts-b4756948e41e/EPQ-16.json",
+      "sha256": "af09ba72b9b03418a71866ed1938a13f92d9cb69c8c49b2885c3d8a320a9b42d"
     }
   ]
 }
