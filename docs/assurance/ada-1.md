@@ -115,7 +115,7 @@ During a seven-day Galaxy outage, verified, unrevoked locally available
 bundles can be verified and installed without Galaxy. Existing tests and
 syntax checks can run using the resulting environment if their other
 prerequisites are present. Missing bundles, new dependency acquisition and
-legacy bootstrap remain blocked. After restoration, review upstream security
+legacy bootstrap remain blocked except for the six-wheel quarantine exception below. After restoration, review upstream security
 advisories and artifact guidance first. Acquire only with explicit authorization
 into quarantine, compare same-version bytes against historical records, and
 obtain independent approval before promotion. Availability alone grants no trust.
@@ -218,6 +218,29 @@ activity and remains suspended during the incident. It is not a network
 resolver. Existing requirements for Python platforms and separate role
 environments must be assessed before a production candidate can be approved.
 
+### One-time owner exception for six PyPI wheels
+
+On 2026-12-31 the owner authorized quarantine-only retrieval of the six
+preselected binary wheels in `request.json` with SHA-256
+`376198fb1b356cecc72e0c942618813f4dd73e94881d63bc77d75c85500dd69f`.
+For audit, obtain the original request from the owner-held ADA-1 HOLD
+evidence or read `review/request.json` in the frozen quarantine packet
+(SHA-256 `94b5dbfb8c9c4a1a31c68a16d7dad4cbe9e5c05ec60ee47931e5d9156beb600b`).
+Verify the request digest above. Neither evidence copy authorizes a retry.
+All six downloads completed on 2026-12-31. The exception is exhausted.
+
+The selection is black 26.10.1, bracex 3.2.3, certifi 2026.10.19, filelock
+4.3.0, urllib3 2.8.0 and wcmatch 13.0. Use only each exact HTTPS URL on
+`files.pythonhosted.org`, without redirects, credentials, indexes or resolution.
+Check the request digest before retrieval. Record UTC acquisition times and
+origin, and require the exact filename, length and SHA-256 before admitting
+each file to offline review. Keep bytes in a separate untrusted quarantine.
+The exception ends once these six files have been acquired.
+
+This exception permits static inspection only. It does not authorize code
+execution, installation, cache publication, signing, approval, Galaxy traffic,
+or any change to the bootstrap guard. Production remains on HOLD.
+
 ### Managed acquisition boundary during the Galaxy incident
 
 The managed bootstrap entry point is `python -m tools.ada.incident_guard`.
@@ -230,3 +253,55 @@ and the network-denied sandbox. Existing cached artifacts receive no approval
 from their presence. The guard cannot prevent an operator from manually
 running a global Galaxy executable outside these managed paths. Restoration
 requires an authorized policy change after upstream security guidance.
+
+### Offline CI controller on PRs
+
+Fast repository checks and repository quality share the
+`.github/actions/ada-controller` bootstrap. GitHub-hosted runners stage a
+single repository release asset before installation. The asset must be
+safe for all repository readers and PR code to read. It contains no secrets.
+Ubuntu runner provisioning, transport, Prometheus and base-image builds
+still need network access. The ADA installer denies network access and
+uses only local inputs. No job contacts Galaxy for collections.
+
+The repository administrator supplies three variables independent of
+the checkout. `ADA_CONTROLLER_ASSET_ID` identifies the numeric release
+asset. `ADA_CONTROLLER_ZIP_SHA256` pins the raw ZIP bytes.
+`ADA_CONTROLLER_POLICY_SHA256` pins canonical ADA policy JSON and must
+track the authorized epoch and revocations. Withhold these variables until
+independent approval. Missing inputs block both jobs before bundle retrieval.
+Never use a PR artifact, PR-supplied policy pin or repository signing key
+as the approval authority.
+
+Use a ZIP of regular files without directory entries. Place `manifest.json`,
+`policy.json`, `approval.json` and the base64 detached `approval.sig` at the
+root and each locked archive at `artifacts/<filename>`. Limit both ZIP and
+expanded payload to 512 MiB and the total count to 4096. The independently
+signed manifest must bind the resolver string `ada-ci-only-v1` through its
+lock digest. Production verification rejects that profile. Normal schema,
+expiry, publisher, revocation, dependency and inventory checks still apply.
+
+The CPython 3.12 Linux x86-64 CI selection in `tools/ada/controller-ci.lock`
+is pending. It combines the frozen controller candidate selection with
+the exact gateway-test versions for shared distributions, matching
+`requirements-quality.lock` and `requirements-gateway-test.lock`. It grants
+no approval. Production still requires the controller locks described above.
+The CI bundle must additionally include all collections in `requirements.yml`
+and their validated dependencies. No unsigned or pending manifest suffices.
+
+The installer creates a new runner-local generation. Subsequent checks
+revalidate approval, source revision, installation evidence, tree digest,
+interpreter and collection search path. The digest passed between steps
+detects drift within the same job. It cannot authenticate a compromised
+runner. Container builds check the signed envelope with networking disabled.
+CI checks declared collection runtime constraints against the sealed
+controller and Resolute's pinned Core 2.20.1. Noble runs the controller
+Core 2.21.3 from the verified generation mounted read-only at
+`/ada-controller`. Its Python 3.12 interpreter runs the mounted playbook
+launcher in isolated mode. The inventory keeps managed modules on
+`/usr/bin/python3`. Never fall back to Noble's distro Core 2.16.3.
+Requalify this mount on changes to the Python ABI, image or controller lock. Only the host harness supplies
+collections via a read-only mount after
+revalidation. The harness keeps its network disabled. Discard the generation
+at job end. To withdraw a bundle, remove the asset variables and revoke the
+approval through the independent policy channel. Do not reuse old runner state.

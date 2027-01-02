@@ -1,0 +1,27 @@
+{
+  "commands": [
+    {
+      "command": [
+        "python",
+        "-B",
+        "-m",
+        "pytest",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_no_secrets.py",
+        "-q",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "output": "...............................                                  [100%]\n31 passed, 8 subtests passed in 21.20s\n",
+      "output_sha256": "2b2995d9a696307384a23ad0374eaa038625459581b3b7fa14a7bf535b87a6af"
+    }
+  ],
+  "completed_at": "2027-01-02T05:41:31Z",
+  "controller_zip_sha256": "0ca938d782f9296a074edc3d10de1741425138d72e3ce700ad6f96708640682a",
+  "files": {
+    "tests/test_no_secrets.py": "04105f3972c9a7a0be162e9a4b87b4a44f63989d7da89c7760ea52b58eb97905"
+  },
+  "scope": "Local source test in network-denied Bubblewrap with the CI-only controller. Installed access controls remain unqualified. Production HOLD.",
+  "source_revision": "fcd49f599359c68a1495b59f468748ca1ef9fb21"
+}

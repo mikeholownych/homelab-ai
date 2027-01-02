@@ -33,6 +33,10 @@ RUN apt-get update \
     && ssh-keygen -A \
     && rm -rf /var/lib/apt/lists/*
 
+# Validate the envelope only. The host supplies verified collections read-only at runtime.
+ARG ADA_POLICY_PIN
+COPY tools/ada/assurance.py tools/ada/ci.py /tmp/tools/ada/
+COPY .ada-ci-proof/ /tmp/ada-proof/
 COPY tools/ada/incident_guard.py /tmp/incident_guard.py
 
 # Fail closed before any collection retrieval, including direct Docker builds.

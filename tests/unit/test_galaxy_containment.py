@@ -16,7 +16,8 @@ def test_guard():
             "GALAXY_GUARD")
 
 
-def test_harness():
+def test_harness(monkeypatch):
+    monkeypatch.delenv("ADA_CI_SEAL", raising=False)
     spec = importlib.util.spec_from_file_location("harness", ROOT / "tests/integration/baseline_container_harness.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -42,7 +43,7 @@ def test_ci_and_make():
     steps = yaml.safe_load(workflow)["jobs"]
     guard_steps = [step for job in steps.values() for step in job.get("steps", [])
                    if "tools.ada.incident_guard" in str(step.get("run", ""))]
-    require(len(guard_steps) == 1 and guard_steps[0]["run"] == "python3 -m tools.ada.incident_guard" and
+    require(len(guard_steps) == 1 and guard_steps[0]["run"] == "/usr/bin/python3 -B -m tools.ada.incident_guard" and
             guard_steps[0].get("continue-on-error", False) is False and
             "ansible-galaxy collection install" not in workflow and
             "bootstrap-tools:\n\t$(PYTHON_BIN) -m tools.ada.incident_guard" in make,

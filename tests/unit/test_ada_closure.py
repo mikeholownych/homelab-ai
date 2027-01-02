@@ -15,6 +15,7 @@ from tools.ada.invariants import require
 
 
 def test_contained_harness(monkeypatch):
+    monkeypatch.delenv("ADA_CI_SEAL", raising=False)
     path = ada.ROOT / "tests/integration/baseline_container_harness.py"
     spec = importlib.util.spec_from_file_location("contained_harness", path)
     module = importlib.util.module_from_spec(spec)

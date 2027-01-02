@@ -52,3 +52,11 @@ paths = ['''^services/agentic-itsm/tests/test_scrubber\.py$''']
 regexTarget = "line"
 condition = "AND"
 regexes = ['''-----BEGIN PRIVATE KEY-----''']
+
+[[allowlists]]
+description = "Exact public SHA-256 of the EPQ-05 credential test at fcd49f599359"
+targetRules = ["generic-api-key"]
+regexTarget = "line"
+condition = "AND"
+paths = ['''^assurance/evidence/epq-local-source-fcd49f599359\.json$''']
+regexes = ['''^[[:space:]]*"tests/test_no_secrets\.py": "04105f3972c9a7a0be162e9a4b87b4a44f63989d7da89c7760ea52b58eb97905"[[:space:]]*$''']

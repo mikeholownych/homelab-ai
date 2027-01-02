@@ -24,11 +24,6 @@ import time
 import uuid
 import zipfile
 
-from packaging.requirements import Requirement
-from packaging.specifiers import SpecifierSet
-from packaging.tags import sys_tags
-from packaging.utils import canonicalize_name, parse_wheel_filename
-from packaging.version import Version
 
 MAX_ARTIFACT = 256 * 1024 * 1024
 MAX_EXTRACTED = 512 * 1024 * 1024
@@ -131,6 +126,8 @@ def safe_path(name):
 
 
 def validate_manifest(manifest):
+    from packaging.utils import canonicalize_name
+    from packaging.version import Version
     validate_document("manifest", manifest)
     fields(manifest, ("schema_version", "lock", "lock_sha256"))
     check(type(manifest["schema_version"]) is int and manifest["schema_version"] == 1,
@@ -283,6 +280,10 @@ def verify_installed_collection(data, item, collection_path):
 
 
 def inspect_wheel(data, item):
+    from packaging.requirements import Requirement
+    from packaging.tags import sys_tags
+    from packaging.utils import canonicalize_name, parse_wheel_filename
+    from packaging.version import Version
     from email.parser import BytesParser
     try:
         name, version, _, tags = parse_wheel_filename(item["file"])
@@ -350,10 +351,29 @@ def wheel_entrypoints(data, item):
     check(len(entries) <= 1, "wheel entry points")
     if not entries:
         return set()
-    parser = configparser.ConfigParser(interpolation=None)
+    text = files[entries[0]].decode("utf-8")
+    # Limit metadata to the common single-line syntax of ConfigParser and
+    # importlib.metadata. In particular, repeated brackets alias executable
+    # groups in the installer, and semicolons are not installer comments.
+    lines = text.splitlines()
+    for line in lines:
+        if not line.strip() or line.startswith("#"):
+            continue
+        if line.startswith("["):
+            canonical = re.fullmatch(r"\[[A-Za-z0-9_.-]+\]", line) is not None
+            check(canonical, "ambiguous entry point group")
+        else:
+            check(re.fullmatch(r"[^\s;#\[\]=:][^=:\[\]]*=.+", line), "ambiguous entry point")
+    parser = configparser.ConfigParser(interpolation=None, delimiters=("=",), comment_prefixes=("#",))
     parser.optionxform = str
-    parser.read_string(files[entries[0]].decode("utf-8"))
-    check(not parser.has_section("gui_scripts"), "unsupported GUI scripts")
+    try:
+        parser.read_file(lines)
+    except configparser.Error as exc:
+        raise ValueError("malformed entry points") from exc
+    if parser.has_section("gui_scripts"):
+        empty_gui = not parser.items("gui_scripts")
+        check(empty_gui, "unsupported GUI scripts")
+    check(not parser.defaults(), "entry point defaults")
     names = set()
     if parser.has_section("console_scripts"):
         for name, target in parser.items("console_scripts"):
@@ -383,7 +403,12 @@ def verify_import_ownership(artifacts, blobs):
     verify_module_names(artifacts, blobs)
 
 
+# mypyc can generate a hash-prefixed top-level module loaded by importlib.
+MYPYC_HELPER = re.compile(r"[0-9][0-9a-f]{19}__mypyc")
+
+
 def verify_module_names(artifacts, blobs):
+    from packaging.utils import canonicalize_name
     modules, paths = {}, []
     suffixes = sorted((".py", *EXTENSION_SUFFIXES), key=len, reverse=True)
     for item in artifacts:
@@ -411,10 +436,16 @@ def verify_module_names(artifacts, blobs):
                 continue
             stem = parts[-1][:-len(suffix)]
             if suffix != ".py":
-                check(stem.isidentifier(), "unsupported extension platform")
+                payload = files[path]
+                helper = (len(parts) == 1 and MYPYC_HELPER.fullmatch(stem)
+                          and suffix == EXTENSION_SUFFIXES[0]
+                          and payload.startswith(b"\x7fELF"))
+                check(stem.isidentifier() or helper, "unsupported extension platform")
             package = stem == "__init__"
             name = tuple(parts[:-1] if package else [*parts[:-1], stem])
-            if not name or not all(p.isidentifier() for p in name):
+            # Include Python shadows and packages in the same ownership check.
+            helper_name = len(name) == 1 and MYPYC_HELPER.fullmatch(name[0])
+            if not helper_name and (not name or not all(p.isidentifier() for p in name)):
                 continue
             kind = "python" if suffix == ".py" else "extension"
             previous = modules.get(name)
@@ -431,7 +462,9 @@ def verify_module_names(artifacts, blobs):
             module = modules.get(tuple(parts[:depth]))
             if module:
                 check(module[0] == owner, "foreign import namespace")
-                check(module[1], "module package collision")
+                # Same-owner stubs and JSON data do not create importable children.
+                sidecar = parts[-1].endswith((".pyi", ".json"))
+                check(module[1] or sidecar, "module package collision")
 
 
 def site_directory(venv):
@@ -505,6 +538,8 @@ def verify_signature(public_pem, payload, signature):
 
 
 def validate_inventory(root, manifest, policy):
+    from packaging.specifiers import SpecifierSet
+    from packaging.version import Version
     artifacts = validate_manifest(manifest)
     by_id = {a["id"]: a for a in artifacts}
     try:
@@ -543,9 +578,25 @@ def validate_inventory(root, manifest, policy):
     return blobs
 
 
+CI_RESOLVER = "ada-ci-only-v1"
+
+
 def verify_bundle(root, manifest, policy, approval, signature, policy_pin, *, now=None):
+    verify_authenticated(root, manifest, policy, approval, signature, policy_pin, now=now)
+    check(manifest["lock"]["resolver"] != CI_RESOLVER, "CI-only approval")
+    verify_project_requirements(manifest)
+    return digest(canonical(manifest))
+
+
+def verify_authenticated(root, manifest, policy, approval, signature, policy_pin, *, now=None):
     validate_document("policy", policy)
     validate_document("approval", approval)
+    verify_approval(manifest, policy, approval, signature, policy_pin, now=now)
+    return validate_inventory(root, manifest, policy)
+
+
+def verify_approval(manifest, policy, approval, signature, policy_pin, *, now=None):
+    """Authenticate the envelope even in a container without the host installer."""
     fields(policy, ("schema_version", "epoch", "approval_key", "allowed_sources", "unsigned_digests",
                     "revoked_artifacts", "revoked_keys", "publisher_keys"))
     check(policy["schema_version"] == 1 and type(policy["epoch"]) is int and policy["epoch"] > 0,
@@ -560,15 +611,17 @@ def verify_bundle(root, manifest, policy, approval, signature, policy_pin, *, no
     key_id = digest(policy["approval_key"].encode())
     check(approval["key_id"] == key_id and key_id not in policy["revoked_keys"], "revoked or wrong approval key")
     verify_signature(policy["approval_key"], canonical(approval), signature)
-    validate_inventory(root, manifest, policy)
-    verify_project_requirements(manifest)
-    return digest(canonical(manifest))
 
 
 def verify_project_requirements(manifest, root=ROOT):
     """Require the declared controller and quality dependencies in the approved lock."""
-    import yaml
     artifacts = {a["id"]: a for a in manifest["lock"]["artifacts"]}
+    verify_collections(artifacts, root)
+    verify_pins(artifacts, root, ("requirements.txt", "requirements-quality.lock"))
+
+
+def verify_collections(artifacts, root):
+    import yaml
     collections = yaml.safe_load((root / "requirements.yml").read_text())
     check(isinstance(collections, dict) and set(collections) == {"collections"},
           "unsupported collection requirements")
@@ -576,7 +629,13 @@ def verify_project_requirements(manifest, root=ROOT):
         item = artifacts.get("collection:" + collection["name"])
         check(item is not None and item["direct"] and item["version"] == collection["version"],
               "missing declared collection")
-    for filename in ("requirements.txt", "requirements-quality.lock"):
+
+
+def verify_pins(artifacts, root, filenames):
+    from packaging.requirements import Requirement
+    from packaging.utils import canonicalize_name
+    declared = set()
+    for filename in filenames:
         content = (root / filename).read_text().replace("\\\n", " ")
         for line in content.splitlines():
             line = line.strip()
@@ -590,9 +649,11 @@ def verify_project_requirements(manifest, root=ROOT):
             check(not req.url and not req.extras and len(pins) == 1
                   and pins[0].operator == "==" and "*" not in pins[0].version and hashes,
                   "unsupported controller requirement")
+            declared.add("wheel:" + canonicalize_name(req.name))
             item = artifacts.get("wheel:" + canonicalize_name(req.name))
             check(item is not None and item["version"] == pins[0].version
                   and item["sha256"] in {h.strip() for h in hashes}, "missing declared wheel")
+    return declared
 
 
 def safe_directory(path):
@@ -816,6 +877,11 @@ def install(root, manifest, policy, approval, signature, policy_pin, destination
     revision = source_revision()
     verify_bundle(root, manifest, policy, approval, signature, policy_pin)
     blobs = validate_inventory(root, manifest, policy)
+    return _install_verified(blobs, manifest, policy_pin, destination, venv_dir, revision)
+
+
+def _install_verified(blobs, manifest, policy_pin, destination, venv_dir, revision):
+    from packaging.utils import canonicalize_name
     artifacts = manifest["lock"]["artifacts"]
     check(any(a["id"] == "wheel:ansible-core" for a in artifacts), "missing ansible-core")
     safe_path(venv_dir)

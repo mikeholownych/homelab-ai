@@ -29,3 +29,6 @@ docs/archive/transcripts/
 
 # Local runner lock when invoked with the repository as lock root
 /ansible-snapshot.lock
+
+# Transient public approval documents passed to container builds
+/.ada-ci-proof/

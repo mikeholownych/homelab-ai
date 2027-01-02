@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import threading
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from orchestrator_runtime.capacity import CapacityTracker
@@ -18,7 +19,8 @@ REVISION = "checkpoint-qwen4"
 
 
 def peer_payload(*, healthy: bool = True, model_id: str = MODEL_ID, artifact: str = ARTIFACT,
-                 runtime_digest: str = RUNTIME_DIGEST, revision: str = REVISION) -> dict:
+                 runtime_digest: str = RUNTIME_DIGEST, revision: str = REVISION, expired: bool = False) -> dict:
+    expiry = datetime.now(timezone.utc) + timedelta(hours=-1 if expired else 1)
     return {
         "status": "healthy" if healthy else "degraded",
         "ready": healthy,
@@ -32,7 +34,7 @@ def peer_payload(*, healthy: bool = True, model_id: str = MODEL_ID, artifact: st
                 "runtime_image_digest": runtime_digest,
                 "revision": revision,
                 "qualification_status": "provisional",
-                "valid_until": "2027-01-01T00:00:00+00:00",
+                "valid_until": expiry.isoformat(),
                 "capacity": {
                     "engine": "hrx_loom", "engine_version": "0.3.0", "model_alias": MODEL_ID,
                     "ctx_per_slot": 32768, "slots_total": 4, "concurrency_limit": 4,
@@ -81,13 +83,14 @@ class PeerServer:
 
 
 def make_worker(endpoint: str, token: str = "peer-token") -> WorkerRecord:
+    now = datetime.now(timezone.utc)
     return WorkerRecord(
         worker_id="ms1-peer", public_model_id="engineering/qwen4-loom", model_id="engineering/qwen4-loom",
         revision=REVISION, artifact_digest=ARTIFACT, runtime_image_digest=RUNTIME_DIGEST,
         topology="hrx-loom-peer", gpu_assignment=("remote-integrated-gpu-0",),
         capabilities=frozenset({"navigation", "reasoning"}), context_limit=32768, max_concurrency=4,
         resource_envelope={"remote_worker_id": "ms-s1-hrx-loom-qwen4"}, evidence_ids=("peer-fixture",),
-        registry_version=1, measured_at="2026-12-10T00:00:00+00:00", valid_until="2027-01-01T00:00:00+00:00",
+        registry_version=1, measured_at=now.isoformat(), valid_until=(now + timedelta(hours=1)).isoformat(),
         endpoint=endpoint, auth_token=token, pool="loom", engine="hrx_loom",
         remote_gateway_worker_id="ms-s1-hrx-loom-qwen4", remote_model_id=MODEL_ID,
     )
@@ -126,6 +129,7 @@ def test_gateway_peer_observes_exact_child_identity_and_capacity_without_inferen
 
 def test_gateway_peer_fails_closed_on_model_or_artifact_mismatch() -> None:
     for payload, expected in (
+        (peer_payload(expired=True), "remote_gateway_qualification_expired"),
         (peer_payload(model_id="unexpected-model"), "remote_gateway_model_mismatch"),
         (peer_payload(artifact="sha256:" + "c" * 64), "remote_gateway_artifact_mismatch"),
         (peer_payload(runtime_digest="sha256:" + "c" * 64), "remote_gateway_runtime_mismatch"),

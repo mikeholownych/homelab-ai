@@ -46,6 +46,9 @@ def register(registry):
         ("41", 'return sandbox(command, stage, env=env, readonly=(venv,))', 'return sandbox(command, stage, env=env)', "installed_environment_readonly", "VENV_READONLY"),
         ("42", '"/etc/group", str(runtime_prefix))', '"/etc/group")', "runtime_prefix_available", "RUNTIME_PREFIX"),
         ("43", 'stdin=subprocess.DEVNULL, pass_fds=(fd,)', 'stdin=None, pass_fds=(fd,)', "stdin_isolation", "STDIN_ISOLATION"),
+        ("98", 'check(empty_gui, "unsupported GUI scripts")', 'pass', "gui_execution", "GUI_EXECUTION"),
+        ("99", 'check(canonical, "ambiguous entry point group")', 'pass', "gui_group_alias", "GUI_GROUP_ALIAS"),
+        ("100", 'parser.read_file(lines)', 'parser.read_string(text)', "gui_line_boundary", "GUI_LINE_BOUNDARY"),
     ]
     for number, old, new, node, invariant in cases:
         identity = "ADA-M" + number
@@ -321,3 +324,120 @@ def register(registry):
             "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
             "expected_exit_code": 1,
         }
+
+    for number, (case, old, new) in enumerate([
+        ("ROOT", "digest(root) == root_sha256", "True"),
+        ("DIGEST", "digest(wheel) == sha256", "True"),
+        ("PUBLISHER", 'publisher["workflow"]', "workflow"),
+        ("PROOF", 'bool(entry.get("inclusionProof"))', "True"),
+        ("IDENTITY", 'cert["issuer"] == ISSUER', "True"),
+        ("LOG", 'any(t["type"] == "Tlog" for t in verified["verifiedTimestamps"])', "True"),
+        ("PREDICATE", 'statement["predicateType"] == PREDICATE', "True"),
+        ("SUBJECT", 'statement["subject"] == [{"name": filename, "digest": {"sha256": sha256}}]', "True"),
+        ("SIGNATURE", "timeout=20, check=True", "timeout=20, check=False"),
+        ("OUTER", "type(version) is int and version == 1", "True"),
+        ("BOOLEAN", "type(version) is int and version == 1", "version == 1"),
+        ("SAN", 'cert["subjectAlternativeName"] == identity', "True"),
+        ("EXECUTABLE", '"/usr/bin/gh"', '"gh"'),
+        ("ENVIRONMENT", "env={", "env=None and {"),
+    ], start=78):
+        marker = "ADA_PUBLISH_" + case
+        registry[f"ADA-M{number}"] = {
+            "description": marker,
+            "target_file": "tools/ada/publisher.py",
+            "mutation_type": "replace_exact",
+            "mutation_value": {"old": old, "new": new},
+            "test_command": [sys.executable, "-m", "pytest",
+                f"tests/unit/test_ada_publisher.py::test_attestation_boundary[{case}]",
+                "-q", "--tb=short"],
+            "invariant_marker": marker,
+            "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+            "expected_exit_code": 1,
+        }
+
+    for number, (case, old) in enumerate([
+        ("ABI", "suffix == EXTENSION_SUFFIXES[0]"),
+        ("ELF", 'payload.startswith(b"\\x7fELF")'),
+        ("OWNER", "len(name) == 1 and MYPYC_HELPER.fullmatch(name[0])"),
+        ("NAME", "MYPYC_HELPER.fullmatch(stem)"),
+        ("NESTED", "helper = (len(parts) == 1"),
+    ], start=92):
+        marker = "ADA_MYPYC_" + case
+        registry[f"ADA-M{number}"] = {
+            "description": marker,
+            "target_file": "tools/ada/assurance.py",
+            "mutation_type": "replace_exact",
+            "mutation_value": {"old": old, "new": {"OWNER": "False", "NESTED": "helper = (True"}.get(case, "True")},
+            "test_command": [sys.executable, "-m", "pytest",
+                f"tests/unit/test_ada_review_closure.py::test_mypyc_identity[{case}]",
+                "-q", "--tb=short"],
+            "invariant_marker": marker,
+            "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+            "expected_exit_code": 1,
+        }
+
+    registry["ADA-M97"] = {
+        "description": "ADA_SIDECAR_PYTHON",
+        "target_file": "tools/ada/assurance.py",
+        "mutation_type": "replace_exact",
+        "mutation_value": {"old": "module[1] or sidecar", "new": "True"},
+        "test_command": [sys.executable, "-m", "pytest",
+            "tests/unit/test_ada_review_closure.py::test_module_sidecar[python]",
+            "-q", "--tb=short"],
+        "invariant_marker": "ADA_SIDECAR_PYTHON",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }
+
+    for number, marker, old, new, test in [
+        (116, "CI_MOUNT", "for flag in ro nosuid nodev", "for flag in nosuid nodev", "mount"),
+        (115, "CI_READONLY", "stat.S_IMODE(mode) & ~0o222", "stat.S_IMODE(mode)", "install_generation"),
+        (101, "CI_DIGEST", "ada.digest(data) == pin", "True", "transport"),
+        (102, "CI_PATH", "name in DOCUMENTS or", "True or", "transport"),
+        (103, "CI_IMAGE", "assurance.verify_approval(*envelope, pin)", "pass", "container_approval"),
+        (104, "CI_SEARCH", 'os.environ.get("ANSIBLE_COLLECTIONS_SCAN_SYS_PATH") == "false"',
+         "True", "install_generation"),
+        (105, "CI_SEAL", "seal(generation) == expected", "True", "install_generation"),
+        (106, "CI_FAST_LOCK", 'ada.verify_pins(artifacts, workspace, ("requirements-gateway-test.lock", "requirements-quality.lock"))',
+         "pass", "fast_lock"),
+        (107, "CI_RECHECK", "manifest, _ = verify_ci(bundle, policy_pin, workspace)",
+         "manifest = envelope(bundle)[0]", "install_generation"),
+        (108, "CI_SCOPE", 'check(manifest["lock"]["resolver"] != CI_RESOLVER, "CI-only approval")',
+         "pass", "fast_lock"),
+        (109, "CI_HOST_SCOPE", 'ada.check(manifest["lock"]["resolver"] == ada.CI_RESOLVER, "not CI approval")',
+         "pass", "other_profile"),
+        (110, "CI_IMAGE_SCOPE", 'assurance.check(envelope[0]["lock"]["resolver"] == assurance.CI_RESOLVER, "not CI approval")',
+         "pass", "other_profile"),
+        (112, "CI_NOBLE_MOUNT", "dst=/ada-controller,readonly", "dst=/ada-controller", "noble_controller"),
+        (113, "CI_NOBLE_CORE", '"/ada-controller/bin/python"', '"/usr/bin/python3"', "noble_controller"),
+        (111, "CI_RUNTIME", "all(version in supported for version in versions)", "True", "runtime"),
+    ]:
+        registry[f"ADA-M{number}"] = {
+            "description": marker,
+            "target_file": ".github/actions/ada-controller/action.yml" if number == 116 else (
+                "tools/ada/incident_guard.py" if number in (103, 110) else (
+                "tests/integration/baseline_container_harness.py" if number in (112, 113) else
+                "tools/ada/assurance.py" if number == 108 else "tools/ada/ci.py")),
+            "mutation_type": "replace_exact", "mutation_value": {"old": old, "new": new},
+            "test_command": [sys.executable, "-m", "pytest",
+                             f"tests/unit/test_ada_ci.py::test_{test}", "-q", "--tb=short"],
+            "invariant_marker": marker,
+            "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+            "expected_exit_code": 1,
+        }
+
+    registry["ADA-M114"] = {
+        "description": "CI_WRAPPER_CACHE",
+        "target_file": "scripts/run-ansible-snapshot",
+        "mutation_type": "replace_exact",
+        "mutation_value": {
+            "old": 'python3 -I -B "$SCRIPT_DIR/finalize-evidence.py"',
+            "new": 'python3 -I "$SCRIPT_DIR/finalize-evidence.py"',
+        },
+        "test_command": [sys.executable, "-m", "pytest",
+                         "tests/test_run_wrapper.py::RunWrapperTests::test_wrapper_preserves_sealed_python_cache",
+                         "-q", "--tb=short"],
+        "invariant_marker": "CI_WRAPPER_CACHE",
+        "expected_failure_type": "scripts.invariant_evidence.InvariantViolation",
+        "expected_exit_code": 1,
+    }

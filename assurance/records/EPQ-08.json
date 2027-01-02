@@ -10,12 +10,12 @@
   },
   "evidence": [
     {
-      "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave4-evidence-bound",
+      "collected_at": "2027-01-02T06:04:23Z",
+      "collector": "local-ci-contract-review",
       "evidence_id": "EPQ-08-E01",
       "path": "schemas/gateway-provider.openapi.json",
       "scope": "source",
-      "sha256": "9c2fac5ba3d8b8281b0d08202fe6cd541331cb52eb075201dd6557428c4b3d6b"
+      "sha256": "793af5f08224b2c4b9bcf375e281dbb1a9bb701dd985f1e7a0d7aa9196ea2271"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -90,13 +90,14 @@
       "sha256": "b25893d77c651141e0cdf2a3677bded3b712270baaae0a63bce70f0283e80c82"
     }
   ],
-  "evidence_digest": "07668080ae3bd30d466c0c9f1e201065cb74cdad5b3613b2f71dbe054ba9071a",
+  "evidence_digest": "a9ba815151238eb9642058dd8a67e822121d922d3e9b8b90bf37aece638ac61f",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
-  "notes": "Release-bound VERIFIED after 2026-12-19 Loom 55 GiB envelope and vllm-top update; the L3 acceptance gate is satisfied by the listed current evidence. No blockers remain.",
+  "notes": "BLOCKERS: independent release-bound provider review; current discovery and gateway conformance evidence\nThe public discovery route was absent from the prior API description. Local parity checks do not establish installed conformance.",
+  "previous_record_digest": "479c4967056bc75cf2e64403865fba0584faa81d0aa997f6b70e54d7595334c3",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
@@ -162,13 +163,13 @@
     }
   ],
   "schema_version": "1.0.0",
-  "state": "VERIFIED",
+  "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-22T00:00:00Z",
+    "executed_at": "2027-01-02T06:04:23Z",
     "exit_code": 0,
-    "independent": true,
-    "verification_digest": "f6b3ba0e471fdcb2f51b4bd8029f7e5bba047b16bf91153838a215c7545e87c5",
-    "verifier": "make epq"
+    "independent": false,
+    "verification_digest": "becbae1d7fc92125d398c47528ec17f398b93f68032dd5c779b9328263059dd3",
+    "verifier": "Local source digest refresh only. Independent release verification remains pending."
   },
   "work_package": "EPQ-08"
 }

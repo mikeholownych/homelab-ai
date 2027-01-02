@@ -147,6 +147,8 @@ class DockerBaselineHarness:
             [
                 "docker",
                 "build",
+                "--build-arg",
+                "ADA_POLICY_PIN",
                 "--file",
                 str(self.release_config["dockerfile"]),
                 "--tag",
@@ -159,6 +161,11 @@ class DockerBaselineHarness:
         sys.stderr.write(completed.stderr)
 
     def start_container(self) -> None:
+        controller_mount = []
+        if self.release == "noble":
+            # The incident guard verified this exact generation before Docker access.
+            venv = Path(os.environ["ANSIBLE_COLLECTIONS_PATH"]).parent / "venv"
+            controller_mount = ["--mount", f"type=bind,src={venv},dst=/ada-controller,readonly"]
         print(f"Starting privileged harness container {self.container_name}...")
         print("Running privileged because UFW, mount, and related kernel-facing probes require container capabilities.")
         completed = self.run(
@@ -175,6 +182,9 @@ class DockerBaselineHarness:
                 "aihost-baseline",
                 "--volume",
                 f"{REPO_ROOT}:/src:ro",
+                "--mount",
+                f"type=bind,src={os.environ['ANSIBLE_COLLECTIONS_PATH']},dst=/ada-collections,readonly",
+                *controller_mount,
                 str(self.release_config["harness_image"]),
                 "sleep",
                 "infinity",
@@ -199,7 +209,7 @@ class DockerBaselineHarness:
         # Local worktrees, Python environments, generated evidence, and assistant caches are not test inputs; excluding
         # them keeps the privileged test container limited to this checkout's test source.
         completed = self.exec_bash(
-            "mkdir -p /workspace/repo && rsync -a --delete --exclude .git --exclude .venv --exclude .ansible "
+            "mkdir -p /workspace/repo && rsync -a --delete --exclude .git --exclude .ada-ci-proof --exclude .venv --exclude .ansible "
             "--exclude .worktrees --exclude .venv-gateway-test --exclude .pytest_cache --exclude __pycache__ "
             "--exclude=.nexus --exclude=.claude --exclude=/evaluations/ --exclude=/evidence/ "
             "--exclude=/vllm-top/target/ /src/ /workspace/repo/",
@@ -219,7 +229,12 @@ class DockerBaselineHarness:
                 self.container_name,
                 "env",
                 "ANSIBLE_CONFIG=ansible.cfg",
-                "ansible-playbook",
+                "ANSIBLE_COLLECTIONS_PATH=/ada-collections",
+                "ANSIBLE_COLLECTIONS_PATHS=/ada-collections",
+                "ANSIBLE_COLLECTIONS_SCAN_SYS_PATH=false",
+                "PYTHONDONTWRITEBYTECODE=1",
+                *(["/ada-controller/bin/python", "-IB", "/ada-controller/bin/ansible-playbook"]
+                  if self.release == "noble" else ["/usr/bin/ansible-playbook"]),
                 "-i",
                 HARNESS_INVENTORY,
                 playbook,
@@ -512,7 +527,8 @@ def main() -> int:
     args = parse_args()
     # The Dockerfiles also guard direct builds. Check before contacting Docker.
     guard = subprocess.run(
-        [sys.executable, str(REPO_ROOT / "tools/ada/incident_guard.py")], check=False)
+        ["/usr/bin/python3", "-m", "tools.ada.incident_guard"], cwd=REPO_ROOT,
+        env={**os.environ, "ADA_CI_CHECK": "1"}, check=False)
     if guard.returncode:
         return guard.returncode
     harness = DockerBaselineHarness(timeout_seconds=args.timeout, release=args.release)
