@@ -114,7 +114,7 @@ def test_install_generation(tmp_path, bundle, monkeypatch, request):
     directory.chmod(0o700)
     (directory / "shadow.py").touch()
     directory.chmod(mode)
-    rejected(check, "generation changed", "CI_SEAL")
+    rejected(check, "collections/shadow.py", "CI_SEAL")
 
 
 def test_fast_lock(tmp_path, bundle):
@@ -230,3 +230,29 @@ def test_noble_controller(monkeypatch):
                     if release == "noble" else ["/usr/bin/ansible-playbook"])
         require(play[play.index("PYTHONDONTWRITEBYTECODE=1") + 1:play.index("-i")] == expected,
                 "CI_NOBLE_CORE")
+
+
+def test_mount(tmp_path):
+    action = yaml.safe_load((ada.ROOT / ".github/actions/ada-controller/action.yml").read_text())
+    script = action["runs"]["steps"][-1]["run"]
+    generation = tmp_path / "ada/generation"
+    generation.mkdir(parents=True)
+    # Simulate a successful remount command whose reported flags lack ro.
+    prelude = """
+    sudo() { echo "$@"; }
+    findmnt() { echo "$FLAGS"; }
+    """
+    def run(flags):
+        return subprocess.run(["/bin/bash", "-c", prelude + script], capture_output=True, text=True,
+                              env={"RUNNER_TEMP": str(tmp_path), "RUNNER_ENVIRONMENT": "github-hosted",
+                                   "FLAGS": flags, "PATH": "/usr/bin:/bin"})
+
+    ok = run("ro,nosuid,nodev,relatime")
+    assert ok.returncode == 0, ok.stderr
+    assert ok.stdout.splitlines() == [
+        f"mount --bind {generation} {generation}",
+        f"mount -o remount,bind,ro,nosuid,nodev {generation}",
+    ]
+    bad = run("rw,nosuid,nodev,relatime")
+    assert bad.stdout == ok.stdout and not bad.stderr
+    require(bad.returncode == 1, "CI_MOUNT")

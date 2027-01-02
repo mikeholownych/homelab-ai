@@ -390,6 +390,7 @@ def register(registry):
     }
 
     for number, marker, old, new, test in [
+        (116, "CI_MOUNT", "for flag in ro nosuid nodev", "for flag in nosuid nodev", "mount"),
         (115, "CI_READONLY", "stat.S_IMODE(mode) & ~0o222", "stat.S_IMODE(mode)", "install_generation"),
         (101, "CI_DIGEST", "ada.digest(data) == pin", "True", "transport"),
         (102, "CI_PATH", "name in DOCUMENTS or", "True or", "transport"),
@@ -413,9 +414,10 @@ def register(registry):
     ]:
         registry[f"ADA-M{number}"] = {
             "description": marker,
-            "target_file": "tools/ada/incident_guard.py" if number in (103, 110) else (
+            "target_file": ".github/actions/ada-controller/action.yml" if number == 116 else (
+                "tools/ada/incident_guard.py" if number in (103, 110) else (
                 "tests/integration/baseline_container_harness.py" if number in (112, 113) else
-                "tools/ada/assurance.py" if number == 108 else "tools/ada/ci.py"),
+                "tools/ada/assurance.py" if number == 108 else "tools/ada/ci.py")),
             "mutation_type": "replace_exact", "mutation_value": {"old": old, "new": new},
             "test_command": [sys.executable, "-m", "pytest",
                              f"tests/unit/test_ada_ci.py::test_{test}", "-q", "--tb=short"],

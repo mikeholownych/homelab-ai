@@ -64,3 +64,16 @@ runs:
         ADA_POLICY_PIN: ${{ inputs.policy }}
         ADA_PACKET_SHA256: ${{ inputs.digest }}
       run: /usr/bin/python3 -B -m tools.ada.ci
+    - name: Lock the verified controller mount for privileged local fixtures
+      shell: bash
+      run: |
+        set -euo pipefail
+        test "$RUNNER_ENVIRONMENT" = github-hosted
+        generation="$RUNNER_TEMP/ada/generation"
+        test "$(realpath -e "$generation")" = "$generation"
+        sudo mount --bind "$generation" "$generation"
+        sudo mount -o remount,bind,ro,nosuid,nodev "$generation"
+        flags=$(findmnt --noheadings --mountpoint "$generation" --output VFS-OPTIONS)
+        for flag in ro nosuid nodev; do
+          [[ ",$flags," == *",$flag,"* ]]
+        done
