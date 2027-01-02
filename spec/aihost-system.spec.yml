@@ -1,10 +1,10 @@
 schema_version: 1.0.0
 spec_id: aihost-production-system
-spec_revision: 2026-12-19.1
-status: active
+spec_revision: 2027-01-02.1
+status: draft
 release_binding:
   baseline_commit: ba785876d661f49c1484ef8ecf65df66999969fe
-  release_manifest_digest: 3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98
+  release_manifest_digest: null
 platform_baseline:
   production_os: Ubuntu 26.04 LTS (Resolute Raccoon)
   platform_release: '26.04'
@@ -1247,6 +1247,19 @@ observability_slos:
     bounded_recovery_max_seconds: 60
     mandatory_evidence_continuity_percent: 100
   alert_to_slo:
+    AgenticITSMControlPlaneDown:
+    - bounded_recovery
+    - mandatory_evidence_continuity
+    AgenticITSMEscalationPending:
+    - bounded_recovery
+    AgenticITSMOutboxBacklogStuck:
+    - bounded_recovery
+    - mandatory_evidence_continuity
+    AgenticITSMVerificationFailureSpike:
+    - bounded_recovery
+    - mandatory_evidence_continuity
+    AgenticITSMStaleLeaseDetected:
+    - bounded_recovery
     AihostGatewayCertExpiringSoon:
     - gateway_availability
     HRXLoomMetricsScrapeFailed:
