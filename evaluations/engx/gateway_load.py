@@ -24,6 +24,9 @@ if __package__:
 else:
     from probe_stream import decode_frame
 
+    # Direct script execution needs the package root for the EngX replay helpers.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 LEVELS = (1, 2, 4)
 PER_LEVEL = 3
 MAX_REQUESTS = 40
@@ -178,7 +181,7 @@ def replay_plan(sessions, steps=8, max_chars=120_000):
     """One real session unfolding like an agent run: successive cut points (each ends where the agent called a tool) of the
     session with the most such points that fit max_chars. Returns (digest, [(message_count, prefix, tools)])."""
     import hashlib
-    import qualify
+    from evaluations.engx import qualify
     best = None
     for name, raw in sessions:
         msgs = qualify.normalise(raw)
@@ -199,7 +202,7 @@ def replay_plan(sessions, steps=8, max_chars=120_000):
 def replay(gateway, result, output):
     """Trace replay (local sessions, content never written): per-step TTFT, prompt tokens and cached share, plus total time."""
     import os
-    import qualify
+    from evaluations.engx import qualify
     digest, plan = replay_plan(qualify.load_sessions(os.path.expanduser("~/.nexus/sessions")))
     result["replay"] = {"session_digest": digest, "steps": []}
     t0 = time.monotonic()

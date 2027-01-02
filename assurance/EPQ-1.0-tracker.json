@@ -3,7 +3,7 @@
   "generated_at": "2026-12-18T00:00:00Z",
   "release_gate": "L3-ENTERPRISE-PRODUCTION-READY",
   "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
-  "satisfied": 9,
+  "satisfied": 8,
   "schema_version": "1.0.0",
   "system_spec_digest": "22b85af95f5359be3ab316aadebc99555b60c582973cdc9f7a212a1cca2a5dfd",
   "total": 16,
@@ -76,12 +76,15 @@
       "state": "STALE"
     },
     {
-      "blockers": [],
+      "blockers": [
+        "independent release-bound provider review",
+        "current discovery and gateway conformance evidence"
+      ],
       "claim_ids": [
         "EPQ-08"
       ],
       "epq_id": "EPQ-08",
-      "state": "VERIFIED"
+      "state": "STALE"
     },
     {
       "blockers": [],

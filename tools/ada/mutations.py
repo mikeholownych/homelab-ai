@@ -390,6 +390,7 @@ def register(registry):
     }
 
     for number, marker, old, new, test in [
+        (115, "CI_READONLY", "stat.S_IMODE(mode) & ~0o222", "stat.S_IMODE(mode)", "install_generation"),
         (101, "CI_DIGEST", "ada.digest(data) == pin", "True", "transport"),
         (102, "CI_PATH", "name in DOCUMENTS or", "True or", "transport"),
         (103, "CI_IMAGE", "assurance.verify_approval(*envelope, pin)", "pass", "container_approval"),

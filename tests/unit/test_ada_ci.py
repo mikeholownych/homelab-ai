@@ -58,7 +58,7 @@ def test_container_approval(tmp_path, bundle):
     rejected(lambda: incident_guard.verify_image(proof, pin), "signature", "CI_IMAGE")
 
 
-def test_install_generation(tmp_path, bundle, monkeypatch):
+def test_install_generation(tmp_path, bundle, monkeypatch, request):
     root, manifest, policy, *_ = bundle
     for old in root.iterdir():
         old.unlink()
@@ -79,8 +79,20 @@ def test_install_generation(tmp_path, bundle, monkeypatch):
     (workspace / "requirements-quality.lock").touch()
     (workspace / "requirements.yml").write_text("collections: []")
     monkeypatch.setattr(ada, "source_revision", lambda: "fixture")
-    expected = ci.prepare(tmp_path, packet, pin, workspace)
     generation = tmp_path / "generation"
+
+    def allow_cleanup():
+        if generation.is_dir():
+            generation.chmod(0o700)
+            for path in generation.rglob("*"):
+                if not path.is_symlink() and path.is_dir():
+                    path.chmod(0o700)
+
+    request.addfinalizer(allow_cleanup)
+    expected = ci.prepare(tmp_path, packet, pin, workspace)
+    require(all(not (path.lstat().st_mode & 0o222)
+                for path in (generation, *generation.rglob("*")) if not path.is_symlink()),
+            "CI_READONLY")
     monkeypatch.setenv("ANSIBLE_COLLECTIONS_PATH", str(generation / "collections"))
     monkeypatch.setenv("ANSIBLE_COLLECTIONS_SCAN_SYS_PATH", "false")
 
@@ -97,7 +109,11 @@ def test_install_generation(tmp_path, bundle, monkeypatch):
     monkeypatch.setenv("ANSIBLE_COLLECTIONS_SCAN_SYS_PATH", "true")
     rejected(check, "collection search", "CI_SEARCH")
     monkeypatch.setenv("ANSIBLE_COLLECTIONS_SCAN_SYS_PATH", "false")
-    (generation / "collections/shadow.py").touch()
+    directory = generation / "collections"
+    mode = directory.stat().st_mode
+    directory.chmod(0o700)
+    (directory / "shadow.py").touch()
+    directory.chmod(mode)
     rejected(check, "generation changed", "CI_SEAL")
 
 

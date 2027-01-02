@@ -115,6 +115,14 @@ def prepare(base, packet_pin, policy_pin, workspace):
     for name in DOCUMENTS:
         (proof / name).write_bytes(ada.bounded_read(bundle / name, 8 * 1024 * 1024))
     (workspace / ".venv").symlink_to(generation / "venv", target_is_directory=True)
+    # Isolated Python children can ignore PYTHONDONTWRITEBYTECODE. Prevent
+    # incidental writes before hashing modes and contents. The seal remains
+    # mandatory because the owner can still change permissions.
+    for path in generation.rglob("*"):
+        mode = path.lstat().st_mode
+        if not stat.S_ISLNK(mode):
+            path.chmod(stat.S_IMODE(mode) & ~0o222)
+    generation.chmod(0o500)
     return seal(generation)
 
 

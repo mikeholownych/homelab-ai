@@ -67,6 +67,8 @@ def isolated_ansible_env(tmp_path):
             directory.mkdir(exist_ok=True)
         env[name] = str(directory)
     env["PYTHONNOUSERSITE"] = "1"
+    # Child interpreters must leave the verified controller generation byte-identical.
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
     return env
 
 
@@ -78,6 +80,7 @@ def test_ansible_environment_confined(tmp_path, monkeypatch):
     assert Path(env["ANSIBLE_LOG_PATH"]).is_relative_to(tmp_path)
     assert Path(env["ANSIBLE_CACHE_PLUGIN_CONNECTION"]).is_relative_to(tmp_path)
     assert "PYTHONPATH" not in env
+    assert env["PYTHONDONTWRITEBYTECODE"] == "1"
 
 
 def _run_playbook(
