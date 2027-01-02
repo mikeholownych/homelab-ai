@@ -58,12 +58,12 @@
       "sha256": "a004e48b2dcd3156ba868a77be8039e15501f96b1831716387de35800dd21856"
     },
     {
-      "collected_at": "2026-12-18T00:00:00Z",
-      "collector": "epq-wave4-evidence-bound",
+      "collected_at": "2027-01-02T05:41:31Z",
+      "collector": "local-source-requalification-fcd49f599359",
       "evidence_id": "EPQ-05-E07",
       "path": "tests/test_no_secrets.py",
       "scope": "local-test",
-      "sha256": "25af2b740e8d6e2243cf2880a9474cbd8b500b021770caaf73b0dc43f9d3055d"
+      "sha256": "04105f3972c9a7a0be162e9a4b87b4a44f63989d7da89c7760ea52b58eb97905"
     },
     {
       "collected_at": "2026-12-18T00:00:00Z",
@@ -144,16 +144,24 @@
       "path": "assurance/evidence/epq-local-source-5baf7b5fde6e.json",
       "scope": "local-test",
       "sha256": "6b064527b12197a5438d77682db2d0f44ab45162918f5907114e699b184c9013"
+    },
+    {
+      "collected_at": "2027-01-02T05:41:31Z",
+      "collector": "local-source-requalification-fcd49f599359",
+      "evidence_id": "EPQ-05-LOCAL-fcd49f599359",
+      "path": "assurance/evidence/epq-local-source-fcd49f599359.json",
+      "scope": "local-test",
+      "sha256": "fa650d38ffa9c593d6c106472697ecdd74a35ff5267e09af49127be1177f9d31"
     }
   ],
-  "evidence_digest": "801e53e09341b87ece76251f4a566681a8fb63d4f7c55144c2409473e1136f01",
+  "evidence_digest": "5445024f4897a89fe8c1b9a4d9e3e2d39a66856abf0ae4b95877aa86d3e0d1ea",
   "model_digests": {
     "Ornith-1.5-35B-Q4_K_M": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
     "Qwen/Qwen4-35B-A3B": "ed973b193da4e1d8755e3735b6fc92d0e1d9c8f7d30bd2bde442fbc0de5e7928",
     "qwen3.8-flash-next-coder-iq1_m": "935587187e4b734ef8bbdf37ce19c897cc63830f59135715c7d1458c12faf6a2"
   },
   "notes": "BLOCKERS: independent access-control review; installed identity and isolation evidence\nOffline RBAC and gateway tests passed. Live enforcement remains unqualified.\nLocal source bindings refreshed; release authorization remains blocked.\nSource references updated after integrating #68. Release qualification remains pending.",
-  "previous_record_digest": "b47f0c23dc6953735fa606eee6ee21b4bce4de9af4d4d9df7abd4493e8d56cbf",
+  "previous_record_digest": "7bb6cba040ba18f6c4b9a007b1b3432b7b6674bb38798e0e1d3ca8352fbd49d4",
   "release": {
     "commit": "2cfb9270bdffa8fe096142b9ba64316c0579b1c6",
     "release_manifest_digest": "3996c3209253d52a72a384411728cc0fce80331846fdbb2ed6e89fa6495cde98",
@@ -224,11 +232,11 @@
   "schema_version": "1.0.0",
   "state": "STALE",
   "verification": {
-    "executed_at": "2026-12-30T04:36:41Z",
+    "executed_at": "2027-01-02T05:41:31Z",
     "exit_code": 0,
     "independent": false,
-    "verification_digest": "1e59a7d5f31427c67dd0ecfa56a6ae265b3bbb363df276a63d38c7f7c0322d2f",
-    "verifier": "Local source checks only. See assurance/evidence/epq-local-source-5baf7b5fde6e.json"
+    "verification_digest": "c0637c17c3a5257c6dcc4aa66e5904519acab22967cd970e520545e71a0e690d",
+    "verifier": "Local source checks only. See assurance/evidence/epq-local-source-fcd49f599359.json"
   },
   "work_package": "EPQ-05"
 }

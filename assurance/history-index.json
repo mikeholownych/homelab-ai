@@ -39,6 +39,10 @@
     {
       "path": "assurance/history/before-local-source-5baf7b5fde6e/EPQ-05.json",
       "sha256": "b47f0c23dc6953735fa606eee6ee21b4bce4de9af4d4d9df7abd4493e8d56cbf"
+    },
+    {
+      "path": "assurance/history/before-local-source-fcd49f599359/EPQ-05.json",
+      "sha256": "7bb6cba040ba18f6c4b9a007b1b3432b7b6674bb38798e0e1d3ca8352fbd49d4"
     }
   ],
   "EPQ-07": [
